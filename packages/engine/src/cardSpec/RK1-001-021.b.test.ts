@@ -18,6 +18,7 @@ import { isLargeUnit, isSmallUnit, unitSizeOf } from "../core/catalog";
 import { playerHasAllyLargeUnit } from "../keywords/battleKeywords";
 import { isJointLSizeAnchor } from "../rules/jointComboProcedure";
 import { xg3SizeNow } from "../rules/xg3/xg3Fields";
+import { formatGameLog } from "../log/formatLog";
 import {
   act,
   attack,
@@ -193,6 +194,17 @@ describe("RK-008 メカニック忍者", () => {
     expect(cardIn(s, "player1", "TST-UNIT-0:d")?.commandHeld).toBe(true);
     expect(zoneOf(s, "player2", "TST-UNIT-7:atk")).toBe("battle");
     expect(s.pendingBattle).toBeUndefined();
+  });
+
+  // 2026-11-29「効果ログを解決時点で記録する」: バトルの処理の途中で使うカウンターは、差分では結果を書けなかった（バトルの行と同じ区切り）。
+  it("RK-008: ログに処理の結果（出したカードと、コマンドゾーンに置いたユニット）を書く（log/effectScope.ts）", () => {
+    const s0 = board([released("SPEC-KAIZO", "k"), ...releasedCat("ET", 1)]);
+    const s = settle(useCounter(s0, "RK-008:nin", "player1", "SPEC-KAIZO:k"));
+    const line = s.log.slice(s0.log.length).find((l) => l.includes("|play_counter|RK-008|"));
+    expect(line).toBeDefined();
+    const text = formatGameLog(line!, s.definitions);
+    expect(text).toContain("コマンドゾーンの「SPEC-KAIZO」をラッシュエリアに出した");
+    expect(text).toBe("あなたがカウンター「メカニック忍者」を使用 → あなたのコマンドゾーンの「SPEC-KAIZO」をラッシュエリアに出した、あなたのバトルエリアの「Test Striker」をコマンドゾーンに置いた");
   });
 
   // faq-rider-2「リリース状態で置かれます。ユニットはユニットでなくなった時点で、ユニットとして持っていた情報はすべて失われる」

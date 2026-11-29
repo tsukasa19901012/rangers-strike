@@ -17,7 +17,7 @@ import {
 } from "../rules/xg7/xg7Effects";
 import { OOO_COST_FLAG } from "../rules/xg7/xg7cEffects";
 import { payMirrorWorldSelection } from "../rules/mirrorWorldSelection";
-import { memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
+import { activeSearchCache, memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
 import { isInstancePlacedAnywhere } from "./helpers";
 import { rk6RecordSnakeSelected } from "../rules/rk/rk6Fields";
 import { rk6SideBasherOnEntry } from "../rules/rk/rk6UnitEffects";
@@ -437,6 +437,7 @@ import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
+import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, withRuleScope } from "../log/effectScope";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -1108,7 +1109,9 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
 /** applyAction の入れ子の深さ（外側の呼び出しだけで行う後処理のため）。 */
 let applyActionDepth = 0;
 // 効果を解決するイベントの処理（Listener）ごとに、その処理の結果をその効果の行に書く（log/effectResult.ts noteListenerResult）。
-registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome, epoch) => noteListenerResult(before, outcome, epoch) });
+registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome, epoch, seq) => noteListenerResult(before, outcome, epoch, seq) });
+// CPU の探索の中では、効果の結果をその場で記録しない（log/effectScope.ts）。
+setEffectScopeDisabled(() => activeSearchCache() !== null);
 
 /**
  * RS-325【マジチケット】で、仮に手札に移したコマンドゾーンのオペレーションを play_operation で使う。
@@ -1169,7 +1172,12 @@ function applyActionWithRng(
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
-  if (applyActionDepth === 0) resetDestroyTracker();
+  if (applyActionDepth === 0) {
+    resetDestroyTracker();
+    resetEffectScope();
+  }
+  // この操作の間にその場で記録した移動の始め（log/effectScope.ts）。
+  const resultSeqAtStart = effectResultSeq();
   applyActionDepth += 1;
   let result: ActionResult;
   // 「※このカードの追加条件は、…のとき、次のように変更される」を反映した定義で処理し、結果には元の定義を戻す（RS-440 等）。
@@ -1208,12 +1216,13 @@ function applyActionWithRng(
   // 効果の選択で選んだ選択肢（山札の上・下、モードなど）を、相手にも分かるようログの行に書く（log/choiceOptionLabels.ts）。
   if (applyActionDepth === 0) next = noteChosenEffectOption(state, next, action);
   // 効果の選択の処理の結果（どのカードがどこへ、特徴・BP の変化など）を、盤面の差分からその行に書く（log/effectResult.ts）。
-  if (applyActionDepth === 0) next = noteEffectResult(state, next, action, shuffleEpochAtStart);
+  if (applyActionDepth === 0) next = noteEffectResult(state, next, action, shuffleEpochAtStart, resultSeqAtStart);
   // 選択なしで自動で解決した効果の結果（その操作でただ1つの効果の行に書く。入れ子の操作（支払いのあとのラッシュ等）もその操作ごとに
   // 書く。効果を解決するイベントの処理ごとの結果は registerListenerResultHook で書く。log/effectResult.ts）。
-  next = noteAutoEffectResult(state, next, action, shuffleEpochAtStart);
+  next = noteAutoEffectResult(state, next, action, shuffleEpochAtStart, resultSeqAtStart);
   // この後の後処理（操作の前後を比べて発動する効果）が書いた効果の行には、後処理の分の差分を書く（下の noteStepResult）。
   const beforeAfterHooks = next;
+  const resultSeqAfterAction = effectResultSeq();
   const shuffleEpochAfterAction = currentShuffleEpoch();
   // XG1-063【トルネードチェイサー】: 手札のカードが捨札に置かれたか（いちばん外側のアクションの前後で見る。rules/xg1/xg1dEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1dTrackHandDiscards(state, n0, action)); }
@@ -1436,7 +1445,7 @@ function applyActionWithRng(
   // RS-673【炎神キャスト転送】の解決を待っていたチャージフェイズを終える（効果をすべて解決してから）。
   if (applyActionDepth === 0) next = settleChargeAdvance(next);
   // 後処理で解決した効果（RM-017 オメデトロフィー等）の結果。ルールの処理の行があれば書かない（strict）。
-  next = noteStepResult(beforeAfterHooks, next, { shuffleEpoch: shuffleEpochAfterAction, strict: true });
+  next = noteStepResult(beforeAfterHooks, next, { shuffleEpoch: shuffleEpochAfterAction, strict: true, fromSeq: resultSeqAfterAction });
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。
   if (next.rk1CounterReplay) {
     const replay = next.rk1CounterReplay as GameAction;
@@ -1586,14 +1595,16 @@ function applyBpZeroRuleDestruction(state: GameState): GameState {
       const rest = next.bpZeroRuleDestroyIds.filter((id) => id !== victim!.card.instanceId);
       next = { ...next, bpZeroRuleDestroyIds: rest.length > 0 ? rest : undefined };
     }
-    const left = tryLeaveField(next, {
+    // BP 0 の撃破はルールの処理（効果の結果に書かない。log/effectScope.ts）。
+    const leaveIntent = {
       ownerPlayerId: victim.ownerId,
       instanceId: victim.card.instanceId,
       fromZone: victim.zone,
       toZone: "discard",
       leavingCardId: victim.card.cardId,
       phasePlayerId: turnPlayer,
-    });
+    } as const;
+    const left = withRuleScope(() => tryLeaveField(next, leaveIntent));
     const logged: GameState = {
       ...left.state,
       log: [

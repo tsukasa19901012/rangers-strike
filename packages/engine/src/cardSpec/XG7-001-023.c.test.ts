@@ -9,6 +9,7 @@
  * レアリティは atwiki の「スーパーレア／レア／ノーマル」を SR／R／N として照合する。
  */
 import { describe, expect, it } from "vitest";
+import { formatGameLog } from "../log/formatLog";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState } from "../types/game";
 import {
@@ -381,6 +382,10 @@ describe("XG7-023 獣拳巨神サイダイオー", () => {
     const s = resolveAll(enterSd([inst("SPEC-ENEMY", "e")]), ["SPEC-ENEMY:e"]);
     expect(lastBattleBps(s)).toEqual({ attacker: 13000, defender: 1000 });
     expect(zoneOf(s, "player2", "SPEC-ENEMY:e")).toBe("discard");
+    // ログの処理の結果: 効果で行うバトルの撃破は、その効果の結果として書く（log/effectScope.ts）。
+    expect(s.log.filter((l) => l.includes("xg7023_daidai_saidaizan") && l.includes("|res=")).map((l) => formatGameLog(l, s.definitions))).toEqual([
+      "あなたの「獣拳巨神サイダイオー」の効果 → CPUのバトルエリアの「SPEC-ENEMY」を撃破した",
+    ]);
   });
 
   it("XG7-023: 【大大砕大斬】ホールドされた敵軍ユニット（※レジストを持つ RK-214）はレジストでその場に留められず撃破される（出典: atwiki/page-2453 カード評価「【大大砕大斬】はレジストを潰してからバトルできる」・R-KW-RESIST）", () => {

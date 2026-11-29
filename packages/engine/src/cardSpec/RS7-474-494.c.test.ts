@@ -8,6 +8,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { formatGameLog } from "../log/formatLog";
 import { setBattleDestroyToPower } from "../rules/turnModifierBridge";
 import {
   DEFS,
@@ -184,6 +185,10 @@ describe("RS-489 二の槍チュウズーボ", () => {
     expect([...choiceIds(s)].sort()).toEqual(["SPEC-MN-A:a", "SPEC-MN-B:b"]);
     s = resolveAll(pick(s, "SPEC-MN-B:b"));
     expect(s.players.player2.deck.map((c) => c.instanceId)).toEqual(["TST-OP:edeck", "SPEC-MN-B:b", "SPEC-MN-A:a"]);
+    // ログの処理の結果: 1体ずつ山札の下に置いた時点で記録するので、どちらも「山札の下」と書ける（差分では先の1体が「山札」になった。log/effectScope.ts）。
+    expect(s.log.filter((l) => l.includes("rs489_box_dimension_order") && l.includes("|res=")).map((l) => formatGameLog(l, s.definitions))).toEqual([
+      "あなたの「二の槍チュウズーボ」の効果 → CPUのバトルエリアの「SPEC-MN-B」「SPEC-MN-A」を山札の下に置いた",
+    ]);
   });
 
   it("RS-489: 【宇宙忍法・箱次元】山札の下に戻すのも「場を離れる」移動 — 持ち主は「場を離れるとき」のダイノガッツで留まらせられる（出典: atwiki/page-814・atwiki/page-234「自軍ユニットが場を離れるとき発動できる」・R-MOVE-01）", () => {
