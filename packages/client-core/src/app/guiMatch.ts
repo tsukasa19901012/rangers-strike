@@ -201,7 +201,12 @@ const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_b
 const PASS_LIKE = /^(pass_|skip_|cancel_|end_phase$)/;
 /** Drag and drop: the moves a card dropped on a zone (not on a card) can mean. */
 const DROP_ZONES: Record<string, (action: GameAction) => boolean> = {
-  [`${HUMAN}:rush`]: (a) => a.type === "rush" || (a.type === "initiate_command_payment" && a.kind === "category_use"),
+  // ゾードラッシュ（追加条件で素材を選ぶ L ユニット等）と手札・捨札などから出す「self_rush_from_zone」もラッシュエリアへのドロップで始める。
+  [`${HUMAN}:rush`]: (a) =>
+    a.type === "rush" ||
+    a.type === "begin_zord_setup" ||
+    a.type === "self_rush_from_zone" ||
+    (a.type === "initiate_command_payment" && a.kind === "category_use"),
   [`${HUMAN}:battle`]: (a) => a.type === "move_to_battle" || (a.type === "initiate_command_payment" && a.kind === "battle_entry"),
   [`${HUMAN}:command`]: (a) => a.type === "charge_command",
   [`${HUMAN}:power`]: (a) => a.type === "charge_power",
