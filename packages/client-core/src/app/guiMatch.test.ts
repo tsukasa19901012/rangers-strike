@@ -425,6 +425,36 @@ describe("morph order", () => {
   });
 });
 
+describe("morph swap source", () => {
+  // The same board with the seats swapped: the CPU rushes デネブ and the human's 電王CF morphs. While the human picks
+  // the card to swap in, the board and the window show which field unit it replaces (2026-11-30 request).
+  it("marks the unit the morph swaps out on the board and as the first card of the window", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-morph-swap-source.json", import.meta.url), "utf8")))!;
+    app.startSharedMatch(payload);
+    for (let i = 0; i < 30; i++) app.tick();
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("morph_replacement");
+    const gui = app.view().gui!;
+    const marked = gui.rows.flatMap((r) => r.tiles.filter((t) => t.swapFrom).map((t) => `${r.zone}:${t.instanceId}`));
+    expect(marked).toEqual(["battle:XG5-052-41"]);
+    const dialog = gui.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("バトルエリアの「仮面ライダー電王CF」");
+    expect(dialog.swapFrom?.instanceId).toBe("XG5-052-41");
+    // The swap source is only shown: the pickable cards start after it, and it is not among them.
+    expect(dialog.cards.map((c) => c.instanceId)).not.toContain("XG5-052-41");
+    expect(dialog.cards[0]!.rect.x).toBeGreaterThan(dialog.swapFrom!.rect.x);
+    // Picking still swaps: the first card goes in, the morph unit leaves the battle area.
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 30; i++) app.tick();
+    const battle = app.session!.state.players.player1.battle.map((c) => c.instanceId);
+    expect(battle).not.toContain("XG5-052-41");
+    // The next morph unit (W・LT) may react now; the mark follows it and never stays on the unit that left.
+    const after = app.view().gui!.rows.flatMap((r) => r.tiles.filter((t) => t.swapFrom).map((t) => t.instanceId));
+    expect(after).not.toContain("XG5-052-41");
+    expect(after.length).toBeLessThanOrEqual(1);
+  });
+});
+
 describe("rush with an extra command hold", () => {
   // A shared board: XG7-037 (ET, 「追加で自軍コマンドを1つホールドする」) in hand, power 3, and only unit cards
   // in the command zone. Commands are any cards there (atwiki/page-151), but only operations used to count as
