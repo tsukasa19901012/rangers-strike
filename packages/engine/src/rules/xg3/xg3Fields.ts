@@ -9,10 +9,11 @@ import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
-import { cardCategories, effectiveCommandCategories, getDefinition, isVehicle, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { cardCategories, effectiveCommandCategories, getDefinition, isVehicle, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { logicalBattlePosition } from "../battleLine";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { loopWinner } from "../loopPriority";
 
 export const IMOYOKAN_CARD_ID = "XG3-004";
 export const ZIEG_JENNE_CARD_ID = "XG3-010";
@@ -92,7 +93,7 @@ export function xg3DefenderBlocksAttack(
     if (!cardHasKeyword(state.definitions, attacker.cardId, "wing", { state, playerId: attackerPlayerId })) return true;
   }
   // XG3-054 牛鬼【受け止める覚悟】「これはMAを持たない敵軍Sユニットにアタックされない」（いまのカテゴリ。atwiki/page-1918）。
-  if (isSameCardIdentity(defender.cardId, "XG3-054") && unitSizeOf(state.definitions, attacker) === "S") {
+  if (isSameCardIdentity(defender.cardId, "XG3-054") && unitOnlySize(state.definitions, attacker) === "S") {
     const zone = state.players[attackerPlayerId].battle.some((c) => c.instanceId === attacker.instanceId) ? "battle" : "rush";
     if (!(unitEffectiveCategories(state, attackerPlayerId, attacker, zone) as string[]).includes("MA")) return true;
   }
@@ -132,7 +133,7 @@ function isCarTarget(state: View, ownerId: PlayerId, card: CardInstance): boolea
 export function xg3AttackerCanAttackRush(state: View, attackerPlayerId: PlayerId, attacker: CardInstance): boolean {
   const battle = state.players[attackerPlayerId].battle;
   const i = battle.findIndex((c) => c.instanceId === attacker.instanceId);
-  if (i <= 0 || attacker.mountedOnInstanceId || unitSizeOf(state.definitions, attacker) !== "S") return false;
+  if (i <= 0 || attacker.mountedOnInstanceId || unitOnlySize(state.definitions, attacker) !== "S") return false;
   const prev = battle[i - 1]!;
   const vehicleId = isSameVehicleTextIdentity(prev.cardId, "XG3-077") ? prev.instanceId : prev.mountedOnInstanceId;
   if (!vehicleId) return false;
@@ -219,7 +220,7 @@ function gekiBlueApplies(state: View, playerId: PlayerId, instance: CardInstance
   if (!(state.xg3?.gekiBlue ?? []).some((g) => g.ownerId === playerId && g.turn === state.turn)) return false;
   const battle = state.players[playerId].battle;
   if (battle[1]?.instanceId !== instance.instanceId) return false;
-  if (unitSizeOf(state.definitions, instance) !== "M") return false;
+  if (unitOnlySize(state.definitions, instance) !== "M") return false;
   return (getDefinition(state.definitions, instance.cardId)?.features ?? []).includes("激気") || xg3AddedFeatures(state, instance).includes("激気");
 }
 
@@ -237,10 +238,31 @@ function hasOwnMVehicle(state: Pick<GameState, "players" | "definitions">, owner
 }
 
 /** いまのサイズ（XG3-029 ※「自軍Mビークルがあれば、これはMユニットになり」）。変わらなければ undefined。 */
-export function xg3SizeNow(state: Pick<GameState, "players" | "definitions">, instance: CardInstance): "M" | undefined {
+export function xg3SizeNow(state: Pick<GameState, "players" | "definitions"> & Partial<Pick<GameState, "loopPriority">>, instance: CardInstance): "M" | undefined {
   if (!isSameCardIdentity(instance.cardId, URZARD_CARD_ID)) return undefined;
   const owner = ownerOf(state, instance.instanceId);
-  return owner && hasOwnMVehicle(state, owner) ? "M" : undefined;
+  if (!owner || !hasOwnMVehicle(state, owner)) return undefined;
+  // RK-013 Jパワーの「Lユニットになる」とどちらを優先するかをターンプレイヤーが選び、J パワーを優先したら L のまま（atwiki/page-211 Q8）。
+  const jPower = urzardJPowerConflict(state, instance);
+  if (jPower && loopWinner(state, urzardSizeLoopKey(instance.instanceId)) === jPower) return undefined;
+  return "M";
+}
+
+/**
+ * RK-013 Jパワーを重ねた XG3-029 に自軍 M ビークルがあるとき（J パワーの「Lユニットになる」と※の「Mユニットになる」が重なる）、
+ * 重ねた J パワーのインスタンス ID（atwiki/page-211 Q8「ターンプレイヤーが効果の優先順を選択して処理してください」。rules/loopPriority.ts）。
+ */
+export function urzardJPowerConflict(state: Pick<GameState, "players" | "definitions">, instance: CardInstance): string | undefined {
+  if (!isSameCardIdentity(instance.cardId, URZARD_CARD_ID)) return undefined;
+  const jPower = (instance.stackedCards ?? []).find((c) => isSameCardIdentity(c.cardId, "RK-013"));
+  if (!jPower) return undefined;
+  const owner = ownerOf(state, instance.instanceId);
+  return owner && hasOwnMVehicle(state, owner) ? jPower.instanceId : undefined;
+}
+
+/** J パワーとウルザードのサイズの優先の組の ID（rules/loopPriority.ts）。 */
+export function urzardSizeLoopKey(urzardInstanceId: string): string {
+  return `rk013_xg3029:${urzardInstanceId}`;
 }
 
 /** 追加される特徴（XG3-029 ※「特徴「人型」が追加される」）。 */

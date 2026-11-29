@@ -16,8 +16,8 @@
  */
 import { fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
-import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
@@ -34,6 +34,7 @@ import { IMAGIN_DESTROY_ON_ENTER_SUPPRESSED } from "../destroyOnEnterBattle";
 import { registerTagResident, tagEntryChoice } from "../legend1/set8NamedEffectsA";
 import { rk1IsSmallNow, isStackedUnderUnitOperation } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { WAKE_UP_ENTRY_TAKER, registerEntryTriggerTaker } from "../triggerOrder";
 import {
   RK12_CLIMAX_POLICE_RULE,
   RK12_PARADISE_LOST_RULE,
@@ -705,7 +706,7 @@ export function openRk12CastleDoranDraw(
   if (!riderOwner || !features.includes("仮面ライダー")) return state;
   if (state.players[riderOwner].deck.length === 0) return state;
   let next = state;
-  const phasePlayerId = event.phasePlayerId ?? state.activePlayer;
+  const phasePlayerId = event.phasePlayerId ?? turnPlayerOf(state);
   for (const d of dorans) {
     next = openOrQueue(next, confirmChoice({ playerId: riderOwner, phasePlayerId, sourceInstanceId: d.instanceId }, "RK-238", CASTLE_DRAN_EFFECT_ID));
   }
@@ -813,6 +814,24 @@ function openWakeUp(state: GameState, playerId: PlayerId, enteredId: string): Ga
   return next;
 }
 
+/**
+ * この進入で開く RK-239 ウエイクアップ！の選択（出たときの記録を使い切る。開かずに返す）。同時に誘発した XG4-075【生命の強奪】との
+ * 処理順をターンプレイヤーが選ぶときに使う（atwiki/page-763 Q2・page-2062 Q1。rules/triggerOrder.ts）。
+ */
+export function takeWakeUpChoice(state: GameState, playerId: PlayerId, enteredId: string): { state: GameState; choice?: PendingEffectChoice } {
+  const held = consumeHeldEntry(state, playerId, enteredId);
+  if (!held.found) return { state };
+  let choice: PendingEffectChoice | undefined;
+  for (const op of held.state.players[playerId].operation.filter((c) => isSameCardIdentity(c.cardId, "RK-239"))) {
+    const entry = tagEntryChoice(held.state, playerId, op, { hostCardId: op.cardId, hostOpId: op.instanceId, rk239EnteredId: enteredId });
+    if (!entry) continue;
+    const next = { ...entry, optional: true };
+    choice = choice ? appendResume(choice, next) : next;
+  }
+  return choice ? { state: held.state, choice } : { state };
+}
+registerEntryTriggerTaker(WAKE_UP_ENTRY_TAKER, takeWakeUpChoice);
+
 // RK-242 クライマックス刑事
 // 「自軍ラッシュフェイズごとに1度だけ、『オモテ向きの自軍パワーを1枚選び、自軍山札の上に戻す』を実行してもよい。そうしたとき、このターン、特徴「イマジン」
 //  を持つ自軍ユニットは、「これはバトルエリアに出たとき撃破される」と書かれていても、そのテキストは無効になり、特徴「警察」を追加される。」（atwiki/page-762）
@@ -856,7 +875,7 @@ function namesOf(state: GameState, ownerId: PlayerId, cardId: string): string[] 
   const names = [d.name];
   const m = (d.text ?? "").match(/※(?:自軍Lユニットがなければ、)?これは「([^」]+)」としてつかえる/);
   if (m) {
-    const ownL = fieldUnits(state, ownerId).some((c) => unitSizeOf(state.definitions, c) === "L");
+    const ownL = fieldUnits(state, ownerId).some((c) => unitOnlySize(state.definitions, c) === "L");
     if (!(fusionMaterialAliasRequiresNoOwnL(d.text) && ownL)) names.push(...m[1]!.split(/[＋+]/));
   }
   return names;

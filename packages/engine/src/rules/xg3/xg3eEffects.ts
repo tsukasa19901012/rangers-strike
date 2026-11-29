@@ -6,8 +6,8 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
-import { effectiveBp, getDefinition, isVehicle, parsePowerCost, unitBp, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { effectiveBp, getDefinition, isVehicle, parsePowerCost, unitBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { patchPlayer } from "../playerPatches";
@@ -31,6 +31,7 @@ import {
   UNIT_RUSHED_HOOKS,
 } from "./xg3Registry";
 import { holdCommands, holdThen, nameIs, printedCategories, printedFeatures, releasedCommandIds, skipThen } from "./xg3Common";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -215,7 +216,7 @@ const HARDOCK_HOLD_EFFECT_ID = "xg3088_hardock_shocker_hold";
 
 UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) => {
   const rushed = fieldUnits(state, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || unitSizeOf(state.definitions, rushed) !== "S") return state;
+  if (!rushed || unitOnlySize(state.definitions, rushed) !== "S") return state;
   const ctx = { state, playerId: rusherPlayerId };
   if (!cardHasKeyword(state.definitions, rushed.cardId, "register", ctx) && !cardHasKeyword(state.definitions, rushed.cardId, "wing", ctx)) return state;
   const ownerId = opponent(rusherPlayerId);
@@ -258,7 +259,7 @@ const INSECT_COMBO: Record<string, (state: GameState, ctx: BaseCtx) => GameState
 ENTER_BATTLE_HOOKS.push((state, playerId, card, battleBeforeEnter) => {
   const run = Object.entries(INSECT_COMBO).find(([id]) => isSameCardIdentity(card.cardId, id))?.[1];
   if (!run || !insectCombo(state, playerId, card, battleBeforeEnter)) return state;
-  return run(state, { playerId, phasePlayerId: state.activePlayer, sourceInstanceId: card.instanceId });
+  return run(state, { playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId });
 });
 
 // XG3-089 ブルービート【スティンガードリル】「敵軍バトルエリアから、レジストを持つSユニットを1体選び撃破してもよい。」（atwiki/page-1973）
@@ -539,6 +540,7 @@ BEFORE_BATTLE_HOOKS.push((state, pending) => {
     values = { attacker: unitFeatures(state, attackerId, attacker).length, defender: unitFeatures(state, defenderOwner, defender).length };
   }
   let next = patchPlayer(state, attackerId, (p) => ({ ...p, deck: [...p.deck.slice(1), p.deck[0]!] }));
+  next = recordReveal(next, { playerId: attackerId, ownerId: attackerId, sourceCardId: "XG3-097", effectLabel: "キャプテンルーレット", from: "deck_top", cards: revealedCards([top], "deck_bottom") });
   next = { ...next, log: [...next.log, logFor(state, attackerId, "XG3-097", `xg3097_roulette:${top.instanceId}:${values ? `${values.attacker}-${values.defender}` : "bp"}`)] };
   return resolveBattleLogged(next, { ...pending, xg3RouletteDone: true, ...(values ? { xg3Values: values } : {}) });
 });

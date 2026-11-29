@@ -15,7 +15,7 @@ import { CPU, HUMAN } from "../engineApi";
 import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
 import type { ActionOption, GameSession, StepResult } from "../session/session";
-import { ACTION_LABELS, describeAction, indexInstances, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
+import { ACTION_LABELS, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
 import { cardFieldLines, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
@@ -31,6 +31,7 @@ import {
   detailArtWidth,
   isWideDetail,
   locateInstance,
+  menuRowHeight,
   PHASE_ORDER,
   playerStrip,
   rowFit,
@@ -39,6 +40,7 @@ import {
   rowTiles,
   tileRect,
   topBarText,
+  turnPlayer,
   zoneLabel,
   type GuiGeometry,
   type GuiRow,
@@ -74,7 +76,14 @@ export type GuiRowView = {
 /** A tappable "more above / below" mark of a window that shows only part of its cards or rows. */
 export type ScrollMark = { text: string; rect: Rect; area: "cards" | "rows"; direction: 1 | -1 };
 
-export type GuiBox = { rect: Rect; title: string; titleRect: Rect; rows: MenuRowView[]; marks?: ScrollMark[] };
+/** `info`: a card popup's lines under the title (stats, then the first line of the effect), so the card needs no detail look first. */
+/**
+ * `groups`: the every-action list grouped by card: one panel per line with the card name on its first line,
+ * and `rows` are then the verb buttons inside those panels (drawn at their rects, not as full-width rows).
+ */
+export type GuiBox = { rect: Rect; title: string; titleRect: Rect; rows: MenuRowView[]; marks?: ScrollMark[]; info?: PanelLine[]; groups?: MenuGroupView[] };
+/** One line of a grouped list: its panel, and the card name on the group's first line ("" on the lines after it). */
+export type MenuGroupView = { text: string; rect: Rect; nameRect: Rect };
 
 export type GuiDialogView = {
   rect: Rect;
@@ -94,6 +103,10 @@ export type GuiDialogView = {
 export type GuiView = {
   geometry: GuiGeometry;
   topBar: string;
+  /** topBar before it is fit to the Vita's bar (「ターン5 あなたのターン」): a shell with its own fitting uses this. */
+  topBarFull: string;
+  /** The turn is the person's (blue) or the other side's (red: screen edge, top bar badge, end button). */
+  turnMine: boolean;
   toast: string;
   phases: { label: string; active: boolean; rect: Rect }[];
   endButton: { lines: string[]; enabled: boolean; rect: Rect };
@@ -146,6 +159,24 @@ function sameChoice(next: GameState["pendingEffectChoice"], base: NonNullable<Ga
   );
 }
 
+/** Where every card is (zone, held / face-down, stacked cards), ignoring order (a deck shuffle). */
+function zonesPrint(state: GameState): string {
+  const card = (c: unknown): string => {
+    if (!c || typeof c !== "object") return String(c);
+    const x = c as { instanceId?: string; commandHeld?: boolean; faceDown?: boolean; stackedCards?: Array<{ instanceId: string }> };
+    return `${x.instanceId}${x.commandHeld ? "H" : ""}${x.faceDown ? "F" : ""}[${(x.stackedCards ?? []).map((s) => s.instanceId).sort().join(",")}]`;
+  };
+  return Object.entries(state.players)
+    .map(([pid, p]) =>
+      Object.entries(p as unknown as Record<string, unknown>)
+        .filter(([, v]) => Array.isArray(v))
+        .map(([zone, v]) => `${pid}.${zone}:${(v as unknown[]).map(card).sort().join(",")}`)
+        .join("|"),
+    )
+    .join("#");
+}
+
+const ALL_LIST_TITLE = "すべての操作（カードごと）";
 const CHECK_RESET = "選び直す（チェックをすべて外す）";
 /** `callPick`: the verb opens the selection window to pick the card a コール unit pays the rush of. */
 type Verb = { label: string; items: MenuItem[]; callPick?: string };
@@ -163,9 +194,11 @@ type Mode =
       entry?: string;
       /** The start phase's steps, asked once when the phase begins and assist leaves a choice (askStartPhase). */
       start?: boolean;
+      /** The one card the popup is about: its stats and first effect line show under the title. */
+      cardId?: string;
     }
   | { kind: "target"; prompt: string; targets: Target[]; cursor: number }
-  | { kind: "list"; title: string; items: MenuItem[]; labels: string[]; cursor: ListCursor };
+  | { kind: "list"; title: string; items: MenuItem[]; labels: string[]; cursor: ListCursor; grouped?: boolean };
 
 type DialogItem = { kind: "card"; id: string; items: MenuItem[] } | { kind: "button"; items: MenuItem[] };
 
@@ -173,14 +206,33 @@ const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_b
 const PASS_LIKE = /^(pass_|skip_|cancel_|end_phase$)/;
 /** Drag and drop: the moves a card dropped on a zone (not on a card) can mean. */
 const DROP_ZONES: Record<string, (action: GameAction) => boolean> = {
-  [`${HUMAN}:rush`]: (a) => a.type === "rush" || (a.type === "initiate_command_payment" && a.kind === "category_use"),
-  [`${HUMAN}:battle`]: (a) => a.type === "move_to_battle" || (a.type === "initiate_command_payment" && a.kind === "battle_entry"),
+  // ゾードラッシュ（追加条件で素材を選ぶ L ユニット等）と手札・コマンドなどから出る「self_rush_from_zone」も
+  // ラッシュエリアへのドロップで始める（2026-11-29、ダイタンケンのドラッグが「そこへは動かせません」になった件）。
+  [`${HUMAN}:rush`]: (a) =>
+    a.type === "rush" ||
+    a.type === "begin_zord_setup" ||
+    a.type === "self_rush_from_zone" ||
+    (a.type === "initiate_command_payment" && a.kind === "category_use"),
+  // ライド: ビークルのカードに落とすほか、バトルエリアの帯に落としても始める（ビークルが複数なら一覧から選ぶ）。
+  [`${HUMAN}:battle`]: (a) => a.type === "move_to_battle" || a.type === "mount_ride" || (a.type === "initiate_command_payment" && a.kind === "battle_entry"),
   [`${HUMAN}:command`]: (a) => a.type === "charge_command",
   [`${HUMAN}:power`]: (a) => a.type === "charge_power",
-  [`${CPU}:rush`]: (a) => a.type === "battle" || a.type === "strike",
-  [`${CPU}:battle`]: (a) => a.type === "battle" || a.type === "strike",
+  // ウイング: 相手に落とすと、まずホールドする（相手のカードに落としたときはそのままそのカードへアタックする）。
+  [`${CPU}:rush`]: (a) => a.type === "battle" || a.type === "strike" || a.type === "hold_for_wing",
+  [`${CPU}:battle`]: (a) => a.type === "battle" || a.type === "strike" || a.type === "hold_for_wing",
   [`${CPU}:command`]: (a) => a.type === "strike",
 };
+
+/**
+ * Whether dropping `action`'s card on `to` makes that move: on a card the action names (attack target,
+ * vehicle...), else on a zone whose moves include it. dropCard prefers the card matches when there are any.
+ */
+export function dropOnCard(action: GameAction, to: { instanceId?: string }, fromId: string): boolean {
+  return !!to.instanceId && to.instanceId !== fromId && actionInstanceIds(action).includes(to.instanceId);
+}
+export function dropOnZone(action: GameAction, zone: string | undefined): boolean {
+  return !!DROP_ZONES[zone ?? ""]?.(action);
+}
 export const TYPE_LABELS: Record<string, string> = {
   unit: "ユニット",
   operation: "オペレーション",
@@ -216,10 +268,23 @@ export class GuiMatch {
   private dialogButtonRows = DIALOG_BUTTONS;
   /** Seq of the last reveal notice (GameState.lastReveal) shown; a newer one opens the reveal window. */
   private revealSeen: number;
-  private revealOpen: NonNullable<GameState["lastReveal"]> | null = null;
+  /**
+   * Reveal notices still to show, oldest first: the window shows the first. One move can turn up cards more than once
+   * (both decks, or one effect after another; engine lastReveal.earlier), so each gets its own window in turn.
+   */
+  private revealQueue: Array<NonNullable<GameState["lastReveal"]>> = [];
+  private get revealOpen(): NonNullable<GameState["lastReveal"]> | null {
+    return this.revealQueue[0] ?? null;
+  }
   /** A card the shell points at outside the board rows (a discard or power zone card): shown in the detail panel. */
   inspectCardId: string | null = null;
   private showLog = false;
+  /** How many log lines the log view is scrolled back from the newest (0 = follows the newest). */
+  private logBack = 0;
+  /** The last drawn log: its wrapped line count and how many lines fit (for scrollLog's limits). */
+  private logShape = { total: 0, fit: 0 };
+  /** Wrapped log lines, kept while the log and the wrap width stay the same. */
+  private logWrapCache: { width: string; first: number; wrapped: string[][]; lines: string[] } | null = null;
   private syncedVersion = -1;
   private toastText = "";
   private toastFrames = 0;
@@ -337,8 +402,15 @@ export class GuiMatch {
     this.mode = { kind: "board" };
     const reveal = this.state().lastReveal;
     if (reveal && reveal.seq > this.revealSeen) {
+      // 自分が選んでいる窓にもう出ているカードだけの公開（山札の上をオモテにしてから選ぶ窓。engine rules/deckSearchReveal.ts
+      // の revealOpenedDeckCards）は、窓で見えているので重ねて出さない。相手の画面には公開の窓として出る。
+      const pending = this.state().pendingEffectChoice;
+      const inMyWindow = new Set(pending && pending.playerId === HUMAN ? [...pending.validInstanceIds, ...(pending.viewedInstanceIds ?? [])] : []);
+      const notices = [...(reveal.earlier ?? []), reveal].filter(
+        (n) => n.seq > this.revealSeen && !(n.cards.length > 0 && n.cards.every((c) => c.destination === "stay" && inMyWindow.has(c.instanceId))),
+      );
       this.revealSeen = reveal.seq;
-      this.revealOpen = reveal;
+      this.revealQueue.push(...notices);
     }
     if (this.dialogVersion !== this.session.version) {
       this.dialogVersion = this.session.version;
@@ -355,6 +427,9 @@ export class GuiMatch {
       if (fallback >= 0) this.setFocus(fallback, Math.min(this.focusIndex, this.rows[fallback]!.tiles.length - 1));
       else this.focusedId = null;
     }
+    // The end-turn button works for the turn it was pressed on only. Left over (the turn ended
+    // while it ran), it kept the next turn's start-phase popup and battle-entry popups shut.
+    if (this.endTurnOn !== null && this.state().turn !== this.endTurnOn) this.endTurnOn = null;
     this.askBattleEntry();
     this.askStartPhase();
   }
@@ -459,6 +534,33 @@ export class GuiMatch {
    * Shows the cards of board row `row` that are `delta` cards further right (left when negative):
    * a swipe over the row, or a tap on its ‹n / n› mark. A focus in the row stays on a shown card.
    */
+  /** Scrolls the open log: positive goes back to older lines, negative toward the newest. False when it did not move. */
+  scrollLog(delta: number): boolean {
+    if (!this.showLog) return false;
+    const max = Math.max(0, this.logShape.total - this.logShape.fit);
+    const next = Math.max(0, Math.min(max, this.logBack + delta));
+    if (next === this.logBack) return false;
+    this.logBack = next;
+    return true;
+  }
+
+  /** The whole log wrapped to the detail panel's width (cached per line: the log only grows at the end and drops from the front). */
+  private wrappedLog(wrap: WrapOptions): string[] {
+    const log = this.session.log;
+    const width = `${wrap.fontPx}/${wrap.maxWidthPx}`;
+    const first = this.session.logDropped;
+    let cache = this.logWrapCache;
+    if (!cache || cache.width !== width || first < cache.first || first > cache.first + cache.wrapped.length) {
+      cache = { width, first, wrapped: [], lines: [] };
+    }
+    const drop = first - cache.first;
+    const kept = cache.wrapped.slice(drop);
+    if (drop === 0 && kept.length === log.length) return cache.lines;
+    const wrapped = [...kept, ...log.slice(kept.length).map((l) => wrapText(l, wrap))];
+    this.logWrapCache = { width, first, wrapped, lines: wrapped.flat() };
+    return this.logWrapCache.lines;
+  }
+
   scrollRow(row: number, delta: number): boolean {
     this.sync();
     const target = this.rows[row];
@@ -540,11 +642,14 @@ export class GuiMatch {
     const state = this.state();
     const pending = state.pendingEffectChoice;
     if (!pending || pending.playerId !== HUMAN || pending.deckOrderMeta || pending.mayConfirm || pending.revealGate) return false;
-    if (pending.selectCount !== undefined && pending.selectCount < 2) return false;
+    if (pending.selectCount !== undefined && pending.selectCount < 2 && !pending.multiPick) return false;
     const picks = this.cardPicks(state);
     if (picks.length < 2) return false;
-    const tried = this.engine.applyAction(state, picks[0]!);
-    return tried.ok && !!tried.state && sameChoice(tried.state.pendingEffectChoice, pending);
+    // 最初の候補だけでは決まらない選択もある（RS-439 バトルシャーク: Lユニットを選ぶと1枚で終わり、L・Rナンバーなら2枚まで）。
+    return picks.slice(0, 4).some((pick) => {
+      const tried = this.engine.applyAction(state, pick);
+      return tried.ok && !!tried.state && sameChoice(tried.state.pendingEffectChoice, pending);
+    });
   }
 
   /** The card picks the human can make in a state (the window's cards). */
@@ -616,38 +721,52 @@ export class GuiMatch {
     const reset: MenuItem = { option: { label: CHECK_RESET, action: { type: "check_reset" } as unknown as GameAction }, index: -1, checkToggle: "" };
     if (!draft.open) {
       // The last pick ended the choice (the most cards it takes): 確定 sends the picks.
-      const label = `${ACTION_LABELS.confirm_effect_choice}（${draft.picks.length}枚）`;
+      const label = this.checkConfirmLabel(draft.picks.length);
       buttons.push({ kind: "button", items: [{ option: { label, action: { type: "confirm_effect_choice" } as unknown as GameAction }, index: -1, commit: picks }] });
     } else {
       // The moves the choice offers after the picks (確定, 選ばない…), each sent after the picks.
       const index = indexInstances(draft.state);
-      for (const action of this.engine.getLegalActions(draft.state)) {
-        if ((action as { playerId?: string }).playerId !== HUMAN) continue;
+      const legal = this.engine.getLegalActions(draft.state).filter((a) => (a as { playerId?: string }).playerId === HUMAN);
+      const hasConfirm = legal.some((a) => a.type === "confirm_effect_choice");
+      for (const action of legal) {
         if (action.type === "resolve_effect_choice" && locateInstance(draft.state, action.instanceId)) continue;
         let label = describeAction(draft.state, action, index);
-        if (action.type === "confirm_effect_choice" && draft.picks.length > 0) label = `${label}（${draft.picks.length}枚）`;
+        if (action.type === "confirm_effect_choice" && draft.picks.length > 0) label = this.checkConfirmLabel(draft.picks.length);
+        let pressLike = PASS_LIKE.test(action.type);
+        // 「N枚まで」の選択の多くは、確定のかわりに「選ばない」で選び終える（RK-022 ライダーパス・XG2-070・XG3-027…）。チェックした
+        // カードが残るなら、それは「選択を確定」（確定があればそちらだけ）。残らない選択（RS-042 ジャスティスフラッシャーなど
+        // ちょうどN枚）の「選ばない」はそのまま（2026-11-21）。
+        if (action.type === "skip_effect_choice" && draft.picks.length > 0 && this.skipKeepsPicks(draft, action)) {
+          if (hasConfirm) continue;
+          label = this.checkConfirmLabel(draft.picks.length);
+          pressLike = false;
+        }
         const item: DialogItem = { kind: "button", items: [{ option: { label, action }, index: -1, commit: [...picks, action] }] };
-        (PASS_LIKE.test(action.type) ? pass : buttons).push(item);
+        (pressLike ? pass : buttons).push(item);
       }
     }
     if (draft.picks.length > 0) buttons.push({ kind: "button", items: [reset] });
     return [...cards, ...viewed, ...buttons, ...pass];
   }
 
+  /** 「選択を確定（N枚）」, or 「この順で確定（N枚）」 when the order of the picks matters (orderedPicks). */
+  private checkConfirmLabel(count: number): string {
+    return `${this.state().pendingEffectChoice?.orderedPicks ? "この順で確定" : ACTION_LABELS.confirm_effect_choice}（${count}枚）`;
+  }
+
+  /** Whether 「選ばない」 after the checked picks keeps them (the board differs from 「選ばない」 with nothing checked). */
+  private skipKeepsPicks(draft: CheckDraft, skip: GameAction): boolean {
+    const after = this.engine.applyAction(draft.state, skip);
+    const none = this.engine.applyAction(this.state(), skip);
+    if (!after.ok || !after.state) return false;
+    if (!none.ok || !none.state) return true;
+    return zonesPrint(after.state) !== zonesPrint(none.state);
+  }
+
   /** Sends the checked picks and the pressed button's move to the session, one by one. */
   private commitChecks(steps: GameAction[]): StepResult | null {
     this.mode = { kind: "board" };
-    let last: StepResult | null = null;
-    for (const step of steps) {
-      const key = JSON.stringify(step);
-      const index = this.session.humanOptions().findIndex((o) => JSON.stringify(o.action) === key);
-      if (index < 0) {
-        last = { ok: false, error: "選択できませんでした" };
-        break;
-      }
-      last = this.session.chooseHuman(index);
-      if (!last.ok) break;
-    }
+    const last = this.session.chooseHumanActions(steps);
     if (last) this.message = last.ok ? `あなた: ${steps.length > 1 ? `${steps.length - 1}枚を選んで確定` : last.label}` : `エラー: ${last.error}`;
     return last;
   }
@@ -660,7 +779,7 @@ export class GuiMatch {
     const pass: DialogItem[] = [];
     for (const item of this.allItems()) {
       const id = actionTargetId(item.option.action) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
-      if (id && locateInstance(this.state(), id)) {
+      if (id && locateInstance(this.state(), id) && !isPantherClawLoopStop(this.state(), item.option.action)) {
         const list = cards.get(id) ?? [];
         list.push(item);
         cards.set(id, list);
@@ -733,9 +852,9 @@ export class GuiMatch {
       .map((item) => ({ label: item.option.label, items: [item] }));
   }
 
-  private openPopup(title: string, anchor: Rect, verbs: Verb[], preferPass = false): void {
+  private openPopup(title: string, anchor: Rect, verbs: Verb[], preferPass = false, cardId?: string): void {
     if (verbs.length === 0) {
-      this.message = this.humanActive() ? "できる操作はありません" : "CPU の手番です";
+      this.message = this.humanActive() ? "できる操作はありません" : `${this.session.waitingText()}です`;
       return;
     }
     const cursor = new ListCursor();
@@ -747,16 +866,126 @@ export class GuiMatch {
         cursor.move(0);
       }
     }
-    this.mode = { kind: "popup", title, anchor, verbs, cursor };
+    this.mode = { kind: "popup", title, anchor, verbs, cursor, ...(cardId ? { cardId } : {}) };
   }
 
   /** `variants`: the moves of one verb; rows drop the start they share, so a narrow screen still shows what differs. */
   private openList(title: string, items: MenuItem[], variants = false): void {
     if (items.length === 0) return;
     const cursor = new ListCursor();
-    cursor.reset(items.length, LIST_ROWS);
+    cursor.reset(items.length, this.listRows());
     const labels = items.map((i) => i.option.label);
     this.mode = { kind: "list", title, items, labels: this.placeDuplicates(items, labels, variants ? variantLabels(labels) : labels), cursor };
+  }
+
+  /**
+   * 「すべての操作」: every move, the moves of one card next to each other (in the order the card first
+   * comes), shown as a line per card with its verbs as buttons. The cursor still steps move by move.
+   */
+  private openAllList(): void {
+    const all = this.allItems();
+    if (all.length === 0) return;
+    const order: (string | null)[] = [];
+    const byCard = new Map<string | null, MenuItem[]>();
+    for (const item of all) {
+      const key = actionSubjectId(item.option.action) ?? null;
+      if (!byCard.has(key)) order.push(key);
+      byCard.set(key, [...(byCard.get(key) ?? []), item]);
+    }
+    // Moves of no card (フェイズ終了 and the like) come last, one line each.
+    const sorted = [...order.filter((k) => k !== null), ...order.filter((k) => k === null)].flatMap((k) => byCard.get(k)!);
+    const cursor = new ListCursor();
+    cursor.reset(sorted.length, this.listRows());
+    const labels = sorted.map((i) => i.option.label);
+    this.mode = { kind: "list", title: ALL_LIST_TITLE, items: sorted, labels: this.placeDuplicates(sorted, labels, labels), cursor, grouped: true };
+  }
+
+  /**
+   * The visible moves of a grouped list laid out from y = 0: a line per card (name on the left, verb buttons
+   * to its right, wrapping onto more lines of the same card), a whole-width button for a move of no card.
+   */
+  private groupedLayout(mode: Extract<Mode, { kind: "list" }>, x: number, w: number): { rows: MenuRowView[]; groups: MenuGroupView[]; lines: number } {
+    const g = this.geometry;
+    const rowH = menuRowHeight(g);
+    // Finger-sized rows get padded buttons; a PC's short rows keep the buttons nearly row-high.
+    const pad = rowH >= 36 ? 4 : 1;
+    const gap = rowH >= 36 ? 6 : 4;
+    const visible: { index: number; key: string | null; name: string; verb: string }[] = [];
+    for (let r = 0; r < mode.cursor.rows; r++) {
+      const index = mode.cursor.rowToIndex(r);
+      if (index < 0) break;
+      const key = actionSubjectId(mode.items[index]!.option.action) ?? null;
+      const name = key ? this.instanceName(key) : "";
+      visible.push({ index, key, name, verb: key ? dropCardName(mode.labels[index]!, name) : mode.labels[index]! });
+    }
+    // Two copies of a card tell their places apart (placeDuplicates: 「（自手札1）」): that goes with the name.
+    for (let i = 0; i < visible.length; ) {
+      let j = i;
+      while (j < visible.length && visible[j]!.key === visible[i]!.key) j++;
+      const place = visible[i]!.verb.match(/（[^（）]+）$/)?.[0];
+      if (visible[i]!.key !== null && place && visible.slice(i, j).every((v) => v.verb.endsWith(place) && v.verb.length > place.length)) {
+        for (const v of visible.slice(i, j)) {
+          v.verb = v.verb.slice(0, -place.length).trim();
+          v.name = `${v.name}${place}`;
+        }
+      }
+      i = j;
+    }
+    const natural = (verb: string) => Math.max(64, Math.ceil(measureText(verb, g.fontPx)) + 24);
+    // The name column takes up to 42% of the menu, or more when every card's first verb still fits beside it.
+    const firstVerbs = visible.filter((v, i) => v.key !== null && visible[i - 1]?.key !== v.key).map((v) => natural(v.verb));
+    const nameCap = Math.max(Math.floor(w * 0.42), Math.min(Math.floor(w * 0.6), w - pad - Math.max(0, ...firstVerbs)));
+    const nameW = Math.min(nameCap, Math.ceil(Math.max(0, ...visible.map((v) => measureText(v.name, g.fontPx)))) + 16);
+    // A card whose verbs would wrap onto a second line gets them shortened to what differs (dropSharedEnd).
+    for (let i = 0; i < visible.length; ) {
+      let j = i;
+      while (j < visible.length && visible[j]!.key === visible[i]!.key) j++;
+      const run = visible.slice(i, j);
+      const room = w - nameW - pad;
+      if (run[0]!.key !== null && run.reduce((sum, v) => sum + natural(v.verb) + gap, -gap) > room) {
+        dropSharedEnd(run.map((v) => v.verb)).forEach((verb, k) => (run[k]!.verb = verb));
+      }
+      i = j;
+    }
+    const rows: MenuRowView[] = [];
+    const groups: MenuGroupView[] = [];
+    let line = -1;
+    let cx = 0;
+    let lastKey: string | null | undefined;
+    const newLine = (text: string) => {
+      line++;
+      const rect = { x, y: line * rowH + 1, w, h: rowH - 2 };
+      // A name longer than its column is cut to it, keeping a short 「（…）」 tail.
+      groups.push({ text: fitLineKeepTail(text, { fontPx: g.fontPx, maxWidthPx: nameW - 12 }), rect, nameRect: { x: x + 8, y: rect.y, w: nameW - 8, h: rect.h } });
+      cx = x + nameW;
+    };
+    for (const v of visible) {
+      if (v.key === null) {
+        newLine("");
+        rows.push({ text: fitLineKeepTail(v.verb, { fontPx: g.fontPx, maxWidthPx: w - 20 }), selected: v.index === mode.cursor.index, rect: { x: x + pad, y: line * rowH + 1 + pad, w: w - pad * 2, h: rowH - 2 - pad * 2 } });
+        lastKey = undefined;
+        continue;
+      }
+      const want = natural(v.verb);
+      if (v.key !== lastKey) newLine(v.name);
+      else if (cx + want > x + w - pad) newLine("");
+      const bw = Math.min(x + w - pad - cx, want);
+      rows.push({
+        text: fitLineKeepTail(v.verb, { fontPx: g.fontPx, maxWidthPx: bw - 12 }),
+        selected: v.index === mode.cursor.index,
+        rect: { x: cx, y: line * rowH + 1 + pad, w: bw, h: rowH - 2 - pad * 2 },
+      });
+      cx += bw + gap;
+      lastKey = v.key;
+    }
+    return { rows, groups, lines: line + 1 };
+  }
+
+  /** Rows the "every action" list shows at once: LIST_ROWS, or fewer when finger-sized rows would overflow the board. */
+  private listRows(): number {
+    const g = this.geometry;
+    const rowH = menuRowHeight(g);
+    return Math.max(3, Math.min(LIST_ROWS, Math.floor((g.board.h - g.lineHeight - rowH - 10) / rowH)));
   }
 
   private focusedRect(): Rect {
@@ -779,7 +1008,7 @@ export class GuiMatch {
       // The popup title already names the card, so drop it from each row.
       const name = this.cardName(tile.cardId);
       const short = verbs.map((verb) => ({ ...verb, label: dropCardName(verb.label, name) }));
-      this.openPopup(name, this.focusedRect(), short);
+      this.openPopup(name, this.focusedRect(), short, false, tile.kind === "hidden" ? undefined : tile.cardId);
     } else {
       this.openPopup("全体の操作", this.geometry.endButton, this.globalVerbs());
     }
@@ -798,7 +1027,9 @@ export class GuiMatch {
       const at = locateInstance(state, id);
       if (!at) return null;
       const zone = (state.players[at.player] as unknown as Record<string, { instanceId: string }[]>)[at.zone] ?? [];
-      return { place: `${at.player === HUMAN ? "自" : "敵"}${zoneLabel(at.zone)}`, position: zone.findIndex((c) => c.instanceId === id) + 1 };
+      // The deck's order is not something the player knows (対人戦 does not even send it): no number there.
+      const position = at.zone === "deck" ? 0 : zone.findIndex((c) => c.instanceId === id) + 1;
+      return { place: `${at.player === HUMAN ? "自" : "敵"}${zoneLabel(at.zone)}`, position };
     };
     return labels.map((label, i) => {
       const group = groups.get(label)!;
@@ -810,8 +1041,8 @@ export class GuiMatch {
       if (places.length === 0) return shown[i]!;
       const samePlace = places.every((w) => w.place === places[0]!.place);
       const text = samePlace
-        ? `${places[0]!.place}${places.map((w) => w.position).join("・")}`
-        : places.map((w) => `${w.place}${w.position}`).join("・");
+        ? `${places[0]!.place}${places.map((w) => w.position || "").filter(Boolean).join("・")}`
+        : places.map((w) => `${w.place}${w.position || ""}`).join("・");
       return `${shown[i]}（${text}）`;
     });
   }
@@ -959,6 +1190,25 @@ export class GuiMatch {
     this.endTurnOn = this.state().turn;
   }
 
+  /**
+   * What the "end turn" button would skip, to ask before it does, or null when ending the turn skips
+   * nothing (only end/pass moves are open) and needs no second press.
+   */
+  endTurnWarning(): string | null {
+    this.sync();
+    if (!this.humanActive() || this.state().activePlayer !== HUMAN || this.state().winner) return null;
+    const moves = this.options().filter((o) => !PASS_LIKE.test(o.action.type));
+    if (moves.length === 0) return null;
+    const attackers = new Set(
+      moves.flatMap((o) => (o.action.type === "battle" ? [o.action.attackerInstanceId] : o.action.type === "strike" ? [o.action.instanceId] : [])),
+    );
+    if (attackers.size > 0) return `アタック・ストライクできるユニットが ${attackers.size} 体あります`;
+    const types = new Set(moves.map((o) => o.action.type));
+    if (types.has("charge_power") || types.has("charge_command")) return "まだチャージしていません";
+    if (types.has("rush") || types.has("play_operation")) return "まだ出せるカードがあります";
+    return `まだできる操作が ${moves.length} 件あります`;
+  }
+
   /** The "end turn" button is still working. */
   get endingTurn(): boolean {
     return this.endTurnOn !== null;
@@ -976,6 +1226,10 @@ export class GuiMatch {
       if (index !== null) return { item: { option: options[index]!, index }, endTurn: true };
       if (this.state().turn === this.endTurnOn) this.message = "ターン終了を止めました: 選ぶ操作があります";
       this.endTurnOn = null;
+      // The choice it stopped on opens as it would have without the button.
+      this.askBattleEntry();
+      this.askStartPhase();
+      if (this.mode.kind !== "board") return null;
     }
     const index = assistMove(this.state(), options, this.assist);
     return index === null ? null : { item: { option: options[index]!, index }, endTurn: false };
@@ -1016,8 +1270,7 @@ export class GuiMatch {
     if (!this.humanActive() || this.dialogShown()) return null;
     this.mode = { kind: "board" };
     const own = this.allItems().filter((item) => actionSubjectId(item.option.action) === fromId);
-    const onCard = to.instanceId && to.instanceId !== fromId ? own.filter((item) => actionInstanceIds(item.option.action).includes(to.instanceId!)) : [];
-    const fits = DROP_ZONES[to.zone ?? ""];
+    const onCard = own.filter((item) => dropOnCard(item.option.action, to, fromId));
     // A hand card dropped on a コール unit (or the unit dropped on the hand card): rush it holding that unit.
     const calls = this.callRushItems();
     const viaCall = to.instanceId
@@ -1026,14 +1279,25 @@ export class GuiMatch {
           ...(calls.get(fromId) ?? []).filter((item) => actionSubjectId(item.option.action) === to.instanceId),
         ]
       : [];
-    const items = viaCall.length > 0 ? viaCall : onCard.length > 0 ? onCard : fits ? own.filter((item) => fits(item.option.action)) : [];
+    const items = viaCall.length > 0 ? viaCall : onCard.length > 0 ? onCard : own.filter((item) => dropOnZone(item.option.action, to.zone));
     if (items.length === 0) {
       if (own.length > 0 || calls.has(fromId)) this.message = "そこへは動かせません";
       return null;
     }
     const at = this.findTile(fromId);
     if (at) this.setFocus(at.row, at.index);
-    if (items.length === 1) return this.execute(items[0]!);
+    if (items.length === 1) {
+      const result = this.execute(items[0]!);
+      // ウイングのホールドを相手のカードに落としたとき: ホールドの後、そのカードへのアタックが1通りならそのまま続ける。
+      if (result.ok && items[0]!.option.action.type === "hold_for_wing" && to.instanceId) {
+        this.sync();
+        const attack = this.allItems().filter(
+          (item) => item.option.action.type === "battle" && actionSubjectId(item.option.action) === fromId && dropOnCard(item.option.action, to, fromId),
+        );
+        if (attack.length === 1 && this.mode.kind === "board" && !this.dialogShown()) return this.execute(attack[0]!);
+      }
+      return result;
+    }
     this.openList(this.instanceName(fromId), items, true);
     return null;
   }
@@ -1061,7 +1325,8 @@ export class GuiMatch {
   /** The reveal window closes on a tap, ○ or ×; other input waits until it does. */
   private dispatchReveal(event: LogicalInput): StepResult | null {
     if (event.type === "confirm" || event.type === "cancel" || event.type === "select") {
-      this.revealOpen = null;
+      this.revealQueue.shift();
+      if (this.revealOpen) return null;
       this.askBattleEntry();
       this.askStartPhase();
     }
@@ -1094,13 +1359,16 @@ export class GuiMatch {
         else return this.endPhase();
         break;
       case "allActions":
-        this.openList("すべての操作", this.allItems());
+        this.openAllList();
         break;
       case "toggleLog":
       case "tabNext":
       case "tabPrev":
         if (this.dialogActive()) this.dialogHidden = false;
-        else this.showLog = !this.showLog;
+        else {
+          this.showLog = !this.showLog;
+          this.logBack = 0;
+        }
         break;
       case "focusTile": {
         const row = this.rows[event.row];
@@ -1118,7 +1386,8 @@ export class GuiMatch {
           // One card: the title names it; several: each row keeps its card name.
           return event.instanceIds.length === 1 ? own.map((verb) => ({ ...verb, label: dropCardName(verb.label, name) })) : own;
         });
-        if (verbs.length > 0) this.openPopup(event.title, event.anchor, verbs);
+        const only = event.instanceIds.length === 1 ? this.instanceCardId(event.instanceIds[0]!) : undefined;
+        if (verbs.length > 0) this.openPopup(event.title, event.anchor, verbs, false, only);
         break;
       }
       case "select":
@@ -1180,7 +1449,7 @@ export class GuiMatch {
         this.dialogHidden = true;
         break;
       case "allActions":
-        this.openList("すべての操作", this.allItems());
+        this.openAllList();
         break;
       default:
         break;
@@ -1226,7 +1495,7 @@ export class GuiMatch {
         this.mode = { kind: "board" };
         return this.endPhase();
       case "allActions":
-        this.openList("すべての操作", this.allItems());
+        this.openAllList();
         return null;
       case "focusTile": {
         // The battle-entry popup leaves the attack targets lit on the board: a tap on one attacks it.
@@ -1342,6 +1611,11 @@ export class GuiMatch {
     return this.state().definitions[cardId]?.name ?? cardId;
   }
 
+  /** The card id of an instance on the board, for a popup about it (undefined when not found). */
+  private instanceCardId(id: string): string | undefined {
+    return locateInstance(this.state(), id)?.card.cardId;
+  }
+
   private instanceName(id: string): string {
     const at = locateInstance(this.state(), id);
     return at ? this.cardName(at.card.cardId) : id;
@@ -1391,7 +1665,7 @@ export class GuiMatch {
   }
 
   private boxRows(cursor: ListCursor, labels: string[], top: number, x: number, w: number, wrap: WrapOptions): MenuRowView[] {
-    const g = this.geometry;
+    const rowH = menuRowHeight(this.geometry);
     const rows: MenuRowView[] = [];
     for (let r = 0; r < cursor.rows; r++) {
       const index = cursor.rowToIndex(r);
@@ -1399,7 +1673,7 @@ export class GuiMatch {
       rows.push({
         text: fitLineKeepTail(labels[index]!, wrap),
         selected: index === cursor.index,
-        rect: { x, y: top + r * g.lineHeight, w, h: g.lineHeight },
+        rect: { x, y: top + r * rowH, w, h: rowH },
       });
     }
     return rows;
@@ -1484,11 +1758,19 @@ export class GuiMatch {
       const marks: ScrollMark[] = [];
       const fitTile: WrapOptions = { fontPx: g.fontPx, maxWidthPx: g.tileW - 4 };
       const orderChoice = state.pendingEffectChoice?.deckOrderMeta ? state.pendingEffectChoice : undefined;
-      const orderOf = (id: string) => (orderChoice?.selectedInstanceIds ?? []).indexOf(id) + 1;
-      const checked = new Set(this.checkMode() ? this.checkDraft().picks : []);
+      // 選んだ順で結果が変わる選択（orderedPicks: RS-108 出す順番など）のチェックは、チェックのかわりに選んだ順の番号（2026-11-21）。
+      const orderedChecks = this.checkMode() && state.pendingEffectChoice?.orderedPicks ? this.checkDraft().picks : null;
+      const orderOf = (id: string) => (orderedChecks ?? orderChoice?.selectedInstanceIds ?? []).indexOf(id) + 1;
+      const checked = new Set(this.checkMode() && !orderedChecks ? this.checkDraft().picks : []);
       // 選べるカードと一緒に出る、見るだけのカード（「自軍山札を見て…」の山札の残りなど）は「対象外」。選べるカードが
-      // ない窓（山札の上の1枚を見て上か下かを選ぶ、選べるカードがない山札を見る窓）では「選択対象」。
-      const viewNote = cardItems.some((i) => i.items.length > 0) ? "対象外" : "選択対象";
+      // ない窓のうち、山札の上の1枚を見て上か下かを選ぶ窓では、見ているカードが「選択対象」。「自軍山札を見て…を選び」で
+      // 選べるカードがない窓（engine rules/deckLook.ts、XG3-063 ドレイクMF【キャストオフ】でドレイクRFがない）は山札が
+      // 見えるだけなので、全部「対象外」。答えが「選ばない」だけの窓（RS-667 ジャン・ボエールで炎神のMユニットがない。
+      // 山札は viewedInstanceIds で見せる）も同じ。
+      const deckLook = new Set(state.pendingEffectChoice?.deckLookInstanceIds ?? []);
+      const anyPickable = cardItems.some((i) => i.items.length > 0);
+      const noAnswer = !buttonItems.some((b) => b.items.some((i) => !PASS_LIKE.test(i.option.action.type)));
+      const viewNoteOf = (id: string) => (anyPickable || noAnswer || deckLook.has(id) ? "対象外" : "選択対象");
       // 選べるカードの下: 山札から選ぶ窓（「自軍山札を見て…を選び」）は「選択可能」、山札に戻す順番の窓は「選択対象」、
       // ほかはカードのある場所（自バトル など）。
       const pickCaption = (at: { player: string; zone: string }) =>
@@ -1499,6 +1781,7 @@ export class GuiMatch {
         shown.forEach((item, slot) => {
           const at = locateInstance(state, item.id)!;
           const viewing = item.items.length === 0;
+          const viewNote = viewNoteOf(item.id);
           // A card the human is looking at is face up to them, even from the enemy deck.
           const tile = cardTile(this.engine, state, viewing ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           const index = this.dialogOffset + slot;
@@ -1528,7 +1811,8 @@ export class GuiMatch {
       const cursor = new ListCursor();
       // As many buttons as the board has room for (a number choice can offer 0〜9 and 選ばない), at least DIALOG_BUTTONS.
       const board = this.geometry.board;
-      const room = Math.max(DIALOG_BUTTONS, Math.floor((board.y + board.h - y - 8) / g.lineHeight));
+      const rowH = menuRowHeight(g);
+      const room = Math.max(DIALOG_BUTTONS, Math.floor((board.y + board.h - y - 8) / rowH));
       // A line for the ▲▼ marks when the buttons don't all fit.
       cursor.reset(buttonItems.length, buttonItems.length > room ? room - 1 : room);
       this.dialogButtonRows = cursor.rows;
@@ -1540,7 +1824,7 @@ export class GuiMatch {
       const buttons = this.boxRows(cursor, buttonItems.map((i) => i.items[0]!.option.label), y, base.x + 4, base.w - 8, wrap).map(
         (row) => ({ ...row, selected: row.selected && buttonCursor >= 0 }),
       );
-      y += buttons.length * g.lineHeight;
+      y += buttons.length * rowH;
       const below = Math.max(0, buttonItems.length - cursor.offset - cursor.rows);
       if (cursor.offset > 0 || below > 0) {
         marks.push(...scrollMarks("rows", cursor.offset, below, "件", { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight }));
@@ -1572,7 +1856,7 @@ export class GuiMatch {
       const base = this.dialogRect();
       const wrap: WrapOptions = { fontPx: g.fontPx, maxWidthPx: base.w - 8 };
       let y = base.y + 4;
-      const titleLines: PanelLine[] = wrapText(revealSummary(state, reveal), { ...wrap, maxLines: 2 }).map((text, i) => {
+      const titleLines: PanelLine[] = wrapText(revealSummary(state, reveal, this.session.labels), { ...wrap, maxLines: 2 }).map((text, i) => {
         const line = { text, tone: (i === 0 ? "accent" : "dim") as PanelTone, rect: { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight } };
         y += g.lineHeight;
         return line;
@@ -1616,9 +1900,17 @@ export class GuiMatch {
     };
     let detailFull: GuiView["detailFull"];
     if (this.showLog && !dialogShown) {
-      const lines = this.session.log.slice(-g.detailLines * 2).flatMap((l) => wrapText(l, wrapDetail));
-      pushDetail("dim", ["── ログ ──"]);
-      pushDetail("body", lines.slice(-(g.detailLines - 1)));
+      const lines = this.wrappedLog(wrapDetail);
+      // One line for the heading, the rest for the log; scrolled back by logBack lines from the newest.
+      const fit = Math.max(1, Math.min(g.detailLines, Math.floor((detailBottom - lineY) / g.lineHeight)) - 1);
+      this.logBack = Math.max(0, Math.min(this.logBack, lines.length - fit));
+      this.logShape = { total: lines.length, fit };
+      const end = lines.length - this.logBack;
+      const start = Math.max(0, end - fit);
+      const marks = [start > 0 ? `▲${start}行` : "", this.logBack > 0 ? `▼${this.logBack}行` : ""].filter(Boolean).join(" ");
+      pushDetail("dim", [marks ? `── ログ ${marks} ──` : "── ログ ──"]);
+      // The turn banners (「━━ ターン5：CPUのターン ━━」) stand out from the rest.
+      for (const line of lines.slice(start, end)) pushDetail(line.startsWith("━━") ? "accent" : "body", [line]);
     } else {
       const { name, stats, text, fields } = this.detailFor(detailCard.cardId, detailCard.hidden);
       const def = detailCard.cardId && !detailCard.hidden ? this.state().definitions[detailCard.cardId] : undefined;
@@ -1677,29 +1969,62 @@ export class GuiMatch {
     let list: GuiBox | undefined;
     if (mode.kind === "popup") {
       // Fit the widest row, between a small card-sized popup and the whole board.
-      const widest = Math.max(...[mode.title, ...mode.verbs.map((v) => v.label)].map((t) => measureText(t, g.fontPx)));
-      const w = Math.min(g.board.w, Math.max(110, Math.ceil(widest) + 12));
+      const info = mode.cardId ? popupCardInfo(state.definitions[mode.cardId]) : [];
+      const widest = Math.max(...[mode.title, ...info.slice(0, 1), ...mode.verbs.map((v) => v.label)].map((t) => measureText(t, g.fontPx)));
+      const w = Math.min(g.board.w, Math.max(info.length > 0 ? 200 : 110, Math.ceil(widest) + 12));
       const rowsShown = Math.min(mode.verbs.length, POPUP_ROWS);
       const more = mode.verbs.length > POPUP_ROWS ? 1 : 0;
-      const h = (rowsShown + 1 + more) * g.lineHeight + 4;
+      const rowH = menuRowHeight(g);
+      const infoH = info.length * g.lineHeight;
+      const h = g.lineHeight + infoH + (rowsShown + more) * rowH + 4;
       const a = mode.anchor;
       const below = a.y + a.h + 2;
       const above = a.y - h - 2;
       const y = a.y < g.board.y + g.board.h / 2 || mode.entry ? Math.min(below, g.footer.y - h) : Math.max(g.board.y, above);
-      const x = Math.max(g.board.x, Math.min(a.x, g.side.x + g.side.w - w - 2));
+      // Inside the screen too (the web frame reaches 14 px past the rect): a phone's side column can reach past its right edge.
+      const x = Math.max(g.board.x, Math.min(a.x, g.side.x + g.side.w - w - 2, g.width - w - 16));
       const wrap: WrapOptions = { fontPx: g.fontPx, maxWidthPx: w - 8 };
       popup = {
         rect: { x, y, w, h },
         title: fitLine(mode.title, wrap),
         titleRect: { x: x + 4, y: y + 2, w: w - 8, h: g.lineHeight },
-        rows: this.boxRows(mode.cursor, mode.verbs.map((v) => v.label), y + 2 + g.lineHeight, x + 4, w - 8, wrap),
-        marks: boxMarks(mode.cursor, { x: x + 4, y: y + 2 + (rowsShown + 1) * g.lineHeight, w: w - 8, h: g.lineHeight }),
+        rows: this.boxRows(mode.cursor, mode.verbs.map((v) => v.label), y + 2 + g.lineHeight + infoH, x + 4, w - 8, wrap),
+        marks: boxMarks(mode.cursor, { x: x + 4, y: y + 2 + g.lineHeight + infoH + rowsShown * rowH, w: w - 8, h: rowH }),
+        ...(info.length > 0
+          ? {
+              info: info.map((text, i) => ({
+                text: fitLine(text, wrap),
+                tone: (i === 0 ? "body" : "dim") as PanelTone,
+                rect: { x: x + 4, y: y + 2 + g.lineHeight * (i + 1), w: w - 8, h: g.lineHeight },
+              })),
+            }
+          : {}),
+      };
+    } else if (mode.kind === "list" && mode.grouped) {
+      const b = g.board;
+      const x = b.x + 4;
+      const w = b.w - 8;
+      const laid = this.groupedLayout(mode, x + 4, w - 8);
+      const more = mode.items.length > mode.cursor.rows ? 1 : 0;
+      const rowH = menuRowHeight(g);
+      const h = g.lineHeight + (laid.lines + more) * rowH + 6;
+      const rect = { x, y: Math.max(b.y + 2, b.y + Math.floor((b.h - h) / 2)), w, h };
+      const top = rect.y + 3 + g.lineHeight;
+      const down = (r: Rect): Rect => ({ ...r, y: r.y + top });
+      list = {
+        rect,
+        title: fitLine(`${mode.title} ${mode.cursor.index + 1}/${mode.items.length}`, { fontPx: g.fontPx, maxWidthPx: w - 8 }),
+        titleRect: { x: x + 4, y: rect.y + 3, w: w - 8, h: g.lineHeight },
+        rows: laid.rows.map((row) => ({ ...row, rect: down(row.rect) })),
+        groups: laid.groups.map((group) => ({ ...group, rect: down(group.rect), nameRect: down(group.nameRect) })),
+        marks: boxMarks(mode.cursor, { x: x + 4, y: top + laid.lines * rowH, w: w - 8, h: rowH }),
       };
     } else if (mode.kind === "list") {
       const b = g.board;
-      const rowsShown = Math.min(mode.items.length, LIST_ROWS);
-      const more = mode.items.length > LIST_ROWS ? 1 : 0;
-      const h = (rowsShown + 1 + more) * g.lineHeight + 6;
+      const rowsShown = Math.min(mode.items.length, mode.cursor.rows);
+      const more = mode.items.length > mode.cursor.rows ? 1 : 0;
+      const rowH = menuRowHeight(g);
+      const h = g.lineHeight + (rowsShown + more) * rowH + 6;
       const rect = { x: b.x + 4, y: Math.max(b.y + 2, b.y + Math.floor((b.h - h) / 2)), w: b.w - 8, h };
       const wrap: WrapOptions = { fontPx: g.fontPx, maxWidthPx: rect.w - 8 };
       list = {
@@ -1707,7 +2032,7 @@ export class GuiMatch {
         title: fitLine(`${mode.title} ${mode.cursor.index + 1}/${mode.items.length}`, wrap),
         titleRect: { x: rect.x + 4, y: rect.y + 3, w: rect.w - 8, h: g.lineHeight },
         rows: this.boxRows(mode.cursor, mode.labels, rect.y + 3 + g.lineHeight, rect.x + 4, rect.w - 8, wrap),
-        marks: boxMarks(mode.cursor, { x: rect.x + 4, y: rect.y + 3 + (rowsShown + 1) * g.lineHeight, w: rect.w - 8, h: g.lineHeight }),
+        marks: boxMarks(mode.cursor, { x: rect.x + 4, y: rect.y + 3 + g.lineHeight + rowsShown * rowH, w: rect.w - 8, h: rowH }),
       };
     }
 
@@ -1727,14 +2052,16 @@ export class GuiMatch {
             : this.dialogActive()
               ? "盤面を確認中（L / × / R で選択ウィンドウに戻る）"
               : !this.humanActive()
-                ? "CPU の手番"
+                ? this.session.waitingText()
                 : mustEnter.length > 0
                   ? `「可能なら出る」ユニットを出すまで終われません: ${mustEnter.join("・")}`
                   : "十字:カード ○:操作 R:フェイズ終了 ×:全体 L:ログ △:全操作";
 
     return {
       geometry: g,
-      topBar: fitLine(topBarText(state), { fontPx: g.fontPx, maxWidthPx: g.width * 0.4 }),
+      topBar: fitLine(topBarText(state, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.width * 0.4 }),
+      topBarFull: topBarText(state, this.session.labels),
+      turnMine: turnPlayer(state) === HUMAN,
       toast: this.toastFrames > 0 ? fitLine(this.toastText, { fontPx: g.fontPx, maxWidthPx: g.width * 0.58 }) : "",
       phases: PHASE_ORDER.map((phase, i) => ({ label: PHASE_LABELS[phase] ?? phase, active: phase === state.phase, rect: g.phaseRects[i]! })),
       endButton: {
@@ -1743,7 +2070,7 @@ export class GuiMatch {
             ? [clipLine(phaseLabel, { fontPx: g.fontPx, maxWidthPx: g.endButton.w - 2 }), "終了", "R"]
             : [...wrapText(primary!.option.label, { fontPx: g.fontPx, maxWidthPx: g.endButton.w - 2 }).slice(0, 2), "R"]
           : state.activePlayer === CPU
-            ? ["CPU", "の番", ""]
+            ? [this.session.labels[CPU], "の番", ""]
             : mustEnter.length > 0
               ? ["出す", "ユニット", "R"]
               : ["", "×:操作", ""],
@@ -1751,8 +2078,8 @@ export class GuiMatch {
         rect: g.endButton,
       },
       strips: [
-        fitLine(playerStrip(this.engine, state, CPU), { fontPx: g.fontPx, maxWidthPx: g.strips[0].w - 8 }),
-        fitLine(playerStrip(this.engine, state, HUMAN), { fontPx: g.fontPx, maxWidthPx: g.strips[1].w - 8 }),
+        fitLine(playerStrip(this.engine, state, CPU, g.spelledStrip, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.strips[0].w - 8 }),
+        fitLine(playerStrip(this.engine, state, HUMAN, g.spelledStrip, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.strips[1].w - 8 }),
       ],
       rows,
       detailLines,
@@ -1780,7 +2107,8 @@ function scrollMarks(area: ScrollMark["area"], above: number, below: number, uni
   return marks;
 }
 
-function boxMarks(cursor: ListCursor, line: Rect): ScrollMark[] {
+/** The ▲▼ marks under a menu's rows, for the rows its cursor keeps out of view (tapped, they page it). */
+export function boxMarks(cursor: ListCursor, line: Rect): ScrollMark[] {
   return scrollMarks("rows", cursor.offset, Math.max(0, cursor.count - cursor.offset - cursor.rows), "件", line);
 }
 
@@ -1806,6 +2134,38 @@ export function variantLabels(labels: string[]): string[] {
   const short = labels.map((label) => label.slice(cut).trim());
   // Rows that still read the same get their cards' places added (placeDuplicates).
   return short.some((label) => label.length === 0) || new Set(short).size < new Set(labels).size ? labels : short;
+}
+
+/**
+ * What a card's popup shows under its name: 「必要パワー0 ・ BP1000 ・ S ・ WB」, then the first line of its effect.
+ * Only the parts a card has; nothing for an unknown card.
+ */
+/**
+ * One card's verb buttons when they don't fit on its line: the end they all share goes, with the particle
+ * before it (「パワーにチャージ」「コマンドにチャージ」 → 「パワー」「コマンド」). Unchanged when nothing
+ * sensible is shared or two would then read the same.
+ */
+export function dropSharedEnd(verbs: string[]): string[] {
+  if (verbs.length < 2) return verbs;
+  let n = 0;
+  const shortest = Math.min(...verbs.map((v) => v.length));
+  while (n < shortest && verbs.every((v) => v[v.length - 1 - n] === verbs[0]![verbs[0]!.length - 1 - n])) n++;
+  if (n < 2) return verbs;
+  const short = verbs.map((v) => v.slice(0, v.length - n).replace(/[にへをで]$/, "").trim());
+  return short.some((v) => v.length < 2) || new Set(short).size < new Set(verbs).size ? verbs : short;
+}
+
+export function popupCardInfo(def: GameState["definitions"][string] | undefined): string[] {
+  if (!def) return [];
+  const categories = ([] as string[]).concat(def.category ?? []);
+  const stats = [
+    def.powerCost !== undefined && def.powerCost !== null ? `必要パワー${def.powerCost}` : "",
+    def.bp !== undefined && def.bp !== null ? `BP${def.bp}` : "",
+    def.size ? String(def.size) : "",
+    categories.join("/"),
+  ].filter(Boolean);
+  const effect = effectParagraphs(def.text ?? "").split("\n")[0]?.trim() ?? "";
+  return [stats.join(" ・ "), effect].filter(Boolean);
 }
 
 /**

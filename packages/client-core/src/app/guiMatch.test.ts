@@ -5,8 +5,9 @@ import { input } from "../input/actions";
 import { hitTestGui } from "../input/devices";
 import { testEngine, testPlatform } from "../testing/engine";
 import { measureText } from "../text/wrap";
-import { dropCardName, variantLabels, type GuiView } from "./guiMatch";
+import { dropCardName, dropSharedEnd, popupCardInfo, variantLabels, type GuiView } from "./guiMatch";
 import { parseSharePayload } from "./share";
+import { computeWebDeckGeometry, computeWebGuiGeometry } from "../view/webGui";
 
 const VITA = { width: 480, height: 272 };
 
@@ -211,6 +212,70 @@ describe("GUI match (commercial-style controls)", () => {
       steps++;
     }
     expect(steps).toBeGreaterThanOrEqual(3);
+  });
+
+  // 2026-11-16「スタートフェイズで選択肢がある時にウインドウが開かないことがある」: 前のターンを「ターン終了」で終えると、
+  // そのターンの印（endTurnOn）が次の自分のターンまで残り、スタートフェイズのポップアップが開かなかった。
+  it("opens the start-phase popup on the turn after one ended with the end-turn button", () => {
+    const app = startGui(3);
+    app.updateSettings({ autoStart: false });
+    let checked = 0;
+    let ended = false;
+    for (let i = 0; i < 8000 && app.currentScreen === "match" && checked < 3; i++) {
+      const state = app.session!.state;
+      if (!humanTurn(app)) {
+        app.tick();
+        continue;
+      }
+      if (state.phase === "start" && state.activePlayer === "player1" && !app.view().gui!.dialog) {
+        if (ended) {
+          const gui = app.view().gui!;
+          expect(gui.popup?.title).toBe("スタートフェイズ");
+          checked++;
+          ended = false;
+        }
+        playOneStep(app, i);
+        continue;
+      }
+      if (state.phase === "rush" && state.activePlayer === "player1" && !app.view().gui!.dialog) {
+        app.endTurn();
+        ended = true;
+        for (let n = 0; n < 200 && humanTurn(app) && app.endingTurn; n++) app.tick();
+        if (humanTurn(app) && app.session!.state.activePlayer === "player1") ended = false; // stopped on a choice
+        if (humanTurn(app)) playOneStep(app, i);
+        continue;
+      }
+      playOneStep(app, i);
+    }
+    expect(checked).toBeGreaterThanOrEqual(3);
+  });
+
+  it("scrolls the open log back to older lines and back to the newest", () => {
+    const app = startGui(5);
+    // Play until the log no longer fits the panel.
+    for (let i = 0; i < 4000 && app.currentScreen === "match" && app.session!.log.length < 80; i++) {
+      if (!humanTurn(app)) app.tick();
+      else playOneStep(app, i);
+    }
+    expect(app.session!.log.length).toBeGreaterThanOrEqual(80);
+    while (app.view().gui!.dialog) app.dispatch(input.toggleLog); // peek past a pending window
+    if (!app.view().gui!.logShown) app.dispatch(input.toggleLog);
+    const gui = () => app.view().gui!;
+    expect(gui().logShown).toBe(true);
+    const newest = gui().detailLines.map((l) => l.text);
+    expect(newest[0]).toMatch(/^── ログ ▲\d+行 ──$/);
+    expect(app.scrollLog(-1)).toBe(false); // already at the newest
+    expect(app.scrollLog(5)).toBe(true);
+    const older = gui().detailLines.map((l) => l.text);
+    expect(older[0]).toMatch(/▼5行/);
+    // The lines move down by 5: the old top lines now sit 5 lines lower.
+    expect(older.slice(6)).toEqual(newest.slice(1, newest.length - 5));
+    // Far back stops at the first line; reopening the log starts at the newest again.
+    app.scrollLog(100000);
+    expect(gui().detailLines[0]!.text).not.toMatch(/▲/);
+    app.dispatch(input.toggleLog);
+    app.dispatch(input.toggleLog);
+    expect(gui().detailLines.map((l) => l.text)).toEqual(newest);
   });
 
   it("opens a selection window for pending decisions and resolves it", () => {
@@ -429,6 +494,40 @@ describe("cards an effect shows", () => {
     expect(app.view().gui!.dialog?.buttons.map((b) => b.text)).not.toEqual(["閉じる"]);
   });
 
+  it("shows each reveal one move made in turn (both decks: engine lastReveal.earlier), then the board", () => {
+    // ユーザー報告 2026-11-20「山札の上を見る効果で、見たカードが何か確認できずに処理が進んでしまう」: 公開が 2 回あった操作で、
+    // 最後の 1 回しか窓が開かなかった。
+    const app = startGui(5);
+    const session = app.session!;
+    const mine = session.state.players.player1.deck[0]!;
+    const theirs = session.state.players.player2.deck[0]!;
+    const notice = (seq: number, playerId: "player1" | "player2", card: typeof mine, label: string) => ({
+      seq,
+      playerId,
+      ownerId: playerId,
+      effectLabel: label,
+      from: "deck_top" as const,
+      cards: [{ instanceId: card.instanceId, cardId: card.cardId, destination: "deck_bottom" as const }],
+    });
+    session.state = { ...session.state, lastReveal: { ...notice(2, "player2", theirs, "墨攻撃"), earlier: [notice(1, "player1", mine, "炎神剣")] } };
+    session.version++;
+    let dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("あなたが山札の上から1枚オモテにした（炎神剣）");
+    expect(dialog.cards.map((c) => c.note)).toEqual(["山札の下へ"]);
+    app.dispatch(input.confirm);
+    dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("CPUが山札の上から1枚オモテにした（墨攻撃）");
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog?.buttons.map((b) => b.text)).not.toEqual(["閉じる"]);
+    // 見せた公開は、次の操作で earlier に残っていても、もう開かない。
+    session.state = { ...session.state, lastReveal: { ...notice(3, "player1", mine, "スクランブル"), earlier: [notice(1, "player1", mine, "炎神剣"), notice(2, "player2", theirs, "墨攻撃")] } };
+    session.version++;
+    app.dispatch(input.next); // a board move redraws (the controller caches its view between inputs)
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("（スクランブル）");
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog?.buttons.map((b) => b.text)).not.toEqual(["閉じる"]);
+  });
+
   it("captions pickable deck cards 「選択可能」 and the look-only ones next to them 「対象外」 (RS-186 プロバイダーベース)", () => {
     const app = startGui(5);
     const session = app.session!;
@@ -578,6 +677,20 @@ describe("cards an effect shows", () => {
     app.dispatch(input.confirm);
     expect(session.version).not.toBe(version);
     expect(session.state.pendingEffectChoice).toBeFalsy();
+  });
+
+  it("captions every card of a deck look with no target 「対象外」 (XG3-063 ドレイクMF【キャストオフ】, shared board PV34qCqV)", () => {
+    // ドレイクMF's キャストオフ looks at the deck for 「仮面ライダードレイクRF」; this deck has none, so the window shows
+    // the whole deck with only 「選ばない」. The cards were captioned 「選択対象」 and looked like they could all be picked.
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg3-063-deck-look.json", import.meta.url), "utf8")))!);
+    const choice = app.session!.state.pendingEffectChoice!;
+    expect(choice).toMatchObject({ effectId: "deck_look", sourceCardId: "XG3-063", validInstanceIds: [] });
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.length).toBeGreaterThan(0);
+    expect(dialog.cards.every((c) => !c.actionable)).toBe(true);
+    expect(dialog.cards.every((c) => c.caption === "対象外" && c.note === "対象外")).toBe(true);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ばない"]);
   });
 
   it("asks whether to activate before showing the deck top (XG7-042【ライダー大戦の世界】, engine rules/revealGate.ts)", () => {
@@ -819,6 +932,101 @@ describe("windows that keep cards or rows out of view", () => {
     app.dispatch(input.scroll("rows", 1));
     expect(gui().list!.rows[0]!.text).not.toBe(before);
   });
+
+  it("groups the every-action list by card: one line per card with its verbs as buttons, a tap runs that move", () => {
+    const app = startGui(5);
+    app.dispatch(input.allActions);
+    const list = app.view().gui!.list!;
+    const groups = list.groups!;
+    expect(groups.length).toBeGreaterThan(0);
+    // A card's moves share its line (fewer named lines than buttons: the hand cards each have two charges),
+    // and its verbs (no card name repeated) sit inside its lines.
+    const names = groups.map((g) => g.text).filter(Boolean);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.length).toBeLessThan(list.rows.length);
+    const inRect = (r: { x: number; y: number; w: number; h: number }, o: typeof r) => r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h;
+    for (const row of list.rows) {
+      expect(groups.some((g) => inRect(row.rect, g.rect))).toBe(true);
+      expect(inRect(row.rect, list.rect)).toBe(true);
+      for (const name of names) expect(row.text.endsWith(`: ${name}`)).toBe(false);
+    }
+    for (let i = 0; i < list.rows.length; i++)
+      for (let j = i + 1; j < list.rows.length; j++) {
+        const a = list.rows[i]!.rect;
+        const b = list.rows[j]!.rect;
+        expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+      }
+    // A tap on the second button runs the move it shows (the list closes and the move is played).
+    const target = list.rows[1]!;
+    const before = app.session!.state;
+    expect(hitTestGui(app.view().gui!, { x: target.rect.x + 2, y: target.rect.y + 2 })).toEqual({ type: "select", row: 1, confirm: true });
+    app.dispatch(hitTestGui(app.view().gui!, { x: target.rect.x + 2, y: target.rect.y + 2 })!);
+    expect(app.view().gui!.list).toBeUndefined();
+    expect(app.session!.state).not.toBe(before);
+  });
+
+  it("keeps the every-action list's card names and card popups inside the screen on a narrow phone", () => {
+    // 2026-11-21: 「爆竜プテラノドン（種類:バトル進入）」 ran under its verb button on a 390 px phone.
+    for (const seed of [1, 2, 3, 4]) {
+      const app = new AppController({
+        platform: testPlatform(),
+        viewport: { width: 375, height: 667 },
+        fontPx: 14,
+        cpuDelayFrames: 0,
+        seed: () => seed,
+        gui: true,
+        layouts: { match: computeWebGuiGeometry, deck: computeWebDeckGeometry },
+      });
+      app.dispatch(input.select(3, true));
+      let checked = 0;
+      for (let i = 0; i < 400 && checked < 12 && !app.session?.over; i++) {
+        if (humanTurn(app) && !app.view().gui!.dialog && i % 3 === 0) {
+          app.dispatch(input.allActions);
+          const gui = app.view().gui!;
+          for (const group of gui.list?.groups ?? []) {
+            expect(measureText(group.text, gui.geometry.fontPx), group.text).toBeLessThanOrEqual(group.nameRect.w);
+          }
+          for (const row of gui.list?.rows ?? []) expect(measureText(row.text, gui.geometry.fontPx), row.text).toBeLessThanOrEqual(row.rect.w);
+          checked++;
+          app.dispatch(input.cancel);
+          // The rightmost card's popup stays on the screen (2026-11-21: it ran past a 375 px phone's edge).
+          const tile = app.view().gui!.rows.flatMap((r) => r.tiles).filter((t) => t.actionable).sort((a, b) => b.rect.x - a.rect.x)[0];
+          if (tile) {
+            app.dispatch(hitTestGui(app.view().gui!, { x: tile.rect.x + tile.rect.w / 2, y: tile.rect.y + tile.rect.h / 2 })!);
+            const popup = app.view().gui!.popup;
+            if (popup) {
+              expect(popup.rect.x + popup.rect.w + 14).toBeLessThanOrEqual(375);
+              for (const line of popup.info ?? []) expect(measureText(line.text, 14), line.text).toBeLessThanOrEqual(line.rect.w);
+            }
+            app.dispatch(input.cancel);
+          }
+        }
+        if (humanTurn(app)) playOneStep(app, i);
+        else app.tick();
+      }
+      expect(checked).toBeGreaterThan(0);
+    }
+  });
+
+  it("shows a card's stats and first effect line under the name in its popup", () => {
+    const app = startGui(3);
+    for (let i = 0; i < 200 && !(humanTurn(app) && !app.view().gui!.dialog); i++) {
+      if (humanTurn(app)) playOneStep(app, i);
+      else app.tick();
+    }
+    const gui = app.view().gui!;
+    const handRow = gui.rows.length - 1;
+    const tile = gui.rows[handRow]!.tiles.find((t) => t.actionable)!;
+    app.dispatch(hitTestGui(gui, { x: tile.rect.x + 2, y: tile.rect.y + 4 })!);
+    const popup = app.view().gui!.popup!;
+    const def = app.session!.state.definitions[tile.cardId]!;
+    expect(popup.title).toBe(def.name);
+    expect(popup.info![0]!.text).toContain(`必要パワー${def.powerCost}`);
+    // The verb rows start under the info lines.
+    const lastInfo = popup.info![popup.info!.length - 1]!.rect;
+    expect(popup.rows[0]!.rect.y).toBeGreaterThanOrEqual(lastInfo.y + lastInfo.h);
+    expect(popup.rows[popup.rows.length - 1]!.rect.y + popup.rows[popup.rows.length - 1]!.rect.h).toBeLessThanOrEqual(popup.rect.y + popup.rect.h + 1);
+  });
 });
 
 describe("rush paid with a コール unit chosen first", () => {
@@ -887,6 +1095,41 @@ describe("rush paid with a コール unit chosen first", () => {
     app.dispatch(input.confirm);
     app.dispatch(input.confirm);
     expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toEqual(["XG7-014-40", "XG5-046-35"]);
+  });
+});
+
+describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush area", () => {
+  // Shared board 2026-11-29: 赤射 gave カブトRF 「レッド」, so ダイタンケン could rush from its popup
+  // (begin_zord_setup), but dragging it to the rush area said 「そこへは動かせません」.
+  function board(): AppController {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg6-006-zord-drop.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+
+  it("starts the zord rush and finishes it through the material and payment windows", () => {
+    const app = board();
+    app.dropCard("XG6-006-36", { zone: "player1:rush" });
+    const state = () => app.session!.state;
+    expect(app.view().gui!.message ?? "").not.toContain("そこへは動かせません");
+    expect(state().pendingZordSetup?.zordInstanceId).toBe("XG6-006-36");
+    expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toEqual(["XG2-066-26"]);
+    app.dispatch(input.confirm);
+    expect(state().pendingCommandPayment?.sourceInstanceId).toBe("XG6-006-36");
+    app.dispatch(input.confirm);
+    const me = state().players.player1;
+    expect(state().pendingZordSetup).toBeUndefined();
+    expect(state().pendingCommandPayment).toBeUndefined();
+    expect(me.rush.map((c) => c.instanceId)).toContain("XG6-006-36");
+    expect(me.rush.map((c) => c.instanceId)).not.toContain("XG2-066-26");
+    expect(me.hand.map((c) => c.instanceId)).not.toContain("XG6-006-36");
+  });
+
+  it("still refuses a drop on a zone the card cannot go to", () => {
+    const app = board();
+    app.dropCard("XG6-006-36", { zone: "player1:battle" });
+    expect(app.session!.state.pendingZordSetup).toBeUndefined();
+    expect(app.session!.state.players.player1.hand.map((c) => c.instanceId)).toContain("XG6-006-36");
   });
 });
 
@@ -996,6 +1239,35 @@ describe("choose any number of cards (check window)", () => {
     expect(state.players.player1.hand.length).toBe(handBefore); // 2 placed, 2 drawn
   });
 
+  it("a choice that keeps selectCount 1 but is marked multiPick also checks cards in place (RS-444 etc., 2026-11-21)", () => {
+    const app = startGui(5);
+    const ids = superHenshinBoard(app);
+    const session = app.session!;
+    const state = structuredClone(session.state);
+    // The same board, declared the way the engine opens 「N体まで」 choices whose rules read selectCount 1.
+    state.pendingEffectChoice = { ...state.pendingEffectChoice!, selectCount: 1, multiPick: { limit: 3 } };
+    session.state = state;
+    session.version++;
+    app.dispatch(input.confirm);
+    const gui = app.view().gui!;
+    expect(app.session!.state.pendingEffectChoice!.selectedInstanceIds ?? []).toEqual([]);
+    expect(gui.dialog!.cards.map((c) => !!c.checked)).toEqual([true, false, false]);
+    expect(gui.dialog!.titleLines[0]!.text).toContain("1/3");
+    expect(ids.length).toBe(3);
+  });
+
+  it("without multiPick, a selectCount 1 choice still sends each pick at once", () => {
+    const app = startGui(5);
+    superHenshinBoard(app);
+    const session = app.session!;
+    const state = structuredClone(session.state);
+    state.pendingEffectChoice = { ...state.pendingEffectChoice!, selectCount: 1 };
+    session.state = state;
+    session.version++;
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog?.cards.some((c) => c.checked) ?? false).toBe(false);
+  });
+
   it("clears every check with 選び直す", () => {
     const app = startGui(5);
     superHenshinBoard(app);
@@ -1079,5 +1351,26 @@ describe("GuiMatch: phase ended for the human because nothing else was legal", (
     expect(state().phase).toBe("battle");
     expect(app.view().gui!.toast).toBe("できる行動がないのでラッシュ終了");
     expect(app.session!.log).toContain("（できる行動がないのでラッシュフェイズを自動で終了）");
+  });
+});
+
+describe("popupCardInfo", () => {
+  it("joins the stats a card has and keeps only the first effect line", () => {
+    expect(popupCardInfo({ id: "X", name: "x", type: "unit", powerCost: 0, bp: 1000, size: "S", category: ["WB"], text: "※これが撃破されたとき、1点ダメージを受ける。 【二撃目】ほか" } as never)).toEqual([
+      "必要パワー0 ・ BP1000 ・ S ・ WB",
+      "※これが撃破されたとき、1点ダメージを受ける。",
+    ]);
+    expect(popupCardInfo({ id: "Y", name: "y", type: "operation", powerCost: 2 } as never)).toEqual(["必要パワー2"]);
+    expect(popupCardInfo(undefined)).toEqual([]);
+  });
+});
+
+describe("dropSharedEnd", () => {
+  it("keeps what differs between one card's verbs", () => {
+    expect(dropSharedEnd(["パワーにチャージ", "コマンドにチャージ"])).toEqual(["パワー", "コマンド"]);
+    expect(dropSharedEnd(["ラッシュ", "アタック"])).toEqual(["ラッシュ", "アタック"]);
+    expect(dropSharedEnd(["パワーにチャージ"])).toEqual(["パワーにチャージ"]);
+    // Nothing left to tell them apart: unchanged.
+    expect(dropSharedEnd(["Aにチャージ", "Bにチャージ"])).toEqual(["Aにチャージ", "Bにチャージ"]);
   });
 });

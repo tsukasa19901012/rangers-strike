@@ -73,8 +73,36 @@ export const ACTION_LABELS: Record<string, string> = {
   use_super_shield: "スーパーシールド",
 };
 
+/**
+ * Log-only entries ("player|kind") the engine's formatGameLog leaves as they are and no
+ * action has a label for. Without these the log showed the raw kind (「あなた: command_payment_cancel」).
+ */
+const LOG_LABELS: Record<string, string> = {
+  attack_hold_choice: "アタック時にホールドするコマンドの数を選ぶ",
+  command_payment: "カウンターのコマンドを支払う",
+  command_payment_cancel: "コマンドの支払いをやめた",
+  damage_payment: "ダメージを支払った",
+  machine_empire_choice: "アタックされたときの選択へ（【不滅のマシン帝国】・【ディオネを守る壁】）",
+  super_ninpo_lion_dance: "【超忍法・舞獅子】を発動",
+  third_eye_window: "「第三の眼」で無効にするかの選択へ",
+  turn_ending_effects: "ターン終了時の効果を処理",
+  zord_setup_cancel: "ゾードラッシュをやめた",
+  zord_setup_step: "ゾード素材を選んだ",
+  // Choices opened when a unit attacks or is attacked, before the battle (core/applyAction.ts).
+  rk177_hypnotic_wave: "【催眠音波】（蜂女）の選択へ",
+  rk188_agent_choice: "アタックされたときの選択へ（【地空人のエージェント】）",
+  rm062_lina_stick_choice: "アタックされたときの選択へ（【リーナステッキ】）",
+  xg1e_attacked_choice: "アタックされたときの選択へ（【人質と脅迫】・【瞬間移動】）",
+  xg4033_freezing_dagger_choice: "アタックするときの選択へ（【フリージングダガー】）",
+  xg5_attacked_choice: "アタックされたときの選択へ（【捨て身の一撃】）",
+  xg7055_cyclone_gale_choice: "アタックされたときの選択へ（【神出鬼没の疾風】）",
+  xp016_red_eye_choice: "アタックされたときの選択へ（【赤い瞳に宿るもの】）",
+};
+
 const FIELD_LABELS: Record<string, string> = {
   zone: "ゾーン",
+  // use_magi_ticket の counter: コマンドゾーンのカウンターをマジチケットで使う（RS-325）。
+  counter: "カウンターとして",
   kind: "種類",
   destination: "行き先",
   position: "位置",
@@ -164,11 +192,19 @@ const VALUE_LABELS: Record<string, string> = {
 
 /** Tokens whose meaning depends on the card: effectId -> token -> label. */
 const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
-  bk1_belt_mode: { release: "Sユニットを1体リリース" },
+  bk1_belt_mode: { release: "Sユニットを1体リリース", rush: "カードをラッシュエリアに出す" },
+  xg1_004_red_rubeamchi_area: { rush: "ラッシュエリアに出す", battle: "バトルエリアに出す" },
+  xg2_owner_zone: { command: "コマンドゾーン", power: "パワーゾーン" },
+  xg3026_shoulder: { xg3026_damage: "1点ダメージを受ける", xg3026_hold: "リリース状態のコマンドをすべてホールド" },
+  xg5_019_double_screw: { damage: "1点ダメージを受ける", return_commands: "リリース状態のコマンドをすべて手札に戻す" },
+  xg7036_declare: { sp_1_2: "SP1/2を宣言", cross1: "クロス1を宣言" },
+  rs462_opponent_destroy_or_penalty: { take_damage: "1点ダメージを受ける" },
   xg5_007_gogo_change: { release: "リリース状態で置く", discard: "捨札にする" },
   xg1_076_decadriver: { mode_1: "「仮面ライダーディケイド」をラッシュ", mode_2: "ディケイドライバーのカードをパワーゾーンへ" },
   xg7054_ooo_driver: { mode1_rush: "オーズドライバーのカードをラッシュ", mode2_cost: "次のカードの必要パワーを3減らす" },
   sx010_movie_war_mode: { deck_bottom: "山札の下に戻す" },
+  // RS-566【アルティマストーム】: 山札に戻す順（atwiki/page-1229 Q1）。
+  rs566_ultima_storm_order: { commands_first: "コマンドから先に山札に戻す", units_first: "ユニットから先に山札に戻す" },
 };
 
 /** Label for an option token (not a card instance) of the pending effect choice. */
@@ -177,6 +213,9 @@ function optionLabel(state: GameState, id: string): string | undefined {
   const own = choice ? EFFECT_VALUE_LABELS[choice.effectId]?.[id] : undefined;
   if (own) return own;
   if (VALUE_LABELS[id]) return VALUE_LABELS[id];
+  // loop_priority: XG1-078 でコピーした RS-497【変身の妨害】の制限（コピー元が場を離れたあと）。
+  const copied = /^xg1078_rs497:(.+)$/.exec(id);
+  if (copied) return `「${instanceName(state, copied[1] ?? "")}」がコピーした【変身の妨害】の制限`;
   const draws = /^draw:(\d+)$/.exec(id);
   if (draws) return `${draws[1]}枚ドロー`;
   // A lone confirmation named after the effect itself (e.g. "rs384_water_discharge").
@@ -199,6 +238,7 @@ const REVEAL_DESTINATIONS: Record<string, string> = {
 const REVEAL_FROM: Record<string, string> = {
   deck_top: "山札の上",
   deck_bottom: "山札の下",
+  deck: "山札",
   hand: "手札",
   power: "パワーゾーン",
   discard: "捨札",
@@ -207,14 +247,16 @@ const REVEAL_FROM: Record<string, string> = {
 type RevealNoticeLike = NonNullable<GameState["lastReveal"]>;
 
 /** 「CPUが山札の上から1枚オモテにした（潜行捜索）」: what a reveal notice (GameState.lastReveal) shows. */
-export function revealSummary(state: GameState, reveal: RevealNoticeLike): string {
-  const actor = PLAYER_LABELS[reveal.playerId] ?? reveal.playerId;
+export function revealSummary(state: GameState, reveal: RevealNoticeLike, labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS): string {
+  const actor = labels[reveal.playerId] ?? reveal.playerId;
   const mutual = reveal.cards.some((c) => c.ownerId !== undefined && c.ownerId !== reveal.ownerId);
-  const owner = mutual ? "お互いの" : reveal.ownerId === reveal.playerId ? "" : `${PLAYER_LABELS[reveal.ownerId] ?? reveal.ownerId}の`;
+  const owner = mutual ? "お互いの" : reveal.ownerId === reveal.playerId ? "" : `${labels[reveal.ownerId] ?? reveal.ownerId}の`;
   const source = reveal.sourceCardId ? cardName(state, reveal.sourceCardId) : "";
   const label = reveal.effectLabel || source;
   const declared = reveal.declaredNumber !== undefined ? ` 宣言:${reveal.declaredNumber}${reveal.matched === undefined ? "" : reveal.matched ? "（一致）" : "（不一致）"}` : "";
-  return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}から${reveal.cards.length}枚オモテにした${label ? `（${label}）` : ""}${declared}`;
+  // 山札の中から選んで見せた（「…を1枚選び、相手に見せてから手札に加える」）: 「CPUが山札から1枚選んで見せた（デネブキャンディー）」。
+  const verb = reveal.from === "deck" ? "選んで見せた" : "オモテにした";
+  return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}から${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}${declared}`;
 }
 
 /** Where a revealed card went: 「手札へ」. */
@@ -227,17 +269,30 @@ export function revealDestination(destination: string): string {
  * structured "player|action|..." / "phase:a->b" form. Returns null for purely
  * internal markers (e.g. "*_pending") that should not be shown.
  */
-export function humanizeLogEntry(entry: string, state: GameState): string | null {
+export function humanizeLogEntry(entry: string, state: GameState, labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS): string | null {
   const phase = /^phase:(\w+)->(\w+)$/.exec(entry);
   if (phase) return `── ${PHASE_LABELS[phase[2]!] ?? phase[2]}フェイズ ──`;
   if (!entry.includes("|")) return entry;
   const [player, action, ...rest] = entry.split("|");
   if (!action || /_pending(_|$)/.test(action)) return null;
-  const who = PLAYER_LABELS[player as PlayerId] ?? player;
-  const label = ACTION_LABELS[action] ?? action;
+  const who = labels[player as PlayerId] ?? player;
+  // 対人戦: the server played on for a player whose time ran out (engine match.ts TIMEOUT_LOG_KIND); the 3rd loses.
+  if (action === "match_timeout_auto") return `${who}の時間切れ（${rest[0] ?? "?"}回目／3回で負け）。自動で進めました`;
+  const label = LOG_LABELS[action] ?? ACTION_LABELS[action] ?? action;
+  // Details name cards by card id or instance id; markers such as "done" say nothing to the player.
+  let instances: Map<string, string> | undefined;
+  const cardName = (part: string): string | null => {
+    if (/^[A-Z]{2,3}-\d{3}$/.test(part)) return null;
+    const direct = state.definitions[part]?.name;
+    if (direct) return direct;
+    instances ??= indexInstances(state);
+    const cardId = instances.get(part);
+    if (cardId) return `「${state.definitions[cardId]?.name ?? cardId}」`;
+    return /^[a-z_]+$/.test(part) ? null : part;
+  };
   const details = rest
     .filter((part) => part && part !== "unknown")
-    .map((part) => (/^[A-Z]{2,3}-\d{3}$/.test(part) ? null : (state.definitions[part]?.name ?? part)))
+    .map(cardName)
     .filter((part): part is string => !!part);
   return details.length ? `${who}: ${label} ${details.join(" ")}` : `${who}: ${label}`;
 }
@@ -329,6 +384,20 @@ export function isDuplicateSelfHoldPayment(state: GameState, action: GameAction,
   return id === state.pendingEffectChoice!.sourceInstanceId && legal.some((a) => a.type === "resolve_effect_choice" && a.instanceId === id);
 }
 
+/**
+ * RS-363【パンサークロー】×敵軍 RS-238【プロジェットカノン】のループ（faq-card-6 RS-363 Q2）: エンジンは
+ * 「パンサークローを優先して止める」を効果の元のユニット（バルパンサー）を選ぶ手で出す。カードではなくボタンとして見せる。
+ */
+export function isPantherClawLoopStop(state: GameState, action: GameAction): boolean {
+  const pending = state.pendingEffectChoice;
+  return (
+    pending?.effectId === "rs363_panther_claw" &&
+    action.type === "resolve_effect_choice" &&
+    !!pending.sourceInstanceId &&
+    action.instanceId === pending.sourceInstanceId
+  );
+}
+
 /** Human-readable one-line label for an engine action. */
 export function describeAction(
   state: GameState,
@@ -345,6 +414,15 @@ export function describeAction(
     if (action.type === "resolve_effect_choice") return "ホールドして発動する";
     if (action.type === "skip_effect_choice") return "発動しない";
   }
+  // XG5-085【ワープ】: 確定 = ラッシュエリアに出して次の1枚を対象にする、選ばない = そのまま対象にする。
+  if (state.pendingEffectChoice?.effectId === "xg5_085_warp") {
+    if (action.type === "confirm_effect_choice") return "ワープする（ラッシュエリアに出して、山札の次の1枚をかわりに対象にする）";
+    if (action.type === "skip_effect_choice") return "ワープしない（このカードを効果の対象にする）";
+  }
+  if (isPantherClawLoopStop(state, action)) return "パンサークローを優先してループを止める（捨札にして、プロジェットカノンは発動しない）";
+  const pending = state.pendingEffectChoice;
+  if (pending?.effectId === "rs363_panther_claw" && action.type === "skip_effect_choice" && pending.sourceInstanceId && pending.validInstanceIds.includes(pending.sourceInstanceId))
+    return "捨札にしない（プロジェットカノンを優先）";
   const base = ACTION_LABELS[action.type] ?? action.type;
   const record = action as unknown as Record<string, unknown>;
   if (action.type === "battle") {

@@ -79,7 +79,16 @@ export type GuiGeometry = {
   endButton: Rect;
   detailLines: number;
   detailTextWidth: number;
+  /** The strips spell their counts out and leave 山札・捨札・除外 to the pile column (the web layouts). */
+  spelledStrip?: boolean;
+  /** Height of one pickable row in popups, lists and the selection window (lineHeight when absent; a phone uses a finger-sized row). */
+  rowHeight?: number;
 };
+
+/** Height of one pickable menu row. */
+export function menuRowHeight(geometry: GuiGeometry): number {
+  return geometry.rowHeight ?? geometry.lineHeight;
+}
 
 /** Tile size and how many fit, for one board row. */
 export type RowTiles = { tileW: number; tileH: number; tilesPerRow: number };
@@ -290,7 +299,8 @@ export function cardTile(
     instanceId: card.instanceId,
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),
-    sub: clipLine(sub, fit),
+    // The sub badge may overhang a narrow tile so a 4-digit BP (「3000」) stays whole.
+    sub: clipLine(sub, { ...fit, maxWidthPx: Math.max(fit.maxWidthPx, 36) }),
     kind,
     held: !!card.commandHeld,
     actionable,
@@ -406,12 +416,33 @@ export function powerNotes(count: PowerCount): string {
 }
 
 /** "CPU ダメージ2/7 手5 山30 捨3 除1 P5(裏1・マルチ+1) C3" — the zones not drawn as rows (除 only while cards are removed). */
-export function playerStrip(engine: EngineApi, state: GameState, player: PlayerId): string {
+/**
+ * The line above a player's rows. `spelled` (the web layouts, whose pile column already shows 山札・捨札・除外)
+ * writes the rest out in words instead of one-letter abbreviations.
+ */
+export function playerStrip(
+  engine: EngineApi,
+  state: GameState,
+  player: PlayerId,
+  spelled = false,
+  labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS,
+): string {
   const p = state.players[player];
   const power = powerCount(engine, state, player);
   const notes = powerNotes(power);
+  if (spelled) {
+    return [
+      `${labels[player]} ダメージ${p.damage}/${engine.WIN_DAMAGE}`,
+      player === HUMAN ? "" : `手札${p.hand.length}`,
+      `パワー${power.total}${notes ? `(${notes})` : ""}`,
+      player === HUMAN ? "" : `コマンド${p.command.length}`,
+      p.operation.length ? `常駐${p.operation.length}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   const parts = [
-    `${PLAYER_LABELS[player]} ダメージ${p.damage}/${engine.WIN_DAMAGE}`,
+    `${labels[player]} ダメージ${p.damage}/${engine.WIN_DAMAGE}`,
     player === HUMAN ? "" : `手${p.hand.length}`,
     `山${p.deck.length}`,
     `捨${p.discard.length}`,
@@ -423,9 +454,9 @@ export function playerStrip(engine: EngineApi, state: GameState, player: PlayerI
   return parts.filter(Boolean).join(" ");
 }
 
-export function topBarText(state: GameState): string {
-  if (state.winner) return `決着: ${PLAYER_LABELS[state.winner]}の勝利`;
-  return `ターン${state.turn} ${PLAYER_LABELS[turnPlayer(state)]}の番`;
+export function topBarText(state: GameState, labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS): string {
+  if (state.winner) return `決着: ${labels[state.winner]}の勝利`;
+  return `ターン${state.turn} ${labels[turnPlayer(state)]}のターン`;
 }
 
 /**
@@ -433,7 +464,7 @@ export function topBarText(state: GameState): string {
  * player while they answer an attack, a rush or an effect; the open
  * window's phasePlayerId names the turn's player.
  */
-function turnPlayer(state: GameState): PlayerId {
+export function turnPlayer(state: GameState): PlayerId {
   for (const [key, value] of Object.entries(state)) {
     if (!key.startsWith("pending") || !value || typeof value !== "object") continue;
     const phasePlayer = (value as { phasePlayerId?: PlayerId }).phasePlayerId;

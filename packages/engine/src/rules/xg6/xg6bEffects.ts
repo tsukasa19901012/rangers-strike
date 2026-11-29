@@ -13,13 +13,13 @@
  * 継続効果（BP・SP・アタック・ラッシュ・進入・ストライクの制限・レジスト・カテゴリ）は rules/xg6/xg6Fields.ts。
  */
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
-import { effectiveBp, unitSizeOf } from "../../core/catalog";
-import { drawOne, opponent } from "../../core/helpers";
+import { effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { advancePhase, loseDamageThreshold } from "../../core/createGame";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { applyDamageToPlayer } from "../damagePayment";
-import { recordReveal } from "../revealNotice";
+import { recordReveal, revealedCards } from "../revealNotice";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
@@ -55,7 +55,7 @@ import { choice, currentCats, def, isUnitDef, relocateFieldUnit, turnPlayer } fr
 type Outcome = { state: GameState; log?: string };
 
 function isSmall(state: GameState, card: CardInstance): boolean {
-  return unitSizeOf(state.definitions, card) === "S";
+  return unitOnlySize(state.definitions, card) === "S";
 }
 
 function selfOf(state: GameState, pending: PendingEffectChoice): CardInstance | undefined {
@@ -224,9 +224,18 @@ function applyLion(from: "top" | "bottom", sourceCardId: string, label: string, 
     const deck = state.players[ctx.playerId].deck;
     const shown = from === "top" ? deck[0] : deck[deck.length - 1];
     if (!shown) return { state, detail: `${sourceCardId}:empty_deck` };
-    let next = recordReveal(state, { playerId: ctx.playerId, ownerId: ctx.playerId, sourceCardId, effectLabel: label, cards: [stripForZone(shown)] } as never);
-    const d = def(next, shown.cardId);
-    const take = isUnitDef(next, shown.cardId) && (d?.features ?? []).includes("獣") && d?.name !== excludedName;
+    const d = def(state, shown.cardId);
+    const take = isUnitDef(state, shown.cardId) && (d?.features ?? []).includes("獣") && d?.name !== excludedName;
+    // 行き先（手札／山札に戻してシャッフル）と、どこからオモテにしたかも記録する（無いと公開の窓の見出し・行き先が空になった）。
+    let next = recordReveal(state, {
+      playerId: ctx.playerId,
+      ownerId: ctx.playerId,
+      sourceCardId,
+      effectLabel: label,
+      from: from === "top" ? "deck_top" : "deck_bottom",
+      matched: take,
+      cards: revealedCards([shown], take ? "hand" : "deck_shuffle"),
+    });
     if (take) {
       next = patchPlayer(next, ctx.playerId, (p) => ({ ...p, deck: p.deck.filter((c) => c.instanceId !== shown.instanceId), hand: [...p.hand, stripForZone(shown)] }));
       return { state: next, detail: `${sourceCardId}:to_hand:${shown.instanceId}` };
@@ -329,6 +338,7 @@ export function openXg6StayOnLeave(state: GameState, intent: PendingLeave): Game
     validInstanceIds: discard.map((c) => c.instanceId),
     selectedInstanceIds: [],
     selectCount: 1,
+    multiPick: { limit: 3 },
     optional: true,
     leaveIntentMeta: intent,
   });
@@ -401,7 +411,7 @@ export function xg6OnAttackWin(state: GameState, attackerId: PlayerId, attackerI
   const unit = findField(state, attackerId, attackerInstanceId);
   if (!unit || !isCard(unit.cardId, "XG6-035") || state.winner) return state;
   if (effectiveBp(state, attackerId, unit) < 11000) return state;
-  return applyDamageToPlayer(state, opponent(attackerId), 1, { kind: "none", activePlayer: state.activePlayer });
+  return applyDamageToPlayer(state, opponent(attackerId), 1, { kind: "none", activePlayer: turnPlayerOf(state) });
 }
 
 // ---------------------------------------------------------------------------

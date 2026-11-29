@@ -4,8 +4,8 @@
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, isSmallUnit, unitSizeOf } from "../../core/catalog";
-import { opponent, performDeckDraws } from "../../core/helpers";
+import { unitOnlySize, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, isSmallUnit, unitSizeOf } from "../../core/catalog";
+import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
@@ -50,7 +50,7 @@ function isUnit(state: Pick<GameState, "definitions">, cardId: string): boolean 
 }
 
 function sizeNow(state: GameState, card: CardInstance): string | undefined {
-  return unitSizeOf(state.definitions, card);
+  return unitOnlySize(state.definitions, card);
 }
 
 /** 場のユニット1体を持ち主のパワーゾーンにダメージにして置く選択（resolver は POWER_DAMAGE_PICK）。 */
@@ -202,7 +202,7 @@ function magicCarpet(before: GameState, after: GameState): GameState {
       if (!wasInBattle.has(v.instanceId)) continue;
       const rider = after.players[pid].rush.find((c) => c.mountedOnInstanceId === v.instanceId);
       if (!rider) continue;
-      next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: after.activePlayer, sourceInstanceId: v.instanceId }, "XG4-027"), effectId: CARPET_EFFECT_ID, kind: "select_unit", validInstanceIds: [rider.instanceId], selectCount: 1, optional: true });
+      next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: v.instanceId }, "XG4-027"), effectId: CARPET_EFFECT_ID, kind: "select_unit", validInstanceIds: [rider.instanceId], selectCount: 1, optional: true });
     }
   }
   return next;
@@ -577,13 +577,13 @@ export function xg4bOnBattleDestroy(state: GameState, winnerId: PlayerId, winner
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
-  return openAfter(state, { ...base({ playerId: winnerId, phasePlayerId: state.activePlayer, sourceInstanceId: winnerInstanceId }, "XG4-032"), effectId: DAGGER_EFFECT_ID, kind: "select_power", validInstanceIds: ids, selectCount: 1, optional: true });
+  return openAfter(state, { ...base({ playerId: winnerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: winnerInstanceId }, "XG4-032"), effectId: DAGGER_EFFECT_ID, kind: "select_power", validInstanceIds: ids, selectCount: 1, optional: true });
 }
 
 /** ライドオフしたとき（rider はライドオフ後のユニット）。XG4-025「（この効果は、ライドオフしたときナンバーに関係なく発動する）」。 */
 export function applyXg4bRideOff(state: GameState, playerId: PlayerId, rider: CardInstance): GameState {
   if (!isCard(rider.cardId, "XG4-025")) return state;
-  return sonicHammer(state, { playerId, phasePlayerId: state.activePlayer, sourceInstanceId: rider.instanceId }, true);
+  return sonicHammer(state, { playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: rider.instanceId }, true);
 }
 
 /** applyAction の後処理（depth 0）。 */

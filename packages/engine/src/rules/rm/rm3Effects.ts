@@ -13,8 +13,8 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import { breakerBlocksEffectTarget, cardHasBattleKeyword, prepareWingUnitReturnedToRush } from "../../keywords/battleKeywords";
@@ -423,7 +423,7 @@ function bigCannonTargets(state: GameState, playerId: PlayerId): string[] {
 function drillTargets(state: GameState, playerId: PlayerId): string[] {
   const enemyId = opponent(playerId);
   return fieldUnits(state, enemyId)
-    .filter((c) => unitSizeOf(state.definitions, c) === "M" && !rk1IsSmallNow(state, c) && !c.commandHeld && unitFeatures(state, enemyId, c).includes("メカ") && selectableEnemy(state, playerId, "RM-053", c))
+    .filter((c) => unitOnlySize(state.definitions, c) === "M" && !rk1IsSmallNow(state, c) && !c.commandHeld && unitFeatures(state, enemyId, c).includes("メカ") && selectableEnemy(state, playerId, "RM-053", c))
     .map((c) => c.instanceId);
 }
 
@@ -676,7 +676,7 @@ export function applyRm3AfterAction(before: GameState, after: GameState): GameSt
   while (queue.length > 0) {
     const trigger = queue.shift()!;
     const existing = next.pendingEffectChoice;
-    const phasePlayerId = existing?.phasePlayerId ?? next.activePlayer;
+    const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
     const choice = trunkChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId);
     if (!choice) continue;
     next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId } : openEffectChoice(next, choice);

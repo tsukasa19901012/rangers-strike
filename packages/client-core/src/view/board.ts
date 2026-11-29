@@ -219,6 +219,13 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       title: `モーフの順番: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。先にモーフする${who(morph.defenderPlayerId)}のユニットを選ぶ（${morph.morphUnitInstanceIds.length}体が反応）`,
     };
   }
+  // 止められないループ（engine rules/loopPriority.ts）: ターンプレイヤーが優先する効果を選ぶ。
+  if (choice?.kind === "simultaneous_order" && choice.effectId === "loop_priority") {
+    return {
+      actor: who(choice.playerId),
+      title: "ループの優先: 互いの条件を崩し合う効果のうち、優先して適用するものを選ぶ",
+    };
+  }
   if (choice?.kind === "simultaneous_order") {
     return {
       actor: who(choice.playerId),
@@ -264,7 +271,9 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   }
   if (choice) {
     const selected = choice.selectedInstanceIds?.length ?? 0;
-    const count = choice.selectCount ? ` ${selected}/${choice.selectCount}` : "";
+    // multiPick（selectCount は 1 のままの「N枚まで」「好きな数」）は上限があれば「N/上限」、なければ選んだ数。
+    const limit = choice.multiPick ? choice.multiPick.limit : choice.selectCount;
+    const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";
     return {
       actor: who(choice.playerId),
       title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}`,

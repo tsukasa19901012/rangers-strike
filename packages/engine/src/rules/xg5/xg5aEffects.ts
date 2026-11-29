@@ -2,11 +2,13 @@
  * クロスギャザー XG5 XG5-001〜XG5-020（ゴーグルレッド〜ボウケンレッド）のカード固有の効果（cardSpec XG5-001-020 の監査）。
  * 登録先は rules/xg5/xg5Core.ts（DSL の `xg5::cardId::name`・選択・後処理）。継続効果の判定は rules/xg5/xg5Fields.ts。
  */
+import { registerXg7GameStartResume } from "../xg7/xg7GameStartResume";
+import { openXg7BeforeOnRush } from "../xg7/xg7Effects";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { effectiveBp, getDefinition } from "../../core/catalog";
+import { unitOnlySize, effectiveBp, getDefinition } from "../../core/catalog";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
@@ -176,7 +178,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   for (const pid of PLAYERS) {
     const pinks = after.players[pid].battle.filter((c) => isSameCardIdentity(c.cardId, "XG5-005") && before.players[pid].battle.some((b) => b.instanceId === c.instanceId));
     if (pinks.length === 0) continue;
-    const entered = newBattleUnits(before, after, opp(pid)).filter((c) => sizeOf(after, c) === "S");
+    const entered = newBattleUnits(before, after, opp(pid)).filter((c) => unitOnlySize(after.definitions, c) === "S");
     if (entered.length === 0) continue;
     for (const pink of pinks) {
       next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: pink.instanceId }, "XG5-005", PINK));
@@ -339,7 +341,7 @@ const COMMAND_OP_CONFIRM = "xg5_command_op";
 AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   for (const pid of PLAYERS) {
-    const entered = newBattleUnits(before, after, pid).filter((c) => sizeOf(after, c) === "L");
+    const entered = newBattleUnits(before, after, pid).filter((c) => unitOnlySize(after.definitions, c) === "L");
     if (entered.length === 0) continue;
     for (const op of COMMAND_OPS) {
       if (!entered.some((u) => fieldCategories(after, pid, u).includes(op.category) && (!op.extra || op.extra(after, pid, u)))) continue;
@@ -378,24 +380,28 @@ function godHorn(state: GameState, ctx: BaseCtx): GameState {
   return openAfter(state, selectOne(ctx, "XG5-010", GOD_HORN, ids, true));
 }
 XG5_KEYWORDS["XG5-010::god_horn"] = (state, ctx) => ({ state: godHorn(state, ctxBase(ctx)), detail: GOD_HORN });
+/** 選んだユニットの「ラッシュしたとき」の効果を発動する。 */
+function fireGodHorn(state: GameState, playerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
+  const unit = state.players[playerId].rush.find((c) => c.instanceId === instanceId);
+  if (!unit) return state;
+  const fired = tryResolveDslTriggeredEffects({ state, cardId: unit.cardId, instanceId, playerId, phasePlayerId, triggerType: "on_rush", logAction: "named_effect" });
+  let next = { ...fired.state, log: [...fired.state.log, ...fired.logs] };
+  if (!fired.handled) {
+    const named = resolveNamedOnRushEffects(next, playerId, instanceId, phasePlayerId);
+    next = { ...named.state, log: [...named.state.log, ...named.logs] };
+  }
+  return next;
+}
+// 発動するのはそのユニットの効果なので、相手は XG7-059【ゲームスタート……】で無効にできる（atwiki/page-2277 Q2）。見送られたら続ける。
+registerXg7GameStartResume(GOD_HORN, fireGodHorn);
 CHOICE_RESOLVERS[GOD_HORN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const unit = state.players[playerId].rush.find((c) => c.instanceId === instanceId)!;
-  const fired = tryResolveDslTriggeredEffects({
-    state: close(state, pending),
-    cardId: unit.cardId,
-    instanceId,
-    playerId,
-    phasePlayerId: pending.phasePlayerId,
-    triggerType: "on_rush",
-    logAction: "named_effect",
-  });
-  let next = { ...fired.state, log: [...fired.state.log, ...fired.logs] };
-  if (!fired.handled) {
-    const named = resolveNamedOnRushEffects(next, playerId, instanceId, pending.phasePlayerId);
-    next = { ...named.state, log: [...named.state.log, ...named.logs] };
-  }
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-010", `${GOD_HORN}:${instanceId}`) };
+  const closed = close(state, pending);
+  const log = logFor(state, playerId, "XG5-010", `${GOD_HORN}:${instanceId}`);
+  const gated = openXg7BeforeOnRush(closed, playerId, instanceId, unit.cardId, pending.phasePlayerId, GOD_HORN);
+  if (gated) return { state: proceed(gated, pending), log };
+  return { state: proceed(fireGodHorn(closed, playerId, instanceId, pending.phasePlayerId), pending), log };
 };
 CHOICE_SKIPPERS[GOD_HORN] = simpleSkip();
 COMMAND_OPS.push({ cardId: "XG5-010", category: "WB", run: godHorn });
@@ -458,7 +464,7 @@ CHOICE_RESOLVERS[REGEN] = (state, playerId, instanceId) => {
 
 const STYRIZER = "xg5_015_styrizer";
 XG5_KEYWORDS["XG5-015::styrizer"] = (state, ctx) => {
-  const ids = fieldUnits(state, ctx.playerId).filter((c) => sizeOf(state, c) === "S").map((c) => c.instanceId);
+  const ids = fieldUnits(state, ctx.playerId).filter((c) => unitOnlySize(state.definitions, c) === "S").map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_015:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-015", STYRIZER, ids, false)), detail: STYRIZER };
 };

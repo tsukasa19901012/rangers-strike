@@ -9,7 +9,7 @@
  * - 任意（「置いてもよい」）。skip でそれ以上置かない。
  */
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { findInZone, removeAt, updatePlayer } from "../core/helpers";
+import { findInZone, removeAt, updatePlayer, turnPlayerOf } from "../core/helpers";
 import { cardName } from "../core/catalog";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
 import { buildLogEntry } from "../log/formatLog";
@@ -53,6 +53,16 @@ function openRefill(
   };
 }
 
+/**
+ * ownerId の【プロジェットカノン】が、ターンプレイヤー turnPlayerId のターンに自軍コマンドゾーンのカードが1枚離れたら発動できるか
+ * （捨札は離れたカードで1枚以上になる）。RS-363【パンサークロー】とのループの判定に使う（rules/legend1/set6NamedEffects348.ts）。
+ */
+export function commandLeaveRefillWouldOpen(state: GameState, ownerId: PlayerId, turnPlayerId: PlayerId): boolean {
+  if (turnPlayerId === ownerId) return false;
+  const owner = state.players[ownerId];
+  return owner.rush.some((c) => cardHasGrantKeyword(c.cardId, KEYWORD)) && owner.command.length - 1 < COMMAND_ZONE_MAX;
+}
+
 /** 自軍コマンドゾーンから `count` 枚が離れた後に呼ぶ。条件を満たせば任意の選択を開く。 */
 export function afterCommandCardsLeft(
   state: GameState,
@@ -64,7 +74,7 @@ export function afterCommandCardsLeft(
   const source = sources[0];
   if (!source) return state;
   // ゴーゴーファイヤーが2体あれば、1枚離れるごとに2枚置ける（faq-card-4 RS-238 Q3）。
-  return openRefill(state, ownerId, count * sources.length, source.cardId, source.instanceId, state.activePlayer);
+  return openRefill(state, ownerId, count * sources.length, source.cardId, source.instanceId, turnPlayerOf(state));
 }
 
 export function isCommandLeaveRefillChoice(pending: PendingEffectChoice | undefined): boolean {

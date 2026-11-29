@@ -7,7 +7,7 @@ import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { unitOnlySize, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -54,6 +54,7 @@ import {
   xg2Hook,
 } from "./xg2Core";
 import { gateReveal } from "../revealGate";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -534,6 +535,7 @@ xg2Hook("comboEnter", (state, playerId, card) => {
   if (!top) return state;
   let next = patchPlayer(state, playerId, (p) => ({ ...p, deck: [...p.deck.slice(1), top] }));
   if (isUnit(state, top.cardId)) next = addTurnEntry(next, XG2_ZENTOAKU_KEY, playerId, card.instanceId);
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG2-100", effectLabel: "善と悪", from: "deck_top", matched: isUnit(state, top.cardId), cards: revealedCards([top], "deck_bottom") });
   return { ...next, log: [...next.log, logFor(state, playerId, "XG2-100", `xg2_100_reveal:${top.cardId}`)] };
 });
 
@@ -547,7 +549,7 @@ function applyHakaider(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(ctx.playerId);
   const ids = sortedIds(
     enemyUnits(state, ctx.playerId, "XG2-101", (c) => {
-      const size = unitSizeOf(state.definitions, c);
+      const size = unitOnlySize(state.definitions, c);
       return (size === "S" || size === "M") && featuresNow(state, enemyId, c).includes("メカ");
     }, "battle"),
   );

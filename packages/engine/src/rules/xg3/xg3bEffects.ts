@@ -6,16 +6,18 @@
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { getDefinition, parsePowerCost, unitSizeOf, effectiveBp } from "../../core/catalog";
-import { drawOne, opponent } from "../../core/helpers";
+import { getDefinition, parsePowerCost, unitOnlySize, unitSizeOf, effectiveBp } from "../../core/catalog";
+import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { tryResolveDslNcEffects } from "../../dsl/triggerResolver";
 import { patchPlayer } from "../playerPatches";
+import { loopWinner, registerLoopDetector } from "../loopPriority";
+import { urzardJPowerConflict, urzardSizeLoopKey } from "./xg3Fields";
 import { startEffectRush } from "../effectRush";
 import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { base, close, ctxBase, destroyAll, fieldUnits, findField, isUnitCard, logFor, moveFieldUnit, openAfter, openNext, pendingBase, proceed, selectableEnemy, shuffleDeck, stripForZone } from "../rm/rm1Effects";
-import { CHOICE_RESOLVERS, CHOICE_SKIPPERS, ENTER_BATTLE_HOOKS, FIELD_ABILITIES, HOLD_COMPLETERS, KEYWORDS, ZONE_ACTIVATIONS } from "./xg3Registry";
+import { AFTER_ACTION_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, ENTER_BATTLE_HOOKS, FIELD_ABILITIES, HOLD_COMPLETERS, KEYWORDS, ZONE_ACTIVATIONS } from "./xg3Registry";
 import { fieldCategories, holdCommands, holdThen, nameIs, printedCategories, printedFeatures, releasedCommandIds, skipThen } from "./xg3Common";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
@@ -97,12 +99,12 @@ const CREATIONS: CreationSpec[] = [
   {
     cardId: "XG3-024",
     effectId: "xg3024_torinoid",
-    fits: (state, c) => unitSizeOf(state.definitions, c) === "S" && printedCategories(state, c.cardId).includes("DA") && printedFeatures(state, c.cardId).length >= 3,
+    fits: (state, c) => unitOnlySize(state.definitions, c) === "S" && printedCategories(state, c.cardId).includes("DA") && printedFeatures(state, c.cardId).length >= 3,
   },
   {
     cardId: "XG3-025",
     effectId: "xg3025_giganoid",
-    fits: (state, c) => unitSizeOf(state.definitions, c) === "L" && printedCategories(state, c.cardId).includes("DA"),
+    fits: (state, c) => unitOnlySize(state.definitions, c) === "L" && printedCategories(state, c.cardId).includes("DA"),
   },
 ];
 
@@ -199,7 +201,7 @@ KEYWORDS["XG3-027::fireball"] = (state, ctx) => {
   const ids = fireballIds(state, ctx.playerId, []);
   if (ids.length === 0) return { state, detail: "xg3027:no_targets" };
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-027"), effectId: FIREBALL_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true, xg3Meta: { picked: [] } }),
+    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-027"), effectId: FIREBALL_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 3, optional: true, xg3Meta: { picked: [] } }),
     detail: FIREBALL_EFFECT_ID,
   };
 };
@@ -241,6 +243,34 @@ ZONE_ACTIVATIONS.push({
 });
 
 // ---------------------------------------------------------------------------
+// XG3-029 ※「自軍Mビークルがあれば、これはMユニットになり、特徴「人型」が追加される。」と RK-013 Jパワー「このカードに重ねたユニットは…「Lユニット」に
+// なる」が重なったら、ターンプレイヤーがどちらを優先するかを選ぶ（atwiki/page-211 Q8。rules/loopPriority.ts）。選ぶまでは今までどおり
+// （サイズの判定は J パワーの L、※を見る判定は M）。ウルザードを優先したら M ユニット（sizeOverride "M"。行動の後に合わせる）、J パワーを優先したら L ユニット。
+registerLoopDetector((state) =>
+  (["player1", "player2"] as const).flatMap((pid) =>
+    fieldUnits(state, pid).flatMap((c) => {
+      const jPower = urzardJPowerConflict(state, c);
+      return jPower ? [{ key: urzardSizeLoopKey(c.instanceId), options: [jPower, c.instanceId], sourceCardId: "XG3-029", sourceInstanceId: c.instanceId }] : [];
+    }),
+  ),
+);
+
+AFTER_ACTION_HOOKS.push((_before, after) => {
+  let next = after;
+  for (const pid of ["player1", "player2"] as const) {
+    for (const c of fieldUnits(after, pid)) {
+      if (!isSameCardIdentity(c.cardId, "XG3-029")) continue;
+      const medium = !!urzardJPowerConflict(next, c) && loopWinner(next, urzardSizeLoopKey(c.instanceId)) === c.instanceId;
+      if (medium === (c.sizeOverride === "M")) continue;
+      next = patchPlayer(next, pid, (p) => {
+        const patch = (cards: CardInstance[]) => cards.map((x) => (x.instanceId === c.instanceId ? { ...x, sizeOverride: medium ? ("M" as const) : undefined } : x));
+        return { ...p, rush: patch(p.rush), battle: patch(p.battle) };
+      });
+    }
+  }
+  return next;
+});
+
 // XG3-029 魔導騎士ウルザード【ウルサーベル】（atwiki/page-2016）
 // 「自軍ターン中、これがバトルエリアに出たとき、自分の手札を1枚選び捨札にしてもよい。そうしたとき、このターン、これはBP+2000され、「SP1」になる。」
 // ※（M ユニット・「人型」）は rules/xg3/xg3Fields.ts。
@@ -535,7 +565,7 @@ ENTER_BATTLE_HOOKS.push((state, playerId, card, battleBeforeEnter) => {
   const cats = fieldCategories(state, playerId, left);
   if (!cats.some((c) => c !== "DA")) return state;
   return openAfter(state, {
-    ...base({ playerId, phasePlayerId: state.activePlayer, sourceInstanceId: card.instanceId }, DECADE_CF_CARD_ID),
+    ...base({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId }, DECADE_CF_CARD_ID),
     effectId: DECADE_EFFECT_ID,
     kind: "confirm",
     validInstanceIds: ["accept"],

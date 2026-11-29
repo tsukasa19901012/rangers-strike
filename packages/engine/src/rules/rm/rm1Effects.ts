@@ -19,7 +19,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -1113,14 +1113,20 @@ CHOICE_RESOLVERS[TROPHY_EFFECT_ID] = (state, playerId, mode) => {
   const topId = pending.rm1Meta?.topInstanceId;
   const card = state.players[playerId].deck.find((c) => c.instanceId === topId);
   let next = close(state, pending);
+  let placed = false;
   if (card && mode !== RM1_DECK_TOP) {
     next = patchPlayer(next, playerId, (p) => {
       const deck = p.deck.filter((c) => c.instanceId !== card.instanceId);
-      if (mode === RM1_TO_COMMAND && p.command.length < COMMAND_ZONE_MAX) return { ...p, deck, command: [...p.command, { ...stripForZone(card), commandHeld: true }] };
+      if (mode === RM1_TO_COMMAND && p.command.length < COMMAND_ZONE_MAX) {
+        placed = true;
+        return { ...p, deck, command: [...p.command, { ...stripForZone(card), commandHeld: true }] };
+      }
       return { ...p, deck: [...deck, card] };
     });
   }
-  return { state: proceed(next, pending), log: logFor(state, playerId, "RM-017", `${TROPHY_EFFECT_ID}:${mode}`) };
+  // コマンドゾーンに置いたカードは相手にも見えるので、ログに名前を出す（山札に戻したカードは出さない）。
+  const detail = placed && card ? `${TROPHY_EFFECT_ID}:${mode}:${card.cardId}` : `${TROPHY_EFFECT_ID}:${mode}`;
+  return { state: proceed(next, pending), log: logFor(state, playerId, "RM-017", detail) };
 };
 
 function battleUnitIds(state: GameState, playerId: PlayerId): Set<string> {
@@ -1164,7 +1170,7 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
   while (queue.length > 0) {
     const trigger = queue.shift()!;
     const existing = next.pendingEffectChoice;
-    const phasePlayerId = existing?.phasePlayerId ?? next.activePlayer;
+    const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
     const choice = trophyChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId, trigger.unitCardId);
     if (!choice) continue;
     next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId } : openEffectChoice(next, choice);

@@ -17,7 +17,7 @@
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { commandCategoriesOf, cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { commandCategoriesOf, cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
@@ -198,7 +198,7 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
 
 /** 今 M ユニットか（RK-154 で S ユニットになったものを除く）。 */
 function isMediumNow(state: Pick<GameState, "definitions">, card: CardInstance): boolean {
-  return unitSizeOf(state.definitions, card) === "M" && card.sizeOverride !== "S";
+  return unitOnlySize(state.definitions, card) === "M" && card.sizeOverride !== "S";
 }
 
 function categoriesOfCard(state: Pick<GameState, "definitions">, cardId: string): string[] {
@@ -323,7 +323,8 @@ function openDrillPick(state: GameState, pending: PendingEffectChoice, remaining
     effectId: DRILL_PICK_EFFECT_ID,
     kind: "select_unit",
     validInstanceIds: ids,
-    selectCount: 1,
+    // 残りの枚数（選択窓はチェック式。client-core guiMatch の check window）。
+    selectCount: remaining,
     optional: false,
     rk8Meta: { remaining },
   });
