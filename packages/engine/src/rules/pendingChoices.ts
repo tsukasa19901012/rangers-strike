@@ -3,7 +3,7 @@ import { recordReveal } from "./revealNotice";
 import { deckLookChoice, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
-import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
+import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import { redRacerPowerCostBonus } from "../core/power";
 import { isSet6LowChoiceEffect, tryResolveSet6LowChoice, trySkipSet6LowChoice } from "./legend1/set6NamedEffects348";
 import {
@@ -95,6 +95,7 @@ import { applySimultaneousOrderChoice } from "./simultaneousEffects";
 import { applyAssaultToCommandHold } from "./legend3/restrictions";
 import { applyPlayerDamage, findInZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
+import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
 import { findCardInField, findCardOwner } from "./fieldLookup";
 import { bounceToHand } from "./bounce";
@@ -2797,6 +2798,17 @@ export function applyUnitLeave(
       [located.zone]: zoneCards,
       deck: [found.card, ...owner.deck],
     };
+    // 効果の結果のログ: 動かしたその場で記録する（log/effectScope.ts）。
+    recordCardMove(
+      {
+        instanceId,
+        from: { owner: located.playerId, zone: located.zone },
+        to: { owner: located.playerId, zone: "deck", spot: "top" },
+        faceDown: false,
+        destroyed: false,
+      },
+      { epoch: currentShuffleEpoch() },
+    );
     return {
       state: { ...state, ...updatePlayer(state, located.playerId, nextOwner) },
     };
