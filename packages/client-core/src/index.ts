@@ -16,6 +16,7 @@ export * from "./data/deckApi";
 export * from "./app/controller";
 export * from "./app/guiMatch";
 export * from "./app/assist";
+export * from "./app/turnCutIn";
 export * from "./app/deckBuilder";
 export * from "./app/cardSearch";
 export * from "./view/gui";

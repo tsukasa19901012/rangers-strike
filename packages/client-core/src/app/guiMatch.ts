@@ -40,6 +40,7 @@ import {
   rowTiles,
   tileRect,
   topBarText,
+  turnPlayer,
   zoneLabel,
   type GuiGeometry,
   type GuiRow,
@@ -102,6 +103,10 @@ export type GuiDialogView = {
 export type GuiView = {
   geometry: GuiGeometry;
   topBar: string;
+  /** topBar before it is fit to the Vita's bar (「ターン5 あなたのターン」): a shell with its own fitting uses this. */
+  topBarFull: string;
+  /** The turn is the person's (blue) or the other side's (red: screen edge, top bar badge, end button). */
+  turnMine: boolean;
   toast: string;
   phases: { label: string; active: boolean; rect: Rect }[];
   endButton: { lines: string[]; enabled: boolean; rect: Rect };
@@ -2055,6 +2060,8 @@ export class GuiMatch {
     return {
       geometry: g,
       topBar: fitLine(topBarText(state, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.width * 0.4 }),
+      topBarFull: topBarText(state, this.session.labels),
+      turnMine: turnPlayer(state) === HUMAN,
       toast: this.toastFrames > 0 ? fitLine(this.toastText, { fontPx: g.fontPx, maxWidthPx: g.width * 0.58 }) : "",
       phases: PHASE_ORDER.map((phase, i) => ({ label: PHASE_LABELS[phase] ?? phase, active: phase === state.phase, rect: g.phaseRects[i]! })),
       endButton: {

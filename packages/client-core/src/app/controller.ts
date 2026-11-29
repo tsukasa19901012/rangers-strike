@@ -7,6 +7,7 @@ import { ListCursor, type LogicalInput } from "../input/actions";
 import type { Platform } from "../platform/interfaces";
 import { SettingsStore, type AutoplayRequest, type CustomDeck, type Settings } from "../platform/settings";
 import { GameSession } from "../session/session";
+import { TurnCutIn, type TurnCutInView } from "./turnCutIn";
 import { RemoteSession } from "../session/remoteSession";
 import { opponentPayingDamage, ReplayPlayer, type ReplayView } from "../session/replay";
 import { PLAYER_LABELS } from "../text/labels";
@@ -65,6 +66,11 @@ export type ControllerOptions = {
    * A CPU match then waits for each step to finish before the CPU's next move.
    */
   replay?: boolean;
+  /**
+   * The shell shows a band 「CPUのターン」 / 「あなたのターン」 when the turn passes (turnCutInView), after the replay of
+   * the moves before it. The CPU's first move waits until the band is gone.
+   */
+  turnCutIn?: boolean;
   /** Shell-specific screen geometry for the match and the deck builder (defaults: the Vita layout). */
   layouts?: {
     match?: (viewport: Viewport) => GuiGeometry;
@@ -120,6 +126,8 @@ export class AppController {
   private sharedMatch = false;
   /** The other side's moves played back one by one (only with options.replay). */
   private readonly replay: ReplayPlayer | null;
+  /** The turn-change band (only with options.turnCutIn). */
+  private readonly turnCutIn: TurnCutIn | null;
 
   constructor(options: ControllerOptions) {
     this.platform = options.platform;
@@ -132,6 +140,7 @@ export class AppController {
     this.layout = computeLayout(options.viewport, options.fontPx);
     this.cpuDelayFrames = options.cpuDelayFrames ?? 8;
     this.replay = options.replay ? new ReplayPlayer() : null;
+    this.turnCutIn = options.turnCutIn ? new TurnCutIn() : null;
     this.seed = options.seed ?? (() => Math.floor(options.platform.clock()) % 1_000_000);
     this.settingsStore = new SettingsStore(options.platform.storage);
     this.settings = this.settingsStore.load({
@@ -555,6 +564,7 @@ export class AppController {
     this.tab = 1;
     this.message = "対戦開始";
     this.framesSinceCpu = 0;
+    this.turnCutIn?.reset();
     this.afterStateChange();
   }
 
@@ -601,6 +611,7 @@ export class AppController {
       this.tab = 1;
       this.message = shared ? "共有された場面から再開" : "対戦開始";
       this.framesSinceCpu = 0;
+      this.turnCutIn?.reset();
       this.afterStateChange();
     };
     if (isPromise(loaded)) {
@@ -651,6 +662,8 @@ export class AppController {
       return true;
     }
     const replaying = this.stepReplay(session);
+    // Autoplay (CPU vs CPU measurement) never waits for the screen.
+    const cutIn = !session.options.humanLevel && (this.turnCutIn?.frame(session.state, session.labels, replaying) ?? false);
     const toastChanged = (this.gui?.frame() ?? false) || remoteChanged;
     if (toastChanged) this.touch();
     // Cards an effect turned face up stay on screen until the human closes them.
@@ -666,6 +679,8 @@ export class AppController {
     if (session.turnOwner() !== "cpu") return toastChanged;
     // The CPU's next move waits until the last one has been shown.
     if (replaying) return toastChanged;
+    // …and its first move of a turn until the turn-change band is gone.
+    if (cutIn) return toastChanged;
     this.framesSinceCpu++;
     if (this.framesSinceCpu < this.cpuDelayFrames) return false;
     this.framesSinceCpu = 0;
@@ -677,6 +692,11 @@ export class AppController {
     this.collectReplay(session);
     this.afterStateChange();
     return true;
+  }
+
+  /** The turn-change band showing now (null without options.turnCutIn, outside a match or between turn changes). */
+  turnCutInView(): TurnCutInView | null {
+    return this.turnCutIn && this.screen === "match" ? this.turnCutIn.view() : null;
   }
 
   /** The step of the other side's moves being played back (null without options.replay or outside a match). */

@@ -35,6 +35,7 @@ import {
   RemoteSession,
   type RemoteMatchView,
   type ReplayView,
+  type TurnCutInView,
 } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { replayHoldsInput } from "./ReplayLayer";
@@ -179,9 +180,12 @@ export default function App() {
     layouts: { match: computeWebGuiGeometry, deck: computeWebDeckGeometry },
     deckSharing: true,
     replay: true,
+    turnCutIn: true,
   });
   // The other side's move being played back over the board (a new value every frame while one plays).
   const [replay, setReplay] = createSignal<ReplayView | null>(null);
+  // The turn-change band (a new value every frame while it shows).
+  const [cutIn, setCutIn] = createSignal<TurnCutInView | null>(null);
   const [view, setView] = createSignal<ScreenView>(controller.view(), { equals: false });
   const [size, setSize] = createSignal(viewport);
   const [hot, setHot] = createSignal<string | null>(null);
@@ -1025,6 +1029,8 @@ export default function App() {
     if (step?.event || step?.waiting || replayShown?.event || replayShown?.waiting) {
       if (!step || step.event !== replayShown?.event || step.frame !== replayShown?.frame || step.waiting !== replayShown?.waiting) setReplay(step);
     }
+    const cut = controller.turnCutInView();
+    if (cut !== cutIn()) setCutIn(cut);
     const nextClock = clockText();
     if (nextClock !== clock()) setClock(nextClock);
     pollCardArt();
@@ -1061,6 +1067,7 @@ export default function App() {
             notice={notice()}
             clock={controller.remoteSession ? clock() : undefined}
             replay={replay()}
+            cutIn={cutIn()}
           />
         )}
       </Match>
