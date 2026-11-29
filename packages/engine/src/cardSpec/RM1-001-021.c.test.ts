@@ -62,6 +62,8 @@ import {
   zoneOf,
   PLAIN_VEHICLE,
 } from "./RM1-001-021.helpers";
+import { formatGameLog } from "../log/formatLog";
+import { redactNewLogLines } from "../view/viewFor";
 
 const CMD2 = sUnit("SPEC-CMD2", { category: "WB", bp: 1000, powerCost: 2 });
 const CMD3P = sUnit("SPEC-CMD3P", { category: "WB", bp: 1000, powerCost: "3+" as never });
@@ -228,6 +230,20 @@ describe("RM-017 オメデトロフィー", () => {
     expect(choiceIds(s)).toEqual(["deck_bottom", "deck_top"]);
     s = resolveAll(pick(s, "deck_bottom"));
     expect(s.players.player1.deck.at(-1)?.instanceId).toBe("TST-OP:top");
+  });
+
+  it("RM-017: どれを選んだか（コマンドゾーン・山札の上・山札の下）がログに出て、相手にも見える。見たカードの名前は出さない（2026-11-29 報告）", () => {
+    for (const [mode, label] of [["to_command", "コマンドゾーンに置く"], ["deck_top", "山札の上"], ["deck_bottom", "山札の下"]] as const) {
+      const before = entered([inst("TST-OP-ET", "top"), ...deckCards(3)]);
+      const after = resolveAll(pick(before, mode));
+      const lines = after.log.slice(before.log.length);
+      const shown = lines.map((e) => formatGameLog(e, after.definitions, { player1: "相手", player2: "あなた" }));
+      expect(shown).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
+      // 対人戦で相手（player2）に届く行（伏せ字の後）でも、選んだものは残り、山札に戻したカードは分からない。
+      const redacted = redactNewLogLines(before, after, "player2").map((e) => formatGameLog(e, after.definitions, { player1: "相手", player2: "あなた" }));
+      expect(redacted).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
+      if (mode !== "to_command") for (const line of redacted) expect(line).not.toContain("TST-OP-ET");
+    }
   });
 
   it("RM-017: コマンドゾーンが5枚なら置けない（出典: atwiki/page-885「コマンドゾーンに置けるカードは通常5枚まで」）", () => {

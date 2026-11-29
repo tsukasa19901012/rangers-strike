@@ -267,6 +267,15 @@ describe("replayEvents: 相手の操作を1手ずつ", () => {
     expect(events[0]).toMatchObject({ kind: "counter", actor: "player2", cardId: card.id, title: `カウンター：${card.name}` });
   });
 
+  it("相手が効果で選んだ選択肢（RM-017 オメデトロフィーの山札の上・下など）を、効果の手に書く", () => {
+    const { session } = runs[0]!;
+    const entry = "player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:deck_bottom|opt=rm017_omedetrophy:deck_bottom";
+    const events = replayEvents(testEngine, session.state, session.state, [entry], LABELS, "player2");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "effect", actor: "player2", cardId: "RM-017", title: "オメデトロフィー の効果" });
+    expect(events[0]!.detail).toContain("選択：山札の下");
+  });
+
   it("相手が裏返すパワーを選ぶ間だけ opponentPayingDamage", () => {
     const { session } = runs[0]!;
     const state = session.state;

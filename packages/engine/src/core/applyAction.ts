@@ -433,6 +433,7 @@ import {
 import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
 import { applySuperBrainDraw } from "../effects/drawEffects";
+import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -1198,6 +1199,8 @@ function applyActionWithRng(
   // 手札・山札から選んで「相手に見せる」カードと、山札の上をオモテにしてから選ぶ・並べる窓のカードも公開する（2026-11-22 総点検）。
   next = revealShownPicks(state, next, action);
   next = revealOpenedDeckCards(state, next);
+  // 効果の選択で選んだ選択肢（山札の上・下、モードなど）を、相手にも分かるようログの行に書く（log/choiceOptionLabels.ts）。
+  if (applyActionDepth === 0) next = noteChosenEffectOption(state, next, action);
   // XG1-063【トルネードチェイサー】: 手札のカードが捨札に置かれたか（いちばん外側のアクションの前後で見る。rules/xg1/xg1dEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1dTrackHandDiscards(state, n0, action)); }
   // XG1-082【戦士シャイダーの遺産】（捨札になったとき）・XG1-092 の数え上げ（rules/xg1/xg1eEffects.ts）。

@@ -1,6 +1,7 @@
 import type { CardDefinition } from "@rangers-strike/cards";
 import { getEffectLabel } from "@rangers-strike/cards";
 import type { PlayerId } from "../types/game";
+import { chosenOptionNotice } from "./choiceOptionLabels";
 import {
   formatResolveEffectChoiceNotice,
   isNoteworthyResolveEffectChoice,
@@ -235,11 +236,15 @@ export function formatGameLog(
         return `${player}の「${cardName}」の効果`;
       }
       case "resolve_effect_choice": {
+        // 選んだ選択肢（`…|opt=effectId:トークン`。log/choiceOptionLabels.ts）: 「…の効果 → 選択：山札の下」。
+        const chosen = chosenOptionNotice(parts[5]);
         if (detail && isNoteworthyResolveEffectChoice(detail)) {
-          return formatResolveEffectChoiceNotice(player, cardName, detail, definitions);
+          const notice = formatResolveEffectChoiceNotice(player, cardName, detail, definitions);
+          return chosen ? `${notice}（${chosen.replace(/^→ /, "")}）` : notice;
         }
         const name = effectName(detail);
-        return name ? `${player}の「${cardName}」の${name}を解決` : `${player}の「${cardName}」の効果を解決`;
+        const what = name ? `${player}の「${cardName}」の${name}` : `${player}の「${cardName}」の効果`;
+        return chosen ? `${what} ${chosen}` : `${what}を解決`;
       }
       case "rush_effect": {
         if (detail === "draw_1") {
