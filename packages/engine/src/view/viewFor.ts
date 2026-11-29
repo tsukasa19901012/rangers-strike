@@ -102,6 +102,8 @@ function addChoiceIds(choice: PendingEffectChoice | undefined, viewer: PlayerId,
     for (const ids of [choice.validInstanceIds, choice.viewedInstanceIds, choice.deckLookInstanceIds, choice.selectedInstanceIds]) {
       for (const id of ids ?? []) visible.add(id);
     }
+    // キャストオフで山札から選んだカード（追加条件を使うかの選択 castoff_pay_mode の間。選んだ本人は見て選んでいる）。
+    if (choice.castoffDeckInstanceId) visible.add(choice.castoffDeckInstanceId);
   }
   if (isDenjiRevealAudience(choice, viewer)) {
     for (const id of choice.denjiMachineMeta?.revealedInstanceIds ?? []) visible.add(id);

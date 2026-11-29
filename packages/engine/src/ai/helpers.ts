@@ -54,6 +54,8 @@ import {
 } from "../rules/pendingChoices";
 import { COMMAND_ZONE_MAX, WIN_DAMAGE } from "../types/game";
 import { evaluateState } from "./scoring";
+import { EFFECT_RUSH_PAY_MODE } from "../rules/effectRush";
+import { CASTOFF_PAY_MODE_EFFECT_ID } from "../rules/castoff";
 import { isSet7CChoiceEffect, QUIZ_DECLARE_EFFECT_ID, REVOLVER_PICK_EFFECT_ID } from "../rules/legend1/set7NamedEffectsC";
 import { isSet8CChoiceEffect } from "../rules/legend1/set8NamedEffectsC";
 import { isSet9CChoiceEffect } from "../rules/legend1/set9NamedEffectsC";
@@ -1451,6 +1453,25 @@ export function pickEffectChoice(
     const picked = pickEffectChoice(innerState, inner, getLegalActions(innerState));
     if (picked?.type === "skip_effect_choice" && skip) return skip;
     return actions.find((a) => a.type === "confirm_effect_choice") ?? skip ?? null;
+  }
+
+  // 必要パワー「－」のカードを必要パワーを満たした状態で効果で出す: 追加条件を使う（素材を送って必要パワー0）か使わないか
+  // （rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。どちらも出せるので、出した後の局面を比べて選ぶ
+  // （素材をパワーゾーンに送るとパワーが増えるが、場のユニットが減る）。
+  if (pending.effectId === EFFECT_RUSH_PAY_MODE || pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID) {
+    let best: GameAction | null = null;
+    let bestScore = -Infinity;
+    for (const action of actions) {
+      if (action.type !== "resolve_effect_choice") continue;
+      const result = applyAction(state, action);
+      if (!result.ok) continue;
+      const score = evaluateState(result.state, playerId);
+      if (score > bestScore) {
+        bestScore = score;
+        best = action;
+      }
+    }
+    return best ?? actions.find((a) => a.type === "resolve_effect_choice") ?? skip ?? null;
   }
 
   // 「好きな順で山札の下（上）に戻す」（rules/deckOrder.ts）: 選び直さず、並びどおりに番号を付けて確定する。
