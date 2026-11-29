@@ -199,6 +199,18 @@ npm run web:dev      # dist/ をビルドして http://127.0.0.1:8140/ で配信
 `dist/` を静的サイトとして配信します。対人戦の `api/match.js` が読むエンジン（`server/match-engine.mjs`、約 9 MiB）は
 installCommand の最後の `scripts/build-server.mjs` で作ります（関数の束ねより前にあるように）。
 
+### アクセス数（Vercel Web Analytics）
+
+`host/index.html` が本番だけ `/_vercel/insights/script.js` を読み込み、ページを開いた回数（ページビュー）と訪問者数を Vercel に送ります
+（Cookie なし。`localhost` / `127.0.0.1` の開発用サーバでは読み込みません）。使うには Project → **Analytics** → **Enable** を押し、
+そのあと Redeploy します（有効にするまでは script が 404 になるだけで、ゲームには影響しません）。
+
+- 画面は 1 枚の canvas で URL が変わらないので、数えられるのは「開いた回数」です。CPU 戦・対人戦を始めた回数などの
+  カスタムイベントは Hobby（無料）プランでは使えないため送っていません（Pro にしたら `window.va("event", {name, data})` で足せます）
+- Hobby は月 50,000 イベントまで（超えると 3 日の猶予のあと翌月まで止まります）。どこから来たかは Analytics の Referrers に出ます
+  （X からなら `t.co`）。UTM パラメータ別の表は Web Analytics Plus / Enterprise だけです
+- `/?s=`・`/?d=`・対人戦の招待 URL もすべて `/` のページビューとして数えられます
+
 ### 共有 URL の保存先（Upstash Redis）
 
 短い共有 URL には保存先が要ります。Project → Storage から Upstash の Redis（無料プラン）を作り、このプロジェクトに Connect すると、
