@@ -15,6 +15,7 @@
  *  - RK-040「ホールドしなければ出られない」を相手にホールドさせて出す — rulesSpec/07-perm-tag-other.test.ts R-KW-WRECKER-01
  */
 import { describe, expect, it } from "vitest";
+import { formatGameLog } from "../log/formatLog";
 import { freezeProblems } from "../testing/noFreeze";
 import type { GameState, PlayerId } from "../types/game";
 import {
@@ -323,6 +324,13 @@ describe("RK-038 仮面ライダーガイ", () => {
   it("RK-038: 選んだユニットを撃破する（出典: atwiki/page-51「敵軍ユニットを1体選び撃破してもよい」）", () => {
     const s = resolveAll(pick(pressure({ rush: [inst("SPEC-COST2M", "c2")] }), "SPEC-COST2M:c2"));
     expect(zoneOf(s, "player2", "SPEC-COST2M:c2")).toBe("discard");
+  });
+
+  it("RK-038: ログに、どのエリアのどのユニットを撃破したかが出る（2026-11-29「どのエリアのカードかも記載して」。log/effectResult.ts）", () => {
+    const before = pressure({ rush: [inst("SPEC-COST2M", "c2")] });
+    const s = resolveAll(pick(before, "SPEC-COST2M:c2"));
+    const lines = s.log.slice(before.log.length).map((e) => formatGameLog(e, s.definitions));
+    expect(lines.some((l) => l.endsWith("→ CPUのラッシュエリアの「SPEC-COST2M」を撃破した"))).toBe(true);
   });
 
   it("RK-038: 撃破しないことを選べる（出典: atwiki/page-51「撃破してもよい」）", () => {

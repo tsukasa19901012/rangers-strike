@@ -434,6 +434,9 @@ import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
+import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
+import { registerListenerResultHook } from "../events/EventDispatcher";
+import { resetDestroyTracker } from "../log/destroyTracker";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -1104,6 +1107,8 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
 
 /** applyAction の入れ子の深さ（外側の呼び出しだけで行う後処理のため）。 */
 let applyActionDepth = 0;
+// 効果を解決するイベントの処理（Listener）ごとに、その処理の結果をその効果の行に書く（log/effectResult.ts noteListenerResult）。
+registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome, epoch) => noteListenerResult(before, outcome, epoch) });
 
 /**
  * RS-325【マジチケット】で、仮に手札に移したコマンドゾーンのオペレーションを play_operation で使う。
@@ -1164,6 +1169,7 @@ function applyActionWithRng(
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
+  if (applyActionDepth === 0) resetDestroyTracker();
   applyActionDepth += 1;
   let result: ActionResult;
   // 「※このカードの追加条件は、…のとき、次のように変更される」を反映した定義で処理し、結果には元の定義を戻す（RS-440 等）。
@@ -1201,6 +1207,14 @@ function applyActionWithRng(
   next = revealOpenedDeckCards(state, next);
   // 効果の選択で選んだ選択肢（山札の上・下、モードなど）を、相手にも分かるようログの行に書く（log/choiceOptionLabels.ts）。
   if (applyActionDepth === 0) next = noteChosenEffectOption(state, next, action);
+  // 効果の選択の処理の結果（どのカードがどこへ、特徴・BP の変化など）を、盤面の差分からその行に書く（log/effectResult.ts）。
+  if (applyActionDepth === 0) next = noteEffectResult(state, next, action, shuffleEpochAtStart);
+  // 選択なしで自動で解決した効果の結果（その操作でただ1つの効果の行に書く。入れ子の操作（支払いのあとのラッシュ等）もその操作ごとに
+  // 書く。効果を解決するイベントの処理ごとの結果は registerListenerResultHook で書く。log/effectResult.ts）。
+  next = noteAutoEffectResult(state, next, action, shuffleEpochAtStart);
+  // この後の後処理（操作の前後を比べて発動する効果）が書いた効果の行には、後処理の分の差分を書く（下の noteStepResult）。
+  const beforeAfterHooks = next;
+  const shuffleEpochAfterAction = currentShuffleEpoch();
   // XG1-063【トルネードチェイサー】: 手札のカードが捨札に置かれたか（いちばん外側のアクションの前後で見る。rules/xg1/xg1dEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1dTrackHandDiscards(state, n0, action)); }
   // XG1-082【戦士シャイダーの遺産】（捨札になったとき）・XG1-092 の数え上げ（rules/xg1/xg1eEffects.ts）。
@@ -1421,6 +1435,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = settleIcyPhantoms(next);
   // RS-673【炎神キャスト転送】の解決を待っていたチャージフェイズを終える（効果をすべて解決してから）。
   if (applyActionDepth === 0) next = settleChargeAdvance(next);
+  // 後処理で解決した効果（RM-017 オメデトロフィー等）の結果。ルールの処理の行があれば書かない（strict）。
+  next = noteStepResult(beforeAfterHooks, next, { shuffleEpoch: shuffleEpochAfterAction, strict: true });
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。
   if (next.rk1CounterReplay) {
     const replay = next.rk1CounterReplay as GameAction;

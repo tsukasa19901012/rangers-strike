@@ -12,6 +12,20 @@ import type { GameState } from "../types/game";
 
 let nextListenerId = 0;
 
+/**
+ * Listener 1つ分の前後の差分を、その処理で書いた効果の行に「処理の結果」として書く（log/effectResult.ts noteListenerResult。
+ * core/applyAction.ts が登録する。効果の結果のログは Listener ごとに区切ると、同じ操作で解決したほかの効果と混ざらない）。
+ */
+type ListenerResultHook = {
+  /** Listener を呼ぶ前の山札のシャッフルの区切り（core/deckShuffle.ts currentShuffleEpoch）。 */
+  epoch: () => number;
+  note: (before: GameState, outcome: EventListenerResult, epoch: number) => EventListenerResult;
+};
+let listenerResultHook: ListenerResultHook | undefined;
+export function registerListenerResultHook(hook: ListenerResultHook): void {
+  listenerResultHook = hook;
+}
+
 function listenerId(): string {
   noteEngineSideEffect();
   nextListenerId += 1;
@@ -72,8 +86,10 @@ export class EventDispatcher {
     let enterResumeFrom: EnterBattleResumeFrom | undefined;
 
     for (const { listener } of registrations) {
+      const epoch = listenerResultHook?.epoch();
       const raw = listener(event, currentState);
-      const outcome = normalizeListenerResult(raw);
+      const normalized = normalizeListenerResult(raw);
+      const outcome = listenerResultHook && epoch !== undefined ? listenerResultHook.note(currentState, normalized, epoch) : normalized;
       currentState = outcome.state;
       if (outcome.events?.length) {
         enqueued.push(...outcome.events);

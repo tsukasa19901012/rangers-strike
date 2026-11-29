@@ -106,6 +106,7 @@ import { clearWolfRoarDecision, openWolfRoarBeforeNc } from "./legend1/set7Named
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
 import { registerEnterBattleEffectsImpl } from "../events/listeners/unitEnteredBattleListener";
 import { applyXg2OnComboEnter } from "./xg2/xg2Effects";
+import { createResultCutter } from "../log/effectResult";
 
 export type { ComboOutcome } from "./comboTypes";
 
@@ -218,6 +219,8 @@ export function resolveEnterBattleEffectsImpl(
   const definition = getDefinition(state.definitions, card.cardId);
   const logs: string[] = [];
   let nextState = state;
+  // 効果を1つ解決するごとに、その結果をその効果の行に書く（log/effectResult.ts createResultCutter）。
+  const cut = createResultCutter(nextState, logs);
   const resumeFrom = options?.resumeFrom;
   const battleBeforeEnter =
     options?.battleBeforeEnter ??
@@ -232,6 +235,7 @@ export function resolveEnterBattleEffectsImpl(
       ...player,
       battle: player.battle.map((c) => (c.instanceId === card.instanceId ? kept : c)),
     }));
+    nextState = cut(nextState);
   } else if (!resumeFrom && card.jointComboGrants) {
     // バトルエリアに出直したユニットは、前に得た JC の能力を持たない（R-CN-06）。
     const { jointComboGrants: _stale, ...fresh } = card;
@@ -240,6 +244,7 @@ export function resolveEnterBattleEffectsImpl(
       ...player,
       battle: player.battle.map((c) => (c.instanceId === card.instanceId ? fresh : c)),
     }));
+    nextState = cut(nextState);
   }
   if (!resumeFrom) {
     if (sComboFinisherApplies(nextState, playerId, card)) {
@@ -253,16 +258,21 @@ export function resolveEnterBattleEffectsImpl(
             String(battlePosition),
           ),
         );
+        nextState = cut(nextState);
       }
     }
     // RS-234【ウイングペンタクト】: アバレキラーからコンビネーションする「WB」の M ユニット。
     nextState = applyWingPentactOnCombo(nextState, playerId, card, battleBeforeEnter);
+    nextState = cut(nextState);
     // RS-273〜276 ファイブマン（NC）: アタックしなかったファイブマンの次にコンビネーションする S ユニット。
     nextState = applyFivemanOnCombo(nextState, playerId, card, battleBeforeEnter);
+    nextState = cut(nextState);
     // XG2-016 天空気殿【天空大風車】: これからコンビネーションする「人型」の M ユニット（rules/xg2/xg2Effects.ts）。
     nextState = applyXg2OnComboEnter(nextState, playerId, card, battleBeforeEnter);
+    nextState = cut(nextState);
     // RK-239 ウエイクアップ！: ホールド状態で出たかを、出たときに記録する（rules/rk/rk12UnitEffects.ts）。
     nextState = rk12MarkHeldEntry(nextState, playerId, card);
+    nextState = cut(nextState);
   }
 
   if (shouldRunEnterStep(resumeFrom, "conditional")) {
@@ -286,6 +296,7 @@ export function resolveEnterBattleEffectsImpl(
             battlePosition,
             battleBeforeEnter,
           );
+          nextState = cut(nextState);
           battleCard =
             nextState.players[playerId].battle.find((c) => c.instanceId === card.instanceId) ?? battleCard;
         }
@@ -301,19 +312,26 @@ export function resolveEnterBattleEffectsImpl(
         });
         nextState = dslEnter.state;
         logs.push(...dslEnter.logs);
+        nextState = cut(nextState);
         dslHandled = dslEnter.handled;
         // RS-291【大火炎】: 「レッド」を持つユニットからコンビネーションするとき。
         nextState = trySet5AOnComboEnter(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         // RM-022 サイバリアン（ライドして一緒に出たビークルの【サイバリアンレーザースピード】。ほかの選択があればその後に開く。rules/rm/rm2Effects.ts）。
         nextState = tryRm2OnEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         // RM-047 ダークジェイカー・RM-053 スタッガータンク・RM-054 レッドジャイロ（ライドされて一緒に出たビークルの効果。rules/rm/rm3Effects.ts）。
         nextState = tryRm3OnEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         // XG7-024【獣力開花】・XG7-029・XG7-030（コマンドゾーン）・XG7-040（手札）（rules/xg7/xg7Effects.ts）。
         nextState = tryXg7OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         // XG6-008 炎神剣（コマンドゾーンから。OT の自軍 L ユニットがバトルエリアに出たとき。rules/xg6/xg6Hooks.ts）。
         nextState = tryXg6OnEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         // クロスギャザー ザ・Wインパクト XG3 の「バトルエリアに出たとき」「〜からコンビネーションするとき」（rules/xg3/xg3Effects.ts）。
         nextState = tryXg3OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(1) };
         }
@@ -322,6 +340,7 @@ export function resolveEnterBattleEffectsImpl(
       case 1: {
         // RS-419【ゴールデンクラッシュ】: DA 以外のユニットからコンビネーションするとき（rules/legend1/set6NamedEffectsB.ts）。
         nextState = trySet6BOnComboEnter(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(2) };
         }
@@ -330,6 +349,7 @@ export function resolveEnterBattleEffectsImpl(
       case 2: {
         // RS-452 テトラボーイ【テトラバスター】・※（敵軍の BP6000 以上が出たとき）（rules/legend1/set7NamedEffectsA.ts）。
         nextState = trySet7AOnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(3) };
         }
@@ -338,6 +358,7 @@ export function resolveEnterBattleEffectsImpl(
       case 3: {
         // 第9弾 RS-653【後輩戦士への叱咤】・RS-654【先輩戦士の教え】・RS-669【アイスエイジエクスプレス】（rules/legend1/set9NamedEffectsC.ts）。
         nextState = trySet9COnComboEnter(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(4) };
         }
@@ -346,6 +367,7 @@ export function resolveEnterBattleEffectsImpl(
       case 4: {
         // RK-020 ダブルライダーキック: 選んだ2体が自軍バトルエリアで隣り合ったとき（rules/rk/rk1NamedEffects.ts）。
         nextState = tryRk1OnEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(5) };
         }
@@ -354,6 +376,7 @@ export function resolveEnterBattleEffectsImpl(
       case 5: {
         // RK-024/RK-028/RK-030 ライドして一緒に出たビークルの進入効果・RK-033/RK-038 のコンビネーション（rules/rk/rk2UnitEffects.ts）。
         nextState = tryRk2OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(6) };
         }
@@ -362,6 +385,7 @@ export function resolveEnterBattleEffectsImpl(
       case 6: {
         // RK-064/RK-067/RK-068/RK-069 のコンビネーション（rules/rk/rk4UnitEffects.ts）。
         nextState = tryRk4OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(7) };
         }
@@ -370,9 +394,11 @@ export function resolveEnterBattleEffectsImpl(
       case 7: {
         // RK-103【ブラストペガサス】のコンビネーション（rules/rk/rk5UnitEffects.ts）。
         nextState = tryRk5OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         // RK-109【自己修復能力】・RK-114【デッドエンド】・RK-115/RK-117 のコンビネーション（rules/rk/rk6UnitEffects.ts）。
         const beforeRk6Choice = nextState.pendingEffectChoice;
         nextState = tryRk6OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk6Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(8) };
         }
@@ -382,6 +408,7 @@ export function resolveEnterBattleEffectsImpl(
         // RK-175【ライダーキック】の次のユニットの BP・RK-179/RK-189（ライドして出たビークル）（rules/rk/rk9UnitEffects.ts）。
         const beforeRk9Choice = nextState.pendingEffectChoice;
         nextState = tryRk9OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk9Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(9) };
         }
@@ -391,6 +418,7 @@ export function resolveEnterBattleEffectsImpl(
         // RK-198【ドライブディバイダー】（「レイヨウ型」からのコンビネーション。rules/rk/rk10UnitEffects.ts）。
         const beforeRk10Choice = nextState.pendingEffectChoice;
         nextState = tryRk10OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk10Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(10) };
         }
@@ -400,6 +428,7 @@ export function resolveEnterBattleEffectsImpl(
         // RK-239 ウエイクアップ！・RK-243【ドラゴンライダーキック】（rules/rk/rk12UnitEffects.ts）。
         const beforeRk12Choice = nextState.pendingEffectChoice;
         nextState = tryRk12OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk12Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(11) };
         }
@@ -409,6 +438,7 @@ export function resolveEnterBattleEffectsImpl(
         // RK-256・RK-264・RK-265（ライドして一緒に出たビークル）（rules/rk/rk13UnitEffects.ts）。
         const beforeRk13Choice = nextState.pendingEffectChoice;
         nextState = tryRk13OnEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk13Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(12) };
         }
@@ -419,6 +449,7 @@ export function resolveEnterBattleEffectsImpl(
         // （rules/rk/rk14UnitEffects.ts）。
         const beforeRk14Choice = nextState.pendingEffectChoice;
         nextState = tryRk14OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter, battlePosition);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk14Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(13) };
         }
@@ -428,6 +459,7 @@ export function resolveEnterBattleEffectsImpl(
         // RK-298・RK-299・RK-306・RK-314（自軍ターン中に出たとき）・RK-301（カブトエクステンダーからのコンビネーション）（rules/rk/rk15UnitEffects.ts）。
         const beforeRk15Choice = nextState.pendingEffectChoice;
         nextState = tryRk15OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk15Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(14) };
         }
@@ -438,6 +470,7 @@ export function resolveEnterBattleEffectsImpl(
         // （rules/rk/rk16UnitEffects.ts）。
         const beforeRk16Choice = nextState.pendingEffectChoice;
         nextState = tryRk16OnEnterBattle(nextState, playerId, battleCard, battleBeforeEnter);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeRk16Choice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(15) };
         }
@@ -446,6 +479,7 @@ export function resolveEnterBattleEffectsImpl(
       case 15: {
         // RS-523 臨気で得た能力・RS-521 スーパー戦隊魂（レッドが出たとき）（rules/legend1/set8NamedEffectsA.ts）。
         nextState = trySet8AOnEnterBattle(nextState, playerId, battleCard, isOwnBattlePhase(nextState, playerId));
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(16) };
         }
@@ -461,8 +495,10 @@ export function resolveEnterBattleEffectsImpl(
           battleCard,
           playerId,
         );
+        nextState = cut(nextState);
         // XG1-036 舵木折神【侍武装】で得た「これがバトルエリアに出たとき」（rules/xg1/xg1bEffects.ts）。
         nextState = xg1bOnEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(17) };
         }
@@ -476,6 +512,7 @@ export function resolveEnterBattleEffectsImpl(
           battleCard,
           playerId,
         );
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(18) };
         }
@@ -485,6 +522,7 @@ export function resolveEnterBattleEffectsImpl(
 
         // RS-436 激気等の常駐: 特徴「X」を持つ自軍 S ユニットが出たとき、手札から WB の M ユニットを出せる（任意）。
         nextState = tryResidentRushOnAllyEnterBattle(nextState, playerId, battleCard);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(19) };
         }
@@ -505,6 +543,7 @@ export function resolveEnterBattleEffectsImpl(
             logs.push(
               buildLogEntry(playerId, "enter_battle", card.cardId, state.definitions, "destroy_choice"),
             );
+            nextState = cut(nextState);
             return { state: nextState, logs, enterResumeFrom: resumeAt(20) };
           }
         }
@@ -515,6 +554,7 @@ export function resolveEnterBattleEffectsImpl(
           const slash = resolveSkyMagicSlash(nextState, playerId, card.cardId, card.instanceId);
           nextState = slash.state;
           logs.push(...slash.logs);
+          nextState = cut(nextState);
           if (nextState.pendingEffectChoice) {
             return { state: nextState, logs, enterResumeFrom: resumeAt(21) };
           }
@@ -529,6 +569,7 @@ export function resolveEnterBattleEffectsImpl(
           const legend2 = resolveLegend2EnterBattle(nextState, playerId, card.cardId, enterEffect);
           nextState = legend2.state;
           logs.push(...legend2.logs);
+          nextState = cut(nextState);
           if (nextState.pendingEffectChoice) {
             return { state: nextState, logs, enterResumeFrom: resumeAt(22) };
           }
@@ -550,6 +591,7 @@ export function resolveEnterBattleEffectsImpl(
           );
           nextState = legend3.state;
           logs.push(...legend3.logs);
+          nextState = cut(nextState);
           if (nextState.pendingEffectChoice) {
             return { state: nextState, logs, enterResumeFrom: resumeAt(23) };
           }
@@ -564,6 +606,7 @@ export function resolveEnterBattleEffectsImpl(
           card.cardId,
           playerId,
         );
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           logs.push(
             buildLogEntry(
@@ -574,6 +617,7 @@ export function resolveEnterBattleEffectsImpl(
               "opponent_may_draw",
             ),
           );
+          nextState = cut(nextState);
           return { state: nextState, logs, enterResumeFrom: resumeAt(24) };
         }
       }
@@ -597,6 +641,7 @@ export function resolveEnterBattleEffectsImpl(
               "choice:dsl_conditional",
             ),
           );
+          nextState = cut(nextState);
           // 次の区切り（getConditionalNamedEffect）は同じ効果の従来の実装なので、二重に開かないよう飛ばす。
           return { state: nextState, logs, enterResumeFrom: "nc" };
         }
@@ -623,6 +668,7 @@ export function resolveEnterBattleEffectsImpl(
                 ),
               }),
             };
+            nextState = cut(nextState);
           }
           const withChoice = tryStartConditionalChoice(
             nextState,
@@ -642,6 +688,7 @@ export function resolveEnterBattleEffectsImpl(
                 `choice:${conditional.effectId}`,
               ),
             );
+            nextState = cut(nextState);
             return { state: nextState, logs, enterResumeFrom: "nc" };
           }
         }
@@ -666,6 +713,7 @@ export function resolveEnterBattleEffectsImpl(
         battlePosition,
         battleBeforeEnter,
       );
+      nextState = cut(nextState);
     }
     if (
       isOwnBattlePhase(nextState, playerId) &&
@@ -690,14 +738,17 @@ export function resolveEnterBattleEffectsImpl(
         return { state: glare.state, logs, enterResumeFrom: "nc" };
       }
       nextState = clearRk13NcNegation(nextState);
+      nextState = cut(nextState);
       if (glare.decision === "negate") {
         nextState = clearFlameGlareDecision(nextState);
         nextState = negateNcOnUnit(nextState, playerId, card.instanceId);
+        nextState = cut(nextState);
       } else {
         // RS-477 ガオウルフ【威圧する咆哮】: 敵軍の NC の効果を発動する前に発動できる（rules/legend1/set7NamedEffectsC.ts）。
         const wolfRoar = openWolfRoarBeforeNc(nextState, playerId, card);
         if (wolfRoar) return { state: wolfRoar, logs, enterResumeFrom: "nc" };
         nextState = clearWolfRoarDecision(clearFlameGlareDecision(nextState));
+        nextState = cut(nextState);
         const ncEffect = resolveNamedNcEffectId(
           nextState,
           playerId,
@@ -712,6 +763,7 @@ export function resolveEnterBattleEffectsImpl(
         const ncResult = applyNumberComboEffect(nextState, playerId, card, ncEffect);
         nextState = ncResult.state;
         logs.push(...ncResult.logs);
+        nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: "tail" };
         }
@@ -745,17 +797,20 @@ export function resolveEnterBattleEffectsImpl(
       : resolveJointCombosOnEnter(nextState, playerId, card.instanceId);
     nextState = jointResult.state;
     logs.push(...jointResult.logs);
+    nextState = cut(nextState);
 
     // XG1-085【レディスナイパー】・「○○からコンビネーションするときはナンバーに関係なく発動する」RC（XG1-088・094〜096。rules/xg1/xg1eEffects.ts）。
     if (isOwnBattlePhase(nextState, playerId)) {
       const xg1e = xg1eOnEnterTail(nextState, playerId, card, battleBeforeEnter, !!options?.rideOff);
       nextState = xg1e.state;
       logs.push(...xg1e.logs);
+      nextState = cut(nextState);
     }
     if (options?.rideOff) {
       const rcResult = resolveRidingComboOnRideOff(nextState, playerId, card);
       nextState = rcResult.state;
       logs.push(...rcResult.logs);
+      nextState = cut(nextState);
     }
 
     const baseAttack = applyBaseAttackOnEnter(
@@ -766,6 +821,7 @@ export function resolveEnterBattleEffectsImpl(
     );
     nextState = baseAttack.state;
     logs.push(...baseAttack.logs);
+    nextState = cut(nextState);
 
     const destroyOnEnter = applyDestroyOnEnterBattle(
       nextState,
@@ -775,15 +831,18 @@ export function resolveEnterBattleEffectsImpl(
     );
     nextState = destroyOnEnter.state;
     logs.push(...destroyOnEnter.logs);
+    nextState = cut(nextState);
 
     // RS-259【ゴレンジャーハリケーン】（モモレンジャーから順にコンビネーションしたアカレンジャー）。
     const hurricane = applyGorengerHurricaneOnEnter(nextState, playerId, battleCard.instanceId);
     nextState = hurricane.state;
     logs.push(...hurricane.logs);
+    nextState = cut(nextState);
 
     // RS-029【勇気の魔法】は任意（選択を開く）ため、進入処理の最後に置く（後続の処理を再開しなくてよい）。
     const courage = applyCourageMagicRelease(nextState, playerId, card.cardId, card.instanceId);
     nextState = courage.state;
+    nextState = cut(nextState);
     if (courage.log) logs.push(courage.log);
   }
 
