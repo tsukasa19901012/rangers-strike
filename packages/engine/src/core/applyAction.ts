@@ -435,6 +435,7 @@ import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteEffectResult } from "../log/effectResult";
+import { resetDestroyTracker } from "../log/destroyTracker";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -1165,6 +1166,7 @@ function applyActionWithRng(
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
+  if (applyActionDepth === 0) resetDestroyTracker();
   applyActionDepth += 1;
   let result: ActionResult;
   // 「※このカードの追加条件は、…のとき、次のように変更される」を反映した定義で処理し、結果には元の定義を戻す（RS-440 等）。

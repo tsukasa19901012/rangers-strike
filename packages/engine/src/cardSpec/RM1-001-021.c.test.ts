@@ -244,8 +244,8 @@ describe("RM-017 オメデトロフィー", () => {
       expect(redacted.join("\n")).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
       if (mode !== "to_command") for (const line of redacted) expect(line).not.toContain("TST-OP-ET");
       // コマンドゾーンに置いたカードは公開されるので、名前も出る。
-      // （処理の結果の行があるときは「→ 「カード」を山札からコマンドゾーンに置いた」の形。log/effectResult.ts）
-      else expect(redacted.join("\n")).toContain(`選択：コマンドゾーンに置く → 「${after.definitions["TST-OP-ET"]!.name}」を山札からコマンドゾーンに置いた`);
+      // （処理の結果の行があるときは「→ 相手の山札の「カード」をコマンドゾーンに置いた」の形。log/effectResult.ts）
+      else expect(redacted.join("\n")).toContain(`選択：コマンドゾーンに置く → 相手の山札の「${after.definitions["TST-OP-ET"]!.name}」をコマンドゾーンに置いた`);
     }
   });
 

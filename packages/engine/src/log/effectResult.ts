@@ -6,6 +6,7 @@ import { unitFeatures } from "../rules/addedFeatures";
 import { revealNotices } from "../rules/revealNotice";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
+import { destroyedInThisAction } from "./destroyTracker";
 import { isNoteworthyResolveEffectChoice } from "./effectChoiceNotice";
 
 /**
@@ -64,42 +65,47 @@ function newlyRevealed(before: GameState, after: GameState): Set<string> {
 }
 
 /** 解決の前後の差分を `res=` の中身にする。変化がなければ null。 */
-export function describeEffectResult(before: GameState, after: GameState, shuffleEpoch?: number): string | null {
+export function describeEffectResult(before: GameState, after: GameState, shuffleEpoch?: number, destroyed?: ReadonlySet<string>): string | null {
   const from = places(before);
   const to = places(after);
   const revealed = newlyRevealed(before, after);
   const items: string[] = [];
   const moves: string[] = [];
+  const loc = (p: Place) => `${p.owner}.${p.zone}`;
   for (const [id, now] of to) {
     const was = from.get(id);
     // 重ねたカード（解決中のオペレーションのように、前はどのゾーンにもなかったカードも含む）。
     if (now.base && now.base !== was?.base) {
-      moves.push(`st,${id},${now.base}`);
+      moves.push(`st,${id},${was && !was.base ? loc(was) : "-"},${now.base},${loc(now)}`);
       continue;
     }
     if (!was || now.base || was.base) continue;
     const zoneChanged = was.owner !== now.owner || was.zone !== now.zone;
     if (zoneChanged) {
-      const dest = now.zone === "deck" ? deckSpot(now) : now.zone;
+      // シャッフルした山札に戻したカードは、上・下を書かない（位置は分からない）。
+      const shuffled = shuffleEpoch !== undefined && deckShuffledSince(after, now.owner, shuffleEpoch);
+      const dest = now.zone === "deck" ? (shuffled ? "deck" : deckSpot(now)) : now.zone;
       // 山札・手札に入ったカードは、もともと見えていて（場・捨札など）公開されたままか、この操作で公開されたときだけ名前を出す。
       const hidden = HIDDEN_ZONES.has(now.zone) && (HIDDEN_ZONES.has(was.zone) || was.card.faceDown === true) && !revealed.has(id);
-      moves.push(`mv,${id},${was.owner}.${was.zone},${now.owner}.${dest},${hidden ? "h" : "p"}`);
+      // 撃破（R-DESTROY-02。rules/leaveEffects.ts が撃破として扱った離場）。撃破されて捨札以外に置かれたときも「撃破」。
+      const wasDestroyed = FIELD.has(was.zone) && destroyed?.has(id);
+      moves.push(`mv,${id},${loc(was)},${now.owner}.${dest},${hidden ? "h" : "p"}${wasDestroyed ? ",d" : ""}`);
       continue;
     }
     if (now.zone === "command") {
-      if (!was.card.commandHeld && now.card.commandHeld) items.push(`hd,${id}`);
-      else if (was.card.commandHeld && !now.card.commandHeld) items.push(`rl,${id}`);
+      if (!was.card.commandHeld && now.card.commandHeld) items.push(`hd,${id},${loc(now)}`);
+      else if (was.card.commandHeld && !now.card.commandHeld) items.push(`rl,${id},${loc(now)}`);
     }
     if (FIELD.has(now.zone)) {
-      if (now.card.spOverride && now.card.spOverride !== was.card.spOverride) items.push(`sp,${id},${clean(String(now.card.spOverride))}`);
+      if (now.card.spOverride && now.card.spOverride !== was.card.spOverride) items.push(`sp,${id},${loc(now)},${clean(String(now.card.spOverride))}`);
       const size0 = unitSizeOf(before.definitions, was.card);
       const size1 = unitSizeOf(after.definitions, now.card);
-      if (size1 && size0 !== size1) items.push(`sz,${id},${size1}`);
+      if (size1 && size0 !== size1) items.push(`sz,${id},${loc(now)},${size1}`);
       const addedFeatures = unitFeatures(after, now.owner, now.card).filter((f) => !unitFeatures(before, was.owner, was.card).includes(f));
-      for (const f of [...new Set(addedFeatures)]) items.push(`ft,${id},${clean(f)}`);
+      for (const f of [...new Set(addedFeatures)]) items.push(`ft,${id},${loc(now)},${clean(f)}`);
       const bp0 = effectiveBp(before, was.owner, was.card);
       const bp1 = effectiveBp(after, now.owner, now.card);
-      if (bp0 !== bp1) items.push(`bp,${id},${bp0},${bp1}`);
+      if (bp0 !== bp1) items.push(`bp,${id},${loc(now)},${bp0},${bp1}`);
     }
   }
   for (const pid of ["player1", "player2"] as const) {
@@ -133,7 +139,7 @@ export function noteEffectResult(before: GameState, after: GameState, action: Ga
   const bare = at < 0 ? lines.findIndex((line) => isChoiceLine(line) && line.split("|").length <= 3) : -1;
   if (at < 0 && bare < 0) return after;
   if (at >= 0 && isNoteworthyResolveEffectChoice(lines[at]!.split("|")[4])) return after;
-  const result = describeEffectResult(before, after, shuffleEpoch);
+  const result = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction());
   if (!result) return after;
   const mark = `${EFFECT_RESULT_PREFIX}${result}`;
   const log = [...after.log];
@@ -150,45 +156,46 @@ export function noteEffectResult(before: GameState, after: GameState, action: Ga
 // ---------------------------------------------------------------------------
 // 文にする（formatGameLog から呼ぶ）
 
-const ZONE_FROM: Record<string, string> = {
-  deck: "山札から",
-  hand: "手札から",
-  discard: "捨札から",
-  power: "パワーゾーンから",
-  command: "コマンドゾーンから",
-  rush: "",
-  battle: "",
-  operation: "",
-  exile: "除外から",
-  commander: "",
+const ZONE_NAME: Record<string, string> = {
+  deck: "山札",
+  hand: "手札",
+  discard: "捨札",
+  power: "パワーゾーン",
+  command: "コマンドゾーン",
+  rush: "ラッシュエリア",
+  battle: "バトルエリア",
+  operation: "常駐オペレーション置き場",
+  exile: "除外ゾーン",
+  commander: "コマンダーゾーン",
 };
 
-function destinationText(fromZone: string, dest: string): string {
+/** 行き先: [場所（持ち主を前に付けられる）, 動詞]。 */
+function destination(fromZone: string, dest: string): [string, string] {
   switch (dest) {
     case "rush":
-      return fromZone === "battle" ? "ラッシュエリアに戻した" : "ラッシュエリアに出した";
+      return ["ラッシュエリアに", fromZone === "battle" ? "戻した" : "出した"];
     case "battle":
-      return "バトルエリアに出した";
+      return ["バトルエリアに", "出した"];
     case "hand":
-      return FIELD.has(fromZone as Zone) || fromZone === "power" || fromZone === "command" ? "手札に戻した" : "手札に加えた";
+      return ["手札に", FIELD.has(fromZone as Zone) || fromZone === "power" || fromZone === "command" ? "戻した" : "加えた"];
     case "discard":
-      return "捨札にした";
+      return ["捨札に", "置いた"];
     case "power":
-      return "パワーゾーンに置いた";
+      return ["パワーゾーンに", "置いた"];
     case "command":
-      return "コマンドゾーンに置いた";
+      return ["コマンドゾーンに", "置いた"];
     case "deck_top":
-      return "山札の上に置いた";
+      return ["山札の上に", "置いた"];
     case "deck_bottom":
-      return "山札の下に置いた";
+      return ["山札の下に", "置いた"];
     case "deck":
-      return "山札に戻した";
+      return ["山札に", "戻した"];
     case "exile":
-      return "ゲームから除外した";
+      return ["ゲームから", "除外した"];
     case "operation":
-      return "常駐オペレーションとして置いた";
+      return ["常駐オペレーション置き場に", "置いた"];
     default:
-      return "移動した";
+      return ["", "移動した"];
   }
 }
 
@@ -199,67 +206,81 @@ function cardNameOf(id: string, definitions: Record<string, CardDefinition>): st
   return (m && definitions[m[1]!]?.name) || null;
 }
 
-/** `res=…` → 「「X」をラッシュエリアに出した、…」。印でなければ null。 */
+/**
+ * `res=…` → 「CPUのバトルエリアの「X」を撃破した、…」。印でなければ null。
+ * カードには必ずどのプレイヤーのどのエリアのカードかを付ける（2026-11-29「どのエリアのカードかも記載して」）。
+ */
 export function effectResultNotice(
   part: string | undefined,
-  actor: PlayerId,
+  _actor: PlayerId,
   definitions: Record<string, CardDefinition>,
   labels: Readonly<Record<PlayerId, string>>,
 ): string | null {
   if (!part?.startsWith(EFFECT_RESULT_PREFIX)) return null;
   const viewer = (Object.keys(labels) as PlayerId[]).find((p) => labels[p] === "あなた");
-  const whose = (owner: string) => (owner && owner !== actor ? `${labels[owner as PlayerId] ?? owner}の` : "");
+  const who = (owner: string) => labels[owner as PlayerId] ?? owner;
+  const where = (l: string | undefined) => {
+    const [owner, zone] = (l ?? "").split(".");
+    return owner && zone ? `${who(owner)}の${ZONE_NAME[zone] ?? zone}の` : "";
+  };
   const quote = (id: string) => {
     const name = cardNameOf(id, definitions);
     return name ? `「${name}」` : "カード";
   };
-  // 同じ持ち主・同じ行き先の移動はまとめる（「A」「B」を山札の下に置いた）。
-  const groups = new Map<string, { owner: string; fromZone: string; dest: string; named: string[]; hidden: number }>();
+  // 同じカードの2つ目からの項目では、エリアを繰り返さない（「あなたのラッシュエリアの「X」がLユニットになった、「X」の特徴に…」）。
+  const mentioned = new Set<string>();
+  const at = (id: string, l: string | undefined) => {
+    const first = !mentioned.has(id);
+    mentioned.add(id);
+    return `${first ? where(l) : ""}${quote(id)}`;
+  };
+  // 同じ場所から同じ行き先への移動はまとめる（あなたの捨札の「A」「B」を山札の下に置いた）。
+  type Group = { from: string; fromZone: string; toOwner: string; dest: string; destroyed: boolean; named: string[]; hidden: number };
+  const groups = new Map<string, Group>();
   const out: string[] = [];
   let shuffled = false;
   for (const item of part.slice(EFFECT_RESULT_PREFIX.length).split(";")) {
     const f = item.split(",");
     switch (f[0]) {
       case "mv": {
-        const [fromOwner, fromZone] = (f[2] ?? "").split(".");
+        const from = f[2] ?? "";
+        const [fromOwner, fromZone] = from.split(".");
         const [toOwner, dest] = (f[3] ?? "").split(".");
-        const owner = toOwner ?? fromOwner ?? "";
-        const key = `${owner}|${fromOwner}.${fromZone}|${dest}`;
-        const g = groups.get(key) ?? { owner, fromZone: fromZone ?? "", dest: dest ?? "", named: [], hidden: 0 };
+        const destroyed = f[5] === "d";
+        const key = `${from}|${toOwner}.${dest}|${destroyed}`;
+        const g = groups.get(key) ?? { from, fromZone: fromZone ?? "", toOwner: toOwner ?? fromOwner ?? "", dest: dest ?? "", destroyed, named: [], hidden: 0 };
         // 非公開の行き先（山札・手札）に入った見えないカードは、持ち主が自分（あなた）のときだけ名前を出す。
         const name = cardNameOf(f[1] ?? "", definitions);
-        const showName = name && (f[4] !== "h" || owner === viewer);
-        if (showName) g.named.push(`「${name}」`);
+        if (name && (f[4] !== "h" || g.toOwner === viewer)) g.named.push(`「${name}」`);
         else g.hidden += 1;
         groups.set(key, g);
         if (!out.includes(`@${key}`)) out.push(`@${key}`);
         break;
       }
       case "st":
-        out.push(`${quote(f[1] ?? "")}を${quote(f[2] ?? "")}に重ねた`);
+        out.push(`${f[2] && f[2] !== "-" ? at(f[1] ?? "", f[2]) : quote(f[1] ?? "")}を${at(f[3] ?? "", f[4])}に重ねた`);
         break;
       case "hd":
-        out.push(`${quote(f[1] ?? "")}をホールドした`);
+        out.push(`${at(f[1] ?? "", f[2])}をホールドした`);
         break;
       case "rl":
-        out.push(`${quote(f[1] ?? "")}をリリースした`);
-        break;
-      case "sz":
-        out.push(`${quote(f[1] ?? "")}が${f[2]}ユニットになった`);
+        out.push(`${at(f[1] ?? "", f[2])}をリリースした`);
         break;
       case "sp":
-        out.push(`${quote(f[1] ?? "")}をSP${f[2]}にした`);
+        out.push(`${at(f[1] ?? "", f[2])}をSP${f[3]}にした`);
+        break;
+      case "sz":
+        out.push(`${at(f[1] ?? "", f[2])}が${f[3]}ユニットになった`);
         break;
       case "ft":
-        out.push(`${quote(f[1] ?? "")}の特徴に「${f[2]}」を追加`);
+        out.push(`${at(f[1] ?? "", f[2])}の特徴に「${f[3]}」を追加`);
         break;
       case "bp":
-        out.push(`${quote(f[1] ?? "")}のBP ${f[2]}→${f[3]}`);
+        out.push(`${at(f[1] ?? "", f[2])}のBP ${f[3]}→${f[4]}`);
         break;
       case "dm": {
         const n = Number(f[2]);
-        const who = labels[f[1] as PlayerId] ?? f[1];
-        out.push(n > 0 ? `${who}に${n}ダメージ` : `${who}のダメージを${-n}回復`);
+        out.push(n > 0 ? `${who(f[1] ?? "")}に${n}ダメージ` : `${who(f[1] ?? "")}のダメージを${-n}回復`);
         break;
       }
       case "sh":
@@ -271,8 +292,14 @@ export function effectResultNotice(
     if (!entry.startsWith("@")) return entry;
     const g = groups.get(entry.slice(1))!;
     const cards = [...g.named, ...(g.hidden > 0 ? [`カード${g.hidden}枚`] : [])].join("");
-    const fromText = g.dest.startsWith("deck") && g.fromZone === "deck" ? "" : (ZONE_FROM[g.fromZone] ?? "");
-    return `${whose(g.owner)}${cards}を${fromText}${destinationText(g.fromZone, g.dest)}`;
+    const fromOwner = g.from.split(".")[0];
+    const [place, verb] = destination(g.fromZone, g.dest);
+    // 行き先の持ち主が元の持ち主と違うときだけ、行き先にも持ち主を付ける。
+    const toPlace = g.toOwner !== fromOwner && g.dest !== "exile" ? `${who(g.toOwner)}の${place}` : place;
+    if (g.destroyed) {
+      return g.dest === "discard" ? `${where(g.from)}${cards}を撃破した` : `${where(g.from)}${cards}を撃破した（${toPlace}${verb}）`;
+    }
+    return `${where(g.from)}${cards}を${toPlace}${verb}`;
   });
   if (texts.length === 0 && !shuffled) return null;
   if (texts.length === 0) return "山札をシャッフルした";

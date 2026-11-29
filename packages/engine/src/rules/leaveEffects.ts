@@ -1,3 +1,4 @@
+import { noteDestroyedForLog } from "../log/destroyTracker";
 import { xg7UsableAsName } from "./xg7/xg7Fields";
 import type { GameState, PlayerId } from "../types/game";
 import { openSet9ADestroyedEffects } from "./legend1/set9NamedEffectsA";
@@ -195,6 +196,8 @@ export function resolveUnitLeftZoneEffectsImpl(
   if (!destroyed) {
     return { state: nextState, logs };
   }
+  // 効果の結果のログで「撃破した」と書くため（log/destroyTracker.ts）。
+  noteDestroyedForLog(ctx.instanceId);
   nextState = applyDarkLawDrawOnEnemyDestroyed(nextState, ctx);
   const gekidoSources = gekidoSourcesForDestroyed(nextState, ctx);
   const factInfo: DestroyedFactInfo | undefined =

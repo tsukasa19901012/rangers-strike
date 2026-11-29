@@ -19,7 +19,7 @@ describe("効果の選択の処理の結果（RM-002 赤射）", () => {
     const s = resolveAll(pick(pick(s0, "add_red"), "SPEC-MALE:u"));
     expect(texts(s, s0.log.length)).toEqual([
       "あなたの「赤射」の効果 → 選択：特徴「レッド」を追加",
-      "あなたの「赤射」の効果 → 「SPEC-MALE」の特徴に「レッド」を追加",
+      "あなたの「赤射」の効果 → あなたのラッシュエリアの「SPEC-MALE」の特徴に「レッド」を追加",
     ]);
   });
 
@@ -29,7 +29,7 @@ describe("効果の選択の処理の結果（RM-002 赤射）", () => {
       "RM-002:op",
     );
     const s = resolveAll(pick(pick(s0, "sharivan_rush"), "RM-025:h"));
-    expect(texts(s, s0.log.length).at(-1)).toBe("あなたの「赤射」の効果 → 「宇宙刑事シャリバン」を山札からラッシュエリアに出した（山札をシャッフル）");
+    expect(texts(s, s0.log.length).at(-1)).toBe("あなたの「赤射」の効果 → あなたの山札の「宇宙刑事シャリバン」をラッシュエリアに出した（山札をシャッフル）");
   });
 
   it("選択の行は増やさない（ログの行数を数える処理があるため。行の後ろに書き足すだけ）", () => {
@@ -37,7 +37,7 @@ describe("効果の選択の処理の結果（RM-002 赤射）", () => {
     const s1 = pick(s0, "add_red");
     const s2 = pick(s1, "SPEC-MALE:u");
     expect(s2.log.length - s1.log.length).toBe(1);
-    expect(s2.log.at(-1)).toMatch(/\|res=ft,SPEC-MALE:u,レッド$/);
+    expect(s2.log.at(-1)).toMatch(/\|res=ft,SPEC-MALE:u,player1\.rush,レッド$/);
   });
 });
 
@@ -46,7 +46,7 @@ describe("RK-013 Jパワー", () => {
     const s0 = played(board({ hand: [inst("RK-013", "jp")], command: releasedCat("MA", 1), power: powerCards(4), rush: [inst("SPEC-MALE", "u")] }), "RK-013:jp");
     const s = resolveAll(pick(s0, "SPEC-MALE:u"));
     const line = texts(s, s0.log.length).find((l) => l.includes("Jパワー」の効果 →"));
-    expect(line).toBe("あなたの「Jパワー」の効果 → 「Jパワー」を「SPEC-MALE」に重ねた、「SPEC-MALE」がLユニットになった、「SPEC-MALE」の特徴に「人型」を追加");
+    expect(line).toBe("あなたの「Jパワー」の効果 → 「Jパワー」をあなたのラッシュエリアの「SPEC-MALE」に重ねた、「SPEC-MALE」がLユニットになった、「SPEC-MALE」の特徴に「人型」を追加");
   });
 });
 
@@ -57,13 +57,13 @@ describe("非公開のカードの名前", () => {
   const res = (owner: string) => `res=mv,${cardId}-5,${owner}.deck,${owner}.hand,h`;
 
   it("見せずに手札に入れたカードは、CPU の手札なら名前を伏せ、自分の手札なら名前を出す", () => {
-    expect(effectResultNotice(res("player2"), "player2", defs, { player1: "あなた", player2: "CPU" })).toBe("カード1枚を山札から手札に加えた");
-    expect(effectResultNotice(res("player1"), "player1", defs, { player1: "あなた", player2: "CPU" })).toBe(`「${name}」を山札から手札に加えた`);
+    expect(effectResultNotice(res("player2"), "player2", defs, { player1: "あなた", player2: "CPU" })).toBe("CPUの山札のカード1枚を手札に加えた");
+    expect(effectResultNotice(res("player1"), "player1", defs, { player1: "あなた", player2: "CPU" })).toBe(`あなたの山札の「${name}」を手札に加えた`);
   });
 
   it("公開したカード（p）は相手の手札に入っても名前を出す", () => {
     const shown = res("player2").replace(/,h$/, ",p");
-    expect(effectResultNotice(shown, "player2", defs, { player1: "あなた", player2: "CPU" })).toBe(`「${name}」を山札から手札に加えた`);
+    expect(effectResultNotice(shown, "player2", defs, { player1: "あなた", player2: "CPU" })).toBe(`CPUの山札の「${name}」を手札に加えた`);
   });
 
   it("対人戦: 相手が山札から見せずに手札に入れたカードは、こちらのログでは「カード」になる（redactNewLogLines）", () => {
@@ -82,12 +82,12 @@ describe("非公開のカードの名前", () => {
     };
     const forViewer = redactNewLogLines(before, after, "player1")[0]!;
     expect(forViewer).not.toContain(drawn.instanceId);
-    expect(formatGameLog(forViewer, before.definitions, PVP)).toBe("相手の「マジブルー」の効果 → カード1枚を山札から手札に加えた");
+    expect(formatGameLog(forViewer, before.definitions, PVP)).toBe("相手の「マジブルー」の効果 → 相手の山札のカード1枚を手札に加えた");
     // 選んだ本人は選択の窓でそのカードを見ている。
     const looking = { ...before, pendingEffectChoice: { playerId: "player2", validInstanceIds: [drawn.instanceId], selectedInstanceIds: [] } } as unknown as GameState;
     const forOwner = redactNewLogLines(looking, after, "player2")[0]!;
     expect(formatGameLog(forOwner, before.definitions, { player1: "相手", player2: "あなた" })).toBe(
-      `あなたの「マジブルー」の効果 → 「${before.definitions[drawn.cardId]!.name}」を山札から手札に加えた`,
+      `あなたの「マジブルー」の効果 → あなたの山札の「${before.definitions[drawn.cardId]!.name}」を手札に加えた`,
     );
   });
 });
@@ -98,13 +98,24 @@ describe("結果の文", () => {
   const labels = { player1: "あなた", player2: "CPU" } as const;
   it("同じ行き先の移動はまとめ、相手のカードには持ち主を付ける", () => {
     const part = `res=mv,${a}-1,player1.discard,player1.deck_bottom,p;mv,${b}-2,player1.discard,player1.deck_bottom,p`;
-    expect(effectResultNotice(part, "player1", defs, labels)).toBe(`「${defs[a!]!.name}」「${defs[b!]!.name}」を捨札から山札の下に置いた`);
+    expect(effectResultNotice(part, "player1", defs, labels)).toBe(`あなたの捨札の「${defs[a!]!.name}」「${defs[b!]!.name}」を山札の下に置いた`);
     const enemy = `res=mv,${a}-1,player2.battle,player2.discard,p;dm,player2,1`;
-    expect(effectResultNotice(enemy, "player1", defs, labels)).toBe(`CPUの「${defs[a!]!.name}」を捨札にした、CPUに1ダメージ`);
+    expect(effectResultNotice(enemy, "player1", defs, labels)).toBe(`CPUのバトルエリアの「${defs[a!]!.name}」を捨札に置いた、CPUに1ダメージ`);
   });
-  it("重ねた・ホールド・SP・BP", () => {
-    const part = `res=st,${a}-1,${b}-2;hd,${b}-2;sp,${a}-1,1/4;bp,${a}-1,2000,6000`;
+  it("撃破（d）は「撃破した」。撃破されて捨札以外に置かれたときは行き先も書く", () => {
+    const na = defs[a!]!.name;
+    expect(effectResultNotice(`res=mv,${a}-1,player2.battle,player2.discard,p,d`, "player1", defs, labels)).toBe(`CPUのバトルエリアの「${na}」を撃破した`);
+    expect(effectResultNotice(`res=mv,${a}-1,player2.rush,player2.power,p,d`, "player1", defs, labels)).toBe(`CPUのラッシュエリアの「${na}」を撃破した（パワーゾーンに置いた）`);
+  });
+  it("相手のエリアに出したときは行き先にも持ち主を付ける", () => {
+    const na = defs[a!]!.name;
+    expect(effectResultNotice(`res=mv,${a}-1,player2.discard,player1.rush,p`, "player1", defs, labels)).toBe(`CPUの捨札の「${na}」をあなたのラッシュエリアに出した`);
+  });
+  it("重ねた・ホールド・SP・BP（エリアは同じカードの最初の項目にだけ付ける）", () => {
+    const part = `res=st,${a}-1,player1.hand,${b}-2,player1.rush;hd,${b}-2,player1.command;sp,${a}-1,player1.rush,1/4;bp,${a}-1,player1.rush,2000,6000`;
     const [na, nb] = [defs[a!]!.name, defs[b!]!.name];
-    expect(effectResultNotice(part, "player1", defs, labels)).toBe(`「${na}」を「${nb}」に重ねた、「${nb}」をホールドした、「${na}」をSP1/4にした、「${na}」のBP 2000→6000`);
+    expect(effectResultNotice(part, "player1", defs, labels)).toBe(
+      `あなたの手札の「${na}」をあなたのラッシュエリアの「${nb}」に重ねた、「${nb}」をホールドした、「${na}」をSP1/4にした、「${na}」のBP 2000→6000`,
+    );
   });
 });
