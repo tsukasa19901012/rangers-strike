@@ -269,6 +269,19 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: effectExcerpt(engine, sourceText(choice.sourceCardId), choice.effectId, choice.optional),
     };
   }
+  // 必要パワー「－」のカードを効果で出す: 追加条件を使うか（engine rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。
+  if (choice && (choice.effectId === "effect_rush_pay_mode" || choice.effectId === "castoff_pay_mode")) {
+    const rushingId = choice.effectId === "castoff_pay_mode" ? choice.castoffDeckInstanceId : choice.sourceInstanceId;
+    const rushingCardId = rushingId ? index.get(rushingId) : undefined;
+    const def = rushingCardId ? state.definitions[rushingCardId] : undefined;
+    const cost = def?.powerCost !== undefined ? String(def.powerCost).replace(/[-－]$/, "") : "";
+    return {
+      actor: who(choice.playerId),
+      title: `「${rushingCardId ? cardName(state, rushingCardId) : "?"}」の追加条件を使うか選ぶ（必要パワー${cost}は満たしている）`,
+      source: cardName(state, choice.sourceCardId),
+      detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
+    };
+  }
   if (choice) {
     const selected = choice.selectedInstanceIds?.length ?? 0;
     // multiPick（selectCount は 1 のままの「N枚まで」「好きな数」）は上限があれば「N/上限」、なければ選んだ数。

@@ -68,6 +68,15 @@ describe("castoff full chain", () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
       s = r.state;
+      if (rfId === "XG2-066") {
+        // 必要パワー7- をパワー8で満たしている: 追加条件（カブトMF をパワーゾーンに送る）を使うかを選ぶ（rules/castoff.ts castoff_pay_mode）。
+        expect(s.pendingEffectChoice?.effectId).toBe("castoff_pay_mode");
+        r = applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "zord_down" });
+        expect(r.ok).toBe(true);
+        if (!r.ok) return;
+        s = r.state;
+        expect(s.players.player1.power.some((c) => c.instanceId === mf.instanceId)).toBe(true);
+      }
       console.log(rfId, "rush zone:", s.players.player1.rush.map((c) => c.cardId));
       expect(s.players.player1.rush.some((c) => c.instanceId === rf.instanceId)).toBe(true);
     });

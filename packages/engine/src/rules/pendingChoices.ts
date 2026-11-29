@@ -212,7 +212,7 @@ import {
   continueMagiBlueAfterSelfDraw,
   moveCommandUnitToBattleSilent,
 } from "./legend1/coreGapEffects";
-import { applyCastoffDeckRush, continueCastoffAfterHold } from "./castoff";
+import { applyCastoffDeckRush, castoffPayModeChoice, CASTOFF_PAY_MODE_EFFECT_ID, CASTOFF_PAY_POWER, CASTOFF_PAY_ZORD_DOWN, continueCastoffAfterHold } from "./castoff";
 import {
   resolveSenkoSosa,
   applyKamenRideDeploy,
@@ -677,6 +677,7 @@ export function isValidEffectChoiceTarget(
 
   if (
     isEffectRushChoice(pending) ||
+    pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID ||
     isAbductionChoice(pending.effectId) ||
     pending.effectId === DISPATCH_ORDER_EFFECT_ID ||
     pending.effectId === CYCLOPS_SCARLET_EFFECT_ID ||
@@ -3684,6 +3685,16 @@ export function applyEffectChoiceSelect(
   const set7a = tryResolveSet7AChoice(state, playerId, instanceId);
   if (set7a) return set7a;
   if (isEffectRushChoice(pending)) return resolveEffectRushChoice(state, playerId, instanceId);
+  if (pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID) {
+    // キャストオフ: 追加条件を使う（MF をパワーゾーンに送って必要パワー0）か、使わない（必要パワーを満たして出す）か。
+    if (pending.playerId !== playerId) return { error: "wrong_player" };
+    if (instanceId !== CASTOFF_PAY_ZORD_DOWN && instanceId !== CASTOFF_PAY_POWER) return { error: "invalid_target" };
+    const deckInstanceId = pending.castoffDeckInstanceId;
+    if (!deckInstanceId || !pending.castoffMfInstanceId) return { error: "invalid_target" };
+    const castoff = applyCastoffDeckRush(state, playerId, deckInstanceId, pending.castoffMfInstanceId, pending.phasePlayerId, instanceId === CASTOFF_PAY_ZORD_DOWN);
+    if (!castoff) return { error: "invalid_target" };
+    return finishChoice(castoff.state, pending, castoff.log ?? "");
+  }
   if (isHoldActivateChoice(pending)) {
     // 「「MA」の自軍コマンドを１つホールドして、次の効果を発動できる⇒…」（rules/holdToActivate.ts）。
     const resolved = resolveHoldActivateChoice(state, pending, instanceId);
@@ -5646,6 +5657,9 @@ export function applyEffectChoiceSelect(
         pending.effectId === "castoff_deck_rush" &&
         pending.castoffMfInstanceId
       ) {
+        // 必要パワー「－」の RF を、必要パワーも満たしているとき: 追加条件（MF をパワーゾーンに送る）を使うかを選ぶ。
+        const payMode = castoffPayModeChoice(state, pending, instanceId);
+        if (payMode) return { state: { ...state, pendingEffectChoice: payMode, activePlayer: payMode.playerId } };
         const castoff = applyCastoffDeckRush(
           state,
           pending.playerId,

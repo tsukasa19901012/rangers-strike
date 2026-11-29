@@ -205,6 +205,9 @@ const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
   sx010_movie_war_mode: { deck_bottom: "山札の下に戻す" },
   // RS-566【アルティマストーム】: 山札に戻す順（atwiki/page-1229 Q1）。
   rs566_ultima_storm_order: { commands_first: "コマンドから先に山札に戻す", units_first: "ユニットから先に山札に戻す" },
+  // 必要パワー「－」の追加条件を使うか（engine rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。
+  effect_rush_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
+  castoff_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
 };
 
 /** Label for an option token (not a card instance) of the pending effect choice. */
