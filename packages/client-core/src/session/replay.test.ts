@@ -267,6 +267,70 @@ describe("replayEvents: 相手の操作を1手ずつ", () => {
     expect(events[0]).toMatchObject({ kind: "counter", actor: "player2", cardId: card.id, title: `カウンター：${card.name}` });
   });
 
+  it("相手が効果で選んだ選択肢（RM-017 オメデトロフィーの山札の上・下など）を、効果の手に書く", () => {
+    const { session } = runs[0]!;
+    const entry = "player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:deck_bottom|opt=rm017_omedetrophy:deck_bottom";
+    const events = replayEvents(testEngine, session.state, session.state, [entry], LABELS, "player2");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "effect", actor: "player2", cardId: "RM-017", title: "オメデトロフィー の効果" });
+    expect(events[0]!.detail).toContain("選択：山札の下");
+  });
+
+  it("相手が効果で山札からコマンドゾーンに置いたカード（RM-017）は名前を出す。チャージは出さない", () => {
+    const { session } = runs[0]!;
+    const prev = session.state;
+    const cpu = prev.players.player2;
+    const top = cpu.deck[0]!;
+    const next = {
+      ...prev,
+      players: { ...prev.players, player2: { ...cpu, deck: cpu.deck.slice(1), command: [...cpu.command, { ...top, commandHeld: true }] } },
+    } as GameState;
+    const entry = `player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:to_command:${top.cardId}|opt=rm017_omedetrophy:to_command`;
+    const events = replayEvents(testEngine, prev, next, [entry], LABELS, "player2");
+    expect(events[0]!.moves).toEqual([expect.objectContaining({ owner: "player2", cardId: top.cardId, dest: "held", verb: "山札からホールド状態でコマンドに置いた" })]);
+    expect(events[0]!.detail).toContain(`「${prev.definitions[top.cardId]!.name}」`);
+    expect(events[0]!.detail).toContain("選択：コマンドゾーンに置く");
+    // 対人戦（山札のカードに新しい ID）で手札からチャージしたカードは、ログのチャージの数だけ除く。
+    const hidden = { ...next, players: { ...next.players, player2: { ...next.players.player2, command: [...cpu.command, { ...top, instanceId: "new-1" }] } } } as GameState;
+    const charged = replayEvents(testEngine, prev, hidden, [`player2|charge_command|${top.cardId}|${prev.definitions[top.cardId]!.name}`], LABELS, "player2");
+    expect(charged.flatMap((e) => e.moves ?? []).filter((m) => m.dest === "command" || m.dest === "held")).toEqual([]);
+  });
+
+  it("横展開: CPU 同士の対戦で相手が選択肢を選んだ手は、どれもポップアップに「選択：…」が出る", async () => {
+    const E = engine as unknown as {
+      ALL_STARTER_DECK_IDS: readonly string[];
+      createStarterGame(o: object): GameState;
+      getLegalActions(s: GameState): Array<{ playerId: string }>;
+      pickCpuAction(s: GameState, p: string, level: number): unknown;
+      applyAction(s: GameState, a: unknown): { ok: boolean; state: GameState };
+    };
+    const decks = E.ALL_STARTER_DECK_IDS;
+    let hits = 0;
+    const miss: string[] = [];
+    for (let g = 0; g < 40; g++) {
+      // 1局ごとに処理を返す（長く止めると vitest の worker との通信が時間切れになる。CI の「Timeout calling onTaskUpdate」）。
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      let s = E.createStarterGame({ player1Starter: decks[g % decks.length], player2Starter: decks[(g * 7 + 3) % decks.length], seed: g + 1, firstPlayer: "player1" });
+      for (let i = 0; i < 2500 && !s.winner; i++) {
+        if (i % 200 === 199) await new Promise((resolve) => setTimeout(resolve, 0));
+        const acts = E.getLegalActions(s);
+        if (!acts.length) break;
+        const actor = acts[0]!.playerId;
+        const r = E.applyAction(s, E.pickCpuAction(s, actor, 1) ?? acts[0]);
+        if (!r.ok) break;
+        const lines = r.state.log.slice(s.log.length);
+        if (actor === "player2" && lines.some((l) => l.startsWith("player2|") && l.includes("|opt="))) {
+          hits++;
+          const events = replayEvents(testEngine, s, r.state, lines, LABELS, "player2");
+          if (!events.some((e) => (e.detail ?? "").includes("選択："))) miss.push(lines.join(" || "));
+        }
+        s = r.state;
+      }
+    }
+    expect(hits).toBeGreaterThan(5);
+    expect(miss).toEqual([]);
+  }, 300_000);
+
   it("相手が裏返すパワーを選ぶ間だけ opponentPayingDamage", () => {
     const { session } = runs[0]!;
     const state = session.state;
