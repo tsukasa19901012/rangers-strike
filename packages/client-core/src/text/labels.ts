@@ -192,7 +192,13 @@ const VALUE_LABELS: Record<string, string> = {
 
 /** Tokens whose meaning depends on the card: effectId -> token -> label. */
 const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
-  bk1_belt_mode: { release: "Sユニットを1体リリース" },
+  bk1_belt_mode: { release: "Sユニットを1体リリース", rush: "カードをラッシュエリアに出す" },
+  xg1_004_red_rubeamchi_area: { rush: "ラッシュエリアに出す", battle: "バトルエリアに出す" },
+  xg2_owner_zone: { command: "コマンドゾーン", power: "パワーゾーン" },
+  xg3026_shoulder: { xg3026_damage: "1点ダメージを受ける", xg3026_hold: "リリース状態のコマンドをすべてホールド" },
+  xg5_019_double_screw: { damage: "1点ダメージを受ける", return_commands: "リリース状態のコマンドをすべて手札に戻す" },
+  xg7036_declare: { sp_1_2: "SP1/2を宣言", cross1: "クロス1を宣言" },
+  rs462_opponent_destroy_or_penalty: { take_damage: "1点ダメージを受ける" },
   xg5_007_gogo_change: { release: "リリース状態で置く", discard: "捨札にする" },
   xg1_076_decadriver: { mode_1: "「仮面ライダーディケイド」をラッシュ", mode_2: "ディケイドライバーのカードをパワーゾーンへ" },
   xg7054_ooo_driver: { mode1_rush: "オーズドライバーのカードをラッシュ", mode2_cost: "次のカードの必要パワーを3減らす" },
