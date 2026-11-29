@@ -93,6 +93,20 @@ export function formatGameLog(
   definitions: Record<string, CardDefinition>,
   labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS,
 ): string {
+  const text = formatGameLogLine(entry, definitions, labels);
+  // 自動で解決した効果の結果（`…|res=…`。log/effectResult.ts）: 文にまだ結果がなければ「 → 結果」を足す。
+  // 効果の選択の行（resolve_effect_choice）は下で選択と合わせて書く。
+  const parts = entry.split("|");
+  if (parts[1] === "resolve_effect_choice" || text.includes("→")) return text;
+  const result = effectResultNotice(parts.slice(4).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), parts[0] as PlayerId, definitions, labels);
+  return result ? `${text} → ${result}` : text;
+}
+
+function formatGameLogLine(
+  entry: string,
+  definitions: Record<string, CardDefinition>,
+  labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS,
+): string {
   if (entry.startsWith("game_created")) return "ゲーム開始";
 
   const parts = entry.split("|");

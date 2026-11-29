@@ -9,6 +9,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-PR-NNN …」）で残す。
  * 元カードの cardSpec（RS6-390-410.c・RS8-516-537.a・RS8-560-581.b・RS6-411-431.c）と同じ確かめ方をする。
  */
+import { formatGameLog } from "../log/formatLog";
 import { describe, expect, it } from "vitest";
 import {
   act,
@@ -168,6 +169,12 @@ describe("PR-026 デカマスター", () => {
     s = resolveAll(s, ["TST-UNIT-0:e1"]);
     expect(zoneOf(s, "player2", "TST-UNIT-0:e1")).toBe("discard");
     expect(s.players.player2.damage).toBe(0);
+  });
+
+  it("PR-026: 自動で解決した【ディーソードベガ】のログに結果（相手の山札の上のカードをウラ向きでパワーゾーンに置いた・1点ダメージ）が出る。ウラ向きのカードの名前は出さない（2026-11-29「自動も揃えて」。log/effectResult.ts）", () => {
+    const s = entered([]);
+    const line = s.log.map((e) => formatGameLog(e, s.definitions)).find((l) => l.includes("デカマスター") && l.includes("→"));
+    expect(line).toBe("あなたの「デカマスター」のバトルエリアに出たときの効果 → CPUの山札のカード1枚をパワーゾーンにウラ向きで置いた、CPUに1ダメージ");
   });
 
   it("PR-026: 公式Q&A（RS-572 と同じ本文）— 相手のユニットが1体もいなければ、自動的に1点ダメージを受ける（出典: grnrngr/faq-card-8 RS-572 Q1）", () => {

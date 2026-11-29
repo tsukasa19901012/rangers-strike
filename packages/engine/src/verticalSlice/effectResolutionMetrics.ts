@@ -33,7 +33,8 @@ type ParsedLog = {
 
 function parseLogEntry(entry: string): ParsedLog | null {
   if (entry.startsWith("game_created") || entry.startsWith("phase:")) return null;
-  const parts = entry.split("|");
+  // 選んだ選択肢・処理の結果の印（`|opt=…`・`|res=…`。log/）は detail に含めない。
+  const parts = entry.split("|").filter((p, i) => i < 4 || !(p.startsWith("opt=") || p.startsWith("res=")));
   if (parts.length < 2) return null;
   return {
     action: parts[1]!,

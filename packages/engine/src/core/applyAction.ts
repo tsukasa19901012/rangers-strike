@@ -179,6 +179,7 @@ import {
   resolveInfiniteChain,
 } from "../rules/legend2/operations";
 import {
+  formatGameLog,
   buildLogEntry,
   buildSimpleLogEntry,
 } from "../log/formatLog";
@@ -434,7 +435,7 @@ import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
-import { noteEffectResult } from "../log/effectResult";
+import { noteAutoEffectResult, noteEffectResult } from "../log/effectResult";
 import { resetDestroyTracker } from "../log/destroyTracker";
 
 export type ActionResult =
@@ -1206,6 +1207,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = noteChosenEffectOption(state, next, action);
   // 効果の選択の処理の結果（どのカードがどこへ、特徴・BP の変化など）を、盤面の差分からその行に書く（log/effectResult.ts）。
   if (applyActionDepth === 0) next = noteEffectResult(state, next, action, shuffleEpochAtStart);
+  // 選択なしで自動で解決した効果の結果（その操作でただ1つの効果の行に書く。log/effectResult.ts）。
+  if (applyActionDepth === 0) next = noteAutoEffectResult(state, next, action, shuffleEpochAtStart, (line) => formatGameLog(line, next.definitions).includes("→"));
   // XG1-063【トルネードチェイサー】: 手札のカードが捨札に置かれたか（いちばん外側のアクションの前後で見る。rules/xg1/xg1dEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1dTrackHandDiscards(state, n0, action)); }
   // XG1-082【戦士シャイダーの遺産】（捨札になったとき）・XG1-092 の数え上げ（rules/xg1/xg1eEffects.ts）。

@@ -5,7 +5,7 @@ import { inst, pick, played, powerCards, releasedCat, resolveAll, rushBoard, sUn
 import type { GameState } from "../types/game";
 import { createStarterGame } from "../verticalSlice/createStarterGame";
 import { redactNewLogLines } from "../view/viewFor";
-import { effectResultNotice } from "./effectResult";
+import { effectResultNotice, noteResultOnLine } from "./effectResult";
 import { formatGameLog } from "./formatLog";
 
 const MALE = sUnit("SPEC-MALE", { category: "OT", bp: 2000, features: ["男"] });
@@ -117,5 +117,36 @@ describe("結果の文", () => {
     expect(effectResultNotice(part, "player1", defs, labels)).toBe(
       `あなたの手札の「${na}」をあなたのラッシュエリアの「${nb}」に重ねた、「${nb}」をホールドした、「${na}」をSP1/4にした、「${na}」のBP 2000→6000`,
     );
+  });
+});
+
+describe("自動で解決した効果（選択なし）の結果", () => {
+  it("手札から使ったカードそのものが捨札に置かれたことは書かず、ほかの変化だけを書く（noteResultOnLine）", () => {
+    const before = createStarterGame({ player1Starter: "abarenoh", player2Starter: "abarenoh", seed: 7 });
+    const used = before.players.player1.hand[0]!;
+    const drawn = before.players.player1.deck.find((c) => c.cardId !== used.cardId)!;
+    const after: GameState = {
+      ...before,
+      players: {
+        ...before.players,
+        player1: {
+          ...before.players.player1,
+          hand: [...before.players.player1.hand.slice(1), drawn],
+          deck: before.players.player1.deck.filter((c) => c !== drawn),
+          discard: [...before.players.player1.discard, used],
+        },
+      },
+    };
+    const name = before.definitions[used.cardId]!.name;
+    const line = noteResultOnLine(`player1|play_counter|${used.cardId}|${name}|x`, before, after);
+    expect(line).toBe(`player1|play_counter|${used.cardId}|${name}|x|res=mv,${drawn.instanceId},player1.deck,player1.hand,h`);
+    expect(noteResultOnLine(`player1|play_counter|${used.cardId}|${name}|x`, before, { ...after, players: { ...after.players, player1: { ...after.players.player1, hand: before.players.player1.hand.slice(1), deck: before.players.player1.deck } } })).toBe(`player1|play_counter|${used.cardId}|${name}|x`);
+  });
+
+  it("結果の印は「→」の文がまだない行にだけ足す（formatGameLog）", () => {
+    const defs = createStarterGame({ player1Starter: "abarenoh", player2Starter: "abarenoh", seed: 7 }).definitions;
+    const id = Object.keys(defs).find((k) => defs[k]!.type === "unit")!;
+    const n = defs[id]!.name;
+    expect(formatGameLog(`player1|named_effect|${id}|${n}|x|res=mv,${id}-1,player2.battle,player2.discard,p,d`, defs)).toBe(`あなたの「${n}」の効果が発動 → CPUのバトルエリアの「${n}」を撃破した`);
   });
 });
