@@ -10,6 +10,13 @@ import type { GameState } from "../types/game";
 const OPTION_LABELS: Record<string, string> = {
   accept: "使う",
   use: "使う",
+  confirm: "決定",
+  rush: "ラッシュエリアに出す",
+  battle: "バトルエリアに出す",
+  take_damage: "1点ダメージを受ける",
+  order_done: "この順で戻す",
+  order_reset: "選び直す",
+  xg6_done: "選ぶのを終える",
   deck_top: "山札の上",
   deck_bottom: "山札の下",
   to_command: "コマンドゾーンに置く",
@@ -54,17 +61,22 @@ const OPTION_LABELS: Record<string, string> = {
 
 /** 効果によって意味が変わるトークン: effectId → トークン → ボタンの言葉。 */
 const EFFECT_OPTION_LABELS: Record<string, Record<string, string>> = {
-  bk1_belt_mode: { release: "Sユニットを1体リリース" },
   xg5_007_gogo_change: { release: "リリース状態で置く", discard: "捨札にする" },
   xg1_076_decadriver: { mode_1: "「仮面ライダーディケイド」をラッシュ", mode_2: "ディケイドライバーのカードをパワーゾーンへ" },
   xg7054_ooo_driver: { mode1_rush: "オーズドライバーのカードをラッシュ", mode2_cost: "次のカードの必要パワーを3減らす" },
   sx010_movie_war_mode: { deck_bottom: "山札の下に戻す" },
+  bk1_belt_mode: { release: "Sユニットを1体リリース", rush: "カードをラッシュエリアに出す" },
+  xg2_owner_zone: { command: "コマンドゾーン", power: "パワーゾーン" },
+  xg3026_shoulder: { xg3026_damage: "1点ダメージを受ける", xg3026_hold: "リリース状態のコマンドをすべてホールド" },
+  xg5_019_double_screw: { damage: "1点ダメージを受ける", return_commands: "リリース状態のコマンドをすべて手札に戻す" },
+  xg7036_declare: { sp_1_2: "SP1/2を宣言", cross1: "クロス1を宣言" },
   rs566_ultima_storm_order: { commands_first: "コマンドから先に山札に戻す", units_first: "ユニットから先に山札に戻す" },
 };
 
 /** 選んだ選択肢（カードではないもの）のボタンの言葉。分からないトークン（内部の印や、カードの ID）は null。 */
 export function choiceOptionLabel(effectId: string, token: string): string | null {
-  return EFFECT_OPTION_LABELS[effectId]?.[token] ?? OPTION_LABELS[token] ?? null;
+  // 効果の ID そのものの選択肢は、その効果を使うかの確認（RS-389・RS-475 など）。
+  return EFFECT_OPTION_LABELS[effectId]?.[token] ?? OPTION_LABELS[token] ?? (token === effectId ? "使う" : null);
 }
 
 /** ログの行の後ろにつける印（`…|opt=effectId:トークン`。core/applyAction.ts noteChosenEffectOption が付ける）。 */
