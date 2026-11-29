@@ -2,6 +2,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import { getEffectLabel } from "@rangers-strike/cards";
 import type { PlayerId } from "../types/game";
 import { chosenOptionNotice } from "./choiceOptionLabels";
+import { EFFECT_RESULT_PREFIX, effectResultNotice } from "./effectResult";
 import {
   formatResolveEffectChoiceNotice,
   isNoteworthyResolveEffectChoice,
@@ -238,6 +239,8 @@ export function formatGameLog(
       case "resolve_effect_choice": {
         // 選んだ選択肢（`…|opt=effectId:トークン`。log/choiceOptionLabels.ts）: 「…の効果 → 選択：山札の下」。
         const chosen = chosenOptionNotice(parts[5]);
+        // 処理の結果（`…|res=…`。log/effectResult.ts）: 「…の効果 → 「X」の特徴に「レッド」を追加」。
+        const result = effectResultNotice(parts.slice(5).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), playerId, definitions, labels);
         if (detail && isNoteworthyResolveEffectChoice(detail)) {
           const notice = formatResolveEffectChoiceNotice(player, cardName, detail, definitions);
           return chosen ? `${notice}（${chosen.replace(/^→ /, "")}）` : notice;
@@ -245,6 +248,12 @@ export function formatGameLog(
         const name = effectName(detail);
         const what = name ? `${player}の「${cardName}」の${name}` : `${player}の「${cardName}」の効果`;
         // 選んだ結果、公開されたカード（`effectId:トークン:カード番号`。RM-017 でコマンドゾーンに置いたカード）。
+        // 処理の結果の行があれば、そちらがカードの名前と行き先を書く。
+        if (result) {
+          // 「山札の下に戻す順（…）」のような手順の名前は「〜を発動」にしない。
+          const did = name && !name.includes("（") ? `${player}の「${cardName}」が${name}を発動` : `${player}の「${cardName}」の効果`;
+          return chosen ? `${did} ${chosen} → ${result}` : `${did} → ${result}`;
+        }
         const shownId = detail?.split(":")[2];
         const shown = shownId && definitions[shownId] ? `（「${definitions[shownId]!.name}」）` : "";
         return chosen ? `${what} ${chosen}${shown}` : `${what}を解決`;
