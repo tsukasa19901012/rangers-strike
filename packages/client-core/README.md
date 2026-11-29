@@ -19,6 +19,7 @@ DOM・Node・PocketJS には依存しません（`lib` は ES2022、`types` な�
 | `src/session/session.ts` | 1 試合: 合法手 → ラベル付き選択肢、CPU 1 手の実行と時間計測、ログ整形（ターン交代の「━━ ターンN：〜のターン ━━」行、新しい 1000 行まで）、適用した手の記録（`actions`） |
 | `src/session/remoteSession.ts` | 対人戦の 1 試合（`RemoteSession`）: サーバーの表示を受け取って描き、選んだ手を送る。通信は `MatchTransport` に任せる |
 | `src/session/replay.ts` | 相手の手を1手ずつ見せるための手順（`replayEvents`: ログの新しい行と前後の盤面から、ラッシュ・NC・アタック・ストライク・カウンター・オペレーション・効果・ダメージで裏返したパワー・モーフを作る）と、それを順に再生する `ReplayPlayer` |
+| `src/app/turnCutIn.ts` | ターン切り替えの帯（`TurnCutIn`: ターンの持ち主が替わったら「CPUのターン」「あなたのターン」を `TURN_CUT_IN_FRAMES` 出す。相手の手の再生中は待つ） |
 | `src/session/replayMoves.ts` | 相手の手で動いたカード（`boardMoves`: 手の前後の盤面の差から、自分のユニットの撃破・手札/山札/パワーに戻す・コマンドのホールド・除外・捨札、相手のユニットが山札・捨札・パワーから場に出た・場を離れたこと）を拾う |
 | `src/session/remoteView.ts` | 対人戦の表示を画面用の盤面にする（見えている山札・手札のカードを戻す、player2 なら player1 と入れ替える） |
 | `src/app/gameRecord.ts` | 終わった対戦の記録（種・デッキ・手の全部）。`Platform.sendGameRecord` があるシェル（ブラウザ版）が終局時に送る |

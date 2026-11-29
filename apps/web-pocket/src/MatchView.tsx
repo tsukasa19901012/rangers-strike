@@ -28,10 +28,12 @@ import {
   type PanelTone,
   type PlayerId,
   type ReplayView,
+  type TurnCutInView,
 } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { at, CardFace, inside, type Box } from "./ui";
 import { ReplayLayer, replayHoldsInput, replayShake } from "./ReplayLayer";
+import { TurnCutIn, TurnEdge } from "./TurnLayer";
 
 /** What the other side is called on the board: 「CPU」, or 「相手」 in 対人戦 (app sets it every frame). */
 let opponentName = "CPU";
@@ -78,7 +80,10 @@ export function fitTopBar(text: string, maxPx: number): { text: string; px: 14 |
   if (measureText(text, 16) <= maxPx) return { text, px: 16 };
   if (measureText(text, 14) <= maxPx) return { text, px: 14 };
   const short = text.replace("あなた", "自分");
-  return { text: fitLine(short, { fontPx: 14, maxWidthPx: maxPx }), px: 14 };
+  if (measureText(short, 14) <= maxPx) return { text: short, px: 14 };
+  // The badge's colour already says whose turn it is: 「ターン5 自分の番」 on a narrow phone.
+  const shorter = short.replace(/のターン$/, "の番");
+  return { text: fitLine(shorter, { fontPx: 14, maxWidthPx: maxPx }), px: 14 };
 }
 
 /** Where a phase's label goes: its box on a phone, its box past the current-phase bar on the PC. */
@@ -742,6 +747,8 @@ export function MatchView(props: {
   clock?: string | null;
   /** The other side's move being played back (ReplayLayer). */
   replay?: ReplayView | null;
+  /** The turn-change band 「CPUのターン」 / 「あなたのターン」 (TurnLayer). */
+  cutIn?: TurnCutInView | null;
 }) {
   const v = () => props.view;
   // Where a selection-window card is ("自コマンド"), unclipped: the 12px caption fits the tile.
@@ -757,7 +764,9 @@ export function MatchView(props: {
   // draw): the button opens the list of moves, so it must look pressable.
   const choose = () =>
     !v().endButton.enabled && !v().dialog && v().endButton.lines.includes("×:操作") && !v().rows.some((row) => row.tiles.some((tile) => tile.actionable));
-  const endLines = () => (choose() ? ["操作を選ぶ"] : v().endButton.lines.filter((line) => line && line !== "R" && line !== "×:操作"));
+  // 「CPUの番」 reads 「CPUのターン中…」 here (the button turns red on the other side's turn).
+  const endLines = () =>
+    choose() ? ["操作を選ぶ"] : v().endButton.lines.filter((line) => line && line !== "R" && line !== "×:操作").map((line) => (line === "の番" ? "のターン中…" : line));
   // The PC button: the core wraps at 14 px, the button draws 16 px, so a line that would run out is wrapped again.
   const pcEndLines = () => {
     const room = v().endButton.rect.w - 12;
@@ -777,14 +786,25 @@ export function MatchView(props: {
   const online = () => props.clock !== undefined;
   // A phone has no room for both 「相手の番」 and the clock: the clock already says whose time it is.
   const topBarText = () =>
-    !props.clock ? v().topBar : portrait() ? `${v().topBar.replace(/\s*\S+の番$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBar}　${props.clock}`;
-  const topBarFit = () => fitTopBar(topBarText(), portrait() ? buttons().share.x - 10 - 8 : g().width);
+    !props.clock ? v().topBarFull : portrait() ? `${v().topBarFull.replace(/\s*\S+のターン$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBarFull}　${props.clock}`;
+  // The badge (a dot and its padding) takes 34 px of the bar.
+  const topBarFit = () => fitTopBar(topBarText(), (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34);
   const turnTwoLines = () => portrait() && measureText("ターン終了", 14) > buttons().turn.w - 8;
   return (
     <View class="w-full h-full bg-gradient-to-b from-[#0b1426] to-[#04070d]" style={{ translateX: replayShake(props.replay ?? null), translateY: replayShake(props.replay ?? null) * 0.5 }}>
       {/* top bar: turn */}
       <View class={portrait() ? "absolute flex-row items-center px-[10] bg-[#0f172acc] border border-[#1e293b]" : "absolute flex-row items-center px-[16] bg-[#0f172acc] border border-[#1e293b]"} style={at(g().topBar)}>
-        <Text class={topBarFit().px === 16 ? "text-base text-sky-300 font-bold" : "text-sm text-sky-300 font-bold"}>{topBarFit().text}</Text>
+        {/* the turn's badge: red on the other side's turn, blue on the person's */}
+        <View
+          class={
+            v().turnMine
+              ? "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-sky-600 to-blue-800 border border-sky-300"
+              : "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-red-600 to-red-800 border border-rose-300"
+          }
+        >
+          <View class="w-[7] h-[7] mr-[6] rounded-[999] bg-white" />
+          <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
+        </View>
       </View>
 
       <View
@@ -927,7 +947,9 @@ export function MatchView(props: {
               ? props.hot === "end"
                 ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-amber-400 to-orange-600 border-[2] border-white shadow-lg"
                 : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-amber-500 to-orange-700 border-[2] border-amber-300 shadow-lg"
-            : "absolute flex-col items-center justify-center rounded-[14] bg-[#111827] border border-[#1f2937]"
+            : !v().turnMine
+              ? "absolute flex-col items-center justify-center rounded-[14] bg-[#450a0a] border-[2] border-rose-500"
+              : "absolute flex-col items-center justify-center rounded-[14] bg-[#111827] border border-[#1f2937]"
         }
         style={at(v().endButton.rect)}
       >
@@ -936,7 +958,7 @@ export function MatchView(props: {
           fallback={
             <>
               <Index each={pcEndLines()}>
-                {(text) => <Text class={endLive() ? "text-base text-white font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
+                {(text) => <Text class={endLive() ? "text-base text-white font-bold" : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
               </Index>
               <Show when={endLive()}>
                 <Text class="text-xs text-sky-100">Space</Text>
@@ -945,7 +967,7 @@ export function MatchView(props: {
           }
         >
           <Index each={phoneEndLines()}>
-            {(text) => <Text class={endLive() ? (phoneEndLines().length > 1 ? "text-sm text-white font-bold" : "text-base text-white font-bold") : "text-sm text-slate-500"}>{text()}</Text>}
+            {(text) => <Text class={endLive() ? (phoneEndLines().length > 1 ? "text-sm text-white font-bold" : "text-base text-white font-bold") : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
           </Index>
         </Show>
       </View>
@@ -1024,6 +1046,9 @@ export function MatchView(props: {
 
       {/* the other side's moves, one by one */}
       <ReplayLayer view={v()} replay={props.replay ?? null} />
+      {/* whose turn: the screen's edge, and a band when the turn passes */}
+      <TurnEdge view={v()} />
+      <TurnCutIn view={v()} cutIn={props.cutIn ?? null} />
       {/* toast: over the top bar short of its buttons (they stay visible), or over the phase pills on a phone */}
       <Show when={v().toast}>
         <View

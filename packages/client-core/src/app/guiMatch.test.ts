@@ -1098,6 +1098,41 @@ describe("rush paid with a コール unit chosen first", () => {
   });
 });
 
+describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush area", () => {
+  // Shared board 2026-11-29: 赤射 gave カブトRF 「レッド」, so ダイタンケン could rush from its popup
+  // (begin_zord_setup), but dragging it to the rush area said 「そこへは動かせません」.
+  function board(): AppController {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg6-006-zord-drop.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+
+  it("starts the zord rush and finishes it through the material and payment windows", () => {
+    const app = board();
+    app.dropCard("XG6-006-36", { zone: "player1:rush" });
+    const state = () => app.session!.state;
+    expect(app.view().gui!.message ?? "").not.toContain("そこへは動かせません");
+    expect(state().pendingZordSetup?.zordInstanceId).toBe("XG6-006-36");
+    expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toEqual(["XG2-066-26"]);
+    app.dispatch(input.confirm);
+    expect(state().pendingCommandPayment?.sourceInstanceId).toBe("XG6-006-36");
+    app.dispatch(input.confirm);
+    const me = state().players.player1;
+    expect(state().pendingZordSetup).toBeUndefined();
+    expect(state().pendingCommandPayment).toBeUndefined();
+    expect(me.rush.map((c) => c.instanceId)).toContain("XG6-006-36");
+    expect(me.rush.map((c) => c.instanceId)).not.toContain("XG2-066-26");
+    expect(me.hand.map((c) => c.instanceId)).not.toContain("XG6-006-36");
+  });
+
+  it("still refuses a drop on a zone the card cannot go to", () => {
+    const app = board();
+    app.dropCard("XG6-006-36", { zone: "player1:battle" });
+    expect(app.session!.state.pendingZordSetup).toBeUndefined();
+    expect(app.session!.state.players.player1.hand.map((c) => c.instanceId)).toContain("XG6-006-36");
+  });
+});
+
 describe("RK-080 超変身 swapping the same two units", () => {
   // A shared board: RK-080 超変身 with RK-103 クウガPF stacked, XG2-073 クウガ and RS-299 VRVマスター in the rush area.
   // Swapping back and forth (1) froze the board: the selection window looked the stacked card up by instance id and found
