@@ -116,6 +116,8 @@ export type MoveFilter = {
   draws?: number;
   /** The other side released its held commands at the start of its turn (every turn: not shown). */
   startRelease?: boolean;
+  /** Cards the other side charged into its command zone in the move (its charge phase: not shown). */
+  charges?: number;
 };
 
 /**
@@ -230,7 +232,7 @@ export function moveTag(m: ReplayMove): string {
     case "powerDown":
       return m.fromZone === "power" ? "裏に" : "パワーへ";
     case "held":
-      return "ホールド";
+      return m.fromZone === "deck" ? "コマンドへ" : "ホールド";
     case "command":
       return m.fromZone === "command" ? "リリース" : "コマンドへ";
     case "exile":
@@ -297,6 +299,15 @@ function resourceMoves(prev: GameState, next: GameState, before: Map<string, Pla
       if (dest === "powerDown" || dest === "battle" || dest === "rush" || dest === "gone") continue;
       moves.push({ owner: "player2", cardId, dest, verb: verbOf("power", dest, was.flag), fromZone: "power" });
     }
+  }
+  // 山札 → コマンドゾーン（RM-017【オメデトロフィー】等）: コマンドゾーンのカードは見えるので名前を出す。対人戦では山札のカードに
+  // 新しい ID が付くので、前に見えていなかったカードとして拾う（手札からのチャージはログの数だけ除く）。
+  let charges = filter.charges ?? 0;
+  for (const c of cards(next, "player2", "command")) {
+    const was = before.get(c.instanceId);
+    if (!known(next, c.cardId) || (was && was.zone !== "deck")) continue;
+    if (!was && charges-- > 0) continue;
+    moves.push({ owner: "player2", cardId: c.cardId, dest: c.commandHeld ? "held" : "command", verb: c.commandHeld ? "山札からホールド状態でコマンドに置いた" : "山札からコマンドに置いた", fromZone: "deck" });
   }
   // 裏のパワー → オモテ: the card is seen once it is face up (in 対人戦 it comes with a new id).
   const downBefore = count(prev, "power", true);

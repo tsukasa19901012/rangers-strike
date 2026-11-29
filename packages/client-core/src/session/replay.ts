@@ -339,7 +339,7 @@ function attachMoves(
   const struck = events.some((e) => e.kind === "strike" && e.targetPlayer === "player1");
   const logged = (action: string) => entries.filter((e) => e.split("|")[0] === "player2" && e.split("|")[1] === action).length;
   const draws = logged("draw") + logged("bonus_draw");
-  let moves = boardMoves(prev, next, { skip, rushed, rushMade: rushed.size > 0, struck, draws, startRelease: logged("release_start_commands") > 0 });
+  let moves = boardMoves(prev, next, { skip, rushed, rushMade: rushed.size > 0, struck, draws, startRelease: logged("release_start_commands") > 0, charges: logged("charge_command") });
   // 追加ドロー (more cards in hand than damage taken… the rules let it draw): a step of its own.
   const bonus = logged("bonus_draw");
   if (bonus > 0) {

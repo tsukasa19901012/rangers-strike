@@ -1113,14 +1113,20 @@ CHOICE_RESOLVERS[TROPHY_EFFECT_ID] = (state, playerId, mode) => {
   const topId = pending.rm1Meta?.topInstanceId;
   const card = state.players[playerId].deck.find((c) => c.instanceId === topId);
   let next = close(state, pending);
+  let placed = false;
   if (card && mode !== RM1_DECK_TOP) {
     next = patchPlayer(next, playerId, (p) => {
       const deck = p.deck.filter((c) => c.instanceId !== card.instanceId);
-      if (mode === RM1_TO_COMMAND && p.command.length < COMMAND_ZONE_MAX) return { ...p, deck, command: [...p.command, { ...stripForZone(card), commandHeld: true }] };
+      if (mode === RM1_TO_COMMAND && p.command.length < COMMAND_ZONE_MAX) {
+        placed = true;
+        return { ...p, deck, command: [...p.command, { ...stripForZone(card), commandHeld: true }] };
+      }
       return { ...p, deck: [...deck, card] };
     });
   }
-  return { state: proceed(next, pending), log: logFor(state, playerId, "RM-017", `${TROPHY_EFFECT_ID}:${mode}`) };
+  // コマンドゾーンに置いたカードは相手にも見えるので、ログに名前を出す（山札に戻したカードは出さない）。
+  const detail = placed && card ? `${TROPHY_EFFECT_ID}:${mode}:${card.cardId}` : `${TROPHY_EFFECT_ID}:${mode}`;
+  return { state: proceed(next, pending), log: logFor(state, playerId, "RM-017", detail) };
 };
 
 function battleUnitIds(state: GameState, playerId: PlayerId): Set<string> {

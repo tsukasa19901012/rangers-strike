@@ -238,11 +238,13 @@ describe("RM-017 オメデトロフィー", () => {
       const after = resolveAll(pick(before, mode));
       const lines = after.log.slice(before.log.length);
       const shown = lines.map((e) => formatGameLog(e, after.definitions, { player1: "相手", player2: "あなた" }));
-      expect(shown).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
+      expect(shown.join("\n")).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
       // 対人戦で相手（player2）に届く行（伏せ字の後）でも、選んだものは残り、山札に戻したカードは分からない。
       const redacted = redactNewLogLines(before, after, "player2").map((e) => formatGameLog(e, after.definitions, { player1: "相手", player2: "あなた" }));
-      expect(redacted).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
+      expect(redacted.join("\n")).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
       if (mode !== "to_command") for (const line of redacted) expect(line).not.toContain("TST-OP-ET");
+      // コマンドゾーンに置いたカードは公開されるので、名前も出る。
+      else expect(redacted.join("\n")).toContain(`選択：コマンドゾーンに置く（「${after.definitions["TST-OP-ET"]!.name}」）`);
     }
   });
 

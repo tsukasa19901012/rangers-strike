@@ -276,6 +276,26 @@ describe("replayEvents: 相手の操作を1手ずつ", () => {
     expect(events[0]!.detail).toContain("選択：山札の下");
   });
 
+  it("相手が効果で山札からコマンドゾーンに置いたカード（RM-017）は名前を出す。チャージは出さない", () => {
+    const { session } = runs[0]!;
+    const prev = session.state;
+    const cpu = prev.players.player2;
+    const top = cpu.deck[0]!;
+    const next = {
+      ...prev,
+      players: { ...prev.players, player2: { ...cpu, deck: cpu.deck.slice(1), command: [...cpu.command, { ...top, commandHeld: true }] } },
+    } as GameState;
+    const entry = `player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:to_command:${top.cardId}|opt=rm017_omedetrophy:to_command`;
+    const events = replayEvents(testEngine, prev, next, [entry], LABELS, "player2");
+    expect(events[0]!.moves).toEqual([expect.objectContaining({ owner: "player2", cardId: top.cardId, dest: "held", verb: "山札からホールド状態でコマンドに置いた" })]);
+    expect(events[0]!.detail).toContain(`「${prev.definitions[top.cardId]!.name}」`);
+    expect(events[0]!.detail).toContain("選択：コマンドゾーンに置く");
+    // 対人戦（山札のカードに新しい ID）で手札からチャージしたカードは、ログのチャージの数だけ除く。
+    const hidden = { ...next, players: { ...next.players, player2: { ...next.players.player2, command: [...cpu.command, { ...top, instanceId: "new-1" }] } } } as GameState;
+    const charged = replayEvents(testEngine, prev, hidden, [`player2|charge_command|${top.cardId}|${prev.definitions[top.cardId]!.name}`], LABELS, "player2");
+    expect(charged.flatMap((e) => e.moves ?? []).filter((m) => m.dest === "command" || m.dest === "held")).toEqual([]);
+  });
+
   it("相手が裏返すパワーを選ぶ間だけ opponentPayingDamage", () => {
     const { session } = runs[0]!;
     const state = session.state;

@@ -244,7 +244,10 @@ export function formatGameLog(
         }
         const name = effectName(detail);
         const what = name ? `${player}の「${cardName}」の${name}` : `${player}の「${cardName}」の効果`;
-        return chosen ? `${what} ${chosen}` : `${what}を解決`;
+        // 選んだ結果、公開されたカード（`effectId:トークン:カード番号`。RM-017 でコマンドゾーンに置いたカード）。
+        const shownId = detail?.split(":")[2];
+        const shown = shownId && definitions[shownId] ? `（「${definitions[shownId]!.name}」）` : "";
+        return chosen ? `${what} ${chosen}${shown}` : `${what}を解決`;
       }
       case "rush_effect": {
         if (detail === "draw_1") {
