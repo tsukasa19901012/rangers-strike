@@ -13,7 +13,7 @@ import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { markFieldEntryHandled } from "../../events/emitUnitRushed";
-import { buildLogEntry } from "../../log/formatLog";
+import { buildMorphSwapLog } from "../../log/morphSwapLog";
 import { openEffectChoice } from "../pendingChoices";
 import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
 import { promoteDeferredBattleEntry } from "../battleEntry";
@@ -406,7 +406,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
   next = { ...next, pendingBattleEntry: swapEntry(next.pendingBattleEntry), deferredBattleEntry: swapEntry(next.deferredBattleEntry) };
   return {
     state: markFieldEntryHandled(next, [replacementInstanceId]),
-    log: buildLogEntry(defenderId, "morph_swap", morph.cardId, state.definitions, replacement.cardId),
+    log: buildMorphSwapLog(defenderId, "morph_swap", morph.cardId, replacement.cardId, zone, `stack:${op.cardId}`, state.definitions),
   };
 }
 

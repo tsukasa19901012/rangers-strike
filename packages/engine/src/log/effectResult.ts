@@ -201,14 +201,16 @@ const EFFECT_LOG_KINDS = new Set([
   "named_effect", "number_combo", "enter_battle", "play_operation", "riding_combo", "destroy_effect", "play_counter",
   "activate_field_unit_ability", "activate_resident_operation", "rush_effect", "strike_effect", "operation_effect",
   "joint_combo_l", "joint_combo_r", "s_combo_finisher", "five_tech", "courage_magic", "battle_dance", "shiron_light",
-  "morph_swap", "kamen_ride_morph", "reveal",
+  "morph_swap", "kamen_ride_morph", "active_morph_swap", "reveal",
 ]);
 
 /** 文に SP の変化をもう書いている行の種類。 */
 const SP_IN_TEXT_KINDS = new Set(["riding_combo", "joint_combo_l", "joint_combo_r"]);
 
 /** 自分の行が自分の動きを書く操作の種類（その行のカードの移動は効果の結果に入れない）。 */
-const SELF_MOVE_KINDS = new Set(["rush", "move_to_battle", "play_operation", "play_counter", "charge_power", "charge_command", "morph_swap", "kamen_ride_morph"]);
+const SELF_MOVE_KINDS = new Set(["rush", "move_to_battle", "play_operation", "play_counter", "charge_power", "charge_command", "morph_swap", "kamen_ride_morph", "active_morph_swap"]);
+/** 入れ替えの行（log/morphSwapLog.ts）: 文が入れ替わった2枚とそのゾーンを書くので、入ってきたカード（4つ目）の移動も結果に入れない。 */
+const SWAP_KINDS = new Set(["morph_swap", "kamen_ride_morph", "active_morph_swap"]);
 
 /**
  * 結果を書く操作。バトル・ストライク・フェイズの進行などは、ルールの処理（バトルの撃破・ダメージ・ターンの始まりの処理）が
@@ -267,6 +269,7 @@ function resultForStep(
     for (const item of res?.slice(EFFECT_RESULT_PREFIX.length).split(";") ?? []) described.add(item.split(",")[1] ?? "");
   }
   const selfCards = new Set(lines.filter((l) => SELF_MOVE_KINDS.has(kindOf(l))).map((l) => l.split("|")[2] ?? ""));
+  for (const l of lines) if (SWAP_KINDS.has(kindOf(l)) && l.split("|")[4]) selfCards.add(l.split("|")[4]!);
   // 操作そのもののカード（ラッシュしたユニット・ライドしたユニットとビークルなど）と、この区切りでラッシュしたゾードの素材。
   const subject = new Set<string>();
   for (const [key, value] of Object.entries(opts.action ?? {})) {

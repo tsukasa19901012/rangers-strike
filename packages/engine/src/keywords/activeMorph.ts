@@ -3,7 +3,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { getDefinition } from "../core/catalog";
 import { findInZone, removeAt, updatePlayer } from "../core/helpers";
-import { buildLogEntry } from "../log/formatLog";
+import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { markFieldEntryHandled } from "../events/emitUnitRushed";
 import { openEffectChoice } from "../rules/pendingChoices";
 import { resolveRidingComboOnRideOff } from "../rules/ridingComboEffects";
@@ -133,12 +133,14 @@ function applyZoneMorphSwap(
     [replacementFound.zone]: [...nextPlayer[replacementFound.zone], leaving],
   };
 
-  const log = buildLogEntry(
+  const log = buildMorphSwapLog(
     playerId,
     logAction,
     fieldFound.card.cardId,
-    state.definitions,
     replacementFound.card.cardId,
+    fieldFound.zone,
+    replacementFound.zone,
+    state.definitions,
   );
 
   return {

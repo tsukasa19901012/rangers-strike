@@ -4,6 +4,7 @@ import type { PlayerId } from "../types/game";
 import { chosenOptionNotice } from "./choiceOptionLabels";
 import { EFFECT_RESULT_PREFIX, effectResultNotice } from "./effectResult";
 import { registerLineText } from "./lineTextRegistry";
+import { formatMorphSwapLine } from "./morphSwapLog";
 import {
   formatResolveEffectChoiceNotice,
   isNoteworthyResolveEffectChoice,
@@ -60,7 +61,6 @@ const ACTION_SUFFIX: Record<string, string> = {
   battle_dance: "のバトルダンス",
   denji_machine: "（デンジマシーン）の効果",
   destroy_effect: "の撃破されたときの効果",
-  morph_swap: "がモーフで入れ替わった",
   operation_effect: "の効果",
   reveal: "の効果で山札を公開",
   rule_destroy: "がルールで撃破された",
@@ -160,6 +160,11 @@ function formatGameLogLine(
     const detail = parts[4];
 
     switch (action) {
+      case "morph_swap":
+      case "kamen_ride_morph":
+      case "active_morph_swap":
+        // 入れ替わる前後のユニットと、そのエリア・ゾーン（log/morphSwapLog.ts）。
+        return formatMorphSwapLine(parts, player, (part) => nameOfPart(part, definitions));
       case "charge_power":
         return `${player}が「${cardName}」をパワーにチャージ`;
       case "charge_command":

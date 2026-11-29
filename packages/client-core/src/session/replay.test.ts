@@ -178,6 +178,24 @@ describe("replayEvents: 相手の操作を1手ずつ", () => {
     expect(events[0]!.moves).toEqual([expect.objectContaining({ cardId: out.cardId, verb: "モーフで入れ替わった" })]);
   });
 
+  it("モーフの手の説明は、入れ替わる前後のユニットとそのエリア・ゾーン（mz= のある行）", () => {
+    const { session } = runs.find((r) => r.session.state.players.player2.battle.length > 0) ?? runs[0]!;
+    const prev = session.state;
+    const them = prev.players.player2;
+    const out = them.battle[0]!;
+    const card = them.power.find((c) => !c.faceDown && prev.definitions[c.cardId]?.type === "unit") ?? them.power.find((c) => !c.faceDown)!;
+    const next = {
+      ...prev,
+      players: { ...prev.players, player2: { ...them, battle: [card, ...them.battle.slice(1)], power: [...them.power.filter((c) => c !== card), { ...out }] } },
+    } as GameState;
+    const name = (id: string) => prev.definitions[id]?.name ?? id;
+    const events = replayEvents(testEngine, prev, next, [`player2|morph_swap|${out.cardId}|${name(out.cardId)}|${card.cardId}|mz=battle,power`], LABELS, "player2");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "morph", cardId: card.cardId, instanceId: card.instanceId });
+    expect(events[0]!.detail).toContain(`バトルエリアの「${name(out.cardId)}」がモーフでパワーゾーンの「${name(card.cardId)}」と入れ替わった`);
+    expect(events[0]!.detail).toContain(`「${name(out.cardId)}」はパワーゾーンへ`);
+  });
+
   it("CPU 戦の効果で動いたカードは、相手の手番のものだけ（自分のドロー・チャージは出さない）", () => {
     const moves = all.flatMap((e) => (e.moves ?? []).map((m) => ({ ...m, actor: e.actor })));
     expect(moves.length).toBeGreaterThan(0);

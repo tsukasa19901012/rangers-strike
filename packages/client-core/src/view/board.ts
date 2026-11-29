@@ -205,9 +205,12 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   const choice = state.pendingEffectChoice;
   if (morph && choice) {
     const unitId = morph.activeMorphUnitInstanceId ?? morph.morphUnitInstanceIds[0];
+    // 入れ替わる前のユニットのいるエリア（2026-11-29「モーフの入れ替わる前後のユニット名とそのエリアやゾーンを記載」）。
+    const defender = state.players[morph.defenderPlayerId];
+    const area = unitId && defender.battle.some((c) => c.instanceId === unitId) ? "バトルエリアの" : unitId && defender.rush.some((c) => c.instanceId === unitId) ? "ラッシュエリアの" : "";
     return {
       actor: who(choice.playerId),
-      title: `モーフ: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。「${unitId ? instanceName(state, unitId, index) : "?"}」と置き換えるカードを選ぶ（任意）`,
+      title: `モーフ: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。${area}「${unitId ? instanceName(state, unitId, index) : "?"}」と置き換えるカードを選ぶ（任意）`,
       source: cardName(state, choice.sourceCardId),
       detail: sourceText(choice.sourceCardId),
     };
