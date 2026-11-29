@@ -296,6 +296,38 @@ describe("replayEvents: 相手の操作を1手ずつ", () => {
     expect(charged.flatMap((e) => e.moves ?? []).filter((m) => m.dest === "command" || m.dest === "held")).toEqual([]);
   });
 
+  it("横展開: CPU 同士の対戦で相手が選択肢を選んだ手は、どれもポップアップに「選択：…」が出る", () => {
+    const E = engine as unknown as {
+      ALL_STARTER_DECK_IDS: readonly string[];
+      createStarterGame(o: object): GameState;
+      getLegalActions(s: GameState): Array<{ playerId: string }>;
+      pickCpuAction(s: GameState, p: string, level: number): unknown;
+      applyAction(s: GameState, a: unknown): { ok: boolean; state: GameState };
+    };
+    const decks = E.ALL_STARTER_DECK_IDS;
+    let hits = 0;
+    const miss: string[] = [];
+    for (let g = 0; g < 60; g++) {
+      let s = E.createStarterGame({ player1Starter: decks[g % decks.length], player2Starter: decks[(g * 7 + 3) % decks.length], seed: g + 1, firstPlayer: "player1" });
+      for (let i = 0; i < 2500 && !s.winner; i++) {
+        const acts = E.getLegalActions(s);
+        if (!acts.length) break;
+        const actor = acts[0]!.playerId;
+        const r = E.applyAction(s, E.pickCpuAction(s, actor, 1) ?? acts[0]);
+        if (!r.ok) break;
+        const lines = r.state.log.slice(s.log.length);
+        if (actor === "player2" && lines.some((l) => l.startsWith("player2|") && l.includes("|opt="))) {
+          hits++;
+          const events = replayEvents(testEngine, s, r.state, lines, LABELS, "player2");
+          if (!events.some((e) => (e.detail ?? "").includes("選択："))) miss.push(lines.join(" || "));
+        }
+        s = r.state;
+      }
+    }
+    expect(hits).toBeGreaterThan(20);
+    expect(miss).toEqual([]);
+  }, 300_000);
+
   it("相手が裏返すパワーを選ぶ間だけ opponentPayingDamage", () => {
     const { session } = runs[0]!;
     const state = session.state;
