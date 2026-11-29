@@ -46,6 +46,7 @@ import { openEffectChoice, startSelectUnitChoice } from "./pendingChoices";
 import { tryRideRaptorOnRush } from "./legend1/set4NamedEffects";
 import { applyVrvMasterOnRush } from "./legend1/set5NamedEffectsA";
 import { unitSizeOf } from "../core/catalog";
+import { createResultCutter } from "../log/effectResult";
 
 function applyDrawOnRush(
   state: GameState,
@@ -135,6 +136,8 @@ export function applyOnRushUnitEffects(
 
   let nextState = state;
   const logs: string[] = [];
+  // 効果を1つ解決するごとに、その結果をその効果の行に書く（log/effectResult.ts createResultCutter）。
+  const cut = createResultCutter(nextState, logs);
 
   // faq-card-2 RS-092 Q1 — 自身の「ラッシュしたとき」の効果と超電子レーダーが同時に発動したら、
   // ターンプレイヤーが望む順で処理する（R-SIM-01）。
@@ -168,6 +171,7 @@ export function applyOnRushUnitEffects(
     });
     nextState = radarFirst.state;
     logs.push(...radarFirst.logs);
+    nextState = cut(nextState);
   }
 
   const onRush = suppressSelf ? undefined : ON_RUSH_EFFECTS[found.card.cardId];
@@ -180,6 +184,7 @@ export function applyOnRushUnitEffects(
     );
     nextState = result.state;
     logs.push(...result.logs);
+    nextState = cut(nextState);
   }
 
   if (!suppressSelf) {
@@ -190,6 +195,7 @@ export function applyOnRushUnitEffects(
     );
     nextState = unnamedLegend3.state;
     logs.push(...unnamedLegend3.logs);
+    nextState = cut(nextState);
   }
 
   // RS-124 超電子レーダーは applySuperRadarOnRush（下）で1回だけ処理する
@@ -209,6 +215,7 @@ export function applyOnRushUnitEffects(
   if (options.fromHandRush === true && zone === "rush") nextState = consumeXg7NextCardCost(nextState, ownerPlayerId);
   // 「手札からラッシュしたとき」の判定のため、効果で出たユニットに印を付ける（rules/xg7/xg7Effects.ts）。
   nextState = markXg7RushOrigin(nextState, instanceId, options.viaEffect === true);
+  nextState = cut(nextState);
   const beforeDslRush = nextState;
   const dslRush = suppressSelf
     ? { state: nextState, logs: [] as string[], handled: true }
@@ -223,12 +230,14 @@ export function applyOnRushUnitEffects(
       });
   nextState = markXg7RushOrigin(dslRush.state, instanceId, false);
   logs.push(...dslRush.logs);
+  nextState = cut(nextState);
   // RK-208: 任意の「ラッシュしたとき」の最初の選択に、答えたら（発動を宣言したら）クレインの窓を開く印を付ける。
   if (craneOn) nextState = rk10CraneWatch(beforeDslRush, nextState, ownerPlayerId, instanceId, found.card.cardId);
   // RS-547【守護獣の使徒】ただし書き: 「ラッシュしたとき」の効果を発動したら、そのユニットをホールドする
   // （rules/legend1/set8NamedEffectsB.ts）。
   if (!suppressSelf && zone === "rush") {
     nextState = applyGuardianApostleProviso(nextState, ownerPlayerId, instanceId, dslRush.handled && dslRush.logs.length > 0);
+    nextState = cut(nextState);
   }
 
   if (found.card.cardId === "RK-154" && !nextState.pendingEffectChoice) {
@@ -245,6 +254,7 @@ export function applyOnRushUnitEffects(
     );
     nextState = namedRush.state;
     logs.push(...namedRush.logs);
+    nextState = cut(nextState);
   }
 
   if (!nextState.pendingEffectChoice) {
@@ -257,6 +267,7 @@ export function applyOnRushUnitEffects(
     );
     nextState = allyReturn.state;
     logs.push(...allyReturn.logs);
+    nextState = cut(nextState);
   }
 
   // RS-296 編隊出撃は「自軍コマンドをホールドして」ラッシュしたときだけ（効果ラッシュでは発動しない）。
@@ -269,17 +280,21 @@ export function applyOnRushUnitEffects(
     );
     nextState = formation.state;
     logs.push(...formation.logs);
+    nextState = cut(nextState);
   } else if (!options.viaEffect && zone === "rush") {
     // 同じタイミングの「ラッシュしたとき」（RS-353【ファイターチェンジ】等）の選択が開いている。ターンプレイヤーはそれを先に処理して
     // から【編隊出撃】を処理する順を選べる（grnrngr/faq-card-6 RS-353 Q2）ので、選択が済んでから手札を見る（core/applyAction.ts）。
     nextState = { ...nextState, formationDeployResume: { playerId: ownerPlayerId, instanceId, phasePlayerId } };
+    nextState = cut(nextState);
   }
   // RS-180 ライドラプター（自軍コマンドをホールドして S ユニットをラッシュしたとき）。
   if (!nextState.pendingEffectChoice && !options.viaEffect) {
     nextState = tryRideRaptorOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
+    nextState = cut(nextState);
   }
   // RS-299 VRVマスター【乗ってみないか？】: 自分が S ユニットをラッシュするたび。
   nextState = applyVrvMasterOnRush(nextState, ownerPlayerId, instanceId);
+  nextState = cut(nextState);
 
   const noteOther = resolveNoteOtherOnRushEffects(
     nextState,
@@ -290,9 +305,11 @@ export function applyOnRushUnitEffects(
   );
   nextState = noteOther.state;
   logs.push(...noteOther.logs);
+  nextState = cut(nextState);
 
   // RM-028 モトシャリアン ※（パワーゾーンでオモテ向きの間、「宇宙刑事」の自軍ユニットをラッシュしたとき、出してもよい。rules/rm/rm2Effects.ts）。
   nextState = openRm2MotoSharian(nextState, ownerPlayerId, instanceId);
+  nextState = cut(nextState);
 
   if (!nextState.pendingEffectChoice) {
     nextState = applyBandoraHeldCommandDiscard(
@@ -301,6 +318,7 @@ export function applyOnRushUnitEffects(
       found.card.cardId,
       instanceId,
     );
+    nextState = cut(nextState);
   }
   if (!nextState.pendingEffectChoice) {
     nextState = tryZubazubanOnAllyRush(
@@ -309,16 +327,19 @@ export function applyOnRushUnitEffects(
       instanceId,
       phasePlayerId,
     );
+    nextState = cut(nextState);
   }
 
   // 第7弾 RS-433 ネコマル（※常駐）等（rules/legend1/set7NamedEffectsA.ts）。
   if (!nextState.pendingEffectChoice) {
     nextState = applySet7AOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
+    nextState = cut(nextState);
   }
 
   // XG6-046【ゲキジョウバン】: 手札からラッシュしたとき（rules/xg6/xg6cEffects.ts）。
   if (options.fromHandRush === true && !suppressSelf && zone === "rush") {
     nextState = openXg6OnHandRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
+    nextState = cut(nextState);
   }
 
   // RS-124 超電子レーダー（「ラッシュしたとき」。戻すパワーを持ち主が選ぶ選択を開くことがあるので最後に処理する）。
@@ -326,6 +347,7 @@ export function applyOnRushUnitEffects(
     const radar = applySuperRadarOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
     nextState = radar.state;
     logs.push(...radar.logs);
+    nextState = cut(nextState);
   }
 
   // 「ラッシュされたとき」の誘発（RS-281 の撃破・RS-318 ドギー・クルーガー【出動指令】）。
@@ -336,6 +358,7 @@ export function applyOnRushUnitEffects(
     const passive = applyPassiveRushTriggers(nextState, ownerPlayerId, instanceId, phasePlayerId);
     nextState = passive.state;
     logs.push(...passive.logs);
+    nextState = cut(nextState);
   }
 
   return { state: nextState, logs };

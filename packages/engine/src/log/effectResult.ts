@@ -1,6 +1,6 @@
 import type { CardDefinition } from "@rangers-strike/cards";
 import { effectiveBp, unitSizeOf } from "../core/catalog";
-import { deckShuffledSince } from "../core/deckShuffle";
+import { currentShuffleEpoch, deckShuffledSince } from "../core/deckShuffle";
 import { activeSearchCache } from "../core/searchCache";
 import { unitFeatures } from "../rules/addedFeatures";
 import { strikeDamageFor } from "../rules/combo";
@@ -8,6 +8,7 @@ import { revealNotices } from "../rules/revealNotice";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { destroyedInThisAction } from "./destroyTracker";
+import { lineText } from "./lineTextRegistry";
 import { isNoteworthyResolveEffectChoice } from "./effectChoiceNotice";
 
 /**
@@ -144,12 +145,14 @@ export function noteResultOnLine(line: string, before: GameState, after: GameSta
   if (!raw) return line;
   const [, kind = "", sourceCardId = ""] = line.split("|");
   const from = places(before);
+  const text = lineText(line, after.definitions);
   const kept = raw.split(";").filter((item) => {
     const f = item.split(",");
     // 手札から使ったカウンター・オペレーションのカードそのものが捨札に置かれたこと（使ったことは行の文が書く）。
     if (f[0] === "mv" && from.get(f[1] ?? "")?.card.cardId === sourceCardId && (f[2] ?? "").endsWith(".hand")) return false;
-    // 「ライディングコンボを発動（SP+1）」のように SP の変化をもう書いている行。
-    if (f[0] === "sv" && SP_IN_TEXT_KINDS.has(kind)) return false;
+    // 「ライディングコンボを発動（SP+1）」のように SP・BP の変化をもう文に書いている行。
+    if ((f[0] === "sv" || f[0] === "sp") && (SP_IN_TEXT_KINDS.has(kind) || text.includes("SP"))) return false;
+    if (f[0] === "bp" && text.includes("BP")) return false;
     return true;
   });
   return withResultPart(line, kept.length > 0 && !kept.every((i) => i.startsWith("sh,")) ? kept.join(";") : null);
@@ -191,7 +194,7 @@ export function noteEffectResult(before: GameState, after: GameState, action: Ga
 }
 
 // ---------------------------------------------------------------------------
-// 自動で解決した効果（選択なし）: いちばん外側の操作の差分を、その操作でただ1つの効果の行に書く
+// 自動で解決した効果（選択なし）: 効果1つ分の区切り（処理・イベント・操作）の差分を、その区切りでただ1つの効果の行に書く
 
 /** 効果の行（結果を書く行）の種類。 */
 const EFFECT_LOG_KINDS = new Set([
@@ -219,30 +222,44 @@ const AUTO_RESULT_ACTIONS = new Set([
   "pass_battle_reaction", "pass_leave_reaction", "pass_morph_reaction", "pass_register", "pass_chase",
 ]);
 
+
 /**
- * いちばん外側の操作で、結果の付いていない効果の行がちょうど1つなら、その操作の差分（操作そのものの移動・支払いのホールド・
- * ほかの行がもう書いた結果を除く）をその行に書く。2つ以上あるときはどれの結果か分けられないので書かない
- * （DSL の効果は dsl/triggerResolver.ts が効果ごとに書いている）。`isDescribed` は文にもう「→」がある行か。
+ * ルールの処理の行（バトル・ストライク・ドロー・フェイズの終わりなど）。区切りにこの行があると、その処理の変化（バトルの撃破・
+ * ストライクのダメージなど）が効果の結果に混ざるので書かない（2026-11-29: 隠流忍術のかわりのバトルの撃破がカウンターの結果に入った）。
  */
-export function noteAutoEffectResult(
+const RULE_LOG_KINDS = new Set([
+  "battle", "battle_pending", "strike", "strike_pending", "strike_pending_damage", "damage_payment", "draw", "bonus_draw", "deck_out",
+  "end_phase", "end_turn", "turn_ending_effects", "rule_destroy", "return_all_battle_to_rush", "release_start_commands",
+]);
+
+const kindOf = (line: string) => line.split("|")[1] ?? "";
+const hasResult = (line: string) => line.split("|").some((p) => p.startsWith(EFFECT_RESULT_PREFIX));
+
+/**
+ * 1つの区切り（操作・イベントの処理）で書かれた行 `lines` のうち、結果の付いていない効果の行がちょうど1つなら、その区切りの
+ * 前後の差分（区切りそのものの移動・支払いのホールド・ほかの行がもう書いた結果を除く）を書く行の位置と中身を返す。
+ * 2つ以上あるときはどれの結果か分けられないので書かない（もっと細かい区切りで書く: 効果を解決するイベントの処理ごと・
+ * 入れ子の操作ごと・DSL の効果ごと）。`strict` のときは、効果の行でない行（バトル・ストライク・フェイズなどのルールの処理）が
+ * 1つでもあれば書かない（その処理の変化が混ざるため）。
+ */
+function resultForStep(
   before: GameState,
   after: GameState,
-  action: GameAction,
-  shuffleEpoch: number | undefined,
-  isDescribed: (line: string) => boolean,
-): GameState {
-  if (!AUTO_RESULT_ACTIONS.has(action.type) || activeSearchCache()) return after;
-  const start = before.log.length;
-  const lines = after.log.slice(start);
-  const kindOf = (line: string) => line.split("|")[1] ?? "";
-  const hasResult = (line: string) => line.split("|").some((p) => p.startsWith(EFFECT_RESULT_PREFIX));
+  lines: readonly string[],
+  opts: { action?: GameAction; shuffleEpoch?: number; strict?: boolean },
+): { index: number; line: string } | null {
+  // ダメージ0のストライク（ファイブテクターの迎撃などで無効になったストライク）は、変化を混ぜない。
+  if (lines.some((l) => RULE_LOG_KINDS.has(kindOf(l)) && !(kindOf(l) === "strike" && l.split("|")[4] === "0"))) return null;
+  if (opts.strict && lines.some((l) => !EFFECT_LOG_KINDS.has(kindOf(l)) && !hasResult(l))) return null;
   const candidates = lines
     .map((line, i) => ({ line, i }))
     // 「…の対象選択」（choice:）の行は選択を開いただけで、結果は選択を解決した行に書く。
-    .filter(({ line }) => line.split("|").length >= 4 && EFFECT_LOG_KINDS.has(kindOf(line)) && !hasResult(line) && !(line.split("|")[4] ?? "").startsWith("choice:") && !isDescribed(line));
-  if (candidates.length !== 1) return after;
-  const raw = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction());
-  if (!raw) return after;
+    .filter(({ line }) => line.split("|").length >= 4 && EFFECT_LOG_KINDS.has(kindOf(line)) && !hasResult(line) && !(line.split("|")[4] ?? "").startsWith("choice:"));
+  if (candidates.length !== 1) return null;
+  const text = lineText(candidates[0]!.line, after.definitions);
+  if (text.includes("→")) return null;
+  const raw = describeEffectResult(before, after, opts.shuffleEpoch, destroyedInThisAction());
+  if (!raw) return null;
   // ほかの行がもう書いた結果のカード・操作そのもので動いたカード。
   const described = new Set<string>();
   for (const line of lines) {
@@ -250,9 +267,11 @@ export function noteAutoEffectResult(
     for (const item of res?.slice(EFFECT_RESULT_PREFIX.length).split(";") ?? []) described.add(item.split(",")[1] ?? "");
   }
   const selfCards = new Set(lines.filter((l) => SELF_MOVE_KINDS.has(kindOf(l))).map((l) => l.split("|")[2] ?? ""));
-  // 操作そのもののカード（ラッシュしたユニット・ライドしたユニットとビークルなど）と、この操作でラッシュしたゾードの素材。
+  // 操作そのもののカード（ラッシュしたユニット・ライドしたユニットとビークルなど）と、この区切りでラッシュしたゾードの素材。
   const subject = new Set<string>();
-  for (const [key, value] of Object.entries(action)) {
+  for (const [key, value] of Object.entries(opts.action ?? {})) {
+    // 効果の対象（パワーバズーカで撃破する敵軍 L ユニットなど）は結果に書く。
+    if (/^target/i.test(key)) continue;
     if (typeof value === "string" && /instanceId$/i.test(key)) subject.add(value);
     if (Array.isArray(value) && /instanceIds$/i.test(key)) for (const v of value) if (typeof v === "string") subject.add(v);
   }
@@ -263,7 +282,10 @@ export function noteAutoEffectResult(
   // 「撃破されたとき」の行では、そのカード自身が撃破されたこと（効果のきっかけ）は結果ではない。
   const destroyedSources = new Set(lines.filter((l) => kindOf(l) === "destroy_effect").map((l) => l.split("|")[2] ?? ""));
   const now = places(after);
-  const cardIdOf = (id: string) => now.get(id)?.card.cardId ?? places(before).get(id)?.card.cardId;
+  const was = places(before);
+  const cardIdOf = (id: string) => now.get(id)?.card.cardId ?? was.get(id)?.card.cardId;
+  const { line, i } = candidates[0]!;
+  const sourceCardId = line.split("|")[2] ?? "";
   const kept = raw.split(";").filter((item) => {
     const f = item.split(",");
     const id = f[1] ?? "";
@@ -271,17 +293,96 @@ export function noteAutoEffectResult(
     if (described.has(id)) return false;
     if (f[0] === "mv" && selfCards.has(cardIdOf(id) ?? "")) return false;
     if ((f[0] === "mv" || f[0] === "bp") && subject.has(id)) return false;
-    // 「ライディングコンボを発動（SP+1）」のように SP の変化をもう書いている行。
-    if (f[0] === "sv" && SP_IN_TEXT_KINDS.has(kindOf(candidates[0]!.line))) return false;
+    // 手札から使ったカウンター・オペレーションのカードそのものが捨札に置かれたこと（使ったことは行の文が書く）。
+    if (f[0] === "mv" && cardIdOf(id) === sourceCardId && (f[2] ?? "").endsWith(".hand")) return false;
+    // 「ライディングコンボを発動（SP+1）」「NCを発動（SP1）」のように SP・BP の変化をもう文に書いている行。
+    if ((f[0] === "sv" || f[0] === "sp") && (SP_IN_TEXT_KINDS.has(kindOf(line)) || text.includes("SP"))) return false;
+    if (f[0] === "bp" && text.includes("BP")) return false;
     if (f[0] === "mv" && f[5] === "d" && destroyedSources.has(cardIdOf(id) ?? "")) return false;
     if (f[0] === "hd" && now.get(id)?.card.paymentHeld) return false;
     return true;
   });
-  if (kept.length === 0 || kept.every((item) => item.startsWith("sh,"))) return after;
-  const { i } = candidates[0]!;
+  if (kept.length === 0 || kept.every((item) => item.startsWith("sh,"))) return null;
+  return { index: i, line: withResultPart(line, kept.join(";")) };
+}
+
+/**
+ * いちばん外側・入れ子の操作で、結果の付いていない効果の行がちょうど1つなら、その操作の差分をその行に書く（resultForStep）。
+ */
+export function noteAutoEffectResult(before: GameState, after: GameState, action: GameAction, shuffleEpoch: number | undefined): GameState {
+  if (!AUTO_RESULT_ACTIONS.has(action.type) || activeSearchCache()) return after;
+  return noteStepResult(before, after, { action, shuffleEpoch });
+}
+
+/** 区切りの前後で state.log に足された行に、効果の結果を書く（resultForStep）。 */
+export function noteStepResult(
+  before: GameState,
+  after: GameState,
+  opts: { action?: GameAction; shuffleEpoch?: number; strict?: boolean } = {},
+): GameState {
+  if (activeSearchCache() || after.log.length <= before.log.length) return after;
+  const start = before.log.length;
+  const found = resultForStep(before, after, after.log.slice(start), opts);
+  if (!found) return after;
   const log = [...after.log];
-  log[start + i] = withResultPart(lines[i]!, kept.join(";"));
+  log[start + found.index] = found.line;
   return { ...after, log };
+}
+
+/**
+ * イベントの処理（Listener 1つ分。events/EventDispatcher.ts）の前後の差分を、その処理で書いた効果の行に書く。行は state.log に
+ * 足したものと、まだ返すだけの `logs` の両方を見る。ルールの処理の行があれば書かない（strict）。
+ */
+export function noteListenerResult<T extends { state: GameState; logs?: string[] }>(before: GameState, outcome: T, shuffleEpoch: number): T {
+  if (activeSearchCache()) return outcome;
+  const after = outcome.state;
+  const start = before.log.length;
+  const inState = after.log.length >= start ? after.log.slice(start) : [];
+  const pending = outcome.logs ?? [];
+  if (inState.length + pending.length === 0) return outcome;
+  const found = resultForStep(before, after, [...inState, ...pending], { shuffleEpoch, strict: true });
+  if (!found) return outcome;
+  if (found.index < inState.length) {
+    const log = [...after.log];
+    log[start + found.index] = found.line;
+    return { ...outcome, state: { ...after, log } };
+  }
+  const logs = [...pending];
+  logs[found.index - inState.length] = found.line;
+  return { ...outcome, logs };
+}
+
+/**
+ * 1つの関数の中で、効果を1つずつ解決する処理（rules/combo.ts の「バトルエリアに出たとき」など）を区切る。
+ * `const cut = createResultCutter(state, logs)` のあと、処理を1つ終えるたびに `nextState = cut(nextState)` と呼ぶと、前回から
+ * 今回までに書いた効果の行（state.log と、あとでまとめて返す `logs` の両方）に、その区切りの結果を書く（`logs` はその場で書き換える）。
+ * 1つの区切りに効果の行が2つ以上あるときは書かない（resultForStep）。CPU の探索の中では何もしない。
+ */
+export function createResultCutter(start: GameState, logs: string[]): (state: GameState) => GameState {
+  if (activeSearchCache()) return (state) => state;
+  let prev = start;
+  let prevLogs = logs.length;
+  let epoch = currentShuffleEpoch();
+  return (state) => {
+    const segmentStart = prev;
+    const inState = state.log.length >= segmentStart.log.length ? state.log.slice(segmentStart.log.length) : [];
+    const pending = logs.slice(prevLogs);
+    let next = state;
+    if (inState.length + pending.length > 0) {
+      const found = resultForStep(segmentStart, state, [...inState, ...pending], { shuffleEpoch: epoch, strict: true });
+      if (found && found.index < inState.length) {
+        const log = [...state.log];
+        log[segmentStart.log.length + found.index] = found.line;
+        next = { ...state, log };
+      } else if (found) {
+        logs[prevLogs + found.index - inState.length] = found.line;
+      }
+    }
+    prev = next;
+    prevLogs = logs.length;
+    epoch = currentShuffleEpoch();
+    return next;
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { getEffectLabel } from "@rangers-strike/cards";
 import type { PlayerId } from "../types/game";
 import { chosenOptionNotice } from "./choiceOptionLabels";
 import { EFFECT_RESULT_PREFIX, effectResultNotice } from "./effectResult";
+import { registerLineText } from "./lineTextRegistry";
 import {
   formatResolveEffectChoiceNotice,
   isNoteworthyResolveEffectChoice,
@@ -101,6 +102,9 @@ export function formatGameLog(
   const result = effectResultNotice(parts.slice(4).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), parts[0] as PlayerId, definitions, labels);
   return result ? `${text} → ${result}` : text;
 }
+
+// 効果の結果を書くとき、文にもう書いてあること（「→」の結果・SP・BP）を確かめる（log/effectResult.ts）。
+registerLineText((line, definitions) => formatGameLogLine(line, definitions));
 
 function formatGameLogLine(
   entry: string,

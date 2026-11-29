@@ -5,7 +5,8 @@ import { inst, pick, played, powerCards, releasedCat, resolveAll, rushBoard, sUn
 import type { GameState } from "../types/game";
 import { createStarterGame } from "../verticalSlice/createStarterGame";
 import { redactNewLogLines } from "../view/viewFor";
-import { effectResultNotice, noteResultOnLine } from "./effectResult";
+import { act as specAct, actLegal as specActLegal, inst as sInst, powerCards as specPower, specState } from "../cardSpec/RS1-001-023.helpers";
+import { createResultCutter, effectResultNotice, noteResultOnLine } from "./effectResult";
 import { formatGameLog } from "./formatLog";
 
 const MALE = sUnit("SPEC-MALE", { category: "OT", bp: 2000, features: ["男"] });
@@ -148,5 +149,63 @@ describe("自動で解決した効果（選択なし）の結果", () => {
     const id = Object.keys(defs).find((k) => defs[k]!.type === "unit")!;
     const n = defs[id]!.name;
     expect(formatGameLog(`player1|named_effect|${id}|${n}|x|res=mv,${id}-1,player2.battle,player2.discard,p,d`, defs)).toBe(`あなたの「${n}」の効果が発動 → CPUのバトルエリアの「${n}」を撃破した`);
+  });
+});
+
+describe("同じ操作で解決した効果が2つ以上あるとき（効果ごとに区切る）", () => {
+  const base = createStarterGame({ player1Starter: "abarenoh", player2Starter: "abarenoh", seed: 7 });
+  const [x, y] = base.players.player1.hand;
+  const unitId = Object.keys(base.definitions).find((id) => base.definitions[id]!.type === "unit")!;
+  const name = base.definitions[unitId]!.name;
+  const toDiscard = (s: GameState, card: typeof x): GameState => ({
+    ...s,
+    players: {
+      ...s.players,
+      player1: { ...s.players.player1, hand: s.players.player1.hand.filter((c) => c !== card), discard: [...s.players.player1.discard, card!] },
+    },
+  });
+
+  it("区切りごとに、その区切りの変化をその区切りの行に書く（createResultCutter）", () => {
+    const logs: string[] = [];
+    let s = base;
+    const cut = createResultCutter(s, logs);
+    // 1つ目の効果: x を捨札に置き、行は state.log に書く。
+    s = { ...toDiscard(s, x), log: [...s.log, `player1|named_effect|${unitId}|${name}|a`] };
+    s = cut(s);
+    // 2つ目の効果: y を捨札に置き、行はあとで返す logs に書く。
+    s = toDiscard(s, y);
+    logs.push(`player1|named_effect|${unitId}|${name}|b`);
+    s = cut(s);
+    expect(s.log.at(-1)).toBe(`player1|named_effect|${unitId}|${name}|a|res=mv,${x!.instanceId},player1.hand,player1.discard,p`);
+    expect(logs).toEqual([`player1|named_effect|${unitId}|${name}|b|res=mv,${y!.instanceId},player1.hand,player1.discard,p`]);
+  });
+
+  it("1つの区切りに効果の行が2つあるときは、どちらの結果か分けられないので書かない", () => {
+    const logs: string[] = [];
+    const cut = createResultCutter(base, logs);
+    const s = { ...toDiscard(toDiscard(base, x), y), log: [...base.log, `player1|named_effect|${unitId}|${name}|a`, `player1|named_effect|${unitId}|${name}|b`] };
+    expect(cut(s).log.slice(base.log.length)).toEqual([`player1|named_effect|${unitId}|${name}|a`, `player1|named_effect|${unitId}|${name}|b`]);
+  });
+
+  it("区切りにバトルなどルールの処理の行があれば、その変化を効果の結果に混ぜない", () => {
+    const logs: string[] = [];
+    const cut = createResultCutter(base, logs);
+    const s = { ...toDiscard(base, x), log: [...base.log, `player1|named_effect|${unitId}|${name}|a`, `player1|battle|${unitId}|${name}|${name}:3000vs2000`] };
+    expect(cut(s).log.at(-2)).toBe(`player1|named_effect|${unitId}|${name}|a`);
+  });
+
+  it("RS-014 ファイブテクター: 迎撃のバトルで撃破したユニットを書く（無効になったストライクの行があっても書く）", () => {
+    const striker = sInst("CS-S1", "striker");
+    const guard = { ...sInst("CS-S1", "gs"), bpModifier: 5000 };
+    let s = specState(["RS-014", "RS-018", "RS-097"], {
+      phase: "battle",
+      activePlayer: "player1",
+      player1: { battle: [striker] },
+      player2: { operation: [sInst("RS-014", "ft")], rush: [guard, sInst("CS-BIG", "guard")], battle: [], hand: [], command: [], power: specPower(4, "e") },
+    });
+    s = specAct(s, { type: "strike", playerId: "player1", instanceId: striker.instanceId });
+    const from = s.log.length;
+    s = specActLegal(s, (a) => a.type === "five_tech_intercept" && a.interceptInstanceId === guard.instanceId);
+    expect(texts(s, from).find((l) => l.includes("ファイブテクター"))).toMatch(/→ あなたのバトルエリアの「[^」]+」を撃破した$/);
   });
 });
