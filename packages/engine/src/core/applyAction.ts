@@ -437,7 +437,7 @@ import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
-import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, withRuleScope } from "../log/effectScope";
+import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, setEffectScopeEpoch, withRuleScope } from "../log/effectScope";
 
 export type ActionResult =
   | { ok: true; state: GameState }
@@ -1112,6 +1112,7 @@ let applyActionDepth = 0;
 registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome, epoch, seq) => noteListenerResult(before, outcome, epoch, seq) });
 // CPU の探索の中では、効果の結果をその場で記録しない（log/effectScope.ts）。
 setEffectScopeDisabled(() => activeSearchCache() !== null);
+setEffectScopeEpoch(currentShuffleEpoch);
 
 /**
  * RS-325【マジチケット】で、仮に手札に移したコマンドゾーンのオペレーションを play_operation で使う。

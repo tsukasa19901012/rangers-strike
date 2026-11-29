@@ -376,7 +376,7 @@ describe("RK-188 ベリー", () => {
     expect(zoneOf(s, "player2", "SPEC-E9000:atk")).toBe("battle");
     // ログの処理の結果: 手札から出したことを書き、その後のバトルの撃破（ルールの処理）は効果の結果に入れない（log/effectScope.ts）。
     expect(s.log.filter((l) => l.includes("rk188_agent") && l.includes("|res=")).map((l) => formatGameLog(l, s.definitions))).toEqual([
-      "あなたの「ベリー」の効果 → あなたのバトルエリアの「仮面ライダーJ」を捨札に置いた、あなたの手札の「仮面ライダーJジャンボフォーメーション」をバトルエリアに出した",
+      "あなたの「ベリー」の効果 → あなたの手札の「仮面ライダーJジャンボフォーメーション」をバトルエリアに出した、あなたのバトルエリアの「仮面ライダーJ」を捨札に置いた",
     ]);
   });
 
