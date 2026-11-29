@@ -456,7 +456,7 @@ export function playerStrip(
 
 export function topBarText(state: GameState, labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS): string {
   if (state.winner) return `決着: ${labels[state.winner]}の勝利`;
-  return `ターン${state.turn} ${labels[turnPlayer(state)]}の番`;
+  return `ターン${state.turn} ${labels[turnPlayer(state)]}のターン`;
 }
 
 /**
@@ -464,7 +464,7 @@ export function topBarText(state: GameState, labels: Readonly<Record<PlayerId, s
  * player while they answer an attack, a rush or an effect; the open
  * window's phasePlayerId names the turn's player.
  */
-function turnPlayer(state: GameState): PlayerId {
+export function turnPlayer(state: GameState): PlayerId {
   for (const [key, value] of Object.entries(state)) {
     if (!key.startsWith("pending") || !value || typeof value !== "object") continue;
     const phasePlayer = (value as { phasePlayerId?: PlayerId }).phasePlayerId;
