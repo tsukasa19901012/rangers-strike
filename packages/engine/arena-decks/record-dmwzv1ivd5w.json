@@ -1,0 +1,63 @@
+{
+  "id": "record-dmwzv1ivd5w",
+  "name": "対戦記録のデッキ（トライチェイサー・スーパー戦隊アドレスブック・ゴーグリーン）",
+  "source": "本番の対戦記録 custom:dmwzv1ivd5w",
+  "entries": [
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 2
+    },
+    {
+      "cardId": "RM-010",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-065",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 3
+    }
+  ]
+}

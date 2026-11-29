@@ -1,0 +1,71 @@
+{
+  "id": "record-dmwca2b7hus",
+  "name": "対戦記録のデッキ（ピンクレーサー・デンジイエロー・バルパンサー）",
+  "source": "本番の対戦記録 custom:dmwca2b7hus",
+  "entries": [
+    {
+      "cardId": "RM-002",
+      "count": 2
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-019",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-020",
+      "count": 2
+    }
+  ]
+}

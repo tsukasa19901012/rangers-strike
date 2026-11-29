@@ -26,6 +26,32 @@ cd packages/engine && npx tsx scripts/import-shared-decks.ts .cache/shared-decks
 
 デッキの決まり（40 枚以上・同名 3 枚まで）を満たさないものと、スターター・ほかのデッキと中身が同じものは取り込みません。
 
+## 対戦記録のデッキ（`record-<id>.json`、グループ `records`）
+
+本番の対戦記録（`game:*`）で、プレイヤーがデッキ作りで組んで使ったデッキ（`custom:<id>`）。共有されていないものも含みます。記録にはデッキ名がないので、多く入っているカード 3 種を名前にしています。
+`--decks records` と名指ししたときだけ使い、`arena` には入りません。取り込み方（読み取り専用の鍵が要ります）:
+
+```sh
+node apps/web-pocket/scripts/list-game-records.mjs --env <鍵の .env> --out packages/engine/.cache/game-records.json
+cd packages/engine && npx tsx scripts/import-record-decks.ts .cache/game-records.json
+```
+
+決まりを満たさないものと、スターター・ほかのデッキ（共有デッキも含む）と中身が同じものは取り込みません。2026-11-29 の記録（64 試合、自作デッキ 18 個）からは 11 個を取り込みました（7 個は既存のデッキと同じ中身）。
+
+| id | 多く入っているカード |
+|---|---|
+| `record-dmvw9pcnr3p` | マジブルー・マジピンク・デカピンク |
+| `record-dmw3h8jx9n1` | マジブルー・ライドラプター・ガンマジン |
+| `record-dmwca2b7hus` | ピンクレーサー・デンジイエロー・バルパンサー |
+| `record-dmwzsmklrft` | クライマックス刑事・マシンゼクトロン・仮面ライダードレイクMF |
+| `record-dmwztp8iowm` | マジブルー・ボウケンレッドAT・ファイブレッド |
+| `record-dmwzuakv5j9` | デネブ・クライマックス刑事・デカピンク |
+| `record-dmwzv1ivd5w` | トライチェイサー・スーパー戦隊アドレスブック・ゴーグリーン |
+| `record-dmwzyb4nxi9` | トライチェイサー・闇の戒律・シャドームーン |
+| `record-dmx05u2jsy7` | トライチェイサー・プロジェクトG4・ダークレイダー |
+| `record-dmx0bzpzf2e` | キバットベルト・ウエイクアップ！・仮面ライダーキバ |
+| `record-dmx0dzkch71` | キバットベルト・ウエイクアップ！・仮面ライダーキバGF |
+
 ## atwiki のデッキサンプルから組んだデッキ（40 個）
 
 残りのページには枚数がなく、「デッキの中核になるカード」「主な候補カード」「その他・候補カード」の一覧だけが載っています。そこで、次の決まりで 40 枚に組みました。大会で調整されたデッキほどの強さはありませんが、デッキのコンセプトどおりのカードがそろいます。

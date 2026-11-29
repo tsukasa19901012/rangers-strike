@@ -1,0 +1,63 @@
+{
+  "id": "record-dmwztp8iowm",
+  "name": "対戦記録のデッキ（マジブルー・ボウケンレッドAT・ファイブレッド）",
+  "source": "本番の対戦記録 custom:dmwztp8iowm",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-272",
+      "count": 3
+    },
+    {
+      "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-335",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "RS-537",
+      "count": 3
+    },
+    {
+      "cardId": "RS-589",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-015",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 1
+    }
+  ]
+}
