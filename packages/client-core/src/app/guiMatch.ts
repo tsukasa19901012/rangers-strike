@@ -201,14 +201,33 @@ const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_b
 const PASS_LIKE = /^(pass_|skip_|cancel_|end_phase$)/;
 /** Drag and drop: the moves a card dropped on a zone (not on a card) can mean. */
 const DROP_ZONES: Record<string, (action: GameAction) => boolean> = {
-  [`${HUMAN}:rush`]: (a) => a.type === "rush" || (a.type === "initiate_command_payment" && a.kind === "category_use"),
-  [`${HUMAN}:battle`]: (a) => a.type === "move_to_battle" || (a.type === "initiate_command_payment" && a.kind === "battle_entry"),
+  // ゾードラッシュ（追加条件で素材を選ぶ L ユニット等）と手札・コマンドなどから出る「self_rush_from_zone」も
+  // ラッシュエリアへのドロップで始める（2026-11-29、ダイタンケンのドラッグが「そこへは動かせません」になった件）。
+  [`${HUMAN}:rush`]: (a) =>
+    a.type === "rush" ||
+    a.type === "begin_zord_setup" ||
+    a.type === "self_rush_from_zone" ||
+    (a.type === "initiate_command_payment" && a.kind === "category_use"),
+  // ライド: ビークルのカードに落とすほか、バトルエリアの帯に落としても始める（ビークルが複数なら一覧から選ぶ）。
+  [`${HUMAN}:battle`]: (a) => a.type === "move_to_battle" || a.type === "mount_ride" || (a.type === "initiate_command_payment" && a.kind === "battle_entry"),
   [`${HUMAN}:command`]: (a) => a.type === "charge_command",
   [`${HUMAN}:power`]: (a) => a.type === "charge_power",
-  [`${CPU}:rush`]: (a) => a.type === "battle" || a.type === "strike",
-  [`${CPU}:battle`]: (a) => a.type === "battle" || a.type === "strike",
+  // ウイング: 相手に落とすと、まずホールドする（相手のカードに落としたときはそのままそのカードへアタックする）。
+  [`${CPU}:rush`]: (a) => a.type === "battle" || a.type === "strike" || a.type === "hold_for_wing",
+  [`${CPU}:battle`]: (a) => a.type === "battle" || a.type === "strike" || a.type === "hold_for_wing",
   [`${CPU}:command`]: (a) => a.type === "strike",
 };
+
+/**
+ * Whether dropping `action`'s card on `to` makes that move: on a card the action names (attack target,
+ * vehicle...), else on a zone whose moves include it. dropCard prefers the card matches when there are any.
+ */
+export function dropOnCard(action: GameAction, to: { instanceId?: string }, fromId: string): boolean {
+  return !!to.instanceId && to.instanceId !== fromId && actionInstanceIds(action).includes(to.instanceId);
+}
+export function dropOnZone(action: GameAction, zone: string | undefined): boolean {
+  return !!DROP_ZONES[zone ?? ""]?.(action);
+}
 export const TYPE_LABELS: Record<string, string> = {
   unit: "ユニット",
   operation: "オペレーション",
@@ -1246,8 +1265,7 @@ export class GuiMatch {
     if (!this.humanActive() || this.dialogShown()) return null;
     this.mode = { kind: "board" };
     const own = this.allItems().filter((item) => actionSubjectId(item.option.action) === fromId);
-    const onCard = to.instanceId && to.instanceId !== fromId ? own.filter((item) => actionInstanceIds(item.option.action).includes(to.instanceId!)) : [];
-    const fits = DROP_ZONES[to.zone ?? ""];
+    const onCard = own.filter((item) => dropOnCard(item.option.action, to, fromId));
     // A hand card dropped on a コール unit (or the unit dropped on the hand card): rush it holding that unit.
     const calls = this.callRushItems();
     const viaCall = to.instanceId
@@ -1256,14 +1274,25 @@ export class GuiMatch {
           ...(calls.get(fromId) ?? []).filter((item) => actionSubjectId(item.option.action) === to.instanceId),
         ]
       : [];
-    const items = viaCall.length > 0 ? viaCall : onCard.length > 0 ? onCard : fits ? own.filter((item) => fits(item.option.action)) : [];
+    const items = viaCall.length > 0 ? viaCall : onCard.length > 0 ? onCard : own.filter((item) => dropOnZone(item.option.action, to.zone));
     if (items.length === 0) {
       if (own.length > 0 || calls.has(fromId)) this.message = "そこへは動かせません";
       return null;
     }
     const at = this.findTile(fromId);
     if (at) this.setFocus(at.row, at.index);
-    if (items.length === 1) return this.execute(items[0]!);
+    if (items.length === 1) {
+      const result = this.execute(items[0]!);
+      // ウイングのホールドを相手のカードに落としたとき: ホールドの後、そのカードへのアタックが1通りならそのまま続ける。
+      if (result.ok && items[0]!.option.action.type === "hold_for_wing" && to.instanceId) {
+        this.sync();
+        const attack = this.allItems().filter(
+          (item) => item.option.action.type === "battle" && actionSubjectId(item.option.action) === fromId && dropOnCard(item.option.action, to, fromId),
+        );
+        if (attack.length === 1 && this.mode.kind === "board" && !this.dialogShown()) return this.execute(attack[0]!);
+      }
+      return result;
+    }
     this.openList(this.instanceName(fromId), items, true);
     return null;
   }
