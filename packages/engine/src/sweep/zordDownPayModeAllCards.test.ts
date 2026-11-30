@@ -4,7 +4,7 @@
  * - 必要パワーも満たしていれば「追加条件を使う／使わない」を選べる（どちらでも出せて、止まらない）。
  * - 必要パワーが足りなければ選択は出ず、追加条件を使って出す。
  * 2026-11-29 の報告（XG3-063 ドレイクMF【キャストオフ】がパワー7でもドレイクMFを送った）の横展開。
- * パワーのカードを素材にする XG6-032（zord_down_discard_power_cards）は効果ラッシュの素材の対象外（collectZordDownMaterials が空）。
+ * パワーのカードを素材にする XG6-032（zord_down_discard_power_cards）は素材の場所が違うので、src/xg6032EffectRush.test.ts で見る。
  */
 import { describe, expect, it } from "vitest";
 import { applyAction } from "../core/applyAction";

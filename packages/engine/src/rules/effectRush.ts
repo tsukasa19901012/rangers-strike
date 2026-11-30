@@ -50,6 +50,8 @@ import {
 } from "./zord";
 import {
   applyMultipleZordDownMaterials,
+  applyZordDownPowerMaterials,
+  zordDownPowerCardMaterials,
   collectZordDownMaterials,
   needsZordDownDestinationChoice,
   needsZordDownPayment,
@@ -254,6 +256,25 @@ function effectRushMothershipHoldIds(
   return ids.length >= needed ? ids : undefined;
 }
 
+/**
+ * 「－」の追加条件の素材と必要数。パワーカードを素材にする追加条件（XG6-032 巨大邪神14
+ * 「必要パワーの数字が5以上の自軍パワーを4枚捨札にすれば必要パワー0」）は自軍パワーゾーンのカード、
+ * それ以外はラッシュ・バトルエリアのユニット。
+ */
+function effectZordDownMaterials(
+  player: GameState["players"][PlayerId],
+  definitions: GameState["definitions"],
+  card: CardInstance,
+  def: CardDefinition,
+): { ids: string[]; needed: number } {
+  const powerMaterials = zordDownPowerCardMaterials(player, definitions, card.cardId);
+  if (powerMaterials) return powerMaterials;
+  return {
+    ids: collectZordDownMaterials(player, definitions, card.cardId, card.instanceId).map((c) => c.instanceId),
+    needed: additionalUnitCount(def),
+  };
+}
+
 function additionalUnitCount(def: CardDefinition): number {
   const count = def.rushAdditionalCondition?.unitCount;
   return typeof count === "number" && count > 0 ? count : 1;
@@ -281,13 +302,7 @@ export function planEffectRush(
   if (needsZordDownPayment(card.cardId, def.powerCost, def)) {
     // 「－」の追加条件は任意（「…すれば必要パワー0になる」）。必要パワーを満たさなくてよいなら使う意味がない。
     if (ignorePowerCost) return { kind: "none" };
-    const materials = collectZordDownMaterials(
-      player,
-      state.definitions,
-      card.cardId,
-      card.instanceId,
-    ).map((c) => c.instanceId);
-    const needed = additionalUnitCount(def);
+    const { ids: materials, needed } = effectZordDownMaterials(player, state.definitions, card, def);
     const reduced =
       materials.length >= needed
         ? rushPowerCost(state, playerId, def, {
@@ -604,6 +619,8 @@ function executeConditionAndPlace(state: GameState): GameState {
   const applied =
     current.direction === "extended"
       ? applyExtendedZordPayment(owner, state.definitions, found.card.cardId, found.card.instanceId, current.chosen)
+      : current.direction === "down" && zordDownPowerCardMaterials(owner, state.definitions, found.card.cardId)
+      ? applyZordDownPowerMaterials(owner, state.definitions, found.card.cardId, current.chosen)
       : current.direction === "down"
       ? applyMultipleZordDownMaterials(
           owner,
@@ -663,6 +680,10 @@ function currentMaterials(state: GameState): string[] {
     return collectExtendedZordMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId)
       .map((m) => m.card.instanceId)
       .filter((id) => !current.chosen.includes(id));
+  }
+  if (current.direction === "down") {
+    const powerMaterials = zordDownPowerCardMaterials(owner, state.definitions, found.card.cardId);
+    if (powerMaterials) return powerMaterials.ids.filter((id) => !current.chosen.includes(id));
   }
   const all =
     current.direction === "down"
