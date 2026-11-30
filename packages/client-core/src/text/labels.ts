@@ -207,6 +207,8 @@ const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
   rs566_ultima_storm_order: { commands_first: "コマンドから先に山札に戻す", units_first: "ユニットから先に山札に戻す" },
   // 必要パワー「－」の追加条件を使うか（engine rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。
   effect_rush_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
+  rider_pass_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
+  rider_pass_destination: { command: "コマンドゾーンへ", discard: "捨札へ" },
   castoff_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
 };
 

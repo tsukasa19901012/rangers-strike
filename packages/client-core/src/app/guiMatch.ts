@@ -61,6 +61,11 @@ export type GuiTileView = GuiTile & {
   dimmed: boolean;
   /** Raised (focused card in the hand). */
   raised: boolean;
+  /**
+   * The field unit the open choice swaps out (モーフ・カメンライドの入れ替え元), so the board shows which unit the
+   * picked card replaces (2026-11-30「モーフ元のエリアのユニットを対象にした処理ということが分かるように」).
+   */
+  swapFrom?: boolean;
 };
 
 export type GuiRowView = {
@@ -1695,6 +1700,7 @@ export class GuiMatch {
         : dialogItems.flatMap((i) => (i.kind === "card" ? [i.id] : [])),
     );
     const targeting = mode.kind === "target";
+    const swapFromId = swapSourceInstanceId(state);
 
     const rows: GuiRowView[] = this.rows.map((row, r) => {
       const offset = this.offsets.get(row.key) ?? 0;
@@ -1716,6 +1722,7 @@ export class GuiMatch {
             targetable: targetIds.has(tile.instanceId),
             dimmed: targeting && !targetIds.has(tile.instanceId),
             raised,
+            ...(swapFromId && tile.instanceId === swapFromId ? { swapFrom: true } : {}),
           };
         }),
         moreLeft: offset,
@@ -2178,4 +2185,13 @@ export function dropCardName(label: string, name: string): string {
   const end = at + 2 + name.length;
   if (end < label.length && !/[\s（(→/]/.test(label[end]!)) return label;
   return (label.slice(0, at) + label.slice(end)).trim() || label;
+}
+
+/** The field unit an open morph / kamen ride choice swaps out (the card picked in the window takes its place). */
+export function swapSourceInstanceId(state: GameState): string | undefined {
+  const choice = state.pendingEffectChoice;
+  if (!choice) return undefined;
+  if (choice.effectId === "morph_replacement") return state.pendingMorph?.activeMorphUnitInstanceId ?? choice.sourceInstanceId;
+  if (choice.effectId === "kamen_ride_morph") return choice.sourceInstanceId;
+  return undefined;
 }
