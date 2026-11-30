@@ -1,0 +1,63 @@
+{
+  "id": "record-dmx3c0sje8z",
+  "name": "対戦記録のデッキ（チェンジマーメイド・秘伝ディスク・シンケンレッド）",
+  "source": "本番の対戦記録 custom:dmx3c0sje8z",
+  "entries": [
+    {
+      "cardId": "RS-537",
+      "count": 3
+    },
+    {
+      "cardId": "RS-610",
+      "count": 3
+    },
+    {
+      "cardId": "RS-674",
+      "count": 3
+    },
+    {
+      "cardId": "RS-675",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "RS-677",
+      "count": 3
+    },
+    {
+      "cardId": "RS-678",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-039",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-041",
+      "count": 3
+    },
+    {
+      "cardId": "XP-013",
+      "count": 1
+    }
+  ]
+}
