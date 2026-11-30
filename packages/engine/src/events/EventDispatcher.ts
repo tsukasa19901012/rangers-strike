@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { normalizeListenerResult } from "./types";
 import type { GameState } from "../types/game";
+import { effectResultSeq, withEffectScope } from "../log/effectScope";
 
 let nextListenerId = 0;
 
@@ -19,7 +20,8 @@ let nextListenerId = 0;
 type ListenerResultHook = {
   /** Listener を呼ぶ前の山札のシャッフルの区切り（core/deckShuffle.ts currentShuffleEpoch）。 */
   epoch: () => number;
-  note: (before: GameState, outcome: EventListenerResult, epoch: number) => EventListenerResult;
+  /** `seq`: Listener を呼ぶ前の、その場で記録した移動の番号（log/effectScope.ts effectResultSeq）。 */
+  note: (before: GameState, outcome: EventListenerResult, epoch: number, seq: number) => EventListenerResult;
 };
 let listenerResultHook: ListenerResultHook | undefined;
 export function registerListenerResultHook(hook: ListenerResultHook): void {
@@ -87,9 +89,13 @@ export class EventDispatcher {
 
     for (const { listener } of registrations) {
       const epoch = listenerResultHook?.epoch();
-      const raw = listener(event, currentState);
+      const seq = effectResultSeq();
+      const input = currentState;
+      // イベントの処理は効果を解決する区切り（ルールの処理の中で起きた「撃破されたとき」なども、その効果の結果として記録する。
+      // バトルの BP 比較による撃破は、離場の記録の時点でルールの処理として外す。log/effectScope.ts）。
+      const raw = withEffectScope(() => listener(event, input));
       const normalized = normalizeListenerResult(raw);
-      const outcome = listenerResultHook && epoch !== undefined ? listenerResultHook.note(currentState, normalized, epoch) : normalized;
+      const outcome = listenerResultHook && epoch !== undefined ? listenerResultHook.note(currentState, normalized, epoch, seq) : normalized;
       currentState = outcome.state;
       if (outcome.events?.length) {
         enqueued.push(...outcome.events);

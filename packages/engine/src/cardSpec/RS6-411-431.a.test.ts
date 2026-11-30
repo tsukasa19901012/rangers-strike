@@ -10,6 +10,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { formatGameLog } from "../log/formatLog";
 import { enterBattleByEffect } from "../testing/battleEntry";
 import {
   act,
@@ -531,6 +532,10 @@ describe("RS-416 冥府神トード", () => {
     expect(zoneOf(s, "player2", "TST-P:ed")).toBe("discard");
     const placed = s.players.player2.power.find((c) => c.instanceId === "TST-UNIT-0:es");
     expect(placed?.faceDown).toBe(true);
+    // ログの処理の結果: ウラ向きで置いたカードは名前を出さない（効果を解決した時点の記録でも同じ。log/effectScope.ts）。
+    expect(s.log.filter((l) => l.includes("nokorekushon:TST-UNIT-0") && l.includes("|res=")).map((l) => formatGameLog(l, s.definitions))).toEqual([
+      "あなたの「冥府神トード」が魂のコレクションを発動 → CPUのバトルエリアのカード1枚をパワーゾーンにウラ向きで置いた、CPUに1ダメージ",
+    ]);
   });
 
   it("RS-416: 【魂のコレクション】敵軍ラッシュエリアの S ユニットも選べる（L ユニットは選べない）（出典: atwiki/page-610「敵軍Sユニットを1体選び」）", () => {

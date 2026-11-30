@@ -80,6 +80,8 @@ import {
 } from "./destroyTriggerQueue";
 import { getCostWindowMetadata, isCostWindowSatisfied } from "../core/costWindow";
 import { buildLogEntry } from "../log/formatLog";
+import { noteLeaveStarted, recordCardMove, withEffectBattleScope } from "../log/effectScope";
+import { currentShuffleEpoch } from "../core/deckShuffle";
 import { resolveDestroyerDamageByText } from "./destroyerTextEffects";
 import {
   applyRk1DestroyerDamage,
@@ -661,6 +663,11 @@ export function applyMechanicNinjaCounter(
       delete recruit.commandHeld;
       defender = { ...defender, command, rush: [...defender.rush, recruit] };
       recruited = true;
+      // 効果の結果のログ（log/effectScope.ts）。バトルの処理の途中で使うカウンターなので、差分では書けなかった。
+      recordCardMove(
+        { instanceId: recruitInstanceId, from: { owner: defenderId, zone: "command" }, to: { owner: defenderId, zone: "rush" }, faceDown: false, destroyed: false },
+        { epoch: currentShuffleEpoch() },
+      );
     }
   }
   nextState = { ...nextState, ...updatePlayer(nextState, defenderId, defender) };
@@ -699,6 +706,11 @@ export function finishMechanicNinjaCounter(
       command: [...defender.command, { instanceId: attacked.card.instanceId, cardId: attacked.card.cardId, commandHeld: true }],
     };
     battleCancelled = true;
+    // 効果の結果のログ（log/effectScope.ts）。
+    recordCardMove(
+      { instanceId: attacked.card.instanceId, from: { owner: defenderId, zone: "battle" }, to: { owner: defenderId, zone: "command" }, faceDown: false, destroyed: false },
+      { epoch: currentShuffleEpoch() },
+    );
   }
   const nextState = { ...state, ...updatePlayer(state, defenderId, defender) };
   return {
@@ -1406,6 +1418,15 @@ export function resolveBattlePendingCore(
   state: GameState,
   pending: PendingBattle,
 ): { state: GameState; log: string } {
+  // 効果で行うバトル（アタックではない）で撃破したユニットは、その効果の結果に書く（log/effectScope.ts。アタックのバトルの
+  // 撃破はルールの処理なので書かない）。
+  return pending.effectBattle ? withEffectBattleScope(() => resolveBattlePendingCoreImpl(state, pending)) : resolveBattlePendingCoreImpl(state, pending);
+}
+
+function resolveBattlePendingCoreImpl(
+  state: GameState,
+  pending: PendingBattle,
+): { state: GameState; log: string } {
   // RM-036 暴魂チューボ【剣の使い手】: バトルの解決の後で相手にダメージ（rules/rm/rm2Effects.ts rm2AfterBattle）。
   let rm2Post: ((s: GameState) => GameState) | undefined;
   // XG1-003【新飛羽返し】: バトルで撃破したとき（rules/xg1/xg1aEffects.ts xg1aAfterBattle）。
@@ -2081,6 +2102,17 @@ export function finalizeLeavePending(
       [pending.fromZone]: rest,
       battle: [...(pending.fromZone === "battle" ? rest : owner.battle), found.card],
     };
+    // 効果の結果のログ: 動かしたその場で記録する（log/effectScope.ts）。
+    recordCardMove(
+      {
+        instanceId: pending.instanceId,
+        from: { owner: pending.ownerPlayerId, zone: pending.fromZone },
+        to: { owner: pending.ownerPlayerId, zone: "battle" },
+        faceDown: false,
+        destroyed: false,
+      },
+      { epoch: currentShuffleEpoch(), leave: true },
+    );
     return {
       ...state,
       pendingLeave: undefined,
@@ -2237,6 +2269,23 @@ export function finalizeLeavePending(
         ? "deck"
         : pending.toZone;
 
+  // 効果の結果のログ: 場を離れたユニットを、動かしたその場で記録する（log/effectScope.ts。差分では作らない）。
+  // 「撃破されたとき」などこの離場で発動する効果は、このあとのイベントの処理の区切りで、それぞれの効果の結果になる。
+  recordCardMove(
+    {
+      instanceId: pending.instanceId,
+      from: { owner: pending.ownerPlayerId, zone: pending.fromZone },
+      to: {
+        owner: pending.ownerPlayerId,
+        zone: effectiveToZone,
+        ...(effectiveToZone === "deck" && !toDeckInstead ? { spot: pending.toZone === "deck_bottom" ? "bottom" : "top" } : {}),
+      },
+      faceDown: discardAsDamage,
+      destroyed: isDestructionLeave(pending),
+    },
+    { epoch: currentShuffleEpoch(), leave: true },
+  );
+
   const leaveFx = emitUnitLeftZoneAndResolve(nextStateBase, {
     ownerPlayerId: pending.ownerPlayerId,
     instanceId: pending.instanceId,
@@ -2352,6 +2401,8 @@ export function tryLeaveField(
   state: GameState,
   intent: LeaveIntent,
 ): { state: GameState; deferred: boolean } {
+  // 効果の結果のログ: この操作で場を離れ始めたユニット。バトルによる撃破はルールの処理（log/effectScope.ts）。
+  noteLeaveStarted(intent.instanceId, intent.registerEligible === true || intent.battleOpponentInstanceId !== undefined);
   // XG7-008【アースの戦士】（撃破したユニットを捨札にするかわりに除外する。rules/xg7/xg7Fields.ts）。
   intent = xg7AdjustLeaveIntent(state, intent);
   // RS-303【シティガーディアンズ隊長】: 撃破されたとき、「戦闘員」2体をかわりに捨札にしてもよい。

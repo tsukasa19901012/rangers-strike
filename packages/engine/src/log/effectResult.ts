@@ -10,6 +10,7 @@ import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { destroyedInThisAction } from "./destroyTracker";
 import { lineText } from "./lineTextRegistry";
 import { isNoteworthyResolveEffectChoice } from "./effectChoiceNotice";
+import { consumeRecorded, consumeRecordedMoves, effectResultSeq, recordedCardsSince, recordedSince, type RecordedMove } from "./effectScope";
 
 /**
  * 効果の選択（resolve_effect_choice・confirm_effect_choice）で、解決の前後に盤面がどう変わったか（処理の結果）を、その選択の行の
@@ -67,7 +68,14 @@ function newlyRevealed(before: GameState, after: GameState): Set<string> {
 }
 
 /** 解決の前後の差分を `res=` の中身にする。変化がなければ null。 */
-export function describeEffectResult(before: GameState, after: GameState, shuffleEpoch?: number, destroyed?: ReadonlySet<string>): string | null {
+export function describeEffectResult(
+  before: GameState,
+  after: GameState,
+  shuffleEpoch?: number,
+  destroyed?: ReadonlySet<string>,
+  /** その場で記録した移動のカードと最初の記録の前の場所（log/effectScope.ts）。差分の移動は、記録の前の動きだけ書く。 */
+  recorded?: ReadonlyMap<string, { owner: PlayerId; zone: string }>,
+): string | null {
   const from = places(before);
   const to = places(after);
   const revealed = newlyRevealed(before, after);
@@ -83,6 +91,14 @@ export function describeEffectResult(before: GameState, after: GameState, shuffl
     }
     if (!was || now.base || was.base) continue;
     const zoneChanged = was.owner !== now.owner || was.zone !== now.zone;
+    const firstRecorded = zoneChanged ? recorded?.get(id) : undefined;
+    if (firstRecorded) {
+      // 記録の前に、記録していない処理で動いていた（手札からバトルエリアに出した等）なら、その分だけ書く。
+      if (firstRecorded.owner !== was.owner || firstRecorded.zone !== was.zone) {
+        moves.push(`mv,${id},${loc(was)},${firstRecorded.owner}.${firstRecorded.zone},${HIDDEN_ZONES.has(firstRecorded.zone as Zone) ? "h" : "p"}`);
+      }
+      continue;
+    }
     if (zoneChanged) {
       // シャッフルした山札に戻したカードは、上・下を書かない（位置は分からない）。
       const shuffled = shuffleEpoch !== undefined && deckShuffledSince(after, now.owner, shuffleEpoch);
@@ -128,6 +144,47 @@ export function describeEffectResult(before: GameState, after: GameState, shuffl
   return all.length > 0 ? all.join(";") : null;
 }
 
+/** その場で記録した移動（log/effectScope.ts）を `res=` の項目にする（describeEffectResult の `mv` と同じ形）。 */
+export function recordedMoveItems(moves: readonly RecordedMove[], before: GameState | undefined, after: GameState, shuffleEpoch?: number): string[] {
+  const revealed = before ? newlyRevealed(before, after) : new Set<string>();
+  let found: Map<string, Place> | undefined;
+  const afterPlaces = () => (found ??= places(after));
+  return moves.map((m) => {
+    // 共通の書き換えの記録は、山札に戻してシャッフルした書き換えの中で記録することがある（記録の時点でもうシャッフル済み）ので、区切りの始めから見る。
+    const sinceEpoch = m.generic && shuffleEpoch !== undefined ? Math.min(m.epoch, shuffleEpoch) : m.epoch;
+    const shuffled = m.to.zone === "deck" && deckShuffledSince(after, m.to.owner, sinceEpoch);
+    // 汎用の記録（updatePlayer）は、山札のどこに入ったかを書いた時点の盤面で決める（下に入れてから上に並べ直す処理がある）。
+    const place = m.generic && m.to.zone === "deck" ? afterPlaces().get(m.instanceId) : undefined;
+    const genericSpot = place && place.owner === m.to.owner && place.zone === "deck" ? deckSpot(place) : "deck";
+    const dest = m.to.zone !== "deck" ? m.to.zone : shuffled ? "deck" : m.generic ? genericSpot : !m.to.spot ? "deck" : m.to.spot === "top" ? "deck_top" : "deck_bottom";
+    // 山札・手札に入ったカードは、もともと見えていて公開されたままか、この操作で公開されたときだけ名前を出す（差分の結果と同じ）。
+    const hidden = HIDDEN_ZONES.has(m.to.zone) && (HIDDEN_ZONES.has(m.from.zone) || m.fromFaceDown === true) && !revealed.has(m.instanceId);
+    const vis = m.faceDown || m.faceDownNow ? "f" : hidden ? "h" : "p";
+    // 撃破（rules/leaveEffects.ts が撃破として扱った離場。log/destroyTracker.ts）。
+    const destroyed = m.destroyed || (FIELD.has(m.from.zone as Zone) && !FIELD.has(m.to.zone as Zone) && destroyedInThisAction().has(m.instanceId));
+    return `mv,${m.instanceId},${m.from.owner}.${m.from.zone},${m.to.owner}.${dest},${vis}${destroyed ? ",d" : ""}`;
+  });
+}
+
+/**
+ * その場で記録した移動と差分の項目を1つにする。差分にある同じカードの移動（記録の前の動き: 手札からバトルエリアに出した等）は、
+ * そのカードの記録の前に置く（起きた順）。
+ */
+function mergeResultItems(recorded: readonly string[], diff: string | null): string[] {
+  const rest = diff ? diff.split(";") : [];
+  const out: string[] = [];
+  for (const item of recorded) {
+    const id = item.split(",")[1];
+    for (let i = 0; i < rest.length; ) {
+      const d = rest[i]!.split(",");
+      if (d[0] === "mv" && d[1] === id) out.push(...rest.splice(i, 1));
+      else i++;
+    }
+    out.push(item);
+  }
+  return [...out, ...rest];
+}
+
 /** 行の後ろに `|res=…` を足す（`res=` がもうある行・変化がないときはそのまま）。 */
 export function withResultPart(line: string, result: string | null): string {
   if (!result || line.split("|").some((p) => p.startsWith(EFFECT_RESULT_PREFIX))) return line;
@@ -139,10 +196,17 @@ export function withResultPart(line: string, result: string | null): string {
  * 自動で解決した効果（選択なし）の1つ分の前後の差分を、その効果の行に書く（dsl/triggerResolver.ts から効果ごとに呼ぶ）。
  * CPU の探索の中では何もしない。
  */
-export function noteResultOnLine(line: string, before: GameState, after: GameState, shuffleEpoch?: number): string {
-  if (activeSearchCache() || after.pendingEffectChoice) return line;
-  const raw = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction());
-  if (!raw) return line;
+export function noteResultOnLine(line: string, before: GameState, after: GameState, shuffleEpoch?: number, fromSeq?: number): string {
+  if (activeSearchCache()) return line;
+  // この効果の解決の間にその場で記録した移動（log/effectScope.ts）。この効果のものなので、書けなくても外側の区切りには回さない。
+  // 選択待ちで止まったときは書かず、記録は外側の区切り（選択の解決の行）に回す。
+  if (after.pendingEffectChoice) return line;
+  const recorded = fromSeq === undefined ? [] : recordedSince(fromSeq, after);
+  if (fromSeq !== undefined) consumeRecorded(fromSeq);
+  const diff = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction(), fromSeq === undefined ? undefined : recordedCardsSince(fromSeq));
+  const items = mergeResultItems(recordedMoveItems(recorded, before, after, shuffleEpoch), diff);
+  if (items.length === 0) return line;
+  const raw = items.join(";");
   const [, kind = "", sourceCardId = ""] = line.split("|");
   const from = places(before);
   const text = lineText(line, after.definitions);
@@ -165,7 +229,7 @@ const RESULT_ACTIONS = new Set(["resolve_effect_choice", "confirm_effect_choice"
  * `player|resolve_effect_choice` だけのときは、効果のカード付きの行に書き換える（行の数は変えない）。
  * 対象の名前と行き先をもう書いている行（log/effectChoiceNotice.ts の対象付きの効果）には足さない。
  */
-export function noteEffectResult(before: GameState, after: GameState, action: GameAction, shuffleEpoch?: number): GameState {
+export function noteEffectResult(before: GameState, after: GameState, action: GameAction, shuffleEpoch?: number, fromSeq?: number): GameState {
   if (!RESULT_ACTIONS.has(action.type) || activeSearchCache()) return after;
   const pending = before.pendingEffectChoice;
   if (!pending || pending.playerId !== action.playerId) return after;
@@ -179,8 +243,13 @@ export function noteEffectResult(before: GameState, after: GameState, action: Ga
   const bare = at < 0 ? lines.findIndex((line) => isChoiceLine(line) && line.split("|").length <= 3) : -1;
   if (at < 0 && bare < 0) return after;
   if (at >= 0 && isNoteworthyResolveEffectChoice(lines[at]!.split("|")[4])) return after;
-  const result = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction());
-  if (!result) return after;
+  // その場で記録した移動のうち、選択の解決の中のほかの効果の行に書いていないもの（log/effectScope.ts）。
+  const recorded = fromSeq === undefined ? [] : recordedSince(fromSeq, after);
+  if (fromSeq !== undefined) consumeRecorded(fromSeq);
+  const diff = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction(), fromSeq === undefined ? undefined : recordedCardsSince(fromSeq));
+  const items = mergeResultItems(recordedMoveItems(recorded, before, after, shuffleEpoch), diff);
+  if (items.length === 0) return after;
+  const result = items.join(";");
   const mark = `${EFFECT_RESULT_PREFIX}${result}`;
   const log = [...after.log];
   if (at >= 0) {
@@ -248,20 +317,38 @@ function resultForStep(
   before: GameState,
   after: GameState,
   lines: readonly string[],
-  opts: { action?: GameAction; shuffleEpoch?: number; strict?: boolean },
+  opts: { action?: GameAction; shuffleEpoch?: number; strict?: boolean; fromSeq?: number },
 ): { index: number; line: string } | null {
+  // その場で記録した移動（log/effectScope.ts）。ルールの処理で動いたカードは記録の時点で外してあるので、ルールの処理の行がある
+  // 区切りでも書ける（差分の結果は書かない）。
+  const allRecorded = opts.fromSeq === undefined ? [] : recordedSince(opts.fromSeq, after, { anonymous: true });
   // ダメージ0のストライク（ファイブテクターの迎撃などで無効になったストライク）は、変化を混ぜない。
-  if (lines.some((l) => RULE_LOG_KINDS.has(kindOf(l)) && !(kindOf(l) === "strike" && l.split("|")[4] === "0"))) return null;
-  if (opts.strict && lines.some((l) => !EFFECT_LOG_KINDS.has(kindOf(l)) && !hasResult(l))) return null;
+  const ruleLines = lines.some((l) => RULE_LOG_KINDS.has(kindOf(l)) && !(kindOf(l) === "strike" && l.split("|")[4] === "0"));
+  const strictFail = opts.strict === true && lines.some((l) => !EFFECT_LOG_KINDS.has(kindOf(l)) && !hasResult(l));
+  const diffAllowed = !ruleLines && !strictFail;
+  // 共通の書き換えの記録（generic）は、ルールの処理や操作そのもののカードの動きも入るので、差分の結果と同じ扱い。
+  const recorded = diffAllowed ? allRecorded : allRecorded.filter((m) => !m.generic);
+  if (!diffAllowed && recorded.length === 0) return null;
   const candidates = lines
     .map((line, i) => ({ line, i }))
     // 「…の対象選択」（choice:）の行は選択を開いただけで、結果は選択を解決した行に書く。
     .filter(({ line }) => line.split("|").length >= 4 && EFFECT_LOG_KINDS.has(kindOf(line)) && !hasResult(line) && !(line.split("|")[4] ?? "").startsWith("choice:"));
+  // 効果の行が無い・2つ以上: 記録はそのまま外側の区切りに回す。
   if (candidates.length !== 1) return null;
+  // この区切りのただ1つの効果の行のもの。書かなくても外側の区切りには回さない。
+  // 共通の書き換えの記録（generic）は、この行に書いたものだけを使い済みにする（書かなかったものは差分の結果と同じく外側の区切りに回す）。
+  if (opts.fromSeq !== undefined) consumeRecorded(opts.fromSeq, { anonymous: true, keepGeneric: true });
   const text = lineText(candidates[0]!.line, after.definitions);
   if (text.includes("→")) return null;
-  const raw = describeEffectResult(before, after, opts.shuffleEpoch, destroyedInThisAction());
-  if (!raw) return null;
+  const diff = diffAllowed
+    ? describeEffectResult(before, after, opts.shuffleEpoch, destroyedInThisAction(), opts.fromSeq === undefined ? undefined : recordedCardsSince(opts.fromSeq))
+    : null;
+  const recordedItems = recordedMoveItems(recorded, before, after, opts.shuffleEpoch);
+  // 効果の処理が記録した移動は効果が動かしたカード（操作そのもののカードの動きではない）。共通の書き換えの記録は除く。
+  const fromRecord = new Set(recordedMoveItems(recorded.filter((m) => !m.generic), before, after, opts.shuffleEpoch));
+  const items = mergeResultItems(recordedItems, diff);
+  if (items.length === 0) return null;
+  const raw = items.join(";");
   // ほかの行がもう書いた結果のカード・操作そのもので動いたカード。
   const described = new Set<string>();
   for (const line of lines) {
@@ -294,8 +381,8 @@ function resultForStep(
     const id = f[1] ?? "";
     if (f[0] === "dm" || f[0] === "sh") return true;
     if (described.has(id)) return false;
-    if (f[0] === "mv" && selfCards.has(cardIdOf(id) ?? "")) return false;
-    if ((f[0] === "mv" || f[0] === "bp") && subject.has(id)) return false;
+    if (f[0] === "mv" && !fromRecord.has(item) && selfCards.has(cardIdOf(id) ?? "")) return false;
+    if ((f[0] === "mv" || f[0] === "bp") && !fromRecord.has(item) && subject.has(id)) return false;
     // 手札から使ったカウンター・オペレーションのカードそのものが捨札に置かれたこと（使ったことは行の文が書く）。
     if (f[0] === "mv" && cardIdOf(id) === sourceCardId && (f[2] ?? "").endsWith(".hand")) return false;
     // 「ライディングコンボを発動（SP+1）」「NCを発動（SP1）」のように SP・BP の変化をもう文に書いている行。
@@ -306,22 +393,30 @@ function resultForStep(
     return true;
   });
   if (kept.length === 0 || kept.every((item) => item.startsWith("sh,"))) return null;
+  const written = new Set(kept.filter((item) => item.startsWith("mv,")).map((item) => item.split(",")[1] ?? ""));
+  consumeRecordedMoves(recorded.filter((m) => m.generic && written.has(m.instanceId)));
   return { index: i, line: withResultPart(line, kept.join(";")) };
 }
 
 /**
  * いちばん外側・入れ子の操作で、結果の付いていない効果の行がちょうど1つなら、その操作の差分をその行に書く（resultForStep）。
  */
-export function noteAutoEffectResult(before: GameState, after: GameState, action: GameAction, shuffleEpoch: number | undefined): GameState {
+export function noteAutoEffectResult(
+  before: GameState,
+  after: GameState,
+  action: GameAction,
+  shuffleEpoch: number | undefined,
+  fromSeq?: number,
+): GameState {
   if (!AUTO_RESULT_ACTIONS.has(action.type) || activeSearchCache()) return after;
-  return noteStepResult(before, after, { action, shuffleEpoch });
+  return noteStepResult(before, after, { action, shuffleEpoch, ...(fromSeq !== undefined ? { fromSeq } : {}) });
 }
 
 /** 区切りの前後で state.log に足された行に、効果の結果を書く（resultForStep）。 */
 export function noteStepResult(
   before: GameState,
   after: GameState,
-  opts: { action?: GameAction; shuffleEpoch?: number; strict?: boolean } = {},
+  opts: { action?: GameAction; shuffleEpoch?: number; strict?: boolean; fromSeq?: number } = {},
 ): GameState {
   if (activeSearchCache() || after.log.length <= before.log.length) return after;
   const start = before.log.length;
@@ -336,14 +431,14 @@ export function noteStepResult(
  * イベントの処理（Listener 1つ分。events/EventDispatcher.ts）の前後の差分を、その処理で書いた効果の行に書く。行は state.log に
  * 足したものと、まだ返すだけの `logs` の両方を見る。ルールの処理の行があれば書かない（strict）。
  */
-export function noteListenerResult<T extends { state: GameState; logs?: string[] }>(before: GameState, outcome: T, shuffleEpoch: number): T {
+export function noteListenerResult<T extends { state: GameState; logs?: string[] }>(before: GameState, outcome: T, shuffleEpoch: number, fromSeq?: number): T {
   if (activeSearchCache()) return outcome;
   const after = outcome.state;
   const start = before.log.length;
   const inState = after.log.length >= start ? after.log.slice(start) : [];
   const pending = outcome.logs ?? [];
   if (inState.length + pending.length === 0) return outcome;
-  const found = resultForStep(before, after, [...inState, ...pending], { shuffleEpoch, strict: true });
+  const found = resultForStep(before, after, [...inState, ...pending], { shuffleEpoch, strict: true, ...(fromSeq !== undefined ? { fromSeq } : {}) });
   if (!found) return outcome;
   if (found.index < inState.length) {
     const log = [...after.log];
@@ -366,13 +461,14 @@ export function createResultCutter(start: GameState, logs: string[]): (state: Ga
   let prev = start;
   let prevLogs = logs.length;
   let epoch = currentShuffleEpoch();
+  let seq = effectResultSeq();
   return (state) => {
     const segmentStart = prev;
     const inState = state.log.length >= segmentStart.log.length ? state.log.slice(segmentStart.log.length) : [];
     const pending = logs.slice(prevLogs);
     let next = state;
     if (inState.length + pending.length > 0) {
-      const found = resultForStep(segmentStart, state, [...inState, ...pending], { shuffleEpoch: epoch, strict: true });
+      const found = resultForStep(segmentStart, state, [...inState, ...pending], { shuffleEpoch: epoch, strict: true, fromSeq: seq });
       if (found && found.index < inState.length) {
         const log = [...state.log];
         log[segmentStart.log.length + found.index] = found.line;
@@ -384,6 +480,7 @@ export function createResultCutter(start: GameState, logs: string[]): (state: Ga
     prev = next;
     prevLogs = logs.length;
     epoch = currentShuffleEpoch();
+    seq = effectResultSeq();
     return next;
   };
 }

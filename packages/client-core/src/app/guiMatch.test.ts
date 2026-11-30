@@ -722,6 +722,43 @@ describe("cards an effect shows", () => {
     expect(dialog.buttons.map((b) => b.text)).toEqual(["選ばない"]);
   });
 
+  it("asks whether to use the 「－」 additional condition when power is already enough (XG3-063 キャストオフ → ドレイクRF, engine castoff_pay_mode)", () => {
+    // 2026-11-29: with 7 power, ドレイクMF's キャストオフ always sent ドレイクMF to the power zone to rush ドレイクRF.
+    const app = startGui(5);
+    const session = app.session!;
+    const p1 = session.state.players.player1;
+    const rf = { instanceId: "XG3-064-rf", cardId: "XG3-064" };
+    const mf = { instanceId: "XG3-063-mf", cardId: "XG3-063" };
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      phase: "rush",
+      players: { ...session.state.players, player1: { ...p1, deck: [rf, ...p1.deck], rush: [...p1.rush, mf] } },
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "castoff_pay_mode",
+        sourceCardId: "XG3-063",
+        sourceInstanceId: mf.instanceId,
+        kind: "confirm",
+        validInstanceIds: ["zord_down", "pay_power"],
+        selectedInstanceIds: [],
+        optional: false,
+        castoffMfInstanceId: mf.instanceId,
+        castoffDeckInstanceId: rf.instanceId,
+      },
+    };
+    session.version++;
+    const dialog = app.view().gui!.dialog!;
+    const text = dialog.titleLines.map((l) => l.text).join("");
+    expect(text).toContain("「仮面ライダードレイクRF」の追加条件を使うか");
+    expect(text).toContain("パワーゾーンに送れば必要パワー0");
+    const buttons = dialog.buttons.map((b) => b.text);
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toContain("追加条件を使う（必要パワー0）");
+    expect(buttons[1]).toContain("追加条件を使わない");
+  });
+
   it("asks whether to activate before showing the deck top (XG7-042【ライダー大戦の世界】, engine rules/revealGate.ts)", () => {
     const app = startGui(5);
     const session = app.session!;

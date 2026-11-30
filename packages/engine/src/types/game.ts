@@ -954,6 +954,8 @@ export type PendingEffectChoice = {
   castoffTargetName?: string;
   /** キャストオフ: MF ユニット instanceId（ゾードダウン素材）。 */
   castoffMfInstanceId?: string;
+  /** キャストオフ: 山札から選んだ出すカード（追加条件を使うかの選択 castoff_pay_mode の間）。 */
+  castoffDeckInstanceId?: string;
   /** ゾーンカテゴリ数制限: 目標カテゴリ数（ダイノスラスター等）。 */
   zoneCategoryTargetCount?: number;
   zoneCategoryBalanceOwnerId?: PlayerId;

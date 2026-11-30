@@ -1,3 +1,4 @@
+import { recordPlayerUpdate } from "../log/effectScope";
 import type { CardInstance, GameState, PendingRush, PlayerId, PlayerState } from "../types/game";
 
 export function opponent(playerId: PlayerId): PlayerId {
@@ -37,6 +38,8 @@ export function updatePlayer(
   playerId: PlayerId,
   player: PlayerState,
 ): { players: Record<PlayerId, PlayerState> } {
+  // 効果の結果のログ: 書き換えたその場で、ゾーンを移ったカードを記録する（log/effectScope.ts）。
+  recordPlayerUpdate(playerId, state.players[playerId], player);
   return {
     players: {
       ...state.players,

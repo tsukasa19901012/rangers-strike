@@ -71,6 +71,9 @@ const EFFECT_OPTION_LABELS: Record<string, Record<string, string>> = {
   xg5_019_double_screw: { damage: "1点ダメージを受ける", return_commands: "リリース状態のコマンドをすべて手札に戻す" },
   xg7036_declare: { sp_1_2: "SP1/2を宣言", cross1: "クロス1を宣言" },
   rs566_ultima_storm_order: { commands_first: "コマンドから先に山札に戻す", units_first: "ユニットから先に山札に戻す" },
+  // 必要パワー「－」の追加条件を使うか（rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。
+  effect_rush_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
+  castoff_pay_mode: { zord_down: "追加条件を使う（必要パワー0）", pay_power: "追加条件を使わない" },
 };
 
 /** 選んだ選択肢（カードではないもの）のボタンの言葉。分からないトークン（内部の印や、カードの ID）は null。 */

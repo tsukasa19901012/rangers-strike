@@ -3,7 +3,7 @@ import { recordReveal } from "./revealNotice";
 import { deckLookChoice, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
-import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
+import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import { redRacerPowerCostBonus } from "../core/power";
 import { isSet6LowChoiceEffect, tryResolveSet6LowChoice, trySkipSet6LowChoice } from "./legend1/set6NamedEffects348";
 import {
@@ -95,6 +95,7 @@ import { applySimultaneousOrderChoice } from "./simultaneousEffects";
 import { applyAssaultToCommandHold } from "./legend3/restrictions";
 import { applyPlayerDamage, findInZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
+import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
 import { findCardInField, findCardOwner } from "./fieldLookup";
 import { bounceToHand } from "./bounce";
@@ -212,7 +213,7 @@ import {
   continueMagiBlueAfterSelfDraw,
   moveCommandUnitToBattleSilent,
 } from "./legend1/coreGapEffects";
-import { applyCastoffDeckRush, continueCastoffAfterHold } from "./castoff";
+import { applyCastoffDeckRush, castoffPayModeChoice, CASTOFF_PAY_MODE_EFFECT_ID, CASTOFF_PAY_POWER, CASTOFF_PAY_ZORD_DOWN, continueCastoffAfterHold } from "./castoff";
 import {
   resolveSenkoSosa,
   applyKamenRideDeploy,
@@ -677,6 +678,7 @@ export function isValidEffectChoiceTarget(
 
   if (
     isEffectRushChoice(pending) ||
+    pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID ||
     isAbductionChoice(pending.effectId) ||
     pending.effectId === DISPATCH_ORDER_EFFECT_ID ||
     pending.effectId === CYCLOPS_SCARLET_EFFECT_ID ||
@@ -2797,6 +2799,17 @@ export function applyUnitLeave(
       [located.zone]: zoneCards,
       deck: [found.card, ...owner.deck],
     };
+    // 効果の結果のログ: 動かしたその場で記録する（log/effectScope.ts）。
+    recordCardMove(
+      {
+        instanceId,
+        from: { owner: located.playerId, zone: located.zone },
+        to: { owner: located.playerId, zone: "deck", spot: "top" },
+        faceDown: false,
+        destroyed: false,
+      },
+      { epoch: currentShuffleEpoch() },
+    );
     return {
       state: { ...state, ...updatePlayer(state, located.playerId, nextOwner) },
     };
@@ -3684,6 +3697,16 @@ export function applyEffectChoiceSelect(
   const set7a = tryResolveSet7AChoice(state, playerId, instanceId);
   if (set7a) return set7a;
   if (isEffectRushChoice(pending)) return resolveEffectRushChoice(state, playerId, instanceId);
+  if (pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID) {
+    // キャストオフ: 追加条件を使う（MF をパワーゾーンに送って必要パワー0）か、使わない（必要パワーを満たして出す）か。
+    if (pending.playerId !== playerId) return { error: "wrong_player" };
+    if (instanceId !== CASTOFF_PAY_ZORD_DOWN && instanceId !== CASTOFF_PAY_POWER) return { error: "invalid_target" };
+    const deckInstanceId = pending.castoffDeckInstanceId;
+    if (!deckInstanceId || !pending.castoffMfInstanceId) return { error: "invalid_target" };
+    const castoff = applyCastoffDeckRush(state, playerId, deckInstanceId, pending.castoffMfInstanceId, pending.phasePlayerId, instanceId === CASTOFF_PAY_ZORD_DOWN);
+    if (!castoff) return { error: "invalid_target" };
+    return finishChoice(castoff.state, pending, castoff.log ?? "");
+  }
   if (isHoldActivateChoice(pending)) {
     // 「「MA」の自軍コマンドを１つホールドして、次の効果を発動できる⇒…」（rules/holdToActivate.ts）。
     const resolved = resolveHoldActivateChoice(state, pending, instanceId);
@@ -5646,6 +5669,9 @@ export function applyEffectChoiceSelect(
         pending.effectId === "castoff_deck_rush" &&
         pending.castoffMfInstanceId
       ) {
+        // 必要パワー「－」の RF を、必要パワーも満たしているとき: 追加条件（MF をパワーゾーンに送る）を使うかを選ぶ。
+        const payMode = castoffPayModeChoice(state, pending, instanceId);
+        if (payMode) return { state: { ...state, pendingEffectChoice: payMode, activePlayer: payMode.playerId } };
         const castoff = applyCastoffDeckRush(
           state,
           pending.playerId,

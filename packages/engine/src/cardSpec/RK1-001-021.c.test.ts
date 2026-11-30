@@ -9,6 +9,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RK-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { formatGameLog } from "../log/formatLog";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import {
@@ -153,6 +154,10 @@ describe("RK-015 人類の進化", () => {
   it("RK-015: 出すと自軍ラッシュエリアに出る（出典: atwiki/page-213）", () => {
     const s = resolveAll(pick(useCounter(destroyed("SPEC-MALE:v", [inst("SPEC-RIDER", "rd"), ...deckCards(3)]), "RK-015:jk"), "SPEC-RIDER:rd"));
     expect(zoneOf(s, "player1", "SPEC-RIDER:rd")).toBe("rush");
+    // ログの処理の結果: きっかけになったバトルの撃破（ルールの処理）は、このカウンターの結果に入れない（log/effectScope.ts）。
+    const lines = s.log.filter((l) => l.includes("|play_counter|RK-015|")).map((l) => formatGameLog(l, s.definitions));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const text of lines) expect(text).not.toContain("撃破した");
   });
 
   it("RK-015: 出さなければ、ひいたカードは手札に加える（出典: atwiki/page-213「そうしないとき、ひいたカードは手札に加える」）", () => {
