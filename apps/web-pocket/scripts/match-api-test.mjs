@@ -26,10 +26,10 @@ function harness() {
   return { store, post, get, advance: (ms) => (now += ms) };
 }
 
-async function room(h, first = "host") {
-  const created = await h.post({ op: "create", deck: { starter: "abarenoh" }, first });
+async function room(h, first = "host", players = {}) {
+  const created = await h.post({ op: "create", deck: { starter: "abarenoh" }, first, player: players.player1 });
   assert.equal(created.status, 200);
-  const joined = await h.post({ op: "join", id: created.body.id, deck: { cards: Array(40).fill("RS-001") } });
+  const joined = await h.post({ op: "join", id: created.body.id, deck: { cards: Array(40).fill("RS-001") }, player: players.player2 });
   assert.equal(joined.status, 200);
   return { id: created.body.id, tokens: { player1: created.body.token, player2: joined.body.token } };
 }
@@ -154,7 +154,7 @@ test("参加前ならホストは部屋を閉じられ、閉じた部屋には�
 
 test("終わった対戦は1回だけ記録され、記録は CPU 戦の記録と同じ形に対人戦の印", async () => {
   const h = harness();
-  const { id, tokens } = await room(h, "guest");
+  const { id, tokens } = await room(h, "guest", { player1: "abc123def456", player2: "BAD id" });
   // A few moves, then a resign.
   for (let i = 0; i < 6; i++) {
     const v = (await h.get({ id, t: tokens.player1 })).body.view;
@@ -178,6 +178,21 @@ test("終わった対戦は1回だけ記録され、記録は CPU 戦の記録�
   assert.equal(record.cpuDeck, "custom:pvp");
   assert.equal(record.cpuCards.length, 40);
   assert.equal(record.actions.length, 6);
+  // The players' anonymous ids (only well-formed ones are kept).
+  assert.deepEqual(record.players, { player1: "abc123def456" });
+});
+
+test("匿名 ID がなければ記録に players は付かない", async () => {
+  const h = harness();
+  const { id, tokens } = await room(h, "host");
+  const v = (await h.get({ id, t: tokens.player1 })).body.view;
+  const actor = v.view.actionPlayerId;
+  const own = (await h.get({ id, t: tokens[actor] })).body.view;
+  await h.post({ op: "act", id, t: tokens[actor], seq: own.lastSeq + 1, version: own.version, action: own.view.legalActions[0] });
+  await h.post({ op: "resign", id, t: tokens.player1 });
+  const key = [...h.store.map.keys()].find((k) => k.startsWith("game:"));
+  const record = JSON.parse(gunzipSync(Buffer.from(h.store.map.get(key).slice(4), "base64url")).toString("utf8"));
+  assert.equal(record.players, undefined);
 });
 
 test("再戦: 片方が希望すると相手に伝わり、両者そろうと同じトークンで入れる新しい部屋が始まる（先攻は逆）", async () => {

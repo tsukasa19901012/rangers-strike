@@ -35,6 +35,9 @@ export type SessionOptions = {
   /** Card lists of custom decks; when set they replace the starter ids above. */
   humanCards?: GameState["definitions"][string][];
   cpuCards?: GameState["definitions"][string][];
+  /** Names the player gave those custom decks (for the game record's deck tally only). */
+  humanDeckName?: string;
+  cpuDeckName?: string;
   clock: Clock;
   memory?: MemoryProbe;
   log?: LogSink;

@@ -73,6 +73,25 @@ describe("GameSession", () => {
     expect(state.turn).toBe(record!.turns);
   });
 
+  it("puts custom deck names and the player's anonymous id in the game record", () => {
+    const card = (id: string) => ({ id }) as unknown as GameSession["state"]["definitions"][string];
+    const fake = (options: Partial<GameSession["options"]>) =>
+      ({
+        options: { seed: 7, cpuLevel: 1, humanDeck: "custom:abc", cpuDeck: "dekaranger", ...options },
+        actions: [],
+        winner: HUMAN,
+        state: { turn: 3 },
+      }) as unknown as GameSession;
+    const record = buildGameRecord(fake({ humanCards: [card("RS-001")], humanDeckName: "  わたしのデッキ  ", cpuDeckName: "スターターなので使わない" }), 1, "abc123def456");
+    expect(record?.humanDeckName).toBe("わたしのデッキ");
+    expect(record?.cpuDeckName).toBeUndefined(); // the CPU played a starter (no custom cards)
+    expect(record?.player).toBe("abc123def456");
+    const long = buildGameRecord(fake({ humanCards: [card("RS-001")], humanDeckName: "あ".repeat(60) }), 1);
+    expect(long?.humanDeckName).toHaveLength(40);
+    expect(long?.player).toBeUndefined();
+    expect(buildGameRecord(fake({ humanCards: [card("RS-001")], humanDeckName: "   " }), 1)?.humanDeckName).toBeUndefined();
+  });
+
   it("has no game record for an unfinished match or a loaded board", () => {
     const session = newSession(5);
     expect(buildGameRecord(session, 0)).toBeNull();

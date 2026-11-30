@@ -6,6 +6,14 @@ import type { GameSession } from "../session/session";
 
 export const GAME_RECORD_VERSION = 1;
 
+/** Longest deck name kept in a record (the deck builder's names are short; this only bounds odd input). */
+export const RECORD_DECK_NAME_MAX = 40;
+
+function deckName(name: string | undefined): string | undefined {
+  const trimmed = name?.trim().slice(0, RECORD_DECK_NAME_MAX);
+  return trimmed ? trimmed : undefined;
+}
+
 export type GameRecord = {
   v: typeof GAME_RECORD_VERSION;
   /** When the match ended (ms since epoch). */
@@ -18,13 +26,22 @@ export type GameRecord = {
   /** Card ids of a custom deck in the order the session built it (the shuffle depends on the order). */
   humanCards?: string[];
   cpuCards?: string[];
+  /**
+   * The name the player gave a custom deck, so the developers can tally decks by name
+   * (list-game-records.mjs). Only in the private record store: the daily deck intake into the public
+   * repository (import-record-decks.ts) never copies it.
+   */
+  humanDeckName?: string;
+  cpuDeckName?: string;
+  /** The player's anonymous id (platform/settings.ts playerId), to count players. Not in the public repository either. */
+  player?: string;
   winner: PlayerId | null;
   turns: number;
   actions: GameAction[];
 };
 
 /** The record of the session's match, or null when it cannot be replayed (a shared board, autoplay, not over). */
-export function buildGameRecord(session: GameSession, at: number): GameRecord | null {
+export function buildGameRecord(session: GameSession, at: number, player?: string): GameRecord | null {
   const o = session.options;
   if (!session.actions || o.humanLevel || !session.winner) return null;
   const ids = (cards: typeof o.humanCards) => cards?.map((c) => c.id);
@@ -37,6 +54,9 @@ export function buildGameRecord(session: GameSession, at: number): GameRecord | 
     cpuDeck: o.cpuDeck,
     ...(o.humanCards ? { humanCards: ids(o.humanCards) } : {}),
     ...(o.cpuCards ? { cpuCards: ids(o.cpuCards) } : {}),
+    ...(o.humanCards && deckName(o.humanDeckName) ? { humanDeckName: deckName(o.humanDeckName) } : {}),
+    ...(o.cpuCards && deckName(o.cpuDeckName) ? { cpuDeckName: deckName(o.cpuDeckName) } : {}),
+    ...(player ? { player } : {}),
     winner: session.winner,
     turns: session.state.turn,
     actions: session.actions,
