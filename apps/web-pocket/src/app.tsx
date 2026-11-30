@@ -1086,7 +1086,7 @@ export default function App() {
       </Match>
     </Switch>
     <Show when={settingsOpen()}>
-      <SettingsPanel layout={panelLayout()} width={size().width} height={size().height} hot={settingsHot()} />
+      <SettingsPanel layout={panelLayout()} width={size().width} height={size().height} hot={settingsHot()} playerId={controller.playerId} />
     </Show>
     <Show when={deckPanel()}>
       {(panel) => <DeckSharePanelView panel={panel()} layout={deckPanelBox()!} width={size().width} height={size().height} hot={panelHot()} notice={panelNotice()} />}

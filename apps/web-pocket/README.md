@@ -69,7 +69,12 @@ UI は Vita 版と同じ [PocketJS](https://github.com/pocket-stack/pocketjs)（
 - 対戦の記録: 人と CPU の対戦が終わると、種・デッキ・指した手の全部（client-core `app/gameRecord.ts`）を `api/share.js` に送ります（画面には出しません。
   共有した盤面から続けた対戦と、CPU 同士の自動対戦は送りません）。CPU の負け方を調べるためのもので、
   `node scripts/list-game-records.mjs --env <読み取り専用の鍵のファイル> --out game-records.json` で読み出し、
-  `packages/engine/scripts/replay-game-records.ts` でエンジンで再生して CPU の負けた対戦を並べます
+  `packages/engine/scripts/replay-game-records.ts` でエンジンで再生して CPU の負けた対戦を並べます。
+  記録には自作デッキの名前（`humanDeckName` / `cpuDeckName`、40 文字まで）と、端末ごとの匿名 ID（`player`。12 文字のランダムな英数字で、
+  初めて使うときに作ってデッキ・設定と同じ場所に保存。個人情報は含まない）も入ります。人数とデッキの集計用で、
+  毎朝のデッキ取り込み（`arena-decks`、公開リポジトリ）にはどちらも入れません。自分の ID は「自動進行の設定」の右上に小さく出ます。
+  `list-game-records.mjs --day 2026-12-01 --me <自分の ID>` で、その日（日本時間）の遊んだ人の数（自分を除いた数も）と、使ったデッキを名前つきで出します。
+  ブラウザのデータを消したとき・シークレットウィンドウ・別の端末では別の人として数えられます
 - 対人戦（オンライン）: タイトルの「対人戦（オンライン）」で、デッキと先攻（ランダム／自分が先攻／相手が先攻）を選んで「部屋を作る」と、
   招待 URL `/?m=<8文字>` と QR が出ます。相手がそれを開いてデッキを選んで参加すると対戦が始まります（ホストの画面は 2 秒ごとに参加を確かめます）。
   判定はサーバー（`api/match.js`）がして、ブラウザには自分に見える盤面だけが届きます（相手の手札・山札の中身・シードは来ません）。
@@ -242,6 +247,7 @@ installCommand の最後の `scripts/build-server.mjs` で作ります（関数�
   終わった対戦の答えには `post`（`rematch: {you, them, id?}`、`reveal: {you, them, deck?}`）が付き、変わると版番号が進むので `?v=` の問い合わせでも気づけます
 - 決着した対戦（勝者がいて 1 手以上）は `game:<時刻>-<8文字>` に対戦の記録を 1 回だけ保存します（1 年。CPU 戦の記録 RG1 と同じ形に
   `pvp: true`・`firstPlayer`・`reason` を足したもの、engine `matchRecord`。player1 = 部屋を作った人）。
+  `create` / `join` に `"player"`（端末の匿名 ID、12 文字）があれば部屋に残し、記録に `players: {player1, player2}` として入れます（再戦の部屋にも引き継ぎ）。
   `scripts/list-game-records.mjs` は CPU の勝ち負けに数えず、`packages/engine/scripts/replay-game-records.ts` は再生して `--nn-out` の学習用の局面に入れます
 - `deck` は `{"starter":"<id>"}` か `{"cards":["RS-001",…]}`。成功した答えにはサーバーの時刻 `now` が付きます（残り時間の表示用）
 - 鍵 `match:<id>`、値は「改訂番号|JSON」（1 部屋 約 130 KiB）。最後の書き込みから 6 時間で消えます。書き込みは改訂番号を Lua で比べて

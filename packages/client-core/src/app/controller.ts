@@ -352,6 +352,11 @@ export class AppController {
   }
 
   /** Current match settings (decks and CPU level). */
+  /** This device's anonymous player id (shown small in the settings panel, so its owner can find their own records). */
+  get playerId(): string {
+    return this.settingsStore.playerId();
+  }
+
   get matchSettings(): Readonly<Settings> {
     return this.settings;
   }
@@ -513,13 +518,13 @@ export class AppController {
   }
 
   /** Card list for a custom deck id, or undefined for a starter id. */
-  private customCards(engine: EngineApi, deckId: string): { cards?: GameSession["state"]["definitions"][string][]; error?: string } {
+  private customCards(engine: EngineApi, deckId: string): { cards?: GameSession["state"]["definitions"][string][]; name?: string; error?: string } {
     if (!deckId.startsWith(CUSTOM_DECK_PREFIX)) return {};
     const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === deckId);
     if (!deck) return { error: "デッキが見つかりません" };
     const check = engine.deckApi.validate(deck.entries);
     if (!check.ok) return { error: `${deck.name}: ${check.errors[0] ?? "デッキが不正です"}` };
-    return { cards: engine.deckApi.build(deck.entries) };
+    return { cards: engine.deckApi.build(deck.entries), name: deck.name };
   }
 
   /** The board of the match in progress, for the share button (null outside a match). */
@@ -596,6 +601,8 @@ export class AppController {
         cpuDeck,
         humanCards: human.cards,
         cpuCards: cpu.cards,
+        ...(human.name ? { humanDeckName: human.name } : {}),
+        ...(cpu.name ? { cpuDeckName: cpu.name } : {}),
         seed: this.seed(),
         cpuLevel: (shared?.cpuLevel ?? this.autoplay?.cpuLevel ?? this.settings.cpuLevel) as CpuLevel,
         humanLevel: this.autoplay && !shared ? ((this.autoplay.humanLevel ?? 2) as CpuLevel) : undefined,
@@ -744,7 +751,7 @@ export class AppController {
       ...(session.options.humanLevel ? { autoLevel: session.options.humanLevel } : {}),
     });
     if (!this.sharedMatch && this.platform.sendGameRecord) {
-      const record = buildGameRecord(session, Date.now());
+      const record = buildGameRecord(session, Date.now(), this.settingsStore.playerId());
       if (record) this.platform.sendGameRecord(record);
     }
     if (session.options.humanLevel) {

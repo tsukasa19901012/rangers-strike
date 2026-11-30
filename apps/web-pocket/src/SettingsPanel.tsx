@@ -70,14 +70,16 @@ export function applySettingsAction(controller: AppController, action: SettingsA
   else if (action.type === "order") controller.updateSettings({ startOrder: [...action.order] });
 }
 
-export function SettingsPanel(props: { layout: SettingsLayout; width: number; height: number; hot: number }) {
+export function SettingsPanel(props: { layout: SettingsLayout; width: number; height: number; hot: number; playerId?: string }) {
   const l = () => props.layout;
   return (
     <>
       <View class="absolute bg-[#020617d0]" style={at({ x: 0, y: 0, w: props.width, h: props.height })} />
       <View class="absolute rounded-[16] bg-[#111a2e] border-[2] border-sky-500 shadow-lg" style={at(l().frame)} />
-      <View class="absolute flex-row items-center" style={at(l().title)}>
+      <View class="absolute flex-row items-center justify-between" style={at(l().title)}>
         <Text class="text-base text-sky-300 font-bold">自動進行の設定</Text>
+        {/* The anonymous player id that game records carry (so the owner can tell their own records apart). */}
+        <Show when={props.playerId}>{(id) => <Text class="text-xs text-slate-500">{`ID ${id()}`}</Text>}</Show>
       </View>
       <View class="absolute flex-row items-center" style={at(l().orderTitle)}>
         <Text class="text-sm text-slate-300 font-bold">スタートフェイズの順番</Text>

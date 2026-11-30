@@ -53,12 +53,37 @@ const SETTINGS_KEY = "rs.settings.v1";
 const DECKS_KEY = "rs.decks.v1";
 const RECORDS_KEY = "rs.records.v1";
 const AUTOPLAY_KEY = "rs.autoplay.v1";
+const PLAYER_KEY = "rs.player.v1";
+
+/** An anonymous player id: 12 random base-36 characters, nothing about the person. */
+export const PLAYER_ID_PATTERN = /^[0-9a-z]{12}$/;
+
+function randomPlayerId(): string {
+  const bytes = new Uint8Array(12);
+  const c = (globalThis as { crypto?: { getRandomValues?(a: Uint8Array): Uint8Array } }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => (b % 36).toString(36)).join("");
+}
 
 export class SettingsStore {
   constructor(private readonly store: KeyValueStore) {}
 
   get persistent(): boolean {
     return this.store.persistent;
+  }
+
+  /**
+   * This device's anonymous player id, made on first use and kept with the settings. Game records carry it
+   * so the developers can count players; it is random and says nothing about the person. Clearing the
+   * browser's data (or a private window) gives a new one.
+   */
+  playerId(): string {
+    const saved = this.store.get(PLAYER_KEY);
+    if (saved && PLAYER_ID_PATTERN.test(saved)) return saved;
+    const id = randomPlayerId();
+    this.store.set(PLAYER_KEY, id);
+    return id;
   }
 
   load(defaults: Settings): Settings {

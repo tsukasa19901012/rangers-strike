@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { MemoryKeyValueStore, heapOrEstimateProbe } from "./memory";
-import { SettingsStore } from "./settings";
+import { PLAYER_ID_PATTERN, SettingsStore } from "./settings";
 
 describe("SettingsStore", () => {
+  it("makes an anonymous player id once and keeps it", () => {
+    const kv = new MemoryKeyValueStore();
+    const id = new SettingsStore(kv).playerId();
+    expect(id).toMatch(PLAYER_ID_PATTERN);
+    expect(new SettingsStore(kv).playerId()).toBe(id);
+    expect(new SettingsStore(new MemoryKeyValueStore()).playerId()).not.toBe(id);
+    kv.set("rs.player.v1", "broken!");
+    expect(new SettingsStore(kv).playerId()).toMatch(PLAYER_ID_PATTERN);
+  });
+
   it("round-trips settings and keeps the newest records", () => {
     const store = new SettingsStore(new MemoryKeyValueStore());
     const defaults = { humanDeck: "a", cpuDeck: "b", cpuLevel: 2 };

@@ -1,7 +1,8 @@
 // 対人戦（オンライン）: the room API (api/match.js) over fetch, the lobby (create a room and wait, or join
 // one from an invite URL ?m=<id>), and the transport a RemoteSession plays through.
 // The room's id and this player's token are kept in localStorage, so a reload goes back into the match.
-import type { GameAction, MatchTransport, RemoteActResult, RemoteMatchView } from "@rangers-strike/client-core";
+import { SettingsStore, type GameAction, type MatchTransport, type RemoteActResult, type RemoteMatchView } from "@rangers-strike/client-core";
+import { webPlatform } from "./platform";
 
 type BrowserGlobals = {
   fetch?: typeof fetch;
@@ -117,12 +118,17 @@ async function call<T>(method: "GET" | "POST", query: string, body?: unknown): P
   return data;
 }
 
+/** This device's anonymous player id (the same one CPU game records carry); the room keeps it for the match record. */
+function playerId(): string {
+  return new SettingsStore(webPlatform.storage).playerId();
+}
+
 export function createRoom(deck: DeckSpec, first: FirstChoice): Promise<{ id: string; token: string; view: RemoteMatchView }> {
-  return call("POST", "", { op: "create", deck, first });
+  return call("POST", "", { op: "create", deck, first, player: playerId() });
 }
 
 export function joinRoom(id: string, deck: DeckSpec): Promise<{ token: string; view: RemoteMatchView }> {
-  return call("POST", "", { op: "join", id, deck });
+  return call("POST", "", { op: "join", id, deck, player: playerId() });
 }
 
 export function fetchRoom(room: SavedRoom, since?: number): Promise<{ view?: RemoteMatchView; post?: PostGame; unchanged?: boolean }> {
