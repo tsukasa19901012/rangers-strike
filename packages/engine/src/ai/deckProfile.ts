@@ -13,7 +13,16 @@ export type DeckProfile = {
   keyCards: ReadonlySet<string>;
   /** 自軍コマンドを手札に戻す手段（XG1-088 バイクルなど）がデッキにあるか。あればキーカードをコマンドに置いても取り戻せる。 */
   commandRecovery: boolean;
+  /** 捨札の枚数が効くカード（「自軍捨札が…枚以上」「自軍捨札の枚数」等）がデッキにあるか。あれば捨札を増やすこと自体が得（ai/dryFire.ts）。 */
+  discardCountMatters: boolean;
+  /**
+   * デッキのカードが自軍捨札から使う（戻す・出す・参照する）カードの目印。「自軍捨札」と同じ文の「」の中の名前・特徴と、
+   * 「」が無い文のときは「ユニット」「オペレーション」。これに当たるカードは、捨札に送ること自体が得になりうる（ai/dryFire.ts）。
+   */
+  discardRecoveryRefs: readonly string[];
 };
+
+const DISCARD_COUNT_TEXT = /自軍捨札(?:が|の(?:カード)?の?枚数|の数|に[^。]{0,10}枚以上)/;
 
 const cache = new WeakMap<object, Partial<Record<PlayerId, DeckProfile>>>();
 
@@ -39,7 +48,19 @@ export function deckProfile(state: GameState, playerId: PlayerId): DeckProfile {
     const line = def.text.slice(def.text.indexOf("合体―"), def.text.indexOf("合体―") + 200).split(/[※【]/)[0]!;
     for (const other of defs) if (other.id !== def.id && other.type === "unit" && other.name && line.includes(other.name)) keyCards.add(other.id);
   }
-  const profile = { maxPowerCost, keyCards, commandRecovery };
+  let discardCountMatters = false;
+  const discardRecoveryRefs = new Set<string>();
+  for (const def of defs) {
+    if (!def.text) continue;
+    if (DISCARD_COUNT_TEXT.test(def.text)) discardCountMatters = true;
+    for (const sentence of def.text.split("。")) {
+      if (!sentence.includes("自軍捨札")) continue;
+      const quoted = [...sentence.matchAll(/「([^」]+)」/g)].map((m) => m[1]!);
+      if (quoted.length > 0) for (const q of quoted) discardRecoveryRefs.add(q);
+      else for (const kind of ["ユニット", "オペレーション"]) if (sentence.includes(kind)) discardRecoveryRefs.add(kind);
+    }
+  }
+  const profile = { maxPowerCost, keyCards, commandRecovery, discardCountMatters, discardRecoveryRefs: [...discardRecoveryRefs] };
   byPlayer[playerId] = profile;
   cache.set(state.definitions, byPlayer);
   return profile;

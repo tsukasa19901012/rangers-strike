@@ -42,6 +42,7 @@ import {
 } from "./helpers";
 import { planComboEntry } from "./comboOrder";
 import { withoutIdleEntries } from "./idleEntry";
+import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
@@ -80,6 +81,11 @@ export type PickCpuActionOptions = {
   turnPlanSteps?: number;
   /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
   skipIdleEntry?: boolean;
+  /**
+   * false のとき、空撃ち（山札から探すものが無いのに、手札などの代償を払って山札を見るだけで終わる手。ai/dryFire.ts）を
+   * 外さない。既定（省略）は外す。空撃ちの判定の中で続きの選択を指すときに使う。
+   */
+  skipDryFire?: boolean;
 };
 
 /** ターン単位の読みで、自分の残りの手を指す CPU（Lv2 相当。読みの中なので先読みはしない）。 */
@@ -268,6 +274,18 @@ function activatedThisPhase(state: GameState, action: GameAction): boolean {
     if (line.startsWith(`${action.playerId}|activate_`) && line.includes(`|${cardId}|`)) return true;
   }
   return false;
+}
+
+/**
+ * 空撃ち（ai/dryFire.ts）になる手を外す。続きの選択は、空撃ちを外さない CPU が選ぶとおりに進めて確かめる。
+ * 効果の選択では「見送る」がある（任意の代償）ときだけ外す。
+ */
+function withoutDryFires(state: GameState, playerId: PlayerId, actions: GameAction[], options: PickCpuActionOptions): GameAction[] {
+  if (options.skipDryFire === false) return actions;
+  if (state.pendingEffectChoice && !actions.some((a) => a.type === "skip_effect_choice")) return actions;
+  const follow = (s: GameState) => pickCpuActionInner(s, playerId, { ...options, simulationDepth: 1, skipDryFire: false });
+  const kept = actions.filter((a) => !isDryFire(state, playerId, a, follow));
+  return kept.length > 0 ? kept : actions;
 }
 
 /** 局面の中身（ログなどを除く）。 */
@@ -553,7 +571,7 @@ function pickCpuActionInner(
 
   if (state.pendingEffectChoice) {
     if (playerId !== state.pendingEffectChoice.playerId) return null;
-    const actions = getLegalActions(state);
+    const actions = withoutDryFires(state, playerId, getLegalActions(state), options);
     const pending = state.pendingEffectChoice;
 
     // 配置するときに山札から重ねる選択（ライダーパス等）は読まずに上限まで重ねる（盤面評価では重ねない方が良く見える）。
@@ -626,7 +644,7 @@ function pickCpuActionInner(
 
   if (state.pendingBattleEntry) {
     if (playerId !== state.pendingBattleEntry.playerId) return null;
-    const actions = getLegalActions(state);
+    const actions = withoutDryFires(state, playerId, getLegalActions(state), options);
     const lethal = pickBestStrike(state, playerId, actions);
     if (lethal) return lethal;
     // 出た直後に起動できる NC 効果（「「MA」の自軍コマンドを１つホールドして、次の効果を発動できる」等）は、
@@ -671,7 +689,7 @@ function pickCpuActionInner(
 
   if (state.activePlayer !== playerId) return null;
 
-  const actions = getLegalActions(state);
+  const actions = withoutDryFires(state, playerId, getLegalActions(state), options);
   if (actions.length === 0) return null;
 
   switch (state.phase) {
