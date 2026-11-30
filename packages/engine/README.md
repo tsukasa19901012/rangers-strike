@@ -140,6 +140,11 @@ npm run test:monkey -w @rangers-strike/engine # ランダム対戦のモンキ�
 
 `src/ai/legalActionsApply.test.ts` は、CPU 同士の対戦を進めながら局面ごとに合法手（`getLegalActions`）を全部 `applyAction` に通し、合法手に出るのに断られる手がないことを確かめます（合法手の一覧と受け付けの判定の食い違いは、画面ではボタンを押してもエラーになり、CPU は指せずに対局が止まります）。合法手や「誰の番か」（`getActionPlayerId`・`isCpuTurn`）を変えたときは、`getLegalActions` と `isLegalAction` の両方に同じ順で入れてください。`applyAction` の入口（`applyActionCore`）の「○○の選択待ち」で断る判定も同じ優先順にそろえます。たとえばチェイスの窓（`pendingChase`）とライドオフの選択（`pendingRideOffChoice`）が同時に開いたとき（RK-264 アクロバッターで相手がライド中のチェイスユニットを山札の下に戻したとき）は、チェイスが進入効果の処理（離場）への反応なので先に解決し、ライドオフの選択はそのあとです（以前は合法手と手番がチェイスを出すのに、`applyAction` がライドオフの選択待ちで断り、対局が止まっていた）。
 
+CPU は空撃ちをしません（`src/ai/dryFire.ts` の `isDryFire`、`src/ai/level1.ts` の `withoutDryFires`。オプション `skipDryFire`、既定で全レベル）。
+- 手を打ち、続く自分の選択を CPU の選ぶとおりに進めて、その手のカードの「山札を見るだけの窓」（選べるカードが無い `deck_look`、`src/rules/deckLook.ts`）が開き、自分の手札・場・パワー・常駐置き場に新しいカードが来ず、相手の盤面も変わらず、代償（捨札・ホールド・手札）を払っていたら空撃ちです。
+- 効果の選択では、「見送る」があるとき（任意の代償）だけ、払う手を外します。
+- 空撃ちでも使うのは、捨札の枚数が効くカードがデッキにあるとき（`deckProfile` の `discardCountMatters`）、捨てたカードに「捨札になったとき」「捨札にある間」の効果があるとき、デッキのカードが自軍捨札からそのカード（「」の名前・特徴、「」が無ければユニット・オペレーション）を使うとき（`discardRecoveryRefs`）です。
+
 Lv5 のチャージは、切り札の道筋を残します（`keyCardGuard`、`src/ai/level1.ts` の `guardKeyCharges`）。
 - 切り札は、デッキで一番重い「合体―」ユニットです。その合体の文に名前が出る自分のカードも対象になります（`src/ai/deckProfile.ts` の `keyCards`）。
 - これらのカードの最後の 1 枚（手札・山札・ラッシュ・バトルにほかの同じカードがない）は、パワーに置きません。
