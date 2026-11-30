@@ -4,9 +4,11 @@ import { createStarterGame } from "../verticalSlice/createStarterGame";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import {
   consumeRecorded,
+  consumeRecordedMoves,
   effectResultSeq,
   noteLeaveStarted,
   recordCardMove,
+  recordPlayerUpdate,
   recordedCardsSince,
   recordedSince,
   resetEffectScope,
@@ -112,6 +114,52 @@ describe("その場の記録（log/effectScope.ts）", () => {
     noteLeaveStarted("X:a", false);
     leave("X:a");
     expect(recordedSince(seq, withCard("discard", "X:a"))).toHaveLength(1);
+  });
+
+  it("プレイヤー1人分の書き換え（updatePlayer）で、あるゾーンから別のゾーンに移ったカードを記録する（同じゾーンの並べ替え・ほかの値の変化は記録しない）", () => {
+    const seq = effectResultSeq();
+    const p = withCard("discard", "X:a").players.player2;
+    const moved = { ...p, discard: p.discard.filter((c) => c.instanceId !== "X:a"), hand: [...p.hand, { instanceId: "X:a", cardId: "TST" }] };
+    recordPlayerUpdate("player2", p, moved);
+    recordPlayerUpdate("player2", moved, { ...moved, hand: [...moved.hand].reverse() });
+    const after = { ...base, players: { ...base.players, player2: moved } };
+    const got = recordedSince(seq, after);
+    expect(got.map((m) => [m.instanceId, m.from.zone, m.to.zone, m.generic])).toEqual([["X:a", "discard", "hand", true]]);
+  });
+
+  it("効果の処理がもう記録した移動は、共通の書き換えで二重に記録しない（効果の処理の記録を使う）", () => {
+    const seq = effectResultSeq();
+    const p = withCard("battle", "X:a").players.player2;
+    noteLeaveStarted("X:a", false);
+    leave("X:a");
+    const moved = { ...p, battle: p.battle.filter((c) => c.instanceId !== "X:a"), discard: [...p.discard, { instanceId: "X:a", cardId: "TST" }] };
+    recordPlayerUpdate("player2", p, moved);
+    const got = recordedSince(seq, { ...base, players: { ...base.players, player2: moved } });
+    expect(got.map((m) => [m.instanceId, m.generic === true, m.destroyed])).toEqual([["X:a", false, true]]);
+  });
+
+  it("同じカードが続けて動いたら、いまの場所からつながる移動を起きた順に返す（コマンドゾーン→ラッシュエリア→捨札）", () => {
+    const seq = effectResultSeq();
+    const p0 = withCard("deck", "X:a").players.player2;
+    const card = { instanceId: "X:a", cardId: "TST" };
+    const p1 = { ...p0, deck: p0.deck.filter((c) => c.instanceId !== "X:a"), rush: [...p0.rush, card] };
+    const p2 = { ...p1, rush: p1.rush.filter((c) => c.instanceId !== "X:a"), discard: [...p1.discard, card] };
+    recordPlayerUpdate("player2", p0, p1);
+    recordPlayerUpdate("player2", p1, p2);
+    const got = recordedSince(seq, { ...base, players: { ...base.players, player2: p2 } });
+    expect(got.map((m) => `${m.from.zone}>${m.to.zone}`)).toEqual(["deck>rush", "rush>discard"]);
+  });
+
+  it("書いた記録だけを使い済みにできる（consumeRecordedMoves。書かなかった共通の書き換えの記録は外側の区切りに回る）", () => {
+    const seq = effectResultSeq();
+    const p0 = withCard("deck", "X:a").players.player2;
+    const p1 = { ...p0, deck: p0.deck.filter((c) => c.instanceId !== "X:a"), hand: [...p0.hand, { instanceId: "X:a", cardId: "TST" }] };
+    recordPlayerUpdate("player2", p0, p1);
+    const after = { ...base, players: { ...base.players, player2: p1 } };
+    consumeRecorded(seq, { keepGeneric: true });
+    expect(recordedSince(seq, after)).toHaveLength(1);
+    consumeRecordedMoves(recordedSince(seq, after));
+    expect(recordedSince(seq, after)).toEqual([]);
   });
 
   it("いちばん外側の操作の始め（resetEffectScope）で空になる", () => {

@@ -57,7 +57,26 @@ export type RecordedMove = {
   identifiedOnly: boolean;
   /** 記録の行き先でウラ向きか（書くときに盤面から決める）。 */
   faceDownNow?: boolean;
+  /**
+   * プレイヤーのゾーンを書き換える共通の処理（core/helpers.ts updatePlayer）が、1回の書き換えの前後から見つけた移動。
+   * 操作そのもののカードの動き（ラッシュしたユニット等）やルールの処理の動きも入るので、差分の結果と同じ扱いにする（ルールの処理の
+   * 行がある区切りには書かない・操作そのもののカードを外す）。
+   */
+  generic?: boolean;
+  /** 動く前にウラ向きだった（山札・手札に入ったときに名前を出すかを決める）。 */
+  fromFaceDown?: boolean;
+  /** 同じ移動を効果の処理が記録した（共通の書き換えの記録は使わない）。 */
+  superseded?: boolean;
 };
+
+const sameMove = (a: RecordedMove, from: RecordedMove["from"], to: RecordedMove["to"]) =>
+  a.from.owner === from.owner && a.from.zone === from.zone && a.to.owner === to.owner && a.to.zone === to.zone;
+
+/** そのカードのいちばん新しい記録。 */
+function lastRecordOf(instanceId: string): RecordedMove | undefined {
+  for (let i = records.length - 1; i >= 0; i--) if (records[i]!.instanceId === instanceId) return records[i];
+  return undefined;
+}
 
 let records: RecordedMove[] = [];
 /** いま開いている区切りの種類（内側ほど後ろ）。空なら効果の区切り。 */
@@ -133,7 +152,7 @@ export function noteLeaveStarted(instanceId: string, battle: boolean): void {
  * ルールの処理として扱う（その効果の行はもう前の操作で書いてある）。
  */
 export function recordCardMove(
-  move: Omit<RecordedMove, "seq" | "consumed" | "rule" | "epoch" | "identifiedOnly" | "faceDownNow">,
+  move: Omit<RecordedMove, "seq" | "consumed" | "rule" | "epoch" | "identifiedOnly" | "faceDownNow" | "generic" | "fromFaceDown">,
   opts: { epoch: number; rule?: boolean; leave?: boolean },
 ): void {
   if (disabled()) return;
@@ -145,7 +164,15 @@ export function recordCardMove(
     if (cause === "effect_battle") identifiedOnly = true;
     else if (cause !== "effect") rule = true;
   }
+  // 同じ移動を共通の書き換え（updatePlayer）がもう記録していれば、そちらは使わない（撃破か・ルールの処理かはこちらで決まる）。
+  const prev = lastRecordOf(move.instanceId);
+  if (prev?.generic && !prev.consumed && sameMove(prev, move.from, move.to)) prev.superseded = true;
   records.push({ ...move, seq: records.length, epoch: opts.epoch, rule, consumed: false, identifiedOnly });
+}
+
+function inZone(state: GameState, owner: PlayerId, zone: RecordedZone, instanceId: string): CardInstance | undefined {
+  const cards = (state.players[owner] as unknown as Record<string, CardInstance[] | undefined>)[zone] ?? [];
+  return cards.find((c) => c.instanceId === instanceId);
 }
 
 function locate(state: GameState, instanceId: string): { owner: PlayerId; zone: RecordedZone; index: number; size: number; card: CardInstance } | null {
@@ -165,18 +192,34 @@ function locate(state: GameState, instanceId: string): { owner: PlayerId; zone: 
  * （あとでまた動いた・試しに解決して捨てた盤面の記録）は外す。
  */
 export function recordedSince(fromSeq: number, after: GameState, opts: { anonymous?: boolean } = {}): RecordedMove[] {
-  const last = new Map<string, RecordedMove>();
+  const byCard = new Map<string, RecordedMove[]>();
   for (let i = fromSeq; i < records.length; i++) {
     const r = records[i]!;
-    if (r.consumed || r.rule || (opts.anonymous && r.identifiedOnly)) continue;
-    last.delete(r.instanceId);
-    last.set(r.instanceId, r);
+    if (r.superseded) continue;
+    const list = byCard.get(r.instanceId);
+    if (list) list.push(r);
+    else byCard.set(r.instanceId, [r]);
   }
   const out: RecordedMove[] = [];
-  for (const r of last.values()) {
-    const at = locate(after, r.instanceId);
-    if (!at || at.owner !== r.to.owner || at.zone !== r.to.zone) continue;
-    out.push({ ...r, faceDownNow: at.card.faceDown === true });
+  for (const [id, list] of byCard) {
+    // いまの場所（記録の行き先にあればそこ。同じ ID のカードがほかのゾーンにもある盤面でも、記録の行き先を先に見る）。
+    const end = [...list].reverse().find((r) => inZone(after, r.to.owner, r.to.zone, id));
+    const at = end ? { owner: end.to.owner, zone: end.to.zone, card: inZone(after, end.to.owner, end.to.zone, id)! } : locate(after, id);
+    if (!at) continue;
+    // いまの場所から記録をさかのぼり、つながる移動だけを使う（試しに解決して捨てた盤面の記録は、つながらないので外れる）。
+    // 「手札からバトルエリアに出した」あと「バトルで撃破された（ルールの処理）」のように、途中まで効果の結果のこともある。
+    const chain: RecordedMove[] = [];
+    let where: { owner: PlayerId; zone: RecordedZone } = { owner: at.owner, zone: at.zone };
+    for (let i = list.length - 1; i >= 0; i--) {
+      const r = list[i]!;
+      if (r.to.owner !== where.owner || r.to.zone !== where.zone) continue;
+      chain.unshift(r);
+      where = r.from;
+    }
+    chain.forEach((r, i) => {
+      if (r.consumed || r.rule || (opts.anonymous && r.identifiedOnly)) return;
+      out.push(i === chain.length - 1 ? { ...r, faceDownNow: at.card.faceDown === true } : r);
+    });
   }
   return out.sort((a, b) => a.seq - b.seq);
 }
@@ -195,10 +238,84 @@ export function recordedCardsSince(fromSeq: number): Map<string, { owner: Player
 }
 
 /** `fromSeq` からいままでの記録を、この区切りのものとして使い済みにする（書かなかったものも外側の区切りには回さない）。 */
-export function consumeRecorded(fromSeq: number, opts: { anonymous?: boolean } = {}): void {
+export function consumeRecorded(fromSeq: number, opts: { anonymous?: boolean; keepGeneric?: boolean } = {}): void {
   for (let i = fromSeq; i < records.length; i++) {
     const r = records[i]!;
     if (opts.anonymous && r.identifiedOnly) continue;
+    // 差分を書けない区切り（ルールの処理の行がある等）は共通の書き換えの記録を書かないので、外側の区切りに回す。
+    if (opts.keepGeneric && r.generic) continue;
     r.consumed = true;
   }
+}
+
+/** 書いた記録だけを使い済みにする（recordedSince が返したもの。seq で元の記録を探す）。 */
+export function consumeRecordedMoves(moves: readonly RecordedMove[]): void {
+  for (const m of moves) {
+    const r = records[m.seq];
+    if (r) r.consumed = true;
+  }
+}
+
+type ZoneCards = Partial<Record<RecordedZone, readonly CardInstance[] | undefined>>;
+const ZONES: readonly RecordedZone[] = ["deck", "hand", "discard", "power", "command", "rush", "battle", "operation", "exile", "commander"];
+
+/**
+ * プレイヤー1人分のゾーンの書き換え（core/helpers.ts updatePlayer）で、あるゾーンから消えて別のゾーンに入ったカードを記録する。
+ * 手書きのカードの移動（`rush: [...p.rush, card]` のような書き換え）も、書き換えたその場で記録できる。別のプレイヤーのゾーンへの
+ * 移動・2回に分けた書き換えは見つけられないので、差分の結果に任せる。
+ */
+export function recordPlayerUpdate(owner: PlayerId, before: unknown, after: unknown): void {
+  if (before === after || !before || !after || disabled()) return;
+  const b = before as ZoneCards;
+  const a = after as ZoneCards;
+  let removed: Map<string, { zone: RecordedZone; card: CardInstance }> | undefined;
+  for (const zone of ZONES) {
+    const was = b[zone];
+    const now = a[zone];
+    if (was === now || !was) continue;
+    const kept = new Set((now ?? []).map((c) => c.instanceId));
+    for (const card of was) {
+      if (kept.has(card.instanceId)) continue;
+      (removed ??= new Map()).set(card.instanceId, { zone, card });
+    }
+  }
+  if (!removed) return;
+  const epoch = currentEpoch();
+  for (const zone of ZONES) {
+    const was = b[zone];
+    const now = a[zone];
+    if (was === now || !now) continue;
+    const had = new Set((was ?? []).map((c) => c.instanceId));
+    now.forEach((card, index) => {
+      if (had.has(card.instanceId)) return;
+      const from = removed!.get(card.instanceId);
+      if (!from) return;
+      const spot: "top" | "bottom" | undefined = zone !== "deck" ? undefined : index === 0 ? "top" : index === now.length - 1 ? "bottom" : undefined;
+      const fromLoc = { owner, zone: from.zone };
+      const toLoc = { owner, zone, ...(spot ? { spot } : {}) };
+      // 効果の処理がこの移動を先に記録していれば（RK-008 等）、そちらを使う。
+      const prev = lastRecordOf(card.instanceId);
+      if (prev && !prev.generic && !prev.consumed && sameMove(prev, fromLoc, toLoc)) return;
+      records.push({
+        seq: records.length,
+        instanceId: card.instanceId,
+        from: fromLoc,
+        to: toLoc,
+        faceDown: false,
+        destroyed: false,
+        epoch,
+        rule: inRuleScope(),
+        consumed: false,
+        identifiedOnly: false,
+        generic: true,
+        ...(from.card.faceDown ? { fromFaceDown: true } : {}),
+      });
+    });
+  }
+}
+
+let currentEpoch: () => number = () => 0;
+/** 山札のシャッフルの通し番号を返す関数を登録する（core/applyAction.ts。core/deckShuffle.ts currentShuffleEpoch）。 */
+export function setEffectScopeEpoch(fn: () => number): void {
+  currentEpoch = fn;
 }
