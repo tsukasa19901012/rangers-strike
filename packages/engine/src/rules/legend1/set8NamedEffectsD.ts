@@ -6,6 +6,7 @@
  * - 継続効果（SP・BP・アタックの制限・効果名を持つテキストの無効・「可能ならバトルエリアに出る」の無効）。
  * 構成は rules/legend1/set7NamedEffectsD.ts と同じ。
  */
+import { openDeckLook } from "../deckLook";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { canAttackDefender } from "../legend3/restrictions";
@@ -43,6 +44,7 @@ import { unitFeatures } from "../addedFeatures";
 import { rs603BlocksVehicle } from "../rs/rsCatchallField";
 import { namedTextNegated } from "./set6NamedEffects348";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -599,6 +601,7 @@ CHOICE_RESOLVERS[FLAME_SWORD_EFFECT_ID] = (state, playerId, instanceId) => {
     next = spBecomesInZone(next, playerId, "battle", instanceId, 2);
   }
   next = patchPlayer(next, playerId, (p) => ({ ...p, deck: [...p.deck.slice(1), stripForZone(top)] }));
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "RS-596", effectLabel: "炎神剣", from: "deck_top", matched: hit, cards: revealedCards([top], "deck_bottom") });
   return {
     state: finish(next, pending),
     log: logFor(state, playerId, "RS-596", `${FLAME_SWORD_EFFECT_ID}:${cardName(state.definitions, top.cardId)}:${hit ? "sp2" : "miss"}`),
@@ -1163,8 +1166,8 @@ function openMeeMegalo(state: GameState, playerId: PlayerId, usedCardId: string)
     set8dMeta: { cardId: usedCardId },
   };
   if (ids.length === 0) {
-    // 山札を見たが同名のカードがない: その後、山札をシャッフルする。
-    return patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) }));
+    // 山札を見たが同名のカードがない: その後、山札をシャッフルする。山札を見る窓は開く（rules/deckLook.ts）。
+    return openDeckLook(patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), choice, "RS-582");
   }
   return openAfter(state, choice);
 }

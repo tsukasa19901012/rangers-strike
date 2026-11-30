@@ -67,6 +67,7 @@ export function buildPlayerBoard(
     },
   ];
   if (p.operation.length > 0) zones.push({ label: "オペ", text: list(p.operation, false) });
+  if (p.exile?.length) zones.push({ label: "除外", text: list(p.exile, false) });
   if (revealHand) zones.push({ label: "手札", text: list(p.hand, false) });
   return {
     playerId,
@@ -204,9 +205,12 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   const choice = state.pendingEffectChoice;
   if (morph && choice) {
     const unitId = morph.activeMorphUnitInstanceId ?? morph.morphUnitInstanceIds[0];
+    // 入れ替わる前のユニットのいるエリア（2026-11-29「モーフの入れ替わる前後のユニット名とそのエリアやゾーンを記載」）。
+    const defender = state.players[morph.defenderPlayerId];
+    const area = unitId && defender.battle.some((c) => c.instanceId === unitId) ? "バトルエリアの" : unitId && defender.rush.some((c) => c.instanceId === unitId) ? "ラッシュエリアの" : "";
     return {
       actor: who(choice.playerId),
-      title: `モーフ: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。「${unitId ? instanceName(state, unitId, index) : "?"}」と置き換えるカードを選ぶ（任意）`,
+      title: `モーフ: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。${area}「${unitId ? instanceName(state, unitId, index) : "?"}」と置き換えるカードを選ぶ（任意）`,
       source: cardName(state, choice.sourceCardId),
       detail: sourceText(choice.sourceCardId),
     };
@@ -218,6 +222,13 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       title: `モーフの順番: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。先にモーフする${who(morph.defenderPlayerId)}のユニットを選ぶ（${morph.morphUnitInstanceIds.length}体が反応）`,
     };
   }
+  // 止められないループ（engine rules/loopPriority.ts）: ターンプレイヤーが優先する効果を選ぶ。
+  if (choice?.kind === "simultaneous_order" && choice.effectId === "loop_priority") {
+    return {
+      actor: who(choice.playerId),
+      title: "ループの優先: 互いの条件を崩し合う効果のうち、優先して適用するものを選ぶ",
+    };
+  }
   if (choice?.kind === "simultaneous_order") {
     return {
       actor: who(choice.playerId),
@@ -226,9 +237,77 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: choice.sourceCardId === "engine" ? undefined : sourceText(choice.sourceCardId),
     };
   }
+  // 「自軍山札を見て…」で選べるカードがなかった: 山札を見るだけの窓（engine rules/deckLook.ts）。
+  if (choice?.effectId === "deck_look") {
+    return {
+      actor: who(choice.playerId),
+      title: `山札を見る「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: 選べるカードはありません`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(choice.sourceCardId),
+    };
+  }
+  // 「好きな順で山札の上（下）に戻す」の順番の選択（engine rules/deckOrder.ts）。カードを選ぶ選択の直後に同じカードの名前・
+  // テキストで開くので、「効果の選択」の題では効果がもう1回発動したように見えた（RS-186 プロバイダーベース、2026-11-05）。
+  const order = choice?.deckOrderMeta;
+  if (choice && order) {
+    const top = order.to === "top";
+    const numbered = choice.selectedInstanceIds?.length ?? 0;
+    return {
+      actor: who(choice.playerId),
+      title: `続き「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: 山札の${top ? "上" : "下"}に戻す順番を選ぶ（${top ? "1番が一番上" : "最後の番号が一番下"}） ${numbered}/${order.ids.length}`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(choice.sourceCardId),
+    };
+  }
+  // 置き換えの常駐（engine rules/errataCardEffects.ts。RK-022 ライダーパス・RK-080 超変身・RK-082）: 場のユニット → 重ねたカードの順。
+  if (choice && (choice.effectId === "rider_pass_unit" || choice.effectId === "rider_pass_card")) {
+    const name = cardName(state, choice.sourceCardId) || choice.sourceCardId;
+    const unitId = choice.effectId === "rider_pass_card" ? choice.selectedInstanceIds?.[0] : undefined;
+    return {
+      actor: who(choice.playerId),
+      title: unitId
+        ? `効果の選択「${name}」: 「${instanceName(state, unitId, index)}」と置き換える重ねたカードを選ぶ（任意）`
+        : `効果の選択「${name}」: 置き換える場のユニットを選ぶ（任意）`,
+      source: cardName(state, choice.sourceCardId),
+      detail: effectExcerpt(engine, sourceText(choice.sourceCardId), choice.effectId, choice.optional),
+    };
+  }
+  // 置き換えの続き: 重ねたカードの追加条件（支払い方・素材の送り先・素材）。engine rules/errataCardEffects.ts riderPassMeta。
+  if (choice?.riderPassMeta && (choice.effectId === "rider_pass_pay_mode" || choice.effectId === "rider_pass_destination" || choice.effectId === "rider_pass_material")) {
+    const meta = choice.riderPassMeta;
+    const incoming = instanceName(state, meta.cardInstanceId, index);
+    const rest = meta.needed - meta.chosen.length;
+    const title =
+      choice.effectId === "rider_pass_pay_mode"
+        ? `「${incoming}」の追加条件を使うか選ぶ（必要パワーは満たしている）`
+        : choice.effectId === "rider_pass_destination"
+          ? `「${incoming}」の追加条件: 素材の送り先を選ぶ`
+          : `「${incoming}」の追加条件の素材を選ぶ（あと${rest}枚）`;
+    return {
+      actor: who(choice.playerId),
+      title: `効果の選択「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: ${title}`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(meta.cardInstanceId ? (index.get(meta.cardInstanceId) ?? choice.sourceCardId) : choice.sourceCardId),
+    };
+  }
+  // 必要パワー「－」のカードを効果で出す: 追加条件を使うか（engine rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。
+  if (choice && (choice.effectId === "effect_rush_pay_mode" || choice.effectId === "castoff_pay_mode")) {
+    const rushingId = choice.effectId === "castoff_pay_mode" ? choice.castoffDeckInstanceId : choice.sourceInstanceId;
+    const rushingCardId = rushingId ? index.get(rushingId) : undefined;
+    const def = rushingCardId ? state.definitions[rushingCardId] : undefined;
+    const cost = def?.powerCost !== undefined ? String(def.powerCost).replace(/[-－]$/, "") : "";
+    return {
+      actor: who(choice.playerId),
+      title: `「${rushingCardId ? cardName(state, rushingCardId) : "?"}」の追加条件を使うか選ぶ（必要パワー${cost}は満たしている）`,
+      source: cardName(state, choice.sourceCardId),
+      detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
+    };
+  }
   if (choice) {
     const selected = choice.selectedInstanceIds?.length ?? 0;
-    const count = choice.selectCount ? ` ${selected}/${choice.selectCount}` : "";
+    // multiPick（selectCount は 1 のままの「N枚まで」「好きな数」）は上限があれば「N/上限」、なければ選んだ数。
+    const limit = choice.multiPick ? choice.multiPick.limit : choice.selectCount;
+    const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";
     return {
       actor: who(choice.playerId),
       title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}`,
@@ -315,7 +394,8 @@ export function viewedCardIds(state: GameState): string[] {
   // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、山札のカードを見せない（engine rules/revealGate.ts）。
   if (choice.revealGate) return [];
   const inDeck = new Set([...state.players.player1.deck, ...state.players.player2.deck].map((c) => c.instanceId));
-  const ids = [...(choice.viewedInstanceIds ?? [])];
+  // deckLookInstanceIds: 「自軍山札を見て…」で見ている山札の全部（engine rules/deckLook.ts）。
+  const ids = [...(choice.viewedInstanceIds ?? []), ...(choice.deckLookInstanceIds ?? [])];
   for (const [key, value] of Object.entries(choice as unknown as Record<string, unknown>)) {
     if (!key.endsWith("Meta") || !value || typeof value !== "object") continue;
     for (const [field, v] of Object.entries(value as Record<string, unknown>)) {

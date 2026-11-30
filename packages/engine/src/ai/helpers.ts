@@ -10,7 +10,7 @@ import { pickOtherLinesCpuChoice } from "../rules/legend1/otherLinesNamedEffects
 import { pickSet9BCpuChoice } from "../rules/legend1/set9NamedEffectsB";
 import { ATTACK_HOLD_BONUS_EFFECT_ID, pickAttackHoldCount } from "../rules/attackHoldBonus";
 import { RIDER_PASS_SEARCH_EFFECT_ID } from "../rules/rk/rk2UnitEffects";
-import { RIDER_PASS_CARD, RIDER_PASS_UNIT } from "../rules/errataCardEffects";
+import { RIDER_PASS_CARD, RIDER_PASS_DESTINATION, RIDER_PASS_MATERIAL, RIDER_PASS_PAY_MODE, RIDER_PASS_UNIT } from "../rules/errataCardEffects";
 import { HOMERUN_HOLD_EFFECT_ID, HOMERUN_REVEAL_EFFECT_ID } from "../rules/legend1/set5NamedEffectsA";
 import { BOOK_EFFECT_ID } from "../rules/xg2/xg2dEffects";
 import { getCardEffect, listZordFusionPartnerIds } from "@rangers-strike/cards";
@@ -46,12 +46,16 @@ import {
   canBeginZordSetup,
   listZordSetupResolveActions,
 } from "../rules/zordSetup";
+import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
+import { withZordFeatureContext } from "../rules/zordFeatureContext";
 import {
   canToggleBpBudgetTarget,
   budgetBpForInstance,
 } from "../rules/pendingChoices";
 import { COMMAND_ZONE_MAX, WIN_DAMAGE } from "../types/game";
 import { evaluateState } from "./scoring";
+import { EFFECT_RUSH_PAY_MODE } from "../rules/effectRush";
+import { CASTOFF_PAY_MODE_EFFECT_ID } from "../rules/castoff";
 import { isSet7CChoiceEffect, QUIZ_DECLARE_EFFECT_ID, REVOLVER_PICK_EFFECT_ID } from "../rules/legend1/set7NamedEffectsC";
 import { isSet8CChoiceEffect } from "../rules/legend1/set8NamedEffectsC";
 import { isSet9CChoiceEffect } from "../rules/legend1/set9NamedEffectsC";
@@ -750,6 +754,16 @@ function cpuWouldCancelProcedureUncached(state: GameState, playerId: PlayerId, a
   return false;
 }
 
+/**
+ * 合体の判定を、合法手の一覧（core/legalActions.ts getLegalActions）と同じ前提で行う。
+ * 「※このカードの追加条件は、…のとき、次のように変更される」（XG6-019 ダイボウケンの捨札7枚以上など）を反映した定義と、
+ * 素材の特徴の文脈を使わないと、合法な素材を「選べない」と判断して合体を取り消していた。
+ */
+function inZordRules<T>(state: GameState, fn: (effective: GameState) => T): T {
+  const effective = withEffectiveRushConditionDefinitions(state);
+  return withZordFeatureContext(effective, () => fn(effective));
+}
+
 export function pickBeginZordSetup(
   state: GameState,
   playerId: PlayerId,
@@ -759,7 +773,7 @@ export function pickBeginZordSetup(
 
   for (const action of actions) {
     if (action.type !== "begin_zord_setup" || action.playerId !== playerId) continue;
-    if (!canBeginZordSetup(state, playerId, action.zordInstanceId)) continue;
+    if (!inZordRules(state, (eff) => canBeginZordSetup(eff, playerId, action.zordInstanceId))) continue;
     if (findDirectZordRushAction(state, playerId, action.zordInstanceId)) continue;
 
     const card = state.players[playerId].hand.find(
@@ -839,7 +853,7 @@ export function pickZordSetupStep(
   const setup = state.pendingZordSetup;
   if (!setup || setup.playerId !== playerId) return null;
 
-  const resolves = listZordSetupResolveActions(state, setup);
+  const resolves = inZordRules(state, (eff) => listZordSetupResolveActions(eff, setup));
   if (resolves.length === 0) {
     return { type: "cancel_zord_setup", playerId };
   }
@@ -853,11 +867,13 @@ export function pickZordSetupStep(
   let best = resolves[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
   for (const action of resolves) {
-    const advanced = advanceZordSetup(state, setup, {
-      materialInstanceId: action.materialInstanceId,
-      destination: action.destination,
-      paymentPath: action.paymentPath,
-    });
+    const advanced = inZordRules(state, (eff) =>
+      advanceZordSetup(eff, setup, {
+        materialInstanceId: action.materialInstanceId,
+        destination: action.destination,
+        paymentPath: action.paymentPath,
+      }),
+    );
     if (advanced.kind === "rush") {
       const score = scoreRushAction(state, advanced.action);
       if (score > bestScore) {
@@ -1379,8 +1395,13 @@ function pickChoiceByEvaluation(state: GameState, pending: PendingEffectChoice, 
 /** 置き換えた後の盤面が、置き換えない盤面よりこれだけ良いときだけ置き換える（同じくらいなら場をそのままにする）。 */
 const RESIDENT_SWAP_MARGIN = 50;
 
+/** 置き換えの選択（場のユニット → 重ねたカード → 追加条件の支払い方・送り先・素材）。 */
+const RESIDENT_SWAP_CHOICES = new Set([RIDER_PASS_UNIT, RIDER_PASS_CARD, RIDER_PASS_PAY_MODE, RIDER_PASS_DESTINATION, RIDER_PASS_MATERIAL]);
+/** 置き換えの続きを読む深さ（素材は1枚ずつ選ぶ。追加条件の素材は多くて4枚: SK-004）。 */
+const RESIDENT_SWAP_DEPTH = 8;
+
 /**
- * 重ねたカードと場のユニットの置き換え（RK-022 ライダーパス・RK-080 超変身・RK-082 オルタフォース）。重ねたカードを選ぶ選択は
+ * 重ねたカードと場のユニットの置き換え（RK-022 ライダーパス・RK-080 超変身・RK-082 オルタフォース）。場のユニット → 重ねたカードの順に選ぶ。重ねたカードを選ぶ選択は
  * 「1 枚選ぶ」形（scry_keep_one）で読みの対象にならず、簡易の選び方は見送っていたので、起動しても一度も置き換えなかった
  * （2026-10-26 の見直し）。重ねたカードと場のユニットの組を全部置き換えてみて、盤面の評価が一番良い組を選ぶ。
  */
@@ -1389,20 +1410,26 @@ export function pickResidentSwapChoice(
   pending: PendingEffectChoice,
   actions: GameAction[],
 ): GameAction | null {
-  if (pending.effectId !== RIDER_PASS_CARD && pending.effectId !== RIDER_PASS_UNIT) return null;
+  if (!RESIDENT_SWAP_CHOICES.has(pending.effectId)) return null;
   const playerId = pending.playerId;
+  // 置き換えの続き（追加条件の素材・送り先・支払い方の選択。2026-11-30）があれば、その中で一番良いものまで読む。
+  const scoreAfter = (after: GameState, depth: number): number => {
+    const next = after.pendingEffectChoice;
+    if (!next || !RESIDENT_SWAP_CHOICES.has(next.effectId) || next.playerId !== playerId || depth >= RESIDENT_SWAP_DEPTH) {
+      return evaluateState(after, playerId);
+    }
+    let best = Number.NEGATIVE_INFINITY;
+    for (const a of getLegalActions(after)) {
+      if (a.type !== "resolve_effect_choice") continue;
+      const r = applyAction(after, a);
+      if (r.ok) best = Math.max(best, scoreAfter(r.state, depth + 1));
+    }
+    return best === Number.NEGATIVE_INFINITY ? evaluateState(after, playerId) : best;
+  };
   const scoreOf = (action: GameAction): number => {
     const result = applyAction(state, action);
     if (!result.ok) return Number.NEGATIVE_INFINITY;
-    if (pending.effectId === RIDER_PASS_UNIT) return evaluateState(result.state, playerId);
-    // 重ねたカードを選んだ後: 置き換える場のユニットの選択で一番良いもの。
-    let best = Number.NEGATIVE_INFINITY;
-    for (const unit of getLegalActions(result.state)) {
-      if (unit.type !== "resolve_effect_choice") continue;
-      const swapped = applyAction(result.state, unit);
-      if (swapped.ok) best = Math.max(best, evaluateState(swapped.state, playerId));
-    }
-    return best;
+    return scoreAfter(result.state, 0);
   };
   let best: GameAction | null = null;
   let bestScore = Number.NEGATIVE_INFINITY;
@@ -1437,6 +1464,25 @@ export function pickEffectChoice(
     const picked = pickEffectChoice(innerState, inner, getLegalActions(innerState));
     if (picked?.type === "skip_effect_choice" && skip) return skip;
     return actions.find((a) => a.type === "confirm_effect_choice") ?? skip ?? null;
+  }
+
+  // 必要パワー「－」のカードを必要パワーを満たした状態で効果で出す: 追加条件を使う（素材を送って必要パワー0）か使わないか
+  // （rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。どちらも出せるので、出した後の局面を比べて選ぶ
+  // （素材をパワーゾーンに送るとパワーが増えるが、場のユニットが減る）。
+  if (pending.effectId === EFFECT_RUSH_PAY_MODE || pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID) {
+    let best: GameAction | null = null;
+    let bestScore = -Infinity;
+    for (const action of actions) {
+      if (action.type !== "resolve_effect_choice") continue;
+      const result = applyAction(state, action);
+      if (!result.ok) continue;
+      const score = evaluateState(result.state, playerId);
+      if (score > bestScore) {
+        bestScore = score;
+        best = action;
+      }
+    }
+    return best ?? actions.find((a) => a.type === "resolve_effect_choice") ?? skip ?? null;
   }
 
   // 「好きな順で山札の下（上）に戻す」（rules/deckOrder.ts）: 選び直さず、並びどおりに番号を付けて確定する。
@@ -1494,8 +1540,9 @@ export function pickEffectChoice(
     return (cpuAcceptsOptionalEffect(state, pending) ? confirm : skip) ?? skip ?? confirm ?? null;
   }
 
-  if (pending.kind === "simultaneous_order" && (pending.mutualDestructionMeta || pending.battleDestroyOrderMeta)) {
+  if (pending.kind === "simultaneous_order" && (pending.mutualDestructionMeta || pending.battleDestroyOrderMeta || pending.loopPriorityMeta)) {
     // ルール: R-BTL-02, R-SIM-01 — 相打ちの処理順: 各順で処理した結果を評価し、自分に有利な順を選ぶ。
+    // 同時に誘発した効果の処理順（rules/triggerOrder.ts）・ループで優先する効果（R-SIM-02。rules/loopPriority.ts）も同じ。
     let best: GameAction | null = null;
     let bestScore = -Infinity;
     for (const action of actions) {

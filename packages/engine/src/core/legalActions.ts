@@ -16,7 +16,7 @@ import type { GameState, PendingEffectChoice, PlayerId, PlayerState } from "../t
 import { isCostWindowSatisfied } from "./costWindow";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { hasAutoBattleEntryOnRushNote, isSameCardIdentity } from "@rangers-strike/cards";
-import { canWingAttackFromRush, canHoldForWing, canCancelWingHold } from "../keywords/battleKeywords";
+import { canWingAttackFromRush, canHoldForWing, canCancelWingHold, applyHoldForWing } from "../keywords/battleKeywords";
 import { canRiderMountVehicle, canMountRideIntoBattle } from "../keywords/ride";
 import {
   canPlayOperationCard,
@@ -126,7 +126,7 @@ import { canDeclareRush, rushPowerBudget } from "../rules/rushDeclaration";
 import { jaryuInvasionAllowsRushWithoutHold } from "../rules/jaryuInvasion";
 import { listKamenRideAbilityUnits } from "../rules/riderKickEffects";
 import { SCRAMBLE_EFFECT_ID, listFieldActivatedAbilityCards } from "../rules/fieldActivatedAbilities";
-import { isErrataConfirmableChoice } from "../rules/errataCardEffects";
+import { isErrataConfirmableChoice, riderPassTargetIds } from "../rules/errataCardEffects";
 import { isSet4ConfirmableChoice, magiPunchCounterIds } from "../rules/legend1/set4NamedEffects";
 import { giantBombCounterIds, isSet5AConfirmableChoice, operationPaymentCategories } from "../rules/legend1/set5NamedEffectsA";
 import { isSet6AuditConfirmableChoice } from "../rules/legend1/set6AuditFixes";
@@ -177,7 +177,7 @@ import { canConfirmSet9BChoice, isSet9BChoiceEffect } from "../rules/legend1/set
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { needsHoldExtraCommand, needsZordExtendedMaterial } from "../rules/zordExtended";
 import { isSet7BConfirmableChoice } from "../rules/legend1/set7NamedEffectsB";
-import { magiTicketUsable, stageMagiTicket } from "../rules/legend1/set5NamedEffects";
+import { magiTicketCounterCandidates, magiTicketUsable, stageMagiTicket } from "../rules/legend1/set5NamedEffects";
 import { countAvailablePower } from "./power";
 import { battleActBlocked, canSelfRushFromZone } from "../rules/keywordGapRuntime";
 import { appendIcyRushActions, icyStateForAction } from "../rules/legend1/icyLastResort";
@@ -857,6 +857,13 @@ function appendActivateResidentOperationActions(
       continue;
     }
     if (!canActivateResidentOperation(state, playerId, card.instanceId)) continue;
+    // 置き換えの常駐（RK-022・RK-080・RK-082）: 置き換える場のユニットごとの手（場のユニットを先に選ぶ。2026-11-05 利用者の要望）。
+    if (swapResidentFeature(card.cardId)) {
+      for (const targetInstanceId of riderPassTargetIds(state, playerId, card)) {
+        actions.push({ type: "activate_resident_operation", playerId, operationInstanceId: card.instanceId, targetInstanceId });
+      }
+      continue;
+    }
     actions.push({
       type: "activate_resident_operation",
       playerId,
@@ -1991,9 +1998,11 @@ function appendBattleEntryActions(
   }
   // 「「MA」の自軍コマンドを１つホールドして、次の効果を発動できる⇒…」（NC。rules/holdToActivate.ts）は
   // 出た直後の行動ウィンドウで起動できる。
+  // RS-379 は上の【雷の雄叫び】でもう出しているので、同じ手を2つ並べない。
   if (
     isHoldToActivateNc(unit.cardId) &&
-    listFieldActivatedAbilityCards(state, playerId).includes(pending.instanceId)
+    listFieldActivatedAbilityCards(state, playerId).includes(pending.instanceId) &&
+    !actions.some((a) => a.type === "activate_field_unit_ability" && a.unitInstanceId === pending.instanceId)
   ) {
     actions.push({ type: "activate_field_unit_ability", playerId, unitInstanceId: pending.instanceId });
   }
@@ -2099,12 +2108,41 @@ export function getLegalActions(input: GameState): GameAction[] {
   // XG3-024・XG3-025（ラッシュフェイズのかわりに発動した後）の絞り込み（rules/xg3/xg3Effects.ts）。
   const computed = filterXg3LegalActions(state, xg1ForcedAttackFilter(state, runWithStateRng(input, () => withZordFeatureContext(state, () => getLegalActionsCoreWithMemo(state))).value));
   // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、発動する・しないだけ（rules/revealGate.ts）。
-  const actions = revealGateActions(state, computed) ?? computed;
+  const actions = appendMagiTicketCounterActions(input, revealGateActions(state, computed) ?? computed);
   if (cache && engineSideEffectCount() === sideEffectsBefore) {
     for (const action of actions) deepFreeze(action);
     cache.set(input, [...actions]);
   }
   return actions;
+}
+
+let magiTicketCounterDepth = 0;
+
+/**
+ * RS-325【マジチケット】: 自軍コマンドゾーンのリリース状態のカウンターを、手札にあるものとして使える窓（敵軍ターンの反応・
+ * RS-255 巨大化爆弾の窓等）では use_magi_ticket（counter）を足す（faq-card-5 RS-325 Q3）。そのカードを手札に移し、
+ * ホールド状態の写しをコマンドゾーンに置いた状態（stageMagiTicket）で play_counter が合法かで決める。
+ */
+function appendMagiTicketCounterActions(state: GameState, actions: GameAction[]): GameAction[] {
+  if (magiTicketCounterDepth > 0 || state.winner) return actions;
+  let out = actions;
+  for (const pid of ["player1", "player2"] as const) {
+    for (const card of magiTicketCounterCandidates(state, pid)) {
+      const staged = stageMagiTicket(state, pid, card.instanceId, "counter_category");
+      if (!staged) continue;
+      magiTicketCounterDepth += 1;
+      let inner: GameAction[];
+      try {
+        inner = getLegalActions(staged);
+      } finally {
+        magiTicketCounterDepth -= 1;
+      }
+      if (!inner.some((a) => a.type === "play_counter" && a.playerId === pid && a.instanceId === card.instanceId && !a.substituteInstanceId)) continue;
+      if (out === actions) out = [...actions];
+      out.push({ type: "use_magi_ticket", playerId: pid, instanceId: card.instanceId, counter: true });
+    }
+  }
+  return out;
 }
 
 function getLegalActionsCore(state: GameState): GameAction[] {
@@ -2555,7 +2593,7 @@ function getLegalActionsCore(state: GameState): GameAction[] {
       }
 
       for (const card of player.rush) {
-        if (canHoldForWing(state, playerId, card)) {
+        if (canHoldForWing(state, playerId, card) && wingHoldHasAttackTarget(state, playerId, card.instanceId)) {
           actions.push({
             type: "hold_for_wing",
             playerId,
@@ -2710,6 +2748,23 @@ function getLegalActionsCore(state: GameState): GameAction[] {
   }
 
   return actions;
+}
+
+/**
+ * ウイングは「ラッシュエリアでホールドして、ラッシュエリアからアタックできる」能力で、ホールドはアタックの一部。
+ * ホールドしたあとアタックできる敵軍ユニットがいなければ発動できない（空打ちでホールド数を増やす等はできない）。
+ */
+function wingHoldHasAttackTarget(state: GameState, playerId: PlayerId, instanceId: string): boolean {
+  const held = applyHoldForWing(state, playerId, instanceId);
+  if (!held) return false;
+  const attacker = held.players[playerId].rush.find((c) => c.instanceId === instanceId);
+  if (!attacker || !canWingAttackFromRush(held, playerId, attacker)) return false;
+  if (unitCannotInitiateAttack(attacker.cardId)) return false;
+  const enemyId = opponent(playerId);
+  const enemy = held.players[enemyId];
+  return [...enemy.battle, ...enemy.rush].some((defender) =>
+    canAttackDefender(held, playerId, instanceId, enemyId, defender.instanceId, canAttackRushWithYellowThunder),
+  );
 }
 
 export function isLegalAction(state: GameState, action: GameAction): boolean {
@@ -2989,9 +3044,11 @@ function actionsEqual(a: GameAction, b: GameAction): boolean {
     );
   }
   if (a.type === "activate_resident_operation" && b.type === "activate_resident_operation") {
+    // 置き換えるユニットを省いた手（b）は、どのユニットの手とも同じ（起動してからユニットを選ぶ）。
     return (
       a.playerId === b.playerId &&
-      a.operationInstanceId === b.operationInstanceId
+      a.operationInstanceId === b.operationInstanceId &&
+      (b.targetInstanceId === undefined || a.targetInstanceId === b.targetInstanceId)
     );
   }
   if (a.type === "confirm_shiron_reveal" && b.type === "confirm_shiron_reveal") {

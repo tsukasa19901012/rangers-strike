@@ -1,3 +1,4 @@
+import { noteDestroyedForLog } from "../log/destroyTracker";
 import { xg7UsableAsName } from "./xg7/xg7Fields";
 import type { GameState, PlayerId } from "../types/game";
 import { openSet9ADestroyedEffects } from "./legend1/set9NamedEffectsA";
@@ -19,6 +20,7 @@ import { resolveAbaRedDestroyDamage } from "./namedUnitEffects";
 import { tagOpenedDestroyTrigger } from "./destroyTriggerTiming";
 import type { DeferredDestroyTrigger, DestroyedFactInfo } from "../types/game";
 import { GRAND_LINER_RUSH, gekidoSourcesForDestroyed, openGekidoZan, openGrandLinerRush } from "./legend1/set7NamedEffectsB";
+import { createResultCutter } from "../log/effectResult";
 
 
 /** Finds a named unit in the player's command OR discard zone and rushes it. */
@@ -180,6 +182,8 @@ export function resolveUnitLeftZoneEffectsImpl(
 ): { state: GameState; logs: string[] } {
   let nextState = state;
   const logs: string[] = [];
+  // 効果を1つ解決するごとに、その結果をその効果の行に書く（log/effectResult.ts createResultCutter）。
+  const cut = createResultCutter(nextState, logs);
 
   if (
     (ctx.fromZone === "rush" || ctx.fromZone === "battle") &&
@@ -187,6 +191,7 @@ export function resolveUnitLeftZoneEffectsImpl(
     ctx.cardId === "RS-580"
   ) {
     nextState = applyHungerGodCeaseShuffle(nextState, [ctx.instanceId]);
+    nextState = cut(nextState);
   }
 
   const wentToDiscard = ctx.toZone === "discard";
@@ -195,7 +200,10 @@ export function resolveUnitLeftZoneEffectsImpl(
   if (!destroyed) {
     return { state: nextState, logs };
   }
+  // 効果の結果のログで「撃破した」と書くため（log/destroyTracker.ts）。
+  noteDestroyedForLog(ctx.instanceId);
   nextState = applyDarkLawDrawOnEnemyDestroyed(nextState, ctx);
+  nextState = cut(nextState);
   const gekidoSources = gekidoSourcesForDestroyed(nextState, ctx);
   const factInfo: DestroyedFactInfo | undefined =
     gekidoSources.length > 0 ? { gekidoSources, phasePlayerId: ctx.phasePlayerId } : undefined;
@@ -220,6 +228,7 @@ export function resolveUnitLeftZoneEffectsImpl(
   const fact = resolveDestroyedFactEffects(nextState, ctx.ownerPlayerId, ctx.cardId, factInfo);
   nextState = fact.state;
   logs.push(...fact.logs);
+  nextState = cut(nextState);
   if (!wentToDiscard) {
     // 撃破されたが捨札以外（パワーゾーン等）に置かれた: 「撃破されて捨札になったとき」は発動しない（R-REPL-02）。
     return { state: nextState, logs };
@@ -245,6 +254,8 @@ export function resolveAfterDiscardDestroyEffects(
 ): { state: GameState; logs: string[] } {
   let nextState = state;
   const logs: string[] = [];
+  // 効果を1つ解決するごとに、その結果をその効果の行に書く（log/effectResult.ts createResultCutter）。
+  const cut = createResultCutter(nextState, logs);
   const beforeAfterDiscard = nextState;
 
   // 下で個別に解決するカード（RS-427・RS-428）は DSL（文言の正規化で on_destroy の選択になる）を通さない。
@@ -261,6 +272,7 @@ export function resolveAfterDiscardDestroyEffects(
     });
     nextState = destroyDsl.state;
     logs.push(...destroyDsl.logs);
+    nextState = cut(nextState);
   }
 
   // 「※これが撃破されて捨札になったとき、自軍捨札の「X」を1枚選び…ラッシュエリアに出す」は
@@ -279,6 +291,7 @@ export function resolveAfterDiscardDestroyEffects(
         to: "rush",
       });
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "super_geki_yellow_reanimate"));
+      nextState = cut(nextState);
     } else if (gekiInDiscard.length > 1) {
       const withChoice = startSelectUnitChoice(nextState, {
         playerId: ctx.ownerPlayerId,
@@ -292,6 +305,7 @@ export function resolveAfterDiscardDestroyEffects(
       if (withChoice) {
         nextState = withChoice;
         logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "super_geki_yellow_reanimate_choice"));
+        nextState = cut(nextState);
       }
     }
   }
@@ -310,6 +324,7 @@ export function resolveAfterDiscardDestroyEffects(
         to: "rush",
       });
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "geki_blue_reanimate"));
+      nextState = cut(nextState);
     } else if (targets.length > 1) {
       const withChoice = startSelectUnitChoice(nextState, {
         playerId: ctx.ownerPlayerId,
@@ -323,6 +338,7 @@ export function resolveAfterDiscardDestroyEffects(
       if (withChoice) {
         nextState = withChoice;
         logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "geki_blue_reanimate_choice"));
+        nextState = cut(nextState);
       }
     }
   }
@@ -331,6 +347,7 @@ export function resolveAfterDiscardDestroyEffects(
   if (ctx.cardId === "XG2-099") {
     const result = reanimateNamedToRush(nextState, ctx, "カメロック", "camerock_reanimate");
     nextState = result.state;
+    nextState = cut(nextState);
     if (result.log) logs.push(result.log);
   }
 
@@ -338,6 +355,7 @@ export function resolveAfterDiscardDestroyEffects(
   if (ctx.cardId === "XG3-099") {
     const result = reanimateNamedToRush(nextState, ctx, "ロボタック", "robotack_reanimate");
     nextState = result.state;
+    nextState = cut(nextState);
     if (result.log) logs.push(result.log);
   }
 
@@ -347,6 +365,7 @@ export function resolveAfterDiscardDestroyEffects(
   if (ctx.cardId === "XG7-063") {
     const result = reanimateNamedToRush(nextState, ctx, "シャークラー", "sharklar_reanimate");
     nextState = result.state;
+    nextState = cut(nextState);
     if (result.log) logs.push(result.log);
   }
 
@@ -364,6 +383,7 @@ export function resolveAfterDiscardDestroyEffects(
         to: "rush",
       });
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "maji_lion_parts_reanimate"));
+      nextState = cut(nextState);
     }
   }
 
@@ -385,6 +405,7 @@ export function resolveAfterDiscardDestroyEffects(
         to: "rush",
       });
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "super_geki_red_reanimate"));
+      nextState = cut(nextState);
     } else if (superInHand.length > 0 && baseInDiscard.length === 0) {
       // Only hand option: move スーパーゲキレッド from hand to rush
       const target = superInHand[0]!;
@@ -399,6 +420,7 @@ export function resolveAfterDiscardDestroyEffects(
         }),
       };
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "super_geki_red_reanimate"));
+      nextState = cut(nextState);
     } else if (superInHand.length > 0 && baseInDiscard.length > 0) {
       // 両方あればどちらか1枚をプレイヤーが選ぶ（「どちらか1枚を選び」atwiki/page-509。見送れない）。
       nextState = startSuperGekiRedChoice(
@@ -409,6 +431,7 @@ export function resolveAfterDiscardDestroyEffects(
         baseInDiscard.map((c) => c.instanceId),
       );
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, "super_geki_red_reanimate_choice"));
+      nextState = cut(nextState);
     }
   }
 
@@ -419,17 +442,22 @@ export function resolveAfterDiscardDestroyEffects(
     if (withChoice) {
       nextState = withChoice;
       logs.push(buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, nextState.definitions, GRAND_LINER_RUSH));
+      nextState = cut(nextState);
     }
   }
 
   // RS-435 アレ（※常駐）: 敵軍ターン中、特徴「忍者」の自軍ユニットが撃破されて捨札になったとき（rules/legend1/set7NamedEffectsA.ts）。
   nextState = applySet7AAfterDiscard(nextState, ctx);
+  nextState = cut(nextState);
   // RS-678【ランドスライサー】: このターン、次に自軍 S ユニットが撃破されて捨札になったとき（rules/legend1/set9NamedEffectsD.ts）。
   nextState = applySet9DAfterDiscard(nextState, ctx);
+  nextState = cut(nextState);
   // XG2-041【真・土煙の舞い】: このターン、次に自軍 S ユニットが撃破されて捨札になったとき（rules/legend1/otherLinesNamedEffects.ts）。
   nextState = applyOtherLinesAfterDiscard(nextState, ctx);
+  nextState = cut(nextState);
   // RK-003 カイゾーグ（※常駐）: 敵軍ターン中、自軍 S ユニットが撃破されて捨札になったとき（rules/rk/rk1NamedEffects.ts）。
   nextState = applyRk1AfterDiscard(nextState, ctx);
+  nextState = cut(nextState);
 
   return { state: tagOpenedDestroyTrigger(beforeAfterDiscard, nextState, "after_discard"), logs };
 }

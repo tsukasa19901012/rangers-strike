@@ -5,6 +5,7 @@
  * - `tryResolveSet4Choice` / `trySkipSet4Choice` / `tryConfirmSet4Choice`: このモジュールが開いた選択の解決。
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
+import { lookCtx, openDeckLook } from "../deckLook";
 import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { bounceToHand } from "../bounce";
@@ -476,6 +477,7 @@ function openFlowerCarnival(state: GameState, endingPlayerId: PlayerId): GameSta
     phasePlayerId: endingPlayerId,
     validInstanceIds: ids,
     selectCount: 1,
+    multiPick: {},
     optional: true,
   });
 }
@@ -597,7 +599,8 @@ function providerBaseCandidates(state: GameState, playerId: PlayerId, exclude: s
 
 function beginProviderBase(state: GameState, ctx: GrantKeywordContext): GameState {
   const ids = providerBaseCandidates(state, ctx.playerId, []);
-  if (ids.length === 0) return finishProviderBaseWith(state, ctx.playerId, []);
+  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+  if (ids.length === 0) return openDeckLook(finishProviderBaseWith(state, ctx.playerId, []), lookCtx(ctx), ctx.sourceCardId);
   return openEffectChoice(state, {
     playerId: ctx.playerId,
     effectId: PROVIDER_BASE_EFFECT_ID,
@@ -738,7 +741,8 @@ export function emergencyRequestEnemyCommandIds(
 ): string[] {
   if (!rushingCardId) return [];
   if (state.phase !== "rush" || state.activePlayer !== playerId) return [];
-  if (getDefinition(state.definitions, rushingCardId)?.size !== "M") return [];
+  const rushing = getDefinition(state.definitions, rushingCardId);
+  if (rushing?.type !== "unit" || rushing.size !== "M") return [];
   if (!state.players[playerId].rush.some((c) => isTuckCard(state, c.cardId))) return [];
   return state.players[opponent(playerId)].command.filter((c) => c.commandHeld).map((c) => c.instanceId);
 }
@@ -934,6 +938,8 @@ export function tryRideRaptorOnRush(
   if (!raptor) return state;
   const rushed = findInZone(player, "rush", rushedInstanceId)?.card;
   if (!rushed || !isSmallUnit(state.definitions, rushed)) return state;
+  // 「Sユニットをラッシュしたとき」— S ビークル（XG4-049 アクロバッター等）のラッシュでは発動しない。
+  if (getDefinition(state.definitions, rushed.cardId)?.type !== "unit") return state;
   // 自軍コマンド（コールのユニットを含む）をホールドしてラッシュしたか。
   const payment = player.lastRushPayment;
   if (!payment || payment.rushedInstanceId !== rushedInstanceId || payment.holdInstanceIds.length === 0) return state;

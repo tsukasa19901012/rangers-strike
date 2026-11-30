@@ -7,6 +7,9 @@ import { ListCursor, type LogicalInput } from "../input/actions";
 import type { Platform } from "../platform/interfaces";
 import { SettingsStore, type AutoplayRequest, type CustomDeck, type Settings } from "../platform/settings";
 import { GameSession } from "../session/session";
+import { TurnCutIn, type TurnCutInView } from "./turnCutIn";
+import { RemoteSession } from "../session/remoteSession";
+import { opponentPayingDamage, ReplayPlayer, type ReplayView } from "../session/replay";
 import { PLAYER_LABELS } from "../text/labels";
 import { fitLine, wrapText, type WrapOptions } from "../text/wrap";
 import { boardLines, buildBoardView, buildPendingView, pendingLines } from "../view/board";
@@ -58,6 +61,16 @@ export type ControllerOptions = {
   cardArt?: boolean;
   /** The shell shares decks, reads pasted card lists and draws a deck as card images (adds the deck builder's 共有する / テキストから取り込む / デッキ一覧 rows). */
   deckSharing?: boolean;
+  /**
+   * The shell plays the other side's moves back one by one (replayView): ラッシュ, NC, アタック, ストライク, カウンター…
+   * A CPU match then waits for each step to finish before the CPU's next move.
+   */
+  replay?: boolean;
+  /**
+   * The shell shows a band 「CPUのターン」 / 「あなたのターン」 when the turn passes (turnCutInView), after the replay of
+   * the moves before it. The CPU's first move waits until the band is gone.
+   */
+  turnCutIn?: boolean;
   /** Shell-specific screen geometry for the match and the deck builder (defaults: the Vita layout). */
   layouts?: {
     match?: (viewport: Viewport) => GuiGeometry;
@@ -111,6 +124,10 @@ export class AppController {
   private autoplayWait = 0;
   /** The match continues a shared board: it is not added to the records. */
   private sharedMatch = false;
+  /** The other side's moves played back one by one (only with options.replay). */
+  private readonly replay: ReplayPlayer | null;
+  /** The turn-change band (only with options.turnCutIn). */
+  private readonly turnCutIn: TurnCutIn | null;
 
   constructor(options: ControllerOptions) {
     this.platform = options.platform;
@@ -122,6 +139,8 @@ export class AppController {
     this.fontPx = options.fontPx;
     this.layout = computeLayout(options.viewport, options.fontPx);
     this.cpuDelayFrames = options.cpuDelayFrames ?? 8;
+    this.replay = options.replay ? new ReplayPlayer() : null;
+    this.turnCutIn = options.turnCutIn ? new TurnCutIn() : null;
     this.seed = options.seed ?? (() => Math.floor(options.platform.clock()) % 1_000_000);
     this.settingsStore = new SettingsStore(options.platform.storage);
     this.settings = this.settingsStore.load({
@@ -184,6 +203,11 @@ export class AppController {
     this.touch();
   }
 
+  /** What ending the turn now would skip (ask before ending), or null. */
+  endTurnWarning(): string | null {
+    return this.screen === "match" ? (this.gui?.endTurnWarning() ?? null) : null;
+  }
+
   /** The end-turn button is still ending phases. */
   get endingTurn(): boolean {
     return this.gui?.endingTurn ?? false;
@@ -200,6 +224,13 @@ export class AppController {
   /** Match: shows other cards of a board row that does not fit them all (GuiMatch.scrollRow). */
   scrollRow(row: number, delta: number): boolean {
     if (!this.gui || this.screen !== "match" || !this.gui.scrollRow(row, delta)) return false;
+    this.touch();
+    return true;
+  }
+
+  /** Match: scrolls the open log; positive goes back to older lines (GuiMatch.scrollLog). */
+  scrollLog(delta: number): boolean {
+    if (!this.gui || this.screen !== "match" || !this.gui.scrollLog(delta)) return false;
     this.touch();
     return true;
   }
@@ -493,6 +524,8 @@ export class AppController {
 
   /** The board of the match in progress, for the share button (null outside a match). */
   sharePayload(): SharePayload | null {
+    // A 対人戦 board is one player's view (the other side's cards hidden): it cannot be played on as a CPU match.
+    if (this.session instanceof RemoteSession) return null;
     return this.screen === "match" && this.session ? buildSharePayload(this.session) : null;
   }
 
@@ -502,6 +535,42 @@ export class AppController {
    */
   startSharedMatch(shared: SharePayload): void {
     this.startMatch(shared);
+  }
+
+  /**
+   * 対人戦: the deck chosen as 「あなたのデッキ」, as the room API takes it (a starter by id, a deck of one's own
+   * as its card ids, one per copy). The deck rules are not checked (仕様: 自作も可・検査なし).
+   */
+  onlineDeck(): { starter: string } | { cards: string[] } | { error: string } {
+    const id = this.settings.humanDeck;
+    if (!id.startsWith(CUSTOM_DECK_PREFIX)) return { starter: id };
+    const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === id);
+    if (!deck) return { error: "デッキが見つかりません" };
+    const cards = deck.entries.flatMap((e) => Array.from({ length: e.count }, () => e.cardId));
+    if (cards.length === 0) return { error: `${deck.name}: カードがありません` };
+    return { cards };
+  }
+
+  /**
+   * Starts showing a 対人戦 match (the shell made the session from the server's first view). The engine is the
+   * session's: legal moves come from the server.
+   */
+  startRemoteMatch(session: RemoteSession): void {
+    this.session = session;
+    this.sharedMatch = false;
+    this.gui = this.guiEnabled ? new GuiMatch(session.engine, session, this.viewport, this.cardArt, this.layouts.match) : null;
+    if (this.gui) this.gui.assist = assistSettings(this.settings);
+    this.screen = "match";
+    this.tab = 1;
+    this.message = "対戦開始";
+    this.framesSinceCpu = 0;
+    this.turnCutIn?.reset();
+    this.afterStateChange();
+  }
+
+  /** The 対人戦 session in progress (null in a CPU match or outside a match). */
+  get remoteSession(): RemoteSession | null {
+    return this.session instanceof RemoteSession ? this.session : null;
   }
 
   startMatch(shared?: SharePayload): void {
@@ -542,6 +611,7 @@ export class AppController {
       this.tab = 1;
       this.message = shared ? "共有された場面から再開" : "対戦開始";
       this.framesSinceCpu = 0;
+      this.turnCutIn?.reset();
       this.afterStateChange();
     };
     if (isPromise(loaded)) {
@@ -571,12 +641,30 @@ export class AppController {
       return changed;
     }
     const session = this.session;
-    if (this.screen !== "match" || !session) return false;
-    if (session.winner) {
+    if (this.screen !== "match" || !session) {
+      this.replay?.clear();
+      return false;
+    }
+    let remoteChanged = false;
+    if (session instanceof RemoteSession) {
+      // 対人戦: take in what the server sent, send the next move, poll.
+      remoteChanged = session.frame();
+      const notice = session.takeNotice();
+      if (notice) {
+        this.message = notice;
+        if (this.gui) this.gui.message = notice;
+        remoteChanged = true;
+      }
+      if (remoteChanged) this.afterStateChange();
+    }
+    if (session.over) {
       this.finishMatch();
       return true;
     }
-    const toastChanged = this.gui?.frame() ?? false;
+    const replaying = this.stepReplay(session);
+    // Autoplay (CPU vs CPU measurement) never waits for the screen.
+    const cutIn = !session.options.humanLevel && (this.turnCutIn?.frame(session.state, session.labels, replaying) ?? false);
+    const toastChanged = (this.gui?.frame() ?? false) || remoteChanged;
     if (toastChanged) this.touch();
     // Cards an effect turned face up stay on screen until the human closes them.
     if (this.gui?.revealShown) return toastChanged;
@@ -589,20 +677,61 @@ export class AppController {
       return true;
     }
     if (session.turnOwner() !== "cpu") return toastChanged;
+    // The CPU's next move waits until the last one has been shown.
+    if (replaying) return toastChanged;
+    // …and its first move of a turn until the turn-change band is gone.
+    if (cutIn) return toastChanged;
     this.framesSinceCpu++;
     if (this.framesSinceCpu < this.cpuDelayFrames) return false;
     this.framesSinceCpu = 0;
     const result = session.cpuStep();
     this.message = result.ok ? result.label : `CPUエラー: ${result.error}`;
     if (this.gui) this.gui.message = this.message;
+    // Its replay starts in this same frame, so a choice it opens for the human (power to flip after a strike) is
+    // never drawn before the move itself.
+    this.collectReplay(session);
     this.afterStateChange();
     return true;
+  }
+
+  /** The turn-change band showing now (null without options.turnCutIn, outside a match or between turn changes). */
+  turnCutInView(): TurnCutInView | null {
+    return this.turnCutIn && this.screen === "match" ? this.turnCutIn.view() : null;
+  }
+
+  /** The step of the other side's moves being played back (null without options.replay or outside a match). */
+  replayView(): ReplayView | null {
+    return this.replay && this.screen === "match" ? this.replay.view() : null;
+  }
+
+  /** Takes in the session's new replay steps and advances the one playing. Returns true while one plays. */
+  /** Moves the session's new replay steps into the queue (autoplay, which never waits for the screen, drops them). */
+  private collectReplay(session: GameSession): void {
+    const events = session.takeReplay();
+    if (this.replay && !session.options.humanLevel) this.replay.push(events);
+  }
+
+  private stepReplay(session: GameSession): boolean {
+    const replay = this.replay;
+    if (!replay) return false;
+    this.collectReplay(session);
+    if (session.options.humanLevel) return false;
+    replay.waiting = session instanceof RemoteSession && opponentPayingDamage(session.state) ? `${session.labels.player2}が裏返すパワーを選んでいます…` : null;
+    replay.frame();
+    return replay.busy;
   }
 
   private finishMatch(): void {
     const session = this.session;
     if (!session || this.screen !== "match") return;
     this.screen = "result";
+    if (session instanceof RemoteSession) {
+      // 対人戦の結果はサーバーが持つ（このデバイスの CPU 戦の記録には入れない）。
+      this.tab = 1;
+      this.resetCursor();
+      this.touch();
+      return;
+    }
     if (!this.sharedMatch) this.settingsStore.addRecord({
       humanDeck: session.options.humanDeck,
       cpuDeck: session.options.cpuDeck,
@@ -629,7 +758,7 @@ export class AppController {
   }
 
   private afterStateChange(): void {
-    if (this.session?.winner) {
+    if (this.session?.over) {
       this.finishMatch();
       return;
     }

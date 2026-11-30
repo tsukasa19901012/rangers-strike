@@ -4,7 +4,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingMorph, PlayerId, PlayerState } from "../types/game";
 import { getDefinition } from "../core/catalog";
 import { findInZone, updatePlayer } from "../core/helpers";
-import { buildLogEntry } from "../log/formatLog";
+import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
 import { openEffectChoice } from "../rules/pendingChoices";
 import { openRushCounterWindow } from "../rules/rushEffects";
@@ -171,12 +171,14 @@ export function applyMorphSwap(
     entry && entry.instanceId === morphUnitInstanceId ? ({ ...entry, instanceId: replacementInstanceId } as T) : entry;
   state = { ...state, pendingBattleEntry: swapEntry(state.pendingBattleEntry), deferredBattleEntry: swapEntry(state.deferredBattleEntry) };
 
-  const log = buildLogEntry(
+  const log = buildMorphSwapLog(
     defenderId,
     "morph_swap",
     morphFound.card.cardId,
-    state.definitions,
     replacementFound.card.cardId,
+    morphFound.zone,
+    replacementFound.zone,
+    state.definitions,
   );
 
   return {

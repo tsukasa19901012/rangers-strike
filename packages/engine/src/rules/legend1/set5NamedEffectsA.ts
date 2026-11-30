@@ -6,11 +6,14 @@
  * - 継続効果・制限の参照関数（BP/SP 補正、バトル進入・アタック・支払いの制限）。
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
+import { magiTicketCounterCandidates } from "./set5NamedEffects";
+import { placeDarkArmorAsDamage } from "./set6NamedEffects348";
+import { lookCtx, openDeckLook } from "../deckLook";
 import { filthyAirActive } from "./otherLinesNamedEffects";
 import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
 import type { Category, CardDefinition } from "@rangers-strike/cards";
 import { cardHasCategory } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId, PlayerState } from "../../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId, PlayerState, RevealedCardNotice } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import {
@@ -35,6 +38,7 @@ import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEffects";
 import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -278,7 +282,7 @@ function beginDeckRush(
     })
     .map((c) => c.instanceId);
   const shuffledState = patchPlayer(state, ctx.playerId, (p) => ({ ...p, deck: shuffled(p.deck) }));
-  if (candidates.length === 0) return shuffledState;
+  if (candidates.length === 0) return deckLookOrNothing(shuffledState, ctx);
   const next = startEffectRush(shuffledState, {
     playerId: ctx.playerId,
     phasePlayerId: ctx.phasePlayerId,
@@ -292,7 +296,14 @@ function beginDeckRush(
     ignorePowerCost,
     alwaysAsk: true,
   });
+  if (next === shuffledState) return deckLookOrNothing(shuffledState, ctx);
   return next.pendingEffectChoice ? discardUsedOperation(next, ctx) : next;
+}
+
+/** 出せるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。窓が開いたら、使ったオペレーションは今捨札にする。 */
+function deckLookOrNothing(state: GameState, ctx: GrantKeywordContext): GameState {
+  const looked = openDeckLook(state, lookCtx(ctx), ctx.sourceCardId);
+  return looked.pendingEffectChoice && looked.pendingEffectChoice !== state.pendingEffectChoice ? discardUsedOperation(looked, ctx) : looked;
 }
 
 // ---------------------------------------------------------------------------
@@ -548,6 +559,8 @@ registerOptionalEffect(ROAR_CONFIRM_EFFECT_ID, {
         buildLogEntry(pending.playerId, "named_effect", "RS-293", state.definitions, `daihoukou:${revealed.map((c) => cardName(state.definitions, c.cardId)).join(",")}`),
       ],
     };
+    // オモテにした3枚は公開情報（DA は捨札、残りは山札の上。残りが1枚以下だと順の窓が開かず、何をオモテにしたか見えなかった）。
+    next = recordReveal(next, { playerId: pending.playerId, ownerId: enemyId, sourceCardId: "RS-293", effectLabel: "吼新星・大咆哮", from: "deck_top", cards: revealedCards(revealed, (c) => (da.some((d) => d.instanceId === c.instanceId) ? "discard" : "deck_top")) });
     if (rest.length < 2) return promoteDeferredBattleEntry(next);
     // 残りを山札の上に好きな順で戻す: 番号を付けて順を選ぶ（rules/deckOrder.ts。1番が一番上）。
     const order = deckOrderChoice(
@@ -592,7 +605,7 @@ registerOptionalEffect(ECHO_CONFIRM_EFFECT_ID, {
 
 function echoDestroyTargets(state: GameState, ownerId: PlayerId): string[] {
   return fieldUnits(state, opponent(ownerId))
-    .filter((c) => defOf(state, c.cardId)?.size === "S")
+    .filter((c) => defOf(state, c.cardId)?.type === "unit" && defOf(state, c.cardId)?.size === "S")
     .map((c) => c.instanceId);
 }
 
@@ -787,11 +800,15 @@ function resolveRockDrop(state: GameState, playerId: PlayerId, instanceId: strin
 
 export const MAG_REPAIR_EFFECT_ID = "mag_repair_faceup";
 
-export function canActivateMagRepair(state: GameState, playerId: PlayerId): boolean {
-  return state.players[playerId].power.some((c) => c.faceDown);
+export function canActivateMagRepair(state: GameState, playerId: PlayerId, card?: CardInstance): boolean {
+  if (state.players[playerId].power.some((c) => c.faceDown)) return true;
+  // RS-350 暗黒の鎧に重ねたマグなら、捨札にしたとき同時にダメージになる鎧をオモテにできる（grnrngr/faq-card-6 RS-350 Q2）。
+  return (card?.stackedCards ?? []).some((c) => c.cardId === "RS-350");
 }
 
-export function openMagRepair(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
+export function openMagRepair(stateIn: GameState, playerId: PlayerId, card: CardInstance): GameState {
+  // 重ねていた暗黒の鎧は、マグを捨札にしたのと同時にダメージになる。そのダメージもオモテにできる（grnrngr/faq-card-6 RS-350 Q2）。
+  const state = placeDarkArmorAsDamage(stateIn, playerId, card);
   const ids = state.players[playerId].power.filter((c) => c.faceDown).map((c) => c.instanceId);
   if (ids.length === 0) return state;
   return openEffectChoice(state, {
@@ -826,9 +843,11 @@ function resolveMagRepair(state: GameState, playerId: PlayerId, instanceId: stri
 export function applyVrvMasterOnRush(state: GameState, playerId: PlayerId, rushedInstanceId: string): GameState {
   const player = state.players[playerId];
   const rushed = player.rush.find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || defOf(state, rushed.cardId)?.size !== "S") return state;
+  if (!rushed || defOf(state, rushed.cardId)?.type !== "unit" || defOf(state, rushed.cardId)?.size !== "S") return state;
   const masters = player.rush.filter((c) => c.cardId === "RS-299" && c.instanceId !== rushedInstanceId);
   let next = state;
+  // オモテにしたカードは公開情報。両プレイヤーの UI が見られるよう記録する（記録しないと何も起きていないように見えた）。
+  const revealed: RevealedCardNotice[] = [];
   for (let i = 0; i < masters.length; i += 1) {
     const top = next.players[playerId].deck[0];
     if (!top) break;
@@ -838,10 +857,12 @@ export function applyVrvMasterOnRush(state: GameState, playerId: PlayerId, rushe
       ...next,
       log: [...next.log, buildLogEntry(playerId, "named_effect", "RS-299", next.definitions, `nottemiNaika:${cardName(next.definitions, top.cardId)}`)],
     };
+    revealed.push(...revealedCards([top], take ? "hand" : "deck_top"));
     if (!take) break;
     next = patchPlayer(next, playerId, (p) => ({ ...p, deck: p.deck.slice(1), hand: [...p.hand, top] }));
   }
-  return next;
+  if (revealed.length === 0) return next;
+  return recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "RS-299", effectLabel: "乗ってみないか？", from: "deck_top", cards: revealed });
 }
 
 // ---------------------------------------------------------------------------
@@ -1205,6 +1226,17 @@ function giantBombWindowBlocked(state: GameState): boolean {
   return radarBlocked(state) || !!(state.pendingBattle || state.pendingStrike || state.pendingRush || state.pendingMorph || state.pendingGiantBomb);
 }
 
+/**
+ * 巨大化爆弾を使えるか: 手札にあるか、RS-325【マジチケット】でコマンドゾーンのものを使えるか（faq-card-5 RS-325 Q3。
+ * 使うときは core/legalActions.ts の use_magi_ticket（counter）。手札に移したものとして applyGiantBombCounter が解決する）。
+ */
+function giantBombAvailable(state: GameState, ownerId: PlayerId): boolean {
+  return (
+    state.players[ownerId].hand.some((c) => c.cardId === GIANT_BOMB_CARD_ID) ||
+    magiTicketCounterCandidates(state, ownerId).some((c) => c.cardId === GIANT_BOMB_CARD_ID)
+  );
+}
+
 /** applyAction の後処理: 敵軍ターン中に「怪人」の自軍ユニットが捨札になり、手札に巨大化爆弾があれば窓を開く。 */
 export function openGiantBombWindow(before: GameState, after: GameState): GameState {
   if (after.winner) return after;
@@ -1214,7 +1246,7 @@ export function openGiantBombWindow(before: GameState, after: GameState): GameSt
   const ownerId = opponent(turnPlayer);
   const owner = after.players[ownerId];
   const prevField = fieldUnits(before, ownerId);
-  const fresh = owner.hand.some((c) => c.cardId === GIANT_BOMB_CARD_ID) && turnPlayer !== ownerId
+  const fresh = giantBombAvailable(after, ownerId) && turnPlayer !== ownerId
     ? owner.discard
         .filter((c) => hasFeature(after, c.cardId, "怪人"))
         .filter((c) => prevField.some((p) => p.instanceId === c.instanceId))
@@ -1231,7 +1263,7 @@ export function openGiantBombWindow(before: GameState, after: GameState): GameSt
     return { ...after, deferredGiantBomb: { ownerId, unitInstanceIds: ids, phasePlayerId: turnPlayer } };
   }
   const cleared: GameState = deferred ? { ...after, deferredGiantBomb: undefined } : after;
-  if (deferred && deferredIds.length > 0 && cleared.players[deferred.ownerId].hand.some((c) => c.cardId === GIANT_BOMB_CARD_ID)) {
+  if (deferred && deferredIds.length > 0 && giantBombAvailable(cleared, deferred.ownerId)) {
     const ids = deferred.ownerId === ownerId ? [...new Set([...deferredIds, ...fresh])] : deferredIds;
     return { ...cleared, pendingGiantBomb: { ownerId: deferred.ownerId, unitInstanceIds: ids, phasePlayerId: deferred.phasePlayerId }, activePlayer: deferred.ownerId };
   }

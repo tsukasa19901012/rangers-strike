@@ -3,10 +3,11 @@
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-082 のビークルとしての扱い・XG2-083 のアタックされるときの BP・XG2-085 の BP・
  * XG2-088 の BP と SP・XG2-093 の選ばれない・XG2-099 のリリースできない・XG2-100・XG2-102 のアタックできない）は rules/xg2/xg2Fields.ts。
  */
+import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { unitOnlySize, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -53,6 +54,7 @@ import {
   xg2Hook,
 } from "./xg2Core";
 import { gateReveal } from "../revealGate";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -290,6 +292,8 @@ function applyEnergy(state: GameState, ctx: GrantKeywordContext): GrantKeywordRe
     requireConditions: true,
     alwaysAsk: true,
   });
+  // 出せるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+  if (next === state) next = openDeckLook(state, { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.triggerSourceInstanceId }, "XG2-087");
   next = patchPlayer(next, ctx.playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) }));
   return { state: next, detail: "xg2_087_energy" };
 }
@@ -531,6 +535,7 @@ xg2Hook("comboEnter", (state, playerId, card) => {
   if (!top) return state;
   let next = patchPlayer(state, playerId, (p) => ({ ...p, deck: [...p.deck.slice(1), top] }));
   if (isUnit(state, top.cardId)) next = addTurnEntry(next, XG2_ZENTOAKU_KEY, playerId, card.instanceId);
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG2-100", effectLabel: "善と悪", from: "deck_top", matched: isUnit(state, top.cardId), cards: revealedCards([top], "deck_bottom") });
   return { ...next, log: [...next.log, logFor(state, playerId, "XG2-100", `xg2_100_reveal:${top.cardId}`)] };
 });
 
@@ -544,7 +549,7 @@ function applyHakaider(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(ctx.playerId);
   const ids = sortedIds(
     enemyUnits(state, ctx.playerId, "XG2-101", (c) => {
-      const size = unitSizeOf(state.definitions, c);
+      const size = unitOnlySize(state.definitions, c);
       return (size === "S" || size === "M") && featuresNow(state, enemyId, c).includes("メカ");
     }, "battle"),
   );

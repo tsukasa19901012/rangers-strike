@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../dsl/grantKeyword";
@@ -23,6 +24,8 @@ import { deckOrderChoice } from "./deckOrder";
 import { isZordUpCost, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import { isMirrorWorld, takeHybridRevealedToHand } from "./rk/rk1NamedEffects";
 import { swapResidentFeature } from "./rk/rk4UnitEffects";
+import { clearTurnRestrictionModifiersForInstance } from "../core/scopedModifiers";
+import { RESTRICTION_IDS } from "../types/scopedModifiers";
 import { countAvailablePower, rushEffectivePowerCost } from "../core/power";
 import { opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
@@ -31,6 +34,12 @@ import {
   openEffectChoice,
   type ChoiceOutcome,
 } from "./pendingChoices";
+import { recordReveal, revealedCards } from "./revealNotice";
+import { PAY_MODE_POWER, PAY_MODE_ZORD_DOWN, planEffectRush } from "./effectRush";
+import { collectZordMaterials } from "./zord";
+import { applyMultipleZordDownMaterials, collectZordDownMaterials } from "./zordDown";
+import { applyExtendedZordPayment, applyMultipleFieldZordMaterials, applyOpponentDrawCost, collectExtendedZordMaterials } from "./zordExtended";
+import { COMMAND_ZONE_MAX } from "../types/game";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -694,6 +703,7 @@ function resolveCounterStrike(state: GameState, playerId: PlayerId, _instanceId:
       deck: [...after.deck.filter((c) => c.instanceId !== top.instanceId), top],
     }),
   };
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: pending.sourceCardId, effectLabel: "カウンターストライク", from: "deck_top", matched: valid, cards: revealedCards([top], "deck_bottom") });
   return {
     state: next,
     log: logFor(
@@ -841,7 +851,13 @@ function lookDenebCandy(state: GameState, playerId: PlayerId): ChoiceOutcome {
   }
   const player = next.players[playerId];
   next = { ...next, ...updatePlayer(next, playerId, { ...player, deck: shuffleDeckCards(player.deck) }) };
-  return { state: continueDenebCandy(next, pending), log };
+  // オペレーションカードがなくても山札を見る窓を開く（rules/deckLook.ts）。閉じたら次の手番へ。
+  const look = deckLookChoice(next, pending, pending.sourceCardId, playerId);
+  const cont = continueDenebCandy(next, pending);
+  if (!look) return { state: cont, log };
+  const after = cont.pendingEffectChoice;
+  if (after) return { state: { ...cont, pendingEffectChoice: { ...look, resumeChoice: after }, activePlayer: look.playerId }, log };
+  return { state: openEffectChoice(cont, look), log };
 }
 
 function resolveDenebCandy(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome {
@@ -1573,17 +1589,86 @@ export const RIDER_PASS_UNIT = "rider_pass_unit";
 /**
  * 出典: atwiki/page-128 — 自軍ラッシュフェイズに重ねたカードから1枚選び、本来の特徴に「DEN-O」を持つ自軍ユニットと
  * 置き換えてもよい（必要パワーと追加条件は満たすこと）。Q6: ラッシュフェイズ中なら何度でも使える。
- * 追加条件のあるカードは、ここでは置き換え先に選べない（追加条件の支払いを伴う置き換えは未対応）。
+ *
+ * 追加条件のあるカードも、追加条件を満たせば置き換え先に選べる（効果のラッシュと同じ判定: rules/effectRush.ts planEffectRush。
+ * R-RUSH-21「必要パワー確認 → 追加条件の実行 → 出す」。コマンドのホールドは不要）。置き換える場のユニット自身は、追加条件の素材に
+ * 使えない（2026-11-30 利用者の判断。公式Q&Aなし。素材にすると置き換える相手が場からいなくなる）。常駐置き場のカードを使う追加条件
+ * （SK-004）では、この常駐と置き換えて出すカードも素材にしない（この常駐を捨札にすると重ねたカードもすべて捨札になる）。
+ * 母艦の代替・デンジ犬アイシー・合体は置き換えでは使わない（該当する重ねたカードが無い）。
  */
-function riderPassCardIds(state: GameState, playerId: PlayerId, op: CardInstance): string[] {
-  const power = countAvailablePower(state, playerId);
+export const RIDER_PASS_MATERIAL = "rider_pass_material";
+export const RIDER_PASS_DESTINATION = "rider_pass_destination";
+export const RIDER_PASS_PAY_MODE = "rider_pass_pay_mode";
+
+type SwapPlan =
+  | { kind: "none"; opponentDraw?: boolean }
+  | { kind: "hold"; ids: string[]; needed: number }
+  | { kind: "up" | "down" | "extended"; ids: string[]; needed: number; destinationChoice: boolean; powerAlternative?: boolean };
+
+/** 置き換える場のユニット unitId を場から除いた仮の状態（追加条件の判定・素材の候補用）。 */
+function withoutFieldUnit(state: GameState, playerId: PlayerId, unitId: string): GameState {
+  const player = state.players[playerId];
+  return {
+    ...state,
+    ...updatePlayer(state, playerId, {
+      ...player,
+      rush: player.rush.filter((c) => c.instanceId !== unitId),
+      battle: player.battle.filter((c) => c.instanceId !== unitId),
+    }),
+  };
+}
+
+/** 追加条件の素材の候補（置き換えるユニット・この常駐・置き換えて出すカードは除く）。 */
+function swapMaterialIds(
+  state: GameState,
+  playerId: PlayerId,
+  op: CardInstance,
+  unitId: string,
+  card: CardInstance,
+  plan: "up" | "down" | "extended",
+): string[] {
+  const owner = withoutFieldUnit(state, playerId, unitId).players[playerId];
+  const ids =
+    plan === "extended"
+      ? collectExtendedZordMaterials(owner, state.definitions, card.cardId, card.instanceId).map((m) => m.card.instanceId)
+      : (plan === "down"
+          ? collectZordDownMaterials(owner, state.definitions, card.cardId, card.instanceId)
+          : collectZordMaterials(owner, state.definitions, card.cardId, card.instanceId)
+        ).map((c) => c.instanceId);
+  const excluded = new Set([unitId, op.instanceId, card.instanceId]);
+  return ids.filter((id) => !excluded.has(id));
+}
+
+/** 重ねたカード card を unitId と置き換えるときに満たす追加条件。置き換えられなければ null。 */
+function swapPlan(state: GameState, playerId: PlayerId, op: CardInstance, unitId: string, card: CardInstance): SwapPlan | null {
+  const def = getDefinition(state.definitions, card.cardId);
+  if (def?.type !== "unit") return null;
+  const plan = planEffectRush(withoutFieldUnit(state, playerId, unitId), playerId, card, true);
+  if (!plan || plan.kind === "fusion") return null;
+  if (plan.kind === "none") return plan;
+  if (plan.kind === "hold") return plan.holdIds.length >= plan.needed ? { kind: "hold", ids: plan.holdIds, needed: plan.needed } : null;
+  const ids = swapMaterialIds(state, playerId, op, unitId, card, plan.kind);
+  const powerAlternative = plan.kind === "down" && "powerAlternative" in plan && !!plan.powerAlternative;
+  if (ids.length < plan.needed) return powerAlternative ? { kind: "none" } : null;
+  return {
+    kind: plan.kind,
+    ids,
+    needed: plan.needed,
+    destinationChoice: "destinationChoice" in plan && !!plan.destinationChoice,
+    ...(powerAlternative ? { powerAlternative: true } : {}),
+  };
+}
+
+function stackedCard(op: CardInstance, instanceId: string): CardInstance | undefined {
+  return op.stackedCards?.find((c) => c.instanceId === instanceId);
+}
+
+/** 置き換えに使える重ねたカード（unitId を省くと、置き換えられる場のユニットがどれか1体でもあるもの）。 */
+function riderPassCardIds(state: GameState, playerId: PlayerId, op: CardInstance, unitId?: string): string[] {
+  const feature = swapResidentFeature(op.cardId);
+  const units = unitId !== undefined ? [unitId] : feature ? riderPassUnitIds(state, playerId, feature) : [];
   return (op.stackedCards ?? [])
-    .filter((c) => {
-      const def = getDefinition(state.definitions, c.cardId);
-      if (def?.type !== "unit") return false;
-      if (resolveRushAdditionalCondition(c.cardId, def as never)) return false;
-      return rushEffectivePowerCost(state, playerId, parsePowerCost(def.powerCost), c.cardId) <= power;
-    })
+    .filter((c) => units.some((u) => swapPlan(state, playerId, op, u, c) !== null))
     .map((c) => c.instanceId);
 }
 
@@ -1597,61 +1682,200 @@ function riderPassUnitIds(state: GameState, playerId: PlayerId, feature: string)
     .map((c) => c.instanceId);
 }
 
+/** 重ねたカードのどれかと置き換えられる場のユニット。 */
+function swappableUnitIds(state: GameState, playerId: PlayerId, op: CardInstance, feature: string): string[] {
+  return riderPassUnitIds(state, playerId, feature).filter((u) => riderPassCardIds(state, playerId, op, u).length > 0);
+}
+
 export function canActivateRiderPass(state: GameState, playerId: PlayerId, op: CardInstance): boolean {
   const feature = swapResidentFeature(op.cardId);
   if (!feature || state.phase !== "rush" || state.activePlayer !== playerId) return false;
-  return riderPassCardIds(state, playerId, op).length > 0 && riderPassUnitIds(state, playerId, feature).length > 0;
+  return swappableUnitIds(state, playerId, op, feature).length > 0;
 }
 
-export function beginRiderPass(state: GameState, playerId: PlayerId, op: CardInstance): GameState {
+/** 起動の合法手に並べる、置き換える場のユニット（起動できないなら空）。 */
+export function riderPassTargetIds(state: GameState, playerId: PlayerId, op: CardInstance): string[] {
   const feature = swapResidentFeature(op.cardId);
-  const ids = riderPassCardIds(state, playerId, op);
-  if (!feature || ids.length === 0 || riderPassUnitIds(state, playerId, feature).length === 0) return state;
+  if (!feature || !canActivateRiderPass(state, playerId, op)) return [];
+  return swappableUnitIds(state, playerId, op, feature);
+}
+
+/** 置き換えるユニット（unitId）が決まったところで、重ねたカードから置き換えるカードを選ぶ。 */
+function openRiderPassCardChoice(state: GameState, playerId: PlayerId, op: CardInstance, unitId: string, phasePlayerId: PlayerId): GameState {
   return openEffectChoice(state, {
     playerId,
     effectId: RIDER_PASS_CARD,
     sourceCardId: op.cardId,
     sourceInstanceId: op.instanceId,
     kind: "scry_keep_one",
-    phasePlayerId: playerId,
-    validInstanceIds: ids,
+    phasePlayerId,
+    validInstanceIds: riderPassCardIds(state, playerId, op, unitId),
     viewedInstanceIds: (op.stackedCards ?? []).map((c) => c.instanceId),
+    selectCount: 1,
+    optional: true,
+    // 置き換える場のユニット（選んだもの）。
+    selectedInstanceIds: [unitId],
+  });
+}
+
+/**
+ * 起動: 先に置き換える場のユニットを選び、次に重ねたカードを選ぶ（2026-11-05 利用者の要望。以前は重ねたカードが先）。
+ * unitId（合法手の targetInstanceId）があればユニットの選択を飛ばす。選べないユニットなら null。
+ */
+export function beginRiderPass(state: GameState, playerId: PlayerId, op: CardInstance, unitId?: string): GameState | null {
+  const feature = swapResidentFeature(op.cardId);
+  const units = feature ? swappableUnitIds(state, playerId, op, feature) : [];
+  if (!feature || units.length === 0) return state;
+  if (unitId !== undefined) {
+    return units.includes(unitId) ? openRiderPassCardChoice(state, playerId, op, unitId, playerId) : null;
+  }
+  return openEffectChoice(state, {
+    playerId,
+    effectId: RIDER_PASS_UNIT,
+    sourceCardId: op.cardId,
+    sourceInstanceId: op.instanceId,
+    kind: "select_unit",
+    phasePlayerId: playerId,
+    validInstanceIds: units,
     selectCount: 1,
     optional: true,
   });
 }
 
-function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome {
-  const pending = state.pendingEffectChoice!;
-  if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
-  if (pending.effectId === RIDER_PASS_CARD) {
-    return {
-      state: openEffectChoice(clearPending(state, pending.phasePlayerId), {
-        playerId,
-        effectId: RIDER_PASS_UNIT,
-        sourceCardId: pending.sourceCardId,
-        sourceInstanceId: pending.sourceInstanceId,
-        kind: "select_unit",
-        phasePlayerId: pending.phasePlayerId,
-        validInstanceIds: riderPassUnitIds(state, playerId, swapResidentFeature(pending.sourceCardId) ?? "DEN-O"),
-        selectCount: 1,
-        optional: false,
-        selectedInstanceIds: [instanceId],
-      }),
-    };
+type SwapMeta = NonNullable<GameState["pendingEffectChoice"]>["riderPassMeta"] & {};
+
+/** 素材の選択の種類（手札・パワー・コマンドのカードを使う追加条件では、そのゾーンのカードを選ぶ）。 */
+function swapMaterialKind(player: PlayerState, ids: string[]): "select_unit" | "select_hand" | "select_power" | "select_command" {
+  const all = (zone: "hand" | "power" | "command") => ids.length > 0 && ids.every((id) => player[zone].some((c) => c.instanceId === id));
+  if (all("hand")) return "select_hand";
+  if (all("power")) return "select_power";
+  if (all("command")) return "select_command";
+  return "select_unit";
+}
+
+function openSwapChoice(
+  state: GameState,
+  playerId: PlayerId,
+  op: CardInstance,
+  phasePlayerId: PlayerId,
+  meta: SwapMeta,
+  effectId: string,
+  kind: "select_unit" | "select_hand" | "select_power" | "select_command" | "confirm",
+  ids: string[],
+): GameState {
+  return openEffectChoice(state, {
+    playerId,
+    effectId,
+    sourceCardId: op.cardId,
+    sourceInstanceId: op.instanceId,
+    kind,
+    phasePlayerId,
+    validInstanceIds: ids,
+    selectCount: 1,
+    optional: true,
+    riderPassMeta: meta,
+  });
+}
+
+/** 今の素材の候補（選んだものを除く）。 */
+function currentSwapMaterials(state: GameState, playerId: PlayerId, op: CardInstance, meta: SwapMeta): string[] {
+  const card = stackedCard(op, meta.cardInstanceId);
+  if (!card) return [];
+  const all =
+    meta.plan === "hold"
+      ? swapPlan(state, playerId, op, meta.unitId, card)
+      : null;
+  const ids =
+    meta.plan === "hold"
+      ? all?.kind === "hold"
+        ? all.ids
+        : []
+      : swapMaterialIds(state, playerId, op, meta.unitId, card, meta.plan);
+  return ids.filter((id) => !meta.chosen.includes(id));
+}
+
+/** 追加条件の素材を選ぶ（残りが候補の数ちょうどなら自動）。満たせなくなったら置き換えない。 */
+function proceedSwapMaterials(state: GameState, playerId: PlayerId, op: CardInstance, phasePlayerId: PlayerId, meta: SwapMeta): GameState {
+  const remaining = meta.needed - meta.chosen.length;
+  if (remaining <= 0) return executeSwap(state, playerId, op, phasePlayerId, meta);
+  const ids = currentSwapMaterials(state, playerId, op, meta);
+  if (ids.length < remaining) return state;
+  if (ids.length === remaining) return executeSwap(state, playerId, op, phasePlayerId, { ...meta, chosen: [...meta.chosen, ...ids] });
+  return openSwapChoice(state, playerId, op, phasePlayerId, meta, RIDER_PASS_MATERIAL, swapMaterialKind(state.players[playerId], ids), ids);
+}
+
+/** 選んだ素材で追加条件を実行してから置き換える。 */
+function executeSwap(state: GameState, playerId: PlayerId, op: CardInstance, phasePlayerId: PlayerId, meta: SwapMeta): GameState {
+  const owner = state.players[playerId];
+  const card = stackedCard(op, meta.cardInstanceId);
+  if (!card) return state;
+  let applied: PlayerState | null;
+  if (meta.plan === "hold") {
+    applied = { ...owner, command: owner.command.map((c) => (meta.chosen.includes(c.instanceId) ? { ...c, commandHeld: true } : c)) };
+  } else if (meta.plan === "extended") {
+    applied = applyExtendedZordPayment(owner, state.definitions, card.cardId, card.instanceId, meta.chosen);
+  } else if (meta.plan === "down") {
+    applied = applyMultipleZordDownMaterials(owner, state.definitions, card.cardId, card.instanceId, meta.chosen, meta.destination ?? "discard");
+  } else {
+    applied = applyMultipleFieldZordMaterials(owner, state.definitions, card.cardId, card.instanceId, meta.chosen, meta.destination ?? "discard");
   }
-  // 置き換え: 重ねたカードがユニットの位置と状態（ホールド・ライド等）を引き継ぎ、置き換えたユニットのカードは
-  // ライダーパスに重ねる（Q2/Q4: ライド状態は維持。R-REPL-04）。エリアに出たカードは「ラッシュ」扱い（Q3/Q5。
-  // core/applyAction.ts の settleEffectRushes が処理する）。
-  const passCardId = pending.selectedInstanceIds?.[0];
+  if (!applied) return state;
+  const paid = { ...state, ...updatePlayer(state, playerId, applied) };
+  const currentOp = paid.players[playerId].operation.find((c) => c.instanceId === op.instanceId);
+  if (!currentOp) return state;
+  return performSwap(paid, playerId, currentOp, meta.unitId, meta.cardInstanceId) ?? state;
+}
+
+/** 追加条件の手続きを始める（重ねたカードを選んだ後）。 */
+function startSwapCondition(
+  state: GameState,
+  playerId: PlayerId,
+  op: CardInstance,
+  unitId: string,
+  cardInstanceId: string,
+  phasePlayerId: PlayerId,
+): GameState | null {
+  const card = stackedCard(op, cardInstanceId);
+  const plan = card ? swapPlan(state, playerId, op, unitId, card) : null;
+  if (!plan) return null;
+  if (plan.kind === "none") {
+    // 追加条件「相手は1枚ドローする」を実行してから置き換える。
+    const drawn = plan.opponentDraw ? applyOpponentDrawCost(state, playerId) : state;
+    return performSwap(drawn, playerId, op, unitId, cardInstanceId);
+  }
+  const meta: SwapMeta = { unitId, cardInstanceId, plan: plan.kind, needed: plan.needed, chosen: [] };
+  if (plan.kind === "hold") return proceedSwapMaterials(state, playerId, op, phasePlayerId, meta);
+  if (plan.powerAlternative) {
+    // 必要パワー「－」で必要パワーも満たしている: 追加条件を使うかを選ぶ（効果のラッシュと同じ。rules/effectRush.ts EFFECT_RUSH_PAY_MODE）。
+    return openSwapChoice(state, playerId, op, phasePlayerId, meta, RIDER_PASS_PAY_MODE, "confirm", [PAY_MODE_ZORD_DOWN, PAY_MODE_POWER]);
+  }
+  return beginSwapMaterials(state, playerId, op, phasePlayerId, meta, plan.destinationChoice);
+}
+
+/** 送り先（コマンドゾーンか捨札）を選んでから素材を選ぶ。ルール: R-ADD-04 — 空きが無ければ捨札。 */
+function beginSwapMaterials(state: GameState, playerId: PlayerId, op: CardInstance, phasePlayerId: PlayerId, meta: SwapMeta, destinationChoice: boolean): GameState {
+  if (destinationChoice) {
+    if (state.players[playerId].command.length >= COMMAND_ZONE_MAX) {
+      return proceedSwapMaterials(state, playerId, op, phasePlayerId, { ...meta, destination: "discard" });
+    }
+    return openSwapChoice(state, playerId, op, phasePlayerId, meta, RIDER_PASS_DESTINATION, "confirm", ["command", "discard"]);
+  }
+  return proceedSwapMaterials(state, playerId, op, phasePlayerId, meta);
+}
+
+/**
+ * 置き換え: 重ねたカードがユニットの位置と状態（ホールド・ライド等）を引き継ぎ、置き換えたユニットのカードは
+ * ライダーパスに重ねる（Q2/Q4: ライド状態は維持。R-REPL-04）。エリアに出たカードは「ラッシュ」扱い（Q3/Q5。
+ * core/applyAction.ts の settleEffectRushes が処理する）。
+ */
+function performSwap(state: GameState, playerId: PlayerId, op: CardInstance, unitId: string, passCardId: string): GameState | null {
   const player = state.players[playerId];
-  const op = player.operation.find((c) => c.instanceId === pending.sourceInstanceId);
-  const passCard = op?.stackedCards?.find((c) => c.instanceId === passCardId);
-  if (!op || !passCard) return { error: "invalid_target" };
+  const passCard = stackedCard(op, passCardId);
+  if (!passCard) return null;
   let replaced: CardInstance | undefined;
   const swap = (cards: CardInstance[]) =>
     cards.map((c) => {
-      if (c.instanceId !== instanceId) return c;
+      if (c.instanceId !== unitId) return c;
       replaced = c;
       const { stackedCards: _s, faceDown: _f, ...incoming } = passCard;
       return {
@@ -1662,7 +1886,7 @@ function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: stri
     });
   const rush = swap(player.rush);
   const battle = swap(player.battle);
-  if (!replaced) return { error: "invalid_target" };
+  if (!replaced) return null;
   const replacedCard = { instanceId: replaced.instanceId, cardId: replaced.cardId } as CardInstance;
   // 置き換えたユニットはユニットでなくなるので、その下に重ねていたカード（RK-013 Jパワー等）は捨札になる（grnrngr/faq-rider-1 RK-022 Q1）。
   const freed = (replaced.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }) as CardInstance);
@@ -1671,14 +1895,51 @@ function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: stri
       ? { ...c, stackedCards: [...(c.stackedCards ?? []).filter((x) => x.instanceId !== passCard.instanceId), replacedCard] }
       : c,
   );
-  const next = clearPending(
-    { ...state, ...updatePlayer(state, playerId, { ...player, rush, battle, operation, discard: [...player.discard, ...freed] }) },
-    pending.phasePlayerId,
+  // 重ねたカードはこのターンに一度ラッシュされて場を離れていても、置き換えで出るたびに新しくラッシュされたユニット
+  // （R-REPL-04。場を離れたカードは別のユニット: rules/turnModifiers.ts markRushedThisTurn）。「ラッシュ済み」の印を外して settleEffectRushes に
+  // ラッシュとして扱わせる（同じ2枚を何度も入れ替えたとき、2回目以降に RS-299 VRVマスター等が発動しなかった）。
+  const swapped = clearTurnRestrictionModifiersForInstance(
+    { ...player, rush, battle, operation, discard: [...player.discard, ...freed] },
+    passCard.instanceId,
+    [RESTRICTION_IDS.RUSHED_THIS_TURN],
   );
-  return {
-    state: next,
-    log: logFor(state, playerId, op.cardId, `${RIDER_PASS_UNIT}:${replaced.cardId}->${passCard.cardId}`),
-  };
+  const next = { ...state, ...updatePlayer(state, playerId, swapped) };
+  return { ...next, log: [...next.log, ...logFor(state, playerId, op.cardId, `${RIDER_PASS_UNIT}:${replaced.cardId}->${passCard.cardId}`)] };
+}
+
+function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome {
+  const pending = state.pendingEffectChoice!;
+  if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
+  const op = state.players[playerId].operation.find((c) => c.instanceId === pending.sourceInstanceId);
+  if (!op) return { error: "invalid_target" };
+  const cleared = clearPending(state, pending.phasePlayerId);
+  if (pending.effectId === RIDER_PASS_UNIT) {
+    return { state: openRiderPassCardChoice(cleared, playerId, op, instanceId, pending.phasePlayerId) };
+  }
+  if (pending.effectId === RIDER_PASS_CARD) {
+    const unitId = pending.selectedInstanceIds?.[0];
+    if (!unitId) return { error: "invalid_target" };
+    const next = startSwapCondition(cleared, playerId, op, unitId, instanceId, pending.phasePlayerId);
+    return next ? { state: next } : { error: "invalid_target" };
+  }
+  const meta = pending.riderPassMeta;
+  if (!meta) return { error: "invalid_target" };
+  if (pending.effectId === RIDER_PASS_PAY_MODE) {
+    if (instanceId === PAY_MODE_POWER) {
+      // 追加条件を使わず、必要パワーを満たして置き換える。
+      const next = performSwap(cleared, playerId, op, meta.unitId, meta.cardInstanceId);
+      return next ? { state: next } : { error: "invalid_target" };
+    }
+    const card = stackedCard(op, meta.cardInstanceId);
+    const plan = card ? swapPlan(cleared, playerId, op, meta.unitId, card) : null;
+    return { state: beginSwapMaterials(cleared, playerId, op, pending.phasePlayerId, meta, plan?.kind === "down" && plan.destinationChoice) };
+  }
+  if (pending.effectId === RIDER_PASS_DESTINATION) {
+    if (instanceId !== "command" && instanceId !== "discard") return { error: "invalid_target" };
+    return { state: proceedSwapMaterials(cleared, playerId, op, pending.phasePlayerId, { ...meta, destination: instanceId }) };
+  }
+  // RIDER_PASS_MATERIAL
+  return { state: proceedSwapMaterials(cleared, playerId, op, pending.phasePlayerId, { ...meta, chosen: [...meta.chosen, instanceId] }) };
 }
 
 // ---------------------------------------------------------------------------
@@ -1695,6 +1956,9 @@ const CHOICE_RESOLVERS: Record<string, ChoiceResolver> = {
   [DRAGON_HARLEY]: resolveDragonHarleyPick,
   [RIDER_PASS_CARD]: resolveRiderPass,
   [RIDER_PASS_UNIT]: resolveRiderPass,
+  [RIDER_PASS_MATERIAL]: resolveRiderPass,
+  [RIDER_PASS_DESTINATION]: resolveRiderPass,
+  [RIDER_PASS_PAY_MODE]: resolveRiderPass,
   [ABARENOH_FROM_HAND]: resolveAbarenohFromHand,
   [CHOKI_SCISSORS]: resolveChokiScissors,
   [WILD_CYCLONE]: resolveWildCyclone,
@@ -1800,7 +2064,8 @@ export function tryErrataCardEffect(
     }
     case "RS-349::deck_to_hand": {
       const next = beginAddressBook(state, ctx);
-      return next ? { state: next, detail: ADDRESS_BOOK } : { state, detail: `${ADDRESS_BOOK}:no_targets` };
+      // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+      return next ? { state: next, detail: ADDRESS_BOOK } : { state: openDeckLook(state, lookCtx(ctx), ctx.sourceCardId), detail: `${ADDRESS_BOOK}:no_targets` };
     }
     case "RK-146::denebukyandei": {
       const next = openDenebCandyFor(
@@ -1816,7 +2081,8 @@ export function tryErrataCardEffect(
     }
     case "XG4-004::wanpano": {
       const next = beginWanpaPot(state, ctx);
-      return next ? { state: next, detail: WANPA_POT } : { state, detail: `${WANPA_POT}:none` };
+      // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+      return next ? { state: next, detail: WANPA_POT } : { state: openDeckLook(state, lookCtx(ctx), ctx.sourceCardId), detail: `${WANPA_POT}:none` };
     }
     case "XG2-014::chikara_chikara": {
       const next = beginKiryoku(state, ctx);

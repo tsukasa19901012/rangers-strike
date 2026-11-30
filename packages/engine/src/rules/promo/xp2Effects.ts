@@ -78,12 +78,13 @@ registerPromoKeyword("XP-017::world_destroyer", applyWorldDestroyer);
 // XP-018 ゴールド寿司（※常駐）
 // 「特徴に「シルバー」または「ゴールド」または「侍」を持つ自軍Sユニットは、自軍コマンドゾーンにあるカードのカテゴリごとに次の能力を得る⇒
 //  WBがあればレジストを得る。MAがあればタクスMAを得る。OTがあればチェイスを得る。ETがあればコールETを得る。」（atwiki/page-2130）
-// コマンドゾーンのカードはリリース・ホールドを問わない。特徴・サイズは今のもので見る。いまはレジストだけ（rules/resist.ts canOfferRegister）。
-// タクスMA・チェイス・コールET の付与は未実装（XP-gaps.md の it.todo）。
+// コマンドゾーンのカードはリリース・ホールドを問わない。特徴・サイズは今のもので見る。
+// 見る場所: レジストは rules/resist.ts canOfferRegister、タクスMA は keywords/battleKeywords.ts taxisSpFloor、
+// チェイスは keywords/cardKeywords.ts cardHasKeyword、コールET は rules/callLead.ts。
 
 const GOLD_SUSHI_ID = "XP-018";
 const SUSHI_FEATURES = ["シルバー", "ゴールド", "侍"];
-const SUSHI_GRANTS: Record<string, string> = { register: "WB" };
+const SUSHI_GRANTS: Record<string, string> = { register: "WB", taxis_MA: "MA", chase: "OT", call_ET: "ET" };
 
 registerPromoKeywordGrant((state, ownerId, unit, keyword) => {
   const category = SUSHI_GRANTS[keyword];
@@ -232,7 +233,7 @@ function applyNiten(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
   const ids = nitenCandidates(state, ctx.playerId, []);
   if (ids.length === 0) return { state, detail: `${NITEN}:no_targets` };
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), ctx.sourceCardId), effectId: NITEN, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
+    state: openAfter(state, { ...base(ctxBase(ctx), ctx.sourceCardId), effectId: NITEN, kind: "select_unit", validInstanceIds: ids, selectCount: 2, optional: true }),
     detail: NITEN,
   };
 }
@@ -247,7 +248,7 @@ registerPromoChoice(
     const remaining = count < 2 ? nitenCandidates(next, playerId, []) : [];
     if (remaining.length === 0) return { state: proceed(next, pending), log };
     // 2体目（任意。見送れば1体で終わる）。
-    return { state: openNext(next, pending, { ...pending, validInstanceIds: remaining, selectedInstanceIds: [], selectCount: 1, mayConfirm: undefined, promoMeta: { count } }), log };
+    return { state: openNext(next, pending, { ...pending, validInstanceIds: remaining, selectedInstanceIds: [...(pending.selectedInstanceIds ?? []), instanceId], selectCount: 2, mayConfirm: undefined, promoMeta: { count } }), log };
   },
   simpleSkip(),
 );
@@ -690,7 +691,7 @@ registerPromoChoice(DINO, (state, playerId, instanceId) => {
   const ids = dinoDiscardIds(next, playerId);
   if (ids.length === 0) return { state: dinoFinish(next, meta, playerId), log };
   return {
-    state: openNext(next, pending, { ...meta, effectId: DINO_DISCARD, kind: "select_unit", validInstanceIds: ids, selectedInstanceIds: [], selectCount: 1, optional: true }),
+    state: openNext(next, pending, { ...meta, effectId: DINO_DISCARD, kind: "select_unit", validInstanceIds: ids, selectedInstanceIds: [], selectCount: 1, multiPick: {}, optional: true }),
     log,
   };
 });

@@ -32,10 +32,19 @@ import {
   type LogicalInput,
   type ScreenView,
   type PlayerId,
+  RemoteSession,
+  type RemoteMatchView,
+  type ReplayView,
+  type TurnCutInView,
 } from "@rangers-strike/client-core";
-import { webPlatform } from "./platform";
+import { engine } from "./engine";
+import { replayHoldsInput } from "./ReplayLayer";
+import { Lobby } from "./lobby";
+import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, serverNow, type SavedRoom } from "./online";
+import { PostGameRoom } from "./postGame";
+import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, matchButtons, peekLayout, pileHit, pileLayout, rowMarks, type DragView, type PilePeek } from "./MatchView";
+import { MatchView, matchButtons, setOpponentName, peekLayout, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ResultView } from "./ResultView";
@@ -98,6 +107,9 @@ function hoverMatch(view: GuiView, point: { x: number; y: number }): LogicalInpu
 
 /** A press held this many frames without moving shows the card under it whole (CardSheet). */
 const LONG_PRESS_FRAMES = 27;
+/** Frames a press is held before the card lifts (a tap is over by then, so taps never flicker). */
+const LIFT_FRAMES = 6;
+const LONG_PRESS_BUZZ_MS = 15;
 /** A swipe over a row released within this many ms is a flick: it pages the row at least a screenful. */
 const FLICK_MS = 300;
 
@@ -136,8 +148,8 @@ function matchFooter(v: GuiView): string {
   if (v.footer.startsWith("「可能なら出る」")) return `${v.footer} / 終了ボタン・Space: 出すユニットを選ぶ`;
   if (v.footerAccent) return `${v.footer.replace(/（[^）]*）$/, "")}（クリック: 決定 / 右クリック・Esc: やめる）`;
   if (v.footer.startsWith("盤面を確認中")) return "盤面を確認中（L・Esc・Space で選択ウィンドウに戻る）";
-  if (v.footer === "CPU の手番") return "CPU の手番です…";
-  return "マウスを乗せると詳細 / クリック: 操作 / ドラッグ: 登場・移動・アタック / Space: フェイズ終了 / Tab: すべての操作 / L: ログ";
+  if (v.footer.endsWith(" の手番")) return `${v.footer}です…`;
+  return "マウスを乗せると詳細 / クリック: 操作 / ドラッグ: ラッシュ・移動・アタック / Space: フェイズ終了 / Tab: すべての操作 / L: ログ";
 }
 
 /** Phone (portrait) hints: no mouse, no keyboard. */
@@ -149,7 +161,7 @@ function touchFooter(v: GuiView): string {
   if (v.footer.startsWith("「可能なら出る」")) return v.footer;
   if (v.footer.startsWith("盤面を確認中")) return "盤面を確認中（空いた所かログをタップで選択に戻る）";
   if (v.footerAccent) return v.footer.replace(/（[^）]*）$/, "");
-  if (v.footer === "CPU の手番") return "CPU の手番です… / 長押し: カードの詳細";
+  if (v.footer.endsWith(" の手番")) return `${v.footer}です… / 長押し: カードの詳細`;
   return "タップ: 操作 / 長押し: 詳細 / 左右スワイプ: 送る";
 }
 
@@ -167,7 +179,13 @@ export default function App() {
     cardArt: true,
     layouts: { match: computeWebGuiGeometry, deck: computeWebDeckGeometry },
     deckSharing: true,
+    replay: true,
+    turnCutIn: true,
   });
+  // The other side's move being played back over the board (a new value every frame while one plays).
+  const [replay, setReplay] = createSignal<ReplayView | null>(null);
+  // The turn-change band (a new value every frame while it shows).
+  const [cutIn, setCutIn] = createSignal<TurnCutInView | null>(null);
   const [view, setView] = createSignal<ScreenView>(controller.view(), { equals: false });
   const [size, setSize] = createSignal(viewport);
   const [hot, setHot] = createSignal<string | null>(null);
@@ -179,6 +197,22 @@ export default function App() {
   const LEAVE_FRAMES = 180;
   let leaveFrames = 0;
   const [leaving, setLeaving] = createSignal(false);
+  // "End turn" while moves are still open asks for a second press within LEAVE_FRAMES, saying what it would skip.
+  // Any move made meanwhile (the board changed) drops the question.
+  let turnFrames = 0;
+  let turnVersion = -1;
+  const [turnWarning, setTurnWarning] = createSignal<string | null>(null);
+  const pressEndTurn = () => {
+    const warning = turnWarning() ? null : controller.endTurnWarning();
+    if (warning) {
+      setTurnWarning(warning);
+      turnFrames = LEAVE_FRAMES;
+      turnVersion = controller.session?.version ?? -1;
+      return;
+    }
+    setTurnWarning(null);
+    controller.endTurn();
+  };
   // The 共有 button: making the URL, then a notice for NOTICE_FRAMES.
   const NOTICE_FRAMES = 240;
   let noticeFrames = 0;
@@ -189,6 +223,10 @@ export default function App() {
     noticeFrames = NOTICE_FRAMES;
   };
   const share = () => {
+    if (controller.remoteSession) {
+      showNotice("対人戦の盤面は共有できません");
+      return;
+    }
     const payload = controller.sharePayload();
     if (!payload || sharing()) return;
     setSharing(true);
@@ -200,6 +238,32 @@ export default function App() {
         refresh();
       });
   };
+  // 対人戦: the lobby (create a room / join from an invite URL ?m=<id>); a reload goes back to the room.
+  const startRemote = (room: SavedRoom, first: RemoteMatchView) => {
+    const session = new RemoteSession({ engine, transport: fetchTransport(room, first), first, now: () => Date.now() });
+    controller.startRemoteMatch(session);
+    refresh();
+  };
+  const lobby = new Lobby(startRemote);
+  // After a 対人戦: the rematch and the deck reveal (the result screen's buttons).
+  const postGame = new PostGameRoom(startRemote);
+  let outdatedShown = false;
+  const invite = inviteFromLocation();
+  if (invite) lobby.openJoin(invite);
+  else {
+    const room = savedRoom();
+    if (room) lobby.resume(room);
+  }
+  // The time left of whoever must act (対人戦), shown in the top bar.
+  const [clock, setClock] = createSignal<string | null>(null);
+  const clockText = (): string | null => {
+    const remote = controller.remoteSession;
+    const c = remote?.match.clock;
+    if (!remote || !c || remote.over) return null;
+    const left = Math.max(0, Math.ceil((c.deadline - serverNow()) / 1000));
+    const who = c.actor === remote.you ? "あなた" : "相手";
+    return `${who} 残り${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  };
   // Opened from a shared URL: continue that board.
   void sharedBoardFromLocation().then((shared) => {
     if (!shared) return;
@@ -209,10 +273,12 @@ export default function App() {
   });
   // A card picked up by a drag (pointer down on a card the player can act with, then moved).
   const [drag, setDrag] = createSignal<DragView | null>(null);
+  // The card a press is held on, lifted with a ring that fills until the long press opens it (shown after LIFT_FRAMES).
+  const [press, setPress] = createSignal<PressView | null>(null);
   // A long-pressed card shown whole (MatchView's CardSheet); any tap closes it.
   const [sheet, setSheet] = createSignal<string | null>(null);
   // The press that may become a long press: the card under it and how long it has been held.
-  let pressCard: string | null = null;
+  let pressCard: PressView | null = null;
   let pressFrames = 0;
   let longPressed = false;
   // The board row a press started on, when it hides some cards: a sideways swipe over it moves its cards
@@ -220,6 +286,8 @@ export default function App() {
   let swipeRow = -1;
   let swiping = false;
   let swipeStart = { offset: 0, at: 0 };
+  /** A drag over the open log scrolls it: the lines it has moved so far (-1 = not scrolling the log). */
+  let logDrag = -1;
   // The automatic-move settings panel, over the title or the match. `settingsHot`: the row under the pointer (-2: close).
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [settingsHot, setSettingsHot] = createSignal(-1);
@@ -382,10 +450,20 @@ export default function App() {
   // For browser tests and debugging from the console.
   (globalThis as unknown as { __rsApp?: unknown }).__rsApp = {
     controller,
+    /** 対人戦のロビーと、結果画面の再戦・デッキ公開 (scripts/online-test.mjs). */
+    lobby,
+    postGame,
+    /** The match screen's buttons (ターン終了, 投了 / 中断, 設定, 共有, …) in the core's coordinates. */
+    buttons: () => {
+      const gui = controller.view().gui;
+      return gui ? matchButtons(gui.geometry) : null;
+    },
     pile: (player: PlayerId) => {
       const gui = controller.view().gui;
       return gui && controller.session ? pileLayout(controller.session.state, player, webPileRect(gui.geometry, player)) : null;
     },
+    /** The zone shown enlarged (hovered or tapped pile: discard, 除外, power, 常駐), or null. */
+    peek: () => peek(),
     /** The open deck panel's rectangles (share / open / paste). */
     deckPanel: () => deckPanelBox(),
     peekCards: () => {
@@ -479,11 +557,11 @@ export default function App() {
     return "rows";
   }
   /** The face-up card a long press at `p` shows: in the selection window, the enlarged zone, the pile column or the board. */
-  function cardUnder(gui: GuiView, p: { x: number; y: number }): string | null {
+  function cardUnder(gui: GuiView, p: { x: number; y: number }): PressView | null {
     const box = gui.list ?? gui.popup;
     if (box && inside(box.rect, p)) return null;
     const faceUp = (card: { cardId: string; hidden?: boolean; kind?: string; rect: { x: number; y: number; w: number; h: number } } | undefined) =>
-      card && !card.hidden && card.kind !== "hidden" && card.cardId !== "back" ? card.cardId : null;
+      card && !card.hidden && card.kind !== "hidden" && card.cardId !== "back" ? { cardId: card.cardId, rect: card.rect, progress: 0 } : null;
     if (gui.dialog && inside(gui.dialog.rect, p)) return faceUp(gui.dialog.cards.find((c) => inside(c.rect, p)));
     const shown = peek();
     if (shown && !gui.dialog) {
@@ -547,6 +625,16 @@ export default function App() {
       }
     }
     if (e.kind === "move" && pressed && Math.abs(pressed.x - e.x) + Math.abs(pressed.y - e.y) > 12) pressCard = null;
+    // Up and down over the open log scrolls it, the lines following the finger (down = older lines).
+    if (e.kind === "move" && pressed && logDrag >= 0) {
+      const want = Math.round((e.y - pressed.y) / gui.geometry.lineHeight);
+      if (want !== logDrag && Math.abs(e.y - pressed.y) > 12) {
+        controller.scrollLog(want - logDrag);
+        logDrag = want;
+        dragFrom = null;
+      }
+      return true;
+    }
     // Sideways along a row that hides cards is a swipe through them, not a drag: the cards follow the finger.
     if (e.kind === "move" && pressed && swipeRow >= 0 && !drag()) {
       const dx = pressed.x - e.x;
@@ -596,6 +684,10 @@ export default function App() {
       return dispatch(hover) || true;
     }
     if (e.kind === "wheel") {
+      // Over the open log the wheel scrolls it (down = newer lines).
+      if (gui.logShown && !gui.popup && !gui.list && inside(gui.geometry.detail, p)) {
+        return controller.scrollLog((e.dy ?? 0) > 0 ? -3 : 3) || true;
+      }
       // Over the selection window's cards the wheel moves through the cards, elsewhere through the rows.
       if (gui.dialog && !gui.popup && !gui.list && swipeArea(gui, p) === "cards") return dispatch((e.dy ?? 0) > 0 ? input.pageNext : input.pagePrev);
       if (gui.popup || gui.list || gui.dialog) return dispatch((e.dy ?? 0) > 0 ? input.next : input.prev);
@@ -609,6 +701,7 @@ export default function App() {
       pressFrames = 0;
       swipeRow = scrollableRow(gui, p);
       swiping = false;
+      logDrag = gui.logShown && !gui.popup && !gui.list && inside(gui.geometry.detail, p) ? 0 : -1;
       swipeStart = { offset: swipeRow >= 0 ? gui.rows[swipeRow]!.moreLeft : 0, at: webPlatform.clock() };
       let tile = !gui.menuOpen && !gui.dialog && e.button === 0 ? [...gui.rows.flatMap((row) => row.tiles)].reverse().find((t) => inside(t.rect, p)) : undefined;
       if (tile && !tile.actionable) tile = undefined;
@@ -623,6 +716,10 @@ export default function App() {
     if (drag()) setDrag(null);
     const row = swipeRow;
     swipeRow = -1;
+    const draggedLog = logDrag;
+    logDrag = -1;
+    // A drag that scrolled the log ends there (a tap on the log still puts it away below).
+    if (down && draggedLog !== -1 && Math.abs(down.y - e.y) > 12) return true;
     if (down && swiping) {
       swiping = false;
       // A quick flick goes on to the next screenful (all but one of the cards shown) in its direction.
@@ -655,8 +752,9 @@ export default function App() {
       return true;
     }
     const covering = [gui.list?.rect, gui.popup?.rect, gui.dialog?.rect].some((r) => r && inside(r, p));
-    // A phone shows the log over the board: a tap on it puts it away.
-    if (isPortrait(gui.geometry) && gui.logShown && inside(gui.geometry.detail, p) && !covering) return dispatch(input.toggleLog);
+    // A phone shows the log over the board: a tap on it, or anywhere off it, puts it away
+    // (the ログ button toggles it below, so a tap there is left to it).
+    if (isPortrait(gui.geometry) && gui.logShown && !covering && !inside(buttons.log, p)) return dispatch(input.toggleLog);
     if (!isPortrait(gui.geometry) && gui.detailFull && inside(gui.geometry.detail, p) && !covering) {
       setFullText(true);
       return true;
@@ -700,7 +798,10 @@ export default function App() {
     if (inside(buttons.leave, p)) {
       if (leaving()) {
         setLeaving(false);
-        controller.leaveMatch();
+        // 対人戦: the second press resigns (the result screen comes with the server's answer).
+        const remote = controller.remoteSession;
+        if (remote) remote.resign();
+        else controller.leaveMatch();
       } else {
         setLeaving(true);
         leaveFrames = LEAVE_FRAMES;
@@ -716,7 +817,7 @@ export default function App() {
       return true;
     }
     if (inside(buttons.turn, p)) {
-      controller.endTurn();
+      pressEndTurn();
       return true;
     }
     if (inside(buttons.all, p)) return dispatch(input.allActions);
@@ -774,6 +875,10 @@ export default function App() {
     }
     const down = pressed;
     pressed = null;
+    // A vertical swipe over a long menu (the start menu's starter decks) pages it: a phone has no wheel.
+    if (down && deck.menu && inside(deck.menu.rect, down) && Math.abs(down.y - e.y) > 30 && Math.abs(down.y - e.y) > Math.abs(down.x - e.x)) {
+      return dispatch(input.scroll("rows", down.y > e.y ? 1 : -1));
+    }
     if (!down || Math.abs(down.x - e.x) + Math.abs(down.y - e.y) > 12) return false;
     hoverKey = "";
     if (deck.menu) return dispatch(e.button === 2 ? input.cancel : hitTestDeck(deck, p));
@@ -825,6 +930,8 @@ export default function App() {
     if (deckPanel()) {
       // Keys belong to the panel: Esc / × closes it (a deck from a URL is then not taken).
       for (const event of repeater.frame(buttons)) if (event.type === "cancel") runPanelAction(deckPanel()?.kind === "open" ? "skip" : "close");
+    } else if (current.gui && replayHoldsInput(controller.replayView())) {
+      repeater.frame(buttons);
     } else if (current.gui || current.deck) {
       for (const event of repeater.frame(buttons)) {
         controller.dispatch(event);
@@ -847,11 +954,17 @@ export default function App() {
       const screen = controller.view();
       if (deckPanel()) changed = onPanelPointer(event) || changed;
       else if (settingsOpen()) changed = onSettingsPointer(event) || changed;
+      // The other side's move is being shown: the board waits (a selection window opens once it has been seen).
+      else if (screen.gui && replayHoldsInput(controller.replayView())) continue;
       else if (screen.gui) changed = onMatchPointer(event, screen.gui) || changed;
       else if (screen.deck) changed = onDeckPointer(event, screen.deck) || changed;
       else if (event.kind === "move") setCursor(false);
     }
     if (leaveFrames > 0 && --leaveFrames === 0) setLeaving(false);
+    if (turnWarning() && (--turnFrames <= 0 || controller.session?.version !== turnVersion || !controller.view().gui)) {
+      setTurnWarning(null);
+      changed = true;
+    }
     if (noticeFrames > 0 && --noticeFrames === 0) {
       setNotice(null);
       changed = true;
@@ -873,15 +986,53 @@ export default function App() {
     if (open && ((open.kind !== "open" && !controller.view().deck) || (open.kind === "open" && controller.view().screen !== "title"))) setDeckPanel(null);
     // A press held still on a card shows it whole (the drag it might have started is dropped).
     if (pressed && pressCard && !longPressed && ++pressFrames >= LONG_PRESS_FRAMES) {
-      setSheet(pressCard);
+      setSheet(pressCard.cardId);
+      // A short buzz says the press took (phones with a vibration motor; iPhone Safari has none to call).
+      vibrate(LONG_PRESS_BUZZ_MS);
       longPressed = true;
       pressCard = null;
       dragFrom = null;
       setDrag(null);
       changed = true;
     }
+    // The held card lifts and its ring fills only once the press is clearly not a tap.
+    const lifting = pressed && pressCard && !longPressed && pressFrames >= LIFT_FRAMES ? pressCard : null;
+    const shown = press();
+    if (lifting) {
+      const progress = Math.min(1, (pressFrames - LIFT_FRAMES) / (LONG_PRESS_FRAMES - LIFT_FRAMES));
+      if (!shown || shown.progress !== progress || shown.cardId !== lifting.cardId) {
+        setPress({ ...lifting, progress });
+        changed = true;
+      }
+    } else if (shown) {
+      setPress(null);
+      changed = true;
+    }
     if (sheet() && !controller.view().gui) setSheet(null);
+    lobby.frame();
+    if (controller.remoteSession && controller.view().screen === "result") {
+      postGame.follow(savedRoom());
+      postGame.frame();
+    } else postGame.follow(null);
+    if (isOutdated() && !outdatedShown) {
+      outdatedShown = true;
+      // The match keeps going after a reload (the room is saved), so the notice stays up long.
+      showNotice("アプリが更新されました。ページを再読み込みしてください（対戦は再読み込みで続きから）");
+      noticeFrames = NOTICE_FRAMES * 8;
+      controller.notify("アプリが更新されました。ページを再読み込みしてください");
+      changed = true;
+    }
+    setOpponentName(controller.remoteSession ? "相手" : "CPU");
     if (controller.tick()) changed = true;
+    const step = controller.replayView();
+    const replayShown = replay();
+    if (step?.event || step?.waiting || replayShown?.event || replayShown?.waiting) {
+      if (!step || step.event !== replayShown?.event || step.frame !== replayShown?.frame || step.waiting !== replayShown?.waiting) setReplay(step);
+    }
+    const cut = controller.turnCutInView();
+    if (cut !== cutIn()) setCutIn(cut);
+    const nextClock = clockText();
+    if (nextClock !== clock()) setClock(nextClock);
     pollCardArt();
     if (changed) refresh();
     syncFields();
@@ -893,7 +1044,7 @@ export default function App() {
       fallback={
         // The title's buttons take clicks through focus, so the title steps aside while the panel is open.
         <Show when={!settingsOpen() && !deckPanel()} fallback={<View class="w-full h-full bg-gradient-to-b from-[#0f1b33] to-[#04070d]" />}>
-          <TitleView controller={controller} view={view} refresh={refresh} width={size().width} height={size().height} openSettings={openSettings} />
+          <TitleView controller={controller} view={view} refresh={refresh} width={size().width} height={size().height} openSettings={openSettings} lobby={lobby} />
         </Show>
       }
     >
@@ -907,11 +1058,16 @@ export default function App() {
             leaving={leaving()}
             peek={gui().dialog ? null : peek()}
             endingTurn={(gui(), controller.endingTurn)}
+            turnWarning={turnWarning()}
             drag={drag()}
+            press={press()}
             fullText={fullText()}
             sheet={sheet()}
             sharing={sharing()}
             notice={notice()}
+            clock={controller.remoteSession ? clock() : undefined}
+            replay={replay()}
+            cutIn={cutIn()}
           />
         )}
       </Match>
@@ -919,8 +1075,10 @@ export default function App() {
       <Match when={view().screen === "result"}>
         <ResultView
           controller={controller}
+          postGame={postGame}
           width={size().width}
           onBack={() => {
+            if (controller.remoteSession) saveRoom(null);
             controller.backToTitle();
             refresh();
           }}

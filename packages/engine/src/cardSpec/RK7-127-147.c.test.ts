@@ -16,7 +16,11 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
+import { formatGameLog } from "../log/formatLog";
+import { revealNotices } from "../rules/revealNotice";
+import { createIdAliasTable, redactNewLogLines, viewFor } from "../view/viewFor";
 import {
+  act,
   bpOf,
   canConfirm,
   canUseCard,
@@ -26,6 +30,7 @@ import {
   choiceIds,
   confirm,
   damageCards,
+  damageOf,
   deckCards,
   enter,
   expectCatalogText,
@@ -283,9 +288,38 @@ describe("RK-142 モモタロス", () => {
     expect(zoneOf(s, "player1", "RK-142:mo")).toBe("battle");
   });
 
-  it.todo(
-    "RK-142: 公式Q&A — 改造人間が常駐し超電子ダイナモを使った電王RF の【一本釣り】で出たモモタロスが自身の※で撃破されても、電王RF が撃破したことにはならず1点ダメージは与えない（出典: grnrngr/faq-rider-2 RK-142 Q2）— 超電子ダイナモの「撃破した」ユニットの記録が RK-061 側では作られておらず（cardSpec/RK1-001-021.a.test.ts RK-005 の it.todo と同じ）、ダメージが出ないことを確かめても意味のある照合にならないため",
-  );
+  // faq-rider-2 RK-142 Q2「いいえ。この場合、「RK-142 モモタロス」の撃破は「RK-142 モモタロス」自身の持つ効果によって行われたものであり、…ダメージを与えることはできません。」
+  it("RK-142: 公式Q&A — 改造人間が常駐し超電子ダイナモを使った電王RF の【一本釣り】で出たモモタロスが自身の※で撃破されても、電王RF が撃破したことにはならず1点ダメージは与えない（出典: grnrngr/faq-rider-2 RK-142 Q2）", () => {
+    const damage = (g: GameState) => damageOf(g, "player1");
+    // 敵軍（player2）のラッシュフェイズ。RK-001 改造人間が常駐し（「男」の電王RF に「改造人間」が追加される）、超電子ダイナモを電王RF に使う。
+    let s = st(
+      {
+        phase: "rush",
+        activePlayer: "player2",
+        player1: { power: [faceUp("RK-142", "mo"), ...powerCards(2)], battle: [inst("SPEC-E1", "x")], deck: deckCards(5) },
+        player2: {
+          operation: [inst("RK-001", "kz")],
+          hand: [inst("RK-005", "dy")],
+          rush: [inst("RK-061", "rf"), inst("SPEC-VEHICLE", "v")],
+          command: releasedCat("ET", 1, "e"),
+          deck: deckCards(5, "e"),
+        },
+      },
+      EXTRA,
+    );
+    s = resolveAll(useCard(s, "player2", "RK-005:dy"), ["RK-061:rf"]);
+    s = act(s, legal(s).find((a) => a.type === "end_phase")!);
+    s = rcRideOff(s, "RK-061:rf", "SPEC-VEHICLE:v", "player2");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RK-061");
+    s = settle(pick(s, "RK-142:mo"));
+    // モモタロスは自身の※で撃破されるが、相手（player1）にダメージは入らない。
+    expect(zoneOf(s, "player1", "RK-142:mo")).toBe("discard");
+    expect(damage(s)).toBe(0);
+    // 対照: 同じ電王RF がバトルで SP のあるユニットを撃破すれば、超電子ダイナモの1点ダメージを与える。
+    s = settle(act(s, { type: "battle", playerId: "player2", attackerInstanceId: "RK-061:rf", defenderInstanceId: "SPEC-E1:x" }));
+    expect(zoneOf(s, "player1", "SPEC-E1:x")).toBe("discard");
+    expect(damage(s)).toBe(1);
+  });
 });
 
 // ===========================================================================
@@ -387,6 +421,41 @@ describe("RK-146 デネブ", () => {
     s = settle(skip(s));
     expect(s.players.player2.hand).toHaveLength(0);
   });
+
+  it("RK-146: 選んだオペレーションカードは相手に見せてから手札に加える（相手・自分それぞれの公開を記録し、対人戦でも相手の画面に出る）（出典: atwiki/page-672 Q2 の読み替え「相手に見せてから手札に加える」・2026-11-21 報告）", () => {
+    let s = rushOpen(
+      st({ phase: "rush", player1: { hand: [inst("RK-146", "dn")], command: releasedCat("OT", 1), power: powerCards(2), deck: [inst("TST-OP", "o1"), ...deckCards(3)] }, player2: { deck: [inst("TST-OP", "eo"), ...deckCards(3, "e")] } }, EXTRA),
+      "player1",
+      "RK-146:dn",
+    );
+    s = settle(s);
+    // 相手（player2）: 山札を見て選ぶ。
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    s = confirm(s);
+    const beforePick = s;
+    s = pick(s, "TST-OP:eo");
+    const first = s.lastReveal!;
+    expect(first).toMatchObject({ playerId: "player2", ownerId: "player2", sourceCardId: "RK-146", effectLabel: "デネブキャンディー", from: "deck" });
+    expect(first.cards).toEqual([{ instanceId: "TST-OP:eo", cardId: "TST-OP", destination: "hand" }]);
+    // ログにも何を見せたかが残る（「CPUが「デネブ」（デネブキャンディー）で山札から「…」を見せて手札に加えた」）。
+    const shownLine = s.log.find((l) => l.startsWith("player2|deck_search_reveal|RK-146|"))!;
+    // 対人戦の player1 のログでも伏せない（公開したカードなので）。
+    expect(redactNewLogLines(beforePick, s, "player1")).toContain(shownLine);
+    expect(formatGameLog(shownLine, s.definitions)).toBe(`CPUが「デネブ」（デネブキャンディー）で山札から「${s.definitions["TST-OP"]!.name}」を見せて手札に加えた`);
+    // 対人戦: player1 の画面（viewFor）に、相手の手札に加わったカードが公開カードとして出る。
+    const p1View = viewFor(s, "player1", { aliases: createIdAliasTable(), newAliasBody: (() => { let n = 0; return () => `a${(n += 1)}`; })() });
+    expect(p1View.revealedCards.map((c) => c.cardId)).toContain("TST-OP");
+    expect(p1View.revealedFrom).toContainEqual({ player: "player2", zone: "hand" });
+    // 自分（player1）: 続けて山札を見て選ぶ。公開は player2 の分に続けて記録する（UI は順に見せる）。
+    s = settle(s);
+    expect(s.pendingEffectChoice?.playerId).toBe("player1");
+    s = confirm(s);
+    s = pick(s, "TST-OP:o1");
+    expect(s.lastReveal).toMatchObject({ playerId: "player1", from: "deck", seq: first.seq + 1 });
+    expect(s.lastReveal!.cards).toEqual([{ instanceId: "TST-OP:o1", cardId: "TST-OP", destination: "hand" }]);
+    expect(revealNotices(s).map((n) => n.playerId)).toEqual(["player2", "player1"]);
+    expect(zoneOf(s, "player1", "TST-OP:o1")).toBe("hand");
+  });
 });
 
 // ===========================================================================
@@ -450,7 +519,13 @@ describe("RK-147 デンライナーイスルギ", () => {
     expect(spOf(s, "player1", "RK-061:rf")).toBe(0);
   });
 
-  it.todo(
-    "RK-147: コミュニティQ&A — クロスで SP1/4 から SP1/3 になったユニットは能力を得ない（出典: atwiki/page-673 コメント欄「無効になります」）— クロスのユニットとイスルギを並べると相手は3番目になり、SP1/3 でもともと SP1 になるため、能力の有無を公開 API で区別できない",
-  );
+  it("RK-147: コミュニティQ&A — クロスで SP1/4 から SP1/3 になったユニットは能力を得ない（出典: atwiki/page-673 コメント欄「無効になります」）", () => {
+    // クロスは右にあるすべてのユニットに効く（R-KW-CROSS-01）。1番目: クロス1 の XG7-010、2番目: TST-UNIT-0、3番目: イスルギ、4番目に SP1/4 の S ユニット（クロスで 1/3）。
+    const cross = enter(board({ battle: [inst("XG7-010", "cr"), inst("TST-UNIT-0", "x"), inst("RK-147", "is")], rush: [inst("SPEC-PLAIN", "p")] }), "SPEC-PLAIN:p");
+    expect(spOf(cross, "player1", "SPEC-PLAIN:p")).toBe(0);
+    expect(canStrike(cross, "SPEC-PLAIN:p")).toBe(false);
+    // 対照: クロスがなければ 4番目でも能力を得て「SP1」になる。
+    const plain = enter(board({ battle: [inst("TST-UNIT-0", "y"), inst("TST-UNIT-0", "x"), inst("RK-147", "is")], rush: [inst("SPEC-PLAIN", "p")] }), "SPEC-PLAIN:p");
+    expect(spOf(plain, "player1", "SPEC-PLAIN:p")).toBe(1);
+  });
 });

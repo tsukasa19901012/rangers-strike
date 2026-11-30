@@ -1,7 +1,9 @@
+import { recordLoopPriority } from "./loopPriority";
 import { recordReveal } from "./revealNotice";
+import { deckLookChoice, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
-import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
+import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import { redRacerPowerCostBonus } from "../core/power";
 import { isSet6LowChoiceEffect, tryResolveSet6LowChoice, trySkipSet6LowChoice } from "./legend1/set6NamedEffects348";
 import {
@@ -81,7 +83,7 @@ import type {
   SeabedDrawMeta,
 } from "../types/game";
 import { clearCostWindow, satisfyCostWindow } from "../core/costWindow";
-import { cardName, cardCategories, effectiveBp, getDefinition, isSmallUnit, parsePowerCost, unitBp, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
+import { unitOnlySize, cardName, cardCategories, effectiveBp, getDefinition, isSmallUnit, parsePowerCost, unitBp, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
 import { withSpBecomes } from "./fractionalSp";
 import {
   applyDiscoDanceReturnFemaleSToRush,
@@ -93,6 +95,7 @@ import { applySimultaneousOrderChoice } from "./simultaneousEffects";
 import { applyAssaultToCommandHold } from "./legend3/restrictions";
 import { applyPlayerDamage, findInZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
+import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
 import { findCardInField, findCardOwner } from "./fieldLookup";
 import { bounceToHand } from "./bounce";
@@ -119,7 +122,7 @@ import {
   openMurphyChaseDeckChoice,
 } from "./murphyChase";
 import { continueDslAfterChoice } from "../dsl/cardInterpreter";
-import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
+import { cardNotSelectableByOpponent, isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { isHoldActivateChoice, resolveHoldActivateChoice, shifuSubstituteCommandId } from "./holdToActivate";
 import { getDslEffectById } from "../dsl/effectLookup";
 import {
@@ -147,7 +150,7 @@ import { isSet8AChoiceEffect, tryConfirmSet8AChoice, tryResolveSet8AChoice, tryS
 import { isSet8DChoiceEffect, tryResolveSet8DChoice, trySkipSet8DChoice } from "./legend1/set8NamedEffectsD";
 import { isSet9AChoiceEffect, tryConfirmSet9AChoice, tryResolveSet9AChoice, trySkipSet9AChoice } from "./legend1/set9NamedEffectsA";
 import { isSet9DChoiceEffect, tryResolveSet9DChoice, trySkipSet9DChoice } from "./legend1/set9NamedEffectsD";
-import { isRk1ChoiceEffect, tryResolveRk1Choice, trySkipRk1Choice } from "./rk/rk1NamedEffects";
+import { isRk1ChoiceEffect, takeHybridRevealedToHand, tryResolveRk1Choice, trySkipRk1Choice } from "./rk/rk1NamedEffects";
 import { isRk2ChoiceEffect, tryResolveRk2Choice, trySkipRk2Choice } from "./rk/rk2UnitEffects";
 import { isRk3ChoiceEffect, tryConfirmRk3Choice, tryResolveRk3Choice, trySkipRk3Choice } from "./rk/rk3UnitEffects";
 import { isRk4ChoiceEffect, tryConfirmRk4Choice, tryResolveRk4Choice, trySkipRk4Choice } from "./rk/rk4UnitEffects";
@@ -172,6 +175,7 @@ import { isXg4ChoiceEffect, tryConfirmXg4Choice, tryResolveXg4Choice, trySkipXg4
 import { isPromoChoiceEffect, promoInterceptDeckReveal, tryConfirmPromoChoice, tryResolvePromoChoice, trySkipPromoChoice } from "./promo";
 import { isRm2ChoiceEffect, tryCompleteRm2HoldChoice, tryConfirmRm2Choice, tryResolveRm2Choice, trySkipRm2Choice } from "./rm/rm2Effects";
 import { isXg5ChoiceEffect, tryConfirmXg5Choice, tryResolveXg5Choice, trySkipXg5Choice } from "./xg5/xg5Effects";
+import { openXg5WarpOnDeckReveal } from "./xg5/xg5eEffects";
 import { isRm3ChoiceEffect, tryCompleteRm3HoldChoice, tryConfirmRm3Choice, tryResolveRm3Choice, trySkipRm3Choice } from "./rm/rm3Effects";
 import { isXg7ChoiceEffect, tryConfirmXg7Choice, tryResolveXg7Choice, trySkipXg7Choice } from "./xg7/xg7Effects";
 import { isXg3ChoiceEffect, tryCompleteXg3HoldChoice, tryConfirmXg3Choice, tryResolveXg3Choice, trySkipXg3Choice } from "./xg3/xg3Effects";
@@ -209,7 +213,7 @@ import {
   continueMagiBlueAfterSelfDraw,
   moveCommandUnitToBattleSilent,
 } from "./legend1/coreGapEffects";
-import { applyCastoffDeckRush, continueCastoffAfterHold } from "./castoff";
+import { applyCastoffDeckRush, castoffPayModeChoice, CASTOFF_PAY_MODE_EFFECT_ID, CASTOFF_PAY_POWER, CASTOFF_PAY_ZORD_DOWN, continueCastoffAfterHold } from "./castoff";
 import {
   resolveSenkoSosa,
   applyKamenRideDeploy,
@@ -674,6 +678,7 @@ export function isValidEffectChoiceTarget(
 
   if (
     isEffectRushChoice(pending) ||
+    pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID ||
     isAbductionChoice(pending.effectId) ||
     pending.effectId === DISPATCH_ORDER_EFFECT_ID ||
     pending.effectId === CYCLOPS_SCARLET_EFFECT_ID ||
@@ -808,6 +813,108 @@ export function isValidEffectChoiceTarget(
   return true;
 }
 
+/** 敵軍のユニット・コマンド・オモテ向きのパワー・捨札を選ぶ選択（「相手に選ばれない」を候補から外す）。 */
+const PROTECTED_TARGET_KINDS = new Set<PendingEffectChoice["kind"]>([
+  "select_unit",
+  "select_unit_step",
+  "select_units_bp_budget",
+  "select_command",
+  "select_commands",
+  "select_power",
+  "pick_effect_branch",
+]);
+
+/**
+ * 敵軍のユニットを「選んで」いない効果（「すべて」「好きな順に並べ替える」）。候補は出す順・並べる順を決めるだけ。
+ * RK-087 ゼクトマイザー、RS-049 ピットインダイブ、RS-284 スワンウィング、RK-286【戦いのリセット】（atwiki/page-2355 Q6）、
+ * RK-305【俺の必殺技特別編】の「…敵軍Sユニットをすべて撃破する」。
+ */
+const NOT_CHOOSING_EFFECT_IDS = new Set([
+  "rk087_zectmizer_enter",
+  "rk087_zectmizer_order",
+  "pit_in_dive",
+  "swan_wing_order",
+  "rk286_battle_reset",
+  "rk305_special_destroy",
+]);
+
+/**
+ * 「※これは（アタックされる以外では）相手に選ばれない。」等の敵軍のカードを、選ぶ人の効果の候補から外す。
+ * ユーザー報告（2026-11-25）「パトアーマーの効果で選ばれないサソードRFを選ぶことができる」（RS-046【アーマーアタック】の
+ * 候補に XG3-066 が入っていた）。効果ごとの候補づくりで外し忘れても、選択を開くここで外す。
+ * ブレイカー（R-KW-BREAKER-03）は、発生源が場のユニット・ビークルのときだけ外す（sourceIsFieldUnit）。
+ * 外した結果、候補が無くなったら null（選択を開かない）。
+ */
+function withoutOpponentProtectedTargets(state: GameState, choice: PendingEffectChoice): PendingEffectChoice | null {
+  if (!PROTECTED_TARGET_KINDS.has(choice.kind)) return choice;
+  if (NOT_CHOOSING_EFFECT_IDS.has(choice.effectId)) return choice;
+  const ids = choice.validInstanceIds ?? [];
+  // 候補を全部選んだ状態で開く選択は「…をすべて撃破する」等の確定処理の共用（RS-319【ディーソードベガ】等）。選んでいないので外さない。
+  const preselected = new Set(choice.selectedInstanceIds ?? []);
+  if (ids.length > 0 && ids.every((id) => preselected.has(id))) return choice;
+  const enemy = state.players[opponent(choice.playerId)];
+  if (!enemy) return choice;
+  const fieldIds = new Set([...enemy.rush, ...enemy.battle, ...enemy.command].map((c) => c.instanceId));
+  // オモテ向きのパワー・捨札のカードも、相手が見て選ぶなら「相手に選ばれない」が効く（docs/rules/README.md §5.7 j）。
+  const shownCards = new Map(
+    [...enemy.power.filter((c) => !c.faceDown), ...enemy.discard].map((c) => [c.instanceId, c.cardId] as const),
+  );
+  // ブレイカーは「ブレイカーを持たない敵軍ユニット・ビークルの効果」に選ばれない（R-KW-BREAKER-01/03）。発生源が場のユニット・ビークルの
+  // 効果のときだけ見る。パワーゾーンのカードの効果（RK-143）、手札から見せたカードの効果（XG6-003 → RS-168）はユニットの効果ではない。
+  // 「相手は自分自身のユニットを1体選び」（PR-026・RS-209・RS-679 等）のように持ち主が選ぶときも、敵軍ユニットの効果なら選べない。
+  const sourceOwnerId = fieldUnitSourceOwner(state, choice);
+  const sourceNotUnit = sourceOwnerId === null;
+  const own = state.players[choice.playerId];
+  const ownFieldIds =
+    sourceOwnerId !== null && sourceOwnerId !== choice.playerId
+      ? new Set([...own.rush, ...own.battle].map((c) => c.instanceId))
+      : new Set<string>();
+  const kept = ids.filter((id) => {
+    if (fieldIds.has(id)) {
+      return isSelectableByOpponentEffect(state, choice.playerId, id, choice.sourceCardId, sourceOwnerId ?? undefined, { sourceNotUnit });
+    }
+    if (ownFieldIds.has(id)) {
+      return isSelectableByOpponentEffect(state, choice.playerId, id, choice.sourceCardId, sourceOwnerId ?? undefined);
+    }
+    const cardId = shownCards.get(id);
+    return cardId === undefined || !cardNotSelectableByOpponent(cardId);
+  });
+  if (kept.length === ids.length) return choice;
+  if (kept.length === 0) return null;
+  return { ...choice, validInstanceIds: kept };
+}
+
+/** 選択の発生源が場（ラッシュエリア・バトルエリア）にあるユニット・ビークルなら、その持ち主。違えば null。 */
+function fieldUnitSourceOwner(state: GameState, choice: PendingEffectChoice): PlayerId | null {
+  if (choice.sourceNotUnit) return null;
+  const type = getDefinition(state.definitions, choice.sourceCardId)?.type;
+  if (type !== "unit" && type !== "vehicle") return null;
+  const owners: PlayerId[] = [];
+  for (const pid of ["player1", "player2"] as const) {
+    for (const c of [...state.players[pid].rush, ...state.players[pid].battle]) {
+      if (choice.sourceInstanceId ? c.instanceId === choice.sourceInstanceId : c.cardId === choice.sourceCardId) {
+        if (!owners.includes(pid)) owners.push(pid);
+      }
+    }
+  }
+  return owners.length === 1 ? owners[0]! : null;
+}
+
+/**
+ * 選択を openEffectChoice を通さずに直接置く効果（RS-141【紐拳】・RS-221【グラップファイター】・RS-545/RS-498 の
+ * 合計BP撃破・RS-592・RS-621 等）もあるので、アクションの後にも同じように外す（core/applyAction.ts）。
+ */
+export function guardOpponentProtectedTargets(state: GameState): GameState {
+  const choice = state.pendingEffectChoice;
+  if (!choice) return state;
+  const guarded = withoutOpponentProtectedTargets(state, choice);
+  if (guarded === choice) return state;
+  if (guarded) return { ...state, pendingEffectChoice: guarded };
+  const closed = { ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId };
+  if (choice.resumeChoice) return openEffectChoice(closed, choice.resumeChoice);
+  return promoteDeferredBattleEntry(closed);
+}
+
 export function openEffectChoice(
   state: GameState,
   choice: PendingEffectChoice,
@@ -822,6 +929,12 @@ export function openEffectChoice(
     }
     choice = { ...refreshed, refreshOnOpen: undefined };
   }
+  const guarded = withoutOpponentProtectedTargets(state, choice);
+  if (!guarded) {
+    if (choice.resumeChoice) return openEffectChoice(state, choice.resumeChoice);
+    return promoteDeferredBattleEntry({ ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId });
+  }
+  choice = guarded;
   const intercepted = maybeInterceptDeckRevealForShuriken(state, choice);
   if (intercepted) return intercepted;
   return {
@@ -865,6 +978,9 @@ export function applySeabedDrawPlacement(
 
   const meta = pending.seabedDrawMeta ?? { drawCount: 1 };
   const from = placement === "bottom" ? "bottom" : "top";
+  // RK-010 ハイブリッドエネルギー: 下からひくのは「ドロー以外で山札の状態が変更される操作」なので、
+  // オモテにしたカードを手札に加えてから下のカードをひく（grnrngr/faq-rider-1 RK-010 Q3）。
+  if (from === "bottom") state = takeHybridRevealedToHand(state, playerId);
   const player = state.players[playerId];
   if (meta.toDiscard) {
     const taken = takeFromDeck(player, meta.drawCount, from);
@@ -935,13 +1051,15 @@ export function startSelectUnitChoice(
     validInstanceIds: string[];
     unitDestination: PendingEffectChoice["unitDestination"];
     optional?: boolean;
+    selectCount?: number;
+    orderedPicks?: boolean;
   },
 ): GameState | null {
   if (params.validInstanceIds.length === 0) return null;
   return openEffectChoice(state, {
+    selectCount: 1,
     ...params,
     kind: "select_unit",
-    selectCount: 1,
   });
 }
 
@@ -1439,6 +1557,20 @@ export function startAkaRedSoulChoice(
     commandAction: "hold",
     optional: true,
   });
+}
+
+/**
+ * RS-029【勇気の魔法】でリリースした後、同じ進入で RS-421【ソウル降臨】をまだ使っていなければ、もう一度選べるようにする
+ * （同時に誘発した2つの効果を【勇気の魔法】から解決した扱い。grnrngr/faq-card-6 RS-421 Q「勇気の魔法の効果によって…
+ * リリースしたユニットカードをホールドすることで、そのＮＣの効果を発動させることはできますか？」「はい、できます」）。
+ */
+function reofferAkaRedSoulAfterCourage(state: GameState, playerId: PlayerId, enteredInstanceId: string): GameState {
+  if (state.pendingEffectChoice || state.activePlayer !== playerId) return state;
+  const unit = state.players[playerId].battle.find((c) => c.instanceId === enteredInstanceId);
+  if (!unit || unit.cardId !== "RS-421" || unit.activatedNcEffects?.includes("souru_no_strike")) return state;
+  return (
+    startAkaRedSoulChoice(state, { playerId, effectId: "souru", sourceCardId: "RS-421", sourceInstanceId: enteredInstanceId, phasePlayerId: playerId }) ?? state
+  );
 }
 
 /** RS-616 巨大ボール化。 */
@@ -2667,6 +2799,17 @@ export function applyUnitLeave(
       [located.zone]: zoneCards,
       deck: [found.card, ...owner.deck],
     };
+    // 効果の結果のログ: 動かしたその場で記録する（log/effectScope.ts）。
+    recordCardMove(
+      {
+        instanceId,
+        from: { owner: located.playerId, zone: located.zone },
+        to: { owner: located.playerId, zone: "deck", spot: "top" },
+        faceDown: false,
+        destroyed: false,
+      },
+      { epoch: currentShuffleEpoch() },
+    );
     return {
       state: { ...state, ...updatePlayer(state, located.playerId, nextOwner) },
     };
@@ -2938,6 +3081,9 @@ function applyPostHoldContinuation(
   if (pending.effectId === "castoff_hold_command") {
     const continued = continueCastoffAfterHold(state, pending);
     if (continued) return { state: continued, done: true };
+    // 出せるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。閉じたら効果の続きへ。
+    const look = deckLookChoice(state, pending, pending.sourceCardId);
+    if (look) return { state: { ...state, pendingEffectChoice: { ...look, resumeChoice: pending.resumeChoice }, activePlayer: look.playerId }, done: true };
   }
   let nextState = state;
   if (pending.effectId === "shift_up" && pending.sourceInstanceId) {
@@ -3088,6 +3234,8 @@ export function skipEffectChoice(state: GameState, playerId: PlayerId): ChoiceOu
   const pending = state.pendingEffectChoice;
   if (!pending) return { error: "no_pending_choice" };
   if (pending.playerId !== playerId) return { error: "wrong_player" };
+  const deckLook = skipDeckLook(state, playerId);
+  if (deckLook) return deckLook;
   if (pending.pickThenDeckOrder) {
     return {
       state: closeWithDeckOrder(state, pending, pending.processedInstanceIds ?? [], pending.pickThenDeckOrder),
@@ -3382,7 +3530,7 @@ export function adjacentPairCandidates(
   const sizeOk = (c: CardInstance) =>
     constraint.size === "S"
       ? isSmallUnit(state.definitions, c)
-      : unitSizeOf(state.definitions, c) === constraint.size;
+      : unitOnlySize(state.definitions, c) === constraint.size;
   const ok = (c: CardInstance) => sizeOk(c) && isSelectableByOpponentEffect(state, actorId, c.instanceId, sourceCardId);
   const result = new Set<string>();
   for (let i = 0; i + 1 < row.length; i++) {
@@ -3549,6 +3697,16 @@ export function applyEffectChoiceSelect(
   const set7a = tryResolveSet7AChoice(state, playerId, instanceId);
   if (set7a) return set7a;
   if (isEffectRushChoice(pending)) return resolveEffectRushChoice(state, playerId, instanceId);
+  if (pending.effectId === CASTOFF_PAY_MODE_EFFECT_ID) {
+    // キャストオフ: 追加条件を使う（MF をパワーゾーンに送って必要パワー0）か、使わない（必要パワーを満たして出す）か。
+    if (pending.playerId !== playerId) return { error: "wrong_player" };
+    if (instanceId !== CASTOFF_PAY_ZORD_DOWN && instanceId !== CASTOFF_PAY_POWER) return { error: "invalid_target" };
+    const deckInstanceId = pending.castoffDeckInstanceId;
+    if (!deckInstanceId || !pending.castoffMfInstanceId) return { error: "invalid_target" };
+    const castoff = applyCastoffDeckRush(state, playerId, deckInstanceId, pending.castoffMfInstanceId, pending.phasePlayerId, instanceId === CASTOFF_PAY_ZORD_DOWN);
+    if (!castoff) return { error: "invalid_target" };
+    return finishChoice(castoff.state, pending, castoff.log ?? "");
+  }
   if (isHoldActivateChoice(pending)) {
     // 「「MA」の自軍コマンドを１つホールドして、次の効果を発動できる⇒…」（rules/holdToActivate.ts）。
     const resolved = resolveHoldActivateChoice(state, pending, instanceId);
@@ -4170,7 +4328,8 @@ export function applyEffectChoiceSelect(
         );
       }
       const dest = pending.unitDestination ?? "discard";
-      const requiredCount = pending.selectCount ?? 1;
+      // RS-108【グリーンクラッシュ】は1体ずつ出す（selectCount 2 は「2体まで」の表示用。continueGreenCrush）。
+      const requiredCount = pending.effectId === GREEN_CRUSH_EFFECT_ID ? 1 : pending.selectCount ?? 1;
       if (requiredCount > 1) {
         const prev = pending.selectedInstanceIds ?? [];
         if (prev.includes(instanceId)) return { error: "already_selected" };
@@ -4711,7 +4870,7 @@ export function applyEffectChoiceSelect(
           const enemyId = opponent(pending.playerId);
           // ルール: R-TGT-02 — プレイヤーが「選ぶ」ので、相手に選ばれないユニットは候補にならない。
           const enemyTargets = collectFieldUnitIds(nextState, enemyId, pending.maxBp ?? 5000).filter(
-            (id) => isSelectableByOpponentEffect(nextState, pending.playerId, id, pending.sourceCardId),
+            (id) => isSelectableByOpponentEffect(nextState, pending.playerId, id, pending.sourceCardId, undefined, { sourceNotUnit: pending.sourceNotUnit }),
           );
           if (enemyTargets.length === 0) {
             return finishChoice(nextState, pending, "own_only");
@@ -4952,7 +5111,11 @@ export function applyEffectChoiceSelect(
         return finishChoice(moved, pending, cardName(state.definitions, found.card.cardId));
       } else if (pending.commandAction === "release") {
         const released = applyCommandReleaseChoice(state, owner, instanceId);
-        return finishChoice(released, pending, cardName(state.definitions, found.card.cardId));
+        const out = finishChoice(released, pending, cardName(state.definitions, found.card.cardId));
+        if (pending.effectId === "courage_magic" && pending.courageEnteredInstanceId && "state" in out) {
+          return { ...out, state: reofferAkaRedSoulAfterCourage(out.state, pending.playerId, pending.courageEnteredInstanceId) };
+        }
+        return out;
       } else if (pending.commandAction === "sp_half") {
         const spHalf = applyCommandSpHalfChoice(state, owner, instanceId);
         return finishChoice(spHalf, pending, cardName(state.definitions, found.card.cardId));
@@ -5506,6 +5669,9 @@ export function applyEffectChoiceSelect(
         pending.effectId === "castoff_deck_rush" &&
         pending.castoffMfInstanceId
       ) {
+        // 必要パワー「－」の RF を、必要パワーも満たしているとき: 追加条件（MF をパワーゾーンに送る）を使うかを選ぶ。
+        const payMode = castoffPayModeChoice(state, pending, instanceId);
+        if (payMode) return { state: { ...state, pendingEffectChoice: payMode, activePlayer: payMode.playerId } };
         const castoff = applyCastoffDeckRush(
           state,
           pending.playerId,
@@ -5600,6 +5766,10 @@ export function applyEffectChoiceSelect(
           `${pending.effectId}:${instanceId}`,
         );
         return { state: next, log };
+      }
+      if (pending.loopPriorityMeta) {
+        // ルール: R-SIM-02 — 止められないループは、ターンプレイヤーが優先する効果を選んで止める（rules/loopPriority.ts）。
+        return finishChoice(recordLoopPriority(state, pending.loopPriorityMeta.key, instanceId), pending, instanceId);
       }
       if (pending.mutualDestructionMeta) {
         // ルール: R-BTL-02, R-SIM-01 — 相打ちの処理順はターンプレイヤーが決める。
@@ -5751,6 +5921,9 @@ export function applyEffectChoiceSelect(
       if (pending.effectId === "arino" && instanceId === "reveal_top") {
         const top = state.players[pending.playerId].deck[0];
         if (!top) return finishChoice(state, pending, "empty_deck");
+        // XG5-085【ワープ】: オモテになったグランナスカを対象にする前に出すか（rules/xg5/xg5eEffects.ts。見送れば分身魔球へ）。
+        const warp = openXg5WarpOnDeckReveal(state, pending, top.instanceId);
+        if (warp) return { state: warp };
         // SR-006【超忍法・分身魔球】: オモテにしたカードを効果の対象にする前に（rules/promo/promo2Effects.ts）。
         const promoIntercepted = promoInterceptDeckReveal(state, pending, top.instanceId);
         if (promoIntercepted) return { state: promoIntercepted };

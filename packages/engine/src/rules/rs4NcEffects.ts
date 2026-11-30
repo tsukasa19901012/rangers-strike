@@ -1,3 +1,7 @@
+import { applyXg2BattlePhaseEnd } from "./xg2/xg2Core";
+import { resetRushPhaseFlags } from "./turnModifiers";
+import { applySet7ABattlePhaseEnd } from "./legend1/set7NamedEffectsA";
+import { openDeckLook } from "./deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
  * 第4弾「四雄の覚醒」RS-201〜RS-208 の NC 効果ほか（cardSpec RS4-201-221）。
@@ -78,7 +82,9 @@ export function openHolography(
   const player = state.players[playerId];
   const ops = player.deck.filter((c) => getDefinition(state.definitions, c.cardId)?.type === "operation");
   if (ops.length === 0) {
-    return { ...state, ...updatePlayer(state, playerId, { ...player, deck: shuffle(player.deck) }) };
+    // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+    const shuffled = { ...state, ...updatePlayer(state, playerId, { ...player, deck: shuffle(player.deck) }) };
+    return openDeckLook(shuffled, { playerId, phasePlayerId, sourceInstanceId }, "RS-201");
   }
   return {
     ...state,
@@ -315,13 +321,18 @@ registerOptionalEffect(TIME_RETURN_EFFECT_ID, {
       next = { ...next, ...updatePlayer(next, playerId, { ...player, battle: mark(player.battle), rush: mark(player.rush) }) };
     }
     // もう一度自軍ラッシュフェイズからやり直す（ホールド・ダメージ等の結果はそのまま。Q6/Q8）。
-    return {
+    // 新しいラッシュフェイズなので「ラッシュフェイズごとに1度」の記録は消す（RS-013 シーロンの光を再び発動できる。faq-card-4 RS-208 Q3）。
+    const restarted: GameState = {
       ...next,
+      ...updatePlayer(next, playerId, resetRushPhaseFlags(next.players[playerId])),
       phase: "rush",
       activePlayer: playerId,
       pendingBattleEntry: undefined,
       deferredBattleEntry: undefined,
     };
+    // やり直すときもバトルフェイズを終えてから移るので、「バトルフェイズを終えるとき」の効果は発動する（faq-card-4 RS-208 Q2）。
+    // RS-432 隠流マキビシ（rules/legend1/set7NamedEffectsA.ts）・XG2-024・XG2-028 等（rules/xg2/xg2Core.ts）。
+    return applyXg2BattlePhaseEnd(applySet7ABattlePhaseEnd(restarted, playerId), playerId);
   },
   cpuAccepts: () => false,
 });

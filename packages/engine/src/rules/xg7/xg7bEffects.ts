@@ -3,11 +3,12 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { lookCtx, openDeckLook } from "../deckLook";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
-import { commandCategoriesOf, cardName, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { commandCategoriesOf, cardName, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { buildLogEntry } from "../../log/formatLog";
-import { drawOne, opponent } from "../../core/helpers";
+import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { listCardGrantKeywords } from "../../dsl/promotedKeywordBridge";
@@ -15,7 +16,8 @@ import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
 import { crossValueForCard } from "../../keywords/battleKeywords";
 import { openEffectChoice } from "../pendingChoices";
-import { sendFieldCardsToCommandOrDiscard } from "../fieldLeaveQueue";
+import { fieldMoveIntent, sendFieldCardsToCommandOrDiscard } from "../fieldLeaveQueue";
+import { tryLeaveField } from "../operationCounters";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
@@ -23,6 +25,7 @@ import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { returnToDeckInOrder } from "../deckOrder";
 import { rk1IsSmallNow } from "../rk/rk1Features";
+import { rk195RebootOpensOnRelease } from "../rk/rk10UnitEffects";
 import {
   base,
   categoriesOf,
@@ -142,7 +145,7 @@ function openBloom(state: GameState, playerId: PlayerId, card: CardInstance): Ga
   if (!holders) return state;
   const ids = bloomCandidates(state, playerId, card);
   if (ids.length === 0) return state;
-  return openAfter(state, selectOne({ playerId, phasePlayerId: state.activePlayer, sourceInstanceId: card.instanceId }, "XG7-024", BLOOM_EFFECT_ID, ids, true, { kind: "select_hand" }));
+  return openAfter(state, selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId }, "XG7-024", BLOOM_EFFECT_ID, ids, true, { kind: "select_hand" }));
 }
 
 CHOICE_RESOLVERS[BLOOM_EFFECT_ID] = (state, playerId, instanceId) => {
@@ -200,7 +203,7 @@ export function xg7bOnAttackWin(state: GameState, before: GameState, attackerId:
   if (!attacker || !defender || findField(state, defenderOwner, defenderInstanceId)) return state;
   let next = state;
   if (isCard(attacker.cardId, "XG7-037") && rk1IsSmallNow(before, defender) && defenderBp % 1000 === 500) {
-    next = applyDamageToPlayer(next, defenderOwner, 1, { kind: "none", activePlayer: next.activePlayer });
+    next = applyDamageToPlayer(next, defenderOwner, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   }
   if (isCard(attacker.cardId, "XG7-025") && hasFlag(next, WINGS_FLAG, attackerId, attacker.instanceId)) {
     const row = before.players[defenderOwner].battle;
@@ -210,7 +213,7 @@ export function xg7bOnAttackWin(state: GameState, before: GameState, attackerId:
       .filter((c) => findField(next, defenderOwner, c.instanceId) && isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && selectableEnemy(next, attackerId, "XG7-025", c))
       .map((c) => c.instanceId);
     if (ids.length > 0) {
-      next = openAfter(next, selectOne({ playerId: attackerId, phasePlayerId: next.activePlayer, sourceInstanceId: attacker.instanceId }, "XG7-025", WINGS_EFFECT_ID, ids, true));
+      next = openAfter(next, selectOne({ playerId: attackerId, phasePlayerId: turnPlayerOf(next), sourceInstanceId: attacker.instanceId }, "XG7-025", WINGS_EFFECT_ID, ids, true));
     }
   }
   return next;
@@ -322,21 +325,40 @@ function applyUltimateStrike(state: GameState, ctx: GrantKeywordContext): GrantK
 registerMultiPick(
   ULTIMATE_EFFECT_ID,
   (state, pending, selected) => heldOwn(state, pending.playerId, selected),
-  (state, pending, selected) => {
-    const playerId = pending.playerId;
-    let next = close(state, pending);
-    for (const id of selected) next = setHeld(next, playerId, id, false);
-    const enemyId = opponent(playerId);
-    const ids = fieldUnits(next, enemyId)
-      .filter((c) => {
-        const n = costNumberOf(next, c.cardId);
-        return Number.isFinite(n) && n <= selected.length && selectableEnemy(next, playerId, "XG7-028", c);
-      })
-      .map((c) => c.instanceId);
-    if (ids.length === 0) return proceed(next, pending);
-    return openNext(next, pending, selectOne(pendingBase(pending), "XG7-028", ULTIMATE_TARGET_EFFECT_ID, ids, false));
-  },
+  (state, pending, selected) => releaseUltimate(close(state, pending), pending, selected, 0),
 );
+
+/**
+ * 選んだカードを1つずつリリースする。リリースで発動する効果（仮面ライダーG4【再起動と暴走】。rules/rk/rk10UnitEffects.ts。選択の解決なので弾ごとのフックの絞り込みとは関係しない）が開くときは、そこで止めて
+ * 続き（xg7UltimateResume）を預け、割り込んだ効果を解決してから残りのリリースと敵軍ユニットの選択に戻る
+ * （R-TIME-04・atwiki/page-1974「割り込んでG4の効果を発動できます」。core/applyAction.ts の後処理 resumeXg7UltimateStrike）。
+ */
+function releaseUltimate(state: GameState, pending: PendingEffectChoice, selected: string[], from: number): GameState {
+  const playerId = pending.playerId;
+  let next = state;
+  for (let i = from; i < selected.length; i++) {
+    next = setHeld(next, playerId, selected[i]!, false);
+    if (rk195RebootOpensOnRelease(next, playerId, selected[i]!)) {
+      return { ...next, xg7UltimateResume: { pending, selected, next: i + 1 } };
+    }
+  }
+  const enemyId = opponent(playerId);
+  const ids = fieldUnits(next, enemyId)
+    .filter((c) => {
+      const n = costNumberOf(next, c.cardId);
+      return Number.isFinite(n) && n <= selected.length && selectableEnemy(next, playerId, "XG7-028", c);
+    })
+    .map((c) => c.instanceId);
+  if (ids.length === 0) return proceed(next, pending);
+  return openNext(next, pending, selectOne(pendingBase(pending), "XG7-028", ULTIMATE_TARGET_EFFECT_ID, ids, false));
+}
+
+/** 割り込んだ効果の解決後に、【アルティメットストライク】の残りのリリースを続ける（core/applyAction.ts の後処理）。 */
+export function resumeXg7UltimateStrike(state: GameState): GameState {
+  const r = state.xg7UltimateResume;
+  if (!r) return state;
+  return releaseUltimate({ ...state, xg7UltimateResume: undefined }, r.pending, r.selected, r.next);
+}
 
 CHOICE_RESOLVERS[ULTIMATE_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -354,13 +376,13 @@ const GREAT_STRIKE_EFFECT_ID = "xg7029_great_strike";
 function openGreatStrike(state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[]): GameState {
   const left = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
   if (!left || !isCard(left.cardId, "XG7-029")) return state;
-  if (unitSizeOf(state.definitions, card) !== "L" || unitEffectiveCategories(state, playerId, card, "battle").length < 2) return state;
+  if (unitOnlySize(state.definitions, card) !== "L" || unitEffectiveCategories(state, playerId, card, "battle").length < 2) return state;
   const enemyId = opponent(playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => !cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: enemyId }) && selectableEnemy(state, playerId, "XG7-029", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
-  return openAfter(state, selectOne({ playerId, phasePlayerId: state.activePlayer, sourceInstanceId: left.instanceId }, "XG7-029", GREAT_STRIKE_EFFECT_ID, ids, true));
+  return openAfter(state, selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: left.instanceId }, "XG7-029", GREAT_STRIKE_EFFECT_ID, ids, true));
 }
 
 registerDestroyPick(GREAT_STRIKE_EFFECT_ID);
@@ -408,7 +430,7 @@ function openHeaderFromCommand(state: GameState, playerId: PlayerId, card: CardI
   if (headerCandidates(state, playerId).length === 0) return state;
   let next = state;
   for (const cz of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG7-030") && !c.commandHeld)) {
-    next = openAfter(next, selectOne({ playerId, phasePlayerId: state.activePlayer, sourceInstanceId: cz.instanceId }, "XG7-030", HEADER_COMMAND_EFFECT_ID, [cz.instanceId], true));
+    next = openAfter(next, selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: cz.instanceId }, "XG7-030", HEADER_COMMAND_EFFECT_ID, [cz.instanceId], true));
   }
   return next;
 }
@@ -748,7 +770,7 @@ function openDoubleAction(state: GameState, enteredOwner: PlayerId): GameState {
   if (fieldUnits(state, holder).length > 0 || releasedOt(state, holder).length < 2) return state;
   let next = state;
   for (const card of state.players[holder].hand.filter((c) => isCard(c.cardId, "XG7-040"))) {
-    next = openAfter(next, selectOne({ playerId: holder, phasePlayerId: state.activePlayer, sourceInstanceId: card.instanceId }, "XG7-040", DOUBLE_ACTION_EFFECT_ID, [card.instanceId], true, { kind: "select_hand" }));
+    next = openAfter(next, selectOne({ playerId: holder, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId }, "XG7-040", DOUBLE_ACTION_EFFECT_ID, [card.instanceId], true, { kind: "select_hand" }));
   }
   return next;
 }
@@ -805,7 +827,11 @@ function applyGoldenHope(state: GameState, ctx: GrantKeywordContext): GrantKeywo
     .map((c) => c.instanceId);
   next = destroyAll(next, ctxBase(ctx), "XG7-041", "xg7041_golden_hope_destroy", ids);
   if (next.players[ctx.playerId].discard.length > next.players[enemyId].discard.length && findField(next, ctx.playerId, self.instanceId)) {
-    next = setSpOverride(next, ctx.playerId, self.instanceId, 2);
+    // 期限の指定がないので、ターンを終えても「SP2」のまま（ユニットである間。atwiki/page-2130 Q1）。
+    next = patchPlayer(next, ctx.playerId, (p) => {
+      const set = (cards: CardInstance[]) => cards.map((c) => (c.instanceId === self.instanceId ? { ...c, spUntilLeave: 2 as const } : c));
+      return { ...p, battle: set(p.battle), rush: set(p.rush) };
+    });
   }
   return { state: next, detail: `xg7041:golden_hope:${ids.length}` };
 }
@@ -828,6 +854,13 @@ export function openXg7bTurnEndEntry(state: GameState, endingPlayerId: PlayerId,
   const [kind, instanceId] = entry.split(/:(.*)/s) as [string, string];
   if (!findField(state, endingPlayerId, instanceId)) return state;
   if (kind === "exile") {
+    // ライド中なら離場の処理を通し、チェイス（XP-018 ゴールド寿司で得たもの等）で留まる機会を出す（atwiki/page-2130 Q1・R-KW-CHASE-01）。
+    // 除外は xg7Exile（捨札にするかわりに除外）で表す。留まったユニットは「SP2」等、解決済みの効果を持ったまま（同 Q1）。
+    const intent = findField(state, endingPlayerId, instanceId)?.mountedOnInstanceId ? fieldMoveIntent(state, endingPlayerId, instanceId, endingPlayerId, "discard") : undefined;
+    if (intent) {
+      const left = tryLeaveField(state, { ...intent, xg7Exile: true }).state;
+      return { ...left, log: [...left.log, logFor(state, endingPlayerId, "XG7-041", "xg7041:exile")] };
+    }
     const next = exileFieldCard(state, endingPlayerId, instanceId);
     return { ...next, log: [...next.log, logFor(state, endingPlayerId, "XG7-041", "xg7041:exile")] };
   }
@@ -907,7 +940,7 @@ export function openXg7bOnSelfRushFromZone(state: GameState, rusherId: PlayerId,
   const holder = opponent(rusherId);
   let next = state;
   for (const card of state.players[holder].command.filter((c) => isCard(c.cardId, "XG7-044") && !c.commandHeld)) {
-    next = openAfter(next, selectOne({ playerId: holder, phasePlayerId: state.activePlayer, sourceInstanceId: card.instanceId }, "XG7-044", WIND_CITY_EFFECT_ID, [card.instanceId], true, { xg7Meta: { target: rushedInstanceId, owner: rusherId } }));
+    next = openAfter(next, selectOne({ playerId: holder, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId }, "XG7-044", WIND_CITY_EFFECT_ID, [card.instanceId], true, { xg7Meta: { target: rushedInstanceId, owner: rusherId } }));
   }
   return next;
 }
@@ -949,7 +982,8 @@ function applyLostSearch(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const ids = p.deck
     .filter((c) => isUnitCard(state, c.cardId) && unitSizeOf(state.definitions, c) === "S" && numbers.includes(costNumberOf(state, c.cardId)))
     .map((c) => c.instanceId);
-  if (ids.length === 0) return { state: shuffleDeck(state, ctx.playerId), detail: "xg7045:no_targets" };
+  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(state, ctx.playerId), lookCtx(ctx), "XG7-045"), detail: "xg7045:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG7-045", LOST_SEARCH_EFFECT_ID, ids, true)), detail: LOST_SEARCH_EFFECT_ID };
 }
 
@@ -959,7 +993,7 @@ CHOICE_RESOLVERS[LOST_SEARCH_EFFECT_ID] = (state, playerId, instanceId) => {
   let next = close(state, pending);
   if (card) {
     next = patchPlayer(next, playerId, (p) => ({ ...p, deck: p.deck.filter((c) => c.instanceId !== instanceId), hand: [...p.hand, stripForZone(card)] }));
-    next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG7-045", effectLabel: "ロストドライバー", from: "deck_top", cards: revealedCards([card], "hand") });
+    next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG7-045", effectLabel: "ロストドライバー", from: "deck", cards: revealedCards([card], "hand") });
   }
   return { state: proceed(shuffleDeck(next, playerId), pending), log: logFor(state, playerId, "XG7-045", `${LOST_SEARCH_EFFECT_ID}:${card ? cardName(state.definitions, card.cardId) : "-"}`) };
 };

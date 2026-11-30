@@ -1,3 +1,4 @@
+import { openDeckLook } from "./deckLook";
 import { activateRm2FieldAbility, canActivateRm2FieldAbility, isRm2FieldAbilityCard } from "./rm/rm2Effects";
 import { activateXg7FieldAbility, canActivateXg7FieldAbility, isXg7BattleFieldAbilityCard, isXg7FieldAbilityCard } from "./xg7/xg7Effects";
 import { activateXg1aFieldAbility, canActivateXg1aFieldAbility, isXg1aFieldAbilityCard } from "./xg1/xg1aEffects";
@@ -28,6 +29,7 @@ import { collectPowerIds, openEffectChoice, startSelectPowerChoice } from "./pen
 import { getConditionalNamedEffect } from "@rangers-strike/cards";
 import { beginAbarenohFromHand } from "./errataCardEffects";
 import { canActivateMagRepair, openMagRepair } from "./legend1/set5NamedEffectsA";
+import { settleDarkArmor } from "./legend1/set6NamedEffects348";
 import { beginAllAboard, canActivateAllAboard } from "./legend1/set6NamedEffects348";
 import { beginHoldToActivate, canActivateHoldToActivate, isHoldToActivateNc } from "./holdToActivate";
 import { activateHoldReturnSelf, canActivateHoldReturnSelf, holdReturnSelfCount } from "./legend1/set7NamedEffectsA";
@@ -276,7 +278,7 @@ const ABILITIES: FieldActivatedAbility[] = [
     effectId: "mag_repair",
     zones: ["rush"],
     phase: "start",
-    canActivate: (state, playerId) => canActivateMagRepair(state, playerId),
+    canActivate: (state, playerId, card) => canActivateMagRepair(state, playerId, card),
     resolve: (state, playerId, card) => openMagRepair(state, playerId, card),
   },
   {
@@ -342,7 +344,8 @@ const ABILITIES: FieldActivatedAbility[] = [
     zones: ["rush", "battle"],
     resolve: (state, playerId, card) => {
       const valid = ginkuronTargets(state, playerId);
-      if (valid.length === 0) return state;
+      // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+      if (valid.length === 0) return openDeckLook(state, { playerId, phasePlayerId: playerId, sourceInstanceId: card.instanceId }, card.cardId);
       // ルール: R-ERR-XG4-102 — 山札を見てケンローダー以外の OT S ビークルを1枚ラッシュエリアに出し、山札をシャッフル。
       return openEffectChoice(state, {
         playerId,
@@ -598,13 +601,14 @@ ABILITIES.push({
 });
 // XG6-037 仮面ライダーアクセル【振り切るぜ】「自軍バトルフェイズ中、これが自軍ラッシュエリアでライドしていなければ、Sビークルを1体選んでもよい。…」
 // （atwiki/page-2318。rules/xg6/xg6dEffects.ts）。使ったらビークルとして扱うので、このターンもう起動できない。
+// 起動して「選ばない」を選んだときも、ほかの捨札コストのない起動効果と同じくこのターンはもう起動できない
+// （以前は repeatable で、CPU が起動→見送りを繰り返して対局が終わらなかった）。
 ABILITIES.push({
   cardId: "XG6-037",
   effectId: "xg6037_furikiru",
   zones: ["rush"],
   phase: "battle",
   discardSelf: false,
-  repeatable: true,
   canActivate: (state, playerId, card) => XG6_FURIKIRU_ACTIVATION.canActivate?.(state, playerId, card) ?? false,
   resolve: (state, playerId, card) => XG6_FURIKIRU_ACTIVATION.activate?.(state, playerId, card) ?? state,
 });
@@ -714,7 +718,9 @@ export function activateFieldAbility(
     battle: (zone === "battle" ? rest : player.battle).map(unmount),
     discard: [...player.discard, discarded as CardInstance],
   };
-  const afterCost = { ...state, ...updatePlayer(state, playerId, nextPlayer) };
+  // 捨札にしたユニットに重ねていた RS-350 暗黒の鎧は、効果の続きの前にパワーゾーンにダメージとして置く
+  // （grnrngr/faq-card-6 RS-350: 暗黒の鎧に重ねたマグを【修復作業】で捨札にしたとき、ダメージとして置かれた暗黒の鎧をオモテにできる）。
+  const afterCost = settleDarkArmor(state, { ...state, ...updatePlayer(state, playerId, nextPlayer) });
   return ability.resolve(afterCost, playerId, found.card);
 }
 

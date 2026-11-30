@@ -1,9 +1,14 @@
 import type { CardDefinition } from "@rangers-strike/cards";
 import { getEffectLabel } from "@rangers-strike/cards";
 import type { PlayerId } from "../types/game";
+import { chosenOptionNotice } from "./choiceOptionLabels";
+import { EFFECT_RESULT_PREFIX, effectResultNotice } from "./effectResult";
+import { registerLineText } from "./lineTextRegistry";
+import { formatMorphSwapLine } from "./morphSwapLog";
 import {
   formatResolveEffectChoiceNotice,
   isNoteworthyResolveEffectChoice,
+  readableEffectLabel,
 } from "./effectChoiceNotice";
 
 export {
@@ -49,15 +54,68 @@ const PHASE_LABELS: Record<string, string> = {
   end: "エンド",
 };
 
+/** Actions with no sentence of their own: what the card did, after 「（プレイヤー）の「カード」」. */
+const ACTION_SUFFIX: Record<string, string> = {
+  activate_field_unit_ability: "の能力を使用",
+  activate_resident_operation: "（常駐オペ）を使用",
+  battle_dance: "のバトルダンス",
+  denji_machine: "（デンジマシーン）の効果",
+  destroy_effect: "の撃破されたときの効果",
+  operation_effect: "の効果",
+  reveal: "の効果で山札を公開",
+  rule_destroy: "がルールで撃破された",
+  s_combo_finisher: "のSコンボ",
+  shiron_light: "の効果",
+  skip_effect_choice: "の効果を使わなかった",
+  strike_effect: "のストライク時の効果",
+};
+
+/** An effect id the player can read (its label), or null when only the internal id is known (it never shows). */
+function effectName(id: string | undefined): string | null {
+  if (!id) return null;
+  return readableEffectLabel(id.replace(/^choice:/, "").split(":")[0]!);
+}
+
+/** Internal markers and ids (snake_case, "rk_passive:...") are not something to show the player. */
+const isInternal = (text: string | undefined) => !!text && /^[a-z0-9_:.\-]+$/.test(text) && /[a-z]/.test(text);
+
+/** A card name from a log part: the name itself, or a card / instance id (RS-454-60) looked up in the definitions. */
+function nameOfPart(part: string, definitions: Record<string, CardDefinition>): string {
+  if (definitions[part]) return definitions[part]!.name;
+  const card = /^([A-Z]+\d*-\d+[A-Za-z]?)-\d+$/.exec(part)?.[1];
+  return (card && definitions[card]?.name) || part;
+}
+
+/**
+ * `labels`: what each player is called (default 「あなた」「CPU」). 対人戦では「あなた」「相手」。
+ */
 export function formatGameLog(
   entry: string,
   definitions: Record<string, CardDefinition>,
+  labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS,
+): string {
+  const text = formatGameLogLine(entry, definitions, labels);
+  // 自動で解決した効果の結果（`…|res=…`。log/effectResult.ts）: 文にまだ結果がなければ「 → 結果」を足す。
+  // 効果の選択の行（resolve_effect_choice）は下で選択と合わせて書く。
+  const parts = entry.split("|");
+  if (parts[1] === "resolve_effect_choice" || text.includes("→")) return text;
+  const result = effectResultNotice(parts.slice(4).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), parts[0] as PlayerId, definitions, labels);
+  return result ? `${text} → ${result}` : text;
+}
+
+// 効果の結果を書くとき、文にもう書いてあること（「→」の結果・SP・BP）を確かめる（log/effectResult.ts）。
+registerLineText((line, definitions) => formatGameLogLine(line, definitions));
+
+function formatGameLogLine(
+  entry: string,
+  definitions: Record<string, CardDefinition>,
+  labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS,
 ): string {
   if (entry.startsWith("game_created")) return "ゲーム開始";
 
   const parts = entry.split("|");
   const playerId = parts[0] as PlayerId;
-  const player = PLAYER_LABELS[playerId] ?? playerId;
+  const player = labels[playerId] ?? playerId;
 
   if (parts[1] === "draw") {
     return `${player}が1枚ドローした`;
@@ -76,7 +134,7 @@ export function formatGameLog(
   }
 
   if (parts[1] === "return_all_battle_to_rush") {
-    return `${player}がバトルエリアのユニットをすべてラッシュに戻した`;
+    return `${player}がバトルエリアのユニットをすべてラッシュエリアに戻した`;
   }
 
   if (parts[1] === "end_phase") {
@@ -98,10 +156,15 @@ export function formatGameLog(
 
   if (parts.length >= 4) {
     const action = parts[1]!;
-    const cardName = parts[3]!;
+    const cardName = nameOfPart(parts[3]!, definitions);
     const detail = parts[4];
 
     switch (action) {
+      case "morph_swap":
+      case "kamen_ride_morph":
+      case "active_morph_swap":
+        // 入れ替わる前後のユニットと、そのエリア・ゾーン（log/morphSwapLog.ts）。
+        return formatMorphSwapLine(parts, player, (part) => nameOfPart(part, definitions));
       case "charge_power":
         return `${player}が「${cardName}」をパワーにチャージ`;
       case "charge_command":
@@ -115,7 +178,8 @@ export function formatGameLog(
       case "move_to_battle":
         return `${player}が「${cardName}」をバトルエリアへ移動`;
       case "joint_combo_l": {
-        const partnerName = detail ?? "Lユニット";
+        // The partner's card or instance id; a triggered effect logs its own reference instead, which says nothing.
+        const partnerName = detail && !isInternal(detail) ? nameOfPart(detail, definitions) : detail && definitions[detail] ? definitions[detail]!.name : "Lユニット";
         return `${player}の「${cardName}」がジョイントLコンボを発動 → 「${partnerName}」にSP+1`;
       }
       case "joint_combo_r":
@@ -146,10 +210,12 @@ export function formatGameLog(
           return `${player}の「${cardName}」が未来予知を発動（1枚ドロー）`;
         }
         if (detail?.startsWith("choice:")) {
-          return `${player}の「${cardName}」がNCで${getEffectLabel(detail.slice("choice:".length))}の対象選択`;
+          const name = effectName(detail);
+          return name ? `${player}の「${cardName}」がNCで${name}の対象選択` : `${player}の「${cardName}」のNCの対象選択`;
         }
         if (detail) {
-          return `${player}の「${cardName}」が${getEffectLabel(detail)}を発動`;
+          const name = effectName(detail);
+          return name ? `${player}の「${cardName}」が${name}を発動` : `${player}の「${cardName}」がNCを発動`;
         }
         return `${player}の「${cardName}」がNCを発動`;
       case "resolve_ruin_survey": {
@@ -166,15 +232,15 @@ export function formatGameLog(
       case "enter_battle": {
         if (detail?.startsWith("destroy:")) {
           const target = detail.replace("destroy:", "");
-          return `${player}の「${cardName}」登場効果で「${target}」を撃破`;
+          return `${player}の「${cardName}」のバトルエリアに出たときの効果で「${target}」を撃破`;
         }
         if (detail === "destroy_choice") {
-          return `${player}の「${cardName}」の登場効果の対象選択`;
+          return `${player}の「${cardName}」のバトルエリアに出たときの効果の対象選択`;
         }
         if (detail === "sky_magic_slash") {
           return `${player}の「${cardName}」が天空魔法斬りを発動（敵コマンドをホールド）`;
         }
-        return `${player}の「${cardName}」の登場効果`;
+        return `${player}の「${cardName}」のバトルエリアに出たときの効果`;
       }
       case "named_effect": {
         if (detail === "super_shield") {
@@ -184,19 +250,36 @@ export function formatGameLog(
           return `${player}の「${cardName}」が一点突破を発動（相手に1ダメージ）`;
         }
         if (detail?.startsWith("choice:")) {
-          const effectId = detail.replace("choice:", "");
-          return `${player}の「${cardName}」が${getEffectLabel(effectId)}の対象選択`;
+          const name = effectName(detail);
+          return name ? `${player}の「${cardName}」が${name}の対象選択` : `${player}の「${cardName}」の効果の対象選択`;
         }
         if (detail) {
-          return `${player}の「${cardName}」が${getEffectLabel(detail)}を発動`;
+          const name = effectName(detail);
+          return name ? `${player}の「${cardName}」が${name}を発動` : `${player}の「${cardName}」の効果が発動`;
         }
         return `${player}の「${cardName}」の効果`;
       }
       case "resolve_effect_choice": {
+        // 選んだ選択肢（`…|opt=effectId:トークン`。log/choiceOptionLabels.ts）: 「…の効果 → 選択：山札の下」。
+        const chosen = chosenOptionNotice(parts[5]);
+        // 処理の結果（`…|res=…`。log/effectResult.ts）: 「…の効果 → 「X」の特徴に「レッド」を追加」。
+        const result = effectResultNotice(parts.slice(5).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), playerId, definitions, labels);
         if (detail && isNoteworthyResolveEffectChoice(detail)) {
-          return formatResolveEffectChoiceNotice(player, cardName, detail, definitions);
+          const notice = formatResolveEffectChoiceNotice(player, cardName, detail, definitions);
+          return chosen ? `${notice}（${chosen.replace(/^→ /, "")}）` : notice;
         }
-        return `${player}の「${cardName}」の効果を解決`;
+        const name = effectName(detail);
+        const what = name ? `${player}の「${cardName}」の${name}` : `${player}の「${cardName}」の効果`;
+        // 選んだ結果、公開されたカード（`effectId:トークン:カード番号`。RM-017 でコマンドゾーンに置いたカード）。
+        // 処理の結果の行があれば、そちらがカードの名前と行き先を書く。
+        if (result) {
+          // 「山札の下に戻す順（…）」のような手順の名前は「〜を発動」にしない。
+          const did = name && !name.includes("（") ? `${player}の「${cardName}」が${name}を発動` : `${player}の「${cardName}」の効果`;
+          return chosen ? `${did} ${chosen} → ${result}` : `${did} → ${result}`;
+        }
+        const shownId = detail?.split(":")[2];
+        const shown = shownId && definitions[shownId] ? `（「${definitions[shownId]!.name}」）` : "";
+        return chosen ? `${what} ${chosen}${shown}` : `${what}を解決`;
       }
       case "rush_effect": {
         if (detail === "draw_1") {
@@ -273,6 +356,12 @@ export function formatGameLog(
         return `${player}が「${cardName}」でストライク！（${damage}ダメージ）`;
       }
       case "battle": {
+        // A marker instead of 「相手:BP」: the battle stopped or waits for an effect before it.
+        if (isInternal(detail) && !detail!.includes(":")) {
+          if (detail === "cancelled") return `${player}の「${cardName}」のバトルは行われなかった`;
+          if (detail === "failed") return `${player}の「${cardName}」のバトルは行えなかった`;
+          return `${player}の「${cardName}」のバトルの前に効果を処理`;
+        }
         const defenderName = detail?.split(":")[0] ?? "相手ユニット";
         const bpInfo = detail?.split(":")[1] ?? "";
         return `${player}の「${cardName}」が「${defenderName}」とバトル（${bpInfo}）`;
@@ -298,6 +387,14 @@ export function formatGameLog(
         }
         return `${player}が「${cardName}」の維持コストを支払った`;
       }
+      case "deck_search_reveal": {
+        // 「山札から…を1枚選び、相手に見せてから手札に加える」（rules/deckSearchReveal.ts）: 詳しい部分は「効果名:カード番号,…」。
+        const [rawLabel, ids] = (detail ?? "").split(":");
+        // 効果名は日本語のときだけ（内部の印は出さない）。カードは定義があるものだけ名前で出す。
+        const label = rawLabel && !/^[\x00-\x7f]*$/.test(rawLabel) ? rawLabel : "";
+        const names = (ids ?? "").split(",").filter((id) => definitions[id]?.name).map((id) => `「${definitions[id]!.name}」`).join("・");
+        return `${player}が「${cardName}」${label ? `（${label}）` : ""}で山札から${names || "カード"}を見せて手札に加えた`;
+      }
       case "play_counter": {
         if (detail?.startsWith("dino_guts:")) {
           const count = detail.split(":")[1] ?? "0";
@@ -305,8 +402,11 @@ export function formatGameLog(
         }
         return `${player}がカウンター「${cardName}」を使用`;
       }
-      default:
-        return `${player}: ${cardName} (${action})`;
+      default: {
+        const name = effectName(detail);
+        const suffix = ACTION_SUFFIX[action] ?? "の効果";
+        return `${player}の「${cardName}」${suffix}${name ? `（${name}）` : ""}`;
+      }
     }
   }
 

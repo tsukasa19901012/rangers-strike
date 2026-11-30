@@ -233,6 +233,17 @@ describe("RS-180 ライドラプター", () => {
     expect(zoneOf(s, "player1", "TST-UNIT-0:b")).toBe("rush");
   });
 
+  // 「Sユニットをラッシュしたとき」— S ビークルはユニットではない（2026-11-06 報告: XG4-049 アクロバッターで発動していた）。
+  it("RS-180: S ビークル（XG4-049 アクロバッター）をラッシュしても発動しない（出典: atwiki/page-377「Sユニットをラッシュしたとき」）", () => {
+    const s0 = raptor([inst("XG4-049", "v")]);
+    s0.players.player1.command = [released("RS-059", "ma")]; // アクロバッターは MA
+    const r = rushFromHand(s0, "player1", "XG4-049:v");
+    expect(r.ok).toBe(true);
+    expect(zoneOf(r.state, "player1", "XG4-049:v")).toBe("rush");
+    expect(r.state.pendingEffectChoice).toBeUndefined();
+    expect(r.state.pendingEffectRush).toBeUndefined();
+  });
+
   // atwiki/page-377 Q1「自軍ユニットのコールの効果でユニットをラッシュしました。…発動することはできますか？」「はい、できます。」
   it("RS-180: コール（ユニットをコマンドとしてホールド）でラッシュしたときも発動できる（出典: atwiki/page-377 Q1）", () => {
     const s0 = st({
@@ -777,6 +788,8 @@ describe("RS-186 プロバイダーベース", () => {
     // 5枚選ぶと選び終わり、山札の上の順を番号で選ぶ（「好きな順で山札の上に戻す」）。
     expect(s.pendingEffectChoice?.effectId).toBe("deck_top_order");
     expect([...(s.pendingEffectChoice?.validInstanceIds ?? [])].sort()).toEqual(deck.slice(0, 5).map((c) => c.instanceId).sort());
+    // 順番の窓は戻す5枚だけ。山札の全部をもう一度出すと、効果がもう1回発動したように見えた（2026-11-05）。
+    expect(s.pendingEffectChoice?.deckLookInstanceIds).toBeUndefined();
     s = pickEffect(s, "player1", ["RS-196:e", "RS-196:d", "RS-196:c", "RS-196:b", "order_done"]);
     expect(s.players.player1.deck.slice(0, 5).map((c) => c.instanceId)).toEqual(["RS-196:e", "RS-196:d", "RS-196:c", "RS-196:b", "RS-196:a"]);
     expect(s.pendingEffectChoice).toBeUndefined();

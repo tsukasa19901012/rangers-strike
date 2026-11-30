@@ -2,7 +2,8 @@
 // options, runs CPU moves and records per-move timing and memory samples.
 import type { CpuLevel, EngineApi, GameAction, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
-import { describeAction, humanizeLogEntry, indexInstances, PLAYER_LABELS } from "../text/labels";
+import { describeAction, humanizeLogEntry, indexInstances, isDuplicateSelfHoldPayment, PLAYER_LABELS } from "../text/labels";
+import { replayEvents, type ReplayEvent } from "./replay";
 import type { Clock, LogSink, MemoryProbe, MemorySample } from "../platform/interfaces";
 
 /** A normal turn takes well under 100 CPU moves; far more means the CPU is looping. */
@@ -41,6 +42,10 @@ export type SessionOptions = {
   logLimit?: number;
   /** Sample memory every N CPU moves (sampling can be costly). */
   memoryEvery?: number;
+  /** What each player is called on screen (default 「あなた」「CPU」). */
+  labels?: Readonly<Record<PlayerId, string>>;
+  /** Start from this board instead of creating a match (対人戦: the board the server sent). */
+  initialState?: GameState;
 };
 
 export type StepResult = { ok: true; label: string } | { ok: false; error: string };
@@ -51,7 +56,15 @@ export class GameSession {
   state: GameState;
   /** Formatted (Japanese) game log, oldest first. */
   readonly log: string[] = [];
+  /** How many lines have been dropped from the front of `log` (it keeps the newest logLimit lines). */
+  logDropped = 0;
+  /** Replay steps not taken yet (takeReplay). */
+  private readonly replayBuffer: ReplayEvent[] = [];
   private loggedEntries = 0;
+  /** Turns ended in the logged entries (the next turn banner's number is this + 1). */
+  private loggedTurnEnds = 0;
+  /** The start phase heading held back until the turn banner after it (syncLog). */
+  private heldStartPhase: string | null = null;
   readonly metrics: MoveMetrics = {
     moves: 0,
     lastThinkMs: 0,
@@ -63,7 +76,7 @@ export class GameSession {
   };
   /** Bumped whenever the state changes, for renderers that diff by version. */
   version = 0;
-  private cachedOptions: { version: number; options: ActionOption[] } | null = null;
+  protected cachedOptions: { version: number; options: ActionOption[] } | null = null;
   lastError: string | null = null;
   /**
    * Every action applied since the match was created, in order: with the seed and the decks it replays
@@ -74,24 +87,43 @@ export class GameSession {
   constructor(options: SessionOptions) {
     this.engine = options.engine;
     this.options = options;
-    this.state = options.engine.createStarterGame({
-      player1Starter: options.humanDeck,
-      player2Starter: options.cpuDeck,
-      player1Deck: options.humanCards,
-      player2Deck: options.cpuCards,
-      seed: options.seed,
-    });
+    this.state =
+      options.initialState ??
+      options.engine.createStarterGame({
+        player1Starter: options.humanDeck,
+        player2Starter: options.cpuDeck,
+        player1Deck: options.humanCards,
+        player2Deck: options.cpuCards,
+        seed: options.seed,
+      });
     this.syncLog();
     this.sampleMemory();
-    options.log?.(`match start: ${options.humanDeck} vs ${options.cpuDeck} seed=${options.seed} cpu=Lv${options.cpuLevel}`);
+    if (!options.initialState) {
+      options.log?.(`match start: ${options.humanDeck} vs ${options.cpuDeck} seed=${options.seed} cpu=Lv${options.cpuLevel}`);
+    }
+  }
+
+  /** What each player is called on screen. */
+  get labels(): Readonly<Record<PlayerId, string>> {
+    return this.options.labels ?? PLAYER_LABELS;
   }
 
   get winner(): PlayerId | null {
     return this.state.winner;
   }
 
-  /** Whose input the match waits for. */
-  turnOwner(): "human" | "cpu" | "none" {
+  /** The match is over (a winner, or 対人戦 ended by a resignation or time-out). */
+  get over(): boolean {
+    return !!this.state.winner;
+  }
+
+  /** The footer while the person waits: 「CPU の手番」. */
+  waitingText(): string {
+    return `${this.labels.player2} の手番`;
+  }
+
+  /** Whose input the match waits for ("remote": the other person, or the server, in 対人戦). */
+  turnOwner(): "human" | "cpu" | "none" | "remote" {
     if (this.state.winner) return "none";
     if (this.engine.isCpuTurn(this.state, CPU)) return "cpu";
     if (this.options.humanLevel) return this.engine.getLegalActions(this.state).length > 0 ? "cpu" : "none";
@@ -104,12 +136,11 @@ export class GameSession {
   humanOptions(): ActionOption[] {
     if (this.cachedOptions?.version === this.version) return this.cachedOptions.options;
     const index = indexInstances(this.state);
-    const options = this.state.winner
-      ? []
-      : this.engine
-          .getLegalActions(this.state)
-          .filter((a) => (a as { playerId?: PlayerId }).playerId === HUMAN)
-          .map((action) => ({ action, label: describeAction(this.state, action, index) }));
+    const legal = this.state.winner ? [] : this.engine.getLegalActions(this.state);
+    const options = legal
+      // 「これをホールドして発動」は選ぶだけで発動する。同じ手の支払い経由の行は出さない（text/labels.ts）。
+      .filter((a) => (a as { playerId?: PlayerId }).playerId === HUMAN && !isDuplicateSelfHoldPayment(this.state, a, legal))
+      .map((action) => ({ action, label: describeAction(this.state, action, index) }));
     this.cachedOptions = { version: this.version, options };
     return options;
   }
@@ -125,6 +156,22 @@ export class GameSession {
     }
     this.commit(result.state, option.action);
     return { ok: true, label: option.label };
+  }
+
+  /**
+   * Makes several of the human's moves in order (the picks of a check window, then its button): each one must be
+   * among the human's options once the one before it is made. Stops at the first that is not.
+   */
+  chooseHumanActions(actions: readonly GameAction[]): StepResult | null {
+    let last: StepResult | null = null;
+    for (const action of actions) {
+      const key = JSON.stringify(action);
+      const index = this.humanOptions().findIndex((o) => JSON.stringify(o.action) === key);
+      if (index < 0) return { ok: false, error: "選択できませんでした" };
+      last = this.chooseHuman(index);
+      if (!last.ok) break;
+    }
+    return last;
   }
 
   private turnMoves = { turn: -1, count: 0 };
@@ -190,7 +237,7 @@ export class GameSession {
     if (actor === HUMAN && this.options.humanLevel) {
       // Autoplay: only the CPU side's thinking is measured.
       this.commit(result.state, action);
-      return { ok: true, label: `${PLAYER_LABELS[actor]}: ${label}` };
+      return { ok: true, label: `${this.labels[actor]}: ${label}` };
     }
     m.moves++;
     m.lastThinkMs = think;
@@ -204,7 +251,7 @@ export class GameSession {
       `cpu move=${m.moves} actor=${actor} think=${think.toFixed(1)}ms apply=${m.lastApplyMs.toFixed(1)}ms ` +
         `${m.memory ? `mem=${m.memory.label}` : ""} ${action.type}`,
     );
-    return { ok: true, label: `${PLAYER_LABELS[actor]}: ${label}` };
+    return { ok: true, label: `${this.labels[actor]}: ${label}` };
   }
 
   /**
@@ -217,15 +264,25 @@ export class GameSession {
     this.lastError = null;
     this.version++;
     this.cachedOptions = null;
+    this.logDropped += this.log.length;
     this.log.length = 0;
     this.loggedEntries = 0;
+    this.loggedTurnEnds = 0;
     this.turnMoves = { turn: -1, count: 0 };
     this.syncLog();
   }
 
-  private commit(next: GameState, action: GameAction): void {
-    this.actions?.push(action);
+  /** `mover`: who made the move, when `action` does not say (a poll in 対人戦). */
+  protected commit(next: GameState, action: GameAction | null, mover?: PlayerId): void {
+    if (action) this.actions?.push(action);
+    const prev = this.state;
+    const added = next.log.slice(this.loggedEntries);
     this.state = next;
+    if (added.length) {
+      this.replayBuffer.push(...replayEvents(this.engine, prev, next, added, this.labels, action?.playerId ?? mover));
+      // Nobody takes them on a screen without the replay (Vita, tests): keep only the newest.
+      if (this.replayBuffer.length > 16) this.replayBuffer.splice(0, this.replayBuffer.length - 16);
+    }
     this.lastError = null;
     this.version++;
     this.syncLog();
@@ -237,20 +294,75 @@ export class GameSession {
     }
   }
 
-  private syncLog(): void {
+  /** The steps to replay for the moves since the last call (the screen plays them one by one). */
+  takeReplay(): ReplayEvent[] {
+    return this.replayBuffer.splice(0);
+  }
+
+  /** Adds a line of the client's own to the match log (not part of the game state, so a shared board does not carry it). */
+  note(text: string): void {
+    this.log.push(text);
+    this.trimLog();
+    this.version++;
+  }
+
+  protected syncLog(): void {
     const entries = this.state.log;
     for (let i = this.loggedEntries; i < entries.length; i++) {
-      const formatted = this.engine.formatGameLog(entries[i]!, this.state.definitions);
-      const text = formatted ? humanizeLogEntry(formatted, this.state) : null;
+      const entry = entries[i]!;
+      const formatted = this.engine.formatGameLog(entry, this.state.definitions, this.labels);
+      const text = formatted ? humanizeLogEntry(formatted, this.state, this.labels) : null;
+      // The engine logs the move to the next turn's start phase just before end_turn:
+      // that heading goes after the turn banner, so it reads as the new turn's.
+      if (entry === "phase:end->start" && entries[i + 1]?.endsWith("|end_turn")) {
+        this.heldStartPhase = text;
+        continue;
+      }
       if (text) this.log.push(text);
+      // Who plays now stands out: a banner when the game starts and whenever the turn passes.
+      if (entry === "game_created") this.log.push(turnBanner(1, this.state.firstPlayer, this.labels));
+      const ended = /^(player[12])\|end_turn$/.exec(entry);
+      if (ended) {
+        this.loggedTurnEnds++;
+        this.log.push(turnBanner(this.loggedTurnEnds + 1, this.nextTurnPlayer(entries, i, ended[1] as PlayerId), this.labels));
+        if (this.heldStartPhase) this.log.push(this.heldStartPhase);
+      }
+      this.heldStartPhase = null;
     }
     this.loggedEntries = entries.length;
-    const limit = this.options.logLimit ?? 200;
-    if (this.log.length > limit) this.log.splice(0, this.log.length - limit);
+    this.trimLog();
+  }
+
+  /**
+   * Who plays the turn after the end_turn at `index`: the player of the next entry (the new turn's
+   * start phase), or the active player when it is the newest entry. Usually the other player,
+   * but RS-484【ハリーアップ！】 gives a player another turn.
+   */
+  private nextTurnPlayer(entries: readonly string[], index: number, ended: PlayerId): PlayerId {
+    if (index === entries.length - 1) return this.state.activePlayer;
+    for (let j = index + 1; j < entries.length; j++) {
+      const who = /^(player[12])\|/.exec(entries[j]!);
+      if (who) return who[1] as PlayerId;
+    }
+    return ended === "player1" ? "player2" : "player1";
+  }
+
+  /** Keeps the newest logLimit lines. */
+  private trimLog(): void {
+    const limit = this.options.logLimit ?? 1000;
+    if (this.log.length <= limit) return;
+    const drop = this.log.length - limit;
+    this.log.splice(0, drop);
+    this.logDropped += drop;
   }
 
   sampleMemory(): void {
     const sample = this.options.memory?.sample(this.state) ?? null;
     if (sample) this.metrics.memory = sample;
   }
+}
+
+/** 「━━ ターン5：CPUのターン ━━」, the line that marks a new turn player in the log. */
+export function turnBanner(turn: number, player: PlayerId, labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS): string {
+  return `━━ ターン${turn}：${labels[player] ?? player}のターン ━━`;
 }

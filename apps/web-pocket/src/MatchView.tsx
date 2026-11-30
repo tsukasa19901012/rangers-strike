@@ -13,6 +13,9 @@ import {
   powerCount,
   powerNotes,
   webPileRect,
+  clipLine,
+  fitLine,
+  measureText,
   wrapText,
   zoneLabel,
   type GameState,
@@ -24,14 +27,24 @@ import {
   type GuiView,
   type PanelTone,
   type PlayerId,
+  type ReplayView,
+  type TurnCutInView,
 } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { at, CardFace, inside, type Box } from "./ui";
+import { ReplayLayer, replayHoldsInput, replayShake } from "./ReplayLayer";
+import { TurnCutIn, TurnEdge } from "./TurnLayer";
+
+/** What the other side is called on the board: 「CPU」, or 「相手」 in 対人戦 (app sets it every frame). */
+let opponentName = "CPU";
+export function setOpponentName(name: string): void {
+  opponentName = name;
+}
 
 const ROW_LABELS: Record<string, [string, string]> = {
-  [`${CPU}:command`]: ["CPU", "コマンド"],
-  [`${CPU}:rush`]: ["CPU", "ラッシュ"],
-  [`${CPU}:battle`]: ["CPU", "バトル"],
+  [`${CPU}:command`]: ["", "コマンド"],
+  [`${CPU}:rush`]: ["", "ラッシュ"],
+  [`${CPU}:battle`]: ["", "バトル"],
   "player1:battle": ["自分", "バトル"],
   "player1:rush": ["自分", "ラッシュ"],
   "player1:command": ["自分", "コマンド"],
@@ -59,15 +72,45 @@ export const TONE: Record<PanelTone, string> = {
   accent: "text-sm text-amber-300 font-bold",
 };
 
+/**
+ * The turn line in the top bar, within maxPx: 16 px if it fits, else 14 px,
+ * else 「あなた」 shortened to 「自分」, else cut with 「…」.
+ */
+export function fitTopBar(text: string, maxPx: number): { text: string; px: 14 | 16 } {
+  if (measureText(text, 16) <= maxPx) return { text, px: 16 };
+  if (measureText(text, 14) <= maxPx) return { text, px: 14 };
+  const short = text.replace("あなた", "自分");
+  if (measureText(short, 14) <= maxPx) return { text: short, px: 14 };
+  // The badge's colour already says whose turn it is: 「ターン5 自分の番」 on a narrow phone.
+  const shorter = short.replace(/のターン$/, "の番");
+  return { text: fitLine(shorter, { fontPx: 14, maxWidthPx: maxPx }), px: 14 };
+}
+
+/** Where a phase's label goes: its box on a phone, its box past the current-phase bar on the PC. */
+function phaseTextRect(r: Box, portrait: boolean): Box {
+  return portrait ? r : { x: r.x + 12, y: r.y, w: r.w - 12, h: r.h };
+}
+
+/** The current phase's mark: an underline on a phone, a bar on the left on the PC. */
+function phaseMarkRect(r: Box, portrait: boolean): Box {
+  return portrait ? { x: r.x + 10, y: r.y + r.h - 3, w: r.w - 20, h: 3 } : { x: r.x, y: r.y + 4, w: 4, h: r.h - 8 };
+}
+
 /** Buttons beside the end-phase button (not part of GuiView; the app handles their clicks). */
 export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; leave: Box; settings: Box; share: Box } {
   const e = g.endButton;
   if (isPortrait(g)) {
     const w = Math.floor((e.x - 8 - 8 - 12) / 3);
+    // Narrow phones (logical width under 400): smaller top buttons leave room for the turn.
+    const narrow = g.width < 400;
+    const leaveW = narrow ? 88 : 108;
+    const smallW = narrow ? 48 : 64;
+    const gap = narrow ? 6 : 8;
+    const leaveX = g.width - 8 - leaveW;
     return {
-      leave: { x: g.width - 116, y: 6, w: 108, h: 28 },
-      settings: { x: g.width - 116 - 8 - 64, y: 6, w: 64, h: 28 },
-      share: { x: g.width - 116 - (8 + 64) * 2, y: 6, w: 64, h: 28 },
+      leave: { x: leaveX, y: 6, w: leaveW, h: 28 },
+      settings: { x: leaveX - gap - smallW, y: 6, w: smallW, h: 28 },
+      share: { x: leaveX - (gap + smallW) * 2, y: 6, w: smallW, h: 28 },
       turn: { x: 8, y: e.y, w, h: e.h },
       all: { x: 8 + w + 6, y: e.y, w, h: e.h },
       log: { x: 8 + (w + 6) * 2, y: e.y, w, h: e.h },
@@ -82,6 +125,22 @@ export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; l
     log: { x: e.x, y: e.y + e.h + 102, w: e.w, h: 36 },
   };
 }
+
+/** Where the end-turn button's question goes: above the phone's button row, or left of the PC's button. */
+export function turnWarningRect(g: GuiGeometry): Box {
+  const turn = matchButtons(g).turn;
+  if (isPortrait(g)) return { x: 8, y: turn.y - 44, w: g.width - 16, h: 38 };
+  // Over the board rows, short of the pile column.
+  const row = g.rows[0]!;
+  const w = Math.min(440, row.w - 16);
+  return { x: row.x + row.w - w - 8, y: turn.y, w, h: turn.h };
+}
+
+/** A card a finger is held on (phone long press): `progress` 0→1 fills the ring, at 1 the card's sheet opens. */
+export type PressView = { cardId: string; rect: Box; progress: number };
+
+/** Dots of the long-press ring. */
+const RING_DOTS = 16;
 
 /** A card being dragged: drawn under the pointer. */
 export type DragView = { cardId: string; x: number; y: number; w: number; h: number };
@@ -109,7 +168,8 @@ type PileStack = { count: number; hidden: number; topId: string };
 export type PileCard = { cardId: string; hidden: boolean; rect: Box; stack?: PileStack; peek?: { title: string; cards: PeekCard[]; ids: string[] } };
 /** A card in the enlarged view; a caption says what is stacked on what. */
 export type PeekCard = { cardId: string; hidden: boolean; caption?: string };
-type PileSection = { title: string; label: string; tone: string; labelRect: Box; cards: PileCard[]; all: PeekCard[]; count: number; ids: string[] };
+/** `counted`: the title already says how many cards there are (the power zone), so the peek adds no （N枚）. */
+type PileSection = { title: string; label: string; tone: string; labelRect: Box; cards: PileCard[]; all: PeekCard[]; count: number; ids: string[]; counted?: boolean };
 export type PileLayout = { narrow: boolean; deck: Box | null; discard: PileCard | null; discardAll: { title: string; cards: PeekCard[] }; discardIds: string[]; discardTap: { rect: Box } | null; counts: { text: string; rect: Box }[]; sections: PileSection[] };
 /** Cards shown enlarged together: a whole zone, so both cards of a tag operation are side by side. `ids`: the cards a tap can act on. */
 export type PilePeek = { key: string; title: string; cards: PeekCard[]; anchor: Box; ids: string[] };
@@ -152,12 +212,13 @@ function peekCards(cards: readonly ZoneCard[]): PeekCard[] {
  * power zone (face-down cards show their back) and the operation zone (常駐)
  * as small cards. The narrow column of a phone held upright has no room for
  * the deck image or a power fan: it shows counts and the operation cards
- * one under the other, never overlapping. Hovering or tapping a zone shows
+ * one under the other, never overlapping. Removed cards (除外) get a label
+ * row while there are any. Hovering or tapping a zone shows
  * all of its cards enlarged (pileHit / PeekPanel).
  */
 export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileLayout {
   const p = state.players[player];
-  const who = player === HUMAN ? "自分" : "CPU";
+  const who = player === HUMAN ? "自分" : opponentName;
   const narrow = rect.w < 110;
   const x0 = rect.x + 6;
   const availW = rect.w - 12;
@@ -171,6 +232,18 @@ export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileL
   const sections: PileSection[] = [];
   // The whole discard pile, newest first: hovering or tapping it shows every card, not just the top one.
   const discardAll = { title: `${who}の捨札（${p.discard.length}枚・新しい順）`, cards: [...p.discard].reverse().map((c) => ({ cardId: c.cardId, hidden: false })) };
+  // Removed from the game (除外): a label row only while it holds cards; hovering or tapping it shows them all, newest first.
+  const exile = p.exile ?? [];
+  const exileSection = (labelRect: Box): PileSection => ({
+    title: `${who}の除外`,
+    label: `除外 ${exile.length}`,
+    tone: "text-xs text-rose-300 font-bold",
+    labelRect,
+    cards: [],
+    all: peekCards([...exile].reverse()),
+    count: exile.length,
+    ids: exile.map((c) => c.instanceId),
+  });
   if (narrow) {
     let y = rect.y + 6;
     let discardRow: Box | null = null;
@@ -181,7 +254,11 @@ export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileL
     }
     // No room for the discard image: its count row takes the tap instead.
     const discardTap = p.discard.length > 0 && discardRow ? { rect: discardRow } : null;
-    sections.push({ title: powerTitle, label: `パワー ${power.total}`, tone: "text-xs text-amber-300 font-bold", labelRect: { x: rect.x, y, w: rect.w, h: 18 }, cards: [], all: all(p.power), count: p.power.length, ids: p.power.map((c) => c.instanceId) });
+    if (exile.length) {
+      sections.push(exileSection({ x: rect.x, y, w: rect.w, h: 18 }));
+      y += 18;
+    }
+    sections.push({ title: powerTitle, label: `パワー ${power.total}`, tone: "text-xs text-amber-300 font-bold", labelRect: { x: rect.x, y, w: rect.w, h: 18 }, cards: [], all: all(p.power), count: p.power.length, ids: p.power.map((c) => c.instanceId), counted: true });
     y += 22;
     if (p.operation.length) {
       const labelRect = { x: rect.x, y, w: rect.w, h: 18 };
@@ -202,9 +279,13 @@ export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileL
   counts.push({ text: `山札 ${p.deck.length}`, rect: { ...deckRect, y, h: 20 } });
   counts.push({ text: `捨札 ${p.discard.length}`, rect: { ...discardRect, y, h: 20 } });
   y += 22;
+  if (exile.length) {
+    sections.push(exileSection({ x: rect.x, y, w: rect.w, h: 18 }));
+    y += 18;
+  }
   const zones = [
-    { title: powerTitle, label: `パワー ${power.total}${notes ? `(${notes})` : ""}`, tone: "text-xs text-amber-300 font-bold", cards: p.power, operation: false },
-    ...(p.operation.length ? [{ title: `${who}の常駐`, label: `常駐 ${p.operation.length}`, tone: "text-xs text-violet-300 font-bold", cards: p.operation, operation: true }] : []),
+    { title: powerTitle, label: `パワー ${power.total}${notes ? `(${notes})` : ""}`, tone: "text-xs text-amber-300 font-bold", cards: p.power, operation: false, counted: true },
+    ...(p.operation.length ? [{ title: `${who}の常駐`, label: `常駐 ${p.operation.length}`, tone: "text-xs text-violet-300 font-bold", cards: p.operation, operation: true, counted: false }] : []),
   ];
   const share = Math.floor((bottom - y) / zones.length);
   zones.forEach((zone, zi) => {
@@ -221,7 +302,7 @@ export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileL
       const step = n > 1 ? Math.min(w + 4, Math.floor((availW - w) / (n - 1))) : 0;
       zone.cards.forEach((c, i) => cards.push({ cardId: c.cardId, hidden: !!c.faceDown, rect: { x: x0 + i * step, y: fanTop, w, h }, stack: pileStack(c), peek: zone.operation ? operationPeek(state, who, c) : undefined }));
     }
-    sections.push({ title: zone.title, label: zone.label, tone: zone.tone, labelRect, cards, all: all(zone.cards), count: n, ids: zone.cards.map((c) => c.instanceId) });
+    sections.push({ title: zone.title, label: zone.label, tone: zone.tone, labelRect, cards, all: all(zone.cards), count: n, ids: zone.cards.map((c) => c.instanceId), counted: zone.counted });
   });
   return {
     narrow,
@@ -252,7 +333,7 @@ export function pileHit(layouts: PileLayout[], point: { x: number; y: number }):
       }
       const hit = inside(section.labelRect, point) ? section.labelRect : card?.rect;
       if (hit && section.all.length > 0) {
-        return { key: `${section.title}:${section.all.map((c) => c.caption ?? c.cardId).join(",")}`, title: `${section.title}（${section.count}枚）`, cards: section.all, anchor: hit, ids: section.ids };
+        return { key: `${section.title}:${section.all.map((c) => c.caption ?? c.cardId).join(",")}`, title: section.counted ? section.title : `${section.title}（${section.count}枚）`, cards: section.all, anchor: hit, ids: section.ids };
       }
     }
   }
@@ -311,10 +392,17 @@ function PileCardFace(props: { card: PileCard }) {
 }
 
 /** `covered`: a unit rides this vehicle and is drawn over all but its left edge. */
-type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean };
+type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean };
+
+/** 「入れ替え元」, or 「入替元」 when the tile is too narrow for it (text-xs = 12 px a letter). */
+function swapLabel(width: number): string {
+  return width >= 12 * 5 + 4 ? "入れ替え元" : "入替元";
+}
 
 function Tile(props: TileState) {
   const badgeH = 20;
+  // A 4-digit BP needs about 36 px; on narrow phones the badge may overhang the tile's edges a little.
+  const badgeW = () => Math.max(props.rect.w - 4, 36);
   return (
     <>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
@@ -329,7 +417,7 @@ function Tile(props: TileState) {
       <Show when={props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
         <View
           class="absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]"
-          style={{ insetL: props.rect.x + 2, insetT: props.rect.y + props.rect.h - badgeH - 2, width: props.rect.w - 4, height: badgeH }}
+          style={{ insetL: props.rect.x + Math.round((props.rect.w - badgeW()) / 2), insetT: props.rect.y + props.rect.h - badgeH - 2, width: badgeW(), height: badgeH }}
         >
           <Text class={props.tile.held ? "text-xs text-amber-300 font-bold" : "text-xs text-white font-bold"}>{props.tile.sub}</Text>
         </View>
@@ -346,8 +434,18 @@ function Tile(props: TileState) {
       <Show when={!props.focused && props.targetable}>
         <View class="absolute rounded-[7] border-[3] border-rose-400" style={at({ x: props.rect.x - 3, y: props.rect.y - 3, w: props.rect.w + 6, h: props.rect.h + 6 })} />
       </Show>
-      <Show when={!props.focused && !props.targetable && props.actionable && !props.dimmed}>
+      <Show when={!props.focused && !props.targetable && props.actionable && !props.dimmed && !props.swapFrom}>
         <View class="absolute rounded-[6] border-[2] border-amber-400" style={at({ x: props.rect.x - 2, y: props.rect.y - 2, w: props.rect.w + 4, h: props.rect.h + 4 })} />
+      </Show>
+      {/* モーフ・カメンライドの入れ替え元: 選択ウィンドウで選ぶカードと入れ替わるユニット。 */}
+      <Show when={props.swapFrom}>
+        <View class="absolute rounded-[7] border-[3] border-fuchsia-400" style={at({ x: props.rect.x - 3, y: props.rect.y - 3, w: props.rect.w + 6, h: props.rect.h + 6 })} />
+        <View
+          class="absolute flex-row items-center justify-center bg-fuchsia-500 rounded-[3]"
+          style={{ insetL: props.rect.x - 3, insetT: props.rect.y + 2, width: props.rect.w + 6, height: 18 }}
+        >
+          <Text class="text-xs text-white font-bold">{swapLabel(props.rect.w + 6)}</Text>
+        </View>
       </Show>
     </>
   );
@@ -370,6 +468,9 @@ function ScrollMarks(props: { marks: ScrollMark[] | undefined }) {
   );
 }
 
+/** A finger-sized menu row (phone): drawn as a separate button with a gap to the next one. */
+const tall = (rect: { h: number }) => rect.h > 32;
+
 export function MenuBox(props: { box: GuiBox; accent: boolean }) {
   return (
     <>
@@ -380,17 +481,84 @@ export function MenuBox(props: { box: GuiBox; accent: boolean }) {
       <View class="absolute flex-row items-center" style={at(props.box.titleRect)}>
         <Text class="text-sm text-sky-300 font-bold">{props.box.title}</Text>
       </View>
-      <Index each={props.box.rows}>
+      <Index each={props.box.info ?? []}>
+        {(line) => (
+          <View class="absolute flex-row items-center" style={at(line().rect)}>
+            <Text class={TONE[line().tone]}>{line().text}</Text>
+          </View>
+        )}
+      </Index>
+      <Index each={props.box.groups ?? []}>
+        {(group) => (
+          <>
+            <View class="absolute rounded-[8] bg-[#1e293b] border border-[#334155]" style={at(group().rect)} />
+            <View class="absolute flex-row items-center" style={at(group().nameRect)}>
+              <Text class="text-sm text-slate-100 font-bold">{group().text}</Text>
+            </View>
+          </>
+        )}
+      </Index>
+      <Show when={props.box.groups}>
+        <Index each={props.box.rows}>
+          {(row) => (
+            <View
+              class={row().selected ? "absolute flex-row items-center justify-center rounded-[6] bg-gradient-to-r from-sky-600 to-blue-700" : "absolute flex-row items-center justify-center rounded-[6] bg-[#334155]"}
+              style={at(row().rect)}
+            >
+              <Text class={row().selected ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{row().text}</Text>
+            </View>
+          )}
+        </Index>
+      </Show>
+      <Index each={props.box.groups ? [] : props.box.rows}>
         {(row) => (
           <View
-            class={row().selected ? "absolute flex-row items-center px-[4] rounded-[5] bg-gradient-to-r from-sky-600 to-blue-700" : "absolute flex-row items-center px-[4] rounded-[5]"}
-            style={at({ x: row().rect.x - 2, y: row().rect.y, w: row().rect.w + 12, h: row().rect.h })}
+            class={
+              row().selected
+                ? "absolute flex-row items-center px-[8] rounded-[6] bg-gradient-to-r from-sky-600 to-blue-700"
+                : tall(row().rect)
+                  ? "absolute flex-row items-center px-[8] rounded-[6] bg-[#1e293b] border border-[#334155]"
+                  : "absolute flex-row items-center px-[4] rounded-[5]"
+            }
+            style={at(tall(row().rect) ? { x: row().rect.x - 2, y: row().rect.y + 3, w: row().rect.w + 12, h: row().rect.h - 6 } : { x: row().rect.x - 2, y: row().rect.y, w: row().rect.w + 12, h: row().rect.h })}
           >
             <Text class={row().selected ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{row().text}</Text>
           </View>
         )}
       </Index>
       <ScrollMarks marks={props.box.marks} />
+    </>
+  );
+}
+
+/**
+ * A held card lifted a little above its place, with a ring of dots over it that lights clockwise
+ * from the top as the press goes on: the player sees the long press coming and can let go first.
+ */
+function PressRing(props: { press: PressView }) {
+  const r = () => props.press.rect;
+  const lift = 8;
+  const center = () => ({ x: r().x + r().w / 2, y: r().y - lift + r().h / 2 });
+  // Around the card's middle, wider than the card so the dots stand out beside it as well as over it.
+  const radius = () => Math.max(20, r().w / 2 + 6);
+  const dots = Array.from({ length: RING_DOTS }, (_, i) => i);
+  return (
+    <>
+      <View class="absolute rounded-[8] border-[2] border-sky-300 shadow-lg" style={at({ x: r().x - 2, y: r().y - lift - 2, w: r().w + 4, h: r().h + 4 })}>
+        <CardFace cardId={props.press.cardId} rect={{ x: 2, y: 2, w: r().w, h: r().h }} />
+      </View>
+      <Index each={dots}>
+        {(i) => {
+          const angle = () => (i() / RING_DOTS) * Math.PI * 2 - Math.PI / 2;
+          const lit = () => i() < Math.round(props.press.progress * RING_DOTS);
+          return (
+            <View
+              class={lit() ? "absolute w-[8] h-[8] rounded-full bg-sky-300 border border-[#0f172a]" : "absolute w-[8] h-[8] rounded-full bg-[#334155] border border-[#0f172a]"}
+              style={at({ x: center().x + Math.cos(angle()) * radius() - 4, y: center().y + Math.sin(angle()) * radius() - 4, w: 8, h: 8 })}
+            />
+          );
+        }}
+      </Index>
     </>
   );
 }
@@ -402,31 +570,43 @@ export function peekLayout(g: GuiGeometry, peek: PilePeek) {
   const pile = webPileRect(g, HUMAN);
   const captionH = peek.cards.some((c) => c.caption) ? 18 : 0;
   const maxH = g.board.h - 8;
+  const narrowW = portrait ? g.board.w - 16 : 420;
+  const wideW = portrait ? g.board.w - 16 : Math.max(narrowW, pile.x - g.board.x - 20);
+  // The title (「自分のパワー 3（パワーゾーン2枚＋相手のマルチカテゴリ1）」) widens the panel up to narrowW,
+  // and wraps past that: one card's width is far too narrow for it on a phone.
+  const titleLines = wrapText(peek.title, { fontPx: PEEK_TITLE_PX, maxWidthPx: narrowW - 20 });
+  const headH = 12 + titleLines.length * PEEK_TITLE_LINE_H;
   // A few cards stay large; many (a long discard pile) take a wider panel and smaller cards so all fit.
   const fit = (maxW: number, cols: number) => {
     const gap = cols > 6 ? 4 : 8;
     const cardW = Math.min(portrait ? 130 : 150, Math.floor((maxW - 16 - gap * (cols - 1)) / cols));
     const rows = Math.ceil(n / cols);
     const rowH = Math.round(cardW * CARD_RATIO) + captionH + gap;
-    return { cols, gap, cardW, rowH, fits: 30 + rows * rowH + 4 <= maxH };
+    return { cols, gap, cardW, rowH, fits: headH + rows * rowH + 4 <= maxH };
   };
-  const narrowW = portrait ? g.board.w - 16 : 420;
-  const wideW = portrait ? g.board.w - 16 : Math.max(narrowW, pile.x - g.board.x - 20);
   let best = fit(narrowW, Math.min(n, portrait ? 3 : 4));
   for (let cols = best.cols + 1; !best.fits && cols <= n; cols++) best = fit(cols > 4 ? wideW : narrowW, cols);
   const { cols, gap, cardW, rowH } = best;
   const cardH = Math.round(cardW * CARD_RATIO);
   const rows = Math.ceil(n / cols);
-  const w = cols * cardW + gap * (cols - 1) + 16;
-  const h = 30 + rows * rowH + 4;
+  const cardsW = cols * cardW + gap * (cols - 1) + 16;
+  const titleW = Math.max(...titleLines.map((line) => measureText(line, PEEK_TITLE_PX))) + 20;
+  const w = Math.max(cardsW, Math.min(narrowW, Math.ceil(titleW)));
+  const h = headH + rows * rowH + 4;
   const x = portrait ? Math.round((g.width - w) / 2) : pile.x - w - 12;
   const y = portrait ? g.board.y + 8 : Math.max(g.board.y, Math.min(peek.anchor.y - 40, g.board.y + g.board.h - h));
+  const left = x + Math.round((w - cardsW) / 2) + 8;
   const cards = peek.cards.map((card, i) => ({
     ...card,
-    rect: { x: x + 8 + (i % cols) * (cardW + gap), y: y + 30 + Math.floor(i / cols) * rowH, w: cardW, h: cardH },
+    rect: { x: left + (i % cols) * (cardW + gap), y: y + headH + Math.floor(i / cols) * rowH, w: cardW, h: cardH },
   }));
-  return { panel: { x, y, w, h }, cards };
+  const title = titleLines.map((text, i) => ({ text, rect: { x: x + 10, y: y + 6 + i * PEEK_TITLE_LINE_H, w: w - 20, h: PEEK_TITLE_LINE_H } }));
+  return { panel: { x, y, w, h }, title, cards };
 }
+
+/** The enlarged zone's title: text-sm, bold. */
+const PEEK_TITLE_PX = 14;
+const PEEK_TITLE_LINE_H = 18;
 
 /** A zone's cards enlarged in a row (wrapping): beside the pile column, or over the board on a phone. */
 function PeekPanel(props: { g: GuiGeometry; peek: PilePeek }) {
@@ -434,9 +614,13 @@ function PeekPanel(props: { g: GuiGeometry; peek: PilePeek }) {
   return (
     <>
       <View class="absolute rounded-[12] bg-[#0b1220f5] border-[2] border-amber-300 shadow-lg" style={at(layout().panel)} />
-      <View class="absolute flex-row items-center px-[10]" style={at({ ...layout().panel, h: 28 })}>
-        <Text class="text-sm text-amber-200 font-bold">{props.peek.title}</Text>
-      </View>
+      <Index each={layout().title}>
+        {(line) => (
+          <View class="absolute flex-row items-center" style={at(line().rect)}>
+            <Text class="text-sm text-amber-200 font-bold">{line().text}</Text>
+          </View>
+        )}
+      </Index>
       <Index each={layout().cards}>
         {(card) => (
           <>
@@ -563,7 +747,10 @@ export function MatchView(props: {
   peek: PilePeek | null;
   /** The end-turn button is still ending phases. */
   endingTurn: boolean;
+  /** The end-turn button was pressed once while moves are open: what it would skip (a second press ends the turn). */
+  turnWarning: string | null;
   drag: DragView | null;
+  press: PressView | null;
   fullText: boolean;
   /** A long-pressed card shown whole from the bottom of the screen (CardSheet). */
   sheet: string | null;
@@ -571,6 +758,12 @@ export function MatchView(props: {
   sharing: boolean;
   /** A short message under the top bar (the share result). */
   notice: string | null;
+  /** 対人戦: the time left of whoever must act (「あなた 残り2:41」); null in a CPU match. */
+  clock?: string | null;
+  /** The other side's move being played back (ReplayLayer). */
+  replay?: ReplayView | null;
+  /** The turn-change band 「CPUのターン」 / 「あなたのターン」 (TurnLayer). */
+  cutIn?: TurnCutInView | null;
 }) {
   const v = () => props.view;
   // Where a selection-window card is ("自コマンド"), unclipped: the 12px caption fits the tile.
@@ -579,19 +772,54 @@ export function MatchView(props: {
     return where ? `${where.player === HUMAN ? "自" : "敵"}${zoneLabel(where.zone)}` : undefined;
   };
   const g = () => props.view.geometry;
+  // A phone's hint line is read at arm's length: 14 (≈13 CSS px) when it fits the width, 12 for a long prompt.
+  const bigFooter = () => portrait() && measureText(props.footer, 14) <= g().footer.w - 32;
   const portrait = () => isPortrait(g());
   // Several moves and none on a visible card (start phase: release commands or
   // draw): the button opens the list of moves, so it must look pressable.
   const choose = () =>
     !v().endButton.enabled && !v().dialog && v().endButton.lines.includes("×:操作") && !v().rows.some((row) => row.tiles.some((tile) => tile.actionable));
-  const endLines = () => (choose() ? ["操作を選ぶ"] : v().endButton.lines.filter((line) => line && line !== "R" && line !== "×:操作"));
+  // 「CPUの番」 reads 「CPUのターン中…」 here (the button turns red on the other side's turn).
+  const endLines = () =>
+    choose() ? ["操作を選ぶ"] : v().endButton.lines.filter((line) => line && line !== "R" && line !== "×:操作").map((line) => (line === "の番" ? "のターン中…" : line));
+  // The PC button: the core wraps at 14 px, the button draws 16 px, so a line that would run out is wrapped again.
+  const pcEndLines = () => {
+    const room = v().endButton.rect.w - 12;
+    const lines = endLines();
+    return lines.every((line) => measureText(line, 16) <= room) ? lines : wrapText(lines.join(""), { fontPx: 16, maxWidthPx: room, maxLines: 2 });
+  };
+  // A phone's wide button: one 16 px line when the move fits (「チャージ終了」), else two 14 px lines
+  // (「バトルエリアへ進入:アバレッド」 ran past both ends on one line).
+  const phoneEndLines = () => {
+    const text = endLines().join("");
+    const room = v().endButton.rect.w - 16;
+    return measureText(text, 16) <= room ? [text] : wrapText(text, { fontPx: 14, maxWidthPx: room, maxLines: 2 });
+  };
   const endLive = () => v().endButton.enabled || choose();
   const buttons = () => matchButtons(g());
+  const activePhase = () => v().phases.findIndex((phase) => phase.active);
+  const online = () => props.clock !== undefined;
+  // A phone has no room for both 「相手の番」 and the clock: the clock already says whose time it is.
+  const topBarText = () =>
+    !props.clock ? v().topBarFull : portrait() ? `${v().topBarFull.replace(/\s*\S+のターン$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBarFull}　${props.clock}`;
+  // The badge (a dot and its padding) takes 34 px of the bar.
+  const topBarFit = () => fitTopBar(topBarText(), (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34);
+  const turnTwoLines = () => portrait() && measureText("ターン終了", 14) > buttons().turn.w - 8;
   return (
-    <View class="w-full h-full bg-gradient-to-b from-[#0b1426] to-[#04070d]">
+    <View class="w-full h-full bg-gradient-to-b from-[#0b1426] to-[#04070d]" style={{ translateX: replayShake(props.replay ?? null), translateY: replayShake(props.replay ?? null) * 0.5 }}>
       {/* top bar: turn */}
-      <View class="absolute flex-row items-center px-[16] bg-[#0f172acc] border border-[#1e293b]" style={at(g().topBar)}>
-        <Text class="text-base text-sky-300 font-bold">{v().topBar}</Text>
+      <View class={portrait() ? "absolute flex-row items-center px-[10] bg-[#0f172acc] border border-[#1e293b]" : "absolute flex-row items-center px-[16] bg-[#0f172acc] border border-[#1e293b]"} style={at(g().topBar)}>
+        {/* the turn's badge: red on the other side's turn, blue on the person's */}
+        <View
+          class={
+            v().turnMine
+              ? "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-sky-600 to-blue-800 border border-sky-300"
+              : "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-red-600 to-red-800 border border-rose-300"
+          }
+        >
+          <View class="w-[7] h-[7] mr-[6] rounded-[999] bg-white" />
+          <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
+        </View>
       </View>
 
       <View
@@ -604,7 +832,17 @@ export function MatchView(props: {
         }
         style={at(buttons().leave)}
       >
-        <Text class={props.leaving ? "text-xs text-white font-bold" : "text-xs text-slate-300"}>{props.leaving ? (portrait() ? "もう一度で退出" : "もう一度押すと退出") : "対戦をやめる"}</Text>
+        <Text class={props.leaving ? "text-xs text-white font-bold" : "text-xs text-slate-300"}>{props.leaving
+            ? online()
+              ? portrait()
+                ? "もう一度で投了"
+                : "もう一度押すと投了"
+              : portrait()
+                ? "もう一度で退出"
+                : "もう一度押すと退出"
+            : online()
+              ? "投了する"
+              : "対戦をやめる"}</Text>
       </View>
 
       <View
@@ -626,7 +864,10 @@ export function MatchView(props: {
       {/* board */}
       <Index each={v().rows}>
         {(row) => {
-          const label = () => ROW_LABELS[row().key] ?? ["", ""];
+          const label = (): [string, string] => {
+            const l = ROW_LABELS[row().key] ?? ["", ""];
+            return row().key.startsWith(`${CPU}:`) ? [opponentName, l[1]] : l;
+          };
           // Portrait rows have no label column: the zone name sits at the
           // right end of the row, under the cards when the row is full.
           const panel = () =>
@@ -660,6 +901,7 @@ export function MatchView(props: {
                     targetable={tile().targetable}
                     dimmed={tile().dimmed}
                     actionable={tile().actionable}
+                    swapFrom={tile().swapFrom}
                   />
                 )}
               </Index>
@@ -690,25 +932,25 @@ export function MatchView(props: {
           <Text class="text-xs text-slate-400 font-bold">フェイズ</Text>
         </View>
       </Show>
+      {/* Phases are a read-only step display, not tabs: no boxes, 「›」 between them on a phone, the current one in orange. */}
       <Index each={v().phases}>
         {(phase, i) => (
-          <View
-            class={
-              portrait()
-                ? phase().active
-                  ? "absolute flex-row items-center justify-center rounded-[6] bg-gradient-to-r from-amber-500 to-orange-600"
-                  : "absolute flex-row items-center justify-center rounded-[6] bg-[#111827] border border-[#1f2937]"
-                : phase().active
-                  ? "absolute flex-row items-center px-[10] gap-2 rounded-[6] bg-gradient-to-r from-amber-500 to-orange-600"
-                  : "absolute flex-row items-center px-[10] gap-2 rounded-[6] bg-[#111827] border border-[#1f2937]"
-            }
-            style={at(phase().rect)}
-          >
-            <Show when={!portrait()}>
-              <Text class={phase().active ? "text-xs text-white font-bold" : "text-xs text-slate-500"}>{String(i + 1)}</Text>
+          <>
+            <View class={portrait() ? "absolute flex-col items-center justify-center" : "absolute flex-row items-center gap-2"} style={at(phaseTextRect(phase().rect, portrait()))}>
+              <Show when={!portrait()}>
+                <Text class={phase().active ? "text-xs text-orange-400 font-bold" : "text-xs text-slate-600"}>{String(i + 1)}</Text>
+              </Show>
+              <Text class={phase().active ? "text-sm text-orange-400 font-bold" : i < activePhase() ? "text-sm text-slate-600" : "text-sm text-slate-400"}>{phase().label}</Text>
+            </View>
+            <Show when={phase().active}>
+              <View class="absolute rounded-[2] bg-orange-400" style={at(phaseMarkRect(phase().rect, portrait()))} />
             </Show>
-            <Text class={phase().active ? "text-sm text-white font-bold" : "text-sm text-slate-400"}>{phase().label}</Text>
-          </View>
+            <Show when={portrait() && i < v().phases.length - 1}>
+              <View class="absolute flex-row items-center justify-center" style={at({ x: phase().rect.x + phase().rect.w - 4, y: phase().rect.y, w: 12, h: phase().rect.h })}>
+                <Text class="text-sm text-slate-600">›</Text>
+              </View>
+            </Show>
+          </>
         )}
       </Index>
       <View
@@ -721,7 +963,9 @@ export function MatchView(props: {
               ? props.hot === "end"
                 ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-amber-400 to-orange-600 border-[2] border-white shadow-lg"
                 : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-amber-500 to-orange-700 border-[2] border-amber-300 shadow-lg"
-            : "absolute flex-col items-center justify-center rounded-[14] bg-[#111827] border border-[#1f2937]"
+            : !v().turnMine
+              ? "absolute flex-col items-center justify-center rounded-[14] bg-[#450a0a] border-[2] border-rose-500"
+              : "absolute flex-col items-center justify-center rounded-[14] bg-[#111827] border border-[#1f2937]"
         }
         style={at(v().endButton.rect)}
       >
@@ -729,8 +973,8 @@ export function MatchView(props: {
           when={portrait()}
           fallback={
             <>
-              <Index each={endLines()}>
-                {(text) => <Text class={endLive() ? "text-base text-white font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
+              <Index each={pcEndLines()}>
+                {(text) => <Text class={endLive() ? "text-base text-white font-bold" : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
               </Index>
               <Show when={endLive()}>
                 <Text class="text-xs text-sky-100">Space</Text>
@@ -738,20 +982,53 @@ export function MatchView(props: {
             </>
           }
         >
-          <Text class={endLive() ? "text-base text-white font-bold" : "text-sm text-slate-500"}>{endLines().join("")}</Text>
+          <Index each={phoneEndLines()}>
+            {(text) => <Text class={endLive() ? (phoneEndLines().length > 1 ? "text-sm text-white font-bold" : "text-base text-white font-bold") : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
+          </Index>
         </Show>
       </View>
+      <Show when={props.turnWarning}>
+        {(text) => (
+          <View class="absolute flex-row items-center justify-center rounded-[8] bg-[#0c4a6e] border border-sky-400" style={at(turnWarningRect(g()))}>
+            <Text class="text-sm text-white font-bold">{text()}</Text>
+          </View>
+        )}
+      </Show>
       <View
         class={
           props.endingTurn
             ? "absolute flex-row items-center justify-center rounded-[8] bg-amber-700 border border-amber-400"
-            : props.hot === "turn"
+            : props.turnWarning
+              ? "absolute flex-row items-center justify-center rounded-[8] bg-rose-700 border border-rose-400"
+              : props.hot === "turn"
               ? "absolute flex-row items-center justify-center rounded-[8] bg-slate-600 border border-slate-400"
               : "absolute flex-row items-center justify-center rounded-[8] bg-[#1e293b] border border-[#334155]"
         }
         style={at(buttons().turn)}
       >
-        <Text class={props.endingTurn ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{props.endingTurn ? "終了中…" : "ターン終了"}</Text>
+        <Show
+          when={props.turnWarning && portrait()}
+          fallback={
+            <Show
+              when={turnTwoLines() && !props.endingTurn}
+              fallback={
+                <Text class={props.endingTurn || props.turnWarning ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>
+                  {props.endingTurn ? "終了中…" : props.turnWarning ? "もう一度押すと終了" : "ターン終了"}
+                </Text>
+              }
+            >
+              <View class="flex-col items-center">
+                <Text class="text-sm text-slate-100">ターン</Text>
+                <Text class="text-sm text-slate-100">終了</Text>
+              </View>
+            </Show>
+          }
+        >
+          <View class="flex-col items-center">
+            <Text class="text-xs text-white font-bold">もう一度で</Text>
+            <Text class="text-xs text-white font-bold">ターン終了</Text>
+          </View>
+        </Show>
       </View>
       <View
         class={props.hot === "all" ? "absolute flex-row items-center justify-center rounded-[8] bg-slate-600 border border-slate-400" : "absolute flex-row items-center justify-center rounded-[8] bg-[#1e293b] border border-[#334155]"}
@@ -783,14 +1060,19 @@ export function MatchView(props: {
       <Show when={props.peek}>{(peek) => <PeekPanel g={g()} peek={peek()} />}</Show>
       <Show when={props.fullText && v().detailFull}>{(full) => <FullTextPanel area={g().board} full={full()} />}</Show>
 
-      {/* toast: over the top bar, or over the phase pills on a phone */}
+      {/* the other side's moves, one by one */}
+      <ReplayLayer view={v()} replay={props.replay ?? null} />
+      {/* whose turn: the screen's edge, and a band when the turn passes */}
+      <TurnEdge view={v()} />
+      <TurnCutIn view={v()} cutIn={props.cutIn ?? null} />
+      {/* toast: over the top bar short of its buttons (they stay visible), or over the phase pills on a phone */}
       <Show when={v().toast}>
         <View
           class="absolute flex-row items-center px-[14] rounded-[16] bg-gradient-to-r from-amber-600 to-orange-700 shadow-md"
           style={at(
             portrait()
               ? { x: 8, y: g().phaseRects[0]!.y, w: g().width - 16, h: g().phaseRects[0]!.h }
-              : { x: Math.round(g().width * 0.3), y: 8, w: Math.round(g().width * 0.45), h: 28 },
+              : { x: Math.round(g().width * 0.3), y: 8, w: buttons().share.x - 12 - Math.round(g().width * 0.3), h: 28 },
           )}
         >
           <Text class="text-sm text-white font-bold">{v().toast}</Text>
@@ -798,10 +1080,14 @@ export function MatchView(props: {
       </Show>
 
       {/* selection window */}
-      <Show when={v().dialog}>
+      <Show when={!replayHoldsInput(props.replay ?? null) && v().dialog}>
         {(dialog) => (
           <>
             <View class="absolute rounded-[10] bg-[#020617a0]" style={at(g().board)} />
+            {/* モーフ・カメンライドの入れ替え元: 盤面のそのユニットは暗くせず、印を上に出す（2026-11-30）。 */}
+            <Index each={v().rows.flatMap((row) => row.tiles.filter((tile) => tile.swapFrom))}>
+              {(tile) => <Tile tile={tile()} rect={tile().rect} focused={false} targetable={false} dimmed={false} actionable={false} swapFrom />}
+            </Index>
             <View
               class="absolute rounded-[12] bg-[#0b1220f5] border-[2] border-amber-400 shadow-lg"
               style={at({ x: dialog().rect.x - 6, y: dialog().rect.y - 6, w: dialog().rect.w + 12, h: dialog().rect.h + 12 })}
@@ -827,8 +1113,21 @@ export function MatchView(props: {
                       </View>
                     )}
                   </Show>
-                  <View class="absolute flex-row justify-center" style={at(card().captionRect)}>
-                    <Text class={card().note ? "text-xs text-amber-200" : "text-xs text-slate-400"}>{card().note ?? caption(card().instanceId) ?? card().caption}</Text>
+                  <Show when={card().checked}>
+                    {/* checked in a choose-any-number window (sent with 「選択を確定」) */}
+                    <View class="absolute rounded-[8] border-[3] border-emerald-400" style={at({ x: card().rect.x - 2, y: card().rect.y - 2, w: card().rect.w + 4, h: card().rect.h + 4 })} />
+                    <View
+                      class="absolute w-[30] h-[30] items-center justify-center rounded-full bg-emerald-400 border-[2] border-[#0b1220]"
+                      style={at({ x: card().rect.x + card().rect.w / 2 - 15, y: card().rect.y + card().rect.h / 2 - 15, w: 30, h: 30 })}
+                    >
+                      <Text class="text-base text-[#0b1220] font-bold">✓</Text>
+                    </View>
+                  </Show>
+                  <View class="absolute flex-row justify-center overflow-hidden" style={at(card().captionRect)}>
+                    <Text class={card().note ? "text-xs text-amber-200" : "text-xs text-slate-400"}>
+                      {/* text-xs = 12 px; a small tile (phone landscape) gets the caption cut, not run into the next one */}
+                      {clipLine(card().note ?? card().label ?? caption(card().instanceId) ?? card().caption ?? "", { fontPx: 12, maxWidthPx: card().captionRect.w })}
+                    </Text>
                   </View>
                 </>
               )}
@@ -856,11 +1155,25 @@ export function MatchView(props: {
         )}
       </Show>
 
-      <Show when={v().popup}>{(box) => <MenuBox box={box()} accent={false} />}</Show>
-      <Show when={v().list}>{(box) => <MenuBox box={box()} accent />}</Show>
+      <Show when={props.press}>{(press) => <PressRing press={press()} />}</Show>
+
+      <Show when={!replayHoldsInput(props.replay ?? null) && v().popup}>{(box) => <MenuBox box={box()} accent={false} />}</Show>
+      <Show when={!replayHoldsInput(props.replay ?? null) && v().list}>{(box) => <MenuBox box={box()} accent />}</Show>
 
       <View class={v().footerAccent ? "absolute flex-row items-center px-[16] bg-[#451a03e0]" : "absolute flex-row items-center px-[16] bg-[#0f172acc]"} style={at(g().footer)}>
-        <Text class={v().footerAccent ? "text-xs text-amber-200" : "text-xs text-slate-400"}>{props.footer}</Text>
+        <Text
+          class={
+            bigFooter()
+              ? v().footerAccent
+                ? "text-sm text-amber-200"
+                : "text-sm text-slate-300"
+              : v().footerAccent
+                ? "text-xs text-amber-200"
+                : "text-xs text-slate-300"
+          }
+        >
+          {props.footer}
+        </Text>
       </View>
       <Show when={props.sheet}>{(cardId) => <CardSheet g={g()} state={props.state} cardId={cardId()} />}</Show>
       <Show when={props.notice}>

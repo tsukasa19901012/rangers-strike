@@ -37,7 +37,7 @@ import {
 } from "../events/emitUnitRushed";
 import { rushAdditionalConditionApplies } from "./bkOperationTurnRules";
 import { promoteDeferredBattleEntry } from "./battleEntry";
-import { suppressesDeployedUnitEffects } from "./pendingChoices";
+import { appendResumeChoice, openEffectChoice, suppressesDeployedUnitEffects } from "./pendingChoices";
 import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../dsl/zordBridge";
 import {
   applyAllZordFusionMaterials,
@@ -50,7 +50,10 @@ import {
 } from "./zord";
 import {
   applyMultipleZordDownMaterials,
+  applyZordDownPowerMaterials,
+  zordDownPowerCardMaterials,
   collectZordDownMaterials,
+  needsZordDownDestinationChoice,
   needsZordDownPayment,
 } from "./zordDown";
 import {
@@ -75,6 +78,15 @@ export const EFFECT_RUSH_DESTINATION = "effect_rush_destination";
 export const EFFECT_RUSH_MOTHERSHIP = "effect_rush_mothership";
 /** RS-359 デンジ犬アイシー【最後の手段】: 山札から追加条件に必要なユニットのカードを選ぶ。 */
 export const EFFECT_RUSH_ICY_DECK = "effect_rush_icy_deck";
+/**
+ * 必要パワー「－」（「自軍「X」1体を捨札にすれば必要パワー0になる」等）のカードを、必要パワーを満たした状態で効果で出すとき:
+ * 追加条件を使う（素材を送って必要パワー0）か、使わない（必要パワーを満たして出す）かを選ぶ。
+ * 追加条件は「すれば」の任意（R-RUSH-21 の「追加条件は満たすこと」は「－」の追加条件を強制しない）。
+ */
+export const EFFECT_RUSH_PAY_MODE = "effect_rush_pay_mode";
+/** 支払い方の選択肢: 追加条件を使う / 使わずに必要パワーを満たして出す（castoff の選択も同じトークン）。 */
+export const PAY_MODE_ZORD_DOWN = "zord_down";
+export const PAY_MODE_POWER = "pay_power";
 
 const EFFECT_RUSH_CHOICE_IDS = new Set([
   EFFECT_RUSH_PICK,
@@ -82,6 +94,7 @@ const EFFECT_RUSH_CHOICE_IDS = new Set([
   EFFECT_RUSH_DESTINATION,
   EFFECT_RUSH_MOTHERSHIP,
   EFFECT_RUSH_ICY_DECK,
+  EFFECT_RUSH_PAY_MODE,
 ]);
 
 /**
@@ -214,6 +227,8 @@ type EffectRushPlan =
       destinationChoice: boolean;
       /** 母艦の代替でホールドできるコマンド（必要数以上あるときだけ）。 */
       mothershipHoldIds?: string[];
+      /** 必要パワー「－」: 必要パワーも満たしているので、追加条件を使わずに出すこともできる（EFFECT_RUSH_PAY_MODE で選ぶ）。 */
+      powerAlternative?: boolean;
     };
 
 /**
@@ -241,6 +256,25 @@ function effectRushMothershipHoldIds(
   return ids.length >= needed ? ids : undefined;
 }
 
+/**
+ * 「－」の追加条件の素材と必要数。パワーカードを素材にする追加条件（XG6-032 巨大邪神14
+ * 「必要パワーの数字が5以上の自軍パワーを4枚捨札にすれば必要パワー0」）は自軍パワーゾーンのカード、
+ * それ以外はラッシュ・バトルエリアのユニット。
+ */
+function effectZordDownMaterials(
+  player: GameState["players"][PlayerId],
+  definitions: GameState["definitions"],
+  card: CardInstance,
+  def: CardDefinition,
+): { ids: string[]; needed: number } {
+  const powerMaterials = zordDownPowerCardMaterials(player, definitions, card.cardId);
+  if (powerMaterials) return powerMaterials;
+  return {
+    ids: collectZordDownMaterials(player, definitions, card.cardId, card.instanceId).map((c) => c.instanceId),
+    needed: additionalUnitCount(def),
+  };
+}
+
 function additionalUnitCount(def: CardDefinition): number {
   const count = def.rushAdditionalCondition?.unitCount;
   return typeof count === "number" && count > 0 ? count : 1;
@@ -266,22 +300,22 @@ export function planEffectRush(
   const cost = effectivePowerCost(state, playerId, parsePowerCost(def.powerCost) + redRacerPowerCostBonus(state, playerId, card.cardId));
 
   if (needsZordDownPayment(card.cardId, def.powerCost, def)) {
-    // 「－」は任意。必要パワーを満たしていれば追加条件なしで出す。
-    if (ignorePowerCost || power >= cost) return { kind: "none" };
-    const materials = collectZordDownMaterials(
-      player,
-      state.definitions,
-      card.cardId,
-      card.instanceId,
-    ).map((c) => c.instanceId);
-    const needed = additionalUnitCount(def);
-    if (materials.length < needed) return null;
-    const reduced = rushPowerCost(state, playerId, def, {
-      zordMaterialInstanceIds: materials.slice(0, needed),
-      zordMaterialInstanceId: materials[0],
-    });
-    if (!ignorePowerCost && power < reduced) return null;
-    return { kind: "down", materials, needed, destinationChoice: false };
+    // 「－」の追加条件は任意（「…すれば必要パワー0になる」）。必要パワーを満たさなくてよいなら使う意味がない。
+    if (ignorePowerCost) return { kind: "none" };
+    const { ids: materials, needed } = effectZordDownMaterials(player, state.definitions, card, def);
+    const reduced =
+      materials.length >= needed
+        ? rushPowerCost(state, playerId, def, {
+            zordMaterialInstanceIds: materials.slice(0, needed),
+            zordMaterialInstanceId: materials[0],
+          })
+        : Infinity;
+    const downOk = materials.length >= needed && power >= reduced;
+    const destinationChoice = needsZordDownDestinationChoice(card.cardId, state.definitions, true);
+    // 必要パワーも満たしていれば、追加条件を使うか使わないかを選ぶ（XG3-063 キャストオフでパワー7のときのドレイクRF等）。
+    if (power >= cost) return downOk ? { kind: "down", materials, needed, destinationChoice, powerAlternative: true } : { kind: "none" };
+    if (!downOk) return null;
+    return { kind: "down", materials, needed, destinationChoice };
   }
 
   // 必要パワーの確認が先（追加条件の実行で満たすことはできない）。
@@ -381,6 +415,21 @@ export function filterEffectRushCandidates(
   });
 }
 
+/** ids のカードを fromZone から自軍ラッシュエリアに移した仮の状態（追加条件の判定用）。 */
+function withCardsInRush(state: GameState, playerId: PlayerId, fromZone: EffectRushSourceZone, ids: string[]): GameState {
+  const player = state.players[playerId];
+  const zone = player[fromZone] as CardInstance[];
+  const moving = zone.filter((c) => ids.includes(c.instanceId)).map(({ commandHeld: _h, ...c }) => c as CardInstance);
+  return {
+    ...state,
+    ...updatePlayer(state, playerId, {
+      ...player,
+      [fromZone]: zone.filter((c) => !ids.includes(c.instanceId)),
+      rush: [...player.rush, ...moving],
+    }),
+  };
+}
+
 export type StartEffectRushInput = {
   playerId: PlayerId;
   phasePlayerId: PlayerId;
@@ -423,6 +472,21 @@ export function startEffectRush(state: GameState, input: StartEffectRushInput): 
     input.requireConditions,
     input.ignorePowerCost,
   );
+  // R-RUSH-23 — 「2枚まで選び」は先に選んでから1枚ずつ出す。先に出す候補がラッシュエリアにあれば追加条件を満たせる候補も選べる
+  // （grnrngr/faq-card-4 RS-241 Q2: ランドバルカンでボウケンレッドを出した後、それを捨札にしてボウケンレッドAT を出せる）。
+  // 出す時点で条件を満たさなければ、その候補は出さない（continuePendingEffectRush）。
+  if (input.requireConditions && input.maxCount >= 2 && candidates.length > 0) {
+    const hypothetical = withCardsInRush(state, input.playerId, input.fromZone, candidates);
+    const later = filterEffectRushCandidates(
+      hypothetical,
+      input.playerId,
+      input.fromZone,
+      input.candidates.filter((id) => !candidates.includes(id)),
+      input.requireConditions,
+      input.ignorePowerCost,
+    );
+    candidates.push(...later);
+  }
   if (candidates.length === 0 || input.maxCount <= 0) return state;
 
   const base: PendingEffectRush = {
@@ -480,11 +544,28 @@ function openPickChoice(state: GameState): GameState {
 
 function closeChoice(state: GameState): GameState {
   const pending = state.pendingEffectRush;
+  // 効果ラッシュの選択の後ろに積まれていた選択（ライドラプターの前に開いた RS-558 のドロー等）は、効果ラッシュを終えるまで預かる。
+  // 預からないと選択を閉じたときに消えていた。
+  const waiting = state.pendingEffectChoice?.resumeChoice;
+  const kept =
+    pending && waiting
+      ? { ...pending, resumeChoice: pending.resumeChoice ? appendResumeChoice(pending.resumeChoice, waiting) : waiting }
+      : pending;
   return {
     ...state,
+    pendingEffectRush: kept,
     pendingEffectChoice: undefined,
     activePlayer: pending?.phasePlayerId ?? state.activePlayer,
   };
+}
+
+/** 効果ラッシュを終える。預かっていた選択があれば開く（開いている選択があればその後に積む）。 */
+function finishEffectRush(state: GameState): GameState {
+  const resume = state.pendingEffectRush?.resumeChoice;
+  const done = withPending(state, undefined);
+  if (!resume) return promoteDeferredBattleEntry(done);
+  if (done.pendingEffectChoice) return { ...done, pendingEffectChoice: appendResumeChoice(done.pendingEffectChoice, resume) };
+  return openEffectChoice(done, resume);
 }
 
 function withPending(state: GameState, pending: PendingEffectRush | undefined): GameState {
@@ -538,6 +619,8 @@ function executeConditionAndPlace(state: GameState): GameState {
   const applied =
     current.direction === "extended"
       ? applyExtendedZordPayment(owner, state.definitions, found.card.cardId, found.card.instanceId, current.chosen)
+      : current.direction === "down" && zordDownPowerCardMaterials(owner, state.definitions, found.card.cardId)
+      ? applyZordDownPowerMaterials(owner, state.definitions, found.card.cardId, current.chosen)
       : current.direction === "down"
       ? applyMultipleZordDownMaterials(
           owner,
@@ -597,6 +680,10 @@ function currentMaterials(state: GameState): string[] {
     return collectExtendedZordMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId)
       .map((m) => m.card.instanceId)
       .filter((id) => !current.chosen.includes(id));
+  }
+  if (current.direction === "down") {
+    const powerMaterials = zordDownPowerCardMaterials(owner, state.definitions, found.card.cardId);
+    if (powerMaterials) return powerMaterials.ids.filter((id) => !current.chosen.includes(id));
   }
   const all =
     current.direction === "down"
@@ -746,7 +833,7 @@ export function continuePendingEffectRush(state: GameState): GameState {
     if (pending.queue.length === 0) {
       // 「バトルエリアに出たとき」の効果（パーツキャリアー等）から来た場合、保留していた
       // アタック／ストライク選択を再開する。
-      return promoteDeferredBattleEntry(withPending(next, undefined));
+      return finishEffectRush(next);
     }
     const [head, ...rest] = pending.queue;
     next = withPending(next, { ...pending, queue: rest });
@@ -791,34 +878,56 @@ export function continuePendingEffectRush(state: GameState): GameState {
         chosen: [],
       },
     });
-    if (plan.kind === "extended") return proceedMaterials(withCurrent);
-    const materialsAvailable = plan.materials.length >= plan.needed;
-    if (plan.mothershipHoldIds && !materialsAvailable) {
-      return openMothershipHold(withCurrent, plan.mothershipHoldIds, plan.needed);
-    }
-    if (plan.destinationChoice) {
-      // ルール: R-ADD-04 — 空きがあっても捨札を選べる。空きが無ければ捨札（RS-120 Q1）。
-      // 判定は出すユニットがまだ元の場所にある時点（RS-197 Q4）。
-      if (owner.command.length >= COMMAND_ZONE_MAX) {
-        return proceedMaterials(
-          withPending(withCurrent, {
-            ...withCurrent.pendingEffectRush!,
-            current: { ...withCurrent.pendingEffectRush!.current!, destination: "discard" },
-          }),
-        );
-      }
+    if (plan.kind === "down" && plan.powerAlternative) {
+      // 必要パワー「－」で必要パワーも満たしている: 追加条件を使うかをプレイヤーが選ぶ。
       return openChoice(withCurrent, {
-        effectId: EFFECT_RUSH_DESTINATION,
+        effectId: EFFECT_RUSH_PAY_MODE,
         sourceCardId: pending.sourceCardId,
         sourceInstanceId: head,
         kind: "confirm",
-        validInstanceIds: plan.mothershipHoldIds ? ["command", "discard", "mothership"] : ["command", "discard"],
+        validInstanceIds: [PAY_MODE_ZORD_DOWN, PAY_MODE_POWER],
         optional: !pending.forced,
       });
     }
-    return proceedMaterials(withCurrent);
+    return beginMaterials(withCurrent, plan, owner);
   }
   return next;
+}
+
+/** 追加条件の素材の選択を始める（current を置いた状態から）。 */
+function beginMaterials(
+  withCurrent: GameState,
+  plan: Extract<EffectRushPlan, { kind: "up" | "down" | "extended" }>,
+  owner: PlayerState,
+): GameState {
+  const pending = withCurrent.pendingEffectRush!;
+  const head = pending.current!.instanceId;
+  if (plan.kind === "extended") return proceedMaterials(withCurrent);
+  const materialsAvailable = plan.materials.length >= plan.needed;
+  if (plan.mothershipHoldIds && !materialsAvailable) {
+    return openMothershipHold(withCurrent, plan.mothershipHoldIds, plan.needed);
+  }
+  if (plan.destinationChoice) {
+    // ルール: R-ADD-04 — 空きがあっても捨札を選べる。空きが無ければ捨札（RS-120 Q1）。
+    // 判定は出すユニットがまだ元の場所にある時点（RS-197 Q4）。
+    if (owner.command.length >= COMMAND_ZONE_MAX) {
+      return proceedMaterials(
+        withPending(withCurrent, {
+          ...withCurrent.pendingEffectRush!,
+          current: { ...withCurrent.pendingEffectRush!.current!, destination: "discard" },
+        }),
+      );
+    }
+    return openChoice(withCurrent, {
+      effectId: EFFECT_RUSH_DESTINATION,
+      sourceCardId: pending.sourceCardId,
+      sourceInstanceId: head,
+      kind: "confirm",
+      validInstanceIds: plan.mothershipHoldIds ? ["command", "discard", "mothership"] : ["command", "discard"],
+      optional: !pending.forced,
+    });
+  }
+  return proceedMaterials(withCurrent);
 }
 
 /** 効果ラッシュの選択を解決する（applyEffectChoiceSelect から呼ぶ）。 */
@@ -900,6 +1009,21 @@ export function resolveEffectRushChoice(
 
   if (choice.effectId === EFFECT_RUSH_ICY_DECK) {
     return { state: resolveIcyDeckPick(state, instanceId) };
+  }
+
+  if (choice.effectId === EFFECT_RUSH_PAY_MODE) {
+    const current = pending.current!;
+    if (instanceId === PAY_MODE_POWER) {
+      // 追加条件を使わず、必要パワーを満たして出す。
+      const next = closeChoice(withPending(state, { ...pending, current: undefined }));
+      return { state: continueAfterPlacement(placeUnit(next, current.instanceId)) };
+    }
+    if (instanceId !== PAY_MODE_ZORD_DOWN) return { error: "invalid_target" };
+    const owner = state.players[pending.playerId];
+    const found = findInZone(owner, pending.fromZone, current.instanceId);
+    const plan = found ? planEffectRush(state, pending.playerId, found.card, pending.requireConditions, pending.ignorePowerCost) : null;
+    if (!plan || plan.kind !== "down") return { error: "invalid_target" };
+    return { state: beginMaterials(closeChoice(state), plan, owner) };
   }
 
   // 素材選択

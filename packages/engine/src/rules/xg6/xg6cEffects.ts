@@ -13,16 +13,17 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardCategories, effectiveBp, effectiveCommandCategories, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { cardCategories, effectiveBp, effectiveCommandCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
-import { recordReveal } from "../revealNotice";
+import { recordReveal, revealedCards } from "../revealNotice";
 import { openEffectChoice } from "../pendingChoices";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
@@ -71,7 +72,7 @@ import { choice, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEff
 type Outcome = { state: GameState; log?: string };
 
 function isSmall(state: GameState, card: CardInstance): boolean {
-  return unitSizeOf(state.definitions, card) === "S";
+  return unitOnlySize(state.definitions, card) === "S";
 }
 
 function features(state: GameState, cardId: string): string[] {
@@ -197,7 +198,7 @@ export function openXg6OnHandRush(state: GameState, playerId: PlayerId, instance
   if (!self || !isCard(self.cardId, "XG6-046")) return state;
   const shown = state.players[playerId].deck.slice(0, 8);
   if (shown.length === 0) return state;
-  let next = recordReveal(state, { playerId, ownerId: playerId, sourceCardId: "XG6-046", effectLabel: "ゲキジョウバン", cards: shown.map(stripForZone) } as never);
+  let next = recordReveal(state, { playerId, ownerId: playerId, sourceCardId: "XG6-046", effectLabel: "ゲキジョウバン", from: "deck_top", cards: revealedCards(shown, "stay") });
   const shownIds = shown.map((c) => c.instanceId);
   const ids = gekijoubanCandidates(next, playerId, shownIds, []);
   if (ids.length === 0) return shuffleDeck(next, playerId);
@@ -449,7 +450,7 @@ function finishTryPick(state: GameState, pending: PendingEffectChoice, ids: stri
   const owner = pending.xg6Meta?.targetPlayerId ?? chooser;
   const shown = state.players[chooser].hand.filter((c) => ids.includes(c.instanceId));
   const sum = shown.reduce((n, c) => n + costNumber(state, c.cardId), 0);
-  let next = recordReveal(close(state, pending), { playerId: chooser, ownerId: chooser, sourceCardId: "XG6-050", effectLabel: "試させてもらいますよ", cards: shown.map(stripForZone) } as never);
+  let next = recordReveal(close(state, pending), { playerId: chooser, ownerId: chooser, sourceCardId: "XG6-050", effectLabel: "試させてもらいますよ", from: "hand", cards: revealedCards(shown, "stay") });
   const log = logFor(state, chooser, "XG6-050", `${TRY_PICK}:sum:${sum}`);
   if (pending.xg6Meta?.step === "owner") {
     return { state: openNext(next, pending, { ...tryPick(next, pending, opponent(owner), sum), playerId: opponent(owner) }), log };
@@ -457,7 +458,7 @@ function finishTryPick(state: GameState, pending: PendingEffectChoice, ids: stri
   const ownerSum = pending.xg6Meta?.limit ?? 0;
   if (ownerSum !== sum) {
     const loser = ownerSum < sum ? owner : opponent(owner);
-    next = applyDamageToPlayer(next, loser, 1, { kind: "none", activePlayer: next.activePlayer });
+    next = applyDamageToPlayer(next, loser, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   }
   return { state: proceed({ ...next, activePlayer: pending.phasePlayerId }, pending), log };
 }
@@ -781,7 +782,8 @@ XG6_ACTIVATIONS.push({
   activate: (state, playerId, instanceId) => {
     const next = moveFieldUnit(state, playerId, instanceId, playerId, "discard");
     const ids = next.players[playerId].deck.filter((c) => def(next, c.cardId)?.type === "operation").map((c) => c.instanceId);
-    if (ids.length === 0) return shuffleDeck(next, playerId);
+    // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+    if (ids.length === 0) return openDeckLook(shuffleDeck(next, playerId), { playerId, phasePlayerId: playerId, sourceInstanceId: instanceId }, "XG6-061");
     return openAfter(next, choice({ playerId, phasePlayerId: playerId, sourceInstanceId: instanceId }, "XG6-061", VENDOR, "select_hand", ids, false));
   },
 });
@@ -877,7 +879,7 @@ function applyFullFire(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   if (turnPlayer(state) !== ctx.playerId || !ctx.triggerSourceInstanceId) return { state, detail: "xg6063:not_own_turn" };
   const ids = state.players[ctx.playerId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
   if (ids.length < 2) return { state, detail: "xg6063:not_enough_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-063", FULL_FIRE, "select_command", ids, true)), detail: FULL_FIRE };
+  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-063", FULL_FIRE, "select_command", ids, true, { selectCount: 2 })), detail: FULL_FIRE };
 }
 
 CHOICE_RESOLVERS[FULL_FIRE] = (state, playerId, instanceId) => {

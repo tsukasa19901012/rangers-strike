@@ -4,7 +4,7 @@
  */
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { cardCategories, getDefinition, parsePowerCost } from "../../core/catalog";
-import { countAvailablePower, opponent } from "../../core/helpers";
+import { countAvailablePower, opponent, turnPlayerOf } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { patchPlayer } from "../playerPatches";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -37,6 +37,8 @@ import {
 import { XG4_CONFIRMERS, XG4_KEYWORDS, XG4_RESOLVERS, XG4_SKIPPERS, addTurnRecord, allFieldUnits, hasTurnRecordFor, isCard, noop, printedFeatures } from "./xg4Common";
 import { XG4_ATTACKRIDE_RULE, XG4_HARDSHOT_RULE, XG4_LIGHTNING_RULE, XG4_RIDOL_RULE } from "./xg4Fields";
 import { deckOrderChoice } from "../deckOrder";
+import { registerChoiceRefresher } from "../choiceRefreshers";
+import { WAKE_UP_ENTRY_TAKER, takeEntryTrigger, triggerOrderChoice } from "../triggerOrder";
 
 const COMMAND_LIMIT = 5;
 
@@ -98,32 +100,35 @@ XG4_SKIPPERS[HANGER_EFFECT_ID] = simpleSkip();
 XG4_CONFIRMERS[HANGER_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const next = close(state, pending);
-  const ids = hangerCommandIds(next, playerId);
+  const ids = hangerFieldIds(next, playerId);
   const log = logFor(state, playerId, "XG4-064", `${HANGER_EFFECT_ID}:confirm`);
-  if (ids.length === 0 || hangerFieldIds(next, playerId).length === 0) return { state: proceed(next, pending), log };
-  return { state: openNext(next, pending, { ...base(pendingBase(pending), "XG4-064"), effectId: HANGER_COMMAND_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: false }), log };
+  if (ids.length === 0 || hangerCommandIds(next, playerId).length === 0) return { state: proceed(next, pending), log };
+  // 置き換える場のビークルを先に選び、次にコマンドゾーンのカードを選ぶ（2026-11-05 利用者の要望。テキストの順とは逆）。
+  return { state: openNext(next, pending, { ...base(pendingBase(pending), "XG4-064"), effectId: HANGER_FIELD_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }), log };
 };
 
-XG4_RESOLVERS[HANGER_COMMAND_EFFECT_ID] = (state, playerId, instanceId) => {
+XG4_RESOLVERS[HANGER_FIELD_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = close(state, pending);
   return {
     state: openNext(next, pending, {
       ...base(pendingBase(pending), "XG4-064"),
-      effectId: HANGER_FIELD_EFFECT_ID,
-      kind: "select_unit",
-      validInstanceIds: hangerFieldIds(next, playerId),
+      effectId: HANGER_COMMAND_EFFECT_ID,
+      kind: "select_command",
+      validInstanceIds: hangerCommandIds(next, playerId),
       selectCount: 1,
       optional: false,
-      xg4Meta: { commandId: instanceId },
+      // 置き換える場のビークル（選んだもの）。
+      selectedInstanceIds: [instanceId],
+      xg4Meta: { fieldId: instanceId },
     }),
-    log: logFor(state, playerId, "XG4-064", `${HANGER_COMMAND_EFFECT_ID}:${instanceId}`),
+    log: logFor(state, playerId, "XG4-064", `${HANGER_FIELD_EFFECT_ID}:${instanceId}`),
   };
 };
 
-XG4_RESOLVERS[HANGER_FIELD_EFFECT_ID] = (state, playerId, instanceId) => {
+XG4_RESOLVERS[HANGER_COMMAND_EFFECT_ID] = (state, playerId, commandId) => {
   const pending = state.pendingEffectChoice!;
-  const commandId = String(pending.xg4Meta?.commandId ?? "");
+  const instanceId = String(pending.xg4Meta?.fieldId ?? "");
   const next = patchPlayer(close(state, pending), playerId, (p) => {
     const cmd = p.command.find((c) => c.instanceId === commandId);
     const zone = p.rush.some((c) => c.instanceId === instanceId) ? "rush" : p.battle.some((c) => c.instanceId === instanceId) ? "battle" : null;
@@ -141,7 +146,7 @@ XG4_RESOLVERS[HANGER_FIELD_EFFECT_ID] = (state, playerId, instanceId) => {
       discard: [...p.discard, ...(vehicle.stackedCards ?? []).map(stripForZone)],
     };
   });
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-064", `${HANGER_FIELD_EFFECT_ID}:${commandId}:${instanceId}`) };
+  return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-064", `${HANGER_COMMAND_EFFECT_ID}:${commandId}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------
@@ -494,20 +499,47 @@ XG4_KEYWORDS["XG4-074::ridol"] = (state, ctx) => {
 const APOLLO_EFFECT_ID = "xg4075_life_steal";
 export const XG4_APOLLO_RELEASE = "release";
 
+/** 【生命の強奪】の相手の候補（相手の場の S ユニットと、このユニットがホールド状態のときだけ「リリースする」）。 */
+function apolloLifeOptions(state: GameState, ownerId: PlayerId, enemyId: PlayerId, apolloId: string): string[] {
+  const ids = fieldUnits(state, enemyId)
+    .filter((c) => isUnit(state, c.cardId) && rk1IsSmallNow(state, c) && selectableOwnByEnemyEffect(state, enemyId, ownerId, "XG4-075", c))
+    .map((c) => c.instanceId);
+  // リリース状態のユニットはリリースできないので、相手は撃破を選ぶしかない（atwiki/page-2062 Q1）。
+  return findField(state, ownerId, apolloId)?.commandHeld ? [...ids, XG4_APOLLO_RELEASE] : ids;
+}
+
 XG4_KEYWORDS["XG4-075::life"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
   if (!ownTurn(ctx) || !id) return { state, detail: "xg4075:not_own_turn" };
   const self = findField(state, ctx.playerId, id);
   if (!self?.commandHeld) return { state, detail: "xg4075:released" };
   const enemyId = opponent(ctx.playerId);
-  const ids = fieldUnits(state, enemyId)
-    .filter((c) => isUnit(state, c.cardId) && rk1IsSmallNow(state, c) && selectableOwnByEnemyEffect(state, enemyId, ctx.playerId, "XG4-075", c))
-    .map((c) => c.instanceId);
-  return {
-    state: openAfter(state, { ...base({ playerId: enemyId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: id }, "XG4-075"), effectId: APOLLO_EFFECT_ID, kind: "pick_effect_branch", validInstanceIds: [...ids, XG4_APOLLO_RELEASE], selectCount: 1, optional: false }),
-    detail: APOLLO_EFFECT_ID,
+  const life: PendingEffectChoice = {
+    ...base({ playerId: enemyId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: id }, "XG4-075"),
+    effectId: APOLLO_EFFECT_ID,
+    kind: "pick_effect_branch",
+    validInstanceIds: apolloLifeOptions(state, ctx.playerId, enemyId, id),
+    selectCount: 1,
+    optional: false,
+    // 先にウエイクアップ！等を処理したら、開くときの状態で候補を作り直す。
+    refreshOnOpen: { key: APOLLO_EFFECT_ID },
   };
+  // ホールド状態で出たときに同時に誘発したウエイクアップ！（リリースする）とは、ターンプレイヤーが処理順を選ぶ
+  // （atwiki/page-2062 Q1・page-763 Q2。先にリリースしても【生命の強奪】は使え、相手は撃破を選ぶしかない。rules/triggerOrder.ts）。
+  const wake = takeEntryTrigger(WAKE_UP_ENTRY_TAKER, state, ctx.playerId, id);
+  if (wake.choice) {
+    return { state: openAfter(wake.state, triggerOrderChoice(ctx.phasePlayerId, life, wake.choice)), detail: APOLLO_EFFECT_ID };
+  }
+  return { state: openAfter(state, life), detail: APOLLO_EFFECT_ID };
 };
+
+registerChoiceRefresher(APOLLO_EFFECT_ID, (state, choice) => {
+  const apolloId = choice.sourceInstanceId;
+  if (!apolloId) return choice;
+  const ownerId = opponent(choice.playerId);
+  const ids = apolloLifeOptions(state, ownerId, choice.playerId, apolloId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 XG4_RESOLVERS[APOLLO_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -651,7 +683,7 @@ export function xg4dOnBattleDestroy(state: GameState, winnerId: PlayerId, winner
   if (winnerId === defeatedOwnerId || defeatedBp === undefined || defeatedBp % 1000 !== 500) return state;
   const winner = findField(state, winnerId, winnerInstanceId);
   if (!winner || !isCard(winner.cardId, "XG4-083") || !hasTurnRecordFor(state, winnerId, XG4_ATTACKRIDE_RULE, winner.instanceId)) return state;
-  return applyDamageToPlayer(state, defeatedOwnerId, 1, { kind: "none", activePlayer: state.activePlayer });
+  return applyDamageToPlayer(state, defeatedOwnerId, 1, { kind: "none", activePlayer: turnPlayerOf(state) });
 }
 
 

@@ -10,6 +10,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { formatGameLog } from "../log/formatLog";
 import { enterBattleByEffect } from "../testing/battleEntry";
 import {
   act,
@@ -531,6 +532,10 @@ describe("RS-416 冥府神トード", () => {
     expect(zoneOf(s, "player2", "TST-P:ed")).toBe("discard");
     const placed = s.players.player2.power.find((c) => c.instanceId === "TST-UNIT-0:es");
     expect(placed?.faceDown).toBe(true);
+    // ログの処理の結果: ウラ向きで置いたカードは名前を出さない（効果を解決した時点の記録でも同じ。log/effectScope.ts）。
+    expect(s.log.filter((l) => l.includes("nokorekushon:TST-UNIT-0") && l.includes("|res=")).map((l) => formatGameLog(l, s.definitions))).toEqual([
+      "あなたの「冥府神トード」が魂のコレクションを発動 → CPUのバトルエリアのカード1枚をパワーゾーンにウラ向きで置いた、CPUに1ダメージ",
+    ]);
   });
 
   it("RS-416: 【魂のコレクション】敵軍ラッシュエリアの S ユニットも選べる（L ユニットは選べない）（出典: atwiki/page-610「敵軍Sユニットを1体選び」）", () => {
@@ -652,7 +657,7 @@ describe("RS-417 冥府神サイクロプス", () => {
   });
 
   it.todo(
-    "RS-417: 【消滅の緋色】で撃破したユニットはバトルエリアで撃破したことになる（「戻るたび」なので、まだバトルエリアにある）（出典: grnrngr/faq-card-6 RS-417 Q1「バトルエリアで撃破したことになります」）— どのエリアで撃破されたかを公開 API の状態から観測する手段がないため",
+    "RS-417: 【消滅の緋色】で撃破したユニットはバトルエリアで撃破したことになる（「戻るたび」なので、まだバトルエリアにある）（出典: grnrngr/faq-card-6 RS-417 Q1「バトルエリアで撃破したことになります」）— エンジンは戻す処理を済ませてからラッシュエリアで撃破しており（rules/startPhase.ts・rules/cyclopsScarlet.ts）、カタログにも撃破されたエリアで結果が変わる効果が見当たらず、公開状態（ログ含む）から撃破時のエリアを観測できないため",
   );
 
   it("RS-417: サイクロプス2体・常駐1枚・敵軍 S ユニット2体が戻るとき、2体とも撃破することはできない（常駐はサイクロプス1体につき1枚必要）（出典: grnrngr/faq-card-6 RS-417 Q2「いいえ、それはできません」）", () => {

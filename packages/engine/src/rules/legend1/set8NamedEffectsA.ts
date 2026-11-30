@@ -7,11 +7,12 @@
  * - 選択の解決: `tryResolveSet8AChoice` / `trySkipSet8AChoice` / `tryConfirmSet8AChoice`（rules/pendingChoices.ts）
  * 構成は rules/legend1/set7NamedEffectsA.ts と同じ。出典は各節のコメント（atwiki/page-N）。
  */
+import { lookCtx, openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, TagChoiceMeta } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { commandCategoriesOf, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf as turnPlayerOfState } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
@@ -396,7 +397,7 @@ function openPhoenixFireIfReady(state: GameState): GameState {
 }
 
 function turnPlayerOf(state: GameState): PlayerId {
-  return state.pendingEffectChoice?.phasePlayerId ?? state.activePlayer;
+  return turnPlayerOfState(state);
 }
 
 register(
@@ -689,8 +690,8 @@ function openSuperHighwayBuster(state: GameState, ctx: Set8ACardEffectContext): 
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) {
-    // 見たうえで選ばなかった扱い（山札は見ただけ。シャッフルは「そうしたとき」の後半なので行わない）。
-    return state;
+    // 見たうえで選ばなかった扱い（山札は見ただけ。シャッフルは「そうしたとき」の後半なので行わない）。山札を見る窓は開く（rules/deckLook.ts）。
+    return openDeckLook(state, lookCtx(ctx), ctx.sourceCardId);
   }
   return openEffectChoice(state, {
     playerId: ctx.playerId,
@@ -917,7 +918,7 @@ export function trySet8AOnEnterBattle(state: GameState, playerId: PlayerId, ente
   let next = state;
   // RS-523 臨気で得た能力「バトルエリアに出たとき、相手に1点ダメージを与える。」
   if (rinkiGranted(next, playerId, entered.instanceId)) {
-    next = applyDamageToPlayer(next, opponent(playerId), 1, { kind: "none", activePlayer: next.activePlayer });
+    next = applyDamageToPlayer(next, opponent(playerId), 1, { kind: "none", activePlayer: turnPlayerOf(next) });
     next = { ...next, log: [...next.log, buildLogEntry(playerId, "enter_battle", "RS-523", next.definitions, "rs523_rinki_damage")] };
   }
   if (ownBattlePhase && !next.pendingEffectChoice && !next.pendingDamagePayment) {
@@ -1674,7 +1675,8 @@ function afterBrideBold(state: GameState, playerId: PlayerId, pending: PendingEf
     .map((c) => c.instanceId);
   if (grunts.length === 0) {
     const shuffled = patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) }));
-    return { state: finish(shuffled, pending) };
+    // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+    return { state: openDeckLook(finish(shuffled, pending), pending, "RS-519") };
   }
   return {
     state: reopen(state, pending, {
@@ -1877,7 +1879,9 @@ function afterPartnerBold(state: GameState, playerId: PlayerId, pending: Pending
     })
     .map((c) => c.instanceId);
   if (materials.length === 0) {
-    return { state: finish(patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), pending) };
+    // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+    const done = finish(patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), pending);
+    return { state: openDeckLook(done, pending, "RS-525") };
   }
   return {
     state: reopen(state, pending, {

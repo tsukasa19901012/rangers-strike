@@ -6,7 +6,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addNextTurnRuleModifier, addTurnRestrictionModifier, addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { cardHasGrantKeyword } from "../../dsl/promotedKeywordBridge";
@@ -61,6 +61,7 @@ import {
   simpleSkipXg2,
   xg2Hook,
 } from "./xg2Core";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -180,7 +181,7 @@ xg2Hook("comboEnter", (state, playerId, card, battleBeforeEnter) => {
   if (battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).length + 1 !== 2) return state;
   // ログには RC ではなくナンバー「2」の NC で発動したことを残す（ライドオフしていないのに発動して見えないように）。
   const reason = buildLogEntry(playerId, "xg2_042_number_two", card.cardId, state.definitions);
-  const out = tryResolveDslTriggeredEffects({ state, cardId: card.cardId, instanceId: card.instanceId, playerId, phasePlayerId: state.activePlayer, triggerType: "riding_combo", logAction: "number_combo" });
+  const out = tryResolveDslTriggeredEffects({ state, cardId: card.cardId, instanceId: card.instanceId, playerId, phasePlayerId: turnPlayerOf(state), triggerType: "riding_combo", logAction: "number_combo" });
   return { ...out.state, log: [...out.state.log, reason, ...out.logs] };
 });
 
@@ -369,7 +370,8 @@ registerXg2Choice(GAS_OT_EFFECT_ID, {
 // ---------------------------------------------------------------------------
 // XG2-048 仮面ライダースーパー1・RH【レーダーアイ】「これが自軍バトルエリアからラッシュエリアに戻るとき、お互いの山札の上から1枚をオモテにしてもよい。
 // そうしたとき、オモテにしたカードを、それぞれ持ち主の山札の上に戻すか下に戻すか選択する。」（atwiki/page-1744）。
-// 選ぶのはこれの持ち主（自分の山札の上のカード、相手の山札の上のカードの順）。
+// 選ぶのはこれの持ち主（自分の山札の上のカード、相手の山札の上のカードの順）。相手の山札の分も相手には選ばせない（対人戦も同じ。
+// カード評価「双方を操作できる」、ユーザー判断 2026-11-20。docs/verification/unverified/XG2-judgments.md）。
 
 const RADAR_EFFECT_ID = "xg2_048_radar_eye";
 const RADAR_PLACE_EFFECT_ID = "xg2_048_radar_place";
@@ -379,7 +381,11 @@ const DECK_BOTTOM = "deck_bottom";
 function radarStep(state: GameState, ctx: BaseCtx, deckOwners: PlayerId[]): PendingEffectChoice | null {
   const [owner, ...rest] = deckOwners.filter((pid) => state.players[pid].deck.length > 0);
   if (!owner) return null;
-  return selectOne(ctx, "XG2-048", RADAR_PLACE_EFFECT_ID, [DECK_TOP, DECK_BOTTOM], false, { xg2Meta: { owner, rest } });
+  // 選択肢は言葉（山札の上／下）なので、オモテにしたカードは viewedInstanceIds で見せる。
+  return selectOne(ctx, "XG2-048", RADAR_PLACE_EFFECT_ID, [DECK_TOP, DECK_BOTTOM], false, {
+    xg2Meta: { owner, rest },
+    viewedInstanceIds: [state.players[owner].deck[0]!.instanceId],
+  });
 }
 
 /** XG2-048【レーダーアイ】を持つカード（rules/startPhase.ts collectBattleToRushEffectQueue でキューに積む）。 */
@@ -397,8 +403,11 @@ registerXg2Choice(RADAR_EFFECT_ID, {
   skip: simpleSkipXg2(),
   confirm: (state, playerId) => {
     const pending = state.pendingEffectChoice!;
-    const next = close(state, pending);
-    const step = radarStep(next, pendingBase(pending), [playerId, opponent(playerId)]);
+    const owners = [playerId, opponent(playerId)];
+    // お互いの山札の上をオモテにした（公開情報）。行き先はこの後で選ぶ。
+    const shown = owners.flatMap((ownerId) => state.players[ownerId].deck.slice(0, 1).map((c) => ({ ...revealedCards([c], "stay")[0]!, ownerId })));
+    const next = recordReveal(close(state, pending), { playerId, ownerId: playerId, sourceCardId: "XG2-048", effectLabel: "レーダーアイ", from: "deck_top", cards: shown });
+    const step = radarStep(next, pendingBase(pending), owners);
     const log = logFor(state, playerId, "XG2-048", `${RADAR_EFFECT_ID}:reveal`);
     return { state: step ? openNext(next, pending, step) : proceed(next, pending), log };
   },
@@ -428,8 +437,11 @@ function applyFang(state: GameState, ctx: GrantKeywordContext): GrantKeywordResu
   const top = state.players[enemyId].deck[0];
   if (!top) return { state, detail: "xg2_049:no_deck" };
   const def = defOf(state, top.cardId);
-  if (def?.type !== "unit" || def.size !== "S") return { state, detail: `xg2_049:revealed:${top.cardId}` };
-  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG2-049", FANG_EFFECT_ID, [top.instanceId], true)), detail: FANG_EFFECT_ID };
+  const sUnit = def?.type === "unit" && def.size === "S";
+  // オモテにしたカードは公開情報（S ユニットなら、出すかをこの後で選ぶ）。
+  const shown = recordReveal(state, { playerId: ctx.playerId, ownerId: enemyId, sourceCardId: "XG2-049", effectLabel: "デモンズファングクラッシャー", from: "deck_top", matched: sUnit, cards: revealedCards([top], sUnit ? "stay" : "deck_top") });
+  if (!sUnit) return { state: shown, detail: `xg2_049:revealed:${top.cardId}` };
+  return { state: openAfter(shown, selectOne(ctxBase(ctx), "XG2-049", FANG_EFFECT_ID, [top.instanceId], true)), detail: FANG_EFFECT_ID };
 }
 
 registerXg2Choice(FANG_EFFECT_ID, {
@@ -559,13 +571,17 @@ export function xg2RejectsOperationTarget(state: GameState, playerId: PlayerId, 
   return !collectTargetInstanceIds(state, playerId, first.valid, operationCard.instanceId, operationCard.cardId).includes(targetInstanceId);
 }
 
+// ユナイトベントが（RK-321【スネーキングデスブレイク】等で）先に下から離れていても、ウラ向きのカードはターゲットの下に残り、
+// ターゲットがユニットでなくなれば捨札になる（atwiki/page-1253 Q1「ウラ向きのカードがそのままエリアに留まるのはルールとして不適切ですので、
+// ウラ向きのカードは捨札になります」）。そのため、ユナイトベントがなくても、どこにも置かれなかったウラ向きのカードは捨札にする。
 xg2Hook("afterUnitLeft", (state, left) => {
   const stacked = left.card.stackedCards ?? [];
-  if (!stacked.some((c) => isSameCardIdentity(c.cardId, "XG2-052") && !c.faceDown)) return state;
+  const hasVent = stacked.some((c) => isSameCardIdentity(c.cardId, "XG2-052") && !c.faceDown);
+  if (!hasVent && !stacked.some((c) => c.faceDown)) return state;
   if (findField(state, left.ownerPlayerId, left.card.instanceId)) return state;
   const p = state.players[left.ownerPlayerId];
   const placed = new Set([...p.discard, ...p.power, ...p.hand, ...p.command, ...p.deck, ...p.rush, ...p.battle, ...(p.exile ?? [])].map((c) => c.instanceId));
-  const lost = stacked.filter((c) => !placed.has(c.instanceId));
+  const lost = stacked.filter((c) => (hasVent || c.faceDown) && !placed.has(c.instanceId));
   if (lost.length === 0) return state;
   return patchPlayer(state, left.ownerPlayerId, (q) => ({ ...q, discard: [...q.discard, ...lost.map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }))] }));
 });
@@ -878,7 +894,12 @@ registerXg2Choice(POWER_SHOW_EFFECT_ID, {
   skip: simpleSkipXg2(),
   confirm: (state, playerId) => {
     const pending = state.pendingEffectChoice!;
-    const next = close(state, pending);
+    // 「自分の手札をすべて相手に見せる」: 見せた手札を公開として記録する（2026-11-22 総点検）。
+    const hand = state.players[playerId].hand;
+    const closed = close(state, pending);
+    const next = hand.length > 0
+      ? recordReveal(closed, { playerId, ownerId: playerId, sourceCardId: "XG2-059", effectLabel: "力の誇示", from: "hand", cards: revealedCards(hand, "stay") })
+      : closed;
     const shown = next.players[playerId].hand.length;
     const enemyId = opponent(playerId);
     const ids = sortedIds(

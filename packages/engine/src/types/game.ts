@@ -37,6 +37,8 @@ export type JointComboGrant = {
   sourceCardId: string;
   /** コンビネーションの相手（kind "l" は L ナンバーのカード、kind "r" は左隣の L ユニット）。 */
   partnerInstanceId: string;
+  /** 得たターン（GameState.turn）。期限のない「次の能力を得る」はそのターンの間有効（R-CN-06）。 */
+  turn?: number;
 };
 
 export type CardInstance = {
@@ -56,6 +58,11 @@ export type CardInstance = {
   spModifier?: number;
   /** ターン中の SP 上書き（例: オペで「SP1/4」になる）。 */
   spOverride?: import("@rangers-strike/cards").SpValue;
+  /**
+   * 期限の指定のない効果で「SPn」になった値（XG7-041【黄金の希望】）。ユニットである間有効で、ターンを終えても消えず、
+   * 場を離れると消える（atwiki/page-2130 Q1）。spOverride（このターンの上書き）があればそちらを優先する。
+   */
+  spUntilLeave?: import("@rangers-strike/cards").SpValue;
   /** バトル進入時に発動したNC効果ID（ターン終了時にクリア）。 */
   activatedNcEffects?: string[];
   /** RS-222【戦闘指揮】で成立させた NC の効果を発動するときにリリースする敵軍コマンドの数（【ジュウクンドー】）。 */
@@ -67,6 +74,11 @@ export type CardInstance = {
    * partnerInstanceId のユニットが左隣にいる間だけ有効。バトルエリアに出直すと消える。
    */
   jointComboGrants?: JointComboGrant[];
+  /**
+   * RS-440【武器換装】でラッシュエリアに戻したユニット: 次にバトルエリアに出たとき、前に得た JC の能力を持ち越す
+   * （atwiki/page-780 Q2・page-353 Q1「重複し、相手に2点ダメージ」）。出たときに消える。
+   */
+  jointComboGrantsKept?: boolean;
   /** バトルフェイズ: このターンにこのユニットがバトルまたはストライク済みなら true。 */
   battleActed?: boolean;
   /**
@@ -98,9 +110,11 @@ export type CardInstance = {
   bpSetValue?: number;
   /**
    * このターン「Sユニットになる」（RK-154【頭が高い！】で選んだ M ユニット）。ターン終了時にクリア。
-   * "L" は XG6-053 仮面ライダーアーク の※「これはLユニットになり」（条件を満たす間。rules/xg6/xg6cEffects.ts が行動の後に合わせる）。
+   * "L" は XG6-053 仮面ライダーアーク の※「これはLユニットになり」（条件を満たす間。rules/xg6/xg6cEffects.ts が行動の後に合わせる）・
+   * XG2-029【災魔ツリー】（BP8000以上。rules/xg2/xg2bEffects.ts）。"M" は RK-013 Jパワーを重ねた XG3-029 で、ターンプレイヤーが
+   * ※「Mユニットになり」を優先したとき（rules/xg3/xg3Fields.ts。atwiki/page-211 Q8）。
    */
-  sizeOverride?: "S" | "L";
+  sizeOverride?: "S" | "M" | "L";
   /** XG1-048【エレキ光線】で選ばれたターン番号（そのターンを終えるとき隣のユニットが撃破される）。 */
   electroBeamTurn?: number;
   /** XG7-001〜XG7-068 のこのターンだけの付与（クロス・ライドオフ不可。rules/xg7/xg7Types.ts）。 */
@@ -131,6 +145,8 @@ export type PlayerState = {
   hasChargedThisTurn?: boolean;
   /** 直近のラッシュの追加条件で捨札にしたカード（RS-437 白熱する実況「その追加条件で捨札にした合体ユニットのカード」）。 */
   lastZordDiscard?: { rushedInstanceId: string; instanceIds: string[] };
+  /** 「＋」の追加条件を実行して動かしたカード（手札に戻す・ホールドする等。RS-558【鍵の持ち主の願い】）。 */
+  lastZordExecuted?: { rushedInstanceId: string; instanceIds: string[] };
   /** RS-432 隠流マキビシ: 現在のバトルフェイズが始まったときに受けていたダメージ（「そのバトルフェイズ中に受けたダメージ」）。 */
   damageAtBattlePhaseStart?: number;
   /** damage_gate_battle_entry: 敵軍ターン中にダメージを受けた（自軍ターン終了で消える）。 */
@@ -498,13 +514,18 @@ export type RevealNotice = {
   sourceCardId?: string;
   /** 効果名（例: 潜行捜索）。 */
   effectLabel: string;
-  /** どこから公開したか。 */
-  from: "deck_top" | "deck_bottom" | "hand" | "power" | "discard";
+  /** どこから公開したか（deck: 山札の中から選んで見せた。「自軍山札から…を1枚選び、相手に見せてから手札に加える」）。 */
+  from: "deck_top" | "deck_bottom" | "deck" | "hand" | "power" | "discard";
   /** 数字を宣言した効果なら宣言した数字。 */
   declaredNumber?: number;
   /** 条件に一致したか（一致で行き先が変わる効果のみ）。 */
   matched?: boolean;
   cards: RevealedCardNotice[];
+  /**
+   * この公開の直前の公開（古い順、最大 REVEAL_EARLIER_MAX 件。それぞれ earlier は持たない）。1 つの操作で公開が 2 回以上あっても
+   * （お互いの山札・続けて発動する効果）、UI が seq で新しいものを全部見せられるように残す。
+   */
+  earlier?: RevealNotice[];
 };
 
 export type EffectChoiceKind =
@@ -689,6 +710,20 @@ export type Rk3ChoiceMeta = {
 };
 
 export type PendingEffectChoice = {
+  /** RS-029【勇気の魔法】: バトルエリアに出た自軍 S ユニット（RS-421【ソウル降臨】をリリースの後に選び直すため）。 */
+  courageEnteredInstanceId?: string;
+  /**
+   * RK-022 ライダーパス・RK-080 超変身・RK-082 オルタフォースの置き換えで、重ねたカードの追加条件を満たす選択の続き
+   * （rules/errataCardEffects.ts）。unitId: 置き換える場のユニット。cardInstanceId: 置き換えて出す重ねたカード。
+   */
+  riderPassMeta?: {
+    unitId: string;
+    cardInstanceId: string;
+    plan: "up" | "down" | "extended" | "hold";
+    needed: number;
+    chosen: string[];
+    destination?: "command" | "discard";
+  };
   /** ライダーEXP vol.1 RK-043〜RK-063 の選択の続き（rules/rk/rk3UnitEffects.ts）。 */
   rk3Meta?: Rk3ChoiceMeta;
   /** ライダーEXP vol.2 RK-085〜RK-105 の選択の続き（rules/rk/rk5UnitEffects.ts）。 */
@@ -876,9 +911,23 @@ export type PendingEffectChoice = {
   phasePlayerId: PlayerId;
   validInstanceIds: string[];
   selectCount?: number;
+  /**
+   * 選んだ順で結果が変わる「N枚（体）まで選ぶ」選択（RS-108 出す順番・RK-087 出す順番と並べ替え・SK-004 重ねる順・XG1-078
+   * 1体目と2体目）。GUI のチェック式の窓は、チェックのかわりに選んだ順の番号を付ける（山札に戻す順番の窓と同じ見た目。2026-11-21）。
+   */
+  orderedPicks?: boolean;
+  /**
+   * 1枚（体）ずつ選んで同じ選択が開いたままになる「N枚まで」「好きな数」の選択で、selectCount を 1 のままにしているもの
+   * （ルール側の処理が selectCount を読むので変えない）。GUI はチェック式の窓にする。limit は選べる上限（分かるとき。見出しの「N/上限」）。
+   */
+  multiPick?: { limit?: number };
   selectedInstanceIds?: string[];
   step?: "own" | "enemy";
   viewedInstanceIds?: string[];
+  /**
+   * 「山札を見て…」で選ぶ人が見ている山札のカード（表示だけ。解決には使わない。rules/deckLook.ts）。選べるカードの後ろに並ぶ。
+   */
+  deckLookInstanceIds?: string[];
   /** この選択の解決後に続けて開く選択（割り込んだ誘発効果の後で元の効果を再開する。R-TIME-04）。 */
   resumeChoice?: PendingEffectChoice;
   /** 複数対象の撃破で処理済みの対象（離場反応で中断→再開したときに同じユニットを再び処理しない。R-TGT-03）。 */
@@ -890,6 +939,8 @@ export type PendingEffectChoice = {
   discardAsDamageInstanceIds?: string[];
   optional?: boolean;
   maxBp?: number;
+  /** 発生源がユニットではない（手札から見せたカードの効果。XG6-003【爆竜マルチコンバイン】）。ブレイカーは防げない（atwiki/page-2355 Q5）。 */
+  sourceNotUnit?: boolean;
   /** RS-178 sagas_sniper: デッキサーチ用の破壊ユニットパワーコスト上限。 */
   maxPowerCost?: number;
   /** 印刷BPの合計上限（例: RS-106 ジュウクンドー）。 */
@@ -915,6 +966,8 @@ export type PendingEffectChoice = {
   castoffTargetName?: string;
   /** キャストオフ: MF ユニット instanceId（ゾードダウン素材）。 */
   castoffMfInstanceId?: string;
+  /** キャストオフ: 山札から選んだ出すカード（追加条件を使うかの選択 castoff_pay_mode の間）。 */
+  castoffDeckInstanceId?: string;
   /** ゾーンカテゴリ数制限: 目標カテゴリ数（ダイノスラスター等）。 */
   zoneCategoryTargetCount?: number;
   zoneCategoryBalanceOwnerId?: PlayerId;
@@ -1003,6 +1056,11 @@ export type PendingEffectChoice = {
    * 「ラッシュしたとき」に同時に発動した、ラッシュしたユニット自身の効果と RS-124 超電子レーダーの処理順
    * （simultaneous_order。validInstanceIds は "super_radar" とラッシュしたユニット）。faq-card-2 RS-092 Q1。
    */
+  /**
+   * 止められないループで優先する効果の選択（effectId `loop_priority`。R-SIM-02。rules/loopPriority.ts）。
+   * validInstanceIds は優先できる効果の発動元。選んだ結果は GameState.loopPriority[key] に残る。
+   */
+  loopPriorityMeta?: { key: string };
   rushTriggerOrderMeta?: {
     ownerPlayerId: PlayerId;
     instanceId: string;
@@ -1301,6 +1359,11 @@ export type GameState = {
   /** 同時解決中の反応窓グループ ID（RULE-02）。 */
   activeSimultaneousGroupId?: string;
   /**
+   * 止められないループ（R-SIM-02）でターンプレイヤーが優先した効果の発動元（組の ID → インスタンス ID。rules/loopPriority.ts）。
+   * 組が無くなったら消える。
+   */
+  loopPriority?: Record<string, string>;
+  /**
    * ルール: R-CTR-03 — カウンターを発動できないプレイヤー（パンサークロー等）。
    * アタック宣言からそのアタックの処理が終わる（次の宣言のタイミング）まで有効。
    */
@@ -1334,6 +1397,21 @@ export type GameState = {
   rk12OpPaid?: { instanceId: string; commandIds: string[] };
   /** RK-251 ゴルゴムの仕業を使わなかった: このオペレーションの使用を続ける（core/applyAction.ts の後処理）。 */
   rk12ResumeOperation?: { playerId: PlayerId; instanceId: string; targetInstanceId?: string; extraInstanceId?: string };
+  /** RK-008 メカニック忍者の解決の途中で割り込んだ選択（RS-238【プロジェットカノン】）の後で続ける「その後、」（core/applyAction.ts の後処理）。 */
+  rk1MechanicNinjaResume?: { defenderId: PlayerId; activePlayer: PlayerId; pendingBattle: PendingBattle };
+  /** XG7-028【アルティメットストライク】の1回ごとのリリースの間に RK-195【再起動と暴走】が割り込んだ: 残りのリリースの続き（core/applyAction.ts の後処理）。 */
+  xg7UltimateResume?: { pending: PendingEffectChoice; selected: string[]; next: number };
+  /** XG7-055【神出鬼没の疾風】で置き換えたユニットへの「ラッシュされたとき」の窓の後で続けるバトル（core/applyAction.ts の後処理）。 */
+  xg7CycloneResumeAttack?: { battle: PendingBattle; wingAttackFromRush: boolean };
+  /** RK-036 ライアの支払いで割り込んだ選択（RS-238【プロジェットカノン】）の後で続けるカウンターの使用（core/applyAction.ts の後処理）。 */
+  rk2RaiaResumeCounter?: {
+    playerId: PlayerId;
+    instanceId: string;
+    substituteInstanceId?: string;
+    activePlayer: PlayerId;
+    /** 選択の間は止めておく反応ウィンドウ（再開時に戻す）。 */
+    suspended: Pick<GameState, "pendingBattle" | "pendingRush" | "pendingLeave" | "pendingStrike">;
+  };
   /** RK-251 の選択を済ませたオペレーション（同じ使用で2度は尋ねない）。 */
   rk12GorgomPassedOp?: string;
   /** 「…を捨札にしなければバトルエリアに出られない」の捨てるカードを選んだ後で続ける move_to_battle（core/applyAction.ts の後処理）。 */
@@ -1350,6 +1428,11 @@ export type GameState = {
   rk13PendingKick?: { playerId: PlayerId; ids: string[] };
   /** RK-177【催眠音波】の選択を終えたら、このプレイヤーのラッシュフェイズを終える（core/applyAction.ts）。 */
   rk9RushEndAdvance?: PlayerId;
+  /**
+   * R-BP-02 のルールの撃破を待っている間に、BP を0以下にした効果の持ち主が場を離れたとき、それでも撃破するユニット
+   * （RS-026 疾風流超忍法で山札に戻されたゴーマ16世の【大地動転の玉】。grnrngr/faq-card-4 RS-210 Q1。core/applyAction.ts）。
+   */
+  bpZeroRuleDestroyIds?: string[];
   /**
    * モーフで出たユニットの「ラッシュしたとき」（または他のカードの「ラッシュされたとき」）の選択待ちのため、まだ続けていない
    * モーフの処理（残りのモーフ・「ラッシュされたとき」の誘発・カウンター窓）。選択がすべて終わった時点で続ける
@@ -1483,7 +1566,9 @@ export type GameState = {
   /** 「選んだ1枚ごとにラッシュエリアに出す」効果の進行（R-RUSH-21, R-RUSH-23）。 */
   pendingEffectRush?: PendingEffectRush;
   /** RS-325【マジチケット】で発動したオペレーション（捨札になるときの「かわりに」の選択待ち。rules/legend1/set5NamedEffects.ts）。 */
-  magiTicketPending?: { playerId: PlayerId; instanceId: string };
+  magiTicketPending?: { playerId: PlayerId; instanceId: string; staged?: boolean };
+  /** RS-296【編隊出撃】: 同じタイミングの別の「ラッシュしたとき」の選択が済んでから処理する（rules/onRushUnitEffects.ts・core/applyAction.ts）。 */
+  formationDeployResume?: { playerId: PlayerId; instanceId: string; phasePlayerId: PlayerId };
   /** RS-418【炎の眼光】: 進入中のユニットの NC の効果を無効にするかの決定（進入処理の NC の段階で使い、消す）。 */
   ncNegationDecision?: { instanceId: string; negate: boolean };
   /** RS-477 ガオウルフ【威圧する咆哮】: NC の効果を発動する前の発動確認を済ませた進入中ユニット（進入処理の NC の段階で使い、消す）。 */
@@ -1512,6 +1597,20 @@ export type GameState = {
    * R-KW-CHASE-01）。応答の解決後に core/applyAction.ts の後処理で順に続ける。
    */
   queuedFieldLeaves?: PendingLeave[];
+  /**
+   * RS-566【絶対究極奥義アルティマストーム】の途中（rules/legend1/set8NamedEffectsC.ts）。ターンプレイヤーが決めた順に、
+   * コマンドとユニットを1回ずつ山札に戻す。間に開いた【プロジェットカノン】・ダイノガッツ等の解決後、core/applyAction.ts の後処理で続ける
+   * （atwiki/page-1229 Q1・Q2）。
+   */
+  ultimaStorm?: {
+    playerId: PlayerId;
+    sourceInstanceId?: string;
+    phasePlayerId: PlayerId;
+    /** まだ戻していないもの（先頭から順に戻す）。 */
+    steps: Array<"commands" | "units">;
+    /** 戻し終えたら開く、割り込まれていた選択。 */
+    resumeChoice?: PendingEffectChoice;
+  };
   /** RM-026 グランドバース【収容】の、チェイス等の選択を待っている「その後、選んだビークルをパワーゾーンに送る」（rules/rm/rm2Effects.ts applyRm2AfterAction）。 */
   rm2PendingTriggers?: Array<{ kind: "rm026_vehicle"; playerId: PlayerId; instanceId: string; phasePlayerId: PlayerId }>;
   /** クロスギャザー ザ・ギガンティックタイタン XG6 のターン中の記録（rules/xg6/）。 */
@@ -1564,6 +1663,8 @@ export type EffectRushTrigger = {
 export type EffectRushSourceZone = "command" | "hand" | "discard" | "power" | "deck" | "operation";
 
 export type PendingEffectRush = {
+  /** 効果ラッシュの選択を開いたときに後ろで待っていた選択（RS-558 のドロー等）。効果ラッシュを終えたら開く。 */
+  resumeChoice?: PendingEffectChoice;
   /** 出すユニットの持ち主。 */
   playerId: PlayerId;
   phasePlayerId: PlayerId;

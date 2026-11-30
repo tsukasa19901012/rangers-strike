@@ -14,11 +14,12 @@
  * 継続効果の判定（RM-011・RM-013・RM-014・RM-019・RM-020 の※）は rules/rm/rm1Fields.ts。
  * 選択の組み立ては rules/rk/rk16UnitEffects.ts と同じ。共通の部品（openAfter・proceed・moveFieldUnit 等）は rules/rm/rm2Effects.ts（RM-022〜RM-042）からも使う。
  */
+import { lookCtx, openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -464,7 +465,8 @@ function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
       return d?.type === "unit" && unitSizeOf(next.definitions, c) === "L" && categoriesOf(next, c.cardId).includes("OT");
     })
     .map((c) => c.instanceId);
-  if (ids.length === 0) return { state: shuffleDeck(next, pid), detail: log };
+  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(next, pid), lookCtx(ctx), "RM-004"), detail: log };
   return {
     state: openAfter(next, { ...base(ctxBase(ctx), "RM-004"), effectId: KYOJU_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
     detail: log,
@@ -1063,7 +1065,8 @@ function applyStarPiece(state: GameState, ctx: GrantKeywordContext): GrantKeywor
   let next = patchPlayer(state, pid, (p) => ({ ...p, power: p.power.map((c) => (c.faceDown ? { ...c, faceDown: false } : c)), damage: 0 }));
   const enemyId = opponent(pid);
   const ids = next.players[enemyId].deck.filter((c) => isUnitCard(next, c.cardId)).map((c) => c.instanceId);
-  if (ids.length === 0) return { state: shuffleDeck(next, enemyId), detail: "rm016:no_unit" };
+  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts。相手が自分の山札を見る）。
+  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(next, enemyId), { ...lookCtx(ctx), playerId: enemyId }, "RM-016"), detail: "rm016:no_unit" };
   next = openAfter(next, { ...base({ playerId: enemyId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.operationInstanceId }, "RM-016"), effectId: STAR_PIECE_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true });
   return { state: next, detail: STAR_PIECE_EFFECT_ID };
 }
@@ -1110,14 +1113,20 @@ CHOICE_RESOLVERS[TROPHY_EFFECT_ID] = (state, playerId, mode) => {
   const topId = pending.rm1Meta?.topInstanceId;
   const card = state.players[playerId].deck.find((c) => c.instanceId === topId);
   let next = close(state, pending);
+  let placed = false;
   if (card && mode !== RM1_DECK_TOP) {
     next = patchPlayer(next, playerId, (p) => {
       const deck = p.deck.filter((c) => c.instanceId !== card.instanceId);
-      if (mode === RM1_TO_COMMAND && p.command.length < COMMAND_ZONE_MAX) return { ...p, deck, command: [...p.command, { ...stripForZone(card), commandHeld: true }] };
+      if (mode === RM1_TO_COMMAND && p.command.length < COMMAND_ZONE_MAX) {
+        placed = true;
+        return { ...p, deck, command: [...p.command, { ...stripForZone(card), commandHeld: true }] };
+      }
       return { ...p, deck: [...deck, card] };
     });
   }
-  return { state: proceed(next, pending), log: logFor(state, playerId, "RM-017", `${TROPHY_EFFECT_ID}:${mode}`) };
+  // コマンドゾーンに置いたカードは相手にも見えるので、ログに名前を出す（山札に戻したカードは出さない）。
+  const detail = placed && card ? `${TROPHY_EFFECT_ID}:${mode}:${card.cardId}` : `${TROPHY_EFFECT_ID}:${mode}`;
+  return { state: proceed(next, pending), log: logFor(state, playerId, "RM-017", detail) };
 };
 
 function battleUnitIds(state: GameState, playerId: PlayerId): Set<string> {
@@ -1161,7 +1170,7 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
   while (queue.length > 0) {
     const trigger = queue.shift()!;
     const existing = next.pendingEffectChoice;
-    const phasePlayerId = existing?.phasePlayerId ?? next.activePlayer;
+    const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
     const choice = trophyChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId, trigger.unitCardId);
     if (!choice) continue;
     next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId } : openEffectChoice(next, choice);

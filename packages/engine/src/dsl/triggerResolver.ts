@@ -1,3 +1,6 @@
+import { currentShuffleEpoch } from "../core/deckShuffle";
+import { noteResultOnLine } from "../log/effectResult";
+import { effectResultSeq } from "../log/effectScope";
 import { dslEffectSelectsPowerCards, filthyAirActive, namedEffectCopySource } from "../rules/legend1/otherLinesNamedEffects";
 import { namedTextNegated } from "../rules/legend1/set6NamedEffects348";
 import type { EffectTrigger } from "@rangers-strike/cards/dsl/types";
@@ -174,6 +177,11 @@ export function tryResolveDslTriggeredEffects(args: {
       optional: effect.optional,
     });
 
+    // 効果の結果のログ（log/effectResult.ts）: この効果1つ分の前後の盤面。
+    const beforeEffect = current;
+    const shuffleEpoch = currentShuffleEpoch();
+    // この効果の解決の間にその場で記録した移動の始め（log/effectScope.ts）。
+    const resultSeq = effectResultSeq();
     const outcome = interpretEffectPrimitives(current, ctx, effect.effects);
 
     // 「～してもよい」の任意効果が選択なしにそのまま解決されるなら、行うかどうかの確認を先に開く。
@@ -232,12 +240,18 @@ export function tryResolveDslTriggeredEffects(args: {
             ? `interpret_effect_unresolved:${effect.id}`
             : (outcome.detail ?? effect.id);
       logs.push(
-        buildLogEntry(
-          args.playerId,
-          args.logAction ?? "named_effect",
-          args.cardId,
-          args.state.definitions,
-          logDetail,
+        noteResultOnLine(
+          buildLogEntry(
+            args.playerId,
+            args.logAction ?? "named_effect",
+            args.cardId,
+            args.state.definitions,
+            logDetail,
+          ),
+          beforeEffect,
+          current,
+          shuffleEpoch,
+          resultSeq,
         ),
       );
     }

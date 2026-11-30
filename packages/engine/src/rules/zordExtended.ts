@@ -20,7 +20,7 @@ import {
   isSmallUnit,
   isUnit,
 } from "../core/catalog";
-import { findInZone, opponent, performDeckDraws, removeAt } from "../core/helpers";
+import { findInZone, opponent, performDeckDraws, removeAt, updatePlayer } from "../core/helpers";
 import {
   applyZordMaterial,
   collectZordMaterials,
@@ -766,13 +766,7 @@ export function applyOpponentDrawCost(
   const oppId = opponent(playerId);
   const opp = state.players[oppId];
   const afterDraw = performDeckDraws(opp, 1, "top");
-  return {
-    ...state,
-    players: {
-      ...state.players,
-      [oppId]: afterDraw,
-    },
-  };
+  return { ...state, ...updatePlayer(state, oppId, afterDraw) };
 }
 
 export function validateFieldZordMaterials(

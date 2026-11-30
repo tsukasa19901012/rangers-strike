@@ -41,6 +41,7 @@ import {
   pickWinningBattle,
 } from "./helpers";
 import { planComboEntry } from "./comboOrder";
+import { withoutIdleEntries } from "./idleEntry";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
@@ -70,11 +71,15 @@ export type PickCpuActionOptions = {
   deckGuard?: number;
   /** チャージの先読みで、デッキの中身から決めた方針（パワーの上限・最初のコマンド）を守る。 */
   deckAwareCharge?: boolean;
+  /** 切り札（合体ユニット）とその素材を、最後の 1 枚までチャージしない（guardKeyCharges）。 */
+  keyCardGuard?: boolean;
   /**
    * 0 より大きいと、自分のラッシュ・バトルフェイズの決定を、候補ごとにターンの終わりまで指し進めて比べる
    * （ターン単位の読み。1 回の決定で指し進める手の数の合計の上限）。
    */
   turnPlanSteps?: number;
+  /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
+  skipIdleEntry?: boolean;
 };
 
 /** ターン単位の読みで、自分の残りの手を指す CPU（Lv2 相当。読みの中なので先読みはしない）。 */
@@ -682,11 +687,12 @@ function pickCpuActionInner(
     }
 
     case "charge": {
-      const heuristicCharge = pickChargeAction(state, playerId, actions) ?? endPhase(actions);
+      const chargeActions = options.keyCardGuard ? guardKeyCharges(state, playerId, actions) : actions;
+      const heuristicCharge = pickChargeAction(state, playerId, chargeActions) ?? endPhase(actions);
       if (plans("charge")) {
         const choices = options.planChargeTop
-          ? chargeCandidates(state, playerId, actions, options.planChargeTop)
-          : sameCardOnce(state, playerId, actions.filter((a) => a.type === "charge_power" || a.type === "charge_command" || a.type === "end_phase"));
+          ? chargeCandidates(state, playerId, chargeActions, options.planChargeTop)
+          : sameCardOnce(state, playerId, chargeActions.filter((a) => a.type === "charge_power" || a.type === "charge_command" || a.type === "end_phase"));
         if (options.deckAwareCharge) {
           const self = state.players[playerId];
           // コマンドが 1 枚もないのに簡易判断がコマンドを置くなら従う（先読みはパワーを選びがちで、
@@ -785,24 +791,29 @@ function pickCpuActionInner(
 
       if (enableSearch) {
         // 出なければならないユニットは上の pickMandatoryBattleMove で見て無かった（同じ状態・同じ合法手なので調べ直さない）。
-        let candidates = collectBattleCandidates(state, playerId, actions);
-        const hasRushUnits = state.players[playerId].rush.length > 0;
+        // 出ても何もできないユニットは候補から外す（残りの合法手からも外す。外さないと残りの手として選ばれる）。
+        const usable = options.skipIdleEntry ? withoutIdleEntries(state, playerId, actions) : actions;
+        let candidates = collectBattleCandidates(state, playerId, usable);
+        const hasRushUnits = options.skipIdleEntry
+          ? usable.some((a) => a.type === "move_to_battle" || a.type === "mount_ride" || a.type === "initiate_command_payment")
+          : state.players[playerId].rush.length > 0;
         const hasCombat =
           actionsOfType(actions, "strike").length > 0 ||
           actionsOfType(actions, "battle").length > 0;
         if (hasRushUnits || hasCombat) {
           candidates = candidates.filter((a) => a.type !== "end_phase");
         }
-        if (turnPlan > 0) return pickByTurnPlan(state, playerId, candidates, actions, simTactical(actions), options, turnPlan);
-        const best = pickBestWithRemaining(state, playerId, candidates, actions, simTactical(actions), options);
+        if (turnPlan > 0) return pickByTurnPlan(state, playerId, candidates, usable, simTactical(actions), options, turnPlan);
+        const best = pickBestWithRemaining(state, playerId, candidates, usable, simTactical(actions), options);
         if (best) return best;
       }
 
-      const moveToBattle = actionsOfType(actions, "move_to_battle");
+      const entryActions = options.skipIdleEntry ? withoutIdleEntries(state, playerId, actions) : actions;
+      const moveToBattle = actionsOfType(entryActions, "move_to_battle");
       // ストライクで点を取るには、出せるユニットはすべて出す（以前はバトルエリアが空のときだけで、
       // 1ターンに1体しか出ず NC が成立しないまま山札切れで終わっていた）。
       if (moveToBattle.length > 0) {
-        return pickBestBattleEntry(state, playerId, actions);
+        return pickBestBattleEntry(state, playerId, entryActions);
       }
 
       const battle =
@@ -888,4 +899,24 @@ export function isCpuTurn(state: GameState, cpuPlayer: PlayerId = "player2"): bo
     return state.pendingBattleEntry.playerId === cpuPlayer;
   }
   return state.activePlayer === cpuPlayer;
+}
+
+/**
+ * 切り札の道筋を残すチャージ（keyCardGuard）。キーカード（deckProfile.keyCards）をチャージした後に、
+ * 同じカードが手札・山札・ラッシュ・バトルに 1 枚も残らないなら、パワーには置かない。
+ * コマンドに置くのは、コマンドを手札に戻す手段がデッキにあるか、他に残りがあるときだけ。
+ */
+export function guardKeyCharges(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  const prof = deckProfile(state, playerId);
+  if (prof.keyCards.size === 0) return actions;
+  const p = state.players[playerId];
+  const out = actions.filter((a) => {
+    if (a.type !== "charge_power" && a.type !== "charge_command") return true;
+    const card = p.hand.find((c) => c.instanceId === a.instanceId);
+    if (!card || !prof.keyCards.has(card.cardId)) return true;
+    const left = [...p.hand, ...p.deck, ...p.rush, ...p.battle].filter((c) => c.cardId === card.cardId && c.instanceId !== card.instanceId).length;
+    if (left > 0) return true;
+    return a.type === "charge_command" && prof.commandRecovery;
+  });
+  return out.some((a) => a.type === "charge_power" || a.type === "charge_command" || a.type === "end_phase") ? out : actions;
 }

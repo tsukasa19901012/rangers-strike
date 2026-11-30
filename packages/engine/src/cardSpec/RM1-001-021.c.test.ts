@@ -62,6 +62,8 @@ import {
   zoneOf,
   PLAIN_VEHICLE,
 } from "./RM1-001-021.helpers";
+import { formatGameLog } from "../log/formatLog";
+import { redactNewLogLines } from "../view/viewFor";
 
 const CMD2 = sUnit("SPEC-CMD2", { category: "WB", bp: 1000, powerCost: 2 });
 const CMD3P = sUnit("SPEC-CMD3P", { category: "WB", bp: 1000, powerCost: "3+" as never });
@@ -134,9 +136,31 @@ describe("RM-015 インプットカードガン", () => {
     expect(choiceIds(used(released("SPEC-CMD3P", "cmd")))).toEqual(["SPEC-C3:r3", "SPEC-C3P:r3p"]);
   });
 
-  it.todo(
-    "RM-015: 公式Q&A — 「XG3-049 ストレンジベント」で相手に選ばれて発動したときは、「使用するためにホールドしたコマンド」がないので処理は中断される（出典: atwiki/page-1913 Q3）— XG3-049 の照合（XG3 シリーズ）が未着手で、相手のオペレーションを発動する手順をまだ確かめていない",
-  );
+  // atwiki/page-1913 Q3「…ご質問の状況では、これ以上の処理は不可能であるとし、処理は中断されます。」
+  it("RM-015: 公式Q&A — 「XG3-049 ストレンジベント」で相手に選ばれて発動したときは、「使用するためにホールドしたコマンド」がないので処理は中断される（出典: atwiki/page-1913 Q3）", () => {
+    // ストレンジベントは必要パワー2 の WB コマンド（SPEC-CMD2）をホールドして使う。敵軍には必要パワー2 の S ユニットがいる。
+    let s = played(
+      board(
+        { hand: [inst("XG3-049", "sv")], discard: [inst("RM-015", "op"), inst("TST-UNIT-0", "d2")], rush: [inst("TST-UNIT-0", "mr")], command: [released("SPEC-CMD2", "cmd")], power: powerCards(4) },
+        { rush: ENEMY_RUSH, battle: [inst("SPEC-C2B", "b2")] },
+      ),
+      "XG3-049:sv",
+    );
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    s = pick(s, "RM-015:op");
+    // 選ばれたインプットカードガンの効果を発動する。
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XG3-049");
+    expect(s.pendingEffectChoice?.kind).toBe("confirm");
+    expect(cardIn(s, "player1", "SPEC-CMD2:cmd")?.commandHeld).toBe(true);
+    s = accept(s);
+    expect(s.log.some((l) => l.includes("xg3049_strange_vent_op:RM-015:op"))).toBe(true);
+    // 「使用するためにホールドしたコマンド」はない（ストレンジベントのためにホールドしたコマンドは参照しない）ので、撃破するユニットは選ばれず、処理は中断される。
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RM-015");
+    s = resolveAll(s);
+    for (const c of ENEMY_RUSH) expect(zoneOf(s, "player2", c.instanceId)).toBe("rush");
+    expect(zoneOf(s, "player2", "SPEC-C2B:b2")).toBe("battle");
+    expect(zoneOf(s, "player1", "RM-015:op")).toBe("discard");
+  });
 });
 
 // ===========================================================================
@@ -206,6 +230,23 @@ describe("RM-017 オメデトロフィー", () => {
     expect(choiceIds(s)).toEqual(["deck_bottom", "deck_top"]);
     s = resolveAll(pick(s, "deck_bottom"));
     expect(s.players.player1.deck.at(-1)?.instanceId).toBe("TST-OP:top");
+  });
+
+  it("RM-017: どれを選んだか（コマンドゾーン・山札の上・山札の下）がログに出て、相手にも見える。見たカードの名前は出さない（2026-11-29 報告）", () => {
+    for (const [mode, label] of [["to_command", "コマンドゾーンに置く"], ["deck_top", "山札の上"], ["deck_bottom", "山札の下"]] as const) {
+      const before = entered([inst("TST-OP-ET", "top"), ...deckCards(3)]);
+      const after = resolveAll(pick(before, mode));
+      const lines = after.log.slice(before.log.length);
+      const shown = lines.map((e) => formatGameLog(e, after.definitions, { player1: "相手", player2: "あなた" }));
+      expect(shown.join("\n")).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
+      // 対人戦で相手（player2）に届く行（伏せ字の後）でも、選んだものは残り、山札に戻したカードは分からない。
+      const redacted = redactNewLogLines(before, after, "player2").map((e) => formatGameLog(e, after.definitions, { player1: "相手", player2: "あなた" }));
+      expect(redacted.join("\n")).toContain(`相手の「オメデトロフィー」の効果 → 選択：${label}`);
+      if (mode !== "to_command") for (const line of redacted) expect(line).not.toContain("TST-OP-ET");
+      // コマンドゾーンに置いたカードは公開されるので、名前も出る。
+      // （処理の結果の行があるときは「→ 相手の山札の「カード」をコマンドゾーンに置いた」の形。log/effectResult.ts）
+      else expect(redacted.join("\n")).toContain(`選択：コマンドゾーンに置く → 相手の山札の「${after.definitions["TST-OP-ET"]!.name}」をコマンドゾーンに置いた`);
+    }
   });
 
   it("RM-017: コマンドゾーンが5枚なら置けない（出典: atwiki/page-885「コマンドゾーンに置けるカードは通常5枚まで」）", () => {

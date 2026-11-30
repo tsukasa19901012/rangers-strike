@@ -4,10 +4,11 @@
  * 継続効果（XG3-070 のアタック先・BP、XG3-073・XG3-077 の SP、XG3-077 のラッシュエリアへのアタック、XG3-078 のバトルエリアへの進入）は
  * rules/xg3/xg3Fields.ts。
  */
+import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
-import { getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { getDefinition, parsePowerCost, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { patchPlayer } from "../playerPatches";
@@ -20,6 +21,7 @@ import { rk1IsSmallNow } from "../rk/rk1Features";
 import { base, close, ctxBase, destroyAll, fieldUnits, findField, isUnitCard, logFor, moveFieldUnit, openAfter, openNext, pendingBase, proceed, selectableEnemy, shuffleDeck, stripForZone, zoneOfField } from "../rm/rm1Effects";
 import { AFTER_ACTION_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, FIELD_ABILITIES, KEYWORDS, LEAVE_STAY_HOOKS, ZONE_ACTIVATIONS } from "./xg3Registry";
 import { holdCommands, nameIs, printedFeatures, skipThen } from "./xg3Common";
+import { recordReveal, revealedCards } from "../revealNotice";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -202,7 +204,8 @@ CHOICE_RESOLVERS[SEKAI_EFFECT_ID] = (state, playerId, instanceId) => {
   });
   const log = logFor(state, playerId, "XG3-068", `${SEKAI_EFFECT_ID}:${instanceId}`);
   const ids = next.players[playerId].deck.filter((c) => printedFeatures(next, c.cardId).includes("FFR")).map((c) => c.instanceId);
-  if (ids.length === 0) return { state: proceed(shuffleDeck(next, playerId), pending), log };
+  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+  if (ids.length === 0) return { state: proceed(openDeckLook(shuffleDeck(next, playerId), pendingBase(pending), "XG3-068"), pending), log };
   return { state: openFollow(next, pending, { ...base(pendingBase(pending), "XG3-068"), effectId: SEKAI_PICK_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }), log };
 };
 CHOICE_RESOLVERS[SEKAI_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
@@ -225,11 +228,12 @@ KEYWORDS["XG3-071::kapu"] = (state, ctx) => {
   const top = state.players[ctx.playerId].deck[0];
   if (!top) return { state, detail: "xg3071:no_deck" };
   const unit = isUnitCard(state, top.cardId);
-  const next = patchPlayer(state, ctx.playerId, (p) => ({
+  const moved = patchPlayer(state, ctx.playerId, (p) => ({
     ...p,
     deck: p.deck.slice(1),
     ...(unit ? { discard: [...p.discard, stripForZone(top)] } : { hand: [...p.hand, stripForZone(top)] }),
   }));
+  const next = recordReveal(moved, { playerId: ctx.playerId, ownerId: ctx.playerId, sourceCardId: "XG3-071", effectLabel: "カプッ", from: "deck_top", cards: revealedCards([top], unit ? "discard" : "hand") });
   return { state: { ...next, log: [...next.log, logFor(state, ctx.playerId, "XG3-071", `xg3071_kapu:${unit ? "discard" : "hand"}:${top.instanceId}`)] }, detail: "xg3071_kapu" };
 };
 
@@ -285,7 +289,7 @@ const KANBU_EFFECT_ID = "xg3074_kanbu";
 function kanbuReady(state: GameState, playerId: PlayerId, instanceId: string): boolean {
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
   if (!card) return false;
-  if (fieldUnits(state, playerId).some((c) => unitSizeOf(state.definitions, c) === "L")) return false;
+  if (fieldUnits(state, playerId).some((c) => unitOnlySize(state.definitions, c) === "L")) return false;
   const cost = costNumber(state, card.cardId) ?? 0;
   return countAvailablePower(state, playerId) >= cost;
 }
@@ -435,7 +439,7 @@ CHOICE_RESOLVERS[GRENADE_EFFECT_ID] = (state, playerId, instanceId) => {
   const sp = victim ? strikeDamageFor(state.definitions, victim, state, enemyId) : 0;
   let next = destroyAll(close(state, pending), pendingBase(pending), "XG3-080", GRENADE_EFFECT_ID, [instanceId]);
   if (sp >= 1 && !findField(next, enemyId, instanceId) && !next.pendingLeave) {
-    next = applyDamageToPlayer(next, enemyId, 1, { kind: "none", activePlayer: next.activePlayer });
+    next = applyDamageToPlayer(next, enemyId, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-080", `${GRENADE_EFFECT_ID}:${instanceId}`) };
 };

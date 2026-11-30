@@ -11,10 +11,12 @@
  *   core/legalActions.ts・core/applyAction.ts の activate_field_unit_ability）。
  * 継続効果（XG6-004 のブラスト・XG6-012・XG6-013・XG6-020・XG6-021 の能力）は rules/xg6/xg6Fields.ts。
  */
+import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
+import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity, matchesJointLPartnerById, matchesJointRPartnerById } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId, ZoneName } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -25,7 +27,7 @@ import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { planEffectRush, startEffectRush } from "../effectRush";
 import { applyDamageToPlayer } from "../damagePayment";
-import { recordReveal } from "../revealNotice";
+import { recordReveal, revealedCards } from "../revealNotice";
 import { placeForDeckOrder, returnToDeckInOrder } from "../deckOrder";
 import { isValidFusionMaterial, requiresAllFusionPartners } from "../zord";
 import { rm1ResidentActive } from "../rm/rm1Fields";
@@ -266,7 +268,7 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
   const revealed = p.deck.slice(0, Math.max(0, dmg));
   let next = close(state, pending);
   if (revealed.length > 0) {
-    next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-001", effectLabel: "火の山、吠える", cards: revealed.map(stripForZone) } as never);
+    next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-001", effectLabel: "火の山、吠える", from: "deck_top", cards: revealedCards(revealed, "stay") });
   }
   const cats = pending.xg6Meta?.tags ?? [];
   const power = countAvailablePower(next, playerId);
@@ -352,10 +354,10 @@ CHOICE_RESOLVERS[TRINITY_SHOW] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const shown = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
   let next = close(state, pending);
-  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-002", effectLabel: "銀河超越・三神合体", cards: [stripForZone(shown)] } as never);
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-002", effectLabel: "銀河超越・三神合体", from: "hand", cards: revealedCards([shown], "stay") });
   const ids = trinityCandidates(next, playerId, shown, []);
   return {
-    state: openNext(next, pending, { ...choice(pendingBase(pending), "XG6-002", TRINITY_DISCARD, "select_hand", ids, false), xg6Meta: { ids: [instanceId] } }),
+    state: openNext(next, pending, { ...choice(pendingBase(pending), "XG6-002", TRINITY_DISCARD, "select_hand", ids, false, { multiPick: { limit: 3 } }), xg6Meta: { ids: [instanceId] } }),
     log: logFor(state, playerId, "XG6-002", `${TRINITY_SHOW}:${instanceId}`),
   };
 };
@@ -400,7 +402,7 @@ CHOICE_RESOLVERS[MULTI_COMBINE] = (state, playerId, instanceId) => {
   const shown = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
   const self = pending.sourceInstanceId ? findField(state, playerId, pending.sourceInstanceId) : undefined;
   let next = close(state, pending);
-  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-003", effectLabel: "爆竜マルチコンバイン", cards: [stripForZone(shown)] } as never);
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-003", effectLabel: "爆竜マルチコンバイン", from: "hand", cards: revealedCards([shown], "stay") });
   const log = logFor(state, playerId, "XG6-003", `${MULTI_COMBINE}:${instanceId}`);
   const shownDef = def(next, shown.cardId);
   const selfDef = self ? def(next, self.cardId) : undefined;
@@ -409,6 +411,18 @@ CHOICE_RESOLVERS[MULTI_COMBINE] = (state, playerId, instanceId) => {
   const valid = side === "l" ? matchesJointLPartnerById(shown.cardId, shownDef, selfDef) : matchesJointRPartnerById(shown.cardId, shownDef, selfDef);
   if (!valid) return { state: proceed(next, pending), log: `${log}:not_valid` };
   next = addXg6Mark(next, { key: "XG6-003", playerId, instanceId: shown.instanceId, ref: self.instanceId });
+  // 第3弾の R の JC（RS-168【爆竜必殺クロスサンダー】等）は DSL ではなく legend3 の処理で発動する（rules/jointComboProcedure.ts と同じ。
+  // atwiki/page-2355 Q5「手札から見せた RS-168 の効果」）。
+  const legend3R = side === "r" ? getLegend3JointREffect(shown.cardId) : undefined;
+  if (legend3R) {
+    const r = resolveLegend3JointComboR(next, playerId, shown.cardId, legend3R, pending.phasePlayerId);
+    next = r.logs.length > 0 ? { ...r.state, log: [...r.state.log, ...r.logs] } : r.state;
+    // 手札から見せたカードの効果はユニットの効果ではない（ブレイカー持ちも選べる。atwiki/page-2355 Q5）。
+    const opened = next.pendingEffectChoice;
+    if (opened && opened !== state.pendingEffectChoice && opened.sourceCardId === shown.cardId) {
+      next = { ...next, pendingEffectChoice: { ...opened, sourceNotUnit: true } };
+    }
+  }
   const fx = tryResolveDslTriggeredEffects({
     state: next,
     cardId: shown.cardId,
@@ -724,9 +738,11 @@ function runSword(state: GameState, ctx: BaseCtx): GameState {
     else if (a < b) losses++;
   }
   const orders: PendingEffectChoice[] = [];
+  // お互いのオモテにしたカードを 1 つの公開にまとめる（2 回に分けると、後の 1 回しか見えなかった）。
+  const mutual = ([me, enemyId] as const).flatMap((pid) => revealedCards(shown[pid], "deck_bottom").map((c) => ({ ...c, ownerId: pid })));
+  if (mutual.length > 0) next = recordReveal(next, { playerId: me, ownerId: me, sourceCardId: "XG6-008", effectLabel: "炎神剣", from: "deck_top", cards: mutual });
   for (const pid of [me, enemyId] as const) {
     if (shown[pid].length === 0) continue;
-    next = recordReveal(next, { playerId: me, ownerId: pid, sourceCardId: "XG6-008", effectLabel: "炎神剣", cards: shown[pid].map(stripForZone) } as never);
     const placed = placeForDeckOrder(next, { playerId: me, phasePlayerId: ctx.phasePlayerId, sourceCardId: "XG6-008", sourceInstanceId: ctx.sourceInstanceId }, shown[pid].map((c) => c.instanceId), "bottom");
     next = placed.state;
     if (placed.order) orders.push(placed.order);
@@ -822,7 +838,7 @@ function finishTitanNova(state: GameState, pending: PendingEffectChoice, ids: st
       const from = acc.players[playerId].command.some((c) => c.instanceId === id) ? "command" : "power";
       return moveZoneCard(acc, playerId, from, id, "discard");
     }, s);
-    if (ids.length > 0) next = applyDamageToPlayer(next, opponent(playerId), ids.length, { kind: "none", activePlayer: next.activePlayer });
+    if (ids.length > 0) next = applyDamageToPlayer(next, opponent(playerId), ids.length, { kind: "none", activePlayer: turnPlayerOf(next) });
     return next;
   });
 }
@@ -935,7 +951,7 @@ CHOICE_RESOLVERS[FLASH_FLIP] = (state, playerId, instanceId) => {
       damage: Math.max(0, p.damage - 1),
     }));
   }
-  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-012", effectLabel: "フラッシュターン", cards: [stripForZone(card)] } as never);
+  next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG6-012", effectLabel: "フラッシュターン", from: "power", cards: revealedCards([card], "stay") });
   return { state: openFlashRush(next, pendingBase(pending), pending), log: logFor(state, playerId, "XG6-012", `${FLASH_FLIP}:${instanceId}:${boy ? "keep" : "back"}`) };
 };
 CHOICE_SKIPPERS[FLASH_FLIP] = (state, playerId) => {
@@ -975,7 +991,8 @@ function activateHeritage(state: GameState, playerId: PlayerId, instanceId: stri
     })
     .map((c) => c.instanceId);
   const ctx = { playerId, phasePlayerId: playerId, sourceInstanceId: instanceId };
-  if (ids.length === 0) return finishHeritage(state, ctx);
+  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
+  if (ids.length === 0) return openDeckLook(finishHeritage(state, ctx), ctx, "XG6-014");
   return openEffectChoice(state, choice(ctx, "XG6-014", HERITAGE, "select_hand", ids, true));
 }
 

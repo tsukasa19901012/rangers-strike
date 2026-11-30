@@ -165,7 +165,8 @@ describe("XG5-009 ゴーグルダンプ", () => {
   it("XG5-009: NC【ゴーゴーチェンジ】— ジェット（1番目）・タンク（2番目）・ダンプ（3番目）で、コマンドゾーンの「ゴーグルロボ」を合体（バトルエリアの3体を捨札）で出せば、相手に1点ダメージ（出典: atwiki/page-2190「出したユニットが「ゴーグルロボ」だったなら、相手に1点ダメージを与える」・カード評価「この効果で合体に使うユニットはエリアを問わない」）", () => {
     let s = battle({ rush: [inst("XG5-007", "j"), inst("XG5-008", "t"), inst("XG5-009", "d")], command: [released("XG5-006", "robo")], power: powerCards(5) });
     s = enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
-    s = resolveAll(enter(resolveAll(s), "XG5-009:d"), ["XG5-006:robo", "XG5-007:j", "XG5-008:t", "XG5-009:d"]);
+    // タンクの NC は山札に L ユニットがないので、山札を見るだけの窓（rules/deckLook.ts）を閉じてからバトル進入を終える。
+    s = resolveAll(enter(passEntry(resolveAll(s)), "XG5-009:d"), ["XG5-006:robo", "XG5-007:j", "XG5-008:t", "XG5-009:d"]);
     expect(zoneOf(s, "player1", "XG5-006:robo")).toBe("rush");
     for (const p of ["XG5-007:j", "XG5-008:t", "XG5-009:d"]) expect(zoneOf(s, "player1", p)).toBe("discard");
     expect(damageOf(s, "player2")).toBe(1);
@@ -237,9 +238,19 @@ describe("XG5-010 恐竜剣ゴッドホーン", () => {
     expect(zoneOf(s, "player2", "TST-OP:eh")).toBe("discard");
     expect(zoneOf(s, "player2", "RK-251:g")).toBe("hand");
   });
-  it.todo(
-    "XG5-010: 公式Q&A — ゴッドホーンで発動した RS-039【プテラビーム】はユニットの効果として XG7-059 トリガードーパント【ゲームスタート……】の対象になる（出典: atwiki/page-2277 Q2）— XG7-059 は本範囲外で照合がまだのため",
-  );
+  it("XG5-010: 公式Q&A — ゴッドホーンで発動した RS-039【プテラビーム】はユニットの効果として XG7-059 トリガードーパント【ゲームスタート……】の対象になる（出典: atwiki/page-2277 Q2「ユニットの効果であるとして【ゲームスタート……】の対象となります」）", () => {
+    const enemy = () => ({ ...ENEMY(), power: [{ ...inst("XG7-059", "tr"), faceDown: false }] });
+    const s = pick(used(OWN(), enemy()), "RS-039:pt");
+    expectChoiceFrom(s, "player2", "XG7-059");
+    // 【ゲームスタート……】を発動すると、トリガードーパントがラッシュエリアに出て【プテラビーム】は無効
+    const nullified = resolveAll(pick(s, "XG7-059:tr"), ["TST-OP:eh"]);
+    expect(zoneOf(nullified, "player2", "XG7-059:tr")).toBe("rush");
+    expect(zoneOf(nullified, "player2", "TST-OP:eh")).toBe("command");
+    // 見送れば【プテラビーム】をそのまま実行する
+    const fired = resolveAll(skip(s), ["TST-OP:eh"]);
+    expect(zoneOf(fired, "player2", "XG7-059:tr")).toBe("power");
+    expect(zoneOf(fired, "player2", "TST-OP:eh")).toBe("discard");
+  });
 });
 
 // ===========================================================================

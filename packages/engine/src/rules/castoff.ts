@@ -62,15 +62,28 @@ function deckCardsMatchingName(
     .map((card) => card.instanceId);
 }
 
-/** キャストオフ元 MF（ラッシュ済み）を、山札からラッシュするカードの追加条件素材に使う。 */
+/**
+ * 選択「追加条件を使うか」（必要パワー「－」の RF を、必要パワーも満たしているとき）。
+ * トークンは効果ラッシュの選択と同じ（rules/effectRush.ts EFFECT_RUSH_PAY_MODE）。
+ */
+export const CASTOFF_PAY_MODE_EFFECT_ID = "castoff_pay_mode";
+export const CASTOFF_PAY_ZORD_DOWN = "zord_down";
+export const CASTOFF_PAY_POWER = "pay_power";
+
+/**
+ * キャストオフ元 MF（ラッシュ済み）を、山札からラッシュするカードの追加条件素材に使うか。
+ * 必要パワー「＋」（MF を素材にしないと出せない）なら常に使う。必要パワー「－」の「自軍「…MF」1体をパワーゾーンに送れば
+ * 必要パワー0になる」は任意（「送れば」）なので、useMaterial で選ぶ（未指定なら、出せる方。両方出せるなら素材を使う）。
+ */
 function castoffZordMaterialInstanceId(
   definitions: Record<string, CardDefinition>,
   deckCardId: string,
   def: CardDefinition,
   mfInstanceId: string,
+  useMaterial = true,
 ): string | undefined {
   if (needsZordDownPayment(deckCardId, def.powerCost, def)) {
-    return mfInstanceId;
+    return useMaterial ? mfInstanceId : undefined;
   }
   if (needsZordMaterial(definitions, deckCardId)) {
     return mfInstanceId;
@@ -78,11 +91,12 @@ function castoffZordMaterialInstanceId(
   return undefined;
 }
 
-function canCastoffRushDeckCard(
+function canCastoffRushDeckCardWith(
   state: GameState,
   playerId: PlayerId,
   deckInstanceId: string,
   mfInstanceId: string,
+  useMaterial: boolean,
 ): boolean {
   const player = state.players[playerId];
   const deckCard = player.deck.find((c) => c.instanceId === deckInstanceId);
@@ -95,7 +109,12 @@ function canCastoffRushDeckCard(
     deckCard.cardId,
     def,
     mfInstanceId,
+    useMaterial,
   );
+  // 素材を使うつもりで MF がもう場にない（素材にならない）なら、その出し方はできない。
+  if (useMaterial && zordMaterialInstanceId && needsZordDownPayment(deckCard.cardId, def.powerCost, def)) {
+    if (!findZordDownMaterial(player, state.definitions, deckCard.cardId, deckInstanceId, zordMaterialInstanceId)) return false;
+  }
 
   return canRushUnitExceptCommandHold(
     player,
@@ -108,6 +127,67 @@ function canCastoffRushDeckCard(
     undefined,
     { ...state, playerId },
   );
+}
+
+/** 山札のこのカードをキャストオフで出せる支払い方（素材を使う／使わない）。 */
+export function castoffPayModes(
+  state: GameState,
+  playerId: PlayerId,
+  deckInstanceId: string,
+  mfInstanceId: string,
+): { zordDown: boolean; power: boolean } {
+  const deckCard = state.players[playerId].deck.find((c) => c.instanceId === deckInstanceId);
+  const def = deckCard ? getDefinition(state.definitions, deckCard.cardId) : undefined;
+  if (!deckCard || !def) return { zordDown: false, power: false };
+  if (!needsZordDownPayment(deckCard.cardId, def.powerCost, def)) {
+    const ok = canCastoffRushDeckCardWith(state, playerId, deckInstanceId, mfInstanceId, true);
+    // 「－」でないカード: 支払い方は1通り（素材が要るなら素材を使う）。
+    return { zordDown: ok && !!castoffZordMaterialInstanceId(state.definitions, deckCard.cardId, def, mfInstanceId), power: ok && !castoffZordMaterialInstanceId(state.definitions, deckCard.cardId, def, mfInstanceId) };
+  }
+  return {
+    zordDown: canCastoffRushDeckCardWith(state, playerId, deckInstanceId, mfInstanceId, true),
+    power: canCastoffRushDeckCardWith(state, playerId, deckInstanceId, mfInstanceId, false),
+  };
+}
+
+function canCastoffRushDeckCard(
+  state: GameState,
+  playerId: PlayerId,
+  deckInstanceId: string,
+  mfInstanceId: string,
+): boolean {
+  const modes = castoffPayModes(state, playerId, deckInstanceId, mfInstanceId);
+  return modes.zordDown || modes.power;
+}
+
+/**
+ * 山札から選んだカードを、追加条件（MF をパワーゾーンに送って必要パワー0）を使っても使わなくても出せるなら、どちらにするかの選択。
+ * 1通りしかなければ null（そのまま出す）。
+ */
+export function castoffPayModeChoice(
+  state: GameState,
+  pending: NonNullable<GameState["pendingEffectChoice"]>,
+  deckInstanceId: string,
+): NonNullable<GameState["pendingEffectChoice"]> | null {
+  const mfInstanceId = pending.castoffMfInstanceId;
+  if (!mfInstanceId) return null;
+  const modes = castoffPayModes(state, pending.playerId, deckInstanceId, mfInstanceId);
+  if (!modes.zordDown || !modes.power) return null;
+  return {
+    playerId: pending.playerId,
+    phasePlayerId: pending.phasePlayerId,
+    effectId: CASTOFF_PAY_MODE_EFFECT_ID,
+    sourceCardId: pending.sourceCardId,
+    sourceInstanceId: pending.sourceInstanceId,
+    kind: "confirm",
+    validInstanceIds: [CASTOFF_PAY_ZORD_DOWN, CASTOFF_PAY_POWER],
+    selectedInstanceIds: [],
+    optional: false,
+    castoffTargetName: pending.castoffTargetName,
+    castoffMfInstanceId: mfInstanceId,
+    castoffDeckInstanceId: deckInstanceId,
+    ...(pending.resumeChoice ? { resumeChoice: pending.resumeChoice } : {}),
+  };
 }
 
 export function beginCastoffOnRush(
@@ -187,6 +267,8 @@ export function applyCastoffDeckRush(
   deckInstanceId: string,
   mfInstanceId: string,
   phasePlayerId: PlayerId,
+  /** 必要パワー「－」: 追加条件（MF を送る）を使うか。未指定なら出せる方（両方出せるなら使う）。 */
+  useMaterial?: boolean,
 ): { state: GameState; log?: string } | null {
   const player = state.players[playerId];
   const deckIndex = player.deck.findIndex((c) => c.instanceId === deckInstanceId);
@@ -197,11 +279,15 @@ export function applyCastoffDeckRush(
   const def = getDefinition(state.definitions, deckCard.cardId);
   if (!def) return null;
 
+  const modes = castoffPayModes(state, playerId, deckInstanceId, mfInstanceId);
+  const material = useMaterial ?? modes.zordDown;
+  if (material ? !modes.zordDown : !modes.power) return null;
   const zordMaterialInstanceId = castoffZordMaterialInstanceId(
     state.definitions,
     deckCard.cardId,
     def,
     mfInstanceId,
+    material,
   );
 
   if (

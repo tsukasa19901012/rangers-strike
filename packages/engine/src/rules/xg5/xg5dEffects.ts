@@ -6,6 +6,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { effectiveBp } from "../../core/catalog";
 import { countAvailablePower } from "../../core/power";
+import { consumeRideShooterRushRule, isRideShooterRushTarget } from "../fieldActivatedAbilities";
 import { addTurnRestrictionModifier, addTurnRuleModifier, TURN_RULE_IDS } from "../../core/scopedModifiers";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
@@ -123,7 +124,7 @@ CHOICE_CONFIRMERS[INSTEAD] = (state, playerId) => {
   }
   const ids = magnetTargets(next, playerId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
-  return { state: openNext(next, pending, selectOne(pendingBase(pending), "XG5-061", MAGNET, ids, true)), log };
+  return { state: openNext(next, pending, { ...selectOne(pendingBase(pending), "XG5-061", MAGNET, ids, true), multiPick: { limit: ids.length }, orderedPicks: true }), log };
 };
 function magnetTargets(state: GameState, playerId: PlayerId): string[] {
   return state.players[opp(playerId)].rush.filter((c) => isSUnit(state, c) && printedFeatures(state, c.cardId).includes("メカ")).map((c) => c.instanceId);
@@ -137,7 +138,7 @@ CHOICE_RESOLVERS[MAGNET] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, "XG5-061", `${MAGNET}:${instanceId}`);
   const rest = magnetTargets(next, playerId);
   if (rest.length === 0) return { state: proceed(next, pending), log };
-  return { state: openNext(next, pending, selectOne(pendingBase(pending), "XG5-061", MAGNET, rest, false)), log };
+  return { state: openNext(next, pending, { ...selectOne(pendingBase(pending), "XG5-061", MAGNET, rest, false), multiPick: { limit: rest.length }, orderedPicks: true }), log };
 };
 CHOICE_SKIPPERS[MAGNET] = simpleSkip();
 
@@ -239,8 +240,16 @@ function copyVentTargets(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
   const power = countAvailablePower(state, playerId);
   return [...p.power.filter((c) => !c.faceDown), ...p.discard]
-    .filter((c) => isUnit(state, c) && printedFeatures(state, c.cardId).includes("ミラーライダー") && printedCostNumber(state, c.cardId) <= power)
+    .filter((c) => isUnit(state, c) && printedFeatures(state, c.cardId).includes("ミラーライダー") && copyVentCost(state, playerId, c.cardId) <= power)
     .map((c) => c.instanceId);
+}
+/**
+ * 置き換えて出すカードの必要パワーの数字。RK-043【突入】の直後なら3少なくなる（atwiki/page-2212 Q1「はい、そのとおりです。必要パワーの数字は3少なくなります」）。
+ * 追加条件を実行するタイミングはないので、「－」の追加条件で必要パワーを減らすことはできない（同 Q2）— 印刷の数字のまま。
+ */
+function copyVentCost(state: GameState, playerId: PlayerId, cardId: string): number {
+  const printed = printedCostNumber(state, cardId);
+  return isRideShooterRushTarget(state, playerId, cardId) ? Math.max(0, printed - 3) : printed;
 }
 HAND_ACTIVATIONS.push({
   list: (state, playerId) => {
@@ -257,7 +266,10 @@ HAND_ACTIVATIONS.push({
 });
 CHOICE_RESOLVERS[COPY_VENT] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const next = swapFieldWith(close(state, pending), playerId, pending.sourceInstanceId ?? "", instanceId);
+  const incoming = [...state.players[playerId].power, ...state.players[playerId].discard].find((c) => c.instanceId === instanceId);
+  let next = swapFieldWith(close(state, pending), playerId, pending.sourceInstanceId ?? "", instanceId);
+  // 【突入】の「次にラッシュする」ミラーライダーはこのカードで終わる。
+  if (incoming) next = patch(next, playerId, (p) => consumeRideShooterRushRule(next, playerId, p, incoming.cardId));
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-066", `${COPY_VENT}:${instanceId}`) };
 };
 CHOICE_SKIPPERS[COPY_VENT] = simpleSkip();
@@ -597,9 +609,17 @@ CHOICE_RESOLVERS[FFR_CARD] = (state, playerId, instanceId) => {
 // 「敵軍捨札から、ナンバーにＲＣを持つユニットカードを1枚選んでもよい。そうしたとき、選んだカードのRCの効果をこのユニットの効果として発動する。」（atwiki/page-2216）。
 // 選んだカードは捨札に残る。そのカードの RC（DSL の riding_combo）の効果を、このユニットを発生源として処理する。
 
+// 選んだカードの RC 自体が【ライダーカード】（敵軍捨札の XG5-079 等）なら、同じ選択がもう一度開くだけで盤面は何も変わらない。
+// 選び続けると対戦が終わらない（CPU がそれを選び続けた。ticket-breaker-a 同士、2026-11-10）ので、候補に入れない。
+// 候補から外しても、それを選んで次に選べるカードは最初から選べるので、選べる結果は変わらない。
 const RIDER_CARD = "xg5_079_rider_card";
+function copiesRiderCard(cardId: string): boolean {
+  return listDslEffectsForTrigger(cardId, "riding_combo").some((e) => e.effects.some((p) => p.type === "grant_keyword" && p.keyword === "xg5::XG5-079::rider_card"));
+}
 XG5_KEYWORDS["XG5-079::rider_card"] = (state, ctx) => {
-  const ids = state.players[opp(ctx.playerId)].discard.filter((c) => isUnit(state, c) && defOf(state, c.cardId)?.comboNumber === "RC").map((c) => c.instanceId);
+  const ids = state.players[opp(ctx.playerId)].discard
+    .filter((c) => isUnit(state, c) && defOf(state, c.cardId)?.comboNumber === "RC" && !copiesRiderCard(c.cardId))
+    .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_079:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-079", RIDER_CARD, ids, true)), detail: RIDER_CARD };
 };

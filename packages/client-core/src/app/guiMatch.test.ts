@@ -5,8 +5,9 @@ import { input } from "../input/actions";
 import { hitTestGui } from "../input/devices";
 import { testEngine, testPlatform } from "../testing/engine";
 import { measureText } from "../text/wrap";
-import { dropCardName, variantLabels, type GuiView } from "./guiMatch";
+import { dropCardName, dropSharedEnd, popupCardInfo, variantLabels, type GuiView } from "./guiMatch";
 import { parseSharePayload } from "./share";
+import { computeWebDeckGeometry, computeWebGuiGeometry } from "../view/webGui";
 
 const VITA = { width: 480, height: 272 };
 
@@ -213,6 +214,70 @@ describe("GUI match (commercial-style controls)", () => {
     expect(steps).toBeGreaterThanOrEqual(3);
   });
 
+  // 2026-11-16「スタートフェイズで選択肢がある時にウインドウが開かないことがある」: 前のターンを「ターン終了」で終えると、
+  // そのターンの印（endTurnOn）が次の自分のターンまで残り、スタートフェイズのポップアップが開かなかった。
+  it("opens the start-phase popup on the turn after one ended with the end-turn button", () => {
+    const app = startGui(3);
+    app.updateSettings({ autoStart: false });
+    let checked = 0;
+    let ended = false;
+    for (let i = 0; i < 8000 && app.currentScreen === "match" && checked < 3; i++) {
+      const state = app.session!.state;
+      if (!humanTurn(app)) {
+        app.tick();
+        continue;
+      }
+      if (state.phase === "start" && state.activePlayer === "player1" && !app.view().gui!.dialog) {
+        if (ended) {
+          const gui = app.view().gui!;
+          expect(gui.popup?.title).toBe("スタートフェイズ");
+          checked++;
+          ended = false;
+        }
+        playOneStep(app, i);
+        continue;
+      }
+      if (state.phase === "rush" && state.activePlayer === "player1" && !app.view().gui!.dialog) {
+        app.endTurn();
+        ended = true;
+        for (let n = 0; n < 200 && humanTurn(app) && app.endingTurn; n++) app.tick();
+        if (humanTurn(app) && app.session!.state.activePlayer === "player1") ended = false; // stopped on a choice
+        if (humanTurn(app)) playOneStep(app, i);
+        continue;
+      }
+      playOneStep(app, i);
+    }
+    expect(checked).toBeGreaterThanOrEqual(3);
+  });
+
+  it("scrolls the open log back to older lines and back to the newest", () => {
+    const app = startGui(5);
+    // Play until the log no longer fits the panel.
+    for (let i = 0; i < 4000 && app.currentScreen === "match" && app.session!.log.length < 80; i++) {
+      if (!humanTurn(app)) app.tick();
+      else playOneStep(app, i);
+    }
+    expect(app.session!.log.length).toBeGreaterThanOrEqual(80);
+    while (app.view().gui!.dialog) app.dispatch(input.toggleLog); // peek past a pending window
+    if (!app.view().gui!.logShown) app.dispatch(input.toggleLog);
+    const gui = () => app.view().gui!;
+    expect(gui().logShown).toBe(true);
+    const newest = gui().detailLines.map((l) => l.text);
+    expect(newest[0]).toMatch(/^── ログ ▲\d+行 ──$/);
+    expect(app.scrollLog(-1)).toBe(false); // already at the newest
+    expect(app.scrollLog(5)).toBe(true);
+    const older = gui().detailLines.map((l) => l.text);
+    expect(older[0]).toMatch(/▼5行/);
+    // The lines move down by 5: the old top lines now sit 5 lines lower.
+    expect(older.slice(6)).toEqual(newest.slice(1, newest.length - 5));
+    // Far back stops at the first line; reopening the log starts at the newest again.
+    app.scrollLog(100000);
+    expect(gui().detailLines[0]!.text).not.toMatch(/▲/);
+    app.dispatch(input.toggleLog);
+    app.dispatch(input.toggleLog);
+    expect(gui().detailLines.map((l) => l.text)).toEqual(newest);
+  });
+
   it("opens a selection window for pending decisions and resolves it", () => {
     let seen = 0;
     for (const seed of [3, 11, 21]) {
@@ -360,6 +425,35 @@ describe("morph order", () => {
   });
 });
 
+describe("morph swap source", () => {
+  // The same board with the seats swapped: the CPU rushes デネブ and the human's 電王CF morphs. While the human picks
+  // the card to swap in, the board and the window show which field unit it replaces (2026-11-30 request).
+  it("marks the unit the morph swaps out on the board (the window lists only the cards to pick)", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-morph-swap-source.json", import.meta.url), "utf8")))!;
+    app.startSharedMatch(payload);
+    for (let i = 0; i < 30; i++) app.tick();
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("morph_replacement");
+    const gui = app.view().gui!;
+    const marked = gui.rows.flatMap((r) => r.tiles.filter((t) => t.swapFrom).map((t) => `${r.zone}:${t.instanceId}`));
+    expect(marked).toEqual(["battle:XG5-052-41"]);
+    const dialog = gui.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("バトルエリアの「仮面ライダー電王CF」");
+    // 2026-11-30: the window does not repeat the swap source (the board marks it); it lists only the cards to pick.
+    expect(dialog.cards.map((c) => c.instanceId)).not.toContain("XG5-052-41");
+    expect(dialog.cards[0]!.rect.x).toBe(dialog.rect.x + 4);
+    // Picking still swaps: the first card goes in, the morph unit leaves the battle area.
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 30; i++) app.tick();
+    const battle = app.session!.state.players.player1.battle.map((c) => c.instanceId);
+    expect(battle).not.toContain("XG5-052-41");
+    // The next morph unit (W・LT) may react now; the mark follows it and never stays on the unit that left.
+    const after = app.view().gui!.rows.flatMap((r) => r.tiles.filter((t) => t.swapFrom).map((t) => t.instanceId));
+    expect(after).not.toContain("XG5-052-41");
+    expect(after.length).toBeLessThanOrEqual(1);
+  });
+});
+
 describe("rush with an extra command hold", () => {
   // A shared board: XG7-037 (ET, 「追加で自軍コマンドを1つホールドする」) in hand, power 3, and only unit cards
   // in the command zone. Commands are any cards there (atwiki/page-151), but only operations used to count as
@@ -429,6 +523,67 @@ describe("cards an effect shows", () => {
     expect(app.view().gui!.dialog?.buttons.map((b) => b.text)).not.toEqual(["閉じる"]);
   });
 
+  it("shows each reveal one move made in turn (both decks: engine lastReveal.earlier), then the board", () => {
+    // ユーザー報告 2026-11-20「山札の上を見る効果で、見たカードが何か確認できずに処理が進んでしまう」: 公開が 2 回あった操作で、
+    // 最後の 1 回しか窓が開かなかった。
+    const app = startGui(5);
+    const session = app.session!;
+    const mine = session.state.players.player1.deck[0]!;
+    const theirs = session.state.players.player2.deck[0]!;
+    const notice = (seq: number, playerId: "player1" | "player2", card: typeof mine, label: string) => ({
+      seq,
+      playerId,
+      ownerId: playerId,
+      effectLabel: label,
+      from: "deck_top" as const,
+      cards: [{ instanceId: card.instanceId, cardId: card.cardId, destination: "deck_bottom" as const }],
+    });
+    session.state = { ...session.state, lastReveal: { ...notice(2, "player2", theirs, "墨攻撃"), earlier: [notice(1, "player1", mine, "炎神剣")] } };
+    session.version++;
+    let dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("あなたが山札の上から1枚オモテにした（炎神剣）");
+    expect(dialog.cards.map((c) => c.note)).toEqual(["山札の下へ"]);
+    app.dispatch(input.confirm);
+    dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("CPUが山札の上から1枚オモテにした（墨攻撃）");
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog?.buttons.map((b) => b.text)).not.toEqual(["閉じる"]);
+    // 見せた公開は、次の操作で earlier に残っていても、もう開かない。
+    session.state = { ...session.state, lastReveal: { ...notice(3, "player1", mine, "スクランブル"), earlier: [notice(1, "player1", mine, "炎神剣"), notice(2, "player2", theirs, "墨攻撃")] } };
+    session.version++;
+    app.dispatch(input.next); // a board move redraws (the controller caches its view between inputs)
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("（スクランブル）");
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog?.buttons.map((b) => b.text)).not.toEqual(["閉じる"]);
+  });
+
+  it("captions pickable deck cards 「選択可能」 and the look-only ones next to them 「対象外」 (RS-186 プロバイダーベース)", () => {
+    const app = startGui(5);
+    const session = app.session!;
+    const deck = session.state.players.player1.deck.map((c) => c.instanceId);
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "purobaidabesu_deck_top",
+        sourceCardId: "RS-186",
+        kind: "select_unit",
+        validInstanceIds: deck.slice(0, 2),
+        selectedInstanceIds: [],
+        selectCount: 5,
+        optional: true,
+        deckLookInstanceIds: deck,
+      },
+    };
+    session.version++;
+    const cards = app.view().gui!.dialog!.cards;
+    expect(cards.slice(0, 2).map((c) => c.caption)).toEqual(["選択可能", "選択可能"]);
+    expect(cards.slice(2).length).toBeGreaterThan(0);
+    expect(cards.slice(2).every((c) => c.caption === "対象外" && c.note === "対象外")).toBe(true);
+  });
+
   it("shows the deck card a choice is looking at (RM-017 オメデトロフィー)", () => {
     const app = startGui(5);
     const session = app.session!;
@@ -450,7 +605,7 @@ describe("cards an effect shows", () => {
     };
     session.version++;
     const dialog = app.view().gui!.dialog!;
-    expect(dialog.cards.map((c) => [c.instanceId, c.caption])).toEqual([[top.instanceId, "見ている"]]);
+    expect(dialog.cards.map((c) => [c.instanceId, c.caption])).toEqual([[top.instanceId, "選択対象"]]);
     expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 山札の上", "選ぶ: 山札の下"]);
     // Picking the card itself does nothing; the buttons still answer the choice.
     app.dispatch(input.confirm);
@@ -517,6 +672,91 @@ describe("cards an effect shows", () => {
     const version = session.version;
     app.dispatch(input.confirm);
     expect(session.version).not.toBe(version);
+  });
+
+  it("shows the whole deck to look at even when nothing can be picked (XG1-076 ディケイドライバー, shared board bG3HJt8o; engine rules/deckLook.ts)", () => {
+    const app = startGui(5);
+    const session = app.session!;
+    const deck = session.state.players.player1.deck.map((c) => c.instanceId);
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "deck_look",
+        sourceCardId: "XG1-076",
+        kind: "select_unit",
+        validInstanceIds: [],
+        deckLookInstanceIds: deck,
+        selectCount: 1,
+        optional: true,
+      } as never,
+    };
+    session.version++;
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog).toBeTruthy();
+    // The deck cards are there to look at (the window pages through them), none of them can be picked.
+    expect(dialog.cards.length).toBeGreaterThan(0);
+    expect(dialog.cards.every((c) => !c.actionable)).toBe(true);
+    expect(JSON.stringify(dialog.titleLines)).toContain("山札を見る");
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ばない"]);
+    const version = session.version;
+    app.dispatch(input.cancel);
+    app.dispatch(input.confirm);
+    expect(session.version).not.toBe(version);
+    expect(session.state.pendingEffectChoice).toBeFalsy();
+  });
+
+  it("captions every card of a deck look with no target 「対象外」 (XG3-063 ドレイクMF【キャストオフ】, shared board PV34qCqV)", () => {
+    // ドレイクMF's キャストオフ looks at the deck for 「仮面ライダードレイクRF」; this deck has none, so the window shows
+    // the whole deck with only 「選ばない」. The cards were captioned 「選択対象」 and looked like they could all be picked.
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg3-063-deck-look.json", import.meta.url), "utf8")))!);
+    const choice = app.session!.state.pendingEffectChoice!;
+    expect(choice).toMatchObject({ effectId: "deck_look", sourceCardId: "XG3-063", validInstanceIds: [] });
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.length).toBeGreaterThan(0);
+    expect(dialog.cards.every((c) => !c.actionable)).toBe(true);
+    expect(dialog.cards.every((c) => c.caption === "対象外" && c.note === "対象外")).toBe(true);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ばない"]);
+  });
+
+  it("asks whether to use the 「－」 additional condition when power is already enough (XG3-063 キャストオフ → ドレイクRF, engine castoff_pay_mode)", () => {
+    // 2026-11-29: with 7 power, ドレイクMF's キャストオフ always sent ドレイクMF to the power zone to rush ドレイクRF.
+    const app = startGui(5);
+    const session = app.session!;
+    const p1 = session.state.players.player1;
+    const rf = { instanceId: "XG3-064-rf", cardId: "XG3-064" };
+    const mf = { instanceId: "XG3-063-mf", cardId: "XG3-063" };
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      phase: "rush",
+      players: { ...session.state.players, player1: { ...p1, deck: [rf, ...p1.deck], rush: [...p1.rush, mf] } },
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "castoff_pay_mode",
+        sourceCardId: "XG3-063",
+        sourceInstanceId: mf.instanceId,
+        kind: "confirm",
+        validInstanceIds: ["zord_down", "pay_power"],
+        selectedInstanceIds: [],
+        optional: false,
+        castoffMfInstanceId: mf.instanceId,
+        castoffDeckInstanceId: rf.instanceId,
+      },
+    };
+    session.version++;
+    const dialog = app.view().gui!.dialog!;
+    const text = dialog.titleLines.map((l) => l.text).join("");
+    expect(text).toContain("「仮面ライダードレイクRF」の追加条件を使うか");
+    expect(text).toContain("パワーゾーンに送れば必要パワー0");
+    const buttons = dialog.buttons.map((b) => b.text);
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toContain("追加条件を使う（必要パワー0）");
+    expect(buttons[1]).toContain("追加条件を使わない");
   });
 
   it("asks whether to activate before showing the deck top (XG7-042【ライダー大戦の世界】, engine rules/revealGate.ts)", () => {
@@ -653,6 +893,35 @@ describe("choosing the order to put cards on the deck bottom", () => {
     expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: この順で戻す", "選ぶ: 選び直す"]);
   });
 
+  it("titles the order step as the rest of the effect, not as a second 「効果の選択」 (RS-186 プロバイダーベース)", () => {
+    const app = startGui(5);
+    const session = app.session!;
+    const top = session.state.players.player1.deck.slice(0, 5).map((c) => c.instanceId);
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "deck_top_order",
+        sourceCardId: "RS-186",
+        kind: "select_unit",
+        validInstanceIds: top,
+        selectedInstanceIds: [],
+        selectCount: 5,
+        optional: false,
+        deckOrderMeta: { ids: top, undos: 0, to: "top" },
+      },
+    };
+    session.version++;
+    const title = app.view().gui!.dialog!.titleLines.map((l) => l.text).join("");
+    expect(title).toContain("続き「プロバイダーベース」: 山札の上に戻す順番を選ぶ（1番が一番上） 0/5");
+    expect(title).not.toContain("効果の選択");
+    const captions = app.view().gui!.dialog!.cards.map((c) => c.caption);
+    expect(captions.length).toBeGreaterThan(0);
+    expect(captions.every((c) => c === "選択対象")).toBe(true);
+  });
+
   it("draws every line of a two-line question in the accent colour", () => {
     const app = startGui(5);
     const session = app.session!;
@@ -728,5 +997,468 @@ describe("windows that keep cards or rows out of view", () => {
     const before = list.rows[0]!.text;
     app.dispatch(input.scroll("rows", 1));
     expect(gui().list!.rows[0]!.text).not.toBe(before);
+  });
+
+  it("groups the every-action list by card: one line per card with its verbs as buttons, a tap runs that move", () => {
+    const app = startGui(5);
+    app.dispatch(input.allActions);
+    const list = app.view().gui!.list!;
+    const groups = list.groups!;
+    expect(groups.length).toBeGreaterThan(0);
+    // A card's moves share its line (fewer named lines than buttons: the hand cards each have two charges),
+    // and its verbs (no card name repeated) sit inside its lines.
+    const names = groups.map((g) => g.text).filter(Boolean);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.length).toBeLessThan(list.rows.length);
+    const inRect = (r: { x: number; y: number; w: number; h: number }, o: typeof r) => r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h;
+    for (const row of list.rows) {
+      expect(groups.some((g) => inRect(row.rect, g.rect))).toBe(true);
+      expect(inRect(row.rect, list.rect)).toBe(true);
+      for (const name of names) expect(row.text.endsWith(`: ${name}`)).toBe(false);
+    }
+    for (let i = 0; i < list.rows.length; i++)
+      for (let j = i + 1; j < list.rows.length; j++) {
+        const a = list.rows[i]!.rect;
+        const b = list.rows[j]!.rect;
+        expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+      }
+    // A tap on the second button runs the move it shows (the list closes and the move is played).
+    const target = list.rows[1]!;
+    const before = app.session!.state;
+    expect(hitTestGui(app.view().gui!, { x: target.rect.x + 2, y: target.rect.y + 2 })).toEqual({ type: "select", row: 1, confirm: true });
+    app.dispatch(hitTestGui(app.view().gui!, { x: target.rect.x + 2, y: target.rect.y + 2 })!);
+    expect(app.view().gui!.list).toBeUndefined();
+    expect(app.session!.state).not.toBe(before);
+  });
+
+  it("keeps the every-action list's card names and card popups inside the screen on a narrow phone", () => {
+    // 2026-11-21: 「爆竜プテラノドン（種類:バトル進入）」 ran under its verb button on a 390 px phone.
+    for (const seed of [1, 2, 3, 4]) {
+      const app = new AppController({
+        platform: testPlatform(),
+        viewport: { width: 375, height: 667 },
+        fontPx: 14,
+        cpuDelayFrames: 0,
+        seed: () => seed,
+        gui: true,
+        layouts: { match: computeWebGuiGeometry, deck: computeWebDeckGeometry },
+      });
+      app.dispatch(input.select(3, true));
+      let checked = 0;
+      for (let i = 0; i < 400 && checked < 12 && !app.session?.over; i++) {
+        if (humanTurn(app) && !app.view().gui!.dialog && i % 3 === 0) {
+          app.dispatch(input.allActions);
+          const gui = app.view().gui!;
+          for (const group of gui.list?.groups ?? []) {
+            expect(measureText(group.text, gui.geometry.fontPx), group.text).toBeLessThanOrEqual(group.nameRect.w);
+          }
+          for (const row of gui.list?.rows ?? []) expect(measureText(row.text, gui.geometry.fontPx), row.text).toBeLessThanOrEqual(row.rect.w);
+          checked++;
+          app.dispatch(input.cancel);
+          // The rightmost card's popup stays on the screen (2026-11-21: it ran past a 375 px phone's edge).
+          const tile = app.view().gui!.rows.flatMap((r) => r.tiles).filter((t) => t.actionable).sort((a, b) => b.rect.x - a.rect.x)[0];
+          if (tile) {
+            app.dispatch(hitTestGui(app.view().gui!, { x: tile.rect.x + tile.rect.w / 2, y: tile.rect.y + tile.rect.h / 2 })!);
+            const popup = app.view().gui!.popup;
+            if (popup) {
+              expect(popup.rect.x + popup.rect.w + 14).toBeLessThanOrEqual(375);
+              for (const line of popup.info ?? []) expect(measureText(line.text, 14), line.text).toBeLessThanOrEqual(line.rect.w);
+            }
+            app.dispatch(input.cancel);
+          }
+        }
+        if (humanTurn(app)) playOneStep(app, i);
+        else app.tick();
+      }
+      expect(checked).toBeGreaterThan(0);
+    }
+  });
+
+  it("shows a card's stats and first effect line under the name in its popup", () => {
+    const app = startGui(3);
+    for (let i = 0; i < 200 && !(humanTurn(app) && !app.view().gui!.dialog); i++) {
+      if (humanTurn(app)) playOneStep(app, i);
+      else app.tick();
+    }
+    const gui = app.view().gui!;
+    const handRow = gui.rows.length - 1;
+    const tile = gui.rows[handRow]!.tiles.find((t) => t.actionable)!;
+    app.dispatch(hitTestGui(gui, { x: tile.rect.x + 2, y: tile.rect.y + 4 })!);
+    const popup = app.view().gui!.popup!;
+    const def = app.session!.state.definitions[tile.cardId]!;
+    expect(popup.title).toBe(def.name);
+    expect(popup.info![0]!.text).toContain(`必要パワー${def.powerCost}`);
+    // The verb rows start under the info lines.
+    const lastInfo = popup.info![popup.info!.length - 1]!.rect;
+    expect(popup.rows[0]!.rect.y).toBeGreaterThanOrEqual(lastInfo.y + lastInfo.h);
+    expect(popup.rows[popup.rows.length - 1]!.rect.y + popup.rows[popup.rows.length - 1]!.rect.h).toBeLessThanOrEqual(popup.rect.y + popup.rect.h + 1);
+  });
+});
+
+describe("rush paid with a コール unit chosen first", () => {
+  // A shared board (2026-10-31, reworked so the MA command is released): データス (※コールMA) in the rush area,
+  // マジレッド (MA) in hand, a released MA command. The rush is a move of the hand card, so a tap on データス offered
+  // nothing and the player could not start from the コール unit to keep the command released.
+  function callBoard(): AppController {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-call-rush.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+  function tileAt(app: AppController, id: string): { row: number; slot: number } {
+    const gui = app.view().gui!;
+    const row = gui.rows.findIndex((r) => r.tiles.some((t) => t.instanceId === id));
+    return { row, slot: gui.rows[row]!.tiles.findIndex((t) => t.instanceId === id) };
+  }
+  function expectHeldByCall(app: AppController): void {
+    const me = app.session!.state.players.player1;
+    expect(app.session!.state.pendingCommandPayment).toBeUndefined();
+    expect(me.rush.map((c) => c.instanceId)).toContain("XG7-014-38");
+    expect(me.rush.find((c) => c.instanceId === "XG5-046-35")!.commandHeld).toBe(true);
+    expect(me.command.find((c) => c.instanceId === "XG7-014-40")!.commandHeld).toBeFalsy();
+  }
+
+  it("lights the コール unit; its 「コール」 opens the selection window of the cards it pays the rush of", () => {
+    const app = callBoard();
+    const at = tileAt(app, "XG5-046-35");
+    expect(app.view().gui!.rows[at.row]!.tiles[at.slot]!.actionable).toBe(true);
+    app.dispatch(input.focusTile(at.row, at.slot));
+    app.dispatch(input.confirm);
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    expect(rows).toEqual(["コール（ホールドしてラッシュするカードを選ぶ）"]);
+    app.dispatch(input.select(0, true));
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("コール: データスをホールドしてラッシュするカードを選ぶ");
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual(["XG7-014-38"]);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["コールをやめる"]);
+    app.dispatch(input.confirm);
+    expectHeldByCall(app);
+  });
+
+  it("「コールをやめる」 closes the window without a move", () => {
+    const app = callBoard();
+    const at = tileAt(app, "XG5-046-35");
+    app.dispatch(input.focusTile(at.row, at.slot));
+    app.dispatch(input.confirm);
+    app.dispatch(input.select(0, true));
+    const before = app.session!.version;
+    app.dispatch(input.cancel);
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog).toBeUndefined();
+    expect(app.session!.version).toBe(before);
+    expect(app.session!.state.players.player1.hand.map((c) => c.instanceId)).toContain("XG7-014-38");
+  });
+
+  it("dropping the hand card on the コール unit holds the unit", () => {
+    const app = callBoard();
+    app.dropCard("XG7-014-38", { instanceId: "XG5-046-35" });
+    expectHeldByCall(app);
+  });
+
+  it("still offers both the command and the unit when the rush starts from the hand card", () => {
+    const app = callBoard();
+    const at = tileAt(app, "XG7-014-38");
+    app.dispatch(input.focusTile(at.row, at.slot));
+    app.dispatch(input.confirm);
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toEqual(["XG7-014-40", "XG5-046-35"]);
+  });
+});
+
+describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush area", () => {
+  // Shared board 2026-11-29: 赤射 gave カブトRF 「レッド」, so ダイタンケン could rush from its popup
+  // (begin_zord_setup), but dragging it to the rush area said 「そこへは動かせません」.
+  function board(): AppController {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg6-006-zord-drop.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+
+  it("starts the zord rush and finishes it through the material and payment windows", () => {
+    const app = board();
+    app.dropCard("XG6-006-36", { zone: "player1:rush" });
+    const state = () => app.session!.state;
+    expect(app.view().gui!.message ?? "").not.toContain("そこへは動かせません");
+    expect(state().pendingZordSetup?.zordInstanceId).toBe("XG6-006-36");
+    expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toEqual(["XG2-066-26"]);
+    app.dispatch(input.confirm);
+    expect(state().pendingCommandPayment?.sourceInstanceId).toBe("XG6-006-36");
+    app.dispatch(input.confirm);
+    const me = state().players.player1;
+    expect(state().pendingZordSetup).toBeUndefined();
+    expect(state().pendingCommandPayment).toBeUndefined();
+    expect(me.rush.map((c) => c.instanceId)).toContain("XG6-006-36");
+    expect(me.rush.map((c) => c.instanceId)).not.toContain("XG2-066-26");
+    expect(me.hand.map((c) => c.instanceId)).not.toContain("XG6-006-36");
+  });
+
+  it("still refuses a drop on a zone the card cannot go to", () => {
+    const app = board();
+    app.dropCard("XG6-006-36", { zone: "player1:battle" });
+    expect(app.session!.state.pendingZordSetup).toBeUndefined();
+    expect(app.session!.state.players.player1.hand.map((c) => c.instanceId)).toContain("XG6-006-36");
+  });
+});
+
+describe("RK-080 超変身 swapping the same two units", () => {
+  // A shared board: RK-080 超変身 with RK-103 クウガPF stacked, XG2-073 クウガ and RS-299 VRVマスター in the rush area.
+  // Swapping back and forth (1) froze the board: the selection window looked the stacked card up by instance id and found
+  // its 「このターンラッシュした」 modifier first (no cardId), so every frame threw; (2) VRVマスター fired only for a card
+  // not yet rushed this turn, and its revealed card was never shown.
+  function swap(app: AppController): void {
+    // The legal activation names the unit to replace (one per unit), so only the stacked card is left to pick.
+    for (const type of ["activate_resident_operation", "resolve_effect_choice"]) {
+      const index = app.session!.humanOptions().findIndex((o) => o.action.type === type);
+      expect(index).toBeGreaterThanOrEqual(0);
+      app.session!.chooseHuman(index);
+      app.tick();
+      app.view();
+    }
+  }
+
+  it("keeps drawing the selection window and fires VRVマスター on every swap", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf8")))!;
+    app.startSharedMatch(payload);
+    const vrvLogs = () => app.session!.state.log.filter((l) => l.includes("nottemiNaika")).length;
+    const before = vrvLogs();
+    for (let round = 1; round <= 4; round++) {
+      swap(app);
+      expect(vrvLogs()).toBe(before + round);
+      const reveal = app.session!.state.lastReveal!;
+      expect(reveal.sourceCardId).toBe("RS-299");
+      expect(reveal.cards.map((c) => [c.cardId, c.destination])).toEqual([["RK-146", "deck_top"]]);
+      app.dispatch(input.confirm); // close the reveal window
+    }
+  });
+});
+
+describe("choose any number of cards (check window)", () => {
+  // RK-080 超変身「スタートフェイズを終えるとき…好きな枚数選び…これに重ねて置いてもよい」: each pick used to take the card
+  // out of the window at once. Now cards are checked in place (tap again to uncheck) and 「選択を確定」 sends them (2026-11-05).
+  function superHenshinBoard(app: AppController) {
+    const session = app.session!;
+    const state = structuredClone(session.state);
+    const deck = testEngine.deckApi.build([
+      { cardId: "RK-080", count: 1 },
+      { cardId: "RK-029", count: 1 },
+      { cardId: "RK-102", count: 1 },
+      { cardId: "RK-103", count: 1 },
+    ]);
+    const me = state.players.player1;
+    const instances = deck.map((def, i) => ({ instanceId: `${def.id}-x${i}`, cardId: def.id }));
+    for (const def of deck) state.definitions[def.id] = def;
+    me.operation = [instances[0]!];
+    me.hand = [...instances.slice(1), ...me.hand];
+    const ids = instances.slice(1).map((c) => c.instanceId);
+    state.pendingEffectChoice = {
+      playerId: "player1",
+      phasePlayerId: "player1",
+      sourceCardId: "RK-080",
+      sourceInstanceId: instances[0]!.instanceId,
+      effectId: "rk080_stack_from_hand",
+      kind: "select_unit",
+      validInstanceIds: ids,
+      selectCount: ids.length,
+      optional: true,
+    } as never;
+    session.state = state;
+    session.version++;
+    return ids;
+  }
+
+  const labels = (gui: GuiView) => gui.dialog!.buttons.map((b) => b.text);
+
+  it("checks cards in place, unchecks on a second tap, and sends them on 確定", () => {
+    const app = startGui(5);
+    const ids = superHenshinBoard(app);
+    const handBefore = app.session!.state.players.player1.hand.length;
+    let gui = app.view().gui!;
+    expect(gui.dialog!.cards.map((c) => c.instanceId)).toEqual(ids);
+    expect(labels(gui).some((t) => t.startsWith("選択を確定"))).toBe(false);
+
+    // Check the first two cards: they stay in the window, marked.
+    app.dispatch(input.confirm);
+    app.dispatch(input.pageNext);
+    app.dispatch(input.confirm);
+    gui = app.view().gui!;
+    expect(app.session!.state.pendingEffectChoice!.selectedInstanceIds ?? []).toEqual([]); // nothing sent yet
+    expect(gui.dialog!.cards.map((c) => c.instanceId)).toEqual(ids);
+    expect(gui.dialog!.cards.map((c) => !!c.checked)).toEqual([true, true, false]);
+    expect(gui.dialog!.titleLines[0]!.text).toContain("2/3");
+    expect(labels(gui)).toContain("選択を確定（2枚）");
+
+    // Uncheck the second one again.
+    app.dispatch(input.confirm);
+    gui = app.view().gui!;
+    expect(gui.dialog!.cards.map((c) => !!c.checked)).toEqual([true, false, false]);
+    expect(labels(gui)).toContain("選択を確定（1枚）");
+
+    // Check the third and confirm.
+    app.dispatch(input.pageNext);
+    app.dispatch(input.confirm);
+    const confirm = app.view().gui!.dialog!.buttons.findIndex((b) => b.text === "選択を確定（2枚）");
+    app.dispatch(input.select(ids.length + confirm, true));
+    const state = app.session!.state;
+    expect(state.pendingEffectChoice).toBeUndefined();
+    const stacked = state.players.player1.operation[0]!.stackedCards!.map((c) => c.instanceId);
+    expect(stacked).toEqual([ids[0], ids[2]]);
+    expect(state.players.player1.hand.length).toBe(handBefore); // 2 placed, 2 drawn
+  });
+
+  it("a choice that keeps selectCount 1 but is marked multiPick also checks cards in place (RS-444 etc., 2026-11-21)", () => {
+    const app = startGui(5);
+    const ids = superHenshinBoard(app);
+    const session = app.session!;
+    const state = structuredClone(session.state);
+    // The same board, declared the way the engine opens 「N体まで」 choices whose rules read selectCount 1.
+    state.pendingEffectChoice = { ...state.pendingEffectChoice!, selectCount: 1, multiPick: { limit: 3 } };
+    session.state = state;
+    session.version++;
+    app.dispatch(input.confirm);
+    const gui = app.view().gui!;
+    expect(app.session!.state.pendingEffectChoice!.selectedInstanceIds ?? []).toEqual([]);
+    expect(gui.dialog!.cards.map((c) => !!c.checked)).toEqual([true, false, false]);
+    expect(gui.dialog!.titleLines[0]!.text).toContain("1/3");
+    expect(ids.length).toBe(3);
+  });
+
+  it("without multiPick, a selectCount 1 choice still sends each pick at once", () => {
+    const app = startGui(5);
+    superHenshinBoard(app);
+    const session = app.session!;
+    const state = structuredClone(session.state);
+    state.pendingEffectChoice = { ...state.pendingEffectChoice!, selectCount: 1 };
+    session.state = state;
+    session.version++;
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.dialog?.cards.some((c) => c.checked) ?? false).toBe(false);
+  });
+
+  it("clears every check with 選び直す", () => {
+    const app = startGui(5);
+    superHenshinBoard(app);
+    app.dispatch(input.confirm);
+    const gui = app.view().gui!;
+    const reset = gui.dialog!.buttons.findIndex((b) => b.text.startsWith("選び直す"));
+    expect(reset).toBeGreaterThanOrEqual(0);
+    app.dispatch(input.select(gui.dialog!.cards.length + reset, true));
+    expect(app.view().gui!.dialog!.cards.some((c) => c.checked)).toBe(false);
+  });
+});
+
+describe("Replacing with RK-080 超変身: the field unit first, then the stacked card", () => {
+  // The same shared board, with a second アマダム unit (XG2-073 クウガ) in the rush area.
+  function swapBoard(): AppController {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf8")))!;
+    const me = payload.state.players.player1;
+    me.rush = [...me.rush, { instanceId: "XG2-073-99", cardId: "XG2-073" }];
+    app.startSharedMatch(payload);
+    return app;
+  }
+  function tileAt(app: AppController, id: string): { row: number; slot: number } {
+    const gui = app.view().gui!;
+    const row = gui.rows.findIndex((r) => r.tiles.some((t) => t.instanceId === id));
+    return { row, slot: gui.rows[row]!.tiles.findIndex((t) => t.instanceId === id) };
+  }
+  function tap(app: AppController, id: string): void {
+    const at = tileAt(app, id);
+    app.dispatch(input.focusTile(at.row, at.slot));
+    app.dispatch(input.confirm);
+  }
+
+  it("tapping 超変身 asks for the field unit on the board, then opens the stacked cards", () => {
+    const app = swapBoard();
+    // The 常駐 pile's card (web-pocket opens it from the peek window).
+    app.dispatch(input.openCards(["RK-080-2"], "自分の常駐", { x: 0, y: 0, w: 40, h: 40 }));
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    const verb = rows.findIndex((t) => t.includes("常駐オペレーションを起動"));
+    expect(verb).toBeGreaterThanOrEqual(0);
+    app.dispatch(input.select(verb, true));
+    const gui = app.view().gui!;
+    expect(gui.footer).toContain("置き換える場のユニットを選ぶ");
+    expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+    // Picking the target on the board runs the move at once.
+    const at = tileAt(app, "XG2-073-99");
+    app.dispatch(input.focusTile(at.row, at.slot));
+    const pending = app.session!.state.pendingEffectChoice!;
+    expect(pending.effectId).toBe("rider_pass_card");
+    expect(pending.selectedInstanceIds).toEqual(["XG2-073-99"]);
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("と置き換える重ねたカードを選ぶ");
+    expect(dialog.cards.map((c) => c.instanceId)).toContain("RK-103-5");
+  });
+
+  it("tapping the field unit starts 超変身 with that unit picked, so only the stacked card is asked", () => {
+    const app = swapBoard();
+    tap(app, "XG2-073-32");
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    const verb = rows.findIndex((t) => t.includes("で置き換える"));
+    expect(verb).toBeGreaterThanOrEqual(0);
+    app.dispatch(input.select(verb, true));
+    const pending = app.session!.state.pendingEffectChoice!;
+    expect(pending.effectId).toBe("rider_pass_card");
+    expect(pending.selectedInstanceIds).toEqual(["XG2-073-32"]);
+    expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toContain("RK-103-5");
+  });
+
+  // 追加条件を持つ重ねたカード（2026-11-30）: クウガRM（7－）を、置き換えるユニット以外の「アマダム」を捨札にして出す。
+  it("a stacked card with an additional condition asks for the material, never the unit being replaced", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf8")))!;
+    const me = payload.state.players.player1;
+    me.rush = [...me.rush, { instanceId: "XG2-073-99", cardId: "XG2-073" }, { instanceId: "RK-103-77", cardId: "RK-103" }];
+    me.operation = me.operation.map((op) => ({ ...op, stackedCards: [{ instanceId: "RK-271-88", cardId: "RK-271" }] }));
+    app.startSharedMatch(payload);
+    tap(app, "XG2-073-32");
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    app.dispatch(input.select(rows.findIndex((t) => t.includes("で置き換える")), true));
+    expect(app.session!.state.pendingEffectChoice!.validInstanceIds).toEqual(["RK-271-88"]);
+    const cards = app.view().gui!.dialog!.cards.map((c) => c.instanceId);
+    app.dispatch(input.select(cards.indexOf("RK-271-88"), true));
+    const pending = app.session!.state.pendingEffectChoice!;
+    expect(pending.effectId).toBe("rider_pass_material");
+    expect(pending.validInstanceIds).toEqual(["XG2-073-99", "RK-103-77"]);
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("追加条件の素材を選ぶ");
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual(expect.arrayContaining(["XG2-073-99", "RK-103-77"]));
+  });
+});
+
+describe("GuiMatch: phase ended for the human because nothing else was legal", () => {
+  // A shared board (2026-11-06): ライドラプター's pick (仮面ライダー龍騎) is open after rushing マジブルー. After the pick
+  // the only legal move is ending the rush phase, so assist ended it silently and it looked like the effect ended it.
+  it("says why the rush phase ended on its own", () => {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-ride-raptor-auto-end.json", import.meta.url), "utf8")))!);
+    expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toEqual(["XG4-078-32"]);
+    app.dispatch(input.confirm);
+    const state = () => app.session!.state;
+    expect(state().players.player1.rush.map((c) => c.instanceId)).toContain("XG4-078-32");
+    for (let i = 0; i < 60 && state().phase === "rush"; i++) app.tick();
+    expect(state().phase).toBe("battle");
+    expect(app.view().gui!.toast).toBe("できる行動がないのでラッシュ終了");
+    expect(app.session!.log).toContain("（できる行動がないのでラッシュフェイズを自動で終了）");
+  });
+});
+
+describe("popupCardInfo", () => {
+  it("joins the stats a card has and keeps only the first effect line", () => {
+    expect(popupCardInfo({ id: "X", name: "x", type: "unit", powerCost: 0, bp: 1000, size: "S", category: ["WB"], text: "※これが撃破されたとき、1点ダメージを受ける。 【二撃目】ほか" } as never)).toEqual([
+      "必要パワー0 ・ BP1000 ・ S ・ WB",
+      "※これが撃破されたとき、1点ダメージを受ける。",
+    ]);
+    expect(popupCardInfo({ id: "Y", name: "y", type: "operation", powerCost: 2 } as never)).toEqual(["必要パワー2"]);
+    expect(popupCardInfo(undefined)).toEqual([]);
+  });
+});
+
+describe("dropSharedEnd", () => {
+  it("keeps what differs between one card's verbs", () => {
+    expect(dropSharedEnd(["パワーにチャージ", "コマンドにチャージ"])).toEqual(["パワー", "コマンド"]);
+    expect(dropSharedEnd(["ラッシュ", "アタック"])).toEqual(["ラッシュ", "アタック"]);
+    expect(dropSharedEnd(["パワーにチャージ"])).toEqual(["パワーにチャージ"]);
+    // Nothing left to tell them apart: unchanged.
+    expect(dropSharedEnd(["Aにチャージ", "Bにチャージ"])).toEqual(["Aにチャージ", "Bにチャージ"]);
   });
 });

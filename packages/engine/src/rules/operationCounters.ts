@@ -1,3 +1,6 @@
+import { collectCallLeadFieldUnits } from "./callLead";
+import { afterCommandCardsLeft } from "./commandLeaveRefill";
+import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
 import { applyXg5AttackWin, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
 import { xg5BattleUsesPrintedBp } from "./xg5/xg5Fields";
 import { rm2AfterBattle } from "./rm/rm2Effects";
@@ -65,7 +68,7 @@ import {
   parsePowerCost,
 } from "../core/catalog";
 import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
-import { findInZone, opponent, removeAt, takeFromDeckTop, updatePlayer } from "../core/helpers";
+import { findInZone, opponent, removeAt, takeFromDeckTop, updatePlayer, turnPlayerOf } from "../core/helpers";
 import { drawToDiscardFromDeck } from "./pendingChoices";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { resolveDestroyedFactEffects } from "./leaveEffects";
@@ -77,6 +80,8 @@ import {
 } from "./destroyTriggerQueue";
 import { getCostWindowMetadata, isCostWindowSatisfied } from "../core/costWindow";
 import { buildLogEntry } from "../log/formatLog";
+import { noteLeaveStarted, recordCardMove, withEffectBattleScope } from "../log/effectScope";
+import { currentShuffleEpoch } from "../core/deckShuffle";
 import { resolveDestroyerDamageByText } from "./destroyerTextEffects";
 import {
   applyRk1DestroyerDamage,
@@ -321,6 +326,15 @@ export function canPayCounterCategoryHold(
   if (categories.length === 0) return true;
   // RK-036 仮面ライダーライア【運命への反抗】: 同じカテゴリのカードを自軍コマンドゾーンから捨札にして使える（rules/rk/rk2UnitEffects.ts）。
   if (rk2RaiaDiscardCandidates(player, definitions, categories).length > 0) return true;
+  // リード（XG7-055 ※リードET 等）を持つ場のユニットも、カウンターを使うためのコマンドとしてホールドできる（R-KW-READ-01・
+  // atwiki/page-2250 A2）。単色なら、コマンドゾーンにそのカテゴリがなくてもよい（R-KW-CALL-01 補足）。以前はここで見ておらず、
+  // 場のリードしか払えるものがないと「ラッシュされたとき」の窓が開かなかった（atwiki/page-198 Q1）。
+  if (
+    collectCallLeadFieldUnits(player, definitions, "lead", categories).length > 0 &&
+    (categories.length === 1 || allCategoriesExistInCommandZone(player, definitions, categories))
+  ) {
+    return true;
+  }
   if (!allCategoriesExistInCommandZone(player, definitions, categories)) return false;
   if (hasReleasedCommandForCategories(player, definitions, categories)) return true;
   return (
@@ -420,6 +434,21 @@ function discardHandCounter(
 }
 
 export function hasBattleCounterReactions(
+  state: GameState,
+  defenderId: PlayerId,
+  defenderInstanceId: string,
+  attackerPlayerId?: PlayerId,
+  attackerInstanceId?: string,
+): boolean {
+  if (hasBattleCounterReactionsFromHand(state, defenderId, defenderInstanceId, attackerPlayerId, attackerInstanceId)) return true;
+  // RS-325【マジチケット】: コマンドゾーンのカウンターも手札にあるものとして窓を開くかを見る（rules/magiTicketStage.ts。faq-rider-1 RK-036 Q1）。
+  return magiTicketCounterCandidates(state, defenderId).some((c) => {
+    const staged = stageMagiTicket(state, defenderId, c.instanceId, "counter_category");
+    return !!staged && hasBattleCounterReactionsFromHand(staged, defenderId, defenderInstanceId, attackerPlayerId, attackerInstanceId);
+  });
+}
+
+function hasBattleCounterReactionsFromHand(
   state: GameState,
   defenderId: PlayerId,
   defenderInstanceId: string,
@@ -571,7 +600,7 @@ export function openMiracleKikoudanChoice(
       effectId: MIRACLE_KIKOUDAN_CHOICE_EFFECT_ID,
       sourceCardId: "RS-214",
       kind: "select_commands",
-      phasePlayerId: state.activePlayer,
+      phasePlayerId: turnPlayerOf(state),
       validInstanceIds: heldIds,
       selectedInstanceIds: [],
       selectCount: Math.min(2 * copies, heldIds.length),
@@ -614,7 +643,7 @@ export function applyMechanicNinjaCounter(
   counterInstanceId: string,
   recruitInstanceId: string | undefined,
   pending: PendingBattle,
-): { state: GameState; log: string; battleCancelled: boolean } {
+): { state: GameState; log: string; battleCancelled: boolean; paused?: boolean } {
   const discarded = discardHandCounter(state, defenderId, counterInstanceId);
   if (!discarded) {
     return {
@@ -625,6 +654,7 @@ export function applyMechanicNinjaCounter(
   }
   let nextState = discarded.state;
   let defender = nextState.players[defenderId];
+  let recruited = false;
   if (recruitInstanceId && collectMechanicNinjaRecruits(nextState, defenderId).includes(recruitInstanceId)) {
     const found = findInZone(defender, "command", recruitInstanceId);
     if (found) {
@@ -632,8 +662,40 @@ export function applyMechanicNinjaCounter(
       const recruit = { ...found.card };
       delete recruit.commandHeld;
       defender = { ...defender, command, rush: [...defender.rush, recruit] };
+      recruited = true;
+      // 効果の結果のログ（log/effectScope.ts）。バトルの処理の途中で使うカウンターなので、差分では書けなかった。
+      recordCardMove(
+        { instanceId: recruitInstanceId, from: { owner: defenderId, zone: "command" }, to: { owner: defenderId, zone: "rush" }, faceDown: false, destroyed: false },
+        { epoch: currentShuffleEpoch() },
+      );
     }
   }
+  nextState = { ...nextState, ...updatePlayer(nextState, defenderId, defender) };
+  if (recruited) {
+    // カードがコマンドゾーンを離れたとき、RS-238【プロジェットカノン】を処理の途中で発動でき、
+    // それを解決してから「その後、」の続きを実行する（grnrngr/faq-rider-1 RK-008 Q1・Q2）。
+    const resumeActive = nextState.activePlayer;
+    const refilled = afterCommandCardsLeft({ ...nextState, activePlayer: pending.attackerPlayerId }, defenderId, 1);
+    if (refilled.pendingEffectChoice) {
+      // 選択の間はバトルの反応ウィンドウを止めておき、続きを実行するときに戻す（core/applyAction.ts の後処理）。
+      return {
+        state: { ...refilled, pendingBattle: undefined, rk1MechanicNinjaResume: { defenderId, activePlayer: resumeActive, pendingBattle: pending } },
+        log: buildLogEntry(defenderId, "play_counter", "RK-008", nextState.definitions, "mechanic_ninja:recruit"),
+        battleCancelled: false,
+        paused: true,
+      };
+    }
+  }
+  return finishMechanicNinjaCounter(nextState, defenderId, pending);
+}
+
+/** RK-008: 「その後、アタックされたユニットを自軍コマンドゾーンにホールド状態で置く。このとき、バトルは行われない」。 */
+export function finishMechanicNinjaCounter(
+  state: GameState,
+  defenderId: PlayerId,
+  pending: PendingBattle,
+): { state: GameState; log: string; battleCancelled: boolean } {
+  let defender = state.players[defenderId];
   let battleCancelled = false;
   const attacked = findInZone(defender, "battle", pending.defenderInstanceId);
   if (attacked && defender.command.length < COMMAND_ZONE_MAX) {
@@ -644,8 +706,13 @@ export function applyMechanicNinjaCounter(
       command: [...defender.command, { instanceId: attacked.card.instanceId, cardId: attacked.card.cardId, commandHeld: true }],
     };
     battleCancelled = true;
+    // 効果の結果のログ（log/effectScope.ts）。
+    recordCardMove(
+      { instanceId: attacked.card.instanceId, from: { owner: defenderId, zone: "battle" }, to: { owner: defenderId, zone: "command" }, faceDown: false, destroyed: false },
+      { epoch: currentShuffleEpoch() },
+    );
   }
-  nextState = { ...nextState, ...updatePlayer(nextState, defenderId, defender) };
+  const nextState = { ...state, ...updatePlayer(state, defenderId, defender) };
   return {
     state: nextState,
     log: buildLogEntry(
@@ -750,7 +817,9 @@ function rushCounterConditionMet(
   const snapshot = state.rushedBpSnapshot?.instanceId === rushedInstanceId ? state.rushedBpSnapshot.bp : undefined;
   if (isShippuNinjaCard(state, counterCardId)) return (snapshot ?? bp) <= 8000;
   if (isMusicBoxClockCard(state, counterCardId)) {
-    return isSmallUnit(state.definitions, rushed.card) && bp >= 4000;
+    // 宏のオルゴール時計も、ラッシュされた時点の BP で判定する（「ラッシュしたとき」の【覚醒】で BP6000 になった
+    // XG3-076 仮面ライダーアギトには使えない。atwiki/page-198 Q6）。
+    return isSmallUnit(state.definitions, rushed.card) && (snapshot ?? bp) >= 4000;
   }
   // XG7-027 雷撃ディスク「敵軍Sユニットがラッシュされたとき」（rules/xg7/xg7Effects.ts）。
   if (isXg7RushCounterCard(counterCardId)) return xg7RushCounterConditionMet(state, rushed.card, rushed.ownerId, rusherId, userId);
@@ -1116,6 +1185,20 @@ export function applyShippuNinjaCounter(
     };
   }
 
+  // ラッシュしたユニットの効果で BP0 以下になっていたユニットは、それが山札に戻されても撃破される
+  // （RS-210 ゴーマ16世【大地動転の玉】「はい、発動します。」grnrngr/faq-card-4 RS-210 Q1）。撃破は R-BP-02 のルールの撃破で行う。
+  const bpZero: string[] = [];
+  for (const pid of ["player1", "player2"] as const) {
+    for (const zone of ["battle", "rush"] as const) {
+      for (const c of discarded.state.players[pid][zone]) {
+        if (c.instanceId === pending.rushedInstanceId) continue;
+        const def = discarded.state.definitions[c.cardId];
+        if (!def || def.type !== "unit" || typeof def.bp !== "number" || def.bp <= 0) continue;
+        if (effectiveBp(discarded.state, pid, c) <= 0) bpZero.push(c.instanceId);
+      }
+    }
+  }
+
   const [, rush] = removeAt(owner.rush, found.index);
   const nextOwner = {
     ...owner,
@@ -1127,6 +1210,7 @@ export function applyShippuNinjaCounter(
     state: {
       ...discarded.state,
       ...updatePlayer(discarded.state, ownerId, nextOwner),
+      ...(bpZero.length > 0 ? { bpZeroRuleDestroyIds: [...(discarded.state.bpZeroRuleDestroyIds ?? []), ...bpZero] } : {}),
     },
     log: buildLogEntry(defenderId, "play_counter", discarded.cardId, state.definitions, "shippu_ninja"),
   };
@@ -1153,7 +1237,7 @@ export function applyDinoGutsCounter(
   // ルール: R-START-05, R-WIN-03 — ひくべきときにひけなければ敗北（公式FAQ RS-027 Q4）。
   // RS-122【海底探査】があれば下からひくことを選べる（faq-card-2 RS-122 Q1）。
   return {
-    state: drawToDiscardFromDeck(discarded.state, ownerId, phasePlayerId ?? state.activePlayer, drawCost),
+    state: drawToDiscardFromDeck(discarded.state, ownerId, phasePlayerId ?? turnPlayerOf(state), drawCost),
     log: buildLogEntry(
       ownerId,
       "play_counter",
@@ -1331,6 +1415,15 @@ function mutualDestructionOrderMatters(state: GameState, ctx: MutualDestructionC
 
 /** Event Listener から呼ばれるバトル解決の実装本体。 */
 export function resolveBattlePendingCore(
+  state: GameState,
+  pending: PendingBattle,
+): { state: GameState; log: string } {
+  // 効果で行うバトル（アタックではない）で撃破したユニットは、その効果の結果に書く（log/effectScope.ts。アタックのバトルの
+  // 撃破はルールの処理なので書かない）。
+  return pending.effectBattle ? withEffectBattleScope(() => resolveBattlePendingCoreImpl(state, pending)) : resolveBattlePendingCoreImpl(state, pending);
+}
+
+function resolveBattlePendingCoreImpl(
   state: GameState,
   pending: PendingBattle,
 ): { state: GameState; log: string } {
@@ -2009,6 +2102,17 @@ export function finalizeLeavePending(
       [pending.fromZone]: rest,
       battle: [...(pending.fromZone === "battle" ? rest : owner.battle), found.card],
     };
+    // 効果の結果のログ: 動かしたその場で記録する（log/effectScope.ts）。
+    recordCardMove(
+      {
+        instanceId: pending.instanceId,
+        from: { owner: pending.ownerPlayerId, zone: pending.fromZone },
+        to: { owner: pending.ownerPlayerId, zone: "battle" },
+        faceDown: false,
+        destroyed: false,
+      },
+      { epoch: currentShuffleEpoch(), leave: true },
+    );
     return {
       ...state,
       pendingLeave: undefined,
@@ -2165,6 +2269,23 @@ export function finalizeLeavePending(
         ? "deck"
         : pending.toZone;
 
+  // 効果の結果のログ: 場を離れたユニットを、動かしたその場で記録する（log/effectScope.ts。差分では作らない）。
+  // 「撃破されたとき」などこの離場で発動する効果は、このあとのイベントの処理の区切りで、それぞれの効果の結果になる。
+  recordCardMove(
+    {
+      instanceId: pending.instanceId,
+      from: { owner: pending.ownerPlayerId, zone: pending.fromZone },
+      to: {
+        owner: pending.ownerPlayerId,
+        zone: effectiveToZone,
+        ...(effectiveToZone === "deck" && !toDeckInstead ? { spot: pending.toZone === "deck_bottom" ? "bottom" : "top" } : {}),
+      },
+      faceDown: discardAsDamage,
+      destroyed: isDestructionLeave(pending),
+    },
+    { epoch: currentShuffleEpoch(), leave: true },
+  );
+
   const leaveFx = emitUnitLeftZoneAndResolve(nextStateBase, {
     ownerPlayerId: pending.ownerPlayerId,
     instanceId: pending.instanceId,
@@ -2280,6 +2401,8 @@ export function tryLeaveField(
   state: GameState,
   intent: LeaveIntent,
 ): { state: GameState; deferred: boolean } {
+  // 効果の結果のログ: この操作で場を離れ始めたユニット。バトルによる撃破はルールの処理（log/effectScope.ts）。
+  noteLeaveStarted(intent.instanceId, intent.registerEligible === true || intent.battleOpponentInstanceId !== undefined);
   // XG7-008【アースの戦士】（撃破したユニットを捨札にするかわりに除外する。rules/xg7/xg7Fields.ts）。
   intent = xg7AdjustLeaveIntent(state, intent);
   // RS-303【シティガーディアンズ隊長】: 撃破されたとき、「戦闘員」2体をかわりに捨札にしてもよい。
