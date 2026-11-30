@@ -76,7 +76,10 @@ function applyCompetition(
   const dest = (mine: number, theirs: number) =>
     mine > theirs ? "hand" : mine < theirs ? "deck_bottom" : "deck_top";
   const revealedState = recordReveal(
-    { ...state, players: { ...state.players, [playerId]: nextP1, [enemyId]: nextP2 } },
+    (() => {
+      const withMine: GameState = { ...state, ...updatePlayer(state, playerId, nextP1) };
+      return { ...withMine, ...updatePlayer(withMine, enemyId, nextP2) };
+    })(),
     {
       playerId,
       ownerId: playerId,

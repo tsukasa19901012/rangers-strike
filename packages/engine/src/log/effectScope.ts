@@ -84,6 +84,11 @@ let modes: ("rule" | "effect" | "effect_battle")[] = [];
 /** この操作で場を離れ始めたユニットと、そのときの区切りの種類（反応の窓をはさんで後で離れるとき用）。 */
 let leaveCauses = new Map<string, "rule" | "effect" | "effect_battle">();
 let disabled: () => boolean = () => false;
+/**
+ * 1回の書き換えでゾーンから消えて、どこにも入らなかったカード（相手のゾーンへの移動・2回に分けた書き換えの前半）。あとの
+ * 書き換えでどこかのゾーンに入ったら、その移動として記録する（recordPlayerUpdate）。
+ */
+let orphans = new Map<string, { from: { owner: PlayerId; zone: RecordedZone }; fromFaceDown: boolean }>();
 
 /** CPU の探索の中かどうかを返す関数を登録する（core/applyAction.ts。import の循環を避けるため）。 */
 export function setEffectScopeDisabled(fn: () => boolean): void {
@@ -94,6 +99,7 @@ export function resetEffectScope(): void {
   if (records.length > 0) records = [];
   if (modes.length > 0) modes = [];
   if (leaveCauses.size > 0) leaveCauses = new Map();
+  if (orphans.size > 0) orphans = new Map();
 }
 
 /** 区切りの始めに取っておく番号。 */
@@ -279,8 +285,9 @@ export function recordPlayerUpdate(owner: PlayerId, before: unknown, after: unkn
       (removed ??= new Map()).set(card.instanceId, { zone, card });
     }
   }
-  if (!removed) return;
+  if (!removed && orphans.size === 0) return;
   const epoch = currentEpoch();
+  const placed = new Set<string>();
   for (const zone of ZONES) {
     const was = b[zone];
     const now = a[zone];
@@ -288,10 +295,16 @@ export function recordPlayerUpdate(owner: PlayerId, before: unknown, after: unkn
     const had = new Set((was ?? []).map((c) => c.instanceId));
     now.forEach((card, index) => {
       if (had.has(card.instanceId)) return;
-      const from = removed!.get(card.instanceId);
-      if (!from) return;
+      const here = removed?.get(card.instanceId);
+      const orphan = here ? undefined : orphans.get(card.instanceId);
+      if (!here && !orphan) return;
+      placed.add(card.instanceId);
+      if (orphan) orphans.delete(card.instanceId);
+      // 同じゾーンに戻しただけ（山札から抜いてシャッフルしてから上に戻す等）は移動にしない。
+      if (orphan && orphan.from.owner === owner && orphan.from.zone === zone) return;
       const spot: "top" | "bottom" | undefined = zone !== "deck" ? undefined : index === 0 ? "top" : index === now.length - 1 ? "bottom" : undefined;
-      const fromLoc = { owner, zone: from.zone };
+      const fromLoc = here ? { owner, zone: here.zone } : orphan!.from;
+      const fromFaceDown = here ? here.card.faceDown === true : orphan!.fromFaceDown;
       const toLoc = { owner, zone, ...(spot ? { spot } : {}) };
       // 効果の処理がこの移動を先に記録していれば（RK-008 等）、そちらを使う。
       const prev = lastRecordOf(card.instanceId);
@@ -308,9 +321,12 @@ export function recordPlayerUpdate(owner: PlayerId, before: unknown, after: unkn
         consumed: false,
         identifiedOnly: false,
         generic: true,
-        ...(from.card.faceDown ? { fromFaceDown: true } : {}),
+        ...(fromFaceDown ? { fromFaceDown: true } : {}),
       });
     });
+  }
+  for (const [id, { zone, card }] of removed ?? []) {
+    if (!placed.has(id)) orphans.set(id, { from: { owner, zone }, fromFaceDown: card.faceDown === true });
   }
 }
 
