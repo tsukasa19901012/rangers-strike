@@ -428,7 +428,7 @@ describe("morph order", () => {
 describe("morph swap source", () => {
   // The same board with the seats swapped: the CPU rushes デネブ and the human's 電王CF morphs. While the human picks
   // the card to swap in, the board and the window show which field unit it replaces (2026-11-30 request).
-  it("marks the unit the morph swaps out on the board and as the first card of the window", () => {
+  it("marks the unit the morph swaps out on the board (the window lists only the cards to pick)", () => {
     const app = startGui(5);
     const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-morph-swap-source.json", import.meta.url), "utf8")))!;
     app.startSharedMatch(payload);
@@ -439,10 +439,9 @@ describe("morph swap source", () => {
     expect(marked).toEqual(["battle:XG5-052-41"]);
     const dialog = gui.dialog!;
     expect(dialog.titleLines.map((l) => l.text).join("")).toContain("バトルエリアの「仮面ライダー電王CF」");
-    expect(dialog.swapFrom?.instanceId).toBe("XG5-052-41");
-    // The swap source is only shown: the pickable cards start after it, and it is not among them.
+    // 2026-11-30: the window does not repeat the swap source (the board marks it); it lists only the cards to pick.
     expect(dialog.cards.map((c) => c.instanceId)).not.toContain("XG5-052-41");
-    expect(dialog.cards[0]!.rect.x).toBeGreaterThan(dialog.swapFrom!.rect.x);
+    expect(dialog.cards[0]!.rect.x).toBe(dialog.rect.x + 4);
     // Picking still swaps: the first card goes in, the morph unit leaves the battle area.
     app.dispatch(input.confirm);
     for (let i = 0; i < 30; i++) app.tick();

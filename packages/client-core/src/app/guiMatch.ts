@@ -103,11 +103,6 @@ export type GuiDialogView = {
   moreLeft: number;
   moreRight: number;
   marks: ScrollMark[];
-  /**
-   * モーフ・カメンライドの選択: 選んだカードと入れ替わる場のユニット（選べない。最初のカードの位置に「入れ替え元」で出す）。
-   * 盤面の同じユニットにも印（GuiTileView.swapFrom）を付ける。
-   */
-  swapFrom?: GuiTile & { rect: Rect; caption: string; captionRect: Rect };
 };
 
 export type GuiView = {
@@ -1642,17 +1637,8 @@ export class GuiMatch {
     const g = this.geometry;
     const rowH = g.tileH + g.lineHeight + 2;
     const room = g.board.y + g.board.h - this.dialogRect().y - g.lineHeight * (6 + this.dialogEffectLines());
-    // The swap source (モーフの入れ替え元) takes the first slot of the selection window.
-    const lead = this.revealOpen ? 0 : this.swapLead();
-    const rows = Math.max(1, Math.min(3, Math.ceil((count + lead) / per), Math.floor(room / rowH)));
-    return Math.max(1, per * rows - lead);
-  }
-
-  /** 1 when the selection window shows the field unit a morph / kamen ride swaps out before its cards. */
-  private swapLead(): number {
-    const id = swapSourceInstanceId(this.state());
-    const at = id ? locateInstance(this.state(), id) : null;
-    return at && (at.zone === "battle" || at.zone === "rush") ? 1 : 0;
+    const rows = Math.max(1, Math.min(3, Math.ceil(count / per), Math.floor(room / rowH)));
+    return per * rows;
   }
 
   /** Lines of effect text the selection window shows: a few on the Vita, more where the board is tall. */
@@ -1796,25 +1782,16 @@ export class GuiMatch {
       // ほかはカードのある場所（自バトル など）。
       const pickCaption = (at: { player: string; zone: string }) =>
         orderChoice ? "選択対象" : at.zone === "deck" ? "選択可能" : `${at.player === HUMAN ? "自" : "敵"}${zoneLabel(at.zone)}`;
-      const lead = this.swapLead();
-      let swapFrom: GuiDialogView["swapFrom"];
       if (cardItems.length > 0) {
         y += 2;
-        if (lead > 0) {
-          const at = locateInstance(state, swapFromId!)!;
-          const rect = { x: base.x + 4, y, w: g.tileW, h: g.tileH };
-          const tile = cardTile(this.engine, state, at.player, at.zone, at.card, fitTile, false, false);
-          swapFrom = { ...tile, rect, caption: clipLine("入れ替え元", fitTile), captionRect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.lineHeight } };
-        }
         const shown = cardItems.slice(this.dialogOffset, this.dialogOffset + visible);
-        shown.forEach((item, at0) => {
-          const slot = at0 + lead;
+        shown.forEach((item, slot) => {
           const at = locateInstance(state, item.id)!;
           const viewing = item.items.length === 0;
           const viewNote = viewNoteOf(item.id);
           // A card the human is looking at is face up to them, even from the enemy deck.
           const tile = cardTile(this.engine, state, viewing ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
-          const index = this.dialogOffset + at0;
+          const index = this.dialogOffset + slot;
           const rect = { x: base.x + 4 + (slot % per) * (g.tileW + g.tileGap), y: y + Math.floor(slot / per) * (g.tileH + g.lineHeight + 2), w: g.tileW, h: g.tileH };
           cards.push({
             ...tile,
@@ -1831,7 +1808,7 @@ export class GuiMatch {
           });
           if (index === this.dialogCursor) detailCard = { cardId: tile.kind === "hidden" ? null : at.card.cardId, hidden: tile.kind === "hidden" };
         });
-        y += Math.ceil((shown.length + lead) / per) * (g.tileH + g.lineHeight + 2);
+        y += Math.ceil(shown.length / per) * (g.tileH + g.lineHeight + 2);
         const moreRight = Math.max(0, cardItems.length - this.dialogOffset - visible);
         if (this.dialogOffset > 0 || moreRight > 0) {
           marks.push(...scrollMarks("cards", this.dialogOffset, moreRight, "枚", { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight }));
@@ -1878,7 +1855,6 @@ export class GuiMatch {
         moreLeft: this.dialogOffset,
         moreRight: Math.max(0, cardItems.length - this.dialogOffset - visible),
         marks,
-        ...(swapFrom ? { swapFrom } : {}),
       };
     }
 

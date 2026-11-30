@@ -1099,17 +1099,6 @@ export function MatchView(props: {
                 </View>
               )}
             </Index>
-            <Show when={dialog().swapFrom}>
-              {(from) => (
-                <>
-                  <Tile tile={from()} rect={from().rect} focused={false} targetable={false} dimmed={false} actionable={false} />
-                  <View class="absolute rounded-[7] border-[3] border-fuchsia-400" style={at({ x: from().rect.x - 3, y: from().rect.y - 3, w: from().rect.w + 6, h: from().rect.h + 6 })} />
-                  <View class="absolute flex-row justify-center overflow-hidden" style={at(from().captionRect)}>
-                    <Text class="text-xs text-fuchsia-300 font-bold">{swapLabel(from().captionRect.w)}</Text>
-                  </View>
-                </>
-              )}
-            </Show>
             <Index each={dialog().cards}>
               {(card) => (
                 <>
