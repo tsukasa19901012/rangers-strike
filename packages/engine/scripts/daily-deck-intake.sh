@@ -6,7 +6,7 @@
 # scripts/import-shared-decks.ts と scripts/import-record-decks.ts のとおり。
 # 増えた・変わったデッキがあれば、それだけで短い自己対戦（Lv2 同士）を回して、エンジンが落ちないかを確かめる。
 # SKIP_FETCH=1 のときは env ファイルを読まない（- を渡せばよい）。
-# 結果は <作業用ディレクトリ>/summary.md（PR の本文）と changed（true / false）に書く。
+# 結果は <作業用ディレクトリ>/summary.md（PR の本文）と changed・ok（true / false。ok は確認が全部通ったか）に書く。
 set -euo pipefail
 
 env_file="${1:?使い方: daily-deck-intake.sh <env ファイル> [作業用ディレクトリ]}"
@@ -36,6 +36,7 @@ records_total=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(proce
 
 if [ "${#ids[@]}" -eq 0 ]; then
   echo false > "$work/changed"
+  echo false > "$work/ok"
   echo "新しいデッキはない（共有デッキ ${shared_total} 個・対戦記録 ${records_total} 戦を確認）"
   exit 0
 fi
@@ -58,6 +59,14 @@ console.log(`${lines.length} 試合: 決着 ${lines.length - failed.length - und
 for (const g of failed) console.log(`  - 例外 ${g.d1} vs ${g.d2}（--only ${g.game}）: ${g.error.slice(0, 120)}`);
 for (const g of undecided) console.log(`  - 決着なし ${g.d1} vs ${g.d2}（--only ${g.game}）`);
 ' "$work/smoke/shard-0.jsonl")
+smoke_bad=$(node -e '
+const fs = require("fs");
+const p = process.argv[1];
+const lines = fs.existsSync(p) ? fs.readFileSync(p, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
+console.log(lines.length === 0 ? 1 : lines.filter((g) => g.error || !g.winner).length);
+' "$work/smoke/shard-0.jsonl")
+# 自動でマージしてよいか: デッキの決まりのテストが通り、自己対戦が最後まで動き、例外も決着なしも 0。
+if [ "$test_ok" = 1 ] && [ "$smoke_run" = 1 ] && [ "$smoke_bad" = 0 ]; then echo true > "$work/ok"; else echo false > "$work/ok"; fi
 
 {
   echo "本番に保存されたデッキから、新しい・組み直されたデッキを \`packages/engine/arena-decks\` に取り込みます（毎朝の自動実行）。"

@@ -2,6 +2,8 @@ name: Daily deck intake
 
 # 毎朝 4:00（日本時間）に、本番に保存された共有デッキ（deck:*）と対戦記録の自作デッキ（game:*）を読み、
 # 新しい・組み直されたデッキを packages/engine/arena-decks に取り込む PR（ブランチ deck-intake/daily）を作るか更新する。
+# デッキの決まりのテストと新しいデッキだけの自己対戦が全部通った日は、その PR をそのままマージする（ユーザーの指示、2026-11-30）。
+# どれかが失敗した日は PR を残して止まる。
 # 本番は読むだけ。鍵はリポジトリの Secrets（KV_REST_API_URL・KV_REST_API_READ_ONLY_TOKEN、読み取り専用）から渡す。
 # 手順の中身は packages/engine/scripts/daily-deck-intake.sh。Actions の画面の「Run workflow」で今すぐ動かせる。
 
@@ -81,4 +83,11 @@ jobs:
           else
             gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$work/summary.md" --assignee tsukasa19901012 || \
               gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$work/summary.md"
+          fi
+          if [ "$(cat "$work/ok")" = true ]; then
+            gh pr merge "$BRANCH" --merge --delete-branch
+            echo "確認が全部通ったのでマージした" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::確認に失敗したデッキがあるので、PR を残してマージしない"
+            echo "確認に失敗したので、PR を残した（マージしていない）" >> "$GITHUB_STEP_SUMMARY"
           fi
