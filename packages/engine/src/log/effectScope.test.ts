@@ -150,6 +150,26 @@ describe("その場の記録（log/effectScope.ts）", () => {
     expect(got.map((m) => `${m.from.zone}>${m.to.zone}`)).toEqual(["deck>rush", "rush>discard"]);
   });
 
+  it("相手のゾーンへの移動・2回に分けた書き換えも、消えたカードがあとで入ったときに記録する（同じゾーンに戻しただけは移動にしない）", () => {
+    const seq = effectResultSeq();
+    const card = { instanceId: "X:a", cardId: "TST" };
+    const p2 = withCard("battle", "X:a").players.player2;
+    const p1 = base.players.player1;
+    // 相手のバトルエリアから自分の手札へ（プレイヤーごとに1回ずつ書き換える）。
+    recordPlayerUpdate("player2", p2, { ...p2, battle: p2.battle.filter((c) => c.instanceId !== "X:a") });
+    const p1b = { ...p1, hand: [...p1.hand, card] };
+    recordPlayerUpdate("player1", p1, p1b);
+    // 山札から抜いて、同じ山札に戻す。
+    const d = withCard("deck", "X:b", "player1").players.player1;
+    const out = { ...d, deck: d.deck.filter((c) => c.instanceId !== "X:b") };
+    recordPlayerUpdate("player1", d, out);
+    recordPlayerUpdate("player1", out, { ...out, deck: [{ instanceId: "X:b", cardId: "TST" }, ...out.deck] });
+    const after = { ...base, players: { player1: p1b, player2: { ...p2, battle: p2.battle.filter((c) => c.instanceId !== "X:a") } } };
+    expect(recordedSince(seq, after).map((m) => `${m.instanceId} ${m.from.owner}.${m.from.zone}>${m.to.owner}.${m.to.zone}`)).toEqual([
+      "X:a player2.battle>player1.hand",
+    ]);
+  });
+
   it("書いた記録だけを使い済みにできる（consumeRecordedMoves。書かなかった共通の書き換えの記録は外側の区切りに回る）", () => {
     const seq = effectResultSeq();
     const p0 = withCard("deck", "X:a").players.player2;

@@ -15,7 +15,7 @@ import { DECK_ORDER_THEN } from "../deckOrderThen";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, updatePlayer } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -295,7 +295,7 @@ function putEnemyRushIntoBattle(state: GameState, ownerId: PlayerId, instanceId:
     rush: ready.rush.filter((c) => c.instanceId !== instanceId),
     battle: [...ready.battle, card],
   });
-  return { ...prepared, players: { ...prepared.players, [ownerId]: moved } };
+  return { ...prepared, ...updatePlayer(prepared, ownerId, moved) };
 }
 
 function zectOrderTargets(state: GameState, enemyId: PlayerId): string[] {
