@@ -31,6 +31,8 @@ for (const r of records) {
     if (!id?.startsWith("custom:") || !Array.isArray(cards)) continue;
     const key = id.slice("custom:".length);
     if (!/^[0-9a-z]+$/.test(key)) continue;
+    // 対人戦の記録は両方のデッキが custom:pvp なので、id では見分けられない（取り込むと毎回別のデッキで上書きされる）。
+    if (key === "pvp") continue;
     const prev = decks.get(key);
     if (!prev || prev.at < r.at) decks.set(key, { at: r.at, cards: [...cards] });
   }
