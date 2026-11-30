@@ -32,3 +32,11 @@ describe("--decks の「名前=重み」", () => {
     expect(resolveDeckPool("starters,arena").ids).toEqual(resolveDeckList("starters,arena"));
   });
 });
+
+describe("名指ししたときだけ使うグループ", () => {
+  it("custom（キーカード指定のデッキ）は arena に入らず、--decks custom で選べる", () => {
+    const custom = resolveDeckList("custom");
+    expect(custom).toContain("custom-decade-houou-dekapink");
+    expect(resolveDeckList("arena").filter((id) => custom.includes(id))).toEqual([]);
+  });
+});

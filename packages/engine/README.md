@@ -174,7 +174,7 @@ ARENA_PROCS=4 scripts/cpu-arena-par.sh --a 3 --b 2 --games 40   # 4 プロセス
 ```
 
 `--b-src <別の作業ツリーの src/ai/index.ts>` で改良前の AI と比べられます。
-`--decks` には、スターターのほかに [arena-decks/](arena-decks/README.md) の大会のデッキ・atwiki のデッキサンプルから組んだデッキ・ブログ等のデッキ（`zero-one`、`wiki-1716`、`blog-rabbit-9303419` など）も渡せます。まとめて `starters`・`arena`・`wiki`・`blog`・`livedoor`・`blog2`・`rstournament` とも書けます（`selfplay.ts` も同じ。最後の 3 つは `arena`・`blog` に入らず、名指ししたときだけ使います。`rstournament` は計測用のテスト用デッキです）。
+`--decks` には、スターターのほかに [arena-decks/](arena-decks/README.md) の大会のデッキ・atwiki のデッキサンプルから組んだデッキ・ブログ等のデッキ（`zero-one`、`wiki-1716`、`blog-rabbit-9303419` など）も渡せます。まとめて `starters`・`arena`・`wiki`・`blog`・`livedoor`・`blog2`・`rstournament`・`shared`・`records`・`custom` とも書けます（`selfplay.ts` も同じ。`livedoor` 以降の 6 つは `arena`・`blog` に入らず、名指ししたときだけ使います。`custom` はキーカードを指定して組んだデッキです。`rstournament` は計測用のテスト用デッキです）。
 学習した価値ネットワークを試すときは `--nna <重みの JSON> [--nn-blend 0.5]`、レベル設定を片側だけ変えるときは `--oa` / `--ob`（例 `--ob '{"valueNetBlend":0}'` で B を手書きの評価だけの Lv5 にする）を使います。
 自己対戦データの集め方・学習・重みの同梱は [scripts/nn/README.md](scripts/nn/README.md) にまとめています。
 人と CPU の対戦の記録（ブラウザ版が終局時に送るもの。[apps/web-pocket](../../apps/web-pocket/README.md) の `scripts/list-game-records.mjs` で読み出す）は
