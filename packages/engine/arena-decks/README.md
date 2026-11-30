@@ -14,6 +14,19 @@
 | `night-fever` | ナイトフィーバー | 2008 春 フェスティバル ガンスリンガー（上位の半数以上が使用） |
 | `blue-yellow-rush` | 青黄速攻 | 2008 夏 ツアーフェスティバル チャンピオン大会 優勝 |
 
+## 毎朝の自動取り込み
+
+`.github/workflows/daily-deck-intake.yml` が毎朝 4:00（日本時間）に、下の 2 つ（共有デッキと対戦記録のデッキ）をまとめて取り込みます。
+新しいデッキか組み直されたデッキがあった日だけ、ブランチ `deck-intake/daily` の PR を作るか更新します（まだマージしていなければ、同じ PR に足していきます）。
+PR の本文には、取り込むデッキの一覧と、デッキの決まりのテスト・新しいデッキだけの短い自己対戦（Lv2 同士、1 デッキ 4 試合ほど）の結果が入ります。
+この PR は Actions が作るので、ふだんの CI は自動では走りません。確認は上の 2 つで代わりにしています。
+
+- 鍵: リポジトリの Settings → Secrets and variables → Actions に `KV_REST_API_URL` と `KV_REST_API_READ_ONLY_TOKEN`（読み取り専用）。
+- Settings → Actions → General の「Allow GitHub Actions to create and approve pull requests」をオンにしておく。
+- 今すぐ動かす: Actions の「Daily deck intake」→「Run workflow」。
+- 手元で同じことをする: `packages/engine/scripts/daily-deck-intake.sh <鍵の .env> [作業用ディレクトリ]`。
+- 学習に使うのは、次に自己対戦を回すときです（`--decks` に `shared` と `records` を入れる）。毎日学習し直すわけではありません。
+
 ## 共有されたデッキ（`shared-<id>.json`、グループ `shared`）
 
 アプリのデッキ作りで「共有する」から短い URL にされたデッキ（/?d=<id>）。実際に遊ぶ人が組んだデッキなので、CPU の学習と計測に使います。
