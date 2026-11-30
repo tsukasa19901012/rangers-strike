@@ -1,0 +1,47 @@
+{
+  "id": "record-dmx2djzenhk",
+  "name": "対戦記録のデッキ（ヒドラー兵・仮面ライダーザビーMF・マシンゼクトロン）",
+  "source": "本番の対戦記録 custom:dmx2djzenhk",
+  "entries": [
+    {
+      "cardId": "RK-056",
+      "count": 3
+    },
+    {
+      "cardId": "RK-058",
+      "count": 3
+    },
+    {
+      "cardId": "RK-091",
+      "count": 3
+    },
+    {
+      "cardId": "RK-135",
+      "count": 3
+    },
+    {
+      "cardId": "RK-209",
+      "count": 3
+    },
+    {
+      "cardId": "RS-071",
+      "count": 3
+    },
+    {
+      "cardId": "RS-080",
+      "count": 13
+    },
+    {
+      "cardId": "RS-242",
+      "count": 3
+    },
+    {
+      "cardId": "RS-303",
+      "count": 3
+    },
+    {
+      "cardId": "RS-586",
+      "count": 3
+    }
+  ]
+}

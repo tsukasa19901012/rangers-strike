@@ -1,0 +1,67 @@
+{
+  "id": "record-dmx2iktggt3",
+  "name": "対戦記録のデッキ（レッドファルコン・スーパーレスキュー・ランドライオン）",
+  "source": "本番の対戦記録 custom:dmx2iktggt3",
+  "entries": [
+    {
+      "cardId": "PR-019",
+      "count": 3
+    },
+    {
+      "cardId": "RS-014",
+      "count": 2
+    },
+    {
+      "cardId": "RS-023",
+      "count": 3
+    },
+    {
+      "cardId": "RS-136",
+      "count": 3
+    },
+    {
+      "cardId": "RS-189",
+      "count": 3
+    },
+    {
+      "cardId": "RS-190",
+      "count": 3
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-258",
+      "count": 3
+    },
+    {
+      "cardId": "RS-259",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-351",
+      "count": 2
+    },
+    {
+      "cardId": "SR-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-006",
+      "count": 2
+    }
+  ]
+}

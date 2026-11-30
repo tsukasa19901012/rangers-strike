@@ -1,0 +1,71 @@
+{
+  "id": "record-dmx1w4flppo",
+  "name": "対戦記録のデッキ（キバットベルト・ウエイクアップ！・仮面ライダーキバGF）",
+  "source": "本番の対戦記録 custom:dmx1w4flppo",
+  "entries": [
+    {
+      "cardId": "BK-019",
+      "count": 3
+    },
+    {
+      "cardId": "RK-237",
+      "count": 1
+    },
+    {
+      "cardId": "RK-239",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-253",
+      "count": 3
+    },
+    {
+      "cardId": "RK-312",
+      "count": 1
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RK-316",
+      "count": 2
+    },
+    {
+      "cardId": "RK-323",
+      "count": 3
+    },
+    {
+      "cardId": "RK-326",
+      "count": 3
+    },
+    {
+      "cardId": "RK-327",
+      "count": 2
+    },
+    {
+      "cardId": "RK-328",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-053",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

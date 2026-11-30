@@ -1,0 +1,67 @@
+{
+  "id": "record-dmx3cma5nll",
+  "name": "対戦記録のデッキ（守護獣プテラノドン・アバレンオー・爆竜トリケラトプス）",
+  "source": "本番の対戦記録 custom:dmx3cma5nll",
+  "entries": [
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 3
+    },
+    {
+      "cardId": "RS-052",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-104",
+      "count": 3
+    },
+    {
+      "cardId": "RS-167",
+      "count": 2
+    },
+    {
+      "cardId": "RS-230",
+      "count": 3
+    },
+    {
+      "cardId": "RS-231",
+      "count": 2
+    },
+    {
+      "cardId": "RS-232",
+      "count": 1
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-015",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 3
+    }
+  ]
+}

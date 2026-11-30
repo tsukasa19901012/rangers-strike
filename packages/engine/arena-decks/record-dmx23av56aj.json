@@ -1,0 +1,67 @@
+{
+  "id": "record-dmx23av56aj",
+  "name": "対戦記録のデッキ（仮面ライダーキバGF・マジブルー・マジピンク）",
+  "source": "本番の対戦記録 custom:dmx23av56aj",
+  "entries": [
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RS-018",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-143",
+      "count": 3
+    },
+    {
+      "cardId": "RS-224",
+      "count": 3
+    },
+    {
+      "cardId": "RS-247",
+      "count": 3
+    },
+    {
+      "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-328",
+      "count": 2
+    },
+    {
+      "cardId": "RS-329",
+      "count": 3
+    },
+    {
+      "cardId": "RS-335",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-013",
+      "count": 2
+    }
+  ]
+}
