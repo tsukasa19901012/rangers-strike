@@ -392,7 +392,12 @@ function PileCardFace(props: { card: PileCard }) {
 }
 
 /** `covered`: a unit rides this vehicle and is drawn over all but its left edge. */
-type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean };
+type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean };
+
+/** 「入れ替え元」, or 「入替元」 when the tile is too narrow for it (text-xs = 12 px a letter). */
+function swapLabel(width: number): string {
+  return width >= 12 * 5 + 4 ? "入れ替え元" : "入替元";
+}
 
 function Tile(props: TileState) {
   const badgeH = 20;
@@ -429,8 +434,18 @@ function Tile(props: TileState) {
       <Show when={!props.focused && props.targetable}>
         <View class="absolute rounded-[7] border-[3] border-rose-400" style={at({ x: props.rect.x - 3, y: props.rect.y - 3, w: props.rect.w + 6, h: props.rect.h + 6 })} />
       </Show>
-      <Show when={!props.focused && !props.targetable && props.actionable && !props.dimmed}>
+      <Show when={!props.focused && !props.targetable && props.actionable && !props.dimmed && !props.swapFrom}>
         <View class="absolute rounded-[6] border-[2] border-amber-400" style={at({ x: props.rect.x - 2, y: props.rect.y - 2, w: props.rect.w + 4, h: props.rect.h + 4 })} />
+      </Show>
+      {/* モーフ・カメンライドの入れ替え元: 選択ウィンドウで選ぶカードと入れ替わるユニット。 */}
+      <Show when={props.swapFrom}>
+        <View class="absolute rounded-[7] border-[3] border-fuchsia-400" style={at({ x: props.rect.x - 3, y: props.rect.y - 3, w: props.rect.w + 6, h: props.rect.h + 6 })} />
+        <View
+          class="absolute flex-row items-center justify-center bg-fuchsia-500 rounded-[3]"
+          style={{ insetL: props.rect.x - 3, insetT: props.rect.y + 2, width: props.rect.w + 6, height: 18 }}
+        >
+          <Text class="text-xs text-white font-bold">{swapLabel(props.rect.w + 6)}</Text>
+        </View>
       </Show>
     </>
   );
@@ -886,6 +901,7 @@ export function MatchView(props: {
                     targetable={tile().targetable}
                     dimmed={tile().dimmed}
                     actionable={tile().actionable}
+                    swapFrom={tile().swapFrom}
                   />
                 )}
               </Index>
@@ -1068,6 +1084,10 @@ export function MatchView(props: {
         {(dialog) => (
           <>
             <View class="absolute rounded-[10] bg-[#020617a0]" style={at(g().board)} />
+            {/* モーフ・カメンライドの入れ替え元: 盤面のそのユニットは暗くせず、印を上に出す（2026-11-30）。 */}
+            <Index each={v().rows.flatMap((row) => row.tiles.filter((tile) => tile.swapFrom))}>
+              {(tile) => <Tile tile={tile()} rect={tile().rect} focused={false} targetable={false} dimmed={false} actionable={false} swapFrom />}
+            </Index>
             <View
               class="absolute rounded-[12] bg-[#0b1220f5] border-[2] border-amber-400 shadow-lg"
               style={at({ x: dialog().rect.x - 6, y: dialog().rect.y - 6, w: dialog().rect.w + 12, h: dialog().rect.h + 12 })}

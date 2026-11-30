@@ -271,17 +271,20 @@ export function replayEvents(
             detail: (effect && effectSnippet(defs[cardId]?.text, effect)) || text,
           });
         } else if (action === "morph_swap") {
-          // 「player2|morph_swap|<one>|<name>|<other>」: the one now on the field came in, the other went.
+          // 「player2|morph_swap|<out>|<name>|<in>|mz=<area>,<zone>」: <in> came onto the field, <out> went to <zone>.
+          // Older lines have no mz=: the one now on the field came in, the other went.
           const otherId = detail ?? "";
-          const inId = findOnBoard(next, actor, cardId) ? cardId : findOnBoard(next, actor, otherId) ? otherId : cardId;
-          const outId = inId === cardId ? otherId : cardId;
+          const zoned = parts.slice(5).some((p) => p.startsWith("mz="));
+          const inId = zoned ? otherId : findOnBoard(next, actor, cardId) ? cardId : findOnBoard(next, actor, otherId) ? otherId : cardId;
+          const outId = inId === cardId && !zoned ? otherId : cardId;
           events.push({
             kind: "morph",
             actor,
             cardId: inId,
             instanceId: findOnBoard(next, actor, inId),
             title: `モーフ：${name(inId)}`,
-            detail: defs[outId] ? `${name(outId)} と入れ替わった` : line(entry),
+            // The log line names both units and their area/zone (2026-11-29 request); old lines only the one that went.
+            detail: zoned ? line(entry) : defs[outId] ? `${name(outId)} と入れ替わった` : line(entry),
           });
         } else if (EFFECT_ACTIONS.has(action)) {
           // Markers that only say an effect found nothing to do (「rk039:no_targets」) are not worth a step of their own.
