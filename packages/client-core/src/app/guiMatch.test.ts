@@ -1372,6 +1372,28 @@ describe("Replacing with RK-080 超変身: the field unit first, then the stacke
     expect(pending.selectedInstanceIds).toEqual(["XG2-073-32"]);
     expect(app.view().gui!.dialog!.cards.map((c) => c.instanceId)).toContain("RK-103-5");
   });
+
+  // 追加条件を持つ重ねたカード（2026-11-30）: クウガRM（7－）を、置き換えるユニット以外の「アマダム」を捨札にして出す。
+  it("a stacked card with an additional condition asks for the material, never the unit being replaced", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf8")))!;
+    const me = payload.state.players.player1;
+    me.rush = [...me.rush, { instanceId: "XG2-073-99", cardId: "XG2-073" }, { instanceId: "RK-103-77", cardId: "RK-103" }];
+    me.operation = me.operation.map((op) => ({ ...op, stackedCards: [{ instanceId: "RK-271-88", cardId: "RK-271" }] }));
+    app.startSharedMatch(payload);
+    tap(app, "XG2-073-32");
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    app.dispatch(input.select(rows.findIndex((t) => t.includes("で置き換える")), true));
+    expect(app.session!.state.pendingEffectChoice!.validInstanceIds).toEqual(["RK-271-88"]);
+    const cards = app.view().gui!.dialog!.cards.map((c) => c.instanceId);
+    app.dispatch(input.select(cards.indexOf("RK-271-88"), true));
+    const pending = app.session!.state.pendingEffectChoice!;
+    expect(pending.effectId).toBe("rider_pass_material");
+    expect(pending.validInstanceIds).toEqual(["XG2-073-99", "RK-103-77"]);
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("追加条件の素材を選ぶ");
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual(expect.arrayContaining(["XG2-073-99", "RK-103-77"]));
+  });
 });
 
 describe("GuiMatch: phase ended for the human because nothing else was legal", () => {
