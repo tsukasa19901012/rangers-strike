@@ -6,7 +6,7 @@ import type { GameState } from "../types/game";
 import { createStarterGame } from "../verticalSlice/createStarterGame";
 import { redactNewLogLines } from "../view/viewFor";
 import { act as specAct, actLegal as specActLegal, inst as sInst, powerCards as specPower, specState } from "../cardSpec/RS1-001-023.helpers";
-import { createResultCutter, effectResultNotice, noteResultOnLine } from "./effectResult";
+import { createResultCutter, effectResultNotice, noteResultOnLine, takeFallbackMoves } from "./effectResult";
 import { formatGameLog } from "./formatLog";
 
 const MALE = sUnit("SPEC-MALE", { category: "OT", bp: 2000, features: ["男"] });
@@ -178,6 +178,8 @@ describe("同じ操作で解決した効果が2つ以上あるとき（効果ご
     s = cut(s);
     expect(s.log.at(-1)).toBe(`player1|named_effect|${unitId}|${name}|a|res=mv,${x!.instanceId},player1.hand,player1.discard,p`);
     expect(logs).toEqual([`player1|named_effect|${unitId}|${name}|b|res=mv,${y!.instanceId},player1.hand,player1.discard,p`]);
+    // 手で作った盤面（updatePlayer を通さない）なので、移動は差分で書く。予備の差分の目印（effectResultGuard.setup.ts）は外す。
+    expect(takeFallbackMoves()).toHaveLength(2);
   });
 
   it("1つの区切りに効果の行が2つあるときは、どちらの結果か分けられないので書かない", () => {

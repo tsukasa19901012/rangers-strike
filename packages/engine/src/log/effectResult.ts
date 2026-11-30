@@ -144,6 +144,23 @@ export function describeEffectResult(
   return all.length > 0 ? all.join(";") : null;
 }
 
+let fallbackMoves: string[] = [];
+/**
+ * 差分の結果がカードの移動（`mv`）を作ったこと（その場で記録しなかった移動。log/effectScope.ts）。移動はすべてその場で記録するので、
+ * 差分の移動は予備（記録し忘れた処理の目印）。テストでは src/testing/effectResultGuard.setup.ts が、これが出たテストを失敗にする。
+ */
+function noteFallbackMoves(diff: string | null): void {
+  if (!diff) return;
+  for (const item of diff.split(";")) if (item.startsWith("mv,")) fallbackMoves.push(item);
+}
+
+/** 差分で作った移動（予備）を取り出して空にする（テスト用）。 */
+export function takeFallbackMoves(): string[] {
+  const out = fallbackMoves;
+  fallbackMoves = [];
+  return out;
+}
+
 /** その場で記録した移動（log/effectScope.ts）を `res=` の項目にする（describeEffectResult の `mv` と同じ形）。 */
 export function recordedMoveItems(moves: readonly RecordedMove[], before: GameState | undefined, after: GameState, shuffleEpoch?: number): string[] {
   const revealed = before ? newlyRevealed(before, after) : new Set<string>();
@@ -204,6 +221,7 @@ export function noteResultOnLine(line: string, before: GameState, after: GameSta
   const recorded = fromSeq === undefined ? [] : recordedSince(fromSeq, after);
   if (fromSeq !== undefined) consumeRecorded(fromSeq);
   const diff = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction(), fromSeq === undefined ? undefined : recordedCardsSince(fromSeq));
+  if (fromSeq !== undefined) noteFallbackMoves(diff);
   const items = mergeResultItems(recordedMoveItems(recorded, before, after, shuffleEpoch), diff);
   if (items.length === 0) return line;
   const raw = items.join(";");
@@ -247,6 +265,7 @@ export function noteEffectResult(before: GameState, after: GameState, action: Ga
   const recorded = fromSeq === undefined ? [] : recordedSince(fromSeq, after);
   if (fromSeq !== undefined) consumeRecorded(fromSeq);
   const diff = describeEffectResult(before, after, shuffleEpoch, destroyedInThisAction(), fromSeq === undefined ? undefined : recordedCardsSince(fromSeq));
+  if (fromSeq !== undefined) noteFallbackMoves(diff);
   const items = mergeResultItems(recordedMoveItems(recorded, before, after, shuffleEpoch), diff);
   if (items.length === 0) return after;
   const result = items.join(";");
@@ -343,6 +362,7 @@ function resultForStep(
   const diff = diffAllowed
     ? describeEffectResult(before, after, opts.shuffleEpoch, destroyedInThisAction(), opts.fromSeq === undefined ? undefined : recordedCardsSince(opts.fromSeq))
     : null;
+  if (opts.fromSeq !== undefined) noteFallbackMoves(diff);
   const recordedItems = recordedMoveItems(recorded, before, after, opts.shuffleEpoch);
   // 効果の処理が記録した移動は効果が動かしたカード（操作そのもののカードの動きではない）。共通の書き換えの記録は除く。
   const fromRecord = new Set(recordedMoveItems(recorded.filter((m) => !m.generic), before, after, opts.shuffleEpoch));
