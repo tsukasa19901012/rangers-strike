@@ -1,0 +1,63 @@
+{
+  "id": "record-dmwzyb4nxi9",
+  "name": "対戦記録のデッキ（トライチェイサー・闇の戒律・シャドームーン）",
+  "source": "本番の対戦記録 custom:dmwzyb4nxi9",
+  "entries": [
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 3
+    },
+    {
+      "cardId": "SX-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-080",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-103",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    }
+  ]
+}
