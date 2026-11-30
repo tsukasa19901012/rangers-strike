@@ -14,6 +14,19 @@
 | `night-fever` | ナイトフィーバー | 2008 春 フェスティバル ガンスリンガー（上位の半数以上が使用） |
 | `blue-yellow-rush` | 青黄速攻 | 2008 夏 ツアーフェスティバル チャンピオン大会 優勝 |
 
+## 毎朝の自動取り込み
+
+`.github/workflows/daily-deck-intake.yml` が毎朝 4:00（日本時間）に、下の 2 つ（共有デッキと対戦記録のデッキ）をまとめて取り込みます。
+新しいデッキか組み直されたデッキがあった日だけ、ブランチ `deck-intake/daily` の PR を作るか更新します（まだマージしていなければ、同じ PR に足していきます）。
+PR の本文には、取り込むデッキの一覧と、デッキの決まりのテスト・新しいデッキだけの短い自己対戦（Lv2 同士、1 デッキ 4 試合ほど）の結果が入ります。
+この PR は Actions が作るので、ふだんの CI は自動では走りません。確認は上の 2 つで代わりにしています。
+
+- 鍵: リポジトリの Settings → Secrets and variables → Actions に `KV_REST_API_URL` と `KV_REST_API_READ_ONLY_TOKEN`（読み取り専用）。
+- Settings → Actions → General の「Allow GitHub Actions to create and approve pull requests」をオンにしておく。
+- 今すぐ動かす: Actions の「Daily deck intake」→「Run workflow」。
+- 手元で同じことをする: `packages/engine/scripts/daily-deck-intake.sh <鍵の .env> [作業用ディレクトリ]`。
+- 学習に使うのは、次に自己対戦を回すときです（`--decks` に `shared` と `records` を入れる）。毎日学習し直すわけではありません。
+
 ## 共有されたデッキ（`shared-<id>.json`、グループ `shared`）
 
 アプリのデッキ作りで「共有する」から短い URL にされたデッキ（/?d=<id>）。実際に遊ぶ人が組んだデッキなので、CPU の学習と計測に使います。
@@ -25,6 +38,32 @@ cd packages/engine && npx tsx scripts/import-shared-decks.ts .cache/shared-decks
 ```
 
 デッキの決まり（40 枚以上・同名 3 枚まで）を満たさないものと、スターター・ほかのデッキと中身が同じものは取り込みません。
+
+## 対戦記録のデッキ（`record-<id>.json`、グループ `records`）
+
+本番の対戦記録（`game:*`）で、プレイヤーがデッキ作りで組んで使ったデッキ（`custom:<id>`）。共有されていないものも含みます。記録にはデッキ名がないので、多く入っているカード 3 種を名前にしています。
+`--decks records` と名指ししたときだけ使い、`arena` には入りません。取り込み方（読み取り専用の鍵が要ります）:
+
+```sh
+node apps/web-pocket/scripts/list-game-records.mjs --env <鍵の .env> --out packages/engine/.cache/game-records.json
+cd packages/engine && npx tsx scripts/import-record-decks.ts .cache/game-records.json
+```
+
+決まりを満たさないものと、スターター・ほかのデッキ（共有デッキも含む）と中身が同じものは取り込みません。2026-11-29 の記録（64 試合、自作デッキ 18 個）からは 11 個を取り込みました（7 個は既存のデッキと同じ中身）。
+
+| id | 多く入っているカード |
+|---|---|
+| `record-dmvw9pcnr3p` | マジブルー・マジピンク・デカピンク |
+| `record-dmw3h8jx9n1` | マジブルー・ライドラプター・ガンマジン |
+| `record-dmwca2b7hus` | ピンクレーサー・デンジイエロー・バルパンサー |
+| `record-dmwzsmklrft` | クライマックス刑事・マシンゼクトロン・仮面ライダードレイクMF |
+| `record-dmwztp8iowm` | マジブルー・ボウケンレッドAT・ファイブレッド |
+| `record-dmwzuakv5j9` | デネブ・クライマックス刑事・デカピンク |
+| `record-dmwzv1ivd5w` | トライチェイサー・スーパー戦隊アドレスブック・ゴーグリーン |
+| `record-dmwzyb4nxi9` | トライチェイサー・闇の戒律・シャドームーン |
+| `record-dmx05u2jsy7` | トライチェイサー・プロジェクトG4・ダークレイダー |
+| `record-dmx0bzpzf2e` | キバットベルト・ウエイクアップ！・仮面ライダーキバ |
+| `record-dmx0dzkch71` | キバットベルト・ウエイクアップ！・仮面ライダーキバGF |
 
 ## キーカードを指定して組んだデッキ（`custom-<slug>.json`、グループ `custom`）
 

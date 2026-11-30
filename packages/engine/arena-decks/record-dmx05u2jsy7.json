@@ -1,0 +1,63 @@
+{
+  "id": "record-dmx05u2jsy7",
+  "name": "対戦記録のデッキ（トライチェイサー・プロジェクトG4・ダークレイダー）",
+  "source": "本番の対戦記録 custom:dmx05u2jsy7",
+  "entries": [
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-170",
+      "count": 3
+    },
+    {
+      "cardId": "RK-280",
+      "count": 3
+    },
+    {
+      "cardId": "RM-044",
+      "count": 3
+    },
+    {
+      "cardId": "RM-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-524",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 3
+    }
+  ]
+}

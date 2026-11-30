@@ -1,0 +1,84 @@
+name: Daily deck intake
+
+# 毎朝 4:00（日本時間）に、本番に保存された共有デッキ（deck:*）と対戦記録の自作デッキ（game:*）を読み、
+# 新しい・組み直されたデッキを packages/engine/arena-decks に取り込む PR（ブランチ deck-intake/daily）を作るか更新する。
+# 本番は読むだけ。鍵はリポジトリの Secrets（KV_REST_API_URL・KV_REST_API_READ_ONLY_TOKEN、読み取り専用）から渡す。
+# 手順の中身は packages/engine/scripts/daily-deck-intake.sh。Actions の画面の「Run workflow」で今すぐ動かせる。
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-deck-intake
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: github.repository == 'tsukasa19901012/rangers-strike'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BRANCH: deck-intake/daily
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx turbo run build --filter=@rangers-strike/cards
+
+      - name: Write read-only key file
+        env:
+          KV_URL: ${{ secrets.KV_REST_API_URL }}
+          KV_TOKEN: ${{ secrets.KV_REST_API_READ_ONLY_TOKEN }}
+        run: |
+          if [ -z "$KV_URL" ] || [ -z "$KV_TOKEN" ]; then
+            echo "::error::Secrets の KV_REST_API_URL と KV_REST_API_READ_ONLY_TOKEN を登録してください"
+            exit 1
+          fi
+          umask 077
+          printf 'KV_REST_API_URL="%s"\nKV_REST_API_READ_ONLY_TOKEN="%s"\n' "$KV_URL" "$KV_TOKEN" > "$RUNNER_TEMP/kv.env"
+
+      - name: Import decks
+        run: packages/engine/scripts/daily-deck-intake.sh "$RUNNER_TEMP/kv.env" "$RUNNER_TEMP/intake"
+
+      - name: Remove key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kv.env"
+
+      - name: Open or update the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="$RUNNER_TEMP/intake"
+          if [ "$(cat "$work/changed")" != true ]; then
+            echo "新しいデッキはありません" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat "$work/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add packages/engine/arena-decks
+          git commit -q -m "本番のデッキを取り込む（$(TZ=Asia/Tokyo date +%Y-%m-%d)）"
+          git push -f origin "$BRANCH"
+          title="本番のデッキを取り込む（$(TZ=Asia/Tokyo date +%Y-%m-%d) 時点）"
+          number=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file "$work/summary.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$work/summary.md" --assignee tsukasa19901012 || \
+              gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$work/summary.md"
+          fi

@@ -29,14 +29,16 @@ export function arenaDeckIds(prefix = ""): string[] {
  * livedoor（livedoor「letsrenst」由来の 373 個）、blog2（2026-10-28 に足したブログ 3 つと OCTGN のサンプルデッキ、90 個）、
  * rstournament（レンスト地域対抗戦 2018〜19 年のデッキ 56 個。計測用のテスト用デッキ）、
  * shared（アプリの「共有する」で短い URL にされたデッキ。scripts/import-shared-decks.ts で取り込む）、
+ * records（本番の対戦記録でプレイヤーが使った自作デッキ。scripts/import-record-decks.ts で取り込む）、
  * custom（ユーザーがキーカードを指定して組んだデッキ）。
- * この 5 グループは arena・blog には入れず、名指ししたときだけ使う。
+ * この 6 グループは arena・blog には入れず、名指ししたときだけ使う。
  */
 const GROUP_PREFIXES = {
   livedoor: ["blog-livedoor-"],
   blog2: ["blog-gyorie-", "blog-bluesplash-urara-", "blog-hokkaidohobbies-", "octgn-rsxg-"],
   rstournament: ["rstournament-"],
   shared: ["shared-"],
+  records: ["record-"],
   custom: ["custom-"],
 } as const;
 const NAMED_ONLY = Object.values(GROUP_PREFIXES).flat();
@@ -52,6 +54,7 @@ export function resolveDeckList(spec: string): string[] {
     blog2: () => arenaDeckIds().filter((id) => inGroup(id, GROUP_PREFIXES.blog2)),
     rstournament: () => arenaDeckIds().filter((id) => inGroup(id, GROUP_PREFIXES.rstournament)),
     shared: () => arenaDeckIds().filter((id) => inGroup(id, GROUP_PREFIXES.shared)),
+    records: () => arenaDeckIds().filter((id) => inGroup(id, GROUP_PREFIXES.records)),
     custom: () => arenaDeckIds().filter((id) => inGroup(id, GROUP_PREFIXES.custom)),
   };
   return spec.split(",").flatMap((s) => (groups[s] ? [...groups[s]!()] : [s]));

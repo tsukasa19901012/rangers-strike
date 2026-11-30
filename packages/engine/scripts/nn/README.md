@@ -36,6 +36,8 @@ v5r のあとは、デッキを `--decks starters=1,arena=1,livedoor=1,blog2=1`�
 - run9 だけで学んだ v7b はスターターで弱くなります。前の run と混ぜるのが効きます。
 - 検証 logloss は v7 が 0.4154、v7b が 0.4289（手書き評価だけだと 0.559〜0.564）。
 
+本番のデッキ（共有デッキ `shared` と対戦記録のデッキ `records`）は、毎朝 Actions が取り込みの PR を作ります（[arena-decks/README.md](../../arena-decks/README.md#毎朝の自動取り込み)）。学習し直すのは、その PR でデッキがたまってから（目安 10 個）、次の run で `--decks` に `shared` と `records` を入れたときです。
+
 v7 のあとは、アプリで共有されたデッキ（`shared`、6 個）を足して `--decks starters=1,arena=1,livedoor=1,blog2=1,shared=1` で 10 万試合集め直しました（run10、seed 5,000,000〜。CPU は「何もできないユニットをバトルエリアに出さない」修正（PR #91・#92）の入った Lv5）。比べた相手は v7 の Lv5（Lv5 同士、ミラー、ブレンド 0.5、920 試合 × seed 2 つ、±2.3%）。
 
 | 版 | 学習データ | v7 の Lv5 との対戦（shared / rstournament / starters） |

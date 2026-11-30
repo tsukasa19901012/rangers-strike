@@ -1,0 +1,83 @@
+{
+  "id": "record-dmw3h8jx9n1",
+  "name": "対戦記録のデッキ（マジブルー・ライドラプター・ガンマジン）",
+  "source": "本番の対戦記録 custom:dmw3h8jx9n1",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-142",
+      "count": 2
+    },
+    {
+      "cardId": "RS-143",
+      "count": 1
+    },
+    {
+      "cardId": "RS-144",
+      "count": 1
+    },
+    {
+      "cardId": "RS-145",
+      "count": 1
+    },
+    {
+      "cardId": "RS-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-147",
+      "count": 1
+    },
+    {
+      "cardId": "RS-180",
+      "count": 3
+    },
+    {
+      "cardId": "RS-487",
+      "count": 1
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-568",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-080",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}
