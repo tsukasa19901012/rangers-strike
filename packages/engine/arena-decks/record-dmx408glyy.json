@@ -1,0 +1,63 @@
+{
+  "id": "record-dmx408glyy",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・守護獣プテラノドン・タイガーレンジャー）",
+  "source": "本番の対戦記録 custom:dmx408glyy",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-041",
+      "count": 3
+    },
+    {
+      "cardId": "RS-052",
+      "count": 3
+    },
+    {
+      "cardId": "RS-054",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-245",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-010",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}

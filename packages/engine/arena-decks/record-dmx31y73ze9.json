@@ -1,0 +1,63 @@
+{
+  "id": "record-dmx31y73ze9",
+  "name": "対戦記録のデッキ（宏のオルゴール時計・隠流忍術・疾風流超忍法）",
+  "source": "本番の対戦記録 custom:dmx31y73ze9",
+  "entries": [
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RS-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-238",
+      "count": 3
+    },
+    {
+      "cardId": "RS-325",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 1
+    },
+    {
+      "cardId": "RS-385",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 3
+    }
+  ]
+}
