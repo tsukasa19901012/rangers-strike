@@ -546,14 +546,14 @@ export class AppController {
    * 対人戦: the deck chosen as 「あなたのデッキ」, as the room API takes it (a starter by id, a deck of one's own
    * as its card ids, one per copy). The deck rules are not checked (仕様: 自作も可・検査なし).
    */
-  onlineDeck(): { starter: string } | { cards: string[] } | { error: string } {
+  onlineDeck(): { starter: string } | { cards: string[]; name: string } | { error: string } {
     const id = this.settings.humanDeck;
     if (!id.startsWith(CUSTOM_DECK_PREFIX)) return { starter: id };
     const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === id);
     if (!deck) return { error: "デッキが見つかりません" };
     const cards = deck.entries.flatMap((e) => Array.from({ length: e.count }, () => e.cardId));
     if (cards.length === 0) return { error: `${deck.name}: カードがありません` };
-    return { cards };
+    return { cards, name: deck.name };
   }
 
   /**

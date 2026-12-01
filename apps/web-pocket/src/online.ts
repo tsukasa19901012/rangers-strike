@@ -123,12 +123,13 @@ function playerId(): string {
   return new SettingsStore(webPlatform.storage).playerId();
 }
 
-export function createRoom(deck: DeckSpec, first: FirstChoice): Promise<{ id: string; token: string; view: RemoteMatchView }> {
-  return call("POST", "", { op: "create", deck, first, player: playerId() });
+/** A deck of one's own may carry its name: the room keeps it only for the match record (the opponent never sees it). */
+export function createRoom(deck: DeckSpec, first: FirstChoice, deckName?: string): Promise<{ id: string; token: string; view: RemoteMatchView }> {
+  return call("POST", "", { op: "create", deck, first, player: playerId(), ...(deckName ? { deckName } : {}) });
 }
 
-export function joinRoom(id: string, deck: DeckSpec): Promise<{ token: string; view: RemoteMatchView }> {
-  return call("POST", "", { op: "join", id, deck, player: playerId() });
+export function joinRoom(id: string, deck: DeckSpec, deckName?: string): Promise<{ token: string; view: RemoteMatchView }> {
+  return call("POST", "", { op: "join", id, deck, player: playerId(), ...(deckName ? { deckName } : {}) });
 }
 
 export function fetchRoom(room: SavedRoom, since?: number): Promise<{ view?: RemoteMatchView; post?: PostGame; unchanged?: boolean }> {

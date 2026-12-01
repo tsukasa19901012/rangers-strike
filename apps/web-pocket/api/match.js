@@ -1,9 +1,10 @@
 // Vercel Function: 対人戦（オンライン対戦）の部屋。盤面・シード・両者の手札はここ（Upstash）にだけあり、
 // ブラウザには自分に見える表示（engine match.ts matchView）だけを返す。仕様: 対人戦（C案）仕様書。
 //
-//   POST /api/match {"op":"create","deck":{...},"first":"host|guest|random","player"?} -> {"id","token","view"}  部屋を作る（ホスト = player1）
-//   POST /api/match {"op":"join","id","deck":{...},"player"?}                           -> {"token","view"}       参加する（ゲスト = player2）
+//   POST /api/match {"op":"create","deck":{...},"first":"host|guest|random","player"?,"deckName"?} -> {"id","token","view"}  部屋を作る（ホスト = player1）
+//   POST /api/match {"op":"join","id","deck":{...},"player"?,"deckName"?}              -> {"token","view"}       参加する（ゲスト = player2）
 //   player: 端末の匿名 ID（12 文字。対戦の記録の players に入れて人数を数えるだけ）
+//   deckName: 自作デッキの名前（40 文字まで。対戦の記録の humanDeckName / cpuDeckName に入れるだけで、相手には見せない）
 //   GET  /api/match?id=&t=<token>[&v=<version>]                               -> {"view"} | {"unchanged":true}
 // 成功した答えには、サーバーの時刻 now（ミリ秒）も付ける（画面の残り時間はサーバーの時計で数える）。
 //   POST /api/match {"op":"act","id","t","seq","version","action"}            -> {"result","view"}
@@ -176,6 +177,28 @@ function playersOf(ids) {
   return Object.keys(players).length > 0 ? { players } : {};
 }
 
+/** The names of the players' own decks (only for decks of cards, trimmed to 40 characters): `{deckNames}` or nothing. */
+const DECK_NAME_MAX = 40;
+function deckNamesOf(names, decks) {
+  const deckNames = {};
+  for (const seat of ["player1", "player2"]) {
+    const name = typeof names?.[seat] === "string" ? names[seat].trim().slice(0, DECK_NAME_MAX) : "";
+    if (name && decks?.[seat] && "cards" in decks[seat]) deckNames[seat] = name;
+  }
+  return Object.keys(deckNames).length > 0 ? { deckNames } : {};
+}
+
+/** The record with the players' ids and deck names the room kept (CPU records name them the same way). */
+function withRoomInfo(record, room) {
+  if (!record) return record;
+  return {
+    ...record,
+    ...(room.players ? { players: room.players } : {}),
+    ...(room.deckNames?.player1 ? { humanDeckName: room.deckNames.player1 } : {}),
+    ...(room.deckNames?.player2 ? { cpuDeckName: room.deckNames.player2 } : {}),
+  };
+}
+
 export function createMatchHandlers(getStore, clock = () => Date.now()) {
   /** A successful answer, with the server's clock (the browser's countdown is set by it). */
   const ok = (data) => json(200, { ...data, now: clock() });
@@ -204,8 +227,7 @@ export function createMatchHandlers(getStore, clock = () => Date.now()) {
       let recordedNow = false;
       if (m.status === "finished" && !room.recorded) {
         room.recorded = recordedNow = true;
-        record = matchRecord(m, deps.now);
-        if (record && room.players) record = { ...record, players: room.players };
+        record = withRoomInfo(matchRecord(m, deps.now), room);
       }
       if (!out.changed && m.version === before && !recordedNow) return ok(out.body);
       room.match = serializeMatch(m);
@@ -263,7 +285,13 @@ export function createMatchHandlers(getStore, clock = () => Date.now()) {
             if (error instanceof MatchError) return json(400, { error: "bad_deck", detail: error.message });
             throw error;
           }
-          const room = { v: 1, tokens: { player1: await sha256(token) }, ...playersOf({ player1: body.player }), match: serializeMatch(m) };
+          const room = {
+            v: 1,
+            tokens: { player1: await sha256(token) },
+            ...playersOf({ player1: body.player }),
+            ...deckNamesOf({ player1: body.deckName }, { player1: body.deck }),
+            match: serializeMatch(m),
+          };
           if (await store.create(`match:${id}`, encode(1, room), MATCH_TTL_SECONDS)) {
             return ok({ id, token, view: matchView(m, "player1", deps) });
           }
@@ -288,6 +316,7 @@ export function createMatchHandlers(getStore, clock = () => Date.now()) {
           }
           room.tokens.player2 = await sha256(token);
           Object.assign(room, playersOf({ ...room.players, player2: body.player }));
+          Object.assign(room, deckNamesOf({ ...room.deckNames, player2: body.deckName }, m.decks));
           return { changed: true, body: { token, view: matchView(m, "player2", deps) } };
         });
       }
@@ -334,7 +363,7 @@ export function createMatchHandlers(getStore, clock = () => Date.now()) {
             // Both want it: the new room, already playing, with the same two tokens. A retry after a lost write
             // finds it made (create only writes an absent key), so it is made once.
             const next = createRematch(m, room.rematch.id, ENGINE_VERSION, deps);
-            await store.create(`match:${room.rematch.id}`, encode(1, { v: 1, tokens: { ...room.tokens }, ...playersOf(room.players ?? {}), match: serializeMatch(next) }), MATCH_TTL_SECONDS);
+            await store.create(`match:${room.rematch.id}`, encode(1, { v: 1, tokens: { ...room.tokens }, ...playersOf(room.players ?? {}), ...deckNamesOf(room.deckNames ?? {}, next.decks), match: serializeMatch(next) }), MATCH_TTL_SECONDS);
           }
           return { changed: true, body: { view: matchView(m, player, deps), post: postOf(room, m, player) } };
         });
