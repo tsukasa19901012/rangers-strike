@@ -248,6 +248,8 @@ installCommand の最後の `scripts/build-server.mjs` で作ります（関数�
 - 決着した対戦（勝者がいて 1 手以上）は `game:<時刻>-<8文字>` に対戦の記録を 1 回だけ保存します（1 年。CPU 戦の記録 RG1 と同じ形に
   `pvp: true`・`firstPlayer`・`reason` を足したもの、engine `matchRecord`。player1 = 部屋を作った人）。
   `create` / `join` に `"player"`（端末の匿名 ID、12 文字）があれば部屋に残し、記録に `players: {player1, player2}` として入れます（再戦の部屋にも引き継ぎ）。
+  自作デッキで入るときは `"deckName"`（デッキの名前、40 文字まで）も送り、記録の `humanDeckName`（部屋を作った人）/ `cpuDeckName`（参加した人）に入れます。
+  相手の表示には出しません（再戦の部屋にも引き継ぎ。スターターの名前は送っても無視）。
   `scripts/list-game-records.mjs` は CPU の勝ち負けに数えず、`packages/engine/scripts/replay-game-records.ts` は再生して `--nn-out` の学習用の局面に入れます
 - `deck` は `{"starter":"<id>"}` か `{"cards":["RS-001",…]}`。成功した答えにはサーバーの時刻 `now` が付きます（残り時間の表示用）
 - 鍵 `match:<id>`、値は「改訂番号|JSON」（1 部屋 約 130 KiB）。最後の書き込みから 6 時間で消えます。書き込みは改訂番号を Lua で比べて

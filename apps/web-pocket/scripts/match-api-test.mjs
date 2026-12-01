@@ -26,10 +26,10 @@ function harness() {
   return { store, post, get, advance: (ms) => (now += ms) };
 }
 
-async function room(h, first = "host", players = {}) {
-  const created = await h.post({ op: "create", deck: { starter: "abarenoh" }, first, player: players.player1 });
+async function room(h, first = "host", players = {}, deckNames = {}) {
+  const created = await h.post({ op: "create", deck: { starter: "abarenoh" }, first, player: players.player1, deckName: deckNames.player1 });
   assert.equal(created.status, 200);
-  const joined = await h.post({ op: "join", id: created.body.id, deck: { cards: Array(40).fill("RS-001") }, player: players.player2 });
+  const joined = await h.post({ op: "join", id: created.body.id, deck: { cards: Array(40).fill("RS-001") }, player: players.player2, deckName: deckNames.player2 });
   assert.equal(joined.status, 200);
   return { id: created.body.id, tokens: { player1: created.body.token, player2: joined.body.token } };
 }
@@ -182,6 +182,40 @@ test("終わった対戦は1回だけ記録され、記録は CPU 戦の記録�
   assert.deepEqual(record.players, { player1: "abc123def456" });
 });
 
+/** Plays a few moves, resigns, and returns the one game record. */
+async function finishAndRecord(h, id, tokens) {
+  for (let i = 0; i < 4; i++) {
+    const v = (await h.get({ id, t: tokens.player1 })).body.view;
+    const actor = v.view.actionPlayerId;
+    const own = (await h.get({ id, t: tokens[actor] })).body.view;
+    await h.post({ op: "act", id, t: tokens[actor], seq: own.lastSeq + 1, version: own.version, action: own.view.legalActions[0] });
+  }
+  await h.post({ op: "resign", id, t: tokens.player1 });
+  const keys = [...h.store.map.keys()].filter((k) => k.startsWith("game:"));
+  assert.equal(keys.length, 1);
+  return JSON.parse(gunzipSync(Buffer.from(h.store.map.get(keys[0]).slice(4), "base64url")).toString("utf8"));
+}
+
+test("自作デッキの名前は記録の cpuDeckName / humanDeckName に入り、スターターの名前は無視、相手の表示には出ない", async () => {
+  const h = harness();
+  // player1 is a starter (its name is dropped), player2 a deck of cards with a long name (cut to 40).
+  const long = "  わたしの" + "デッキ".repeat(20) + "  ";
+  const { id, tokens } = await room(h, "host", {}, { player1: "スターターなのに名前", player2: long });
+  const view = JSON.stringify((await h.get({ id, t: tokens.player1 })).body);
+  assert.ok(!view.includes("わたしの"));
+  const record = await finishAndRecord(h, id, tokens);
+  assert.equal(record.humanDeckName, undefined);
+  assert.equal(record.cpuDeckName, long.trim().slice(0, 40));
+});
+
+test("デッキ名がなければ記録に humanDeckName / cpuDeckName は付かない", async () => {
+  const h = harness();
+  const { id, tokens } = await room(h, "host", {}, { player2: "   " });
+  const record = await finishAndRecord(h, id, tokens);
+  assert.equal(record.humanDeckName, undefined);
+  assert.equal(record.cpuDeckName, undefined);
+});
+
 test("匿名 ID がなければ記録に players は付かない", async () => {
   const h = harness();
   const { id, tokens } = await room(h, "host");
@@ -197,7 +231,7 @@ test("匿名 ID がなければ記録に players は付かない", async () => {
 
 test("再戦: 片方が希望すると相手に伝わり、両者そろうと同じトークンで入れる新しい部屋が始まる（先攻は逆）", async () => {
   const h = harness();
-  const { id, tokens } = await room(h, "host");
+  const { id, tokens } = await room(h, "host", {}, { player2: "ゲストのデッキ" });
   assert.equal((await h.post({ op: "rematch", id, t: tokens.player1 })).status, 409); // まだ対戦中
   await h.post({ op: "resign", id, t: tokens.player2 });
   const seen = (await h.get({ id, t: tokens.player2 })).body.view.version;
@@ -222,6 +256,9 @@ test("再戦: 片方が希望すると相手に伝わり、両者そろうと同
   assert.equal(p2.you, "player2");
   assert.equal(p1.view.actionPlayerId, "player2"); // the host went first last time
   assert.equal((await h.get({ id: next, t: "x".repeat(24) })).status, 403);
+  // The rematch room keeps the deck names for its own record.
+  const value = h.store.map.get(`match:${next}`);
+  assert.deepEqual(JSON.parse(value.slice(value.indexOf("|") + 1)).deckNames, { player2: "ゲストのデッキ" });
 });
 
 test("デッキ公開: 両者が同意したときだけ相手のデッキが届く", async () => {

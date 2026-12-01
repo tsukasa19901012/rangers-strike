@@ -27,6 +27,15 @@ export type LobbyState =
 
 const WAIT_POLL_MS = 2_000;
 
+/** The deck chosen for 対人戦 (AppController.onlineDeck): a deck of one's own also carries its name. */
+export type OnlineDeck = DeckSpec | { cards: string[]; name?: string };
+
+/** The deck as the room API takes it, and the name sent beside it (only for the match record). */
+function splitDeck(chosen: OnlineDeck): { deck: DeckSpec; name?: string } {
+  if ("cards" in chosen) return { deck: { cards: chosen.cards }, ...("name" in chosen && chosen.name ? { name: chosen.name } : {}) };
+  return { deck: chosen };
+}
+
 export class Lobby {
   readonly state: () => LobbyState;
   private readonly set: (s: LobbyState) => void;
@@ -62,12 +71,13 @@ export class Lobby {
   }
 
   /** Makes a room with the deck and waits for the other player. */
-  create(deck: DeckSpec | { error: string }): void {
+  create(chosen: OnlineDeck | { error: string }): void {
     const s = this.state();
     if (s.kind !== "menu" || s.busy) return;
-    if ("error" in deck) return this.set({ ...s, error: deck.error });
+    if ("error" in chosen) return this.set({ ...s, error: chosen.error });
+    const { deck, name } = splitDeck(chosen);
     this.set({ ...s, busy: true, error: undefined });
-    createRoom(deck, s.first).then(
+    createRoom(deck, s.first, name).then(
       ({ id, token }) => {
         const room = { id, token };
         saveRoom(room);
@@ -84,12 +94,13 @@ export class Lobby {
     this.set({ kind: "join", id, busy: false });
   }
 
-  join(deck: DeckSpec | { error: string }): void {
+  join(chosen: OnlineDeck | { error: string }): void {
     const s = this.state();
     if (s.kind !== "join" || s.busy) return;
-    if ("error" in deck) return this.set({ ...s, error: deck.error });
+    if ("error" in chosen) return this.set({ ...s, error: chosen.error });
+    const { deck, name } = splitDeck(chosen);
     this.set({ ...s, busy: true, error: undefined });
-    joinRoom(s.id, deck).then(
+    joinRoom(s.id, deck, name).then(
       ({ token, view }) => {
         const room = { id: s.id, token };
         saveRoom(room);
