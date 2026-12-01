@@ -1,10 +1,14 @@
 {
   "id": "record-dmx21rnxyj1",
-  "name": "対戦記録のデッキ（仮面ライダーカリス・守護獣プテラノドン・タイガーレンジャー）",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・ダイノガッツ・守護獣プテラノドン）",
   "source": "本番の対戦記録 custom:dmx21rnxyj1",
   "entries": [
     {
       "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RS-027",
       "count": 3
     },
     {
@@ -41,7 +45,7 @@
     },
     {
       "cardId": "XG3-026",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG3-027",
