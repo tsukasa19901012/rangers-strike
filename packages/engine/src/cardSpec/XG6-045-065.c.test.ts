@@ -50,6 +50,8 @@ import {
   zoneOf,
   deckCards,
 } from "./XG6-045-065.helpers";
+import { formatGameLog } from "../log/formatLog";
+import { redactNewLogLines } from "../view/viewFor";
 
 const ETL = sUnit("SPEC-ETL", { category: "ET", bp: 10000, size: "L" });
 const WBL = sUnit("SPEC-WBL", { category: "WB", bp: 10000, size: "L" });
@@ -122,6 +124,19 @@ describe("XG6-060 タカカン", () => {
       expect(choiceIds(s)).toEqual(expect.arrayContaining(["TST-OP-MA:m", "TST-OP:e"]));
     },
   );
+
+  // 2026-12-02 報告「CPUがタカカンの効果で何をしたかわからない」: ログが「効果を解決」だけで、選んだコマンドも宣言したカテゴリも出なかった。
+  it("XG6-060: ◎ ログに選んだコマンド（持ち主つき）と宣言したカテゴリが1行で出る。相手側の表示（対人戦の伏せ字のあと）にも出る", () => {
+    const s0 = beltUsed("XG6-060", "ET", 1, { command: [released("TST-OP-MA", "m")] }, { command: [released("TST-OP", "e")] }, EXTRA);
+    const s = pick(pick(s0, "TST-OP:e"), "WB");
+    const labels = { player1: "相手", player2: "あなた" } as const;
+    const redacted = redactNewLogLines(s0, s, "player2");
+    const lines = redacted.map((l) => formatGameLog(l, s.definitions, labels)).filter((l) => l.includes("タカカン") && !l.endsWith("を使用"));
+    const name = s.definitions["TST-OP"]!.name;
+    // コマンドを選んだ行は出さず（""）、1行にまとめて書く（エンジンのログの行の数は変えない）。
+    expect(lines).toEqual([`相手の「タカカン」の効果 → あなたのコマンド「${name}」にカテゴリ「WB」を追加（このターン）`]);
+    expect(redacted).toHaveLength(2);
+  });
 });
 
 // ===========================================================================

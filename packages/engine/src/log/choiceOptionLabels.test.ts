@@ -12,7 +12,10 @@ describe("選んだ選択肢のログ（opt=）", () => {
     expect(formatGameLog("player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:deck_bottom|opt=rm017_omedetrophy:deck_bottom", defs, labels)).toBe(
       "相手の「オメデトロフィー」の効果 → 選択：山札の下",
     );
-    expect(formatGameLog("player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:deck_bottom", defs, labels)).toBe("相手の「オメデトロフィー」の効果を解決");
+    // 印のない前の版のログも、行の最後のトークンから同じ文になる（2026-12-02 横展開。log/effectChoiceNotice.ts detailTokenNotice）。
+    expect(formatGameLog("player2|resolve_effect_choice|RM-017|オメデトロフィー|rm017_omedetrophy:deck_bottom", defs, labels)).toBe(
+      "相手の「オメデトロフィー」の効果 → 選択：山札の下",
+    );
   });
 
   it("効果ごとの言葉（XG7-054 オーズドライバーのモード）、効果名の付く行、対象の付く行", () => {

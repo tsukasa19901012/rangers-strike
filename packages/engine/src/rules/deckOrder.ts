@@ -5,7 +5,7 @@
  * もう一度選ぶと番号が外れ、後ろの番号が詰まる。全部に番号が付いたら「この順で戻す」で確定し、番号の順に並べなおす
  * （下に戻すときは 1 番が上で最後の番号が一番下、上に戻すときは 1 番が一番上）。「選び直す」は番号をすべて外す。
  * 番号を外す・選び直すは、選択がループしないよう合わせて DECK_ORDER_MAX_UNDOS 回まで。
- * カードはそれぞれ持ち主の山札に戻す（両軍のカードを1つの選択で並べてよい）。選ぶのは choice の playerId（相手が選ぶ効果もある）。
+ * カードはそれぞれ持ち主の山札に戻す。placeForDeckOrder は両軍のカードなら持ち主ごとに順を選ぶ（選ぶ人の山札が先）。選ぶのは choice の playerId（相手が選ぶ効果もある）。
  * 解決は rules/pendingChoices.ts の applyEffectChoiceSelect が deckOrderMeta を見て resolveDeckOrderPick に回す。
  */
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
@@ -79,8 +79,24 @@ export function placeForDeckOrder(
   to: DeckOrderSide,
 ): { state: GameState; order?: PendingEffectChoice } {
   const inDeck = ids.filter((id) => deckOwner(state, id));
-  return { state: placeInOrder(state, inDeck, to), order: deckOrderChoice(state, ctx, inDeck, to) };
+  const placed = placeInOrder(state, inDeck, to);
+  // 両軍のカードなら、持ち主ごとに順を選ぶ（選ぶ人の山札 → 相手の山札。2枚以上の山札だけ）。山札はそれぞれ別なので、
+  // 1つの窓に混ぜて並べる意味がない（RS-387 ピンクエイダー、2026-12-02 ユーザー判断）。続き（then）は最後の窓のあと。
+  const owners = [ctx.playerId, ctx.playerId === "player1" ? "player2" : "player1"] as const;
+  const groups = owners.map((owner) => inDeck.filter((id) => deckOwner(state, id) === owner)).filter((g) => g.length >= 2);
+  const mixed = new Set(inDeck.map((id) => deckOwner(state, id))).size > 1;
+  if (!mixed || groups.length === 0) return { state: placed, order: mixed ? undefined : deckOrderChoice(state, ctx, inDeck, to) };
+  if (groups.length === 1) return { state: placed, order: deckOrderChoice(state, ctx, groups[0]!, to) };
+  // 2つ目の窓は1つ目を確定した後に開く（then。開いた側が resumeChoice を付け替えても続くように）。
+  const last = deckOrderChoice(state, { ...ctx, resumeChoice: undefined }, groups[1]!, to)!;
+  const first = deckOrderChoice(state, { ...ctx, then: { key: DECK_ORDER_NEXT_OWNER, data: last } }, groups[0]!, to)!;
+  return { state: placed, order: first };
 }
+
+/** 持ち主ごとに分けた順の選択の、2つ目（相手の山札）を開く。1つ目の続き（resumeChoice）は2つ目が引き継ぐ。 */
+const DECK_ORDER_NEXT_OWNER = "deck_order_next_owner";
+DECK_ORDER_THEN[DECK_ORDER_NEXT_OWNER] = (state, pending, data) =>
+  openAfter(state, { ...(data as PendingEffectChoice), resumeChoice: pending.resumeChoice });
 
 /**
  * 山札にある ids（2枚以上）の順を選ぶ選択を作る。カードは確定するまで今の場所（山札の上など）に置いたままにする

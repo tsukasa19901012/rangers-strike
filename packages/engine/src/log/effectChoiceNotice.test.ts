@@ -85,3 +85,59 @@ describe("プレイヤーの呼び名", () => {
     expect(formatGameLog("player2|draw", {})).toBe("CPUが1枚ドローした");
   });
 });
+
+// 2026-12-02 タカカンの報告から: カテゴリを宣言する効果は、宣言したカテゴリをログに書く（相手にも分かること）。
+describe("カテゴリの宣言のログ", () => {
+  const defs = { "XG7-055": { name: "サイクロン・ドーパント" } } as never;
+
+  it("XG6-060 タカカン: 1行で、選んだコマンド（持ち主）と追加したカテゴリ", () => {
+    // コマンドを選んだ行は出さない（次のカテゴリの行が選んだコマンドも書く）。
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_pick_command:XG7-055-4:player1", defs)).toBe("");
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_category:XG7-055-4:WB:player1", defs)).toBe(
+      "CPUの「タカカン」の効果 → あなたのコマンド「サイクロン・ドーパント」にカテゴリ「WB」を追加（このターン）",
+    );
+  });
+
+  it("持ち主のない前の版のログ（共有された盤面）も読める", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_category:XG7-055-4:WB", defs)).toBe(
+      "CPUの「タカカン」の効果 → コマンド「サイクロン・ドーパント」にカテゴリ「WB」を追加（このターン）",
+    );
+  });
+
+  it("RS-524 呉越同舟・XG3-020・XG1-006: 宣言したカテゴリ", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RS-524|呉越同舟|rs524_goetsu_category:DA", {})).toBe("CPUの「呉越同舟」の効果 → カテゴリ「DA」を宣言");
+    expect(formatGameLog("player1|resolve_effect_choice|XG3-020|クワガライジャー|xg3020_raiga_issen_declare:OT", {})).toBe(
+      "あなたの「クワガライジャー」の効果 → カテゴリ「OT」を宣言",
+    );
+    expect(formatGameLog("player2|resolve_effect_choice|XG1-006|レッドワン|xg1_006_declare_category:MA", {})).toBe("CPUの「レッドワン」の効果 → カテゴリ「MA」を宣言");
+  });
+});
+
+// 横展開（2026-12-02）: 選ばなかった選択（skip_effect_choice → `effectId:skipped`）は「効果を解決」ではなく「選ばなかった」。
+describe("選ばなかった選択のログ", () => {
+  it("「…の効果 → 選ばなかった」", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RK-022|ライダーパス|rider_pass_card:skipped", {})).toBe("CPUの「ライダーパス」の効果 → 選ばなかった");
+    expect(formatGameLog("player1|resolve_effect_choice|RK-140|仮面ライダー電王LF|densha_giri:skipped", {})).toBe("あなたの「仮面ライダー電王LF」の効果 → 選ばなかった");
+  });
+});
+
+// 横展開（2026-12-02）: 「効果を解決」だけだった行の書き方。
+describe("中身のなかった選択の行", () => {
+  const defs = { "RS-062": { name: "レッドファルコン" }, "SPEC-C1": { name: "カードA" } } as never;
+  it("途中の選択（|step）は出さない", () => {
+    expect(formatGameLog("player1|resolve_effect_choice|RK-087|ゼクトマイザー|rk087_zectmizer_order:SPEC-E4:b|step", defs)).toBe("");
+  });
+  it("結果が盤面に出ない最後の選択は、選んだ公開カード（|tg=）", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RK-005|超電子ダイナモ|rk005_dynamo:RS-062-7|tg=RS-062-7,player1", defs)).toBe(
+      "CPUの「超電子ダイナモ」の効果 → 対象：あなたの「レッドファルコン」",
+    );
+  });
+  it("印のトークン・見せたカード・宣言", () => {
+    expect(formatGameLog("player1|resolve_effect_choice|RS-593|バルカ|to_power_on_destroy:power", defs)).toBe("あなたの「バルカ」の効果 → 選択：パワーゾーンに置く");
+    expect(formatGameLog("player1|resolve_effect_choice|XG4-026|天空勇者マジシャイン|xg4026_lamp_hold:skip", defs)).toBe("あなたの「天空勇者マジシャイン」の効果 → 選ばなかった");
+    expect(formatGameLog("player2|resolve_effect_choice|RK-127|仮面ライダーカリス|rk127_chalice_arrow:SPEC-C1,SPEC-C1", defs)).toBe("CPUの「仮面ライダーカリス」の効果 → 見せた：「カードA」「カードA」");
+    expect(formatGameLog("player2|resolve_effect_choice|XG4-031|ロケットブースター|rocket_booster:アナザーアギト", defs)).toBe("CPUの「ロケットブースター」の効果 → 宣言：「アナザーアギト」");
+    expect(formatGameLog("player1|resolve_effect_choice|RS-594|ガンパード|rs594_gunpard_gun:reveal:仮面ライダーガタックRF、カードB", defs)).toBe("あなたの「ガンパード」の効果 → 見せた：「仮面ライダーガタックRF」「カードB」");
+    expect(formatGameLog("player1|resolve_effect_choice|RS-186|プロバイダーベース|purobaidabesu_deck_top:none", defs)).toBe("あなたの「プロバイダーベース」の効果 → 選ばなかった");
+  });
+});
