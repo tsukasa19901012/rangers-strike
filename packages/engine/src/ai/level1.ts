@@ -74,6 +74,7 @@ export type PickCpuActionOptions = {
   deckAwareCharge?: boolean;
   /** 切り札（合体ユニット）とその素材を、最後の 1 枚までチャージしない（guardKeyCharges）。 */
   keyCardGuard?: boolean;
+  finisherPlan?: boolean;
   /**
    * 0 より大きいと、自分のラッシュ・バトルフェイズの決定を、候補ごとにターンの終わりまで指し進めて比べる
    * （ターン単位の読み。1 回の決定で指し進める手の数の合計の上限）。
@@ -699,7 +700,8 @@ function pickCpuActionInner(
 
   if (state.activePlayer !== playerId) return null;
 
-  const actions = withoutDryFires(state, playerId, getLegalActions(state), options);
+  const legalNow = withoutDryFires(state, playerId, getLegalActions(state), options);
+  const actions = options.finisherPlan && state.phase === "rush" ? conserveRushForFinisher(state, playerId, legalNow) : legalNow;
   if (actions.length === 0) return null;
 
   switch (state.phase) {
@@ -820,7 +822,8 @@ function pickCpuActionInner(
       if (enableSearch) {
         // 出なければならないユニットは上の pickMandatoryBattleMove で見て無かった（同じ状態・同じ合法手なので調べ直さない）。
         // 出ても何もできないユニットは候補から外す（残りの合法手からも外す。外さないと残りの手として選ばれる）。
-        const usable = options.skipIdleEntry ? withoutIdleEntries(state, playerId, actions) : actions;
+        const entryBase = options.finisherPlan ? conserveForFinisher(state, playerId, actions) : actions;
+        const usable = options.skipIdleEntry ? withoutIdleEntries(state, playerId, entryBase) : entryBase;
         let candidates = collectBattleCandidates(state, playerId, usable);
         const hasRushUnits = options.skipIdleEntry
           ? usable.some((a) => a.type === "move_to_battle" || a.type === "mount_ride" || a.type === "initiate_command_payment")
@@ -929,6 +932,94 @@ export function isCpuTurn(state: GameState, cpuPlayer: PlayerId = "player2"): bo
     return state.pendingBattleEntry.playerId === cpuPlayer;
   }
   return state.activePlayer === cpuPlayer;
+}
+
+/** 仕上げの点数の見積もり（finisherPlan）。一番近い道筋の切り札の SP（無ければ 1）＋ほかのユニット 1 体分。部品が回収できないゾーンに減って道筋が組めなければ 0。 */
+export function finisherDamage(state: GameState, playerId: PlayerId): { damage: number; pieces: ReadonlyMap<string, number>; finisher: string } | null {
+  const prof = deckProfile(state, playerId);
+  const p = state.players[playerId];
+  const reach = [...p.hand, ...p.deck, ...p.rush, ...p.battle, ...(prof.commandRecovery ? p.command : [])];
+  const owned = [...p.hand, ...p.rush, ...p.battle];
+  const count = (cards: typeof p.hand, id: string) => cards.filter((c) => c.cardId === id).length;
+  let best: { damage: number; pieces: ReadonlyMap<string, number>; finisher: string; missing: number } | null = null;
+  for (const r of prof.routes) {
+    let ok = true;
+    let missing = 0;
+    for (const [id, need] of r.pieces) {
+      if (id === r.finisher) continue;
+      if (count(reach, id) < need) ok = false;
+      missing += Math.max(0, need - count(owned, id));
+    }
+    if (!ok || count([...reach, ...p.rush, ...p.battle], r.finisher) === 0) continue;
+    const text = getDefinition(state.definitions, r.finisher)?.text ?? "";
+    const sp = Math.max(1, ...[...text.matchAll(/SP(\d)/g)].map((m) => Number(m[1])));
+    // 仕上げのターンに入る点数 = 切り札の SP ＋ 場にいるほかのユニット（素材以外）1 体につき 1。
+    const others = [...p.rush, ...p.battle].filter((c) => c.cardId !== r.finisher && !r.pieces.has(c.cardId)).length;
+    if (!best || missing < best.missing) best = { damage: process.env.FP_SP_ONLY ? sp : Math.min(WIN_DAMAGE, sp + others), pieces: r.pieces, finisher: r.finisher, missing };
+  }
+  return best;
+}
+
+/**
+ * 仕上げの計画（finisherPlan）のラッシュ。相手のダメージが「7 − 仕上げの点数」に届くまでは、切り札の道筋の部品が手札と場に
+ * 揃うまで、手札の部品をラッシュしない（揃ったら、または余りの 1 枚なら出してよい）。場に出すと除去されやすいので、手札で温存する。
+ */
+export function conserveRushForFinisher(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  const plan = finisherDamage(state, playerId);
+  if (!plan) return actions;
+  const enemy = state.players[opponent(playerId)];
+  if (enemy.damage >= WIN_DAMAGE - plan.damage) return actions;
+  const p = state.players[playerId];
+  const owned = [...p.hand, ...p.rush, ...p.battle];
+  const count = (id: string) => owned.filter((c) => c.cardId === id).length;
+  // ダメージレースで負けていて相手のバトルエリアにユニットがいるなら、除去のために出してよい。
+  if (!process.env.FP_NOEXC && p.damage >= enemy.damage && enemy.battle.length > 0) return actions;
+  const out = actions.filter((a) => {
+    const id = a.type === "rush" ? a.instanceId : a.type === "initiate_command_payment" && a.kind === "category_use" ? a.sourceInstanceId : undefined;
+    if (id === undefined) return true;
+    const card = p.hand.find((c) => c.instanceId === id);
+    if (!card || card.cardId === plan.finisher) return true;
+    const need = plan.pieces.get(card.cardId);
+    if (need === undefined) return true;
+    return count(card.cardId) > need;
+  });
+  return out.length > 0 ? out : actions;
+}
+
+/**
+ * 仕上げの計画（finisherPlan）。相手のダメージが「7 − 仕上げの点数」に届くまでは、切り札の素材（切り札そのものは除く）を
+ * バトルエリアに出さない（要る枚数より多く持っている分は出してよい）。届いたら全部出す。外すと手が無くなるなら外さない。
+ */
+export function conserveForFinisher(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  const plan = finisherDamage(state, playerId);
+  if (!plan) return actions;
+  const enemy = state.players[opponent(playerId)];
+  if (enemy.damage >= WIN_DAMAGE - plan.damage) return actions;
+  const p = state.players[playerId];
+  const owned = [...p.hand, ...p.rush, ...p.battle];
+  const bp = (c: (typeof p.rush)[number], owner: PlayerId = playerId) => effectiveBp(state, owner, c);
+  const isPiece = (c: (typeof p.rush)[number]) => c.cardId !== plan.finisher && plan.pieces.has(c.cardId);
+  // ダメージレースで負けている（自分のダメージが相手以上）なら、相手のバトルエリアのストライカーを除去するためには出してよい。
+  // ただし、ほかのユニット（素材でないもの）で倒せる相手なら、そちらに任せて素材は温存する。
+  const behind = p.damage >= enemy.damage && enemy.battle.length > 0;
+  const othersBeat = (t: (typeof p.rush)[number]) => p.rush.some((c) => !isPiece(c) && bp(c) > bp(t, opponent(playerId)));
+  const out = actions.filter((a) => {
+    const entryId =
+      a.type === "move_to_battle"
+        ? a.instanceId
+        : a.type === "mount_ride"
+          ? a.riderInstanceId
+          : a.type === "initiate_command_payment" && a.kind === "battle_entry"
+          ? a.sourceInstanceId
+          : undefined;
+    if (entryId === undefined) return true;
+    const card = p.rush.find((c) => c.instanceId === entryId);
+    if (!card || !isPiece(card)) return true;
+    const need = plan.pieces.get(card.cardId)!;
+    if (owned.filter((c) => c.cardId === card.cardId).length > need) return true;
+    return behind && enemy.battle.some((t) => bp(card) > bp(t, opponent(playerId)) && !othersBeat(t));
+  });
+  return out.length > 0 ? out : actions;
 }
 
 /**

@@ -23,6 +23,8 @@ export type CpuLevelConfig = {
   deckAwareCharge?: boolean;
   /** 切り札（合体ユニット）とその素材を、最後の 1 枚までチャージしない（ai/level1.ts guardKeyCharges）。 */
   keyCardGuard?: boolean;
+  /** 仕上げの計画（ai/level1.ts conserveForFinisher）。相手のダメージが「7 −仕上げの点数」に届くまで、切り札の部品をバトルエリアに出さない。 */
+  finisherPlan?: boolean;
   /** 盤面の評価に、同梱の価値ネットワーク（ai/weights）の評価をこの倍率で足す（0／省略で手書きの評価だけ）。 */
   valueNetBlend?: number;
   /** 読みの前に相手の手札を山札と混ぜて配り直す（相手の手札を覗かない）。 */
