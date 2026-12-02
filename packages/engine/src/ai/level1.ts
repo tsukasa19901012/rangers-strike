@@ -1,7 +1,7 @@
 import type { GameAction } from "../types/actions";
 import type { GameState, PlayerId } from "../types/game";
 import { WIN_DAMAGE } from "../types/game";
-import { effectiveBp } from "../core/catalog";
+import { effectiveBp, getDefinition } from "../core/catalog";
 import { applyAction } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
 import { opponent, rushReactorId } from "../core/helpers";
@@ -928,13 +928,45 @@ export function guardKeyCharges(state: GameState, playerId: PlayerId, actions: G
   const prof = deckProfile(state, playerId);
   if (prof.keyCards.size === 0) return actions;
   const p = state.players[playerId];
+  const isCharge = (a: GameAction) => a.type === "charge_power" || a.type === "charge_command";
+  const handCard = (a: GameAction) => ("instanceId" in a ? p.hand.find((c) => c.instanceId === a.instanceId) : undefined);
+  const count = (cards: typeof p.hand, id: string) => cards.filter((c) => c.cardId === id).length;
+  const owned = [...p.hand, ...p.rush, ...p.battle];
+  const hasFeature = (cards: typeof p.hand, features: readonly string[]) =>
+    cards.some((c) => getDefinition(state.definitions, c.cardId)?.features?.some((f) => features.includes(f)));
+  // 切り札が複数あれば、手札と場から一番近い道筋（足りない部品が一番少ない、同じなら重い方、それも同じなら BP の高い方）だけを守る。遠い方の部品はチャージしてよい。
+  let best: (typeof prof.routes)[number] | null = null;
+  let bestMissing = Number.POSITIVE_INFINITY;
+  for (const r of prof.routes) {
+    let missing = 0;
+    for (const [id, need] of r.pieces) missing += Math.max(0, need - count(owned, id));
+    if (r.enablerFeatures.length > 0 && !hasFeature([...owned, ...p.command], r.enablerFeatures)) missing += 1;
+    if (missing < bestMissing || (missing === bestMissing && best && (r.cost > best.cost || (r.cost === best.cost && r.bp > best.bp)))) {
+      best = r;
+      bestMissing = missing;
+    }
+  }
+  if (best && best.enablerFeatures.length > 0 && !hasFeature([...p.command, ...p.rush, ...p.battle], best.enablerFeatures)) {
+    // 条件のカード（XG3-027 スティラコサウルス）を手札に持ち、まだ条件を満たしていないなら、満たすカード（XG3-023 アバレマックス）をコマンドに置く。
+    const gatedInHand = [...best.pieces.keys()].some((id) => count(p.hand, id) > 0 && !best!.enablers.has(id));
+    const enable = actions.filter((a) => a.type === "charge_command" && best!.enablers.has(handCard(a)?.cardId ?? ""));
+    if (gatedInHand && enable.length > 0) return enable;
+  }
+  const guarded = new Map<string, number>(best ? [...best.pieces] : []);
+  if (best) for (const id of best.enablers) guarded.set(id, Math.max(guarded.get(id) ?? 0, 1));
   const out = actions.filter((a) => {
-    if (a.type !== "charge_power" && a.type !== "charge_command") return true;
-    const card = p.hand.find((c) => c.instanceId === a.instanceId);
+    if (!isCharge(a)) return true;
+    const card = handCard(a);
     if (!card || !prof.keyCards.has(card.cardId)) return true;
+    // 前からの決まり: 最後の 1 枚（手札・山札・場に残りが無い）は、回収できるゾーンにしか置かない。
     const left = [...p.hand, ...p.deck, ...p.rush, ...p.battle].filter((c) => c.cardId === card.cardId && c.instanceId !== card.instanceId).length;
-    if (left > 0) return true;
-    return a.type === "charge_command" && prof.commandRecovery;
+    const recoverable = a.type === "charge_command" ? prof.commandRecovery : prof.powerRecoverable(card.cardId);
+    if (left === 0 && !recoverable) return false;
+    const need = guarded.get(card.cardId);
+    if (need === undefined) return true; // 遠い道筋の部品
+    if (best?.enablers.has(card.cardId) && a.type === "charge_command") return true; // 条件を満たすためにコマンドに置く
+    // 3 枚まで入れられるので、要る枚数より多く持っていれば 1 枚はチャージしてよい。回収できるゾーンにも置いてよい。
+    return count(owned, card.cardId) > need || recoverable;
   });
-  return out.some((a) => a.type === "charge_power" || a.type === "charge_command" || a.type === "end_phase") ? out : actions;
+  return out.some((a) => isCharge(a) || a.type === "end_phase") ? out : actions;
 }
