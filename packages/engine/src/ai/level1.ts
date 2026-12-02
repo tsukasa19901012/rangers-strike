@@ -75,6 +75,7 @@ export type PickCpuActionOptions = {
   /** 切り札（合体ユニット）とその素材を、最後の 1 枚までチャージしない（guardKeyCharges）。 */
   keyCardGuard?: boolean;
   finisherPlan?: boolean;
+  deckHabits?: boolean;
   /**
    * 0 より大きいと、自分のラッシュ・バトルフェイズの決定を、候補ごとにターンの終わりまで指し進めて比べる
    * （ターン単位の読み。1 回の決定で指し進める手の数の合計の上限）。
@@ -593,6 +594,12 @@ function pickCpuActionInner(
     // RS-257【予告ホームラン】は読まずに決める（読みで比べると、ホールドできるのに見送っていた）。
     const homerun = pickHomerunChoice(state, pending, actions);
     if (homerun) return homerun;
+    // XG6-048 リュウガ【鏡像の戦士】のコストは、常駐オペレーションそのものより重ねたカードを捨てる（常駐置き場を残して次のターンも出せるようにする。ユーザーの指摘 2026-12-02）。
+    if (options.deckHabits && pending.effectId === "xg6048_mirror") {
+      const ops = new Set(state.players[playerId].operation.map((c) => c.instanceId));
+      const stacked = actions.find((a) => a.type === "resolve_effect_choice" && "instanceId" in a && !ops.has(a.instanceId as string));
+      if (stacked) return stacked;
+    }
 
     if (enableSearch && pending.kind === "deck_top_or_bottom") {
       const placements = actionsOfType(actions, "resolve_ruin_survey");
@@ -717,7 +724,8 @@ function pickCpuActionInner(
     }
 
     case "charge": {
-      const chargeActions = options.keyCardGuard ? guardKeyCharges(state, playerId, actions) : actions;
+      const guardedCharges = options.keyCardGuard ? guardKeyCharges(state, playerId, actions) : actions;
+      const chargeActions = options.deckHabits ? habitCharges(state, playerId, guardedCharges) : guardedCharges;
       const heuristicCharge = pickChargeAction(state, playerId, chargeActions) ?? endPhase(actions);
       if (plans("charge")) {
         const choices = options.planChargeTop
@@ -1020,6 +1028,29 @@ export function conserveForFinisher(state: GameState, playerId: PlayerId, action
     return behind && enemy.battle.some((t) => bp(card) > bp(t, opponent(playerId)) && !othersBeat(t));
   });
   return out.length > 0 ? out : actions;
+}
+
+/**
+ * ユーザーの指摘（2026-12-02）によるチャージの決まり（deckHabits）。
+ * - コマンドゾーンにある間に効果を使えるカード（「これが自軍コマンドゾーンにある間」。XG5-016 シグナルキャノン等）は、パワーに置かずコマンドに置く。
+ * - ビークルは除去されにくいので、チャージせずに場に出す。
+ * 外すとチャージの手が無くなるなら外さない。
+ */
+export function habitCharges(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  const p = state.players[playerId];
+  const def = (iid: string) => {
+    const c = p.hand.find((x) => x.instanceId === iid);
+    return c ? getDefinition(state.definitions, c.cardId) : undefined;
+  };
+  const out = actions.filter((a) => {
+    if (a.type !== "charge_power" && a.type !== "charge_command") return true;
+    const d = def(a.instanceId);
+    if (!d) return true;
+    if (d.type === "vehicle") return false;
+    if (a.type === "charge_power" && d.text?.includes("これが自軍コマンドゾーンにある間")) return !actions.some((b) => b.type === "charge_command" && b.instanceId === a.instanceId);
+    return true;
+  });
+  return out.some((a) => a.type === "charge_power" || a.type === "charge_command") ? out : actions;
 }
 
 /**
