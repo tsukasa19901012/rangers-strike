@@ -112,7 +112,8 @@ export function describeEffectResult(
       moves.push(`mv,${id},${loc(was)},${now.owner}.${dest},${vis}${wasDestroyed ? ",d" : ""}`);
       continue;
     }
-    if (now.zone === "command") {
+    // コマンドのホールド・リリースと、場のユニットのホールド（R-HOLD。デストワイルダー・ワイルドサイクロン等。2026-12-02 横展開）。
+    if (now.zone === "command" || FIELD.has(now.zone)) {
       if (!was.card.commandHeld && now.card.commandHeld) items.push(`hd,${id},${loc(now)}`);
       else if (was.card.commandHeld && !now.card.commandHeld) items.push(`rl,${id},${loc(now)}`);
     }
@@ -551,10 +552,11 @@ function destination(fromZone: string, dest: string): [string, string] {
   }
 }
 
-function cardNameOf(id: string, definitions: Record<string, CardDefinition>): string | null {
+export function cardNameOf(id: string, definitions: Record<string, CardDefinition>): string | null {
   if (!id || id === "?") return null;
   if (definitions[id]) return definitions[id]!.name;
-  const m = /^(.+)[-:][^-:]+$/.exec(id);
+  // instanceId: 「XG7-055-4」（対戦）・「RK-096~14832」（全カードのテストの盤面）・「TST-OP:e」（テスト）。
+  const m = /^(.+)[-:~][^-:~]+$/.exec(id);
   return (m && definitions[m[1]!]?.name) || null;
 }
 

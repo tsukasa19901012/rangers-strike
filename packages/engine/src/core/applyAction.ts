@@ -434,6 +434,7 @@ import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
+import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effectStep";
 import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
@@ -1447,6 +1448,10 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = settleChargeAdvance(next);
   // 後処理で解決した効果（RM-017 オメデトロフィー等）の結果。ルールの処理の行があれば書かない（strict）。
   next = noteStepResult(beforeAfterHooks, next, { shuffleEpoch: shuffleEpochAfterAction, strict: true, fromSeq: resultSeqAfterAction });
+  // 何段かある効果の選択の途中で、中身のない「…の効果を解決」の行は表示しない印を付ける（最後の選択の行が結果を書く。log/effectStep.ts）。
+  if (applyActionDepth === 0) next = noteIntermediateEffectStep(state, next, action);
+  // 結果を書けなかった選択の最後の行には、選んだ公開カードを書く（log/effectStep.ts）。
+  if (applyActionDepth === 0) next = noteFinalEffectTarget(state, next, action);
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。
   if (next.rk1CounterReplay) {
     const replay = next.rk1CounterReplay as GameAction;
