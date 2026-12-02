@@ -310,7 +310,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";
     return {
       actor: who(choice.playerId),
-      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}`,
+      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${viewedDeckNote(state, choice)}`,
       source: choice.sourceCardId === "engine" ? undefined : cardName(state, choice.sourceCardId),
       detail:
         choice.sourceCardId === "engine"
@@ -391,6 +391,11 @@ const VIEWED_META_KEYS = new Set(["top", "topId", "topInstanceId", "revealedId",
 export function viewedCardIds(state: GameState): string[] {
   const choice = state.pendingEffectChoice;
   if (!choice || choice.playerId !== HUMAN) return [];
+  return choiceViewedDeckIds(state, choice);
+}
+
+/** The deck cards an effect choice shows its chooser (whoever that is), besides the cards it offers. */
+function choiceViewedDeckIds(state: GameState, choice: NonNullable<GameState["pendingEffectChoice"]>): string[] {
   // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、山札のカードを見せない（engine rules/revealGate.ts）。
   if (choice.revealGate) return [];
   const inDeck = new Set([...state.players.player1.deck, ...state.players.player2.deck].map((c) => c.instanceId));
@@ -404,4 +409,21 @@ export function viewedCardIds(state: GameState): string[] {
   }
   const options = new Set(choice.validInstanceIds);
   return [...new Set(ids)].filter((id) => inDeck.has(id) && !options.has(id));
+}
+
+/**
+ * Whose deck the cards a choice shows are from, for its title: 「（敵軍山札の上のカード）」. XG2-048【レーダーアイ】 asks
+ * 山札の上／下 for both decks in turn, and the window did not say which deck the card was from (2026-12-02 report).
+ * 自軍／敵軍 is seen from the chooser.
+ */
+function viewedDeckNote(state: GameState, choice: NonNullable<GameState["pendingEffectChoice"]>): string {
+  const ids = choiceViewedDeckIds(state, choice);
+  if (ids.length === 0) return "";
+  const ownerOf = (id: string) => (["player1", "player2"] as const).find((p) => state.players[p].deck.some((c: { instanceId: string }) => c.instanceId === id))!;
+  const owners = [...new Set(ids.map(ownerOf))];
+  const side = (p: PlayerId) => (p === choice.playerId ? "自軍" : "敵軍");
+  if (owners.length > 1) return "（自軍・敵軍の山札のカード）";
+  const owner = owners[0]!;
+  const top = ids.length === 1 && state.players[owner].deck[0]?.instanceId === ids[0];
+  return `（${side(owner)}山札${top ? "の上" : ""}のカード）`;
 }

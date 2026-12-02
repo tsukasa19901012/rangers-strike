@@ -11,6 +11,14 @@ import { computeWebDeckGeometry, computeWebGuiGeometry } from "../view/webGui";
 
 const VITA = { width: 480, height: 272 };
 
+/** Moves the selection window's cursor to the button whose text contains `text`, then presses it. */
+function pressDialogButton(app: AppController, text: string): void {
+  const dialog = app.view().gui!.dialog!;
+  const index = dialog.buttons.findIndex((b) => b.text.includes(text));
+  if (index < 0) throw new Error(`no dialog button 「${text}」`);
+  app.dispatch(input.select(dialog.cards.length + dialog.buttonOffset + index, true));
+}
+
 function startGui(seed: number, humanDeck?: string): AppController {
   const app = new AppController({
     platform: testPlatform(),
@@ -610,6 +618,50 @@ describe("cards an effect shows", () => {
     // Picking the card itself does nothing; the buttons still answer the choice.
     app.dispatch(input.confirm);
     expect(session.state.pendingEffectChoice?.effectId).toBe("rm017_omedetrophy");
+  });
+
+  it("says whose deck the card is from in XG2-048 レーダーアイ's top/bottom windows, and both windows resolve", () => {
+    // 2026-12-02 report (share B8XoKkGb): お互いの山札の上を順に上か下か選ぶ窓で、どちらの山札のカードかわからなかった。
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg2-048-radar-eye.json", import.meta.url), "utf8")))!);
+    const session = app.session!;
+    const radar = session.state.players.player1.rush.find((c) => c.cardId === "XG2-048")!;
+    const myTop = session.state.players.player1.deck[0]!;
+    const enemyTop = session.state.players.player2.deck[0]!;
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        sourceInstanceId: radar.instanceId,
+        sourceCardId: "XG2-048",
+        effectId: "xg2_048_radar_place",
+        kind: "select_unit",
+        validInstanceIds: ["deck_top", "deck_bottom"],
+        selectCount: 1,
+        optional: false,
+        xg2Meta: { owner: "player1", rest: ["player2"] },
+        viewedInstanceIds: [myTop.instanceId],
+      } as never,
+    };
+    session.version++;
+    let dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("（自軍山札の上のカード）");
+    expect(dialog.cards.map((c) => [c.instanceId, c.caption])).toEqual([[myTop.instanceId, "選択対象"]]);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 自軍山札の上に戻す", "選ぶ: 自軍山札の下に戻す"]);
+    // 自軍の分は上に戻す → 敵軍山札の上のカードの窓が開く。
+    pressDialogButton(app, "自軍山札の上に戻す");
+    expect(session.state.pendingEffectChoice?.effectId).toBe("xg2_048_radar_place");
+    expect(session.state.players.player1.deck[0]!.instanceId).toBe(myTop.instanceId);
+    dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("（敵軍山札の上のカード）");
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual([enemyTop.instanceId]);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 敵軍山札の上に戻す", "選ぶ: 敵軍山札の下に戻す"]);
+    pressDialogButton(app, "敵軍山札の下に戻す");
+    expect(session.state.pendingEffectChoice).toBeUndefined();
+    const enemyDeck = session.state.players.player2.deck;
+    expect(enemyDeck[enemyDeck.length - 1]!.instanceId).toBe(enemyTop.instanceId);
   });
 
   it("says in the selection window what an optional effect does (XG3-046 撃破されたとき)", () => {

@@ -217,6 +217,11 @@ function optionLabel(state: GameState, id: string): string | undefined {
   const choice = state.pendingEffectChoice;
   const own = choice ? EFFECT_VALUE_LABELS[choice.effectId]?.[id] : undefined;
   if (own) return own;
+  // XG2-048【レーダーアイ】: お互いの山札の上を順に上か下か選ぶので、どちらの山札かをボタンにも出す（2026-12-02 報告）。
+  const radarOwner = choice?.effectId === "xg2_048_radar_place" ? (choice.xg2Meta as { owner?: PlayerId } | undefined)?.owner : undefined;
+  if (radarOwner && (id === "deck_top" || id === "deck_bottom")) {
+    return `${radarOwner === choice!.playerId ? "自軍" : "敵軍"}山札の${id === "deck_top" ? "上" : "下"}に戻す`;
+  }
   if (VALUE_LABELS[id]) return VALUE_LABELS[id];
   // loop_priority: XG1-078 でコピーした RS-497【変身の妨害】の制限（コピー元が場を離れたあと）。
   const copied = /^xg1078_rs497:(.+)$/.exec(id);
