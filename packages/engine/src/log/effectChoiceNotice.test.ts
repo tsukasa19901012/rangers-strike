@@ -112,3 +112,11 @@ describe("カテゴリの宣言のログ", () => {
     expect(formatGameLog("player2|resolve_effect_choice|XG1-006|レッドワン|xg1_006_declare_category:MA", {})).toBe("CPUの「レッドワン」の効果 → カテゴリ「MA」を宣言");
   });
 });
+
+// 横展開（2026-12-02）: 選ばなかった選択（skip_effect_choice → `effectId:skipped`）は「効果を解決」ではなく「選ばなかった」。
+describe("選ばなかった選択のログ", () => {
+  it("「…の効果 → 選ばなかった」", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RK-022|ライダーパス|rider_pass_card:skipped", {})).toBe("CPUの「ライダーパス」の効果 → 選ばなかった");
+    expect(formatGameLog("player1|resolve_effect_choice|RK-140|仮面ライダー電王LF|densha_giri:skipped", {})).toBe("あなたの「仮面ライダー電王LF」の効果 → 選ばなかった");
+  });
+});

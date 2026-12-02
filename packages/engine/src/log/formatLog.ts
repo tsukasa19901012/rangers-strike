@@ -283,6 +283,8 @@ function formatGameLogLine(
           const did = name && !name.includes("（") ? `${player}の「${cardName}」が${name}を発動` : `${player}の「${cardName}」の効果`;
           return chosen ? `${did} ${chosen} → ${result}` : `${did} → ${result}`;
         }
+        // 選ばなかった（skip_effect_choice。効果側の印は `effectId:skipped`）: 「…の効果を解決」ではなく、選択のボタンと同じ言葉で。
+        if (detail?.endsWith(":skipped") && !chosen) return `${what} → 選ばなかった`;
         const shownId = detail?.split(":")[2];
         const shown = shownId && definitions[shownId] ? `（「${definitions[shownId]!.name}」）` : "";
         return chosen ? `${what} ${chosen}${shown}` : `${what}を解決`;
