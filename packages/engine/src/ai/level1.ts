@@ -452,6 +452,16 @@ function battleActionDelta(
   );
 }
 
+/** アタックしたユニット（バトルエリアか、ウイングならラッシュエリア）の BP が相手より低いバトル。 */
+function isLosingBattle(state: GameState, action: Extract<GameAction, { type: "battle" }>): boolean {
+  const player = state.players[action.playerId];
+  const enemy = state.players[opponent(action.playerId)];
+  const attacker = [...player.battle, ...player.rush].find((c) => c.instanceId === action.attackerInstanceId);
+  const defender = [...enemy.battle, ...enemy.rush].find((c) => c.instanceId === action.defenderInstanceId);
+  if (!attacker || !defender) return false;
+  return effectiveBp(state, action.playerId, attacker) < effectiveBp(state, opponent(action.playerId), defender);
+}
+
 /** 呼び出し側（pickCpuActionInner のバトルフェイズ）で、出なければならないユニットが無いと確かめてから呼ぶ。 */
 function collectBattleCandidates(
   state: GameState,
@@ -815,9 +825,11 @@ function pickCpuActionInner(
         const hasRushUnits = options.skipIdleEntry
           ? usable.some((a) => a.type === "move_to_battle" || a.type === "mount_ride" || a.type === "initiate_command_payment")
           : state.players[playerId].rush.length > 0;
+        // 負けるだけのバトル（アタックしたユニットの BP が相手より低い）は「戦える」に数えない。数えるとフェイズを終える手が
+        // 候補から外れ、ウイングでホールドしたユニットを格上に突っ込ませて全滅させていた（本番の対戦記録 2026-11-28 blue-nine-a）。
         const hasCombat =
           actionsOfType(actions, "strike").length > 0 ||
-          actionsOfType(actions, "battle").length > 0;
+          actionsOfType(actions, "battle").some((a) => !isLosingBattle(state, a));
         if (hasRushUnits || hasCombat) {
           candidates = candidates.filter((a) => a.type !== "end_phase");
         }

@@ -423,9 +423,9 @@ function playOutTurn(
   playerId: PlayerId,
   ownPolicy: PickCpuActionOptions,
   budget: { steps: number },
+  turn: number,
 ): GameState | null {
   let current = hideDeckOrder(state);
-  const turn = state.turn;
   for (;;) {
     if (current.winner || current.turn !== turn) return current;
     if (budget.steps <= 0) return null;
@@ -454,9 +454,9 @@ export function pickBestByTurnPlan(
   budgetSteps: number,
   maxCandidates = 8,
 ): GameAction | null {
-  const ordered = dedupeActions(candidates)
-    .filter((a) => a.playerId === playerId)
-    .slice(0, maxCandidates);
+  const deduped = dedupeActions(candidates).filter((a) => a.playerId === playerId);
+  // フェイズを終える手は読みが短いので先に比べる（予算を使い切って、比べないまま他の手を選んでいた）。
+  const ordered = [...deduped.filter((a) => a.type === "end_phase"), ...deduped.filter((a) => a.type !== "end_phase")].slice(0, maxCandidates);
   if (ordered.length <= 1) return ordered[0] ?? null;
   const budget = { steps: budgetSteps };
   let best: GameAction | null = ordered[0]!;
@@ -464,7 +464,8 @@ export function pickBestByTurnPlan(
   for (const action of ordered) {
     const result = applyAction(state, action);
     if (!result.ok) continue;
-    const end = playOutTurn(result.state, playerId, ownPolicy, budget);
+    // 候補の手でターンが終わったら、そこで止める（相手のターンまで指し進めて、ターンを終える手だけ相手の攻撃を受けた盤面で比べていた）。
+    const end = playOutTurn(result.state, playerId, ownPolicy, budget, state.turn);
     if (!end) break;
     const score = evaluateState(end, playerId);
     if (score > bestScore) {
