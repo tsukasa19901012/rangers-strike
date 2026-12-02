@@ -10,6 +10,7 @@
  * - `openRm3Tentrina` / `resolveRm3Tentrina` / `skipRm3Tentrina`: RM-062 テントリーナ（アタックされたとき。core/applyAction.ts）。
  * 継続効果の判定（RM-051・RM-052・RM-058）は rules/rm/rm3Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { buildLogEntry } from "../../log/formatLog";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -321,7 +322,9 @@ CHOICE_RESOLVERS[HOMING_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const me = opponent(playerId);
   const chosen = [...(pending.rm3Meta?.chosen ?? []), instanceId];
   const next = close(state, pending);
-  const log = logFor(state, playerId, "RM-045", `${HOMING_PICK_EFFECT_ID}:${cardName(state.definitions, findField(state, playerId, instanceId)?.cardId ?? "")}`);
+  // 相手が選んだユニットとそのエリア（公開情報。ログは log/homingBulletLog.ts が「CPUが自軍「X」（バトルエリア）を選んだ」と書く。2026-12-02）。
+  const area = state.players[playerId].battle.some((c) => c.instanceId === instanceId) ? "battle" : "rush";
+  const log = logFor(state, playerId, "RM-045", `${HOMING_PICK_EFFECT_ID}:${instanceId}:${area}`);
   if (homingCandidates(next, me, chosen).length > 0 && releasedCommands(next, me).length > 0) {
     return {
       state: openNext(next, pending, {
@@ -339,7 +342,9 @@ CHOICE_SKIPPERS[HOMING_REPICK_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const current = pending.rm3Meta?.current;
   const next = close(state, pending);
-  return { state: current ? homingDestroy(next, pending, current) : proceed(next, pending), log: skipLog(state, playerId, "RM-045", HOMING_REPICK_EFFECT_ID) };
+  // 選びなおさせなかった: 相手が選んだユニットを撃破する（ログ「あなたは選びなおさせなかった → 「X」を撃破する」。log/homingBulletLog.ts）。
+  const log = current ? buildLogEntry(playerId, "skip_effect_choice", "RM-045", state.definitions, `${HOMING_REPICK_EFFECT_ID}:skipped:${current}`) : skipLog(state, playerId, "RM-045", HOMING_REPICK_EFFECT_ID);
+  return { state: current ? homingDestroy(next, pending, current) : proceed(next, pending), log };
 };
 CHOICE_CONFIRMERS[HOMING_REPICK_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;

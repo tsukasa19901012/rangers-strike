@@ -730,7 +730,7 @@ describe("cards an effect shows", () => {
       expect(text).toContain("※敵軍ターン中、これが撃破されて");
       // Only the effect asked about, not the card's other one.
       expect(text).not.toContain("キングストーンフラッシュ");
-      expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 使う", "選ばない"]);
+      expect(dialog.buttons.map((b) => b.text)).toEqual(["発動する", "発動しない"]);
       // The text sits above the buttons, inside the window.
       const last = dialog.titleLines[dialog.titleLines.length - 1]!;
       expect(last.rect.y + last.rect.h).toBeLessThanOrEqual(dialog.buttons[0]!.rect.y);
@@ -794,7 +794,7 @@ describe("cards an effect shows", () => {
     expect(dialog.cards.length).toBeGreaterThan(0);
     expect(dialog.cards.every((c) => !c.actionable)).toBe(true);
     expect(JSON.stringify(dialog.titleLines)).toContain("山札を見る");
-    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ばない"]);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["見終わる"]);
     const version = session.version;
     app.dispatch(input.cancel);
     app.dispatch(input.confirm);
@@ -813,7 +813,7 @@ describe("cards an effect shows", () => {
     expect(dialog.cards.length).toBeGreaterThan(0);
     expect(dialog.cards.every((c) => !c.actionable)).toBe(true);
     expect(dialog.cards.every((c) => c.caption === "対象外" && c.note === "対象外")).toBe(true);
-    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ばない"]);
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["見終わる"]);
   });
 
   it("asks whether to use the 「－」 additional condition when power is already enough (XG3-063 キャストオフ → ドレイクRF, engine castoff_pay_mode)", () => {
