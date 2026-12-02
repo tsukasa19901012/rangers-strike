@@ -788,7 +788,11 @@ export class GuiMatch {
         const list = cards.get(id) ?? [];
         list.push(item);
         cards.set(id, list);
-      } else (PASS_LIKE.test(item.option.action.type) ? pass : buttons).push({ kind: "button", items: [item] });
+      } else {
+        // 同じ言葉のボタンは1つだけ（「〜してもよい」の確認で、確定と効果の言葉1つの手がどちらも「発動する」になる。RS-384 など）。
+        const list = PASS_LIKE.test(item.option.action.type) ? pass : buttons;
+        if (![...buttons, ...pass].some((b) => b.kind === "button" && b.items[0]!.option.label === item.option.label)) list.push({ kind: "button", items: [item] });
+      }
     }
     // Deck cards the choice is about ("山札の上から1枚を見る"), only to look at: after the cards that
     // can be picked, so a search of the whole deck (XG3-061【キャストオフ】) opens on a card that can be picked.

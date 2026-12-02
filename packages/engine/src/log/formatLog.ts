@@ -4,6 +4,7 @@ import type { PlayerId } from "../types/game";
 import { chosenOptionNotice } from "./choiceOptionLabels";
 import { EFFECT_RESULT_PREFIX, effectResultNotice } from "./effectResult";
 import { registerLineText } from "./lineTextRegistry";
+import { formatHomingBulletLine } from "./homingBulletLog";
 import { formatMorphSwapLine } from "./morphSwapLog";
 import {
   formatResolveEffectChoiceNotice,
@@ -155,6 +156,9 @@ function formatGameLogLine(
   }
 
   if (parts.length >= 4) {
+    // RM-045 ガンギブソン【ホーミングブリッド】: 相手が選んだユニット・選びなおさせたか（log/homingBulletLog.ts）。
+    const homing = formatHomingBulletLine(parts, labels, definitions, effectResultNotice(parts.slice(5).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), playerId, definitions, labels));
+    if (homing) return homing;
     const action = parts[1]!;
     const cardName = nameOfPart(parts[3]!, definitions);
     const detail = parts[4];

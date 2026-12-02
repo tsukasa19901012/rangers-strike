@@ -2,6 +2,7 @@
 // generically from the action payload so new engine action types still get a
 // readable (if plain) label without a UI change.
 import type { GameAction, GameState, PlayerId } from "../engineApi";
+import { effectChoiceButton } from "./choiceButtons";
 
 export const PHASE_LABELS: Record<string, string> = {
   start: "スタート",
@@ -428,6 +429,9 @@ export function describeAction(
   const pending = state.pendingEffectChoice;
   if (pending?.effectId === "rs363_panther_claw" && action.type === "skip_effect_choice" && pending.sourceInstanceId && pending.validInstanceIds.includes(pending.sourceInstanceId))
     return "捨札にしない（プロジェットカノンを優先）";
+  // 効果に合った言葉（発動する／発動しない、ドローする／ドローしない…。text/choiceButtons.ts）。
+  const worded = effectChoiceButton(state, action, index, (id) => optionLabel(state, id));
+  if (worded) return worded;
   const base = ACTION_LABELS[action.type] ?? action.type;
   const record = action as unknown as Record<string, unknown>;
   if (action.type === "battle") {

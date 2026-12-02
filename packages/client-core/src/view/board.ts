@@ -5,6 +5,7 @@ import { CPU, HUMAN } from "../engineApi";
 import { PHASE_LABELS, PLAYER_LABELS, cardName, indexInstances, instanceName } from "../text/labels";
 import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
+import { homingBulletTitle } from "./homingBullet";
 
 export type ZoneLine = { label: string; text: string };
 
@@ -257,6 +258,16 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       title: `続き「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: 山札の${top ? "上" : "下"}に戻す順番を選ぶ（${top ? "1番が一番上" : "最後の番号が一番下"}） ${numbered}/${order.ids.length}`,
       source: cardName(state, choice.sourceCardId),
       detail: sourceText(choice.sourceCardId),
+    };
+  }
+  // RM-045 ガンギブソン【ホーミングブリッド】: 相手が選んだユニットを題に書く（view/homingBullet.ts）。
+  const homing = homingBulletTitle(state, index);
+  if (choice && homing) {
+    return {
+      actor: who(choice.playerId),
+      title: homing,
+      source: cardName(state, choice.sourceCardId),
+      detail: effectExcerpt(engine, sourceText(choice.sourceCardId), choice.effectId, choice.optional),
     };
   }
   // 置き換えの常駐（engine rules/errataCardEffects.ts。RK-022 ライダーパス・RK-080 超変身・RK-082）: 場のユニット → 重ねたカードの順。
