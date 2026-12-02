@@ -664,6 +664,45 @@ describe("cards an effect shows", () => {
     expect(enemyDeck[enemyDeck.length - 1]!.instanceId).toBe(enemyTop.instanceId);
   });
 
+  it("names the enemy deck in other windows that show its cards (XG2-048 横展開: RK-270, XG1-094, XG3-043, RS-387)", () => {
+    const base = { ...startGui(5).session!.state, activePlayer: "player1" as const };
+    const enemyTop = base.players.player2.deck[0]!;
+    // A new match per window (the controller keeps its view until an input changes it).
+    const open = (choice: object) => {
+      const app = startGui(5);
+      const session = app.session!;
+      session.state = { ...base, pendingEffectChoice: { playerId: "player1", phasePlayerId: "player1", selectCount: 1, optional: false, ...choice } as never };
+      session.version++;
+      return app.view().gui!.dialog!;
+    };
+    const title = (d: { titleLines: { text: string }[] }) => d.titleLines.map((l) => l.text).join("");
+    // RK-270 チャップ【偵察】: 敵軍山札の上を上か下か。
+    let dialog = open({ effectId: "rk270_scout_place", sourceCardId: "RK-270", kind: "confirm", validInstanceIds: ["deck_top", "deck_bottom"], rk13Meta: { target: enemyTop.instanceId } });
+    expect(title(dialog)).toContain("（敵軍山札の上のカード）");
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 敵軍山札の上に戻す", "選ぶ: 敵軍山札の下に戻す"]);
+    // XG1-094 テントウスピアー: 敵軍山札の上に戻すか、持ち主（敵軍）のコマンドゾーンにホールド状態で置く。
+    dialog = open({ effectId: "xg1_094_tentou_spear_place", sourceCardId: "XG1-094", kind: "confirm", validInstanceIds: ["deck_top", "command"], xg1Meta: { target: enemyTop.instanceId } });
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 敵軍山札の上に戻す", "選ぶ: 敵軍コマンドゾーンにホールド状態で置く"]);
+    // XG3-043 ライダーマン: オモテにした敵軍山札の上5枚から選ぶ。
+    const enemyFive = base.players.player2.deck.slice(0, 5).map((c) => c.instanceId);
+    dialog = open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: enemyFive });
+    expect(title(dialog)).toContain("（敵軍山札のカード）");
+    // 自軍山札から選ぶ窓（「自軍山札を見て…」）には付けない。
+    const ownTwo = base.players.player1.deck.slice(0, 2).map((c) => c.instanceId);
+    dialog = open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: ownTwo });
+    expect(title(dialog)).not.toContain("山札のカード）");
+    // RS-387: 自軍と敵軍のカードが1つの順番の窓に並ぶ → 題とカードの下で分かる。
+    const mixed = [base.players.player1.deck.at(-1)!.instanceId, base.players.player2.deck.at(-1)!.instanceId];
+    dialog = open({ effectId: "deck_bottom_order", sourceCardId: "RS-387", kind: "select_unit", validInstanceIds: mixed, selectedInstanceIds: [], selectCount: 2, deckOrderMeta: { ids: mixed, undos: 0, to: "bottom" } });
+    expect(title(dialog)).toContain("（自軍・敵軍の山札のカード）");
+    expect(dialog.cards.map((c) => c.caption)).toEqual(["自山札", "敵山札"]);
+    // 敵軍だけの順番の窓（XG4-066 水中魚雷）。
+    const enemyBottom = base.players.player2.deck.slice(-3).map((c) => c.instanceId);
+    dialog = open({ effectId: "deck_bottom_order", sourceCardId: "XG4-066", kind: "select_unit", validInstanceIds: enemyBottom, selectedInstanceIds: [], selectCount: 3, deckOrderMeta: { ids: enemyBottom, undos: 0, to: "bottom" } });
+    expect(title(dialog)).toContain("（敵軍山札のカード）");
+    expect(dialog.cards.every((c) => c.caption === "選択対象")).toBe(true);
+  });
+
   it("says in the selection window what an optional effect does (XG3-046 撃破されたとき)", () => {
     for (const viewport of [VITA, { width: 390, height: 844 }]) {
       const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true });

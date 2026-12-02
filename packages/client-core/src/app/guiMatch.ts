@@ -1782,13 +1782,17 @@ export class GuiMatch {
       // ほかはカードのある場所（自バトル など）。
       const pickCaption = (at: { player: string; zone: string }) =>
         orderChoice ? "選択対象" : at.zone === "deck" ? "選択可能" : `${at.player === HUMAN ? "自" : "敵"}${zoneLabel(at.zone)}`;
+      // 自軍と敵軍の山札のカードが1つの窓に並ぶとき（RS-387 の山札の下に戻す順番など）は、山札のカードの下に「自山札」「敵山札」
+      // （2026-12-02 XG2-048 の横展開）。片方だけなら窓の題が「（敵軍山札のカード）」などと言う。
+      const deckSides = new Set(cardItems.map((i) => locateInstance(state, i.id)).filter((at) => at?.zone === "deck").map((at) => at!.player));
+      const sideCaption = (at: { player: string; zone: string }) => (deckSides.size > 1 && at.zone === "deck" ? `${at.player === HUMAN ? "自" : "敵"}山札` : undefined);
       if (cardItems.length > 0) {
         y += 2;
         const shown = cardItems.slice(this.dialogOffset, this.dialogOffset + visible);
         shown.forEach((item, slot) => {
           const at = locateInstance(state, item.id)!;
           const viewing = item.items.length === 0;
-          const viewNote = viewNoteOf(item.id);
+          const viewNote = sideCaption(at) ?? viewNoteOf(item.id);
           // A card the human is looking at is face up to them, even from the enemy deck.
           const tile = cardTile(this.engine, state, viewing ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           const index = this.dialogOffset + slot;
@@ -1797,8 +1801,8 @@ export class GuiMatch {
             ...tile,
             rect,
             focused: index === this.dialogCursor,
-            caption: clipLine(viewing ? viewNote : pickCaption(at), fitTile),
-            ...(viewing || at.zone === "deck" || orderChoice ? { label: viewing ? viewNote : pickCaption(at) } : {}),
+            caption: clipLine(viewing ? viewNote : (sideCaption(at) ?? pickCaption(at)), fitTile),
+            ...(viewing || at.zone === "deck" || orderChoice ? { label: viewing ? viewNote : (sideCaption(at) ?? pickCaption(at)) } : {}),
             ...(viewing ? { note: viewNote } : {}),
             // The number a card got in a deck-bottom order choice (1 = upper, the last = the very bottom).
             ...(orderOf(item.id) > 0 ? { order: orderOf(item.id), note: clipLine(`${orderOf(item.id)}番目`, fitTile) } : {}),

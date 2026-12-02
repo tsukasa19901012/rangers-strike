@@ -2,7 +2,7 @@
 // returned lines; nothing here depends on screen size except the wrap width.
 import type { EngineApi, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
-import { PHASE_LABELS, PLAYER_LABELS, cardName, indexInstances, instanceName } from "../text/labels";
+import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeckIds, indexInstances, instanceName } from "../text/labels";
 import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 
@@ -254,7 +254,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const numbered = choice.selectedInstanceIds?.length ?? 0;
     return {
       actor: who(choice.playerId),
-      title: `続き「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: 山札の${top ? "上" : "下"}に戻す順番を選ぶ（${top ? "1番が一番上" : "最後の番号が一番下"}） ${numbered}/${order.ids.length}`,
+      title: `続き「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」${choiceDeckNote(state, choice)}: 山札の${top ? "上" : "下"}に戻す順番を選ぶ（${top ? "1番が一番上" : "最後の番号が一番下"}） ${numbered}/${order.ids.length}`,
       source: cardName(state, choice.sourceCardId),
       detail: sourceText(choice.sourceCardId),
     };
@@ -310,7 +310,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";
     return {
       actor: who(choice.playerId),
-      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${viewedDeckNote(state, choice)}`,
+      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${choiceDeckNote(state, choice)}`,
       source: choice.sourceCardId === "engine" ? undefined : cardName(state, choice.sourceCardId),
       detail:
         choice.sourceCardId === "engine"
@@ -380,10 +380,6 @@ export function pendingLines(view: PendingView | null, wrap: WrapOptions, maxDet
   return lines;
 }
 
-// Fields of an effect choice's card-specific metadata that hold the deck card(s) the chooser is looking at
-// (RM-017 rm1Meta.topInstanceId, RK-270 rk13Meta.target, XG6-045 xg6Meta.ids, ...).
-const VIEWED_META_KEYS = new Set(["top", "topId", "topInstanceId", "revealedId", "revealedInstanceIds", "picked", "remainingIds", "target", "ids"]);
-
 /**
  * Deck cards the human is looking at while answering an effect choice ("山札の上から1枚を見る"), which the
  * choice's options don't show because they are words (山札の上 / 山札の下) rather than the card itself.
@@ -394,36 +390,4 @@ export function viewedCardIds(state: GameState): string[] {
   return choiceViewedDeckIds(state, choice);
 }
 
-/** The deck cards an effect choice shows its chooser (whoever that is), besides the cards it offers. */
-function choiceViewedDeckIds(state: GameState, choice: NonNullable<GameState["pendingEffectChoice"]>): string[] {
-  // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、山札のカードを見せない（engine rules/revealGate.ts）。
-  if (choice.revealGate) return [];
-  const inDeck = new Set([...state.players.player1.deck, ...state.players.player2.deck].map((c) => c.instanceId));
-  // deckLookInstanceIds: 「自軍山札を見て…」で見ている山札の全部（engine rules/deckLook.ts）。
-  const ids = [...(choice.viewedInstanceIds ?? []), ...(choice.deckLookInstanceIds ?? [])];
-  for (const [key, value] of Object.entries(choice as unknown as Record<string, unknown>)) {
-    if (!key.endsWith("Meta") || !value || typeof value !== "object") continue;
-    for (const [field, v] of Object.entries(value as Record<string, unknown>)) {
-      if (VIEWED_META_KEYS.has(field)) ids.push(...(Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string"));
-    }
-  }
-  const options = new Set(choice.validInstanceIds);
-  return [...new Set(ids)].filter((id) => inDeck.has(id) && !options.has(id));
-}
 
-/**
- * Whose deck the cards a choice shows are from, for its title: 「（敵軍山札の上のカード）」. XG2-048【レーダーアイ】 asks
- * 山札の上／下 for both decks in turn, and the window did not say which deck the card was from (2026-12-02 report).
- * 自軍／敵軍 is seen from the chooser.
- */
-function viewedDeckNote(state: GameState, choice: NonNullable<GameState["pendingEffectChoice"]>): string {
-  const ids = choiceViewedDeckIds(state, choice);
-  if (ids.length === 0) return "";
-  const ownerOf = (id: string) => (["player1", "player2"] as const).find((p) => state.players[p].deck.some((c: { instanceId: string }) => c.instanceId === id))!;
-  const owners = [...new Set(ids.map(ownerOf))];
-  const side = (p: PlayerId) => (p === choice.playerId ? "自軍" : "敵軍");
-  if (owners.length > 1) return "（自軍・敵軍の山札のカード）";
-  const owner = owners[0]!;
-  const top = ids.length === 1 && state.players[owner].deck[0]?.instanceId === ids[0];
-  return `（${side(owner)}山札${top ? "の上" : ""}のカード）`;
-}

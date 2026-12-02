@@ -3,6 +3,8 @@
 // readable (if plain) label without a UI change.
 import type { GameAction, GameState, PlayerId } from "../engineApi";
 
+type PendingChoice = NonNullable<GameState["pendingEffectChoice"]>;
+
 export const PHASE_LABELS: Record<string, string> = {
   start: "スタート",
   charge: "チャージ",
@@ -217,10 +219,13 @@ function optionLabel(state: GameState, id: string): string | undefined {
   const choice = state.pendingEffectChoice;
   const own = choice ? EFFECT_VALUE_LABELS[choice.effectId]?.[id] : undefined;
   if (own) return own;
-  // XG2-048【レーダーアイ】: お互いの山札の上を順に上か下か選ぶので、どちらの山札かをボタンにも出す（2026-12-02 報告）。
-  const radarOwner = choice?.effectId === "xg2_048_radar_place" ? (choice.xg2Meta as { owner?: PlayerId } | undefined)?.owner : undefined;
-  if (radarOwner && (id === "deck_top" || id === "deck_bottom")) {
-    return `${radarOwner === choice!.playerId ? "自軍" : "敵軍"}山札の${id === "deck_top" ? "上" : "下"}に戻す`;
+  // 見ている山札のカードの持ち主をボタンにも出す（2026-12-02「どちらの山札かわからない」）。XG2-048【レーダーアイ】は
+  // お互いの山札の上を順に選ぶので自軍の分も、ほか（RK-270 チャップ・XG1-094 テントウスピアー）は敵軍の山札のとき。
+  const owner = choice ? viewedDeckOwner(state, choice) : undefined;
+  if (choice && owner && (owner !== choice.playerId || choice.effectId === "xg2_048_radar_place")) {
+    const side = owner === choice.playerId ? "自軍" : "敵軍";
+    if (id === "deck_top" || id === "deck_bottom") return `${side}山札の${id === "deck_top" ? "上" : "下"}に戻す`;
+    if (choice.effectId === "xg1_094_tentou_spear_place" && id === "command") return `${side}コマンドゾーンにホールド状態で置く`;
   }
   if (VALUE_LABELS[id]) return VALUE_LABELS[id];
   // loop_priority: XG1-078 でコピーした RS-497【変身の妨害】の制限（コピー元が場を離れたあと）。
@@ -466,4 +471,56 @@ export function describeAction(
   }
   const head = cards.length ? `${base}: ${cards.join(" / ")}` : base;
   return extra.length ? `${head}（${extra.join("・")}）` : head;
+}
+
+// Fields of an effect choice's card-specific metadata that hold the deck card(s) the chooser is looking at
+// (RM-017 rm1Meta.topInstanceId, RK-270 rk13Meta.target, XG6-045 xg6Meta.ids, ...).
+const VIEWED_META_KEYS = new Set(["top", "topId", "topInstanceId", "revealedId", "revealedInstanceIds", "picked", "remainingIds", "target", "ids"]);
+
+/** The deck cards an effect choice shows its chooser (whoever that is), besides the cards it offers. */
+export function choiceViewedDeckIds(state: GameState, choice: PendingChoice): string[] {
+  // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、山札のカードを見せない（engine rules/revealGate.ts）。
+  if (choice.revealGate || !state.players?.player1 || !state.players.player2) return [];
+  const inDeck = new Set([...state.players.player1.deck, ...state.players.player2.deck].map((c) => c.instanceId));
+  // deckLookInstanceIds: 「自軍山札を見て…」で見ている山札の全部（engine rules/deckLook.ts）。
+  const ids = [...(choice.viewedInstanceIds ?? []), ...(choice.deckLookInstanceIds ?? [])];
+  for (const [key, value] of Object.entries(choice as unknown as Record<string, unknown>)) {
+    if (!key.endsWith("Meta") || !value || typeof value !== "object") continue;
+    for (const [field, v] of Object.entries(value as Record<string, unknown>)) {
+      if (VIEWED_META_KEYS.has(field)) ids.push(...(Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string"));
+    }
+  }
+  const options = new Set(choice.validInstanceIds);
+  return [...new Set(ids)].filter((id) => inDeck.has(id) && !options.has(id));
+}
+
+/** Whose deck a card is in, if it is in a deck. */
+export function deckOwnerOf(state: GameState, instanceId: string): PlayerId | undefined {
+  return (["player1", "player2"] as const).find((p) => state.players?.[p]?.deck.some((c: { instanceId: string }) => c.instanceId === instanceId));
+}
+
+/** The one deck the cards a choice only shows (not offers) are from. */
+function viewedDeckOwner(state: GameState, choice: PendingChoice): PlayerId | undefined {
+  const owners = new Set(choiceViewedDeckIds(state, choice).map((id) => deckOwnerOf(state, id)));
+  return owners.size === 1 ? [...owners][0] : undefined;
+}
+
+/**
+ * Whose deck the cards a choice shows are from, for its title: 「（敵軍山札の上のカード）」, seen from the chooser
+ * (2026-12-02 XG2-048【レーダーアイ】「どちらの山札かわからない」, then 横展開 to order windows and picks from a revealed
+ * enemy deck: RS-293・RS-387・RS-515・XG6-008・XG3-043…). Cards from the chooser's own deck that it picks or orders need no
+ * note (「自軍山札を見て…」); own deck cards it only looks at do (XG2-048 asks own then enemy, RM-017 one card).
+ */
+export function choiceDeckNote(state: GameState, choice: PendingChoice): string {
+  const viewed = choiceViewedDeckIds(state, choice);
+  const offered = [...choice.validInstanceIds, ...(choice.deckOrderMeta?.ids ?? [])].filter((id) => deckOwnerOf(state, id));
+  const ids = [...new Set([...viewed, ...offered])];
+  if (ids.length === 0) return "";
+  const owners = new Set(ids.map((id) => deckOwnerOf(state, id)!));
+  if (owners.size > 1) return "（自軍・敵軍の山札のカード）";
+  const owner = [...owners][0]!;
+  if (owner === choice.playerId && viewed.length === 0) return "";
+  const side = owner === choice.playerId ? "自軍" : "敵軍";
+  const top = ids.length === 1 && state.players[owner].deck[0]?.instanceId === ids[0];
+  return `（${side}山札${top ? "の上" : ""}のカード）`;
 }
