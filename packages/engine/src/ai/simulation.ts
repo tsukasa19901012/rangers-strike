@@ -39,8 +39,8 @@ function mix(seed: number): () => number {
  * 山札の並びは CPU には見えないので、読みの中では両者の山札を混ぜ直す
  * （本物の並びを使うと、これから引くカードを知っている読みになる）。
  */
-function hideDeckOrder(state: GameState, sample = 0): GameState {
-  const rng = mix((state.turn * 7919 + state.log.length + sample * 104_729) | 0);
+function hideDeckOrder(state: GameState, sample = 0, seed?: number): GameState {
+  const rng = mix(seed ?? (state.turn * 7919 + state.log.length + sample * 104_729) | 0);
   const shuffled = (deck: GameState["players"]["player1"]["deck"]) => {
     const out = [...deck];
     for (let i = out.length - 1; i > 0; i--) {
@@ -62,11 +62,11 @@ function hideDeckOrder(state: GameState, sample = 0): GameState {
  * 相手の手札の中身は CPU には見えないので、相手の手札と山札を混ぜて、同じ枚数を配り直す
  * （枚数は見えているのでそのまま）。読みの前にこれを通すと、相手の手札を覗かずに読む。
  */
-export function hideOpponentHand(state: GameState, playerId: PlayerId, sample = 0): GameState {
+export function hideOpponentHand(state: GameState, playerId: PlayerId, sample = 0, seed?: number): GameState {
   const enemyId = opponent(playerId);
   const enemy = state.players[enemyId];
   if (enemy.hand.length === 0) return state;
-  const rng = mix((state.turn * 6151 + state.log.length * 31 + sample * 92_821) | 0);
+  const rng = mix(seed ?? (state.turn * 6151 + state.log.length * 31 + sample * 92_821) | 0);
   const pool = [...enemy.hand, ...enemy.deck];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -469,8 +469,9 @@ export type DeepPlan = { samples: number; candidates: number; steps: number };
  * 候補の手のあと、自分のターンの残りを ownPolicy、相手の次のターンを同じ強さの CPU で指し進め、
  * 相手のターンの終わり（または決着）の盤面を評価する。相手の手札は sample ごとに配り直す。
  */
-function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, sample: number, steps: number): GameState {
-  let current = hideDeckOrder(hideOpponentHand(state, playerId, sample + 1), sample + 1);
+function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number): GameState {
+  // 配り直しの乱数は根の局面と sample だけで決める（候補どうしで同じ配り方を使い、配り方の運で候補の順位が入れ替わらないように）。
+  let current = hideDeckOrder(hideOpponentHand(state, playerId, 0, seed), 0, seed ^ 0x5bd1e995);
   const endTurn = turn + 2;
   for (let i = 0; i < steps; i++) {
     if (current.winner || current.turn >= endTurn) break;
@@ -493,7 +494,8 @@ function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameA
     if (!result.ok) continue;
     let total = 0;
     for (let k = 0; k < deep.samples; k++) {
-      total += evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, k, deep.steps), playerId);
+      const seed = (state.turn * 7919 + state.log.length * 31 + (k + 1) * 104_729) | 0;
+      total += evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps), playerId);
     }
     const score = total / deep.samples;
     if (score > bestScore) {
