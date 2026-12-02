@@ -10,7 +10,7 @@ name: Daily deck intake
 on:
   schedule:
     # ちょうどの時刻は GitHub の定期実行が混んで遅れたり飛ばされたりする（12/01 4:00 は 1 時間以上始まらなかった）ので、少しずらす。
-    - cron: "17 19 * * *"
+    - cron: "23 19 * * *"
   workflow_dispatch:
 
 permissions:
