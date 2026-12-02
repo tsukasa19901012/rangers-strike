@@ -285,6 +285,7 @@ export function cardTile(
           // keep printed BP
         }
       }
+      // A held unit (sideways in the battle/rush area) keeps its BP too: the turned card already shows it is held.
       sub = bp !== undefined ? String(bp) : "";
     } else if (def.type === "operation") {
       kind = "operation";
@@ -293,7 +294,6 @@ export function cardTile(
       sub = def.type === "vehicle" ? "ビークル" : "コマンダー";
     }
   }
-  if (card.commandHeld) sub = "ホールド";
   if (zone === "power") sub = card.faceDown ? "パワー裏" : "パワー";
   return {
     instanceId: card.instanceId,

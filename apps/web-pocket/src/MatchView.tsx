@@ -419,7 +419,7 @@ function Tile(props: TileState) {
           class="absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]"
           style={{ insetL: props.rect.x + Math.round((props.rect.w - badgeW()) / 2), insetT: props.rect.y + props.rect.h - badgeH - 2, width: badgeW(), height: badgeH }}
         >
-          <Text class={props.tile.held ? "text-xs text-amber-300 font-bold" : "text-xs text-white font-bold"}>{props.tile.sub}</Text>
+          <Text class="text-xs text-white font-bold">{props.tile.sub}</Text>
         </View>
       </Show>
       <Show when={props.dimmed}>
