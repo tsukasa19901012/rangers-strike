@@ -46,7 +46,7 @@ import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
-import { dedupeActions, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type SearchOptions } from "./simulation";
+import { dedupeActions, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type SearchOptions } from "./simulation";
 
 export type PickCpuActionOptions = {
   /** false のとき相手応答シミュレーションをスキップ（再帰回避の内部用）。 */
@@ -83,6 +83,8 @@ export type PickCpuActionOptions = {
   turnPlanSteps?: number;
   /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
   skipIdleEntry?: boolean;
+  /** 試作 Lv6: ターン単位の読みを深い読みにする（ai/simulation.ts DeepPlan）。 */
+  deepPlan?: DeepPlan;
   /**
    * false のとき、空撃ち（山札から探すものが無いのに、手札などの代償を払って山札を見るだけで終わる手。ai/dryFire.ts）を
    * 外さない。既定（省略）は外す。空撃ちの判定の中で続きの選択を指すときに使う。
@@ -362,8 +364,9 @@ function pickByTurnPlan(
   steps: number,
 ): GameAction | null {
   const { pick, rest } = searchWithRemaining(state, playerId, candidates, actions, options, cpuOptions);
-  const ordered = [pick, rest, ...candidates].filter((a): a is GameAction => a !== null);
-  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps) ?? pick;
+  // 深い読み（試作 Lv6）は、Lv5 が候補から外した手（フェイズを終える手など）も含めて全部比べる。
+  const ordered = [pick, rest, ...candidates, ...(cpuOptions.deepPlan ? actions : [])].filter((a): a is GameAction => a !== null);
+  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan) ?? pick;
 }
 
 function collectRushCandidates(
@@ -693,7 +696,7 @@ function pickCpuActionInner(
         ...actions.filter((a) => a.type === "pass_battle_entry"),
       ];
       const searched = pickBestBySearch(state, playerId, candidates, simTactical(actions));
-      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan) ?? searched;
+      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan) ?? searched;
       if (searched) return searched;
     }
 

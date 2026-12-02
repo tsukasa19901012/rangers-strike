@@ -33,6 +33,8 @@ export type CpuLevelConfig = {
   turnPlanSteps?: number;
   /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
   skipIdleEntry?: boolean;
+  /** 試作 Lv6（自己対戦の教師用、遅い）: ターン単位の読みを、相手の次のターンまで・手札を配り直して読む深い読みにする（ai/simulation.ts DeepPlan）。 */
+  deepPlan?: { samples: number; candidates: number; steps: number };
 };
 
 let overrides: Partial<Record<CpuLevel, Partial<CpuLevelConfig>>> = {};

@@ -458,6 +458,52 @@ export function stopBias(phase: string): number {
   return STOP_BIAS[phase] ?? 0;
 }
 
+/**
+ * 深い読み（試作 Lv6、2026-12-02。自己対戦の教師データを作るためのもので、遅くてよい）の設定。
+ * samples: 相手の手札（と両者の山札の並び）を配り直す回数。candidates: 比べる候補の数の上限（Lv5 は 8）。
+ * steps: 候補 1 つ・配り直し 1 回あたりに指し進める手の数の上限（自分のターンの残りと相手の次のターンの合計）。
+ */
+export type DeepPlan = { samples: number; candidates: number; steps: number };
+
+/**
+ * 候補の手のあと、自分のターンの残りを ownPolicy、相手の次のターンを同じ強さの CPU で指し進め、
+ * 相手のターンの終わり（または決着）の盤面を評価する。相手の手札は sample ごとに配り直す。
+ */
+function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, sample: number, steps: number): GameState {
+  let current = hideDeckOrder(hideOpponentHand(state, playerId, sample + 1), sample + 1);
+  const endTurn = turn + 2;
+  for (let i = 0; i < steps; i++) {
+    if (current.winner || current.turn >= endTurn) break;
+    const legal = getLegalActions(current);
+    const actor = legal[0]?.playerId;
+    if (!actor) break;
+    const action = pickCpuAction(current, actor, ownPolicy) ?? legal[0]!;
+    const result = applyAction(current, action);
+    if (!result.ok) break;
+    current = result.state;
+  }
+  return current;
+}
+
+function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
+  let best: GameAction | null = ordered[0]!;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const action of ordered.slice(0, deep.candidates)) {
+    const result = applyAction(state, action);
+    if (!result.ok) continue;
+    let total = 0;
+    for (let k = 0; k < deep.samples; k++) {
+      total += evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, k, deep.steps), playerId);
+    }
+    const score = total / deep.samples;
+    if (score > bestScore) {
+      bestScore = score;
+      best = action;
+    }
+  }
+  return best;
+}
+
 export function pickBestByTurnPlan(
   state: GameState,
   playerId: PlayerId,
@@ -465,7 +511,13 @@ export function pickBestByTurnPlan(
   ownPolicy: PickCpuActionOptions,
   budgetSteps: number,
   maxCandidates = 8,
+  deep?: DeepPlan,
 ): GameAction | null {
+  if (deep) {
+    const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
+    if (all.length <= 1) return all[0] ?? null;
+    return pickBestByDeepPlan(state, playerId, all, ownPolicy, deep);
+  }
   const deduped = dedupeActions(candidates).filter((a) => a.playerId === playerId);
   // フェイズを終える手は読みが短いので先に比べる（予算を使い切って、比べないまま他の手を選んでいた）。
   const ordered = [...deduped.filter((a) => a.type === "end_phase"), ...deduped.filter((a) => a.type !== "end_phase")].slice(0, maxCandidates);
