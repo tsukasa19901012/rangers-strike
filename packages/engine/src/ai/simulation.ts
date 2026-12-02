@@ -446,6 +446,18 @@ function playOutTurn(
  * 並べた順（先頭はいつもの読みの一番よい手）に読み、指し進めた手の数の合計が budgetSteps に達したら、読み終えた手の中から選ぶ
  * （時間ではなく手の数で区切るので、端末の速さで選ぶ手は変わらない）。
  */
+/**
+ * 試し（2026-12-02、人の対戦記録で人がバトル・ラッシュを早めに終えていた）: ターン単位の読みで、フェイズを終える手に足す点。
+ * 環境変数 STOP_BIAS_BATTLE / STOP_BIAS_RUSH（対戦台の A 側だけで試すため）。既定 0。
+ */
+const STOP_BIAS: Record<string, number> = {
+  battle: Number((typeof process !== "undefined" && process.env?.STOP_BIAS_BATTLE) || 0),
+  rush: Number((typeof process !== "undefined" && process.env?.STOP_BIAS_RUSH) || 0),
+};
+export function stopBias(phase: string): number {
+  return STOP_BIAS[phase] ?? 0;
+}
+
 export function pickBestByTurnPlan(
   state: GameState,
   playerId: PlayerId,
@@ -467,7 +479,7 @@ export function pickBestByTurnPlan(
     // 候補の手でターンが終わったら、そこで止める（相手のターンまで指し進めて、ターンを終える手だけ相手の攻撃を受けた盤面で比べていた）。
     const end = playOutTurn(result.state, playerId, ownPolicy, budget, state.turn);
     if (!end) break;
-    const score = evaluateState(end, playerId);
+    const score = evaluateState(end, playerId) + (action.type === "end_phase" ? stopBias(state.phase) : 0);
     if (score > bestScore) {
       bestScore = score;
       best = action;

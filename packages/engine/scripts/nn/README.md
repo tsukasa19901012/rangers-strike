@@ -65,6 +65,7 @@ v8 のあとは、対戦記録の自作デッキ（`records`、11 個）を足�
 | `scripts/selfplay-par.sh` | `selfplay.ts` をコア数ぶん並列に回す |
 | `scripts/nn/check_data.py` | 書き出したデータの件数と、勝敗の当てやすさを確かめる（numpy だけで動く） |
 | `scripts/nn/train.py` | 価値ネットワークを学習して、重みを JSON で書き出す（PyTorch） |
+| `scripts/nn/archdecks.ts` | デッキごとのデッキタイプの列を JSON に書く（古いデータに `train.py --arch-decks` で足す） |
 | `src/ai/valueNet.ts` | その JSON を読んで盤面を評価する（TypeScript だけで計算） |
 | `scripts/nn/pack.py` | 重みの JSON を、ゲームに同梱する TS ファイル（float16 + base64）に詰める |
 
@@ -120,6 +121,13 @@ rows = np.fromfile("shard-0.f32", dtype=np.float32).reshape(-1, len(cols))
 ```
 
 特徴の列を変えたら `valueFeatures.ts` の `FEATURE_VERSION` を上げてください。古いデータとは混ぜられません。
+
+FEATURE_VERSION 3（2026-12-02）では、最後にデッキタイプの列（`src/ai/archetype.ts`、23 列）を足しました。FEATURE_VERSION 2 の重み（同梱の v9r など）は先頭の列だけを見るので、そのまま使えます。2 の自己対戦データは、デッキごとの列を書き出してから `--arch-decks` を付けて学習すると、各行のデッキ（`shard-*.jsonl` の d1・d2）の列を後から足して 3 として読みます。
+
+```bash
+npx tsx scripts/nn/archdecks.ts > .cache/nn/arch-decks.json
+python3 scripts/nn/train.py .cache/selfplay/run3 ... .cache/selfplay/run11 --arch-decks .cache/nn/arch-decks.json --out .cache/nn/value-v10.json
+```
 
 ## 学習する（Phase 3）
 

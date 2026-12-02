@@ -20,21 +20,53 @@ import torch
 from torch import nn
 
 
-def load_runs(tops):
-    """全シャードの行と、試合ごとに一意な番号（int64）と、各行がコマンドラインの何番目の run から来たかを返す。"""
+def arch_columns(a, meta_path, arch):
+    """FEATURE_VERSION 2 のシャードの行に、デッキタイプの列（scripts/nn/archdecks.ts の JSON）を足す。
+    行は試合ごとに player1, player2 の順に並ぶ（scripts/selfplay.ts）ので、試合の中の偶数番目は d1、奇数番目は d2 のデッキ。"""
+    decks = {}
+    for line in open(meta_path):
+        m = json.loads(line)
+        decks[m["game"]] = (m["d1"], m["d2"])
+    zero = [0.0] * len(arch["columns"])
+    g = a[:, 1].astype(np.int64)
+    start = np.r_[True, g[1:] != g[:-1]]
+    first = np.maximum.accumulate(np.where(start, np.arange(len(g)), 0))
+    parity = (np.arange(len(g)) - first) % 2
+    extra = np.empty((len(a), len(zero)), dtype=np.float32)
+    missing = set()
+    for i in range(len(a)):
+        d = decks.get(int(g[i]), (None, None))[parity[i]]
+        v = arch["decks"].get(d)
+        if v is None:
+            missing.add(d)
+            v = zero
+        extra[i] = v
+    if missing:
+        print(f"{meta_path}: デッキタイプの無いデッキ {sorted(map(str, missing))[:5]}（0 で埋めた）")
+    return np.concatenate([a, extra], axis=1)
+
+
+def load_runs(tops, arch=None):
+    """全シャードの行と、試合ごとに一意な番号（int64）と、各行がコマンドラインの何番目の run から来たかを返す。
+    arch（--arch-decks）を渡すと、FEATURE_VERSION 2 の run にデッキタイプの列を足して 3 として読む。"""
     cols, parts, games, source = None, [], [], []
     # features.json の無いフォルダは、その下の run（小分けにして回したもの）をまとめて読む。
     dirs = [(k, d) for k, top in enumerate(tops) for d in ([top] if os.path.exists(os.path.join(top, "features.json")) else sorted(glob.glob(os.path.join(top, "*", ""))))]
     for k, d in dirs:
         meta = json.load(open(os.path.join(d, "features.json")))
+        run_cols, run_version = meta["columns"], meta["version"]
+        backfill = arch is not None and run_version == 2
+        here = run_cols + arch["columns"] if backfill else run_cols
         if cols is None:
-            cols, version = meta["columns"], meta["version"]
-        elif meta["columns"] != cols:
-            raise SystemExit(f"{d}: 特徴の列が他のデータと違います（FEATURE_VERSION {meta['version']} と {version}）")
+            cols, version = here, (3 if backfill else run_version)
+        elif here != cols:
+            raise SystemExit(f"{d}: 特徴の列が他のデータと違います（FEATURE_VERSION {run_version} と {version}）")
         for f in sorted(glob.glob(os.path.join(d, "shard-*.f32"))):
             raw = np.fromfile(f, dtype=np.float32)
             # 途中で止めたシャードは最後の行が欠けていることがあるので、行の幅で切り詰める。
-            a = raw[: len(raw) // len(cols) * len(cols)].reshape(-1, len(cols))
+            a = raw[: len(raw) // len(run_cols) * len(run_cols)].reshape(-1, len(run_cols))
+            if backfill:
+                a = arch_columns(a, f[: -len(".f32")] + ".jsonl", arch)
             # 別のシャード・run の同じ試合番号と混ざらないよう、ファイルごとにずらす（float32 では桁が足りないので int64 で持つ）。
             games.append(a[:, 1].astype(np.int64) + len(parts) * 10_000_000)
             source.append(np.full(len(a), k, dtype=np.int8))
@@ -82,10 +114,12 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--patience", type=int, default=5, help="検証が改善しないエポックがこれだけ続いたら止める")
+    ap.add_argument("--arch-decks", default="", help="FEATURE_VERSION 2 の run にデッキタイプの列を足す（scripts/nn/archdecks.ts の JSON）")
     ap.add_argument("--run-weights", default="", help="run ごとの学習での重み（カンマ区切り、run と同じ順。例 1,1,4 で 3 つめの run を 4 倍重く見る）")
     args = ap.parse_args()
 
-    cols, version, data, game, source = load_runs(args.runs)
+    arch = json.load(open(args.arch_decks)) if args.arch_decks else None
+    cols, version, data, game, source = load_runs(args.runs, arch)
     y_all = data[:, 0]
     x_all = data[:, 3:]
     val = (game * 2654435761 % 10) == 0

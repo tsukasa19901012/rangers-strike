@@ -1,7 +1,7 @@
 // 学習した価値ネットワーク（scripts/nn/train.py が書いた JSON）で盤面を評価する（ロードマップ Phase 3〜4）。
 // 外部ライブラリは使わず、全結合層の掛け算だけを行う（Vita でも動かすため）。
 import type { GameState, PlayerId } from "../types/game";
-import { FEATURE_DIM, FEATURE_VERSION, encodeState } from "./valueFeatures";
+import { FEATURE_DIM, FEATURE_DIM_V2, FEATURE_VERSION, encodeState } from "./valueFeatures";
 
 export type ValueNetWeights = {
   featureVersion: number;
@@ -27,10 +27,13 @@ export type ValueNet = {
 };
 
 export function createValueNet(weights: ValueNetWeights): ValueNet {
-  if (weights.featureVersion !== FEATURE_VERSION) {
+  // FEATURE_VERSION 2 の重み（デッキタイプの列が無い）は、先頭の FEATURE_DIM_V2 列だけを見る。
+  const legacy = weights.featureVersion === 2 && FEATURE_VERSION === 3;
+  if (weights.featureVersion !== FEATURE_VERSION && !legacy) {
     throw new Error(`value net was trained on FEATURE_VERSION ${weights.featureVersion}, engine has ${FEATURE_VERSION}`);
   }
-  if (weights.mean.length !== FEATURE_DIM) throw new Error(`value net expects ${weights.mean.length} features, engine has ${FEATURE_DIM}`);
+  const dim = legacy ? FEATURE_DIM_V2 : FEATURE_DIM;
+  if (weights.mean.length !== dim) throw new Error(`value net expects ${weights.mean.length} features, engine has ${dim}`);
   const mean = Float32Array.from(weights.mean);
   const invStd = Float32Array.from(weights.std, (s) => 1 / s);
   const layers = weights.layers.map((l) =>
@@ -40,9 +43,9 @@ export function createValueNet(weights: ValueNetWeights): ValueNet {
   );
 
   const logitFromFeatures = (features: Float32Array): number => {
-    let x = Float32Array.from(features);
+    let x = Float32Array.from(features.subarray(0, dim));
     for (let i = 0; i < x.length; i++) x[i] = (x[i]! - mean[i]!) * invStd[i]!;
-    const nonZero = new Int32Array(Math.max(FEATURE_DIM, ...layers.map((l) => l.inp)));
+    const nonZero = new Int32Array(Math.max(dim, ...layers.map((l) => l.inp)));
     for (let li = 0; li < layers.length; li++) {
       const { out, inp, w, b } = layers[li]!;
       // 0 の入力（ReLU で 0 になった中間の値が多い）は足しても変わらないので飛ばす（足す順は同じなので結果も同じ）。

@@ -13,8 +13,10 @@ import { collectZordMaterials, isValidZordUpMaterial, needsZordMaterial } from "
 import { isZordUpCost } from "@rangers-strike/cards";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
+import { ARCHETYPE_FEATURE_NAMES, archetypeVector } from "./archetype";
 
-export const FEATURE_VERSION = 2;
+// 3: 最後にデッキタイプの列（ai/archetype.ts、2026-12-02）を足した。2 の列はそのまま先頭に並ぶので、2 で学習した重みも読める（valueNet.ts）。
+export const FEATURE_VERSION = 3;
 
 const PHASES = ["start", "charge", "rush", "battle", "end"] as const;
 const SIZES = ["S", "M", "L", "XL", "SC"] as const;
@@ -121,6 +123,7 @@ function buildNames(): string[] {
   for (const k of Object.keys(RECOVERY_KINDS)) names.push(`self_recover_${k}_hand`, `self_recover_${k}_deck`);
   for (const k of EFFECT_KIND_NAMES) names.push(`self_hand_fx_${k}`);
   for (const n of RECIPE_NAMES) names.push(`self_recipe_${n}`);
+  names.push(...ARCHETYPE_FEATURE_NAMES);
   return names;
 }
 
@@ -191,6 +194,8 @@ function recipeSummary(state: GameState, playerId: PlayerId): Float32Array {
 
 export const FEATURE_NAMES: readonly string[] = buildNames();
 export const FEATURE_DIM = FEATURE_NAMES.length;
+/** FEATURE_VERSION 2 の列の数（デッキタイプの列を除いた先頭）。 */
+export const FEATURE_DIM_V2 = FEATURE_DIM - ARCHETYPE_FEATURE_NAMES.length;
 
 function costOf(state: GameState, card: CardInstance): number {
   return parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost);
@@ -336,6 +341,7 @@ export function encodeState(state: GameState, playerId: PlayerId): Float32Array 
   for (const c of self.hand) effectKinds(state, c.cardId).forEach((v, i) => (handFx[i]! += v));
   for (const x of handFx) put(x / 5);
   for (const x of recipeSummary(state, playerId)) put(x);
+  for (const x of archetypeVector(state, playerId)) put(x);
 
   if (k !== FEATURE_DIM) throw new Error(`encodeState wrote ${k} of ${FEATURE_DIM} features`);
   return out;

@@ -46,7 +46,7 @@ import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
-import { dedupeActions, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, type SearchOptions } from "./simulation";
+import { dedupeActions, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type SearchOptions } from "./simulation";
 
 export type PickCpuActionOptions = {
   /** false のとき相手応答シミュレーションをスキップ（再帰回避の内部用）。 */
@@ -774,7 +774,7 @@ function pickCpuActionInner(
           affordable.length > 0 ||
           handHasRushUnits(state, playerId)
         ) {
-          candidates = candidates.filter((a) => a.type !== "end_phase");
+          if (!(stopBias("rush") > 0)) candidates = candidates.filter((a) => a.type !== "end_phase");
         }
         candidates = dedupeActions(candidates);
         if (turnPlan > 0) return pickByTurnPlan(state, playerId, candidates, actions, simShallow(), options, turnPlan);
@@ -841,7 +841,8 @@ function pickCpuActionInner(
         const hasCombat =
           actionsOfType(actions, "strike").length > 0 ||
           actionsOfType(actions, "battle").some((a) => !isLosingBattle(state, a));
-        if (hasRushUnits || hasCombat) {
+        // 試し（STOP_BIAS_BATTLE）: フェイズを終える手も候補に残して、読みで比べる。
+        if ((hasRushUnits || hasCombat) && !(stopBias("battle") > 0 && !hasCombat)) {
           candidates = candidates.filter((a) => a.type !== "end_phase");
         }
         if (turnPlan > 0) return pickByTurnPlan(state, playerId, candidates, usable, simTactical(actions), options, turnPlan);
