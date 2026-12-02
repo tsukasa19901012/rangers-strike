@@ -1636,9 +1636,20 @@ export class GuiMatch {
     const per = this.dialogCardsPerRow();
     const g = this.geometry;
     const rowH = g.tileH + g.lineHeight + 2;
-    const room = g.board.y + g.board.h - this.dialogRect().y - g.lineHeight * (6 + this.dialogEffectLines());
+    // 問いが3行以上に折り返すとき（「…」で切らない。2026-12-02）は、その分カードの段を減らす。
+    const extra = Math.max(0, this.dialogQuestionLines(this.pendingView()).length - 2);
+    const room = g.board.y + g.board.h - this.dialogRect().y - g.lineHeight * (6 + extra + this.dialogEffectLines());
     const rows = Math.max(1, Math.min(3, Math.ceil(count / per), Math.floor(room / rowH)));
     return per * rows;
+  }
+
+  /**
+   * The selection window's question, wrapped to its width. Never cut with 「…」: a cut title lost what it asked
+   * (「（最後の番号が一番下）」 after the deck owner note, 2026-12-02), so it takes three or more lines when it needs them.
+   */
+  private dialogQuestionLines(pending: { title: string } | null): string[] {
+    if (!pending) return ["選択"];
+    return wrapText(pending.title, { fontPx: this.geometry.fontPx, maxWidthPx: this.dialogRect().w - 8 });
   }
 
   /** Lines of effect text the selection window shows: a few on the Vita, more where the board is tall. */
@@ -1744,7 +1755,7 @@ export class GuiMatch {
       const pending = this.pendingView();
       const wrap: WrapOptions = { fontPx: g.fontPx, maxWidthPx: base.w - 8 };
       // Every line of the (wrapped) question is accent; only the source card line is dim.
-      const questionLines = pending ? wrapText(pending.title, { ...wrap, maxLines: 2 }) : ["選択"];
+      const questionLines = this.dialogQuestionLines(pending);
       const titleTexts = [...questionLines, ...(pending?.source ? [fitLine(`カード: ${pending.source}`, wrap)] : [])];
       // What the effect does, so a lone 「使う / 選ばない」 says what it asks (the side panel is off on a phone).
       const effectTexts = pending?.detail ? wrapText(pending.detail, { ...wrap, maxLines: this.dialogEffectLines() }) : [];

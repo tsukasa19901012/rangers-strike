@@ -696,6 +696,9 @@ describe("cards an effect shows", () => {
     dialog = open({ effectId: "deck_bottom_order", sourceCardId: "RS-387", kind: "select_unit", validInstanceIds: mixed, selectedInstanceIds: [], selectCount: 2, deckOrderMeta: { ids: mixed, undos: 0, to: "bottom" } });
     expect(title(dialog)).toContain("（自軍・敵軍の山札のカード）");
     expect(dialog.cards.map((c) => c.caption)).toEqual(["自山札", "敵山札"]);
+    // 長い題は「…」で切らず、折り返す（2026-12-02）。
+    expect(title(dialog)).toContain("（最後の番号が一番下）");
+    expect(dialog.titleLines.some((l) => l.text.endsWith("…"))).toBe(false);
     // 敵軍だけの順番の窓（XG4-066 水中魚雷）。
     const enemyBottom = base.players.player2.deck.slice(-3).map((c) => c.instanceId);
     dialog = open({ effectId: "deck_bottom_order", sourceCardId: "XG4-066", kind: "select_unit", validInstanceIds: enemyBottom, selectedInstanceIds: [], selectCount: 3, deckOrderMeta: { ids: enemyBottom, undos: 0, to: "bottom" } });
