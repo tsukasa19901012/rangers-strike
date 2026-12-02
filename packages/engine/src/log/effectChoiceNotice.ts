@@ -153,3 +153,46 @@ export function readableEffectLabel(effectId: string): string | null {
 export function shouldSuppressChoiceNoticeEffect(effectId: string): boolean {
   return SUPPRESSED_CHOICE_NOTICE_EFFECT_IDS.has(effectId);
 }
+
+/** 宣言できるカテゴリ（カテゴリを1つ宣言する効果の選択肢）。 */
+const DECLARED_CATEGORIES = new Set(["WB", "MA", "OT", "ET", "DA"]);
+
+/**
+ * カテゴリを宣言する効果の選択の行（`effectId:…:WB`）: 「CPUの「呉越同舟」の効果 → カテゴリ「WB」を宣言」。
+ * 宣言したカテゴリは相手にも分かること（公開情報はログに書く）。XG6-060 タカカンは選んだコマンドと合わせて書く。
+ * 当てはまらない行は null。
+ */
+export function declaredCategoryNotice(
+  player: string,
+  sourceCardName: string,
+  detail: string | undefined,
+  definitions: Record<string, CardDefinition>,
+  labels: Readonly<Record<string, string>>,
+): string | null {
+  if (!detail) return null;
+  const candroid = candroidNotice(detail, definitions, labels);
+  if (candroid) return `${player}の「${sourceCardName}」の効果 → ${candroid}`;
+  const parts = detail.split(":");
+  const last = parts[parts.length - 1]!;
+  if (parts.length < 2 || !DECLARED_CATEGORIES.has(last)) return null;
+  return `${player}の「${sourceCardName}」の効果 → カテゴリ「${last}」を宣言`;
+}
+
+/**
+ * XG6-060 タカカン（rules/xg6/xg6cEffects.ts）:
+ * `xg6060_pick_command:コマンド:持ち主` → 「あなたのコマンド「X」を選択」、
+ * `xg6060_category:コマンド:カテゴリ:持ち主` → 「あなたのコマンド「X」にカテゴリ「WB」を追加（このターン）」。
+ */
+function candroidNotice(detail: string, definitions: Record<string, CardDefinition>, labels: Readonly<Record<string, string>>): string | null {
+  const parts = detail.split(":");
+  const effectId = parts.shift();
+  if (effectId !== "xg6060_pick_command" && effectId !== "xg6060_category") return null;
+  // 持ち主は後ろ（player1/player2。前の版のログにはない）。コマンドの instanceId はテストでは「TST-OP:e」のように「:」を含む。
+  const owner = /^player[12]$/.test(parts[parts.length - 1] ?? "") ? parts.pop() : undefined;
+  const category = effectId === "xg6060_category" ? parts.pop() : undefined;
+  if (effectId === "xg6060_category" && !DECLARED_CATEGORIES.has(category ?? "")) return null;
+  const id = parts.join(":");
+  const whose = owner && labels[owner] ? `${labels[owner]}の` : "";
+  const command = `${whose}コマンド「${id ? targetName(id, definitions) : "?"}」`;
+  return category ? `${command}にカテゴリ「${category}」を追加（このターン）` : `${command}を選択`;
+}

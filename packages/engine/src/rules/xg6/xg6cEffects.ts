@@ -752,14 +752,15 @@ CHOICE_RESOLVERS[CANDROID_PICK] = (state, playerId, instanceId) => {
     ...choice(pendingBase(pending), "XG6-060", CANDROID_CATEGORY, "pick_effect_branch", CATEGORIES, false),
     xg6Meta: { ids: [instanceId], targetPlayerId: owner },
   });
-  return { state: next, log: logFor(state, playerId, "XG6-060", `${CANDROID_PICK}:${instanceId}`) };
+  // ログは選んだコマンドとその持ち主（log/effectChoiceNotice.ts candroidNotice。コマンドは公開されている）。
+  return { state: next, log: logFor(state, playerId, "XG6-060", `${CANDROID_PICK}:${instanceId}:${owner}`) };
 };
 CHOICE_RESOLVERS[CANDROID_CATEGORY] = (state, playerId, category) => {
   const pending = state.pendingEffectChoice!;
   const owner = pending.xg6Meta?.targetPlayerId ?? playerId;
   const cmdId = pending.xg6Meta?.ids?.[0];
   const cmd = state.players[owner].command.find((c) => c.instanceId === cmdId);
-  return finish(state, pending, `${cmdId}:${category}`, (s) =>
+  return finish(state, pending, `${cmdId}:${category}:${owner}`, (s) =>
     cmd
       ? patchPlayer(s, owner, (p) => ({
           ...p,

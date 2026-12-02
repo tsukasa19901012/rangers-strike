@@ -85,3 +85,31 @@ describe("プレイヤーの呼び名", () => {
     expect(formatGameLog("player2|draw", {})).toBe("CPUが1枚ドローした");
   });
 });
+
+// 2026-12-02 タカカンの報告から: カテゴリを宣言する効果は、宣言したカテゴリをログに書く（相手にも分かること）。
+describe("カテゴリの宣言のログ", () => {
+  const defs = { "XG7-055": { name: "サイクロン・ドーパント" } } as never;
+
+  it("XG6-060 タカカン: 選んだコマンド（持ち主）と追加したカテゴリ", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_pick_command:XG7-055-4:player1", defs)).toBe(
+      "CPUの「タカカン」の効果 → あなたのコマンド「サイクロン・ドーパント」を選択",
+    );
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_category:XG7-055-4:WB:player1", defs)).toBe(
+      "CPUの「タカカン」の効果 → あなたのコマンド「サイクロン・ドーパント」にカテゴリ「WB」を追加（このターン）",
+    );
+  });
+
+  it("持ち主のない前の版のログ（共有された盤面）も読める", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_category:XG7-055-4:WB", defs)).toBe(
+      "CPUの「タカカン」の効果 → コマンド「サイクロン・ドーパント」にカテゴリ「WB」を追加（このターン）",
+    );
+  });
+
+  it("RS-524 呉越同舟・XG3-020・XG1-006: 宣言したカテゴリ", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RS-524|呉越同舟|rs524_goetsu_category:DA", {})).toBe("CPUの「呉越同舟」の効果 → カテゴリ「DA」を宣言");
+    expect(formatGameLog("player1|resolve_effect_choice|XG3-020|クワガライジャー|xg3020_raiga_issen_declare:OT", {})).toBe(
+      "あなたの「クワガライジャー」の効果 → カテゴリ「OT」を宣言",
+    );
+    expect(formatGameLog("player2|resolve_effect_choice|XG1-006|レッドワン|xg1_006_declare_category:MA", {})).toBe("CPUの「レッドワン」の効果 → カテゴリ「MA」を宣言");
+  });
+});
