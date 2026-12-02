@@ -90,10 +90,9 @@ describe("プレイヤーの呼び名", () => {
 describe("カテゴリの宣言のログ", () => {
   const defs = { "XG7-055": { name: "サイクロン・ドーパント" } } as never;
 
-  it("XG6-060 タカカン: 選んだコマンド（持ち主）と追加したカテゴリ", () => {
-    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_pick_command:XG7-055-4:player1", defs)).toBe(
-      "CPUの「タカカン」の効果 → あなたのコマンド「サイクロン・ドーパント」を選択",
-    );
+  it("XG6-060 タカカン: 1行で、選んだコマンド（持ち主）と追加したカテゴリ", () => {
+    // コマンドを選んだ行は出さない（次のカテゴリの行が選んだコマンドも書く）。
+    expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_pick_command:XG7-055-4:player1", defs)).toBe("");
     expect(formatGameLog("player2|resolve_effect_choice|XG6-060|タカカン|xg6060_category:XG7-055-4:WB:player1", defs)).toBe(
       "CPUの「タカカン」の効果 → あなたのコマンド「サイクロン・ドーパント」にカテゴリ「WB」を追加（このターン）",
     );

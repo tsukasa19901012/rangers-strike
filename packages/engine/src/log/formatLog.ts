@@ -266,6 +266,8 @@ function formatGameLogLine(
         // 処理の結果（`…|res=…`。log/effectResult.ts）: 「…の効果 → 「X」の特徴に「レッド」を追加」。
         const result = effectResultNotice(parts.slice(5).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), playerId, definitions, labels);
         // カテゴリの宣言（XG6-060 タカカン・RS-524 呉越同舟・XG1-006 など）: 宣言したカテゴリと、選んだコマンド。
+        // XG6-060 タカカンのコマンドを選んだ行は出さない（すぐ後のカテゴリの行が選んだコマンドも書く。行の数は変えない）。
+        if (detail?.startsWith("xg6060_pick_command:")) return "";
         const declared = declaredCategoryNotice(player, cardName, detail, definitions, labels);
         if (declared) return result ? `${declared}、${result}` : declared;
         if (detail && isNoteworthyResolveEffectChoice(detail)) {

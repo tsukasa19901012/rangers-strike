@@ -292,6 +292,8 @@ export function replayEvents(
           // One step for one card's effect (its line and the choice it resolved).
           if (events.some((e) => e.kind === "effect" && e.actor === actor && e.cardId === cardId)) break;
           const text = line(entry);
+          // A line the log does not show (XG6-060's command pick: the category line right after names it) is no step.
+          if (!text) break;
           events.push({ kind: "effect", actor, cardId, instanceId: at(), title: `${name(cardId, parts[3])} の効果`, detail: text });
         }
       }
