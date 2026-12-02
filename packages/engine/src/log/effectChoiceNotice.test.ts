@@ -120,3 +120,24 @@ describe("選ばなかった選択のログ", () => {
     expect(formatGameLog("player1|resolve_effect_choice|RK-140|仮面ライダー電王LF|densha_giri:skipped", {})).toBe("あなたの「仮面ライダー電王LF」の効果 → 選ばなかった");
   });
 });
+
+// 横展開（2026-12-02）: 「効果を解決」だけだった行の書き方。
+describe("中身のなかった選択の行", () => {
+  const defs = { "RS-062": { name: "レッドファルコン" }, "SPEC-C1": { name: "カードA" } } as never;
+  it("途中の選択（|step）は出さない", () => {
+    expect(formatGameLog("player1|resolve_effect_choice|RK-087|ゼクトマイザー|rk087_zectmizer_order:SPEC-E4:b|step", defs)).toBe("");
+  });
+  it("結果が盤面に出ない最後の選択は、選んだ公開カード（|tg=）", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RK-005|超電子ダイナモ|rk005_dynamo:RS-062-7|tg=RS-062-7,player1", defs)).toBe(
+      "CPUの「超電子ダイナモ」の効果 → 対象：あなたの「レッドファルコン」",
+    );
+  });
+  it("印のトークン・見せたカード・宣言", () => {
+    expect(formatGameLog("player1|resolve_effect_choice|RS-593|バルカ|to_power_on_destroy:power", defs)).toBe("あなたの「バルカ」の効果 → 選択：パワーゾーンに置く");
+    expect(formatGameLog("player1|resolve_effect_choice|XG4-026|天空勇者マジシャイン|xg4026_lamp_hold:skip", defs)).toBe("あなたの「天空勇者マジシャイン」の効果 → 選ばなかった");
+    expect(formatGameLog("player2|resolve_effect_choice|RK-127|仮面ライダーカリス|rk127_chalice_arrow:SPEC-C1,SPEC-C1", defs)).toBe("CPUの「仮面ライダーカリス」の効果 → 見せた：「カードA」「カードA」");
+    expect(formatGameLog("player2|resolve_effect_choice|XG4-031|ロケットブースター|rocket_booster:アナザーアギト", defs)).toBe("CPUの「ロケットブースター」の効果 → 宣言：「アナザーアギト」");
+    expect(formatGameLog("player1|resolve_effect_choice|RS-594|ガンパード|rs594_gunpard_gun:reveal:仮面ライダーガタックRF、カードB", defs)).toBe("あなたの「ガンパード」の効果 → 見せた：「仮面ライダーガタックRF」「カードB」");
+    expect(formatGameLog("player1|resolve_effect_choice|RS-186|プロバイダーベース|purobaidabesu_deck_top:none", defs)).toBe("あなたの「プロバイダーベース」の効果 → 選ばなかった");
+  });
+});

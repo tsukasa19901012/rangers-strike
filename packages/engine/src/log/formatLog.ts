@@ -1,12 +1,14 @@
 import type { CardDefinition } from "@rangers-strike/cards";
 import { getEffectLabel } from "@rangers-strike/cards";
 import type { PlayerId } from "../types/game";
-import { chosenOptionNotice } from "./choiceOptionLabels";
-import { EFFECT_RESULT_PREFIX, effectResultNotice } from "./effectResult";
+import { choiceOptionLabel, chosenOptionNotice } from "./choiceOptionLabels";
+import { EFFECT_RESULT_PREFIX, cardNameOf, effectResultNotice } from "./effectResult";
 import { registerLineText } from "./lineTextRegistry";
+import { EFFECT_STEP_MARK, EFFECT_TARGET_PREFIX } from "./effectStep";
 import { formatMorphSwapLine } from "./morphSwapLog";
 import {
   declaredCategoryNotice,
+  detailTokenNotice,
   formatResolveEffectChoiceNotice,
   isNoteworthyResolveEffectChoice,
   readableEffectLabel,
@@ -268,6 +270,8 @@ function formatGameLogLine(
         // カテゴリの宣言（XG6-060 タカカン・RS-524 呉越同舟・XG1-006 など）: 宣言したカテゴリと、選んだコマンド。
         // XG6-060 タカカンのコマンドを選んだ行は出さない（すぐ後のカテゴリの行が選んだコマンドも書く。行の数は変えない）。
         if (detail?.startsWith("xg6060_pick_command:")) return "";
+        // 何段かある効果の選択の途中の、中身のない行（`|step`。log/effectStep.ts）: 最後の選択の行が結果を書くので出さない。
+        if (parts.slice(5).includes(EFFECT_STEP_MARK) && !result && !chosen) return "";
         const declared = declaredCategoryNotice(player, cardName, detail, definitions, labels);
         if (declared) return result ? `${declared}、${result}` : declared;
         if (detail && isNoteworthyResolveEffectChoice(detail)) {
@@ -283,8 +287,17 @@ function formatGameLogLine(
           const did = name && !name.includes("（") ? `${player}の「${cardName}」が${name}を発動` : `${player}の「${cardName}」の効果`;
           return chosen ? `${did} ${chosen} → ${result}` : `${did} → ${result}`;
         }
-        // 選ばなかった（skip_effect_choice。効果側の印は `effectId:skipped`）: 「…の効果を解決」ではなく、選択のボタンと同じ言葉で。
-        if (detail?.endsWith(":skipped") && !chosen) return `${what} → 選ばなかった`;
+        // 結果を書けなかった選択の、選んだ公開カード（`|tg=instanceId,持ち主`。log/effectStep.ts）: 「…の効果 → 対象：あなたの「X」」。
+        const tg = parts.slice(5).find((p) => p.startsWith(EFFECT_TARGET_PREFIX));
+        if (tg && !chosen) {
+          const [id, owner] = tg.slice(EFFECT_TARGET_PREFIX.length).split(",");
+          const name = id ? cardNameOf(id, definitions) : null;
+          if (name) return `${what} → 対象：${labels[owner as PlayerId] ?? owner}の「${name}」`;
+        }
+        // 選ばなかった（skip_effect_choice。効果側の印は `effectId:skipped` など）・印のトークン（power・stay 等）・見せた／宣言したカード名:
+        // 「…の効果を解決」ではなく、選択のボタンと同じ言葉で（log/effectChoiceNotice.ts detailTokenNotice）。
+        const fromDetail = chosen ? null : detailTokenNotice(detail, definitions, choiceOptionLabel);
+        if (fromDetail) return `${what} ${fromDetail}`;
         const shownId = detail?.split(":")[2];
         const shown = shownId && definitions[shownId] ? `（「${definitions[shownId]!.name}」）` : "";
         return chosen ? `${what} ${chosen}${shown}` : `${what}を解決`;
