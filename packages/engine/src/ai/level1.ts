@@ -46,7 +46,7 @@ import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
-import { dedupeActions, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type SearchOptions } from "./simulation";
+import { dedupeActions, pickBestByDeepPlan, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type SearchOptions } from "./simulation";
 
 export type PickCpuActionOptions = {
   /** false のとき相手応答シミュレーションをスキップ（再帰回避の内部用）。 */
@@ -742,6 +742,11 @@ function pickCpuActionInner(
           // デッキで一番重いカードの必要パワーに届いたら、先読みせず簡易判断に従う。先読みは手札を減らす手を
           // 好み、使い道のないパワーを 10 枚以上溜めたり、後でラッシュできるユニットをコマンドに置いたりしていた。
           if (self.power.length >= deckProfile(state, playerId).maxPowerCost) return heuristicCharge;
+        }
+        if (options.deepPlan?.charge) {
+          const deepChoices = dedupeActions(heuristicCharge ? [heuristicCharge, ...choices] : choices).filter((a) => a.playerId === playerId);
+          const deepPick = deepChoices.length > 1 ? pickBestByDeepPlan(state, playerId, deepChoices, TURN_PLAN_POLICY, options.deepPlan) : deepChoices[0];
+          if (deepPick) return deepPick;
         }
         const planned = pickBestByRollout(
           state,

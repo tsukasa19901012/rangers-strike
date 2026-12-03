@@ -463,17 +463,22 @@ export function stopBias(phase: string): number {
  * samples: 相手の手札（と両者の山札の並び）を配り直す回数。candidates: 比べる候補の数の上限（Lv5 は 8）。
  * steps: 候補 1 つ・配り直し 1 回あたりに指し進める手の数の上限（自分のターンの残りと相手の次のターンの合計）。
  */
-export type DeepPlan = { samples: number; candidates: number; steps: number };
+export type DeepPlan = { samples: number; candidates: number; steps: number; /** チャージの決定も深い読みで比べる。 */ charge?: boolean };
 
 /**
  * 候補の手のあと、自分のターンの残りを ownPolicy、相手の次のターンを同じ強さの CPU で指し進め、
  * 相手のターンの終わり（または決着）の盤面を評価する。相手の手札は sample ごとに配り直す。
  */
-function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number): GameState {
+/** 試し: 深い読みの点に、自分のターンの終わりの盤面の評価をこの割合で混ぜる（環境変数 DEEP_MIX、既定 0）。 */
+const DEEP_MIX = Number((typeof process !== "undefined" && process.env?.DEEP_MIX) || 0);
+
+function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd?: { score: number }): GameState {
   // 配り直しの乱数は根の局面と sample だけで決める（候補どうしで同じ配り方を使い、配り方の運で候補の順位が入れ替わらないように）。
   let current = hideDeckOrder(hideOpponentHand(state, playerId, 0, seed), 0, seed ^ 0x5bd1e995);
-  const endTurn = turn + 2;
+  // 試し: DEEP_TURNS=3 で自分の次のターンの終わりまで読む（既定 2: 相手の次のターンの終わり）。
+  const endTurn = turn + Number((typeof process !== "undefined" && process.env?.DEEP_TURNS) || 2);
   for (let i = 0; i < steps; i++) {
+    if (ownEnd && (current.winner || current.turn !== turn) && Number.isNaN(ownEnd.score)) ownEnd.score = evaluateState(current, playerId);
     if (current.winner || current.turn >= endTurn) break;
     const legal = getLegalActions(current);
     const actor = legal[0]?.playerId;
@@ -486,7 +491,7 @@ function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy
   return current;
 }
 
-function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
+export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
   let best: GameAction | null = ordered[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
   for (const action of ordered.slice(0, deep.candidates)) {
@@ -495,7 +500,9 @@ function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameA
     let total = 0;
     for (let k = 0; k < deep.samples; k++) {
       const seed = (state.turn * 7919 + state.log.length * 31 + (k + 1) * 104_729) | 0;
-      total += evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps), playerId);
+      const ownEnd = { score: Number.NaN };
+      const after = evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps, DEEP_MIX > 0 ? ownEnd : undefined), playerId);
+      total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
     }
     const score = total / deep.samples;
     if (score > bestScore) {
