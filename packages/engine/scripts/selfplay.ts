@@ -14,7 +14,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync 
 import { join } from "node:path";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
-import { createValueNet, pickCpuAction, setValueEvaluator } from "../src/ai/index";
+import { createValueNet, pickCpuAction, setCpuLevelOverrides, setValueEvaluator } from "../src/ai/index";
 import type { CpuLevel } from "../src/ai/types";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
@@ -51,6 +51,9 @@ const only = process.argv.includes("--only") ? Number(arg("only", "0")) : null;
 
 // --nn: 両方の CPU の盤面評価に学習した価値ネットワークを使う（ロードマップ Phase 5 の、学習版同士で集め直すサイクル）。
 if (process.argv.includes("--nn")) setValueEvaluator(createValueNet(JSON.parse(readFileSync(arg("nn", ""), "utf8"))).evaluate);
+
+// --o5 '{json}': Lv5 の設定の上書き（例: 試作 Lv6 の教師データ {"deepPlan":{"samples":2,"candidates":16,"steps":200,"charge":true}}）。
+if (process.argv.includes("--o5")) setCpuLevelOverrides({ 5: JSON.parse(arg("o5", "{}")) });
 
 const MAX_STEPS = 6_000;
 
