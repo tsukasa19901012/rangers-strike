@@ -1,0 +1,67 @@
+{
+  "id": "record-dmx8id0y5sv",
+  "name": "対戦記録のデッキ（クルマジックパワー・パトアーマー・ファイヤーファイター）",
+  "source": "本番の対戦記録 custom:dmx8id0y5sv",
+  "entries": [
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-046",
+      "count": 3
+    },
+    {
+      "cardId": "RS-085",
+      "count": 3
+    },
+    {
+      "cardId": "RS-167",
+      "count": 2
+    },
+    {
+      "cardId": "RS-168",
+      "count": 2
+    },
+    {
+      "cardId": "RS-226",
+      "count": 3
+    },
+    {
+      "cardId": "RS-227",
+      "count": 3
+    },
+    {
+      "cardId": "RS-228",
+      "count": 3
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 2
+    }
+  ]
+}

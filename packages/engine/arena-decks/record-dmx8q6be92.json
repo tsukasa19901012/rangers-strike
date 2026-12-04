@@ -1,0 +1,63 @@
+{
+  "id": "record-dmx8q6be92",
+  "name": "対戦記録のデッキ（マジブルー・天空聖者ブレイジェル・天空勇者ウルザードファイヤー）",
+  "source": "本番の対戦記録 custom:dmx8q6be92",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-327",
+      "count": 3
+    },
+    {
+      "cardId": "RS-344",
+      "count": 3
+    },
+    {
+      "cardId": "RS-486",
+      "count": 2
+    },
+    {
+      "cardId": "RS-487",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-030",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}
