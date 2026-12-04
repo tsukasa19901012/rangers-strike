@@ -577,6 +577,31 @@ describe("RS-387 ピンクエイダー", () => {
     s = resolveAll(pick(s, "RK-045:v3"));
     expect(s.players.player2.deck.slice(-2).map((c) => c.instanceId)).toEqual(["RK-045:v3", "RS-381:v2"]);
   });
+
+  it("RS-387: 【緊急車両誘導】両軍に2枚以上ずつあれば、戻す順は持ち主ごと（自軍の山札 → 敵軍の山札）に選び、最後まで進む（出典: atwiki/page-532、2026-12-02 ユーザー判断）", () => {
+    let s = rushGogo("RS-387", 3, { rush: [inst("RK-045", "a1"), inst("RS-381", "a2")] }, { rush: [inst("RS-381", "v2"), inst("RK-045", "v3")] }).state;
+    s = confirm(s);
+    // 1つ目の窓: 自軍の2枚だけ。
+    expect(s.pendingEffectChoice?.deckOrderMeta?.ids.sort()).toEqual(["RK-045:a1", "RS-381:a2"]);
+    s = pick(s, "RS-381:a2");
+    s = pick(s, "order_done");
+    // 2つ目の窓: 敵軍の2枚だけ。
+    expect(s.pendingEffectChoice?.deckOrderMeta?.ids.sort()).toEqual(["RK-045:v3", "RS-381:v2"]);
+    s = pick(s, "RK-045:v3");
+    s = resolveAll(pick(s, "order_done"));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player1.deck.slice(-2).map((c) => c.instanceId)).toEqual(["RS-381:a2", "RK-045:a1"]);
+    expect(s.players.player2.deck.slice(-2).map((c) => c.instanceId)).toEqual(["RK-045:v3", "RS-381:v2"]);
+  });
+
+  it("RS-387: 【緊急車両誘導】片方の山札が1枚なら、その山札の分は順を選ばない（窓は2枚以上の山札だけ）", () => {
+    let s = rushGogo("RS-387", 3, { rush: [inst("RK-045", "a1")] }, { rush: [inst("RS-381", "v2"), inst("RK-045", "v3")] }).state;
+    s = confirm(s);
+    expect(s.pendingEffectChoice?.deckOrderMeta?.ids.sort()).toEqual(["RK-045:v3", "RS-381:v2"]);
+    s = resolveAll(pick(s, "RK-045:v3"));
+    expect(s.players.player1.deck.at(-1)?.instanceId).toBe("RK-045:a1");
+    expect(s.players.player2.deck.slice(-2).map((c) => c.instanceId)).toEqual(["RK-045:v3", "RS-381:v2"]);
+  });
 });
 
 // ===========================================================================

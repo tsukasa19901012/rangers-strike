@@ -11,6 +11,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
+import { formatGameLog } from "../log/formatLog";
+import { redactNewLogLines } from "../view/viewFor";
 import {
   accept,
   attackersOf,
@@ -309,6 +311,39 @@ describe("RM-045 ガンギブソン", () => {
     const s = pickAs(accept(rc([])), "player2", "SPEC-ES:a");
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RM-045");
     expect(zoneOf(resolveAll(s), "player2", "SPEC-ES:a")).toBe("discard");
+  });
+
+  // 2026-12-02「ホーミングブリッドを発動した後、相手が選んだユニットが何か分からない」: 相手が選んだユニット（公開情報）をログに書く。
+  const lines = (before: GameState, after: GameState) => after.log.slice(before.log.length).map((l) => formatGameLog(l, after.definitions));
+  it("RM-045: RC【ホーミングブリッド】— ログに発動・相手が選んだユニットとエリア・選びなおさせたか・撃破したユニットが出る（出典: ユーザー要望 2026-12-02・公開情報はログに書く）", () => {
+    const s0 = rc();
+    const s1 = accept(s0);
+    expect(lines(s0, s1)).toEqual(["あなたの「ガンギブソン」がホーミングブリッドを発動 → CPUに自軍Sユニットを1体選ばせる"]);
+    const s2 = pickAs(s1, "player2", "SPEC-ES:a");
+    expect(lines(s1, s2)).toEqual(["CPUがホーミングブリッドで自軍の「SPEC-ES」（バトルエリア）を選んだ"]);
+    const s3 = accept(s2);
+    expect(lines(s2, s3).join("\n")).toContain("あなたがホーミングブリッドでCPUに選びなおさせる");
+    const s4 = resolveAll(pickAs(s3, "player2", "SPEC-ES:b"));
+    expect(lines(s3, s4).join("\n")).toContain("CPUがホーミングブリッドで自軍の「SPEC-ES」（ラッシュエリア）を選んだ → CPUのラッシュエリアの「SPEC-ES」を撃破した");
+  });
+
+  it("RM-045: RC【ホーミングブリッド】— 選びなおさせなかったときは「選びなおさせなかった → 「X」を撃破する」と書く（出典: ユーザー要望 2026-12-02）", () => {
+    const s2 = pickAs(accept(rc()), "player2", "SPEC-ES:a");
+    const s3 = resolveAll(skip(s2));
+    expect(lines(s2, s3).join("\n")).toContain("あなたは選びなおさせなかった → 「SPEC-ES」を撃破する");
+  });
+
+  it("RM-045: RC【ホーミングブリッド】— 相手が選んだユニットの行は、対人戦で相手に送るログ（伏せる処理のあと）にも残る（出典: ユーザー要望 2026-12-02・場のユニットは公開情報）", () => {
+    const s1 = accept(rc());
+    const s2 = pickAs(s1, "player2", "SPEC-ES:a");
+    for (const viewer of ["player1", "player2"] as const) {
+      const [line] = redactNewLogLines(s1, s2, viewer);
+      expect(formatGameLog(line!, s2.definitions)).toBe("CPUがホーミングブリッドで自軍の「SPEC-ES」（バトルエリア）を選んだ");
+    }
+  });
+
+  it("RM-045: RC【ホーミングブリッド】— 前の版のログ（選んだユニットのカード名だけ）も読める（出典: 2026-12-02 より前の対戦記録）", () => {
+    expect(formatGameLog("player2|resolve_effect_choice|RM-045|ガンギブソン|rm045_homing_bullet_pick:ゴーレッド", {})).toBe("CPUがホーミングブリッドで自軍の「ゴーレッド」を選んだ");
   });
 
   it("RM-045: RC【ホーミングブリッド】— 相手に選ばせなければ何も起きない（出典: atwiki/page-887「選ばせてもよい」）", () => {
