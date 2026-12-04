@@ -46,6 +46,10 @@ def main():
             for w, b in full
         ],
     }
+    if "embed" in src:
+        e = src["embed"]
+        tab = np.array(e["table"], dtype=np.float32)
+        packed["embed"] = {"dim": e["dim"], "zones": e["zones"], "vocab": e["vocab"], "table": base64.b64encode(tab.astype("<f2").tobytes()).decode()}
     val = src.get("val", {})
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:

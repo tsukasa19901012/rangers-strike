@@ -6,6 +6,7 @@ import { deckCards, inst, st } from "../cardSpec/RK1-001-021.helpers";
 import { VALUE_NET_V1 } from "./weights/valueNetV1";
 import { getCpuLevelConfig } from "./types";
 import { pickCpuAction } from "./index";
+import { CARD_ZONES } from "./cardSlots";
 
 /** 隠れ層 1 つ（2 ユニット）の小さなネット。self_battle の列だけを見る。 */
 function tinyNet(): ValueNetWeights {
@@ -29,7 +30,28 @@ const board = (battle: number) =>
     player2: { deck: deckCards(5, "e") },
   });
 
+/** カード埋め込みつきの小さなネット: 特徴は見ず、自分のバトルエリアの RS-508 のベクトル（1 次元、値 2）だけを出力に通す。 */
+function tinyEmbedNet(): ValueNetWeights {
+  const zone = CARD_ZONES.findIndex(([z]) => z === "self_battle");
+  const inp = FEATURE_DIM + CARD_ZONES.length;
+  return {
+    featureVersion: FEATURE_VERSION,
+    mean: new Array(FEATURE_DIM).fill(0),
+    std: new Array(FEATURE_DIM).fill(1),
+    layers: [{ w: [Array.from({ length: inp }, (_, i) => (i === FEATURE_DIM + zone ? 1 : 0))], b: [0] }],
+    embed: { dim: 1, zones: CARD_ZONES.map(([z, n]) => [z, n]), vocab: ["RS-508"], table: [[0], [2]] },
+  };
+}
+
 describe("価値ネットワーク（valueNet）", () => {
+  it("カード埋め込み: ゾーンのカードのベクトルを足して 1/sqrt(枠の数) 倍し、特徴の後ろにつなぐ", () => {
+    const net = createValueNet(tinyEmbedNet());
+    const slots = CARD_ZONES.find(([z]) => z === "self_battle")![1];
+    expect(net.evaluate(board(0), "player1")).toBeCloseTo(0, 5);
+    expect(net.logitFromFeatures(encodeState(board(2), "player1"))).toBeCloseTo(0, 5);
+    expect(net.evaluate(board(2), "player1") / 5_000).toBeCloseTo((2 * 2) / Math.sqrt(slots), 5);
+  });
+
   it("全結合層と ReLU を手計算どおりに通す", () => {
     const net = createValueNet(tinyNet());
     const s = board(1);
