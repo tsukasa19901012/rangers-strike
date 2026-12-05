@@ -605,6 +605,9 @@ CHOICE_RESOLVERS[RED_GOLD_EFFECT_ID] = (state, playerId, instanceId) => {
   if (instanceId === NONE) return { state: proceed(next, pending), log: skipLog(state, playerId, "XG7-037", RED_GOLD_EFFECT_ID) };
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
+  // 選ぶ前に別の効果（オメデトロフィー等）でコマンドゾーンが 5 枚になっていたら置けない（そうしたとき、の BP-1500 も起きない）。
+  // 以前は置けてしまい、コマンドゾーンが 6 枚になっていた（2026-12-06 自己対戦）。
+  if (state.players[playerId].command.length >= COMMAND_ZONE_MAX) return { state: proceed(next, pending), log: skipLog(state, playerId, "XG7-037", RED_GOLD_EFFECT_ID) };
   next = patchPlayer(next, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId), command: [...p.command, { ...stripForZone(card), commandHeld: true }] }));
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId).filter((c) => selectableEnemy(next, playerId, "XG7-037", c)).map((c) => c.instanceId);

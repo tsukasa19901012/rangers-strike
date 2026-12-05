@@ -353,6 +353,21 @@ describe("XG7-037 仮面ライダーカイザ×仮面ライダーファイズ", 
     expect(bpOf(s, "player2", "SPEC-E3000:a")).toBe(1500);
     expect(zoneOf(s, "player1", "TST-OP:h2")).toBe("hand");
   });
+
+  it("XG7-037: 【紅と金】選ぶ前に別の効果でコマンドゾーンが5枚になっていたら置けず、BP-1500 も起きない（出典: 一般ルール「コマンドゾーンに置けるカードは5枚まで」・2026-12-06 自己対戦でコマンドゾーンが6枚になった不具合）", () => {
+    const opened = red();
+    expectChoiceFrom(opened, "player1", "XG7-037");
+    // RM-017 オメデトロフィー等が先に解決してコマンドゾーンを埋めた状態にする。
+    const full: GameState = {
+      ...opened,
+      players: { ...opened.players, player1: { ...opened.players.player1, command: [...opened.players.player1.command, ...releasedCat("ET", 4, "f")] } },
+    };
+    expect(full.players.player1.command.length).toBe(5);
+    const s = resolveAll(pick(full, "TST-OP:h0"));
+    expect(zoneOf(s, "player1", "TST-OP:h0")).toBe("hand");
+    expect(s.players.player1.command.length).toBe(5);
+    expect(bpOf(s, "player2", "SPEC-E-M:m")).toBe(3000);
+  });
 });
 
 // ===========================================================================

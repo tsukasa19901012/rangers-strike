@@ -195,14 +195,49 @@ export function canFinishZordSetup(
   state: GameState,
   setup: PendingZordSetup,
 ): boolean {
+  return canFinishZordSetupMemo(state, setup, new Map());
+}
+
+/**
+ * 途中のウィザードの、素材を選んだ順を除いた中身（素材と行き先の組は素材の ID 順に並べる）。
+ * 「2体をそれぞれ」などで素材の候補が多いと、選ぶ順の並べ替えごとに同じ途中経過を何度も調べて
+ * 数え切れなくなる（2026-12-06 自己対戦: ラッシュエリア 18 体で CPU の 1 手が終わらなかった）。
+ */
+function zordSetupMemoKey(setup: PendingZordSetup): string {
+  const ids = setup.chosenMaterialIds ?? [];
+  const dests = setup.chosenMaterialDestinations;
+  const pairs = ids.map((id, i) => `${id}>${dests?.[i] ?? ""}`).sort();
+  return JSON.stringify([
+    setup.step,
+    setup.direction ?? "",
+    setup.materialInstanceId ?? "",
+    setup.materialDestination ?? "",
+    setup.mothershipAvailable ?? false,
+    setup.godomDiscardInstanceIds ?? [],
+    pairs,
+    [...setup.validInstanceIds].sort(),
+  ]);
+}
+
+function canFinishZordSetupMemo(
+  state: GameState,
+  setup: PendingZordSetup,
+  memo: Map<string, boolean>,
+): boolean {
+  const key = zordSetupMemoKey(setup);
+  const known = memo.get(key);
+  if (known !== undefined) return known;
+  let result = false;
   // 各解決を進めた結果は、受け付ける解決を数えたときのものを使う（同じ状態・同じ入力なので結果は同じ）。
   for (const { advanced } of listZordSetupResolveSteps(state, setup)) {
-    if (advanced.kind === "rush" || advanced.kind === "payment") return true;
-    if (advanced.kind === "continue" && canFinishZordSetup(state, advanced.setup)) {
-      return true;
+    if (advanced.kind === "rush" || advanced.kind === "payment") { result = true; break; }
+    if (advanced.kind === "continue" && canFinishZordSetupMemo(state, advanced.setup, memo)) {
+      result = true;
+      break;
     }
   }
-  return false;
+  memo.set(key, result);
+  return result;
 }
 
 export function canBeginZordSetup(
@@ -775,7 +810,9 @@ function completeMultiZordPayment(
     : materialDestination === "command"
       ? materialInstanceIds.length
       : 0;
-  if (player.command.length + commandCount > COMMAND_ZONE_MAX) {
+  // 素材をコマンドゾーンに送らない（すべて捨札など）ときは空きを問わない。コマンドゾーンが上限を超えて 6 つある盤面
+  // （2026-12-06 自己対戦）で、捨札にするだけの RS-440 の追加条件がどの組み合わせでも通らず、手順の探索が終わらなかった。
+  if (commandCount > 0 && player.command.length + commandCount > COMMAND_ZONE_MAX) {
     return { kind: "error", error: "invalid_destination" };
   }
   const shironRush = isShironLightRushTarget(player, setup.zordInstanceId);
