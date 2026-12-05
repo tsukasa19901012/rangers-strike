@@ -1318,7 +1318,24 @@ function applyActionWithRng(
   // 選択の後ろで待っていた別のカードの選択を、効果の処理で落としていたら付け直す（rules/waitingChoices.ts）。
   if (applyActionDepth === 0) next = keepWaitingChoices(state, next);
   // ルール: R-TIME-01 — 先の段階の効果（選択）が解決し終えたら、待たせていた撃破の誘発を段階の順に解決する。
-  next = drainDeferredDestroyTriggers(next);
+  {
+    const beforeDrain = next;
+    next = drainDeferredDestroyTriggers(next);
+    // 離場の反応（超シールド進化を使わない等）のあとに再開した撃破の効果の続きの行に、この操作で撃破したユニットを結果として書く
+    // （続きの行は上の noteEffectResult のあとに足されるため。2026-12-05 デモスト報告）。
+    const resumedDestroy = beforeDrain.deferredDestroyTriggers?.find((f) => f.kind === "resume_multi_destroy");
+    // 反応の行がもう結果を書いていれば（超シールド進化でかわりに捨札にした等）、続きの行には書かない（同じ移動を2度書かない）。
+    const reactionHasResult = beforeDrain.log.slice(state.log.length).some((l) => l.split("|").some((p) => p.startsWith("res=")));
+    if (applyActionDepth === 0 && resumedDestroy?.kind === "resume_multi_destroy" && !reactionHasResult && next.log.length > beforeDrain.log.length && !next.deferredDestroyTriggers?.includes(resumedDestroy)) {
+      const pending = resumedDestroy.pending;
+      next = noteEffectResult(
+        { ...state, pendingEffectChoice: pending },
+        next,
+        { type: "confirm_effect_choice", playerId: pending.playerId },
+        shuffleEpochAtStart,
+      );
+    }
+  }
   // RS-547【守護獣の使徒】ただし書き: 任意の「ラッシュしたとき」の効果を発動したらホールドする（rules/legend1/set8NamedEffectsB.ts）。
   next = settleGuardianApostleProviso(next, action);
   // RS-256 闇の戒律・RS-255 巨大化爆弾: 置き場を離れたら重ねたカードは捨札になる。
