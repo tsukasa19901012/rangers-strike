@@ -131,7 +131,7 @@ python3 scripts/nn/train.py .cache/selfplay/run3 ... .cache/selfplay/run11 --arc
 
 ### カードの枠（カード埋め込み用、2026-12-05〜）
 
-`shard-<k>.ids` は、行ごとに見えているカードを `src/ai/cardSlots.ts` の枠（12 ゾーン、合計 204 枠）に並べた uint16 の列です。値は `features.json` の `cardVocab` の番号（1 始まり、0 は空き）です。相手の手札・山札とウラのパワーは入れません。`features.json` の `cardZones` に枠の並びがあります。この日より前の run には `.ids` がありません。
+`shard-<k>.ids` は、行ごとに見えているカードを `src/ai/cardSlots.ts` の枠（14 ゾーン、除外を含む、合計 224 枠）に並べた uint16 の列です。値は `features.json` の `cardVocab` の番号（1 始まり、0 は空き）です。相手の手札・山札とウラのパワーは入れません。`features.json` の `cardZones` に枠の並びがあります。この日より前の run には `.ids` がありません。
 
 `train.py --embed 16` で、カードごとに 16 次元のベクトルを学び、ゾーンごとに足して（1/sqrt(枠の数) 倍）特徴の後ろにつなぎます。`.ids` の無い run の行は、カードのベクトルが 0 のまま学習に入ります。`--embed-min`（既定 20）より少ない行にしか出ないカードは語彙に入れず、初めて見るカードと同じく 0 にします。書き出した JSON の `embed`（語彙と表）は `src/ai/valueNet.ts` が読み、`pack.py` も float16 にして詰めます。
 

@@ -14,11 +14,14 @@ export const CARD_ZONES = [
   ["self_discard", 40],
   ["self_command", 10],
   ["self_power", 12],
+  ["self_exile", 10],
   ["enemy_battle", 8],
   ["enemy_rush", 6],
   ["enemy_discard", 40],
   ["enemy_command", 10],
   ["enemy_power", 12],
+  // 除外されたカード（オモテで公開。2026-12-05 ユーザー「互いの除外されたカードも」。対戦の約 15% で出る）。
+  ["enemy_exile", 10],
 ] as const satisfies readonly (readonly [string, number])[];
 
 export const CARD_SLOT_COUNT = CARD_ZONES.reduce((a, [, n]) => a + n, 0);
@@ -35,11 +38,13 @@ function zoneCards(state: GameState, playerId: PlayerId, zone: (typeof CARD_ZONE
     case "self_command": return self.command;
     // パワーゾーンのウラのカードは自分には見える。
     case "self_power": return self.power;
+    case "self_exile": return self.exile ?? [];
     case "enemy_battle": return enemy.battle;
     case "enemy_rush": return enemy.rush;
     case "enemy_discard": return enemy.discard;
     case "enemy_command": return enemy.command;
     case "enemy_power": return enemy.power.filter((c) => !c.faceDown);
+    case "enemy_exile": return enemy.exile ?? [];
   }
 }
 
