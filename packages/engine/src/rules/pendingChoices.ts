@@ -2339,11 +2339,11 @@ export function applyConfirmEffectChoice(
       if ("error" in leave) return leave;
       nextState = leave.state;
       const resumed: PendingEffectChoice = { ...pending, processedInstanceIds: processed };
-      if (nextState.pendingLeave) {
-        // 離場反応の解決後に、残りの対象の撃破を再開する。
-        return { state: { ...nextState, pendingEffectChoice: resumed } };
-      }
-      if (nextState.pendingEffectChoice || nextState.pendingDamagePayment || nextState.pendingRegister) {
+      if (nextState.pendingLeave || nextState.pendingEffectChoice || nextState.pendingDamagePayment || nextState.pendingRegister) {
+        // 離場の反応（RS-052【超シールド進化】・ダイノガッツ等）も、続きは待ち行列から自動で再開する。
+        // 以前は確定済みのこの選択を pendingEffectChoice に戻していたため、効果ごとのモジュール（XG3-083【暗黒剣】等の
+        // CHOICE_RESOLVERS）が同じ effectId の「対象の選択」として受け直し、選び直すと超シールド進化で守ったユニットまで
+        // 撃破していた（2026-12-05 デモスト報告）。
         // ルール: R-TIME-01, R-TIME-04 — 撃破されたユニットの誘発（段階 2「撃破されたとき」・段階 4「撃破されて捨札に
         // なったとき」）の選択等が割り込んだ: それを解決してから残りの対象を撃破する（rules/destroyTriggerQueue.ts）。
         const frame: DeferredDestroyTrigger = { kind: "resume_multi_destroy", step: "after_discard", pending: resumed };

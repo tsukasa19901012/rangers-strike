@@ -189,6 +189,8 @@ export type Probe = {
   seen?: boolean;
   /** そのカードの効果の選択が開くたびに、その盤面を渡す（client-core の選択窓の確認。deckLookWindowAllCards.test.ts）。 */
   see?: (s: GameState) => void;
+  /** 相手（player2）の手を選ぶ（反応を使う等。undefined なら既定の見送り。sweep/leaveReactionResumeAllCards.test.ts）。 */
+  react?: (s: GameState, actions: GameAction[]) => GameAction | undefined;
 };
 
 /** first を適用し、保留中の選択・支払い・反応が無くなるまで合法手で進める。 */
@@ -244,7 +246,7 @@ function drive(start: GameState, first: GameAction, card: CardInstance, policy: 
       branchState = s;
       if (!next) return { kind: "error", why: `branch ${branch.index} out of ${actions.length}` };
     } else {
-      next = choose(s, actions, actor, policy);
+      next = (actor === "player2" ? probe?.react?.(s, actions) : undefined) ?? choose(s, actions, actor, policy);
     }
     if (!next) return { kind: "error", why: `stuck at ${keys.join(",")} (${actor} has no action)` };
     if (!prompted && (s.pendingCommandPayment || s.pendingZordSetup)) exclude(next);

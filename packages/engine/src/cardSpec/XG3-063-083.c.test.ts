@@ -11,6 +11,9 @@
 import { describe, expect, it } from "vitest";
 import { activate } from "./revealGate.helpers";
 import type { GameState } from "../types/game";
+import { applyAction } from "../core/applyAction";
+import { getLegalActions } from "../core/legalActions";
+import { formatGameLog } from "../log/formatLog";
 import {
   canEnter,
   canSelfRush,
@@ -341,5 +344,44 @@ describe("XG3-083 宇宙忍デモスト", () => {
     expect(r.ok, r.error).toBe(true);
     const s = resolveAll(r.state, ["TST-UNIT-2:m"]);
     expect(zoneOf(s, "player2", "TST-UNIT-2:m")).toBe("discard");
+  });
+  // 2026-12-05 報告（共有 wpVjcjBg）: 「デモストの効果が2回発動している？」— 敵軍のトリケラトプス（RS-052）の【超シールド進化】で
+  // 守ったあと、確定済みの撃破の選択がもう一度開き、選び直すと守ったユニットまで撃破していた（トリケラ2体とも捨札）。
+  const act = (s: GameState, pick: (a: { type: string; instanceId?: string }) => boolean) => {
+    const player = s.pendingEffectChoice?.playerId ?? s.pendingLeave?.ownerPlayerId ?? s.activePlayer;
+    const a = getLegalActions(s, player).find(pick as never);
+    expect(a, `legal actions: ${JSON.stringify(getLegalActions(s, player))}`).toBeDefined();
+    const r = applyAction(s, a!);
+    expect(r.ok, r.error).toBe(true);
+    return r.state;
+  };
+  const shieldBoard = () =>
+    selfRush(inPower(6, { battle: [inst("RS-052", "b")], rush: [inst("RS-052", "r")] }), "power", "XG3-083:dm");
+
+  it("XG3-083:【暗黒剣】— 撃破を【超シールド進化】（RS-052）で守られたら、選んだユニットは残り、選択が再び開かない（出典: faq-card-1 RS-052「かわりに捨札にしてもよい」・2026-12-05 報告）", () => {
+    let s = act(shieldBoard(), (a) => a.type === "resolve_effect_choice" && a.instanceId === "RS-052:b");
+    expect(s.pendingLeave?.superShieldInstanceId).toBe("RS-052:r");
+    s = act(s, (a) => a.type === "use_super_shield");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.pendingLeave).toBeUndefined();
+    expect(zoneOf(s, "player2", "RS-052:b")).toBe("battle");
+    expect(zoneOf(s, "player2", "RS-052:r")).toBe("discard");
+    // ログにも【暗黒剣】の行は1つだけ（守ったあとの続きの行は表示しない）。
+    const shown = s.log.map((l) => formatGameLog(l, s.definitions)).filter((t) => t.includes("宇宙忍デモスト」の効果"));
+    expect(shown).toEqual(["あなたの「宇宙忍デモスト」の効果 → 対象：CPUの「爆竜トリケラトプス」"]);
+  });
+
+  it("XG3-083:【暗黒剣】— 【超シールド進化】を使わなければ選んだユニットだけ撃破し、選択は再び開かない（2026-12-05 報告）", () => {
+    let s = act(shieldBoard(), (a) => a.type === "resolve_effect_choice" && a.instanceId === "RS-052:b");
+    s = act(s, (a) => a.type === "pass_leave_reaction");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player2", "RS-052:b")).toBe("discard");
+    expect(zoneOf(s, "player2", "RS-052:r")).toBe("rush");
+    // 撃破は【暗黒剣】の行に書く（対象の行 + 続きの結果の行）。
+    const shown = s.log.map((l) => formatGameLog(l, s.definitions)).filter((t) => t.includes("宇宙忍デモスト」の"));
+    expect(shown).toEqual([
+      "あなたの「宇宙忍デモスト」の効果 → 対象：CPUの「爆竜トリケラトプス」",
+      "あなたの「宇宙忍デモスト」の効果 → CPUのバトルエリアの「爆竜トリケラトプス」を撃破した",
+    ]);
   });
 });
