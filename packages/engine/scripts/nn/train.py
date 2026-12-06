@@ -122,6 +122,37 @@ class EmbedNet(nn.Module):
         return self.mlp(torch.cat([x] + pooled, dim=1))
 
 
+class TagEmbedNet(EmbedNet):
+    """--embed-tags: カードのベクトルを、本文から付けたタグと数値（scripts/nn/card_tags.py）の線形変換で作る。
+    学習の行に --embed-min 回以上出るカードには、カード固有の小さな補正（最初は 0）を足す。
+    学習で見ていないカードも、タグから意味のあるベクトルになる（2026-12-06 ユーザー「効果をジャンル分けして保持」）。"""
+
+    def __init__(self, dim, tag_matrix, resid_mask, emb_dim, zones, hidden, resid=True):
+        super().__init__(dim, 1, emb_dim, zones, hidden)
+        del self.emb
+        self.register_buffer("tags", torch.from_numpy(tag_matrix.astype(np.float32)))
+        self.register_buffer("mask", torch.from_numpy(resid_mask.astype(np.float32))[:, None])
+        self.proj = nn.Linear(tag_matrix.shape[1], emb_dim, bias=False)
+        nn.init.normal_(self.proj.weight, std=0.05)
+        self.resid = nn.Embedding(len(tag_matrix), emb_dim) if resid else None
+        if self.resid is not None:
+            nn.init.zeros_(self.resid.weight)
+
+    def table(self):
+        t = self.proj(self.tags)
+        if self.resid is not None:
+            t = t + self.resid.weight * self.mask
+        return t  # 行 0（空き）はタグも補正も 0 なので 0 ベクトル
+
+    def forward(self, x, ids):
+        e = self.table()[ids]
+        pooled, k = [], 0
+        for _, n in self.zones:
+            pooled.append(e[:, k : k + n].sum(dim=1) / (n ** 0.5))
+            k += n
+        return self.mlp(torch.cat([x] + pooled, dim=1))
+
+
 def pick_device():
     if torch.backends.mps.is_available():
         return torch.device("mps")
@@ -166,6 +197,8 @@ def main():
     ap.add_argument("--patience", type=int, default=5, help="検証が改善しないエポックがこれだけ続いたら止める")
     ap.add_argument("--arch-decks", default="", help="FEATURE_VERSION 2 の run にデッキタイプの列を足す（scripts/nn/archdecks.ts の JSON）")
     ap.add_argument("--embed", type=int, default=0, help="カード埋め込みの次元（0 で使わない）。shard-*.ids のある run が要る（ai/cardSlots.ts）")
+    ap.add_argument("--embed-tags", default=None, help="カードのタグ（scripts/nn/card_tags.py --out）。カードのベクトルをタグから作る（--embed と一緒に使う）")
+    ap.add_argument("--no-embed-resid", action="store_true", help="--embed-tags のとき、カード固有の補正を足さない（タグだけ）")
     ap.add_argument("--embed-min", type=int, default=20, help="学習の行にこれより少なくしか出ないカードは語彙に入れない（0 の扱い）")
     ap.add_argument("--run-weights", default="", help="run ごとの学習での重み（カンマ区切り、run と同じ順。例 1,1,4 で 3 つめの run を 4 倍重く見る）")
     args = ap.parse_args()
@@ -197,6 +230,20 @@ def main():
         tr_ptr = id_ptr[~val]
         u, c = np.unique(id_str[tr_ptr[tr_ptr >= 0]], return_counts=True)
         vocab = [s for s, n in zip(u.tolist(), c.tolist()) if s and n >= args.embed_min]
+        if args.embed_tags:
+            # タグがあれば、学習で見ていないカードも語彙に入れる（ベクトルはタグから作る）。補正は --embed-min 回以上のカードだけ。
+            tag_data = json.load(open(args.embed_tags, encoding="utf-8"))
+            frequent = set(vocab)
+            seen = {s for s in u.tolist() if s}
+            vocab = sorted(set(tag_data["cards"]) | seen)
+            k = len(tag_data["names"])
+            tag_matrix = np.zeros((len(vocab) + 1, k), np.float32)
+            resid_mask = np.zeros(len(vocab) + 1, np.float32)
+            for i, s in enumerate(vocab):
+                if s in tag_data["cards"]:
+                    tag_matrix[i + 1] = tag_data["cards"][s]
+                resid_mask[i + 1] = 1.0 if s in frequent else 0.0
+            print(f"embed tags {k} columns, {len(vocab)} cards ({int(resid_mask.sum())} with their own correction)")
         index = {s: i + 1 for i, s in enumerate(vocab)}
         id_num = np.vectorize(lambda s: index.get(s, 0), otypes=[np.int16])(id_str) if len(id_str) else np.zeros((0, 1), np.int16)
         id_num = np.concatenate([id_num, np.zeros((1, id_num.shape[1]), np.int16)])  # 最後の行 = カードの枠の無い行
@@ -235,7 +282,10 @@ def main():
     print(f"baseline (hand-written eval only): val logloss {base_loss:.4f}  accuracy {base_acc * 100:.1f}%")
 
     hidden = [int(h) for h in args.hidden.split(",") if h]
-    model = (EmbedNet(xt.shape[1], len(vocab) + 1, args.embed, zones, hidden) if args.embed else make_model(xt.shape[1], hidden)).to(device)
+    if args.embed and args.embed_tags:
+        model = TagEmbedNet(xt.shape[1], tag_matrix, resid_mask, args.embed, zones, hidden, resid=not args.no_embed_resid).to(device)
+    else:
+        model = (EmbedNet(xt.shape[1], len(vocab) + 1, args.embed, zones, hidden) if args.embed else make_model(xt.shape[1], hidden)).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     best, best_state, stale = float("inf"), None, 0
     n = len(yt)
@@ -289,7 +339,7 @@ def main():
             "dim": args.embed,
             "zones": [[z, n] for z, n in zones],
             "vocab": vocab,
-            "table": model.emb.weight.detach().cpu().numpy().round(6).tolist(),
+            "table": (model.table() if args.embed_tags else model.emb.weight).detach().cpu().numpy().round(6).tolist(),
         }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
