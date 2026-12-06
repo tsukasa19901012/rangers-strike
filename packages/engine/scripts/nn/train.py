@@ -145,14 +145,18 @@ class TagEmbedNet(EmbedNet):
         return t  # 行 0（空き）はタグも補正も 0 なので 0 ベクトル
 
     def forward(self, x, ids):
-        # 行ごとにタグを引いてから線形変換する（MPS で速い演算だけを使う）。表を先に作って引く形（table()[ids]、
-        # embedding(ids, table())）は、逆伝播が MPS でとても遅く、run14 の学習が 1 周も終わらなかった（2026-12-06）。
-        e = self.proj(self.tags[ids])
-        if self.resid is not None:
-            e = e + self.resid(ids) * self.mask[ids]
+        # 足し合わせは線形なので、ゾーンごとにタグを足してから線形変換する（勾配が要るのは小さな proj と補正だけ）。
+        # 表を先に作って引く形（table()[ids]）は、逆伝播が MPS でとても遅く、run14 の学習が 1 周も終わらなかった（2026-12-06）。
+        with torch.no_grad():
+            t = self.tags[ids]  # (B, 枠, タグ)
+            m = self.mask[ids]  # (B, 枠, 1)
+        r = self.resid(ids) * m if self.resid is not None else None
         pooled, k = [], 0
         for _, n in self.zones:
-            pooled.append(e[:, k : k + n].sum(dim=1) / (n ** 0.5))
+            z = self.proj(t[:, k : k + n].sum(dim=1))
+            if r is not None:
+                z = z + r[:, k : k + n].sum(dim=1)
+            pooled.append(z / (n ** 0.5))
             k += n
         return self.mlp(torch.cat([x] + pooled, dim=1))
 
