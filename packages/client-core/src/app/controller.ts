@@ -83,7 +83,7 @@ export type DeckChoice = { id: string; name: string; custom: boolean };
 
 const MATCH_TABS = ["盤面:CPU", "盤面:自分", "ログ", "詳細"];
 const TITLE_TABS = ["説明", "記録"];
-const CPU_LEVEL_MAX = 5;
+const CPU_LEVEL_MAX = 6;
 /** Frames before a move the GUI makes for the human, so it can still be seen. */
 const AUTO_DELAY_FRAMES = 12;
 
