@@ -145,7 +145,8 @@ class TagEmbedNet(EmbedNet):
         return t  # 行 0（空き）はタグも補正も 0 なので 0 ベクトル
 
     def forward(self, x, ids):
-        e = self.table()[ids]
+        # nn.functional.embedding で引く（table()[ids] の添字の逆伝播は MPS でとても遅く、run14 の学習が 3 時間を超えても終わらなかった）。
+        e = nn.functional.embedding(ids, self.table())
         pooled, k = [], 0
         for _, n in self.zones:
             pooled.append(e[:, k : k + n].sum(dim=1) / (n ** 0.5))
