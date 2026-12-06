@@ -14,9 +14,11 @@ import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync 
 import { join } from "node:path";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
-import { createValueNet, pickCpuAction, setValueEvaluator } from "../src/ai/index";
+import { createValueNet, pickCpuAction, setCpuLevelOverrides, setValueEvaluator } from "../src/ai/index";
 import type { CpuLevel } from "../src/ai/types";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
+import { CARD_SLOT_COUNT, CARD_ZONES, encodeCardSlots } from "../src/ai/cardSlots";
+import { allCardsCatalog } from "@rangers-strike/cards";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
 import { arenaDeck, resolveDeckPool } from "./arenaDecks";
 import type { GameState, PlayerId } from "../src/types/game";
@@ -51,6 +53,9 @@ const only = process.argv.includes("--only") ? Number(arg("only", "0")) : null;
 
 // --nn: 両方の CPU の盤面評価に学習した価値ネットワークを使う（ロードマップ Phase 5 の、学習版同士で集め直すサイクル）。
 if (process.argv.includes("--nn")) setValueEvaluator(createValueNet(JSON.parse(readFileSync(arg("nn", ""), "utf8"))).evaluate);
+
+// --o5 '{json}': Lv5 の設定の上書き（例: 試作 Lv6 の教師データ {"deepPlan":{"samples":2,"candidates":16,"steps":200,"charge":true}}）。
+if (process.argv.includes("--o5")) setCpuLevelOverrides({ 5: JSON.parse(arg("o5", "{}")) });
 
 const MAX_STEPS = 6_000;
 
@@ -99,8 +104,16 @@ function play(seed: number, d1: string, d2: string, levels: Record<PlayerId, Cpu
 }
 
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "features.json"), JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES] }, null, 1));
+// カード埋め込み用（ai/cardSlots.ts）: 行ごとに見えているカードの語彙番号（1 始まり、0 は空き）を shard-<k>.ids（uint16、CARD_SLOT_COUNT 個）に書く。
+const cardVocab = [...new Set(allCardsCatalog.cards.map((c) => c.id))].sort();
+const vocabIndex = new Map(cardVocab.map((id, i) => [id, i + 1]));
+const indexOf = (id: string) => vocabIndex.get(id) ?? 0;
+writeFileSync(
+  join(outDir, "features.json"),
+  JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab }, null, 1),
+);
 const binFd = openSync(join(outDir, `shard-${shard}.f32`), "w");
+const idsFd = openSync(join(outDir, `shard-${shard}.ids`), "w");
 const metaFd = openSync(join(outDir, `shard-${shard}.jsonl`), "w");
 const width = 3 + FEATURE_DIM;
 
@@ -136,7 +149,9 @@ for (let g = 0; g < games; g++) {
   const chosen = new Set<number>();
   while (chosen.size < n) chosen.add(Math.floor(rand() * r.states.length));
   const buf = new Float32Array(n * 2 * width);
+  const ids = new Uint16Array(n * 2 * CARD_SLOT_COUNT);
   let o = 0;
+  let io = 0;
   for (const i of [...chosen].sort((a, b) => a - b)) {
     const s = r.states[i]!;
     for (const pid of ["player1", "player2"] as const) {
@@ -144,14 +159,18 @@ for (let g = 0; g < games; g++) {
       buf[o + 1] = g;
       buf[o + 2] = s.turn;
       buf.set(encodeState(s, pid), o + 3);
+      ids.set(encodeCardSlots(s, pid, indexOf), io);
       o += width;
+      io += CARD_SLOT_COUNT;
       rows++;
     }
   }
   writeSync(binFd, new Uint8Array(buf.buffer));
+  writeSync(idsFd, new Uint8Array(ids.buffer));
   if (process.argv.includes("--verbose")) console.log(JSON.stringify(meta));
 }
 closeSync(binFd);
+closeSync(idsFd);
 closeSync(metaFd);
 const sec = (performance.now() - started) / 1000;
 console.log(JSON.stringify({ shard, played, decided, rows, width, sec: Math.round(sec), secPerGame: +(sec / Math.max(1, played)).toFixed(2) }));

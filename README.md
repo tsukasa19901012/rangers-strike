@@ -3,7 +3,7 @@
 カードゲーム「レンジャーズストライク」（レジェンド 1〜9 弾、ライダー系、クロスギャザー等）の対戦シミュレーターです。
 カードデータ・ルールエンジン・UI を npm workspaces + Turborepo のモノレポで管理しています。
 
-- **プレイ形式:** 1 人 vs CPU（CPU レベル Lv1〜Lv5）
+- **プレイ形式:** 1 人 vs CPU（CPU レベル Lv1〜Lv6）
 - **対応カード:** フルプレイアブル **1,832 枚**（コア 1,052 枚 + promoted 780 枚。コマンダーカードは対象外）
 - **UI:** [PocketJS](https://github.com/pocket-stack/pocketjs)（Solid）で書いたブラウザ版と PS Vita 版。ゲーム進行は共有パッケージ `packages/client-core` にまとめ、各アプリは描画と入力だけを持ちます
 - Next.js 版（`apps/web`）は旧版で、削除予定です。新しい機能は PocketJS 版に入れます
@@ -104,7 +104,7 @@ npm run audit:catalog-parity -w @rangers-strike/cards
 Web 版は `apps/web-pocket` の静的サイト（`dist/`）を Vercel で配信します。設定は [apps/web-pocket/README.md](apps/web-pocket/README.md#vercel-で公開) を参照してください。
 旧 Next.js 版の Vercel 設定（`apps/web/vercel.json`）は、Next.js 版の削除とともに不要になります。
 
-## CPU AI（Lv1〜Lv5）
+## CPU AI（Lv1〜Lv6）
 
 設定は `packages/engine/src/ai/types.ts` の `getCpuLevelConfig`、入口は `packages/engine/src/ai/index.ts` の `pickCpuAction(state, playerId, level)` です。
 
@@ -115,8 +115,9 @@ Web 版は `apps/web-pocket` の静的サイト（`dist/`）を Vercel で配信
 | Lv3 | Lv2 に加え、チャージの判断を相手の次のターンの終わりまで進めて比べる（候補 44・応答深度 14） |
 | Lv4 | 2 手読み（候補 56・応答深度 20）＋チャージの先読み |
 | Lv5 | 2 手読み（候補 64・応答深度 28）＋チャージの先読み（試行 2 回）。盤面の評価は、手書きの評価に、自己対戦から学習した価値ネットワークの評価を 0.5 倍して足す（`valueNetBlend`）。読むときは相手の手札を山札と混ぜて配り直し、本物の手札は覗かない（`hideOpponentHand`。強さは覗く場合と同等で、1,104 試合で 50.1%）。ラッシュ・バトルフェイズの決定は、候補の手ごとに自分のターンの終わりまで指し進めて、ターンの終わりの盤面で比べる（ターン単位の読み、`turnPlanSteps`。1 回の決定で指し進める手は合わせて 60 手まで。時間でなく手の数で区切るので、端末の速さで選ぶ手は変わらない）。どの段の探索でも、候補の手で自分の効果の選択（対象選び・効果を使うかどうか）が始まったら、その選択を済ませた盤面で比べる（選択の途中の盤面で比べると、追加の選択がある効果を使わなくなっていた。2026-10-26、強さは同等で 368 試合 51.6%）。手札・山札から選ぶ選択、重ねたカードの置き換え（RK-022 等）、RS-257、出た直後の【ジュウクンドー】にも CPU の選び方を足した（同日、368 試合 51.4%）。バトルフェイズでは、出ても何もできないユニット（アタック・ストライク・効果のどれも無い、または負けるアタックしか無い）をバトルエリアに出さない（`skipIdleEntry`、`src/ai/idleEntry.ts`。NC を成立させるための先出しと、あとから出すユニットにできることが増える先出し（デンライナーイスルギ → SP1/4 の S ユニットのコンビネーション等）は残す。何もしない進入が 36% 減り、`skipIdleEntry` なしの Lv5 に同デッキ戦でスターター 58.0%（368 試合）、共有デッキ 6 個 50.3%（736 試合）。2026-11-10） |
+| Lv6 | Lv5 と同じ読みで、価値ネットワークだけをカードの埋め込みつきの版（v12m、`valueNet: "v2"`）に替えたもの。盤面の数値に加えて、見えているカードの ID をゾーンごとに見る（`src/ai/cardSlots.ts`）。Lv5（v9r）との対戦（各 2 seed）で、スターター 46.4%（1,840 試合）、利用者のデッキ（対戦記録・共有）55.4%（3,680 試合）、学習に使っていない地域対抗戦のデッキ 51.5%（1,840 試合）。1 手の思考は約 1 割増え約 20 ms（2026-12-06） |
 
-Lv5 の価値ネットワークの重みは `packages/engine/src/ai/weights/valueNetV1.ts`（約 380 kB）に同梱しています。重みは、Lv5 中心の自己対戦（run3・run4 の 16 万試合、スターターとブログ・wiki 等のデッキで集めた run6〜run8 の 30 万試合、livedoor・ブログ・OCTGN のデッキも混ぜた run9 の 10 万試合、アプリで共有されたデッキも混ぜた run10 の 10 万試合、対戦記録の自作デッキ（records）も混ぜた run11 の 10 万試合）で学習した版（v9r、2026-11-30）です。前の版（v8）との対戦では、Lv5 同士のミラー戦（920 試合 × seed 2 つ、±2.3%）で、共有されたデッキ（shared）で 52.3%、対戦記録のデッキ（records）で 53.3%、学習に使っていない地域対抗戦のデッキ（rstournament）で 52.8%、スターターで 52.0%、合わせて 52.6%（±1.2%）勝ちます。学習のしかたは [packages/engine/scripts/nn/README.md](packages/engine/scripts/nn/README.md) を見てください。
+Lv6 の重み（v12m）は `packages/engine/src/ai/weights/valueNetV2.ts`（約 630 kB。run3〜11・run13 の自己対戦と、本番の対戦記録の盤面で学習）です。Lv5 の価値ネットワークの重みは `packages/engine/src/ai/weights/valueNetV1.ts`（約 380 kB）に同梱しています。重みは、Lv5 中心の自己対戦（run3・run4 の 16 万試合、スターターとブログ・wiki 等のデッキで集めた run6〜run8 の 30 万試合、livedoor・ブログ・OCTGN のデッキも混ぜた run9 の 10 万試合、アプリで共有されたデッキも混ぜた run10 の 10 万試合、対戦記録の自作デッキ（records）も混ぜた run11 の 10 万試合）で学習した版（v9r、2026-11-30）です。前の版（v8）との対戦では、Lv5 同士のミラー戦（920 試合 × seed 2 つ、±2.3%）で、共有されたデッキ（shared）で 52.3%、対戦記録のデッキ（records）で 53.3%、学習に使っていない地域対抗戦のデッキ（rstournament）で 52.8%、スターターで 52.0%、合わせて 52.6%（±1.2%）勝ちます。学習のしかたは [packages/engine/scripts/nn/README.md](packages/engine/scripts/nn/README.md) を見てください。
 
 強さの比較は `packages/engine/scripts/cpu-arena.ts`（並列版 `cpu-arena-par.sh`）で行います。
 スターターのほかに、atwiki の大会のデッキ・デッキサンプルから組んだ 43 デッキと共有されたデッキ 6 個・対戦記録のデッキ 11 個（[packages/engine/arena-decks](packages/engine/arena-decks/README.md)）でも測れます。

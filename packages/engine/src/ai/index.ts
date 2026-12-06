@@ -9,6 +9,7 @@ import { hideOpponentHand } from "./simulation";
 import { getValueEvaluator, heuristicEvaluate, setValueEvaluator } from "./scoring";
 import { createValueNet, type ValueNet } from "./valueNet";
 import { VALUE_NET_V1 } from "./weights/valueNetV1";
+import { VALUE_NET_V2 } from "./weights/valueNetV2";
 
 export type { CpuLevel, CpuLevelConfig } from "./types";
 export { CPU_LEVELS, getCpuLevelConfig, setCpuLevelOverrides } from "./types";
@@ -34,7 +35,7 @@ export function pickCpuAction(
   // 対戦台などで評価を外から差し替えているときは、そちらを優先する。
   const blend = config.valueNetBlend ?? 0;
   if (blend <= 0 || getValueEvaluator()) return pick();
-  const net = (bundledNet ??= createValueNet(VALUE_NET_V1));
+  const net = config.valueNet === "v2" ? (bundledNetV2 ??= createValueNet(VALUE_NET_V2)) : (bundledNet ??= createValueNet(VALUE_NET_V1));
   setValueEvaluator((s, p) => heuristicEvaluate(s, p) + blend * net.evaluate(s, p));
   try {
     return pick();
@@ -45,3 +46,4 @@ export function pickCpuAction(
 
 /** 同梱の価値ネットワーク。初めて使うときに重みを読む。 */
 let bundledNet: ValueNet | null = null;
+let bundledNetV2: ValueNet | null = null;

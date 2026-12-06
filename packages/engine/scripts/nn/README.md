@@ -65,6 +65,7 @@ v8 のあとは、対戦記録の自作デッキ（`records`、11 個）を足�
 | `scripts/selfplay-par.sh` | `selfplay.ts` をコア数ぶん並列に回す |
 | `scripts/nn/check_data.py` | 書き出したデータの件数と、勝敗の当てやすさを確かめる（numpy だけで動く） |
 | `scripts/nn/train.py` | 価値ネットワークを学習して、重みを JSON で書き出す（PyTorch） |
+| `scripts/nn/archdecks.ts` | デッキごとのデッキタイプの列を JSON に書く（古いデータに `train.py --arch-decks` で足す） |
 | `src/ai/valueNet.ts` | その JSON を読んで盤面を評価する（TypeScript だけで計算） |
 | `scripts/nn/pack.py` | 重みの JSON を、ゲームに同梱する TS ファイル（float16 + base64）に詰める |
 
@@ -120,6 +121,19 @@ rows = np.fromfile("shard-0.f32", dtype=np.float32).reshape(-1, len(cols))
 ```
 
 特徴の列を変えたら `valueFeatures.ts` の `FEATURE_VERSION` を上げてください。古いデータとは混ぜられません。
+
+FEATURE_VERSION 3（2026-12-02）では、最後にデッキタイプの列（`src/ai/archetype.ts`、23 列）を足しました。FEATURE_VERSION 2 の重み（同梱の v9r など）は先頭の列だけを見るので、そのまま使えます。2 の自己対戦データは、デッキごとの列を書き出してから `--arch-decks` を付けて学習すると、各行のデッキ（`shard-*.jsonl` の d1・d2）の列を後から足して 3 として読みます。
+
+```bash
+npx tsx scripts/nn/archdecks.ts > .cache/nn/arch-decks.json
+python3 scripts/nn/train.py .cache/selfplay/run3 ... .cache/selfplay/run11 --arch-decks .cache/nn/arch-decks.json --out .cache/nn/value-v10.json
+```
+
+### カードの枠（カード埋め込み用、2026-12-05〜）
+
+`shard-<k>.ids` は、行ごとに見えているカードを `src/ai/cardSlots.ts` の枠（14 ゾーン、除外を含む、合計 224 枠）に並べた uint16 の列です。値は `features.json` の `cardVocab` の番号（1 始まり、0 は空き）です。相手の手札・山札とウラのパワーは入れません。`features.json` の `cardZones` に枠の並びがあります。この日より前の run には `.ids` がありません。
+
+`train.py --embed 16` で、カードごとに 16 次元のベクトルを学び、ゾーンごとに足して（1/sqrt(枠の数) 倍）特徴の後ろにつなぎます。`.ids` の無い run の行は、カードのベクトルが 0 のまま学習に入ります。`--embed-min`（既定 20）より少ない行にしか出ないカードは語彙に入れず、初めて見るカードと同じく 0 にします。書き出した JSON の `embed`（語彙と表）は `src/ai/valueNet.ts` が読み、`pack.py` も float16 にして詰めます。
 
 ## 学習する（Phase 3）
 

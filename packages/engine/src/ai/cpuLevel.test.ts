@@ -4,8 +4,14 @@ import { pickCpuAction } from "./index";
 import { createTestState, heldWbCommand, inst } from "../testing/fixtures";
 
 describe("CPU levels", () => {
-  it("exposes five levels", () => {
-    expect(CPU_LEVELS).toEqual([1, 2, 3, 4, 5]);
+  it("exposes six levels", () => {
+    expect(CPU_LEVELS).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("level 6 is level 5 with the card-embedding value net (valueNetV2)", () => {
+    const { valueNet, ...lv6 } = getCpuLevelConfig(6);
+    expect(valueNet).toBe("v2");
+    expect(lv6).toEqual(getCpuLevelConfig(5));
   });
 
   it("increases search depth by level", () => {

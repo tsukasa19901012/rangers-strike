@@ -1,7 +1,8 @@
 // 学習した価値ネットワーク（scripts/nn/train.py が書いた JSON）で盤面を評価する（ロードマップ Phase 3〜4）。
 // 外部ライブラリは使わず、全結合層の掛け算だけを行う（Vita でも動かすため）。
 import type { GameState, PlayerId } from "../types/game";
-import { FEATURE_DIM, FEATURE_VERSION, encodeState } from "./valueFeatures";
+import { FEATURE_DIM, FEATURE_DIM_V2, FEATURE_VERSION, encodeState } from "./valueFeatures";
+import { CARD_ZONES, encodeCardSlots } from "./cardSlots";
 
 export type ValueNetWeights = {
   featureVersion: number;
@@ -12,6 +13,12 @@ export type ValueNetWeights = {
    * 同梱用に詰めたもの（scripts/nn/pack.py）は、w が float16（リトルエンディアン）を base64 にした文字列で、out・inp に形を持つ。
    */
   layers: ({ w: number[][]; b: number[] } | { out: number; inp: number; w: string; b: number[] })[];
+  /**
+   * カード埋め込み（試し、scripts/nn/train.py --embed）。table[0] は空き、table[i] は vocab[i-1] のカードのベクトル。
+   * ai/cardSlots.ts の枠のカードをゾーンごとに足して 1/sqrt(枠の数) 倍し、標準化した特徴の後ろにつないで最初の層に入れる。
+   * 同梱用に詰めたもの（pack.py）は table が float16 の base64 文字列。
+   */
+  embed?: { dim: number; zones: [string, number][]; vocab: string[]; table: number[][] | string };
 };
 
 /** 勝つ確率の logit をこの倍率で手書き評価と同じくらいの幅にする（勝ち負けが決まった盤面の ±100000 よりは十分小さい）。 */
@@ -24,13 +31,18 @@ export type ValueNet = {
   evaluate(state: GameState, playerId: PlayerId): number;
   /** encodeState の出力から logit を出す（学習側との突き合わせ用）。 */
   logitFromFeatures(features: Float32Array): number;
+  /** 特徴とカードの枠（ai/cardSlots.ts の順のカード ID、空きは ""）から logit を出す（学習側との突き合わせ用）。 */
+  logitFromCards(features: Float32Array, cardIds: readonly string[]): number;
 };
 
 export function createValueNet(weights: ValueNetWeights): ValueNet {
-  if (weights.featureVersion !== FEATURE_VERSION) {
+  // FEATURE_VERSION 2 の重み（デッキタイプの列が無い）は、先頭の FEATURE_DIM_V2 列だけを見る。
+  const legacy = weights.featureVersion === 2 && FEATURE_VERSION === 3;
+  if (weights.featureVersion !== FEATURE_VERSION && !legacy) {
     throw new Error(`value net was trained on FEATURE_VERSION ${weights.featureVersion}, engine has ${FEATURE_VERSION}`);
   }
-  if (weights.mean.length !== FEATURE_DIM) throw new Error(`value net expects ${weights.mean.length} features, engine has ${FEATURE_DIM}`);
+  const dim = legacy ? FEATURE_DIM_V2 : FEATURE_DIM;
+  if (weights.mean.length !== dim) throw new Error(`value net expects ${weights.mean.length} features, engine has ${dim}`);
   const mean = Float32Array.from(weights.mean);
   const invStd = Float32Array.from(weights.std, (s) => 1 / s);
   const layers = weights.layers.map((l) =>
@@ -39,10 +51,32 @@ export function createValueNet(weights: ValueNetWeights): ValueNet {
       : { out: l.b.length, inp: l.w[0]!.length, w: Float32Array.from(l.w.flat()), b: Float32Array.from(l.b) },
   );
 
-  const logitFromFeatures = (features: Float32Array): number => {
-    let x = Float32Array.from(features);
-    for (let i = 0; i < x.length; i++) x[i] = (x[i]! - mean[i]!) * invStd[i]!;
-    const nonZero = new Int32Array(Math.max(FEATURE_DIM, ...layers.map((l) => l.inp)));
+  const embed = weights.embed;
+  if (embed && JSON.stringify(embed.zones) !== JSON.stringify(CARD_ZONES)) throw new Error("value net card zones differ from ai/cardSlots.ts");
+  const vocab = new Map((embed?.vocab ?? []).map((id, i) => [id, i + 1]));
+  const table = embed ? (typeof embed.table === "string" ? decodeFloat16(embed.table) : Float32Array.from(embed.table.flat())) : new Float32Array(0);
+  const embDim = embed?.dim ?? 0;
+  const inputDim = dim + embDim * CARD_ZONES.length;
+
+  /** slots: ai/cardSlots.ts の枠（この net の語彙の番号、0 は空き）。 */
+  const logitFromInputs = (features: Float32Array, slots: Uint16Array | null): number => {
+    let x = new Float32Array(inputDim);
+    for (let i = 0; i < dim; i++) x[i] = (features[i]! - mean[i]!) * invStd[i]!;
+    if (embed && slots) {
+      let k = 0;
+      CARD_ZONES.forEach(([, n], z) => {
+        const base = dim + z * embDim;
+        const scale = 1 / Math.sqrt(n);
+        for (let s = 0; s < n; s++) {
+          const id = slots[k + s]!;
+          if (id === 0) continue;
+          const row = id * embDim;
+          for (let d = 0; d < embDim; d++) x[base + d]! += table[row + d]! * scale;
+        }
+        k += n;
+      });
+    }
+    const nonZero = new Int32Array(Math.max(inputDim, ...layers.map((l) => l.inp)));
     for (let li = 0; li < layers.length; li++) {
       const { out, inp, w, b } = layers[li]!;
       // 0 の入力（ReLU で 0 になった中間の値が多い）は足しても変わらないので飛ばす（足す順は同じなので結果も同じ）。
@@ -62,12 +96,16 @@ export function createValueNet(weights: ValueNetWeights): ValueNet {
     }
     return x[0]!;
   };
-  const logit = (state: GameState, playerId: PlayerId) => logitFromFeatures(encodeState(state, playerId));
+  const logitFromFeatures = (features: Float32Array) => logitFromInputs(features, null);
+  const indexOf = (id: string) => vocab.get(id) ?? 0;
+  const logit = (state: GameState, playerId: PlayerId) =>
+    logitFromInputs(encodeState(state, playerId), embed ? encodeCardSlots(state, playerId, indexOf) : null);
 
   return {
     winProbability: (state, playerId) => 1 / (1 + Math.exp(-logit(state, playerId))),
     evaluate: (state, playerId) => logit(state, playerId) * LOGIT_SCALE,
     logitFromFeatures,
+    logitFromCards: (features, cardIds) => logitFromInputs(features, Uint16Array.from(cardIds, (id) => (id ? indexOf(id) : 0))),
   };
 }
 

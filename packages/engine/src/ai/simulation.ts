@@ -39,8 +39,8 @@ function mix(seed: number): () => number {
  * 山札の並びは CPU には見えないので、読みの中では両者の山札を混ぜ直す
  * （本物の並びを使うと、これから引くカードを知っている読みになる）。
  */
-function hideDeckOrder(state: GameState, sample = 0): GameState {
-  const rng = mix((state.turn * 7919 + state.log.length + sample * 104_729) | 0);
+function hideDeckOrder(state: GameState, sample = 0, seed?: number): GameState {
+  const rng = mix(seed ?? (state.turn * 7919 + state.log.length + sample * 104_729) | 0);
   const shuffled = (deck: GameState["players"]["player1"]["deck"]) => {
     const out = [...deck];
     for (let i = out.length - 1; i > 0; i--) {
@@ -62,11 +62,11 @@ function hideDeckOrder(state: GameState, sample = 0): GameState {
  * 相手の手札の中身は CPU には見えないので、相手の手札と山札を混ぜて、同じ枚数を配り直す
  * （枚数は見えているのでそのまま）。読みの前にこれを通すと、相手の手札を覗かずに読む。
  */
-export function hideOpponentHand(state: GameState, playerId: PlayerId, sample = 0): GameState {
+export function hideOpponentHand(state: GameState, playerId: PlayerId, sample = 0, seed?: number): GameState {
   const enemyId = opponent(playerId);
   const enemy = state.players[enemyId];
   if (enemy.hand.length === 0) return state;
-  const rng = mix((state.turn * 6151 + state.log.length * 31 + sample * 92_821) | 0);
+  const rng = mix(seed ?? (state.turn * 6151 + state.log.length * 31 + sample * 92_821) | 0);
   const pool = [...enemy.hand, ...enemy.deck];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -446,6 +446,73 @@ function playOutTurn(
  * 並べた順（先頭はいつもの読みの一番よい手）に読み、指し進めた手の数の合計が budgetSteps に達したら、読み終えた手の中から選ぶ
  * （時間ではなく手の数で区切るので、端末の速さで選ぶ手は変わらない）。
  */
+/**
+ * 試し（2026-12-02、人の対戦記録で人がバトル・ラッシュを早めに終えていた）: ターン単位の読みで、フェイズを終える手に足す点。
+ * 環境変数 STOP_BIAS_BATTLE / STOP_BIAS_RUSH（対戦台の A 側だけで試すため）。既定 0。
+ */
+const STOP_BIAS: Record<string, number> = {
+  battle: Number((typeof process !== "undefined" && process.env?.STOP_BIAS_BATTLE) || 0),
+  rush: Number((typeof process !== "undefined" && process.env?.STOP_BIAS_RUSH) || 0),
+};
+export function stopBias(phase: string): number {
+  return STOP_BIAS[phase] ?? 0;
+}
+
+/**
+ * 深い読み（試作 Lv6、2026-12-02。自己対戦の教師データを作るためのもので、遅くてよい）の設定。
+ * samples: 相手の手札（と両者の山札の並び）を配り直す回数。candidates: 比べる候補の数の上限（Lv5 は 8）。
+ * steps: 候補 1 つ・配り直し 1 回あたりに指し進める手の数の上限（自分のターンの残りと相手の次のターンの合計）。
+ */
+export type DeepPlan = { samples: number; candidates: number; steps: number; /** チャージの決定も深い読みで比べる。 */ charge?: boolean };
+
+/**
+ * 候補の手のあと、自分のターンの残りを ownPolicy、相手の次のターンを同じ強さの CPU で指し進め、
+ * 相手のターンの終わり（または決着）の盤面を評価する。相手の手札は sample ごとに配り直す。
+ */
+/** 試し: 深い読みの点に、自分のターンの終わりの盤面の評価をこの割合で混ぜる（環境変数 DEEP_MIX、既定 0）。 */
+const DEEP_MIX = Number((typeof process !== "undefined" && process.env?.DEEP_MIX) || 0);
+
+function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd?: { score: number }): GameState {
+  // 配り直しの乱数は根の局面と sample だけで決める（候補どうしで同じ配り方を使い、配り方の運で候補の順位が入れ替わらないように）。
+  let current = hideDeckOrder(hideOpponentHand(state, playerId, 0, seed), 0, seed ^ 0x5bd1e995);
+  // 試し: DEEP_TURNS=3 で自分の次のターンの終わりまで読む（既定 2: 相手の次のターンの終わり）。
+  const endTurn = turn + Number((typeof process !== "undefined" && process.env?.DEEP_TURNS) || 2);
+  for (let i = 0; i < steps; i++) {
+    if (ownEnd && (current.winner || current.turn !== turn) && Number.isNaN(ownEnd.score)) ownEnd.score = evaluateState(current, playerId);
+    if (current.winner || current.turn >= endTurn) break;
+    const legal = getLegalActions(current);
+    const actor = legal[0]?.playerId;
+    if (!actor) break;
+    const action = pickCpuAction(current, actor, ownPolicy) ?? legal[0]!;
+    const result = applyAction(current, action);
+    if (!result.ok) break;
+    current = result.state;
+  }
+  return current;
+}
+
+export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
+  let best: GameAction | null = ordered[0]!;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const action of ordered.slice(0, deep.candidates)) {
+    const result = applyAction(state, action);
+    if (!result.ok) continue;
+    let total = 0;
+    for (let k = 0; k < deep.samples; k++) {
+      const seed = (state.turn * 7919 + state.log.length * 31 + (k + 1) * 104_729) | 0;
+      const ownEnd = { score: Number.NaN };
+      const after = evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps, DEEP_MIX > 0 ? ownEnd : undefined), playerId);
+      total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
+    }
+    const score = total / deep.samples;
+    if (score > bestScore) {
+      bestScore = score;
+      best = action;
+    }
+  }
+  return best;
+}
+
 export function pickBestByTurnPlan(
   state: GameState,
   playerId: PlayerId,
@@ -453,7 +520,13 @@ export function pickBestByTurnPlan(
   ownPolicy: PickCpuActionOptions,
   budgetSteps: number,
   maxCandidates = 8,
+  deep?: DeepPlan,
 ): GameAction | null {
+  if (deep) {
+    const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
+    if (all.length <= 1) return all[0] ?? null;
+    return pickBestByDeepPlan(state, playerId, all, ownPolicy, deep);
+  }
   const deduped = dedupeActions(candidates).filter((a) => a.playerId === playerId);
   // フェイズを終える手は読みが短いので先に比べる（予算を使い切って、比べないまま他の手を選んでいた）。
   const ordered = [...deduped.filter((a) => a.type === "end_phase"), ...deduped.filter((a) => a.type !== "end_phase")].slice(0, maxCandidates);
@@ -467,7 +540,7 @@ export function pickBestByTurnPlan(
     // 候補の手でターンが終わったら、そこで止める（相手のターンまで指し進めて、ターンを終える手だけ相手の攻撃を受けた盤面で比べていた）。
     const end = playOutTurn(result.state, playerId, ownPolicy, budget, state.turn);
     if (!end) break;
-    const score = evaluateState(end, playerId);
+    const score = evaluateState(end, playerId) + (action.type === "end_phase" ? stopBias(state.phase) : 0);
     if (score > bestScore) {
       bestScore = score;
       best = action;

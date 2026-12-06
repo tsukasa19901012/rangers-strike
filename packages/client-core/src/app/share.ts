@@ -25,6 +25,6 @@ export function parseSharePayload(value: unknown): SharePayload | null {
   const players = (p.state as Partial<GameState>).players;
   if (!players || typeof players !== "object" || !players.player1 || !players.player2) return null;
   const level = Number(p.cpuLevel);
-  const cpuLevel = (Number.isInteger(level) && level >= 1 && level <= 5 ? level : 2) as CpuLevel;
+  const cpuLevel = (Number.isInteger(level) && level >= 1 && level <= 6 ? level : 2) as CpuLevel;
   return { v: SHARE_VERSION, cpuLevel, state: p.state };
 }

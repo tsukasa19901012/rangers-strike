@@ -1,4 +1,5 @@
 import type { GameState, PlayerId } from "../types/game";
+import { archetypeWeights } from "./archetype";
 import { WIN_DAMAGE } from "../types/game";
 import { effectiveBp, getDefinition } from "../core/catalog";
 import { opponent } from "../core/helpers";
@@ -137,6 +138,13 @@ export const DEFAULT_EVAL_WEIGHTS = {
 export type EvalWeights = typeof DEFAULT_EVAL_WEIGHTS;
 
 let W: EvalWeights = DEFAULT_EVAL_WEIGHTS;
+const baseWeights = (): EvalWeights => W;
+
+/** デッキタイプごとに評価の重みを変える（ai/archetype.ts、試し）。環境変数 ARCH_EVAL=1 で有効（対戦台の A 側だけで試すため）。 */
+let archetypeEval = typeof process !== "undefined" && process.env?.ARCH_EVAL === "1";
+export function setArchetypeEval(on: boolean): void {
+  archetypeEval = on;
+}
 
 /** 評価の重みを差し替える（省略で既定値に戻す）。対戦台での比較用。 */
 export function setEvalWeights(weights?: Partial<EvalWeights>): void {
@@ -169,6 +177,7 @@ export function evaluateState(state: GameState, playerId: PlayerId): number {
 export function heuristicEvaluate(state: GameState, playerId: PlayerId): number {
   if (state.winner === playerId) return 100_000;
   if (state.winner === opponent(playerId)) return -100_000;
+  const W = archetypeEval ? archetypeWeights(state, playerId, baseWeights()) : baseWeights();
 
   const self = state.players[playerId];
   const enemyId = opponent(playerId);

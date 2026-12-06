@@ -76,7 +76,7 @@ export function TitleView(props: Props) {
   return (
     <View class="w-full h-full flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#0f1b33] to-[#04070d]">
       <Text class="text-xl text-sky-300 font-bold">レンジャーズストライク</Text>
-      <Text class="text-sm text-slate-400">{`全カード（${engine.deckApi.cards.length}枚）— CPU対戦（Lv1〜5）・対人戦`}</Text>
+      <Text class="text-sm text-slate-400">{`全カード（${engine.deckApi.cards.length}枚）— CPU対戦（Lv1〜6）・対人戦`}</Text>
 
       <View class="flex-col gap-4 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg" style={{ width: panelW() }}>
         <Text class="text-xs text-slate-400 font-bold">対戦設定</Text>
@@ -85,7 +85,7 @@ export function TitleView(props: Props) {
         <View class="flex-col gap-1">
           <Text class="text-xs text-slate-400">CPUレベル</Text>
           <View class="flex-row gap-2">
-            <Index each={[1, 2, 3, 4, 5]}>
+            <Index each={[1, 2, 3, 4, 5, 6]}>
               {(level) => (
                 <View
                   focusable
@@ -98,7 +98,7 @@ export function TitleView(props: Props) {
                       ? "flex-row items-center justify-center h-[40] rounded-[10] bg-gradient-to-b from-sky-500 to-blue-700 border border-sky-300"
                       : "flex-row items-center justify-center h-[40] rounded-[10] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
                   }
-                  style={{ width: Math.floor((panelW() - 40 - 4 * 8) / 5) }}
+                  style={{ width: Math.floor((panelW() - 40 - 5 * 8) / 6) }}
                 >
                   <Text class={settings().cpuLevel === level() ? "text-sm text-white font-bold" : "text-sm text-slate-300"}>{`Lv${level()}`}</Text>
                 </View>

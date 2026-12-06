@@ -1,6 +1,6 @@
-export type CpuLevel = 1 | 2 | 3 | 4 | 5;
+export type CpuLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-export const CPU_LEVELS: CpuLevel[] = [1, 2, 3, 4, 5];
+export const CPU_LEVELS: CpuLevel[] = [1, 2, 3, 4, 5, 6];
 
 export type CpuLevelConfig = {
   enableSearch: boolean;
@@ -23,14 +23,20 @@ export type CpuLevelConfig = {
   deckAwareCharge?: boolean;
   /** 切り札（合体ユニット）とその素材を、最後の 1 枚までチャージしない（ai/level1.ts guardKeyCharges）。 */
   keyCardGuard?: boolean;
+  /** 仕上げの計画（ai/level1.ts conserveForFinisher）。相手のダメージが「7 −仕上げの点数」に届くまで、切り札の部品をバトルエリアに出さない。 */
+  finisherPlan?: boolean;
   /** 盤面の評価に、同梱の価値ネットワーク（ai/weights）の評価をこの倍率で足す（0／省略で手書きの評価だけ）。 */
   valueNetBlend?: number;
+  /** 足す価値ネットワーク。"v1" = weights/valueNetV1.ts（既定）、"v2" = weights/valueNetV2.ts（カードの埋め込みつき）。 */
+  valueNet?: "v1" | "v2";
   /** 読みの前に相手の手札を山札と混ぜて配り直す（相手の手札を覗かない）。 */
   hideOpponentHand?: boolean;
   /** 自分のラッシュ・バトルフェイズの決定を、候補ごとにターンの終わりまで指し進めて比べる（1 回の決定で指し進める手の数の上限。0／省略で行わない）。 */
   turnPlanSteps?: number;
   /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
   skipIdleEntry?: boolean;
+  /** 深い読みの試作（自己対戦の教師用、遅い。Lv6 には入れていない）: ターン単位の読みを、相手の次のターンまで・手札を配り直して読む深い読みにする（ai/simulation.ts DeepPlan）。 */
+  deepPlan?: { samples: number; candidates: number; steps: number; charge?: boolean };
 };
 
 let overrides: Partial<Record<CpuLevel, Partial<CpuLevelConfig>>> = {};
@@ -58,6 +64,10 @@ const LEVEL_CONFIG: Record<CpuLevel, CpuLevelConfig> = {
   // NC の並べ方の先出しと、あとから出すユニットにできることが増える先出し（コンビネーション等）は残す。何もしない進入 -36%、
   // skipIdleEntry なしに同デッキ戦でスターター 58.0%（368 試合）・共有デッキ 50.3%（736 試合。先出しを残す前は 42.7%）（2026-11-10）。
   5: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true },
+  // Lv6 = Lv5 の読み＋カードの埋め込みつきの価値ネットワーク v12m（weights/valueNetV2.ts。見えているカードの ID をゾーンごとに覚えたもの）。
+  // 同梱 v9r の Lv5 に、各 2 seed: スターター 46.4%（1,840 局）・利用者のデッキ（記録・共有）55.4%（3,680 局）・
+  // 学習に使っていない大会デッキ 51.5%（1,840 局）。1 手の平均の思考は約 1 割増え約 20 ms（2026-12-06、ユーザーの判断で Lv6 として追加）。
+  6: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true },
 };
 
 export function getCpuLevelConfig(level: CpuLevel): CpuLevelConfig {
