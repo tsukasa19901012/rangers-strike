@@ -242,7 +242,7 @@ function playByClicks(viewport: { width: number; height: number }, rowH: number)
   expect(decks.length).toBeGreaterThan(10);
   app.updateSettings({ humanDeck: decks[2]!.id, cpuLevel: 9 });
   expect(app.matchSettings.humanDeck).toBe(decks[2]!.id);
-  expect(app.matchSettings.cpuLevel).toBe(5);
+  expect(app.matchSettings.cpuLevel).toBe(6);
   app.startMatch();
   expect(app.currentScreen).toBe("match");
   const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
