@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxae13b6r1",
+  "name": "対戦記録のデッキ（ゴーオンレッド・ウラタロス・タイガーレンジャー）",
+  "source": "本番の対戦記録 custom:dmxae13b6r1",
+  "entries": [
+    {
+      "cardId": "PR-022",
+      "count": 3
+    },
+    {
+      "cardId": "RK-309",
+      "count": 3
+    },
+    {
+      "cardId": "RS-041",
+      "count": 3
+    },
+    {
+      "cardId": "RS-048",
+      "count": 3
+    },
+    {
+      "cardId": "RS-049",
+      "count": 3
+    },
+    {
+      "cardId": "RS-054",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-200",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-357",
+      "count": 3
+    },
+    {
+      "cardId": "RS-380",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 1
+    },
+    {
+      "cardId": "RS-505",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-017",
+      "count": 3
+    }
+  ]
+}

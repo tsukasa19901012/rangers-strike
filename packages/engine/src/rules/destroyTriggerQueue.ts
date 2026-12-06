@@ -23,6 +23,13 @@ import type {
 import { resolveAfterDiscardDestroyEffects, resolveDestroyedFactEffects } from "./leaveEffects";
 import { openMirageKnuckleChoice } from "./legend1/set4NamedEffects";
 import { applyConfirmEffectChoice, openEffectChoice } from "./pendingChoices";
+import { EFFECT_STEP_MARK } from "../log/effectStep";
+
+function markEffectStep(line: string): string {
+  const parts = line.split("|");
+  if (parts.includes(EFFECT_STEP_MARK)) return line;
+  return parts.length >= 5 ? `${line}|${EFFECT_STEP_MARK}` : `${line}||${EFFECT_STEP_MARK}`;
+}
 
 const STEP: Record<DestroyTriggerTiming, number> = { destroyer: 1, destroyed: 2, after_discard: 4 };
 
@@ -80,7 +87,11 @@ function runFrame(state: GameState, frame: DeferredDestroyTrigger): { state: Gam
         frame.pending.playerId,
       );
       if ("error" in resumed) return { state, logs: [] };
-      return { state: resumed.state, logs: resumed.log ? [resumed.log] : [] };
+      // 選んだ対象をすべて処理し終えていた（超シールド進化で守られた等）なら、続きの行は「…の効果を解決」だけの重複なので
+      // 表示しない印（`|step`。log/effectStep.ts）を付ける。行の数は変えない（2026-12-05 デモスト報告）。
+      const done = (frame.pending.selectedInstanceIds ?? []).every((id) => frame.pending.processedInstanceIds?.includes(id));
+      const log = resumed.log && done ? markEffectStep(resumed.log) : resumed.log;
+      return { state: resumed.state, logs: log ? [log] : [] };
     }
     case "open_choice":
       return { state: openEffectChoice(state, frame.pending), logs: [] };

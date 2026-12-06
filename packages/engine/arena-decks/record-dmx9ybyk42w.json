@@ -1,0 +1,75 @@
+{
+  "id": "record-dmx9ybyk42w",
+  "name": "対戦記録のデッキ（仮面ライダー蛮鬼・仮面ライダー羽撃鬼・仮面ライダー西鬼）",
+  "source": "本番の対戦記録 custom:dmx9ybyk42w",
+  "entries": [
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-228",
+      "count": 3
+    },
+    {
+      "cardId": "RK-230",
+      "count": 3
+    },
+    {
+      "cardId": "RS-280",
+      "count": 2
+    },
+    {
+      "cardId": "RS-283",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-391",
+      "count": 2
+    },
+    {
+      "cardId": "RS-446",
+      "count": 3
+    },
+    {
+      "cardId": "RS-517",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-685",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-065",
+      "count": 3
+    }
+  ]
+}

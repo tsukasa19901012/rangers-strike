@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxaduquyfb",
+  "name": "対戦記録のデッキ（タイフーン（1号）・ダブルタイフーン・ライドル）",
+  "source": "本番の対戦記録 custom:dmxaduquyfb",
+  "entries": [
+    {
+      "cardId": "BK-001",
+      "count": 3
+    },
+    {
+      "cardId": "BK-002",
+      "count": 3
+    },
+    {
+      "cardId": "BK-003",
+      "count": 3
+    },
+    {
+      "cardId": "BK-004",
+      "count": 3
+    },
+    {
+      "cardId": "BK-005",
+      "count": 3
+    },
+    {
+      "cardId": "BK-006",
+      "count": 3
+    },
+    {
+      "cardId": "BK-007",
+      "count": 3
+    },
+    {
+      "cardId": "BK-008",
+      "count": 3
+    },
+    {
+      "cardId": "BK-009",
+      "count": 3
+    },
+    {
+      "cardId": "BK-010",
+      "count": 3
+    },
+    {
+      "cardId": "BK-011",
+      "count": 3
+    },
+    {
+      "cardId": "BK-012",
+      "count": 3
+    },
+    {
+      "cardId": "BK-013",
+      "count": 3
+    },
+    {
+      "cardId": "BK-014",
+      "count": 1
+    }
+  ]
+}
