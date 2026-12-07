@@ -1,0 +1,79 @@
+{
+  "id": "shared-sXkQ5dJf",
+  "name": "龍騎",
+  "source": "共有デッキ /?d=sXkQ5dJf",
+  "entries": [
+    {
+      "cardId": "RK-036",
+      "count": 1
+    },
+    {
+      "cardId": "RK-043",
+      "count": 3
+    },
+    {
+      "cardId": "RK-068",
+      "count": 3
+    },
+    {
+      "cardId": "RK-084",
+      "count": 3
+    },
+    {
+      "cardId": "RK-085",
+      "count": 2
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-279",
+      "count": 2
+    },
+    {
+      "cardId": "RK-280",
+      "count": 2
+    },
+    {
+      "cardId": "RK-333",
+      "count": 3
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "SK-003",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-064",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-067",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 1
+    }
+  ]
+}
