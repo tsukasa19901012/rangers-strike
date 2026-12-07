@@ -10,11 +10,16 @@
 //   <out>/shard-<k>.f32   Float32 の行。1 行 = [label, game, turn, ...features]（列名は features.json）
 //   <out>/shard-<k>.jsonl 1 試合 1 行のメタ情報（デッキ・レベル・勝者・手数）
 //   <out>/features.json   列名と FEATURE_VERSION
+// --policy-out を付けると、深い読み（deepPlan）の決定ごとに、比べた候補を指した直後の盤面を書く（方策ネットワークの教師データ）:
+//   <out>/shard-<k>.pol.f32  1 行 = [group, game, turn, score, chosen, ...features]（group はシャード内の決定の番号、
+//                            score は深い読みの点、chosen は選んだ手なら 1）。特徴は手番の側から見たもの。
+//   <out>/shard-<k>.pol.ids  その行のカードの枠（.ids と同じ形）
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
 import { createValueNet, pickCpuAction, setCpuLevelOverrides, setValueEvaluator } from "../src/ai/index";
+import { setDeepPlanObserver } from "../src/ai/simulation";
 import type { CpuLevel } from "../src/ai/types";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
 import { CARD_SLOT_COUNT, CARD_ZONES, encodeCardSlots } from "../src/ai/cardSlots";
@@ -55,7 +60,12 @@ const only = process.argv.includes("--only") ? Number(arg("only", "0")) : null;
 if (process.argv.includes("--nn")) setValueEvaluator(createValueNet(JSON.parse(readFileSync(arg("nn", ""), "utf8"))).evaluate);
 
 // --o5 '{json}': Lv5 の設定の上書き（例: 試作 Lv6 の教師データ {"deepPlan":{"samples":2,"candidates":16,"steps":200,"charge":true}}）。
-if (process.argv.includes("--o5")) setCpuLevelOverrides({ 5: JSON.parse(arg("o5", "{}")) });
+// --o6 '{json}': Lv6 の設定の上書き（方策ネットワークの教師: Lv6 の深い読み）。
+setCpuLevelOverrides({
+  ...(process.argv.includes("--o5") ? { 5: JSON.parse(arg("o5", "{}")) } : {}),
+  ...(process.argv.includes("--o6") ? { 6: JSON.parse(arg("o6", "{}")) } : {}),
+});
+const policyOut = process.argv.includes("--policy-out");
 
 const MAX_STEPS = 6_000;
 
@@ -116,6 +126,29 @@ const binFd = openSync(join(outDir, `shard-${shard}.f32`), "w");
 const idsFd = openSync(join(outDir, `shard-${shard}.ids`), "w");
 const metaFd = openSync(join(outDir, `shard-${shard}.jsonl`), "w");
 const width = 3 + FEATURE_DIM;
+const polWidth = 5 + FEATURE_DIM;
+const polFd = policyOut ? openSync(join(outDir, `shard-${shard}.pol.f32`), "w") : -1;
+const polIdsFd = policyOut ? openSync(join(outDir, `shard-${shard}.pol.ids`), "w") : -1;
+let polGroup = 0, polRows = 0;
+/** 今の試合の深い読みの決定（試合が終わってから書く）。 */
+let pending: { f: Float32Array; ids: Uint16Array }[] = [];
+let currentGame = 0;
+if (policyOut) {
+  setDeepPlanObserver((_state, playerId, candidates, chosen) => {
+    const group = polGroup++;
+    for (let c = 0; c < candidates.length; c++) {
+      const { after, score } = candidates[c]!;
+      const f = new Float32Array(polWidth);
+      f[0] = group;
+      f[1] = currentGame;
+      f[2] = after.turn;
+      f[3] = score;
+      f[4] = c === chosen ? 1 : 0;
+      f.set(encodeState(after, playerId), 5);
+      pending.push({ f, ids: encodeCardSlots(after, playerId, indexOf) });
+    }
+  });
+}
 
 const started = performance.now();
 let played = 0, decided = 0, rows = 0;
@@ -130,6 +163,8 @@ for (let g = 0; g < games; g++) {
   const swap = rand() < 0.5;
   const levels: Record<PlayerId, CpuLevel> = { player1: swap ? m.b : m.a, player2: swap ? m.a : m.b };
   const t = performance.now();
+  currentGame = g;
+  pending = [];
   let r: Result;
   try {
     r = play(seed0 + g, d1, d2, levels, rand);
@@ -143,6 +178,19 @@ for (let g = 0; g < games; g++) {
   played++;
   const meta = { game: g, d1, d2, lv1: levels.player1, lv2: levels.player2, winner: r.winner, steps: r.steps, turn: r.states.at(-1)?.turn ?? 0, ms: Math.round(performance.now() - t) };
   writeSync(metaFd, JSON.stringify(meta) + "\n");
+  // 決着しなかった試合（同じ局面を繰り返して手数の上限に届いたものが多い）の決定は、似た決定ばかりになるので書かない。
+  if (policyOut && pending.length > 0 && r.winner) {
+    const fb = new Float32Array(pending.length * polWidth);
+    const ib = new Uint16Array(pending.length * CARD_SLOT_COUNT);
+    pending.forEach((p, i) => {
+      fb.set(p.f, i * polWidth);
+      ib.set(p.ids, i * CARD_SLOT_COUNT);
+    });
+    writeSync(polFd, new Uint8Array(fb.buffer));
+    writeSync(polIdsFd, new Uint8Array(ib.buffer));
+    polRows += pending.length;
+    pending = [];
+  }
   if (!r.winner || r.states.length === 0) continue;
   decided++;
   const n = Math.min(positions, r.states.length);
@@ -172,5 +220,9 @@ for (let g = 0; g < games; g++) {
 closeSync(binFd);
 closeSync(idsFd);
 closeSync(metaFd);
+if (policyOut) {
+  closeSync(polFd);
+  closeSync(polIdsFd);
+}
 const sec = (performance.now() - started) / 1000;
-console.log(JSON.stringify({ shard, played, decided, rows, width, sec: Math.round(sec), secPerGame: +(sec / Math.max(1, played)).toFixed(2) }));
+console.log(JSON.stringify({ shard, played, decided, rows, width, ...(policyOut ? { polGroups: polGroup, polRows, polWidth } : {}), sec: Math.round(sec), secPerGame: +(sec / Math.max(1, played)).toFixed(2) }));

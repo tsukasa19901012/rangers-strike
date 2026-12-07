@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { arenaDeck, resolveDeckList } from "./arenaDecks";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
+import { setPolicyEvaluator } from "../src/ai/simulation";
 import { createValueNet, heuristicEvaluate, pickCpuAction, setCpuLevelOverrides, setEvalWeights, setValueEvaluator, type CpuLevelConfig, type EvalWeights } from "../src/ai/index";
 import type { CpuLevel } from "../src/ai/types";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
@@ -52,6 +53,15 @@ const loadNet = (flag: string) => {
 };
 const netA = loadNet("nna");
 const netB = loadNet("nnb");
+// --pa / --pb: その側の方策ネットワーク（scripts/nn/train_policy.py の JSON）。--oa '{"policyPlan":{...}}' と一緒に使う。
+const loadPolicy = (flag: string) => {
+  const path = process.argv.includes(`--${flag}`) ? arg(flag, "") : "";
+  if (!path) return null;
+  const net = createValueNet(JSON.parse(readFileSync(path, "utf8")));
+  return (s: GameState, p: PlayerId) => net.evaluate(s, p) / 5_000; // evaluate は logit × 5000
+};
+const policyA = loadPolicy("pa");
+const policyB = loadPolicy("pb");
 // --shard k --shards n: n 個のプロセスで分けて回すときの k 番目（0 始まり）。
 const shard = Number(arg("shard", "0"));
 const shards = Number(arg("shards", "1"));
@@ -86,6 +96,7 @@ function play(seed: number, deck1: string, deck2: string, aSeat: PlayerId): { wi
     const t = performance.now();
     setEvalWeights(side === "A" ? weightsA : weightsB);
     setValueEvaluator(side === "A" ? netA : netB);
+    setPolicyEvaluator(side === "A" ? policyA : policyB);
     setCpuLevelOverrides(side === "A" ? { [levelA]: overA } : { [levelB]: overB });
     const picked = side === "A" ? pickA(state, actor, levelA) : pickB(state, actor, levelB);
     const dt = performance.now() - t;

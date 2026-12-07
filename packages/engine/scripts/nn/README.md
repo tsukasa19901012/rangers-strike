@@ -172,6 +172,27 @@ scripts/selfplay-par.sh --games 2000 --seed 500000 --mix 5:5=50,5:3=20,3:3=15,2:
 `--nn <JSON>` を付けると、どのレベルも手書きの評価を使わず、ネットの評価だけで指します。本番の Lv5 とは違う CPU になるので、ネットだけの CPU を試すとき以外は使いません。
 集めたら前の run と合わせて学習し、新しい重みを `--nna <新しい JSON> --nn-blend 0.5` の側にして、同梱の重みを使う Lv5（`--nnb` なし）と対戦台で比べます。
 
+## 方策ネットワーク（深い読みの手を真似る、2026-12-07〜試し）
+
+価値ネットワーク（勝つ確率）をデータで鍛えても伸びなくなったので、深い読み（`deepPlan`。相手の次のターンまで手札を配り直して読む、
+遅いが Lv5 に 55〜57%）が選んだ手を真似るネットワークを作る。手そのものは数値にせず、**候補の手を指した直後の盤面**の特徴
+（`valueFeatures.ts` + `cardSlots.ts`）に点を 1 つ付け、同じ決定の候補どうしで softmax をとる。
+
+```bash
+# 深い読みの Lv6 どうしの自己対戦。決定ごとに候補を shard-<k>.pol.f32 / .pol.ids に書く
+SELFPLAY_PROCS=10 scripts/selfplay-par.sh --games 1000 --mix 6:6=1 \
+  --o6 '{"deepPlan":{"samples":2,"candidates":16,"steps":200,"charge":true}}' --policy-out \
+  --decks starters=1,arena=1,livedoor=1,blog2=1,shared=1,records=1 --out .cache/selfplay/run15/chunk-0
+# 価値ネットワーク（v12m）の重みから始めて学習。深い読みとの一致率（top-1）を手書き評価・学習前と比べて出す
+python3 scripts/nn/train_policy.py .cache/selfplay/run15 --init .cache/nn/value-v12m.json --out .cache/nn/policy-p1.json
+# 対戦台: --pa で方策ネットワーク、--oa の policyPlan で使い方（pick = 一番の手をそのまま指す、bonus = 読みの点に足す）
+scripts/cpu-arena-par.sh --a 6 --b 6 --mirror --pa .cache/nn/policy-p1.json \
+  --oa '{"policyPlan":{"candidates":16,"mode":"pick"}}' --games 920 --decks rstournament
+```
+
+書き出す JSON は価値ネットワークと同じ形なので、ゲーム側は `createValueNet` で読み、logit を手の点に使う
+（`ai/simulation.ts` の `setPolicyEvaluator`、`CpuLevelConfig.policyPlan`）。決着しなかった試合の決定は書かない。
+
 ## ゲームに同梱する
 
 Lv5 は、手書きの評価に同梱のネットの評価を 0.5 倍して足す（`ai/types.ts` の `valueNetBlend`）。重みを入れ替えるときは:

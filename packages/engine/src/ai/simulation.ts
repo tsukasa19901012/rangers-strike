@@ -491,9 +491,28 @@ function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy
   return current;
 }
 
+/** 深い読みで比べた候補 1 つ（方策ネットワークの教師データ用）。after は候補を指した直後の盤面、score は深い読みの点。 */
+export type DeepPlanCandidate = { action: GameAction; after: GameState; score: number };
+type DeepPlanObserver = (state: GameState, playerId: PlayerId, candidates: DeepPlanCandidate[], chosen: number) => void;
+let deepPlanObserver: DeepPlanObserver | null = null;
+/** 深い読みの決定ごとに、比べた候補と選んだ手を受け取る（scripts/selfplay.ts --policy-out）。null で外す。 */
+export function setDeepPlanObserver(observer: DeepPlanObserver | null): void {
+  deepPlanObserver = observer;
+}
+
+/** チャージなど、ターン単位の読みを使わない決定で方策ネットワークの一番の手を選ぶ（無ければ null）。 */
+export function pickBestByPolicy(state: GameState, playerId: PlayerId, candidates: GameAction[], policy: PolicyPlan): GameAction | null {
+  if (!policyEvaluator) return null;
+  const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
+  if (all.length <= 1) return all[0] ?? null;
+  return rankByPolicy(state, playerId, all, policy.candidates)[0]?.action ?? null;
+}
+
 export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
   let best: GameAction | null = ordered[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
+  const seen: DeepPlanCandidate[] | null = deepPlanObserver ? [] : null;
+  let chosen = -1;
   for (const action of ordered.slice(0, deep.candidates)) {
     const result = applyAction(state, action);
     if (!result.ok) continue;
@@ -505,12 +524,45 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
       total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
     }
     const score = total / deep.samples;
+    seen?.push({ action, after: result.state, score });
     if (score > bestScore) {
       bestScore = score;
       best = action;
+      chosen = (seen?.length ?? 0) - 1;
     }
   }
+  if (deepPlanObserver && seen && seen.length > 1 && chosen >= 0) deepPlanObserver(state, playerId, seen, chosen);
   return best;
+}
+
+/**
+ * 方策ネットワーク（scripts/nn/train_policy.py。深い読みの手を真似たもの）の使い方。
+ * candidates: 点をつける候補の数の上限（教師データと同じく深い読みと同じ候補の並び）。
+ * mode "pick": 方策の点が一番高い手をそのまま指す（読まない）。
+ * mode "bonus": 方策の点の高い順に並べた上位をいつものターン単位の読みで比べ、読みの点に weight × 方策の logit × 5000 を足す。
+ */
+export type PolicyPlan = { candidates: number; mode: "pick" | "bonus"; weight?: number; top?: number };
+type PolicyEvaluator = (state: GameState, playerId: PlayerId) => number;
+let policyEvaluator: PolicyEvaluator | null = null;
+/** 方策ネットワークの点（指した直後の盤面の logit）。null で外す。 */
+export function setPolicyEvaluator(evaluator: PolicyEvaluator | null): void {
+  policyEvaluator = evaluator;
+}
+export function getPolicyEvaluator(): PolicyEvaluator | null {
+  return policyEvaluator;
+}
+
+/** 候補を指した直後の盤面を方策ネットワークで採点し、点の高い順に並べる（指せない手は外す）。 */
+function rankByPolicy(state: GameState, playerId: PlayerId, ordered: GameAction[], limit: number): { action: GameAction; logit: number }[] {
+  const scored: { action: GameAction; logit: number }[] = [];
+  for (const action of ordered.slice(0, limit)) {
+    const result = applyAction(state, action);
+    if (!result.ok) continue;
+    const after = result.state;
+    const logit = after.winner ? (after.winner === playerId ? 1e6 : -1e6) : policyEvaluator!(after, playerId);
+    scored.push({ action, logit });
+  }
+  return scored.sort((a, b) => b.logit - a.logit);
 }
 
 export function pickBestByTurnPlan(
@@ -521,13 +573,24 @@ export function pickBestByTurnPlan(
   budgetSteps: number,
   maxCandidates = 8,
   deep?: DeepPlan,
+  policy?: PolicyPlan,
 ): GameAction | null {
   if (deep) {
     const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
     if (all.length <= 1) return all[0] ?? null;
     return pickBestByDeepPlan(state, playerId, all, ownPolicy, deep);
   }
-  const deduped = dedupeActions(candidates).filter((a) => a.playerId === playerId);
+  let bonus: Map<GameAction, number> | null = null;
+  let pool = candidates;
+  if (policy && policyEvaluator) {
+    const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
+    if (all.length <= 1) return all[0] ?? null;
+    const ranked = rankByPolicy(state, playerId, all, policy.candidates);
+    if (policy.mode === "pick") return ranked[0]?.action ?? all[0]!;
+    pool = ranked.slice(0, policy.top ?? maxCandidates).map((r) => r.action);
+    bonus = new Map(ranked.map((r) => [r.action, (policy.weight ?? 1) * Math.max(-20, Math.min(20, r.logit)) * 5_000]));
+  }
+  const deduped = dedupeActions(pool).filter((a) => a.playerId === playerId);
   // フェイズを終える手は読みが短いので先に比べる（予算を使い切って、比べないまま他の手を選んでいた）。
   const ordered = [...deduped.filter((a) => a.type === "end_phase"), ...deduped.filter((a) => a.type !== "end_phase")].slice(0, maxCandidates);
   if (ordered.length <= 1) return ordered[0] ?? null;
@@ -540,7 +603,7 @@ export function pickBestByTurnPlan(
     // 候補の手でターンが終わったら、そこで止める（相手のターンまで指し進めて、ターンを終える手だけ相手の攻撃を受けた盤面で比べていた）。
     const end = playOutTurn(result.state, playerId, ownPolicy, budget, state.turn);
     if (!end) break;
-    const score = evaluateState(end, playerId) + (action.type === "end_phase" ? stopBias(state.phase) : 0);
+    const score = evaluateState(end, playerId) + (action.type === "end_phase" ? stopBias(state.phase) : 0) + (bonus?.get(action) ?? 0);
     if (score > bestScore) {
       bestScore = score;
       best = action;
