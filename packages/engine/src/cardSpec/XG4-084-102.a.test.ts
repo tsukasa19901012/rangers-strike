@@ -329,30 +329,33 @@ describe("XG4-089 仮面ライダーW・JJ", () => {
     expect(spOf(s, "player1", "XG4-089:jj")).toBe(1);
   });
 
-  // 「また、」以降は撃破できたかどうかに関わらず行う（grnrngr/faq-rider-1 RK-017「「その後」…直前の操作が実行できたかどうかに関わらず」
-  // 「RCを持つユニットを選ぶことができなくても、コマンドゾーンに置くためだけに発動することはできますか？→はい、できます」）。
+  // 「また、」以降の SP1 は撃破の効果を発動するかどうかに関わらず、JC が成立したとき W・CC があれば付く（ユーザー裁定 2026-12-08）。
   // 2026-12-08 報告（共有盤面 TAWs74MT）: 敵軍ユニットがいないと何も起きず、W・CC がいても JJ は SP1 にならなかった。
   const jcNoEnemy = (left: ReturnType<typeof inst>[]) =>
     settle(enterNow(battle({ battle: left, rush: [inst("XG4-089", "jj")] }, { deck: deckCards(3, "e") }), "XG4-089:jj"));
 
-  it("XG4-089: JC — 選べる敵軍ユニットがいなくても、W・CC があれば SP1 になるために発動できる（発動する／発動しない）", () => {
-    let s = jcNoEnemy([inst("XG4-088", "cc"), inst("SPEC-S3000", "s")]);
-    expectChoiceFrom(s, "player1", "XG4-089");
-    expect(choiceIds(s)).toEqual(["XG4-089:jj"]);
-    expect(canSkip(s)).toBe(true);
-    s = resolveAll(pick(s, "XG4-089:jj"));
+  it("XG4-089: JC — 選べる敵軍ユニットがいなくても、W・CC があれば確認なしで SP1 になりストライクできる", () => {
+    const s = jcNoEnemy([inst("XG4-088", "cc"), inst("SPEC-S3000", "s")]);
+    expect(s.pendingEffectChoice).toBeUndefined();
     expect(spOf(s, "player1", "XG4-089:jj")).toBe(1);
     expect(canStrike(s, "XG4-089:jj")).toBe(true);
   });
 
-  it("XG4-089: JC — 選べる敵軍ユニットがいないとき、発動しなければ SP1 にならない", () => {
-    let s = jcNoEnemy([inst("XG4-088", "cc"), inst("SPEC-S3000", "s")]);
+  it("XG4-089: JC — 撃破の効果を発動しなくても（選択でしないを選ぶ）、W・CC があれば SP1", () => {
+    let s = jc([inst("XG4-088", "cc"), inst("SPEC-S3000", "s")]);
+    expectChoiceFrom(s, "player1", "XG4-089");
     s = resolveAll(act(s, { type: "skip_effect_choice", playerId: "player1" }));
-    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player2", "SPEC-E-2000:a")).toBe("battle");
+    expect(spOf(s, "player1", "XG4-089:jj")).toBe(1);
+  });
+
+  it("XG4-089: JC — W・CC がなければ、撃破しても SP1 にならない", () => {
+    let s = jc([inst("SPEC-S3000", "s")]);
+    s = resolveAll(pick(s, "SPEC-E-2000:a"));
     expect(spOf(s, "player1", "XG4-089:jj")).toBe(0);
   });
 
-  it("XG4-089: JC — 選べる敵軍ユニットも W・CC もなければ、発動しても何も起きないので確認は出ない", () => {
+  it("XG4-089: JC — 選べる敵軍ユニットも W・CC もなければ何も起きない（確認は出ない）", () => {
     const s = jcNoEnemy([inst("SPEC-S3000", "s")]);
     expect(s.pendingEffectChoice).toBeUndefined();
     expect(spOf(s, "player1", "XG4-089:jj")).toBe(0);

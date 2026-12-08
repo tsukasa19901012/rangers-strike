@@ -307,6 +307,8 @@ function applyJointLTrigger(
       nextPlayer = nextState.players[playerId];
     }
     nextState = dsl.state;
+    // DSL が自軍に加えた変化（SP1 の付与等）を、下の updatePlayer で古い nextPlayer に戻さない。
+    nextPlayer = nextState.players[playerId];
     logs.push(...dsl.logs);
   }
 
@@ -435,6 +437,8 @@ function applyJointRTrigger(
       nextPlayer = nextState.players[playerId];
     }
     nextState = dsl.state;
+    // DSL が自軍に加えた変化（SP1 の付与等）を、下の updatePlayer で古い nextPlayer に戻さない。
+    nextPlayer = nextState.players[playerId];
     logs.push(...dsl.logs);
   }
 
