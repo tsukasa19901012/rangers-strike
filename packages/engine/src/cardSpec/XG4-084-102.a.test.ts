@@ -263,7 +263,33 @@ describe("XG4-088 仮面ライダーW・CC", () => {
     expectRarityIn("XG4-088", ["SR"]);
   });
 
-  it.todo("XG4-088:【旋風の右半身】JC（L）— バトルエリアのユニットの左に並べてコンビネーションすると、そのユニットは自軍ターン中 BP+3000 され、BP8000以上なら「SP1」になる（出典: atwiki/page-2039・atwiki/page-266「「L」は左…に並べることで効果が発動する」）（未対応の理由: バトルエリアのユニットの左に出す進入（move_to_battle に並べる位置の指定がない）を公開 API で行う手段がない）");
+  // バトルエリアの W・CC の右に S ユニットが出て JC（L）が成立する（atwiki/page-266「「L」は左…に並べることで効果が発動する」）。
+  // 2026-12-08 報告「Sユニットを並べてもCCとJJのジョイントコンビネーションが発動できない」（共有盤面 TAWs74MT）: 能力は記録されていたが BP+3000 が数えられていなかった。
+  const cc = (id: string) => settle(enterNow(battle({ battle: [inst("XG4-088", "cc")], rush: [inst(id, "s")] }, { deck: deckCards(3, "e") }), `${id}:s`));
+
+  it("XG4-088:【旋風の右半身】JC（L）— W・CC の右に出た S ユニットは自軍ターン中 BP+3000 される（BP3000→6000。BP8000未満なので SP はそのまま）（出典: atwiki/page-2039「自軍ターン中、BP+3000され」）", () => {
+    const s = cc("SPEC-S3000");
+    expect(bpsOf(s, "player1", ["SPEC-S3000:s"])).toEqual([6000]);
+    expect(spOf(s, "player1", "SPEC-S3000:s")).toBe(0);
+  });
+
+  it("XG4-088:【旋風の右半身】— BP8000以上になったユニットは「SP1」になる（BP5000→8000）（出典: atwiki/page-2039「BP8000以上のとき「SP1」になる」）", () => {
+    const s = cc("SPEC-E-5000");
+    expect(bpsOf(s, "player1", ["SPEC-E-5000:s"])).toEqual([8000]);
+    expect(spOf(s, "player1", "SPEC-E-5000:s")).toBe(1);
+    expect(canStrike(s, "SPEC-E-5000:s")).toBe(true);
+  });
+
+  it("XG4-088:【旋風の右半身】— 敵軍ターン中は BP+3000 されず SP1 にもならない（出典: atwiki/page-2039「自軍ターン中」）", () => {
+    const s = { ...cc("SPEC-E-5000"), activePlayer: "player2" as const };
+    expect(bpsOf(s, "player1", ["SPEC-E-5000:s"])).toEqual([5000]);
+    expect(spOf(s, "player1", "SPEC-E-5000:s")).toBe(0);
+  });
+
+  it("XG4-088:【旋風の右半身】— M ユニットはコンビネーションしない（BP そのまま）（出典: atwiki/page-2039「Sユニットは」）", () => {
+    const s = cc("SPEC-E-M");
+    expect(bpsOf(s, "player1", ["SPEC-E-M:s"])).toEqual([1000]);
+  });
 });
 
 // ===========================================================================
@@ -300,6 +326,48 @@ describe("XG4-089 仮面ライダーW・JJ", () => {
     expectChoiceFrom(s, "player1", "XG4-089");
     s = resolveAll(pick(s, "SPEC-E-2000:a"));
     expect(s.players.player1.battle.find((c) => c.instanceId === "XG4-089:jj")).toBeDefined();
+    expect(spOf(s, "player1", "XG4-089:jj")).toBe(1);
+  });
+
+  // 「また、」以降は撃破できたかどうかに関わらず行う（grnrngr/faq-rider-1 RK-017「「その後」…直前の操作が実行できたかどうかに関わらず」
+  // 「RCを持つユニットを選ぶことができなくても、コマンドゾーンに置くためだけに発動することはできますか？→はい、できます」）。
+  // 2026-12-08 報告（共有盤面 TAWs74MT）: 敵軍ユニットがいないと何も起きず、W・CC がいても JJ は SP1 にならなかった。
+  const jcNoEnemy = (left: ReturnType<typeof inst>[]) =>
+    settle(enterNow(battle({ battle: left, rush: [inst("XG4-089", "jj")] }, { deck: deckCards(3, "e") }), "XG4-089:jj"));
+
+  it("XG4-089: JC — 選べる敵軍ユニットがいなくても、W・CC があれば SP1 になるために発動できる（発動する／発動しない）", () => {
+    let s = jcNoEnemy([inst("XG4-088", "cc"), inst("SPEC-S3000", "s")]);
+    expectChoiceFrom(s, "player1", "XG4-089");
+    expect(choiceIds(s)).toEqual(["XG4-089:jj"]);
+    expect(canSkip(s)).toBe(true);
+    s = resolveAll(pick(s, "XG4-089:jj"));
+    expect(spOf(s, "player1", "XG4-089:jj")).toBe(1);
+    expect(canStrike(s, "XG4-089:jj")).toBe(true);
+  });
+
+  it("XG4-089: JC — 選べる敵軍ユニットがいないとき、発動しなければ SP1 にならない", () => {
+    let s = jcNoEnemy([inst("XG4-088", "cc"), inst("SPEC-S3000", "s")]);
+    s = resolveAll(act(s, { type: "skip_effect_choice", playerId: "player1" }));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(spOf(s, "player1", "XG4-089:jj")).toBe(0);
+  });
+
+  it("XG4-089: JC — 選べる敵軍ユニットも W・CC もなければ、発動しても何も起きないので確認は出ない", () => {
+    const s = jcNoEnemy([inst("SPEC-S3000", "s")]);
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(spOf(s, "player1", "XG4-089:jj")).toBe(0);
+  });
+
+  it("XG4-089 + XG4-088: CC → S ユニット → JJ と並べると、S ユニットは BP+3000、JJ はその BP より低い敵軍ユニットを撃破して SP1（カード評価「このユニットとCCでSユニットを挟むように出し」）", () => {
+    let s = battle({ battle: [inst("XG4-088", "cc")], rush: [inst("SPEC-S3000", "s"), inst("XG4-089", "jj")] }, { battle: [inst("SPEC-E-5000", "a")], deck: deckCards(3, "e") });
+    s = settle(enterNow(s, "SPEC-S3000:s"));
+    expect(bpsOf(s, "player1", ["SPEC-S3000:s"])).toEqual([6000]);
+    s = act(s, { type: "pass_battle_entry", playerId: "player1" });
+    s = settle(enterNow(s, "XG4-089:jj"));
+    expectChoiceFrom(s, "player1", "XG4-089");
+    expect(choiceIds(s)).toEqual(["SPEC-E-5000:a"]);
+    s = resolveAll(pick(s, "SPEC-E-5000:a"));
+    expect(zoneOf(s, "player2", "SPEC-E-5000:a")).toBe("discard");
     expect(spOf(s, "player1", "XG4-089:jj")).toBe(1);
   });
 });
