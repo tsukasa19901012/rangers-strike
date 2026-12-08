@@ -89,14 +89,15 @@ XG4_SKIPPERS[SKYC_EFFECT_ID] = simpleSkip();
 // ---------------------------------------------------------------------------
 // XG4-046 腑破十臓【妖刀・裏正】
 // 「これが敵軍ユニットをバトルで撃破した時、撃破したユニットのSPが1以上だったなら、相手に1点ダメージを与える。」（atwiki/page-2149）。
-// SP は撃破したユニットの印刷の SP（数字）。※の2つは xg4Fields。
+// SP は撃破したユニットがバトルしていたときの SP（分数 SP・※タクス・「SP1」付与込み。rules/operationCounters.ts で場を離れる前に測る）。
+// 測った値がないとき（直接呼び出し）だけ印刷の SP（数字）。※の2つは xg4Fields。
 
-function yoto(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
+function yoto(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSp?: number): GameState {
   const winner = findField(state, winnerId, winnerInstanceId);
   if (!winner || !isCard(winner.cardId, "XG4-046") || winnerId === defeatedOwnerId) return state;
   const p = state.players[defeatedOwnerId];
   const defeated = [...p.discard, ...p.power, ...p.command, ...p.hand, ...p.deck, ...p.battle, ...p.rush].find((c) => c.instanceId === defeatedInstanceId);
-  const sp = defeated ? (getDefinition(state.definitions, defeated.cardId) as { sp?: unknown } | undefined)?.sp : undefined;
+  const sp = defeatedSp ?? (defeated ? (getDefinition(state.definitions, defeated.cardId) as { sp?: unknown } | undefined)?.sp : undefined);
   if (typeof sp !== "number" || sp < 1) return state;
   return applyDamageToPlayer(state, defeatedOwnerId, 1, { kind: "none", activePlayer: turnPlayerOf(state) });
 }
@@ -444,6 +445,6 @@ export function applyXg4cAfterAction(before: GameState, after: GameState): GameS
   return agito(before, rearVulcan(before, after));
 }
 
-export function xg4cOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
-  return yoto(state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
+export function xg4cOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSp?: number): GameState {
+  return yoto(state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId, defeatedSp);
 }

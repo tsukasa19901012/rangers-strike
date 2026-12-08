@@ -104,7 +104,7 @@ import {
 } from "./namedUnitEffects";
 import { findCardOwner } from "./fieldLookup";
 import { canOfferRegister, toPendingRegister } from "./resist";
-import { canStrikeUnit } from "./combo";
+import { strikeDamageFor } from "./combo";
 import { effectiveRushAdditionalCondition } from "./rushAdditionalCondition";
 import { opponentInfiniteChainBlocks } from "./turnModifiers";
 import { shouldBattleDestroyToPower } from "./turnModifierBridge";
@@ -198,7 +198,9 @@ function winDestroyOpponentQualifies(
   if (/※これは敵軍ターン中、ウイングを持つユニットとバトルしたとき/.test(text)) {
     return cardHasKeyword(state.definitions, opponentCard.cardId, "wing", { state, playerId: opponentOwner });
   }
-  return canStrikeUnit(state.definitions, opponentCard, state, opponentOwner);
+  // 「SP1以上のユニット」は SP の数字だけで決める（ストライクできるかどうかではない）。分数 SP・※タクスは並びが成立している間 SP1
+  // （rules/fractionalSp.ts）。ストライクできない制限（RS-370・RM-018 等）があっても SP1 以上なら当てはまる。
+  return strikeDamageFor(state.definitions, opponentCard, state, opponentOwner) >= 1;
 }
 
 export function findSuperShieldSubstitute(
@@ -1570,6 +1572,9 @@ function resolveBattlePendingCoreImpl(
   const rk3Values = rk3BattleValues(battleState, pending) ?? pending.xg3Values ?? null;
   const attackerBp = rk3Values ? rk3Values.attacker : battleAttackerBpBonus(battleState, pending);
   const defenderBp = rk3Values ? rk3Values.defender : battleDefenderBp(battleState, pending);
+  // 「撃破したユニットのSPが1以上だったなら」（XG4-046）: 場を離れる前、バトルの時点の SP（分数 SP・※タクス込み）。
+  const attackerSpAtBattle = strikeDamageFor(battleState.definitions, refreshedAttackerFound.card, battleState, attackerId);
+  const defenderSpAtBattle = strikeDamageFor(battleState.definitions, refreshedDefenderFound.card, battleState, defenderOwner);
 
   // RK-268 デスガロン【分析能力】: バトルの勝ち負けは本来の BP で決める（BP の変動そのものは無効にしない。atwiki/page-1349 Q2。rules/rk/rk13Fields.ts）。
   // XG5-088 カバドス【力まかせ】（これがバトルするとき。rules/xg5/xg5Fields.ts）。
@@ -1825,7 +1830,7 @@ function resolveBattlePendingCoreImpl(
         withAttacker = rk13OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderInstanceId, defenderBp);
         // RK-324【凄いのが来るぜ！】（rules/rk/rk16UnitEffects.ts）。
         withAttacker = rk16OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
-        withAttacker = xg4OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
+        withAttacker = xg4OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, defenderSpAtBattle);
         // XG3-045【超電稲妻キック】等（rules/xg3/xg3Effects.ts）。
         withAttacker = applyXg3OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId);
         // PM-001【真っ向両断】等（rules/promo）。
@@ -1874,7 +1879,7 @@ function resolveBattlePendingCoreImpl(
     // RK-324【凄いのが来るぜ！】: ライドしているユニットが BP4000 以上の敵軍 S ユニットをバトルで撃破して捨札にしたとき（rules/rk/rk16UnitEffects.ts）。
     if (!finalDestroyAttacker) nextState = rk16OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
     // クロスギャザー ザ・ジェットアクセル XG4-010・XG4-017 等（rules/xg4/xg4Effects.ts）。
-    if (!finalDestroyAttacker) nextState = xg4OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
+    if (!finalDestroyAttacker) nextState = xg4OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, defenderSpAtBattle);
     // XG3-045【超電稲妻キック】等（rules/xg3/xg3Effects.ts）。
     if (!finalDestroyAttacker) nextState = applyXg3OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId);
     // PM-001【真っ向両断】等（rules/promo）。
@@ -1950,7 +1955,7 @@ function resolveBattlePendingCoreImpl(
     if (!finalDestroyDefender) {
       // RK-324【凄いのが来るぜ！】（アタックしてきたユニットを、ライドしているユニットがバトルで撃破したとき）。
       nextState = rk16OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp);
-      nextState = xg4OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp);
+      nextState = xg4OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp, attackerSpAtBattle);
       nextState = applyXg3OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId);
       nextState = openRaigekiZanChoice(
         nextState,

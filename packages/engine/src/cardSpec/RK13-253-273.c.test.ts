@@ -226,6 +226,12 @@ describe("RK-269 シャドームーン（2nd）", () => {
     expect(zoneOf(s, "player1", "RK-269:sm")).toBe("discard");
   });
 
+  it("RK-269: ※ 「SP1以上のユニット」はストライクできるかどうかではなく SP で決まる — ストライクできない SP1 のユニット（敵軍バトルエリアにユニットがいる RK-269）とのバトルに勝っても撃破される（出典: atwiki/page-1283「SP1以上のユニットとバトルしたとき」。2026-12-08 横展開）", () => {
+    const s = resolveAll(attack(enemyTurn({ battle: [inst("RS-092", "zil")] }, { battle: [inst("RK-269", "atk")] }), "RK-269:atk", "RS-092:zil", "player2"));
+    expect(zoneOf(s, "player2", "RK-269:atk")).toBe("discard");
+    expect(zoneOf(s, "player1", "RS-092:zil")).toBe("discard");
+  });
+
   it("RK-269: ※ SP が空欄のユニットとのバトルに勝てば撃破されない（出典: atwiki/page-1283「SP1以上のユニットとバトルしたとき」）", () => {
     const s = resolveAll(attack(enemyTurn({ battle: [inst("RK-269", "sm")] }, { battle: [inst("SPEC-NOSP1000", "e")] }), "SPEC-NOSP1000:e", "RK-269:sm", "player2"));
     expect(zoneOf(s, "player1", "RK-269:sm")).toBe("battle");

@@ -110,10 +110,10 @@ export function applyXg4AfterActionRest(before: GameState, after: GameState): Ga
 
 export { applyXg4aAfterAction };
 
-export function xg4OnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedBp?: number): GameState {
+export function xg4OnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedBp?: number, defeatedSp?: number): GameState {
   const next = xg4aOnBattleDestroy(state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
   const b = next.pendingEffectChoice ? next : xg4bOnBattleDestroy(next, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
-  const c = xg4cOnBattleDestroy(b, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
+  const c = xg4cOnBattleDestroy(b, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId, defeatedSp);
   const d = xg4dOnBattleDestroy(c, winnerId, winnerInstanceId, defeatedOwnerId, defeatedBp);
   return xg4eOnBattleDestroy(d, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
 }
