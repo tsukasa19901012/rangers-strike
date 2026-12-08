@@ -235,6 +235,11 @@ function redact(ctx: Ctx, value: unknown, depth = 0): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (Array.isArray(value)) return value.map((item) => redact(ctx, item, depth + 1));
   if (isCardInstance(value) && isRealId(ctx, value.instanceId) && !ctx.visible.has(value.instanceId)) return hiddenCard(ctx, value);
+  // ウラ向きのカードは、効果で選べる（別 ID が要る）ときもウラ向きのまま（「ウラ向きのカードはウラ向きのまま選ぶ」。
+  // XG5-068 ナイトサバイブで自分のウラ向きのパワーを選ぶ窓、2026-12-08）。中身はだれにも見せない。
+  if (isCardInstance(value) && isRealId(ctx, value.instanceId) && value.faceDown) {
+    return { instanceId: aliasOf(ctx.aliases, value.instanceId, ctx.newAliasBody), cardId: HIDDEN_CARD_ID, faceDown: true };
+  }
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     if (isRealId(ctx, key)) {
