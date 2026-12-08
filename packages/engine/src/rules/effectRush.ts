@@ -368,9 +368,9 @@ export function planEffectRush(
   if (needsOpponentDrawCost(state.definitions, card.cardId)) return { kind: "none", opponentDraw: true };
   if (needsHoldExtraCommand(state.definitions, card.cardId)) {
     const needed = condition?.unitCount ?? 1;
-    const holdIds = collectHoldExtraCommandCandidates(player, state.definitions)
-      .map((c) => c.instanceId)
-      .filter((id) => id !== card.instanceId); // コマンドゾーンから出すこれ自身はホールドに使えない
+    // ルール: R-HOLD-04 — 選んだ時点で適正な対象なら、その後ホールドしても出せる。コマンドゾーンから出すこれ自身を
+    // ホールドして追加条件を満たし、そのまま出してよい（atwiki/page-249 コメント・faq-card-2 RS-076 Q3 の母艦と同じ扱い）。
+    const holdIds = collectHoldExtraCommandCandidates(player, state.definitions).map((c) => c.instanceId);
     return holdIds.length >= needed ? { kind: "hold", holdIds, needed } : null;
   }
   if (needsZordExtendedMaterial(state.definitions, card.cardId)) {
@@ -573,7 +573,8 @@ function withPending(state: GameState, pending: PendingEffectRush | undefined): 
 }
 
 function stripCommandFlags(card: CardInstance): CardInstance {
-  const { commandHeld: _held, mothershipHold: _mothership, faceDown: _faceDown, ...rest } = card;
+  // 追加条件でこれ自身（または先に選んだ2枚目）をホールドしてから出すと、コマンドの支払い済みの印（paymentHeld）も残っていた。
+  const { commandHeld: _held, mothershipHold: _mothership, faceDown: _faceDown, paymentHeld: _payment, ...rest } = card;
   return rest;
 }
 

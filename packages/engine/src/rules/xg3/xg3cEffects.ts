@@ -134,7 +134,7 @@ CHOICE_RESOLVERS[ELECTRO_EFFECT_ID] = (state, playerId, instanceId) => {
 // XG3-045 チャージアップストロンガー【超電稲妻キック】（RC。atwiki/page-2015）
 // 「このターン、これがSPが空欄ではないユニットをバトルで撃破したとき、相手に1点ダメージを与える。」
 // RC で、このターンの能力として記録する（state.xg3.choudenKick）。バトルで撃破したとき（rules/operationCounters.ts）に、撃破したユニットの
-// 印刷の SP が空欄でなければ相手に1点ダメージ。
+// SP が空欄でなければ（バトルの時点の SP。タクス等で SP を得ていれば空欄ではない）相手に1点ダメージ。
 
 KEYWORDS["XG3-045::chouden_kick"] = (state, ctx) => {
   const self = ctx.triggerSourceInstanceId;
@@ -143,12 +143,13 @@ KEYWORDS["XG3-045::chouden_kick"] = (state, ctx) => {
   return { state: { ...state, xg3: { ...state.xg3, choudenKick: [...list, { instanceId: self, turn: state.turn }] } }, detail: "xg3045_chouden_kick" };
 };
 
-BATTLE_DESTROY_HOOKS.push((state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId) => {
+BATTLE_DESTROY_HOOKS.push((state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId, defeatedSpBlank) => {
   if (winnerId === defeatedOwnerId) return state;
   if (!(state.xg3?.choudenKick ?? []).some((k) => k.instanceId === winnerInstanceId && k.turn === state.turn)) return state;
   const p = state.players[defeatedOwnerId];
   const victim = [...p.discard, ...p.power, ...p.hand, ...p.deck, ...p.command, ...p.battle, ...p.rush].find((c) => c.instanceId === defeatedInstanceId);
-  if (!victim || printedSpBlank(state, victim.cardId)) return state;
+  // バトルの時点で SP を得ていれば（タクス等）空欄ではない（atwiki/page-104）。測った値がなければカードの SP 欄。
+  if (!victim || (defeatedSpBlank ?? printedSpBlank(state, victim.cardId))) return state;
   return applyDamageToPlayer(state, defeatedOwnerId, 1, { kind: "none", activePlayer: turnPlayerOf(state) });
 });
 

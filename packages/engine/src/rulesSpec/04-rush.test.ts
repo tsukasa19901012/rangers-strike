@@ -1589,7 +1589,8 @@ describe("R-RUSH-21 テキストで条件を課す場合", () => {
   const DRAW = condUnit("T04-ODRAW", { conditionId: "opponent_draw", text: "相手は1枚ドローする" });
   const EXTRA_HOLD = condUnit("T04-XHOLD", { conditionId: "hold_extra_command", text: "追加で自軍コマンドを1つホールドする", unitCount: 1 });
   const HAND = condUnit("T04-HAND", { conditionId: "discard_hand_card", text: "自分の手札を1枚捨札にする", unitCount: 1 });
-  const condDefs = { [GATE.id]: GATE, [MOTHER.id]: MOTHER, [DRAW.id]: DRAW, [EXTRA_HOLD.id]: EXTRA_HOLD, [HAND.id]: HAND };
+  const EXTRA_HOLD2 = condUnit("T04-XHOLD2", { conditionId: "hold_extra_command", text: "追加で自軍コマンドを2つホールドする", unitCount: 2 });
+  const condDefs = { [GATE.id]: GATE, [MOTHER.id]: MOTHER, [DRAW.id]: DRAW, [EXTRA_HOLD.id]: EXTRA_HOLD, [EXTRA_HOLD2.id]: EXTRA_HOLD2, [HAND.id]: HAND };
   const vulcanBoard = (unit: CardDefinition, extra: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) =>
     mk4({
       definitions: condDefs,
@@ -1620,14 +1621,48 @@ describe("R-RUSH-21 テキストで条件を課す場合", () => {
   });
 
   it("R-RUSH-21: 追加条件「追加で自軍コマンドを1つホールドする」は、ランドバルカンで出すときもホールドを実行する（コマンドがなければ出せない）（出典: grnrngr/faq-card-1 RS-005 Q3・R-RUSH-20 補足「不要になるのはラッシュのための通常のコマンドのホールドだけ」）", () => {
-    const none = playLandVulcan(vulcanBoard(EXTRA_HOLD));
-    expect(zoneOf(none, "player1", `${EXTRA_HOLD.id}:u`)).toBe("command");
+    const none = playLandVulcan(vulcanBoard(EXTRA_HOLD2));
+    expect(zoneOf(none, "player1", `${EXTRA_HOLD2.id}:u`)).toBe("command");
 
     let s = playLandVulcan(vulcanBoard(EXTRA_HOLD, { command: [released("TST-OP", "w1")] }));
-    s = payPendingIfAny(s, "player1");
+    s = act(s, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["TST-OP:w1"] });
     s = drainChoices(s, "player1");
     expect(zoneOf(s, "player1", `${EXTRA_HOLD.id}:u`)).toBe("rush");
     expect(cardIn(s, "player1", "command", "TST-OP:w1")?.commandHeld).toBe(true);
+  });
+
+  it("R-RUSH-21: ランドバルカンで出すコマンドゾーンのユニット自身をホールドして「追加で自軍コマンドを1つホールドする」を満たし、そのまま出せる（出典: atwiki/page-249 コメント「選んだ時点で対象として適正であればその後の状態は問わない」・grnrngr/faq-card-2 RS-076 Q3）", () => {
+    // リリース状態のコマンドは出すユニット自身だけ（ET はホールド済み）。
+    let s = playLandVulcan(vulcanBoard(EXTRA_HOLD));
+    expect(s.pendingEffectChoice?.effectId).toBe("effect_rush_mothership");
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual([`${EXTRA_HOLD.id}:u`]);
+    s = payPendingIfAny(s, "player1");
+    s = drainChoices(s, "player1");
+    expect(zoneOf(s, "player1", `${EXTRA_HOLD.id}:u`)).toBe("rush");
+    expect(cardIn(s, "player1", "rush", `${EXTRA_HOLD.id}:u`)?.commandHeld).toBeFalsy();
+    expect(s.pendingEffectRush).toBeUndefined();
+    expect(s.pendingCommandPayment).toBeUndefined();
+  });
+
+  it("R-RUSH-21: 「追加で自軍コマンドを2つホールドする」は、出すユニット自身＋もう1つのリリース状態のコマンドで満たせる（自身だけでは足りない）（出典: atwiki/page-249 コメント・grnrngr/faq-card-2 RS-076 Q3）", () => {
+    let s = playLandVulcan(vulcanBoard(EXTRA_HOLD2, { command: [released("TST-OP", "w1")] }));
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual([`${EXTRA_HOLD2.id}:u`, "TST-OP:w1"]);
+    s = payPendingIfAny(s, "player1");
+    s = drainChoices(s, "player1");
+    expect(zoneOf(s, "player1", `${EXTRA_HOLD2.id}:u`)).toBe("rush");
+    expect(cardIn(s, "player1", "command", "TST-OP:w1")?.commandHeld).toBe(true);
+  });
+
+  it("R-RUSH-21: ランドバルカンで2枚選び、1枚目の追加条件で2枚目（コマンドゾーンのユニット）をホールドしても、2枚目は出せる（出典: atwiki/page-249 コメント「一体目の追加条件でホールドされていても出せる」・grnrngr/faq-card-1 RS-005 Q1）", () => {
+    let s = playLandVulcan(vulcanBoard(EXTRA_HOLD, { command: [inst("TST-UNIT-0", "b")] }));
+    expect(s.pendingEffectChoice?.effectId).toBe("effect_rush_mothership");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain("TST-UNIT-0:b");
+    s = act(s, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["TST-UNIT-0:b"] });
+    s = drainChoices(s, "player1");
+    expect(zoneOf(s, "player1", `${EXTRA_HOLD.id}:u`)).toBe("rush");
+    expect(zoneOf(s, "player1", "TST-UNIT-0:b")).toBe("rush");
+    expect(cardIn(s, "player1", "rush", "TST-UNIT-0:b")?.commandHeld).toBeFalsy();
+    expect(cardIn(s, "player1", "rush", "TST-UNIT-0:b")?.paymentHeld).toBeFalsy();
   });
 
   it("R-RUSH-21: 追加条件「自分の手札を1枚捨札にする」は、ランドバルカンで出すときも手札を選んで捨札にする（手札がなければ出せない）（出典: grnrngr/faq-card-1 RS-005 Q3）", () => {

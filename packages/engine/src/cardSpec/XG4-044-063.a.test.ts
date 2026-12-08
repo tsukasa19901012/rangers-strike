@@ -57,12 +57,13 @@ const E_3500 = sUnit("SPEC-E-3500", { bp: 3500, sp: undefined });
 const E_3000R = sUnit("SPEC-E-3000R", { bp: 3000, sp: undefined, text: "※レジスト" } as never);
 const E_SP1 = sUnit("SPEC-E-SP1", { bp: 4000, sp: 1 });
 const E_SP0 = sUnit("SPEC-E-SP0", { bp: 4000, sp: undefined });
+const E_HALF = sUnit("SPEC-E-HALF", { bp: 4000, sp: "1/2" });
 const E_4000 = sUnit("SPEC-E-4000", { bp: 4000, sp: undefined });
 const GRUNT = sUnit("SPEC-GRUNT", { bp: 1000, sp: undefined, features: ["戦闘員"] });
 const PLAIN = sUnit("SPEC-PLAIN", { bp: 1000, sp: undefined, features: ["男"] });
 const BIKE = vehicleCard("SPEC-BIKE", { category: "MA" });
 const RC_RIDER = sUnit("SPEC-RC", { bp: 1000, sp: undefined, comboNumber: "RC" });
-const EXTRA = [E_S, E_M, OWN_S, E_3000, E_3500, E_3000R, E_SP1, E_SP0, E_4000, GRUNT, PLAIN, BIKE, RC_RIDER];
+const EXTRA = [E_S, E_M, OWN_S, E_3000, E_3500, E_3000R, E_SP1, E_SP0, E_HALF, E_4000, GRUNT, PLAIN, BIKE, RC_RIDER];
 
 const battle = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
 
@@ -180,6 +181,15 @@ describe("XG4-046 腑破十臓", () => {
     const s = settle(attack(battle({ battle: [inst("XG4-046", "jz")] }, { battle: [inst("SPEC-E-SP1", "t")], deck: deckCards(3, "e") }), "XG4-046:jz", "SPEC-E-SP1:t"));
     expect(zoneOf(s, "player2", "SPEC-E-SP1:t")).toBe("discard");
     expect(damageOf(s, "player2")).toBe(1);
+  });
+
+  it("XG4-046:【妖刀・裏正】— SP1/2 のユニットは2番目に並んでいれば SP1 なので、撃破すると相手に1点ダメージ。1番目（並び不成立）なら与えない（出典: atwiki/page-2149「撃破したユニットのSPが1以上だったなら」・rules/fractionalSp.ts。2026-12-08 ユーザー報告の横展開）", () => {
+    const aligned = settle(attack(battle({ battle: [inst("XG4-046", "jz")] }, { battle: [inst("SPEC-E-SP0", "f"), inst("SPEC-E-HALF", "t")], deck: deckCards(3, "e") }), "XG4-046:jz", "SPEC-E-HALF:t"));
+    expect(zoneOf(aligned, "player2", "SPEC-E-HALF:t")).toBe("discard");
+    expect(damageOf(aligned, "player2")).toBe(1);
+    const unaligned = settle(attack(battle({ battle: [inst("XG4-046", "jz")] }, { battle: [inst("SPEC-E-HALF", "t"), inst("SPEC-E-SP0", "f")], deck: deckCards(3, "e") }), "XG4-046:jz", "SPEC-E-HALF:t"));
+    expect(zoneOf(unaligned, "player2", "SPEC-E-HALF:t")).toBe("discard");
+    expect(damageOf(unaligned, "player2")).toBe(0);
   });
 
   it("XG4-046:【妖刀・裏正】— SP を持たないユニットを撃破してもダメージは与えない（出典: atwiki/page-2149「SPが1以上だったなら」）", () => {

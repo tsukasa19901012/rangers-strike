@@ -20,6 +20,7 @@ import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
 import { unitFeatures } from "../addedFeatures";
 import { flagsOf, hasFlag } from "./xg7Registry";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { fieldUnitSpBlank } from "../legend3/fieldEffects";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -120,9 +121,9 @@ export function xg7AttackerBattleBonus(state: GameState, pending: PendingBattle)
   if (isId(attacker.card.cardId, "XG7-058") && attacker.card.commandHeld) bonus += 2000;
   if (isId(attacker.card.cardId, "XG7-034")) {
     const defender = areaCards(state, pending.defenderPlayerId).find((c) => c.instanceId === pending.defenderInstanceId);
-    const sp = defender ? getDefinition(state.definitions, defender.cardId)?.sp : undefined;
     const hasDa = defender ? unitEffectiveCategories(state, pending.defenderPlayerId, defender, "battle").includes("DA") : false;
-    if (defender && (hasDa || (sp !== undefined && sp !== null))) bonus += 2000;
+    // 「SPが空欄ではない」: タクス等で SP を得ているユニットも含む（atwiki/page-104。rules/legend3/fieldEffects.ts）。
+    if (defender && (hasDa || !fieldUnitSpBlank(state as GameState, pending.defenderPlayerId, defender))) bonus += 2000;
   }
   return bonus;
 }

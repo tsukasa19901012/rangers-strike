@@ -23,7 +23,7 @@ import {
   hasUnnamedRule,
   needsBattleEntryHandDiscard,
 } from "@rangers-strike/cards";
-import { elephantShieldMustTarget } from "./fieldEffects";
+import { elephantShieldMustTarget, legend3EffectiveSp } from "./fieldEffects";
 import { activeNamedEffect } from "../ncGatedEffects";
 import { unitFeatures } from "../addedFeatures";
 import type { CardDefinition } from "@rangers-strike/cards";
@@ -418,10 +418,10 @@ function noteOtherNcAttackRestriction(
     if (attackerCard.commandHeld) return true;
   }
 
-  // XG3-030: can only attack SP1+ units (sp is defined and not 0)
+  // XG3-030「※これは「SP1」以上のユニットにしかアタックできない。」: いまの SP で判定する
+  // （分数 SP は並びが成立している間だけ SP1、タクス・「SP1」付与も含む。rules/fractionalSp.ts）。
   if (atkId === "XG3-030") {
-    const sp = defDef?.sp;
-    if (sp === undefined || sp === 0) return true;
+    if (legend3EffectiveSp(state, defenderPlayerId, defenderCard) < 1) return true;
   }
 
   // RS-419 (聖剣ズバーン): cannot attack at all

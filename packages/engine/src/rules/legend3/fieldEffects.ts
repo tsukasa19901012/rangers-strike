@@ -51,6 +51,7 @@ import {
   sr003SpFloor,
   srBigBatonSpFloor,
 } from "../srEffects";
+import { resolveInstanceSpValue } from "../fractionalSp";
 
 export function legend3FieldBpBonus(
   state: GameState,
@@ -228,6 +229,17 @@ export function earthConquestDeclarationActive(
   if (![...player.rush, ...player.battle].some((c) => c.cardId === "RS-188")) return false;
   if (!isSmallUnit(state.definitions, instance)) return false;
   return getDefinition(state.definitions, instance.cardId)?.features?.includes("メカ") ?? false;
+}
+
+/**
+ * 場のユニットの「SPが空欄」（atwiki/page-104）: カードの SP 欄が空欄で、いま SP を得ていない（SP0）。
+ * ※タクス・「SP1」になる効果などで SP を得ている間は空欄の対象ではない。分数 SP・「！」は SP 欄に記載があるので空欄ではない。
+ * 「本来のSPが空欄」はカードの SP 欄だけを見る（この関数は使わない）。
+ */
+export function fieldUnitSpBlank(state: GameState, ownerId: PlayerId, instance: CardInstance): boolean {
+  const printed = resolveInstanceSpValue(getDefinition(state.definitions, instance.cardId), instance);
+  if (printed !== undefined && printed !== null && (printed as unknown) !== "") return false;
+  return legend3EffectiveSp(state, ownerId, instance) <= 0;
 }
 
 /** RS-157 oni_neck_last: BP20000+ で自ターンにSP2付与。 */

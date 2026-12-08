@@ -175,9 +175,10 @@ export function applyXg3OnStrike(state: GameState, strikerPlayerId: PlayerId, st
 }
 
 /** ユニットがバトルで敵軍ユニットを撃破したとき（rules/operationCounters.ts）。 */
-export function applyXg3OnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
+/** defeatedSpBlank: バトルの時点で測った「SPが空欄」（XG3-045。rules/legend3/fieldEffects.ts fieldUnitSpBlank）。 */
+export function applyXg3OnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSpBlank?: boolean): GameState {
   let next = state;
-  for (const hook of BATTLE_DESTROY_HOOKS) next = hook(next, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
+  for (const hook of BATTLE_DESTROY_HOOKS) next = hook(next, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId, defeatedSpBlank);
   return next;
 }
 

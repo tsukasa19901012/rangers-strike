@@ -8,6 +8,7 @@ import { measureText } from "../text/wrap";
 import { dropCardName, dropSharedEnd, popupCardInfo, variantLabels, type GuiView } from "./guiMatch";
 import { parseSharePayload } from "./share";
 import { computeWebDeckGeometry, computeWebGuiGeometry } from "../view/webGui";
+import { cardTile } from "../view/gui";
 
 const VITA = { width: 480, height: 272 };
 
@@ -618,6 +619,52 @@ describe("cards an effect shows", () => {
     // Picking the card itself does nothing; the buttons still answer the choice.
     app.dispatch(input.confirm);
     expect(session.state.pendingEffectChoice?.effectId).toBe("rm017_omedetrophy");
+  });
+
+  it("shows face-down power face down in XG5-068 ナイトサバイブ's power window, and picking one still discards it", () => {
+    // 2026-12-08 report (share vCTrqXAf): ウラ向きのパワーが表向きで選べた。ウラ向きのカードはウラ向きのまま選ぶ。
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg5-068-knight-survive.json", import.meta.url), "utf8")))!);
+    const session = app.session!;
+    expect(session.state.pendingEffectChoice?.effectId).toBe("xg5_068_survive_power");
+    const power = session.state.players.player1.power;
+    const down = power.filter((c) => c.faceDown).map((c) => c.instanceId);
+    expect(down.length).toBe(2);
+    const dialog = app.view().gui!.dialog!;
+    const byId = new Map(dialog.cards.map((c) => [c.instanceId, c]));
+    for (const card of power) {
+      const tile = byId.get(card.instanceId)!;
+      expect(tile.kind === "hidden").toBe(!!card.faceDown);
+      if (card.faceDown) expect(tile.name).toBe("");
+    }
+    // The detail pane of a focused face-down card shows nothing either.
+    const index = dialog.cards.findIndex((c) => c.instanceId === down[0]);
+    app.dispatch(input.select(index, false));
+    const art = app.view().gui!.detailArt;
+    expect(!art || art.hidden).toBe(true);
+    expect(app.view().gui!.detailFull).toBeUndefined();
+    const damage = session.state.players.player1.damage;
+    app.dispatch(input.select(index, true));
+    expect(session.state.pendingEffectChoice?.effectId).not.toBe("xg5_068_survive_power");
+    expect(session.state.players.player1.power.some((c) => c.instanceId === down[0])).toBe(false);
+    expect(session.state.players.player1.discard.some((c) => c.instanceId === down[0])).toBe(true);
+    expect(session.state.players.player1.damage).toBe(damage - 1);
+  });
+
+  it("draws every face-down card as a card back, whatever zone and whoever looks (power, stacked, resident)", () => {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg5-068-knight-survive.json", import.meta.url), "utf8")))!);
+    const state = app.session!.state;
+    const fit = { maxWidthPx: 60, fontPx: 12 };
+    for (const card of [...state.players.player1.power, ...state.players.player2.power]) {
+      for (const player of ["player1", "player2"] as const) {
+        for (const zone of ["power", "operation", "operation:stack", "battle:stack"]) {
+          const tile = cardTile(testEngine, state, player, zone, card, fit);
+          expect(tile.kind === "hidden").toBe(!!card.faceDown);
+          if (card.faceDown) expect(tile.name).toBe("");
+        }
+      }
+    }
   });
 
   it("says whose deck the card is from in XG2-048 レーダーアイ's top/bottom windows, and both windows resolve", () => {
