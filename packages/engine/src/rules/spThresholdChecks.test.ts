@@ -5,6 +5,7 @@ import { fullPlayableCatalog } from "@rangers-strike/cards";
 import { createTestState, inst } from "../testing/fixtures";
 import { unitQualifiesForFocusedBreakthrough } from "./namedUnitEffects";
 import { karakuriLionChainHoldCount } from "./legend2/fieldEffects";
+import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 import type { GameState } from "../types/game";
 
 const defs = Object.fromEntries(fullPlayableCatalog.cards.map((c) => [c.id, c]));
@@ -51,5 +52,32 @@ describe("「SP1以上」の判定はいまの SP", () => {
     expect(karakuriLionChainHoldCount(state, "player2", unit)).toBe(1);
     const plain = { ...state, xg5: base.xg5 } as GameState;
     expect(karakuriLionChainHoldCount(plain, "player2", unit)).toBe(0);
+  });
+});
+
+// atwiki/page-104「空欄…テキスト上ＳＰ「０」である事を指すため、タクスやモモタロスなどでＳＰを得ている間はＳＰ空欄の対象ではなくなる」。
+describe("「SPが空欄」はいま SP を得ていないユニット", () => {
+  it("カードの SP が空欄で SP を得ていなければ空欄", () => {
+    const s = withEnemyBattle([inst("RK-104", "u")]);
+    expect(fieldUnitSpBlank(s, "player2", s.players.player2.battle[0]!)).toBe(true);
+  });
+
+  it("※タクスで「SP1」を得ている間は空欄ではない（並びが崩れれば空欄）", () => {
+    const s = withEnemyBattle([inst("RK-104", "f"), inst("RS-458", "tx"), inst("PR-023", "n")]);
+    expect(fieldUnitSpBlank(s, "player2", s.players.player2.battle[2]!)).toBe(false);
+    const broken = withEnemyBattle([inst("RS-458", "tx"), inst("PR-023", "n"), inst("RK-104", "f")]);
+    expect(fieldUnitSpBlank(broken, "player2", broken.players.player2.battle[1]!)).toBe(true);
+  });
+
+  it("効果で「SP1」になっている間は空欄ではない（XG5-091【ブラストエンド】）", () => {
+    const base = withEnemyBattle([inst("RK-104", "u")]);
+    const s = { ...base, ...blastEndFlag(base, "RK-104:u") } as GameState;
+    expect(fieldUnitSpBlank(s, "player2", s.players.player2.battle[0]!)).toBe(false);
+  });
+
+  it("分数 SP・「！」は SP 欄に記載があるので、並びに関係なく空欄ではない", () => {
+    const s = withEnemyBattle([inst("RK-127", "ch"), inst("RS-370", "bang")]);
+    expect(fieldUnitSpBlank(s, "player2", s.players.player2.battle[0]!)).toBe(false);
+    expect(fieldUnitSpBlank(s, "player2", s.players.player2.battle[1]!)).toBe(false);
   });
 });

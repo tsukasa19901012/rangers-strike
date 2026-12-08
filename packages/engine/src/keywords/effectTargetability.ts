@@ -16,6 +16,7 @@ import { xg7CycloneBlocksSelection, xg7NotSelectable } from "../rules/xg7/xg7Fie
 import { unitFeatures } from "../rules/addedFeatures";
 import { xg5NotSelectable } from "../rules/xg5/xg5Fields";
 import { xg2CommandZoneProtected } from "../rules/xg2/xg2Fields";
+import { fieldUnitSpBlank } from "../rules/legend3/fieldEffects";
 
 /**
  * 場以外（コマンドゾーン等）にあるカードが「相手に選ばれない」能力（not_selectable／アタックされる以外では
@@ -86,7 +87,7 @@ export function isSelectableByOpponentEffect(
   // RK-124 スネークオルフェノク【人を守る決意】（rules/rk/rk6Fields.ts）。
   if (rk6SnakeBlocksSelection(state, selectorPlayerId, found.playerId, found.card, unitFeatures)) return false;
   // RK-194 仮面ライダーG3-X ※（自軍ラッシュエリアの SP が空欄のユニットは相手に選ばれない。rules/rk/rk10Fields.ts）。
-  if (rk10G3xProtects(state, found.playerId, found.card)) return false;
+  if (rk10G3xProtects(state, found.playerId, found.card, (c) => fieldUnitSpBlank(state, found.playerId, c))) return false;
   // XG5-041 ゴセイイエロー【兄妹の絆】（手札が1枚以下のとき。rules/xg5/xg5Fields.ts）。
   if (xg5NotSelectable(state, found.playerId, targetInstanceId)) return false;
   // XG7-009【受け継いだもの】等（rules/xg7/xg7Fields.ts）。

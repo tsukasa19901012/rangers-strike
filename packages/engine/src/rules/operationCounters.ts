@@ -156,6 +156,7 @@ import { openBatLeeChoice } from "./legend1/set7NamedEffectsD";
 import { applySet8BAfterUnitLeft } from "./legend1/set8NamedEffectsB";
 import { registerBattlePendingResolver } from "../events/listeners/battleDeclaredListener";
 import { promoOnBattleDestroy, promoStayOnLeave } from "./promo/promoRegistry";
+import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 
 function isEnemyTurn(state: GameState, counterPlayerId: PlayerId): boolean {
   return state.activePlayer !== counterPlayerId;
@@ -1302,7 +1303,7 @@ export function processMutualDestruction(
     }
     {
       // RK-005 超電子ダイナモの能力（相打ちでも撃破した事実は残る。R-BTL-02）。
-      const dynamo = applyRk1DestroyerDamage(next, ctx.attackerPlayerId, ctx.attackerInstanceId, ctx.defenderCard.cardId);
+      const dynamo = applyRk1DestroyerDamage(next, ctx.attackerPlayerId, ctx.attackerInstanceId, ctx.defenderCard.cardId, ctx.defenderSpBlankAtBattle);
       next = { ...dynamo.state, log: [...dynamo.state.log, ...dynamo.logs] };
     }
     if (ctx.attackerCardId === "RS-685") {
@@ -1575,6 +1576,9 @@ function resolveBattlePendingCoreImpl(
   // 「撃破したユニットのSPが1以上だったなら」（XG4-046）: 場を離れる前、バトルの時点の SP（分数 SP・※タクス込み）。
   const attackerSpAtBattle = strikeDamageFor(battleState.definitions, refreshedAttackerFound.card, battleState, attackerId);
   const defenderSpAtBattle = strikeDamageFor(battleState.definitions, refreshedDefenderFound.card, battleState, defenderOwner);
+  // 「SPが空欄ではないユニットを（バトルで）撃破したとき」（RK-005・XG3-045）: タクス等で SP を得ていれば空欄ではない（atwiki/page-104）。
+  const attackerSpBlankAtBattle = fieldUnitSpBlank(battleState, attackerId, refreshedAttackerFound.card);
+  const defenderSpBlankAtBattle = fieldUnitSpBlank(battleState, defenderOwner, refreshedDefenderFound.card);
 
   // RK-268 デスガロン【分析能力】: バトルの勝ち負けは本来の BP で決める（BP の変動そのものは無効にしない。atwiki/page-1349 Q2。rules/rk/rk13Fields.ts）。
   // XG5-088 カバドス【力まかせ】（これがバトルするとき。rules/xg5/xg5Fields.ts）。
@@ -1776,6 +1780,7 @@ function resolveBattlePendingCoreImpl(
       defenderIntent: defenderLeaveIntent,
       attackerIntent: attackerLeaveIntent,
       focusedBreakthroughQualifies,
+      defenderSpBlankAtBattle,
     };
     const chooser = pending.phasePlayerId;
     if (mutualDestructionOrderMatters(nextState, ctx)) {
@@ -1832,7 +1837,7 @@ function resolveBattlePendingCoreImpl(
         withAttacker = rk16OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
         withAttacker = xg4OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, defenderSpAtBattle);
         // XG3-045【超電稲妻キック】等（rules/xg3/xg3Effects.ts）。
-        withAttacker = applyXg3OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId);
+        withAttacker = applyXg3OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderSpBlankAtBattle);
         // PM-001【真っ向両断】等（rules/promo）。
         withAttacker = promoOnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, refreshedDefenderFound.card.cardId);
       }
@@ -1881,7 +1886,7 @@ function resolveBattlePendingCoreImpl(
     // クロスギャザー ザ・ジェットアクセル XG4-010・XG4-017 等（rules/xg4/xg4Effects.ts）。
     if (!finalDestroyAttacker) nextState = xg4OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, defenderSpAtBattle);
     // XG3-045【超電稲妻キック】等（rules/xg3/xg3Effects.ts）。
-    if (!finalDestroyAttacker) nextState = applyXg3OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId);
+    if (!finalDestroyAttacker) nextState = applyXg3OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderSpBlankAtBattle);
     // PM-001【真っ向両断】等（rules/promo）。
     if (!finalDestroyAttacker) nextState = promoOnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, refreshedDefenderFound.card.cardId);
 
@@ -1929,7 +1934,7 @@ function resolveBattlePendingCoreImpl(
       nextState = dd.state;
       extraLogs = [...extraLogs, ...dd.logs];
       // RK-005 超電子ダイナモの能力（SP が空欄ではないユニットを撃破したとき、相手に1点ダメージ。rules/rk/rk1NamedEffects.ts）。
-      const dynamo = applyRk1DestroyerDamage(nextState, attackerId, pending.attackerInstanceId, refreshedDefenderFound.card.cardId);
+      const dynamo = applyRk1DestroyerDamage(nextState, attackerId, pending.attackerInstanceId, refreshedDefenderFound.card.cardId, defenderSpBlankAtBattle);
       nextState = dynamo.state;
       extraLogs = [...extraLogs, ...dynamo.logs];
     }
@@ -1956,7 +1961,7 @@ function resolveBattlePendingCoreImpl(
       // RK-324【凄いのが来るぜ！】（アタックしてきたユニットを、ライドしているユニットがバトルで撃破したとき）。
       nextState = rk16OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp);
       nextState = xg4OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp, attackerSpAtBattle);
-      nextState = applyXg3OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId);
+      nextState = applyXg3OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerSpBlankAtBattle);
       nextState = openRaigekiZanChoice(
         nextState,
         defenderOwner,

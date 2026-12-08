@@ -482,11 +482,13 @@ export function applyRk1DestroyerDamage(
   killerOwner: PlayerId,
   killerInstanceId: string,
   destroyedCardId: string,
+  /** バトルの時点で測った「SPが空欄」（タクス等で SP を得ていれば空欄ではない。atwiki/page-104）。省略時はカードの SP 欄。 */
+  destroyedSpBlank?: boolean,
 ): { state: GameState; logs: string[] } {
   const copies = turnPayloads<{ instanceId: string }>(state.players[killerOwner], DYNAMO_RULE).filter(
     (p) => p.instanceId === killerInstanceId,
   ).length;
-  if (copies === 0 || !spNotBlank(state, destroyedCardId)) return { state, logs: [] };
+  if (copies === 0 || (destroyedSpBlank ?? !spNotBlank(state, destroyedCardId))) return { state, logs: [] };
   const next = applyDamageToPlayer(state, opponent(killerOwner), copies, { kind: "none", activePlayer: turnPlayerOf(state) });
   return { state: next, logs: [buildLogEntry(killerOwner, "named_effect", "RK-005", state.definitions, `dynamo_damage_${copies}`)] };
 }

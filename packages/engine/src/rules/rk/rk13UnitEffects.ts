@@ -42,6 +42,7 @@ import {
   rk13HasInstanceRule,
   rk13TurnPayloads,
 } from "./rk13Fields";
+import { fieldUnitSpBlank } from "../legend3/fieldEffects";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -501,7 +502,8 @@ function openVehicleEntry(state: GameState, playerId: PlayerId, vehicle: CardIns
     const ids = state.players[enemyId].battle
       .filter((c) => {
         const d = getDefinition(state.definitions, c.cardId);
-        return d?.type === "unit" && rk1IsSmallNow(state, c) && d.sp !== undefined && d.sp !== null && selectableEnemy(state, playerId, "RK-256", c);
+        // 「SPが空欄でない」: タクス等で SP を得ているユニットも含む（atwiki/page-104。rules/legend3/fieldEffects.ts）。
+        return d?.type === "unit" && rk1IsSmallNow(state, c) && !fieldUnitSpBlank(state, enemyId, c) && selectableEnemy(state, playerId, "RK-256", c);
       })
       .map((c) => c.instanceId);
     if (ids.length === 0) return state;
