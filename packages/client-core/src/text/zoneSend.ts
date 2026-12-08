@@ -22,6 +22,13 @@ const ZONE_HOW: Record<string, string> = {
   command: "リリース状態",
 };
 
+/** 「コマンドゾーンに送るか捨札にする」の送り先・XG1-013 のホールド。 */
+const OTHER_DESTINATIONS: Record<string, string> = {
+  command: "コマンドゾーンに送る（リリース状態）",
+  discard: "捨札にする",
+  hold: "捨札にするかわりにホールドする",
+};
+
 /** ゾードラッシュの追加条件が「自軍ゾーンに送る」（パワーゾーンかコマンドゾーン）か。 */
 export function isZoneSendZord(state: GameState, zordCardId: string | undefined): boolean {
   const def = zordCardId ? (state.definitions[zordCardId] as { rushAdditionalCondition?: { text?: string } } | undefined) : undefined;
@@ -42,7 +49,15 @@ export function zoneSendButton(state: GameState, action: GameAction, index: Map<
     if (!ZONE_WORDS[zone]) return undefined;
     return `${ZONE_WORDS[zone]}に${owner.verb}（${ZONE_HOW[zone]}）`;
   }
+  // 置き換え（ライダーパス等）の素材の送り先（engine rules/errataCardEffects.ts）。
+  if (pending?.effectId === "rider_pass_destination" && action.type === "resolve_effect_choice") {
+    return OTHER_DESTINATIONS[action.instanceId];
+  }
   const setup = state.pendingZordSetup;
+  if (setup && action.type === "resolve_zord_setup" && action.destination && !isZoneSendZord(state, setup.zordCardId)) {
+    // 「コマンドゾーンに送るか捨札にする」（RK-046 等）・XG1-013【巨大要塞】のホールド。
+    return OTHER_DESTINATIONS[action.destination];
+  }
   if (setup && action.type === "resolve_zord_setup" && isZoneSendZord(state, setup.zordCardId)) {
     if (action.destination) {
       const zone = zordZone(action.destination);
@@ -79,7 +94,8 @@ export function zoneSendTitle(state: GameState, index: Map<string, string>): { t
     const nth = needed > 1 ? `（${(setup.chosenMaterialIds?.length ?? 0) + 1}体目）` : "";
     const rushing = cardName(state, setup.zordCardId);
     if (setup.step === "destination") {
-      return { title: `「${rushing}」の追加条件: 自軍Sユニット${nth}を送るゾーンを選ぶ`, detail: `追加条件：${text}` };
+      // 窓ではユニットを先に選び、そのあと送るゾーンを選ぶ（app/guiMatch.ts unitFirstPicks）。
+      return { title: `「${rushing}」の追加条件: 自軍ゾーンに送る自軍Sユニット${nth}を選ぶ（次に送るゾーンを選ぶ）`, detail: `追加条件：${text}` };
     }
     const zone = zordZone(setup.materialDestination ?? setup.chosenMaterialDestinations?.at(-1));
     return {

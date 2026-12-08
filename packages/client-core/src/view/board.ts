@@ -304,7 +304,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       choice.effectId === "rider_pass_pay_mode"
         ? `「${incoming}」の追加条件を使うか選ぶ（必要パワーは満たしている）`
         : choice.effectId === "rider_pass_destination"
-          ? `「${incoming}」の追加条件: 素材の送り先を選ぶ`
+          ? `「${incoming}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）`
           : `「${incoming}」の追加条件の素材を選ぶ（あと${rest}枚）`;
     return {
       actor: who(choice.playerId),
@@ -370,7 +370,8 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   if (zord) {
     return {
       actor: who(zord.playerId),
-      title: "ゾードラッシュの素材を選択",
+      // 送り先を聞く手順も、窓では素材を先に選ぶ（app/guiMatch.ts unitFirstPicks）。
+      title: zord.step === "destination" ? `「${instanceName(state, zord.zordInstanceId, index)}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）` : "ゾードラッシュの素材を選択",
       source: instanceName(state, zord.zordInstanceId, index),
     };
   }
