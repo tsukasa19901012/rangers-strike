@@ -446,6 +446,8 @@ export type MutualDestructionMeta = {
   defenderIntent: PendingLeave;
   attackerIntent: PendingLeave;
   focusedBreakthroughQualifies: boolean;
+  /** 守り側がバトルの時点で「SPが空欄」だったか（RK-005 超電子ダイナモ。場を離れる前に測る）。古い状態にはない。 */
+  defenderSpBlankAtBattle?: boolean;
 };
 
 /** ゲーム続行前にプレイヤーが対象/オプションを選ぶ必要がある。 */

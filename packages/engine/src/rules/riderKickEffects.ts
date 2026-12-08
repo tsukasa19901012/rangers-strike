@@ -19,6 +19,7 @@ import { cardCategories, cardName, getDefinition, parsePowerCost, unitSizeOf } f
 import { opponent, updatePlayer } from "../core/helpers";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { openEffectChoice } from "./pendingChoices";
+import { legend3EffectiveSp } from "./legend3/fieldEffects";
 
 /** 敵軍 S ユニット（バトル + ラッシュ）を列挙。 */
 function enemyStackUnits(state: GameState, playerId: PlayerId) {
@@ -29,11 +30,12 @@ function enemyStackUnits(state: GameState, playerId: PlayerId) {
   });
 }
 
-/** 「SP1」を持つ（印刷 SP1 または現在 spOverride/spModifier で SP1 相当）。 */
-function hasSp1(state: GameState, cardId: string, instance: { spOverride?: unknown; spModifier?: number }): boolean {
-  if (instance.spOverride === 1) return true;
-  const d = getDefinition(state.definitions, cardId);
-  return d?.sp === 1;
+/**
+ * 「SP1」を持つ: いまの SP が 1（印刷 SP1、分数 SP・※タクスで並びが成立して SP1、効果で「SP1」になったもの）。
+ * 分数 SP やタクスの SP1 はその並びを保っている間だけ（ラッシュエリアでは得ない）。rules/fractionalSp.ts。
+ */
+function hasSp1(state: GameState, ownerId: PlayerId, instance: CardInstance): boolean {
+  return legend3EffectiveSp(state, ownerId, instance) === 1;
 }
 
 /** 自軍オモテ向きパワーで必要パワー数字が 1/2/3 それぞれ存在するか。 */
@@ -90,7 +92,7 @@ function beginRiderSlash(state: GameState, ctx: GrantKeywordContext): GameState 
     return (
       parsePowerCost(d?.powerCost) === 1 ||
       d?.comboNumber === 1 ||
-      hasSp1(state, c.cardId, c)
+      hasSp1(state, opponent(ctx.playerId), c)
     );
   });
   if (targets.length === 0) return null;

@@ -114,6 +114,7 @@ import {
   rs579BlocksAttackStrikeOnRushTurn,
   rs603BlocksVehicle,
 } from "./rs/rsCatchallField";
+import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 
 
 /** 「可能ならバトルエリアに置く」で直接バトルエリアにラッシュしたユニットに付ける（このターン有効）。 */
@@ -410,12 +411,12 @@ function canMoveUnitToBattleUncached(
   // RK-247 仮面ライダーネガ電王の※（自軍ユニットがホールドされたターンにしか出られない。rules/rk/rk12Fields.ts）。
   if (def.type === "unit" && rk12BlocksBattleEntry(state, playerId, unit)) return false;
   // RM-029 ジャスピオン ※（SP が空欄ではない自軍 S ユニットがあれば出られない。rules/rm/rm2Fields.ts）。
-  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit)) return false;
+  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c))) return false;
   // XG6-029【大反転スカイキック】の「このターン、これはバトルエリアに出られない」（rules/xg6/xg6Fields.ts）。
   if (xg6BlocksBattleEntry(state, playerId, unit)) return false;
   // クロスギャザー ザ・ジェットアクセル XG4-007 の※等（rules/xg4/xg4Fields.ts）。
   if (def.type === "unit" && xg4BlocksBattleEntry(state, playerId, unit)) return false;
-  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
+  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c)) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
   // RS-289 / XP-023「※これはダメージを受けた敵軍ターンの次の自軍ターンにしかバトルエリアに出られない」（atwiki/page-416）。
   if (damageGateBlocksEntry(state, playerId, unit.cardId)) return false;
 
@@ -562,12 +563,12 @@ export function canMoveUnitToBattleExceptHoldRequirements(
   if (def.type === "unit" && rk10BlocksBattleEntry(state, playerId, unit)) return false;
   if (def.type === "unit" && rk12BlocksBattleEntry(state, playerId, unit)) return false;
   // RM-029 ジャスピオン ※（SP が空欄ではない自軍 S ユニットがあれば出られない。rules/rm/rm2Fields.ts）。
-  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit)) return false;
+  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c))) return false;
   // XG6-029【大反転スカイキック】の「このターン、これはバトルエリアに出られない」（rules/xg6/xg6Fields.ts）。
   if (xg6BlocksBattleEntry(state, playerId, unit)) return false;
   // クロスギャザー ザ・ジェットアクセル XG4-007 の※等（rules/xg4/xg4Fields.ts）。
   if (def.type === "unit" && xg4BlocksBattleEntry(state, playerId, unit)) return false;
-  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
+  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c)) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
   if (damageGateBlocksEntry(state, playerId, unit.cardId)) return false;
 
   if (def.type === "unit" && needsAllySInBattle(unit.cardId)) {

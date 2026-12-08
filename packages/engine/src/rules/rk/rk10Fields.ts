@@ -68,11 +68,18 @@ export function rk10UnitHasResist(state: GameState, ownerId: PlayerId, card: Car
  * RK-194 仮面ライダーG3-X「※これが自軍エリアにある間、自軍ラッシュエリアのSPが空欄のユニットは相手に選ばれない。」（atwiki/page-999）。
  * SP が付与されたユニットは外れる（コメント欄）。
  */
-export function rk10G3xProtects(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
+export function rk10G3xProtects(
+  state: Pick<GameState, "players" | "definitions">,
+  ownerId: PlayerId,
+  card: CardInstance,
+  /** 「SPが空欄」の判定（rules/legend3/fieldEffects.ts fieldUnitSpBlank）。省略時はカードの SP 欄と付与された SP。 */
+  spBlank?: (card: CardInstance) => boolean,
+): boolean {
   if (!state.players[ownerId].rush.some((c) => c.instanceId === card.instanceId)) return false;
   if (!fieldOf(state, ownerId).some((c) => isSameCardIdentity(c.cardId, "RK-194"))) return false;
   const def = getDefinition(state.definitions, card.cardId);
   if (def?.type !== "unit") return false;
+  if (spBlank) return spBlank(card);
   const sp = card.spOverride ?? def.sp;
   return (sp === undefined || sp === null) && !((card.spModifier ?? 0) > 0);
 }

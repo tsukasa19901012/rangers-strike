@@ -59,8 +59,7 @@ import {
   legend3UsePrintedDefenderBp,
   tryStartLegend3ConditionalChoice,
 } from "./legend3/battleEffects";
-import { legend2EffectiveSp } from "./legend2/fieldEffects";
-import { legend3FieldBpBonus } from "./legend3/fieldEffects";
+import { legend3EffectiveSp, legend3FieldBpBonus } from "./legend3/fieldEffects";
 import { findBattleAttacker, findInZone, opponent, removeAt, updatePlayer, turnPlayerOf } from "../core/helpers";
 import { applyDamageToPlayer } from "./damagePayment";
 import { buildLogEntry } from "../log/formatLog";
@@ -685,7 +684,8 @@ export function unitQualifiesForFocusedBreakthrough(
   const def = getDefinition(state.definitions, unit.cardId);
   if (!def || def.type !== "unit") return false;
   if (def.sp === "special") return true;
-  return legend2EffectiveSp(state, ownerId, unit) >= 1;
+  // いまの SP（分数 SP・※タクス・各カードの「SP1」になる効果を含む。rules/legend3/fieldEffects.ts）。
+  return legend3EffectiveSp(state, ownerId, unit) >= 1;
 }
 
 /** 戦闘進入時の任意 may 効果 — 合法な場合選択UIを開く。 */

@@ -181,6 +181,14 @@ describe("XG3-045 チャージアップストロンガー", () => {
     expect(s.players.player2.damage).toBe(before + 1);
   });
 
+  it("XG3-045:【超電稲妻キック】— カードの SP が空欄でも、※タクスで「SP1」を得ているユニット（2番目の RS-458 の次に並ぶ MA の PR-023）は「空欄ではない」ので、バトルで撃破すると相手に1点ダメージ（出典: atwiki/page-104「タクスやモモタロスなどでＳＰを得ている間はＳＰ空欄の対象ではなくなる」。2026-12-08 横展開）", () => {
+    let s = resolveAll(rc("XG3-045:cs", {}, { battle: [inst("SPEC-NOSP", "f"), inst("RS-458", "tx"), inst("PR-023", "n")] }));
+    const before = s.players.player2.damage;
+    s = resolveAll(settle(attack(s, "XG3-045:cs", "PR-023:n")));
+    expect(zoneOf(s, "player2", "PR-023:n")).toBe("discard");
+    expect(s.players.player2.damage).toBe(before + 1);
+  });
+
   it("XG3-045:【超電稲妻キック】— SP のないユニットをバトルで撃破してもダメージは増えない（出典: atwiki/page-2015「SPが空欄ではないユニット」）", () => {
     let s = resolveAll(rc("XG3-045:cs", {}, { battle: [inst("SPEC-NOSP", "e")] }));
     const before = s.players.player2.damage;

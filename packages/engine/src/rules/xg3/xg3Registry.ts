@@ -55,7 +55,7 @@ export const FIELD_ABILITIES: Array<{
   resolve: (state: GameState, playerId: PlayerId, card: CardInstance) => GameState;
 }> = [];
 /** ユニットがバトルで敵軍ユニットを撃破したとき（rules/operationCounters.ts。RK-324 と同じ場所）。 */
-export const BATTLE_DESTROY_HOOKS: Array<(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string) => GameState> = [];
+export const BATTLE_DESTROY_HOOKS: Array<(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSpBlank?: boolean) => GameState> = [];
 /** 自軍ユニットが場を離れるとき、かわりにその場に留める（rules/operationCounters.ts tryLeaveField）。処理したら state、対象外なら null。 */
 /** バトルの解決の直前（rules/operationCounters.ts。RK-050 と同じ場所）。処理したら state（バトルは解決し直す）、対象外なら null。 */
 export const BEFORE_BATTLE_HOOKS: Array<(state: GameState, pending: import("../../types/game").PendingBattle) => GameState | null> = [];
