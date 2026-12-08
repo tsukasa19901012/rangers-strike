@@ -267,8 +267,9 @@ export function cardTile(
   selected = false,
 ): GuiTile {
   const def = state.definitions[card.cardId];
-  // Face-down stacked cards (クロックアップ) are looked at by nobody.
-  const hidden = (player !== HUMAN && (zone === "hand" || zone === "deck")) || (!!card.faceDown && zone.endsWith(STACK_SUFFIX));
+  // Face-down cards (ウラ向きのパワー, クロックアップで重ねたカード, ウラ向きの常駐カード) are looked at by nobody, not even their owner:
+  // an effect that picks one picks it face down (「ウラ向きのカードはウラ向きのまま選ぶ」, XG5-068 ナイトサバイブ report 2026-12-08).
+  const hidden = (player !== HUMAN && (zone === "hand" || zone === "deck")) || !!card.faceDown;
   let kind: GuiTileKind = hidden ? "hidden" : "other";
   let sub = "";
   if (!hidden && def) {
