@@ -27,6 +27,7 @@ import {
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { bounceToHand } from "./bounce";
+import { isUnitNow } from "./unitNow";
 import { applyUnitLeave } from "./pendingChoices";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
 import { addTurnFeatureModifier, DEUS_GENE_RULE_ID, KIRIGAKURE_RULE_ID, unitFeatures } from "./addedFeatures";
@@ -111,7 +112,8 @@ export function openHolography(
 export function falconBreakTriggers(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   if (!isSameCardIdentity(card.cardId, "RS-204")) return false;
   const enemyId = opponent(playerId);
-  const enemies = fieldUnits(state, enemyId);
+  // ビークルはユニットではない（「敵軍ユニット」に数えない。rules/unitNow.ts）。
+  const enemies = fieldUnits(state, enemyId).filter((u) => isUnitNow(state, enemyId, u.card));
   if (enemies.length === 0) return false;
   const own = effectiveBp(state, playerId, card);
   return enemies.every((u) => own <= effectiveBp(state, enemyId, u.card));

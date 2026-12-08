@@ -13,6 +13,7 @@ import { COMMAND_ZONE_MAX } from "../../types/game";
 import { commandCategoriesOf, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { opponent, turnPlayerOf as turnPlayerOfState } from "../../core/helpers";
+import { isUnitNow } from "../unitNow";
 import { sameCardName } from "../../core/cardNames";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
@@ -422,7 +423,8 @@ export const DRAGON_ATTACK_EFFECT_ID = "rs535_dragon_attack";
 
 function openDragonAttack(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
   const me = state.players[playerId];
-  const count = [...me.battle, ...me.rush].filter((c) => unitFeatures(state, playerId, c).includes("ドラゴン")).length;
+  // ビークル（RK-325 パワードイクサー・XG4-056 ドラグランザー（バイク形態）等の「ドラゴン」）はユニットではないので数えない。
+  const count = [...me.battle, ...me.rush].filter((c) => isUnitNow(state, playerId, c) && unitFeatures(state, playerId, c).includes("ドラゴン")).length;
   if (count < 1) return state;
   const enemy = state.players[opponent(playerId)];
   const ids = [...enemy.battle, ...enemy.rush]
