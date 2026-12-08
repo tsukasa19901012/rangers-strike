@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxeaqjbqfr",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・シャドームーン・冥府神ゴーゴン）",
+  "source": "本番の対戦記録 custom:dmxeaqjbqfr",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-269",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-498",
+      "count": 2
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "SK-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-057",
+      "count": 3
+    }
+  ]
+}
