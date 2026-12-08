@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxemwug2n9",
+  "name": "対戦記録のデッキ（マジブルー・ゴセイレッド・コンファインベント）",
+  "source": "本番の対戦記録 custom:dmxemwug2n9",
+  "entries": [
+    {
+      "cardId": "PR-012",
+      "count": 1
+    },
+    {
+      "cardId": "RK-012",
+      "count": 2
+    },
+    {
+      "cardId": "RK-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-184",
+      "count": 1
+    },
+    {
+      "cardId": "RS-247",
+      "count": 2
+    },
+    {
+      "cardId": "RS-447",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-070",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-056",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-036",
+      "count": 2
+    }
+  ]
+}

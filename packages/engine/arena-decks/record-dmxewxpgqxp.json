@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxewxpgqxp",
+  "name": "対戦記録のデッキ（スーパーハイウェイバスター・デネブ・Vレックス）",
+  "source": "本番の対戦記録 custom:dmxewxpgqxp",
+  "entries": [
+    {
+      "cardId": "PR-025",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RM-016",
+      "count": 2
+    },
+    {
+      "cardId": "RS-302",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-506",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "RS-595",
+      "count": 2
+    },
+    {
+      "cardId": "RS-598",
+      "count": 3
+    },
+    {
+      "cardId": "RS-663",
+      "count": 3
+    },
+    {
+      "cardId": "RS-664",
+      "count": 2
+    },
+    {
+      "cardId": "RS-666",
+      "count": 2
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-670",
+      "count": 2
+    },
+    {
+      "cardId": "RS-673",
+      "count": 3
+    }
+  ]
+}

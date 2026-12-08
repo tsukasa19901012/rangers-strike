@@ -1,0 +1,163 @@
+{
+  "id": "record-dmxegcmno7p",
+  "name": "対戦記録のデッキ（仮面ライダー電王SF・共同戦線・トライチェイサー）",
+  "source": "本番の対戦記録 custom:dmxegcmno7p",
+  "entries": [
+    {
+      "cardId": "BK-011",
+      "count": 1
+    },
+    {
+      "cardId": "BK-014",
+      "count": 1
+    },
+    {
+      "cardId": "PK-004",
+      "count": 2
+    },
+    {
+      "cardId": "RK-004",
+      "count": 1
+    },
+    {
+      "cardId": "RK-014",
+      "count": 2
+    },
+    {
+      "cardId": "RK-015",
+      "count": 1
+    },
+    {
+      "cardId": "RK-019",
+      "count": 1
+    },
+    {
+      "cardId": "RK-030",
+      "count": 2
+    },
+    {
+      "cardId": "RK-045",
+      "count": 1
+    },
+    {
+      "cardId": "RK-046",
+      "count": 1
+    },
+    {
+      "cardId": "RK-060",
+      "count": 1
+    },
+    {
+      "cardId": "RK-064",
+      "count": 1
+    },
+    {
+      "cardId": "RK-065",
+      "count": 2
+    },
+    {
+      "cardId": "RK-142",
+      "count": 2
+    },
+    {
+      "cardId": "RK-178",
+      "count": 2
+    },
+    {
+      "cardId": "RK-238",
+      "count": 1
+    },
+    {
+      "cardId": "RK-332",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-066",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-077",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-042",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-071",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-073",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-075",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-076",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-078",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-048",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-056",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-057",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-068",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-069",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-076",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-073",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-078",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-054",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 1
+    },
+    {
+      "cardId": "XP-016",
+      "count": 2
+    }
+  ]
+}

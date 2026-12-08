@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxd7t5kmjl",
+  "name": "対戦記録のデッキ（バラクティカ・異次元からの翼・ジャン・ボエール）",
+  "source": "本番の対戦記録 custom:dmxd7t5kmjl",
+  "entries": [
+    {
+      "cardId": "RK-191",
+      "count": 2
+    },
+    {
+      "cardId": "RS-296",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 2
+    },
+    {
+      "cardId": "RS-431",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-666",
+      "count": 2
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-668",
+      "count": 2
+    },
+    {
+      "cardId": "RS-686",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 3
+    }
+  ]
+}
