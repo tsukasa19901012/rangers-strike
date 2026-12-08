@@ -16,7 +16,7 @@ import {
   skipXg7Strike,
 } from "../rules/xg7/xg7Effects";
 import { OOO_COST_FLAG } from "../rules/xg7/xg7cEffects";
-import { payMirrorWorldSelection } from "../rules/mirrorWorldSelection";
+import { mirrorWorldBlocksAllChoices, payMirrorWorldSelection } from "../rules/mirrorWorldSelection";
 import { activeSearchCache, memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
 import { isInstancePlacedAnywhere } from "./helpers";
 import { rk6RecordSnakeSelected } from "../rules/rk/rk6Fields";
@@ -126,7 +126,7 @@ import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
 import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, openXg2OnBattlePhaseStart, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
 import { promoOperationCostReduction } from "../rules/promo/promoHooks";
 import { applyPromoAfterAction, isPromoAttackedChoice, openPromoAttacked, resolvePromoAttacked, skipPromoAttacked } from "../rules/promo";
-import { applyRm1AfterAction, applyRm1DolFire, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, isRm1LeaveCounterCard } from "../rules/rm/rm1Effects";
+import { applyRm1AfterAction, applyRm1DolFire, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
 import {
   applyXg4aAfterAction,
   applyXg4AfterActionRest,
@@ -3761,6 +3761,22 @@ function applyActionCore(
         }
       }
       const pending = state.pendingEffectChoice;
+      // RK-016 ミラーワールド: 強制の選択でも、候補がすべてホールドを払えず選べないなら選ばずに終える（legalActions は skip だけを出す）。
+      // 各効果の skip は強制の選択を not_optional で断るので、任意の選択として skip し、skip を持たない効果は選択を閉じて続きへ進む。
+      if (pending && pending.playerId === playerId && !pending.optional && pending.effectId !== "earth_force" && mirrorWorldBlocksAllChoices(state, pending)) {
+        const asOptional: GameState = { ...state, pendingEffectChoice: { ...pending, optional: true } };
+        const skipped = applyActionCore(asOptional, action, { trustLegality: true });
+        if (skipped.ok) return skipped;
+        const asOptionalPending = asOptional.pendingEffectChoice!;
+        const closed = proceedRm1(closeRm1(asOptional, asOptionalPending), asOptionalPending);
+        return withEndPhaseAutoFinalize(
+          withStartPhaseAutoAdvance(
+            ok(closed, buildLogEntry(playerId, "skip_effect_choice", pending.sourceCardId, state.definitions, `${pending.effectId}:mirror_world_unaffordable`)),
+            playerId,
+          ),
+          playerId,
+        );
+      }
       if (pending?.effectId === MOBIL_MISSILE_EFFECT_ID && pending.mobilMissileStrike && pending.playerId === playerId) {
         // 発動しない — ストライクは通常どおり（ほかのストライクへの応答があれば開く）。
         const strikePending = pending.mobilMissileStrike;

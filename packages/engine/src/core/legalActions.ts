@@ -1,7 +1,7 @@
 import { canUseKyouryuumaru } from "../rules/legend1/otherLinesNamedEffects";
 import { isXg3ZordUpVehicle } from "../rules/xg3/xg3Fields";
 import { driverCommandRushIds } from "../rules/driverCommandRush";
-import { mirrorWorldChoiceAffordable } from "../rules/mirrorWorldSelection";
+import { mirrorWorldBlocksAllChoices, mirrorWorldChoiceAffordable } from "../rules/mirrorWorldSelection";
 import { lionArmorAvailable } from "../rules/legend1/set6NamedEffects348";
 import { runWithStateRng } from "./rng";
 import { engineSideEffectCount } from "./sideEffects";
@@ -1345,7 +1345,7 @@ function appendEffectChoiceActions(
   if (!pending || pending.playerId !== playerId) return;
   // RK-016 ミラーワールド: ホールドするコマンドが足りない相手のユニットは選べない（rules/mirrorWorldSelection.ts）。
   const choiceIds = pending.validInstanceIds.filter((id) => mirrorWorldChoiceAffordable(state, pending, id));
-  if (choiceIds.length === 0 && pending.validInstanceIds.length > 0 && !pending.mayConfirm) {
+  if (mirrorWorldBlocksAllChoices(state, pending)) {
     // 候補がすべて選べなくなった — 選ばずに終える。
     actions.push({ type: "skip_effect_choice", playerId });
     return;

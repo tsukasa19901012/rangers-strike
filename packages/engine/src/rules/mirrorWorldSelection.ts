@@ -86,3 +86,12 @@ export function payMirrorWorldSelection(state: GameState, chooserId: PlayerId, i
   });
   return { ...state, players: { ...state.players, [chooserId]: { ...player, command } } };
 }
+
+/**
+ * 候補がすべてミラーワールドで選べない（払えない）か。強制の選択でも「選ばずに終える」（skip_effect_choice）しかない
+ * （core/legalActions.ts が skip を出す。core/applyAction.ts は強制の選択でもこのときは skip を受け付ける）。
+ */
+export function mirrorWorldBlocksAllChoices(state: GameState, pending: PendingEffectChoice): boolean {
+  if (pending.mayConfirm || pending.validInstanceIds.length === 0) return false;
+  return pending.validInstanceIds.every((id) => !mirrorWorldChoiceAffordable(state, pending, id));
+}

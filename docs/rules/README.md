@@ -264,10 +264,10 @@
 - **q. RK-016 ミラーワールドの「選べない」が効く範囲** — RK-016, RK-019, RS-288, R-TGT
   - 本文: 「これに重ねたカードと同じカード名の自軍ユニットは、次の能力を得る⇒相手は自分自身のコマンドを1つホールドしなければ、このユニットを選べない。アタックするには、さらに2つホールドしなければならない。」（atwiki/page-176）。
   - 本書: **ユーザー決定（2026-10-19）** 相手がこのユニットを「選ぶ」効果はすべて、選ぶ側が自分自身のコマンドを1つ（同じカード名を重ねた枚数だけ。能力は重複する: grnrngr/faq-rider-1 RK-016 Q3）ホールドしなければ選べない。払えなければ候補にならない。アタックのホールド（さらに2つ）はこれまでどおり。
-    - 実装: `packages/engine/src/rules/mirrorWorldSelection.ts`。効果の選択（pendingEffectChoice）の候補から、払えない相手のユニットを外し（`rules/pendingChoices.ts` isValidEffectChoiceTarget・`core/legalActions.ts` appendEffectChoiceActions。候補がすべて外れたら選ばずに終える）、選んだときに選ぶ側のリリース状態のコマンドを並び順にホールドする（`core/applyAction.ts` resolve_effect_choice）。
+    - 実装: `packages/engine/src/rules/mirrorWorldSelection.ts`。効果の選択（pendingEffectChoice）の候補から、払えない相手のユニットを外し（`rules/pendingChoices.ts` isValidEffectChoiceTarget・`core/legalActions.ts` appendEffectChoiceActions。候補がすべて外れたら選ばずに終える。強制の選択（「撃破する」等）でも同じで、`core/applyAction.ts` skip_effect_choice は `mirrorWorldBlocksAllChoices` のとき not_optional で断らず、任意の選択として skip し、skip を持たない効果は選択を閉じて続きへ進む。2026-12-08 の報告「CPUエラー」＝XG2-071【ディメンションシュート】の撃破でギガゼールしか候補がなく固まった）、選んだときに選ぶ側のリリース状態のコマンドを並び順にホールドする（`core/applyAction.ts` resolve_effect_choice）。
     - RK-019 音撃・RS-288【ドラゴンハーレー】は元から自前で払っているので、二重に払わない（動きは変わらない）。
     - 残り: 候補が1体だけのとき選択を開かずに自動で選ぶ一部の効果、選択を開かずに対象を決める効果は、この部品を通らない（その場合は今までどおり）。
-  - テスト: `cardSpec/RK1-001-021.c.test.ts` RK-016（RS-245 ガオメインバスターで、払えないと選べない・選ぶとホールドする・重ねた2枚なら2つ）。動きが変わるカード: RK-016（RK-075 再録を含む）の能力を得たユニットを、相手が効果で選ぶすべてのカード。
+  - テスト: `cardSpec/RK1-001-021.c.test.ts` RK-016（RS-245 ガオメインバスターで、払えないと選べない・選ぶとホールドする・重ねた2枚なら2つ）。`sweep/mirrorWorldForcedChoiceAllCards.test.ts`（全カードの効果を、敵軍の場のユニットを重ねたミラーワールドの盤面でも最後まで進める。修正前は RK-185・XG1-005・XG4-040 等 30 枚以上が not_optional で止まった）、client-core `guiMatch.test.ts`（共有盤面 share-xg2-071-mirror-world.json で CPU が進む）。動きが変わるカード: RK-016（RK-075 再録を含む）の能力を得たユニットを、相手が効果で選ぶすべてのカード。
 
 ---
 

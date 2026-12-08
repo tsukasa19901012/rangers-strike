@@ -476,6 +476,23 @@ describe("rush with an extra command hold", () => {
   });
 });
 
+describe("forced choice whose every target is behind Mirror World", () => {
+  // User report 2026-12-08 (share awbi4unh) 「CPUエラー」: XG2-071 ディエンド's forced destroy could only pick RK-119 ギガゼール, stacked
+  // on the enemy's RK-016 ミラーワールド, and the CPU had no released command to hold. The only legal move was skip_effect_choice,
+  // which the engine refused as not_optional, so the CPU showed 「CPUエラー: CPU が行動できません」 and the match froze.
+  it("lets the CPU end the choice without picking and play on", () => {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg2-071-mirror-world.json", import.meta.url), "utf8")))!);
+    const session = app.session!;
+    expect(session.state.pendingEffectChoice?.effectId).toBe("xg2_071_destroy");
+    const first = session.cpuStep();
+    expect(first).toMatchObject({ ok: true });
+    expect(session.state.pendingEffectChoice).toBeUndefined();
+    expect(session.state.players.player1.battle.map((c) => c.instanceId)).toContain("RK-119-4");
+    for (let i = 0; i < 40 && session.turnOwner() === "cpu" && !session.over; i++) expect(session.cpuStep()).toMatchObject({ ok: true });
+  });
+});
+
 describe("battle phase that cannot end yet", () => {
   // RS-022 アースの力「すべてのユニットは可能なら毎ターンバトルエリアに出る」: ホールドして出せるなら出す義務がある（公式 FAQ1 RS-022）。
   // エンジンは出すまで end_phase を出さないので、以前は終了ボタンが効かず、理由も出ず止まって見えた。
