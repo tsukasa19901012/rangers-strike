@@ -58,6 +58,7 @@ import {
   wingTests,
   zoneOf,
 } from "./XG7-001-023.helpers";
+import { playOp } from "./RK1-001-021.helpers";
 
 const ENEMY = sUnit("SPEC-ENEMY", { category: "WB", bp: 1000, sp: undefined });
 const CAR = vehicleCard("SPEC-CAR", { features: ["車両"], category: "OT" });
@@ -172,6 +173,33 @@ describe("XG7-019 ゴセイレッド×ゴセイピンク", () => {
   crossTests("XG7-019", "atwiki/page-2385");
   wingTests("XG7-019", "atwiki/page-2385");
   extraHoldTests("XG7-019", ["MA"], "2+", "atwiki/page-2385");
+
+  it("XG7-019: ランドバルカン（RS-005）でコマンドゾーンから出すとき、リリース状態のコマンドがこれ自身だけでも、これをホールドして追加条件を満たしそのまま出せる（出典: atwiki/page-249 コメント「選んだ時点で対象として適正であればその後の状態は問わない」・atwiki/page-2385「追加で自軍コマンドを1つホールドする」）", () => {
+    // ET のコマンドはランドバルカンの使用でホールドされ、残るリリース状態のコマンドはゴセイレッド×ゴセイピンクだけ。
+    const s0 = rushPhaseOf({
+      hand: [inst("RS-005", "lv")],
+      command: [...releasedCat("ET", 1, "et"), { ...inst("XG7-019", "cmd"), commandHeld: false }],
+      power: powerCards(4),
+    }, {}, EXTRA);
+    const played = playOp(s0, "player1", "RS-005:lv");
+    expect(played.ok, played.error).toBe(true);
+    expect(played.state.players.player1.command.find((c) => c.instanceId === "TST-OP-ET:et0")?.commandHeld).toBe(true);
+    let s = played.state;
+    for (let i = 0; i < 4 && s.pendingEffectChoice?.effectId === "effect_rush_pick"; i += 1) {
+      s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "XG7-019:cmd" });
+    }
+    // ホールドできるコマンドはこれ自身だけなので、そのままホールドして出す（選択が開けばこれ自身を選ぶ）。
+    if (s.pendingCommandPayment) {
+      expect(s.pendingCommandPayment.validInstanceIds).toEqual(["XG7-019:cmd"]);
+      s = act(s, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["XG7-019:cmd"] });
+    }
+    s = resolveAll(s);
+    expect(zoneOf(s, "player1", "XG7-019:cmd")).toBe("rush");
+    const placed = s.players.player1.rush.find((c) => c.instanceId === "XG7-019:cmd");
+    expect(placed?.commandHeld).toBeFalsy();
+    expect(placed?.paymentHeld).toBeFalsy();
+    expect(s.pendingCommandPayment).toBeUndefined();
+  });
 
   const wingAttack = (s0: GameState, wing: string) => {
     let s = act(passEntry(resolveAll(s0)), { type: "hold_for_wing", playerId: "player1", instanceId: wing });
