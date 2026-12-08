@@ -1258,6 +1258,53 @@ describe("rush paid with a コール unit chosen first", () => {
   });
 });
 
+describe("コール pays the category of a 「追加で自軍コマンドを1つホールド」 unit (XG7-014 → XG7-019)", () => {
+  // Shared board 2026-12-08 (dc27t7hW): one released command (XG3-076), マジレッド XG7-014 (※コールMA) in the rush
+  // area, XG7-019 ゴセイレッド×ゴセイピンク (MA, 2+, 追加で自軍コマンドを1つホールド) in hand. The released command
+  // pays the extra hold and マジレッド the MA hold, but the rush was not offered at all (neither from the hand card nor from
+  // the コール window): the extra-hold command stayed among the category payers and the legality check picked it first.
+  function board(): AppController {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-call-extra-hold.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+  function tileAt(app: AppController, id: string): { row: number; slot: number } {
+    const gui = app.view().gui!;
+    const row = gui.rows.findIndex((r) => r.tiles.some((t) => t.instanceId === id));
+    return { row, slot: gui.rows[row]!.tiles.findIndex((t) => t.instanceId === id) };
+  }
+  function expectRushed(app: AppController): void {
+    const state = app.session!.state;
+    const me = state.players.player1;
+    expect(state.pendingCommandPayment).toBeUndefined();
+    expect(me.rush.map((c) => c.instanceId)).toContain("XG7-019-24");
+    expect(me.rush.find((c) => c.instanceId === "XG7-014-23")!.commandHeld).toBe(true);
+    expect(me.command.find((c) => c.instanceId === "XG3-076-17")!.commandHeld).toBe(true);
+  }
+
+  it("lists XG7-019 in マジレッド's コール window and rushes it", () => {
+    const app = board();
+    const at = tileAt(app, "XG7-014-23");
+    app.dispatch(input.focusTile(at.row, at.slot));
+    app.dispatch(input.confirm);
+    app.dispatch(input.select(0, true));
+    const cards = app.view().gui!.dialog!.cards.map((c) => c.instanceId);
+    expect(cards).toContain("XG7-019-24");
+    app.dispatch(input.select(cards.indexOf("XG7-019-24"), true));
+    expectRushed(app);
+  });
+
+  it("offers the rush from the hand card too; its payment window has only マジレッド", () => {
+    const app = board();
+    const rushes = app.session!.humanOptions().filter((o) => o.action.type === "initiate_command_payment" && o.action.sourceInstanceId === "XG7-019-24");
+    expect(rushes.length).toBeGreaterThan(0);
+    const started = testEngine.applyAction(app.session!.state, rushes[0]!.action);
+    expect(started.state!.pendingCommandPayment!.validInstanceIds).toEqual(["XG7-014-23"]);
+    app.dropCard("XG7-019-24", { instanceId: "XG7-014-23" });
+    expectRushed(app);
+  });
+});
+
 describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush area", () => {
   // Shared board 2026-11-29: 赤射 gave カブトRF 「レッド」, so ダイタンケン could rush from its popup
   // (begin_zord_setup), but dragging it to the rush area said 「そこへは動かせません」.
