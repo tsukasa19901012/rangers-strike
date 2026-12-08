@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxd1tggkcx",
+  "name": "対戦記録のデッキ（アカネタカ・マジブルー・サンバルカンロボ）",
+  "source": "本番の対戦記録 custom:dmxd1tggkcx",
+  "entries": [
+    {
+      "cardId": "RK-086",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-073",
+      "count": 3
+    },
+    {
+      "cardId": "RS-074",
+      "count": 3
+    },
+    {
+      "cardId": "RS-075",
+      "count": 3
+    },
+    {
+      "cardId": "RS-183",
+      "count": 3
+    },
+    {
+      "cardId": "RS-195",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-433",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-612",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-060",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-061",
+      "count": 2
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "shared-SxEdKe3G",
+  "name": "黒タッチ緑闇の戒律",
+  "source": "共有デッキ /?d=SxEdKe3G",
+  "entries": [
+    {
+      "cardId": "PR-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 3
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-058",
+      "count": 3
+    }
+  ]
+}

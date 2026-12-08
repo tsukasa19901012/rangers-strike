@@ -1,0 +1,79 @@
+{
+  "id": "shared-Hri9hcn4",
+  "name": "青単デカ電王",
+  "source": "共有デッキ /?d=Hri9hcn4",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 1
+    },
+    {
+      "cardId": "RK-066",
+      "count": 3
+    },
+    {
+      "cardId": "RK-334",
+      "count": 2
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "RS-024",
+      "count": 2
+    },
+    {
+      "cardId": "RS-130",
+      "count": 2
+    },
+    {
+      "cardId": "RS-251",
+      "count": 3
+    },
+    {
+      "cardId": "RS-318",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    },
+    {
+      "cardId": "RS-403",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "RS-572",
+      "count": 3
+    },
+    {
+      "cardId": "SX-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-040",
+      "count": 1
+    },
+    {
+      "cardId": "XP-032",
+      "count": 2
+    }
+  ]
+}

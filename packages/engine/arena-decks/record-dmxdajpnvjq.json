@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxdajpnvjq",
+  "name": "対戦記録のデッキ（仮面ライダーG3-X・仮面ライダーキバDGBKF・スーパー戦隊アドレスブック）",
+  "source": "本番の対戦記録 custom:dmxdajpnvjq",
+  "entries": [
+    {
+      "cardId": "PR-008",
+      "count": 2
+    },
+    {
+      "cardId": "RK-188",
+      "count": 2
+    },
+    {
+      "cardId": "RK-194",
+      "count": 3
+    },
+    {
+      "cardId": "RK-221",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RK-323",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-026",
+      "count": 1
+    },
+    {
+      "cardId": "RS-079",
+      "count": 1
+    },
+    {
+      "cardId": "RS-247",
+      "count": 1
+    },
+    {
+      "cardId": "RS-280",
+      "count": 1
+    },
+    {
+      "cardId": "RS-348",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 2
+    },
+    {
+      "cardId": "RS-685",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 2
+    }
+  ]
+}
