@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxeh02acwt",
+  "name": "対戦記録のデッキ（デカピンク・超電子レーダー・バイオジェット1号）",
+  "source": "本番の対戦記録 custom:dmxeh02acwt",
+  "entries": [
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-124",
+      "count": 3
+    },
+    {
+      "cardId": "RS-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-128",
+      "count": 3
+    },
+    {
+      "cardId": "RS-129",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-201",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-358",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-508",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 {
   "id": "record-dmxdajpnvjq",
-  "name": "対戦記録のデッキ（仮面ライダーG3-X・仮面ライダーキバDGBKF・スーパー戦隊アドレスブック）",
+  "name": "対戦記録のデッキ（バイオハンター・シルバ・仮面ライダーG3-X・仮面ライダーキバDGBKF）",
   "source": "本番の対戦記録 custom:dmxdajpnvjq",
   "entries": [
     {
       "cardId": "PR-008",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RK-188",
@@ -36,16 +36,8 @@
       "count": 2
     },
     {
-      "cardId": "RS-026",
-      "count": 1
-    },
-    {
-      "cardId": "RS-079",
-      "count": 1
-    },
-    {
       "cardId": "RS-247",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-280",

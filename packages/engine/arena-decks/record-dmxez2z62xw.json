@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxez2z62xw",
+  "name": "対戦記録のデッキ（気力・隠流忍術・疾風流超忍法）",
+  "source": "本番の対戦記録 custom:dmxez2z62xw",
+  "entries": [
+    {
+      "cardId": "RS-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-025",
+      "count": 1
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-027",
+      "count": 1
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-041",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 1
+    },
+    {
+      "cardId": "RS-051",
+      "count": 2
+    },
+    {
+      "cardId": "RS-052",
+      "count": 2
+    },
+    {
+      "cardId": "RS-053",
+      "count": 2
+    },
+    {
+      "cardId": "RS-054",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-057",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-061",
+      "count": 2
+    }
+  ]
+}

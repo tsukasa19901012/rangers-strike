@@ -1,6 +1,6 @@
 {
   "id": "record-dmxeaqjbqfr",
-  "name": "対戦記録のデッキ（仮面ライダーカリス・シャドームーン・冥府神ゴーゴン）",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・シャドームーン・ゲキバイオレット）",
   "source": "本番の対戦記録 custom:dmxeaqjbqfr",
   "entries": [
     {
@@ -13,10 +13,10 @@
     },
     {
       "cardId": "RS-413",
-      "count": 3
+      "count": 2
     },
     {
-      "cardId": "RS-498",
+      "cardId": "RS-489",
       "count": 2
     },
     {

@@ -1,6 +1,6 @@
 {
   "id": "record-dmxdel8e4wn",
-  "name": "対戦記録のデッキ（デネブ・クルマジックパワー・マジブルー）",
+  "name": "対戦記録のデッキ（デネブ・親子の絆・超電子頭脳）",
   "source": "本番の対戦記録 custom:dmxdel8e4wn",
   "entries": [
     {
@@ -9,11 +9,11 @@
     },
     {
       "cardId": "RK-253",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-008",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-020",
@@ -28,20 +28,16 @@
       "count": 3
     },
     {
-      "cardId": "RS-201",
-      "count": 2
-    },
-    {
       "cardId": "RS-309",
       "count": 3
     },
     {
       "cardId": "RS-404",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-438",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-565",

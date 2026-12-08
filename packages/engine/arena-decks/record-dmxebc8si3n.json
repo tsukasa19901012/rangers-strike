@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxebc8si3n",
+  "name": "対戦記録のデッキ（オメデトロフィー・ランドバルカン・ガンマジン）",
+  "source": "本番の対戦記録 custom:dmxebc8si3n",
+  "entries": [
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 3
+    },
+    {
+      "cardId": "RS-310",
+      "count": 1
+    },
+    {
+      "cardId": "RS-445",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-076",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-020",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-026",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-034",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-045",
+      "count": 3
+    }
+  ]
+}

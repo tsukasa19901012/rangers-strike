@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxewghl9rq",
+  "name": "対戦記録のデッキ（デネブ・タイムレッド・ボウケンレッドAT）",
+  "source": "本番の対戦記録 custom:dmxewghl9rq",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-218",
+      "count": 3
+    },
+    {
+      "cardId": "RS-230",
+      "count": 2
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-280",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-361",
+      "count": 3
+    },
+    {
+      "cardId": "RS-508",
+      "count": 3
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "RS-548",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "RS-674",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-003",
+      "count": 3
+    },
+    {
+      "cardId": "XP-011",
+      "count": 2
+    }
+  ]
+}

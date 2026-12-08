@@ -1,38 +1,38 @@
 {
   "id": "record-dmx0dzkch71",
-  "name": "対戦記録のデッキ（ウエイクアップ！・仮面ライダーキバGF・親子の絆）",
+  "name": "対戦記録のデッキ（タイガーロイド・仮面ライダーキバGF・マジブルー）",
   "source": "本番の対戦記録 custom:dmx0dzkch71",
   "entries": [
     {
+      "cardId": "RK-101",
+      "count": 3
+    },
+    {
       "cardId": "RK-237",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RK-239",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-246",
       "count": 3
     },
     {
-      "cardId": "RK-253",
-      "count": 3
-    },
-    {
       "cardId": "RK-313",
-      "count": 3
-    },
-    {
-      "cardId": "RK-323",
-      "count": 3
-    },
-    {
-      "cardId": "RK-326",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-170",
+      "count": 3
+    },
+    {
+      "cardId": "RS-339",
       "count": 3
     },
     {
@@ -49,7 +49,7 @@
     },
     {
       "cardId": "XG5-053",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG5-074",

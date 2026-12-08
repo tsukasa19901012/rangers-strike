@@ -1,0 +1,23 @@
+{
+  "id": "shared-Lb24suoV",
+  "name": "ミラワギガゼール",
+  "source": "共有デッキ /?d=Lb24suoV",
+  "entries": [
+    {
+      "cardId": "RK-016",
+      "count": 3
+    },
+    {
+      "cardId": "RK-119",
+      "count": 33
+    },
+    {
+      "cardId": "RS-289",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-018",
+      "count": 2
+    }
+  ]
+}

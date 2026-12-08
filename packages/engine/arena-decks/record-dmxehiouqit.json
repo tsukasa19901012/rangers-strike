@@ -1,0 +1,115 @@
+{
+  "id": "record-dmxehiouqit",
+  "name": "対戦記録のデッキ（守護獣ティラノザウルス・守護獣ジュウマンモス・守護獣トリケラトプス）",
+  "source": "本番の対戦記録 custom:dmxehiouqit",
+  "entries": [
+    {
+      "cardId": "RS-025",
+      "count": 1
+    },
+    {
+      "cardId": "RS-027",
+      "count": 1
+    },
+    {
+      "cardId": "RS-034",
+      "count": 1
+    },
+    {
+      "cardId": "RS-035",
+      "count": 2
+    },
+    {
+      "cardId": "RS-036",
+      "count": 2
+    },
+    {
+      "cardId": "RS-037",
+      "count": 2
+    },
+    {
+      "cardId": "RS-038",
+      "count": 1
+    },
+    {
+      "cardId": "RS-039",
+      "count": 2
+    },
+    {
+      "cardId": "RS-040",
+      "count": 2
+    },
+    {
+      "cardId": "RS-041",
+      "count": 2
+    },
+    {
+      "cardId": "RS-050",
+      "count": 1
+    },
+    {
+      "cardId": "RS-051",
+      "count": 2
+    },
+    {
+      "cardId": "RS-052",
+      "count": 2
+    },
+    {
+      "cardId": "RS-053",
+      "count": 2
+    },
+    {
+      "cardId": "RS-054",
+      "count": 2
+    },
+    {
+      "cardId": "RS-055",
+      "count": 2
+    },
+    {
+      "cardId": "RS-081",
+      "count": 2
+    },
+    {
+      "cardId": "RS-082",
+      "count": 2
+    },
+    {
+      "cardId": "RS-083",
+      "count": 2
+    },
+    {
+      "cardId": "RS-104",
+      "count": 2
+    },
+    {
+      "cardId": "RS-233",
+      "count": 2
+    },
+    {
+      "cardId": "RS-234",
+      "count": 2
+    },
+    {
+      "cardId": "RS-286",
+      "count": 1
+    },
+    {
+      "cardId": "RS-289",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-029",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 2
+    }
+  ]
+}
