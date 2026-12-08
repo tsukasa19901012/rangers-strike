@@ -6,6 +6,7 @@ import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeck
 import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
+import { zoneSendTitle } from "../text/zoneSend";
 
 export type ZoneLine = { label: string; text: string };
 
@@ -221,6 +222,17 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     return {
       actor: who(morph.phasePlayerId),
       title: `モーフの順番: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。先にモーフする${who(morph.defenderPlayerId)}のユニットを選ぶ（${morph.morphUnitInstanceIds.length}体が反応）`,
+    };
+  }
+  // 「ゾーンに送る／置く」の送り先（パワーゾーンかコマンドゾーン。text/zoneSend.ts）。
+  const zoneSend = zoneSendTitle(state, index);
+  if (zoneSend) {
+    const actorId = choice?.playerId ?? state.pendingZordSetup?.playerId;
+    return {
+      actor: actorId ? who(actorId) : "",
+      title: zoneSend.title,
+      source: choice ? cardName(state, choice.sourceCardId) : state.pendingZordSetup ? instanceName(state, state.pendingZordSetup.zordInstanceId, index) : undefined,
+      detail: zoneSend.detail ?? (choice ? sourceText(choice.sourceCardId) : undefined),
     };
   }
   // 止められないループ（engine rules/loopPriority.ts）: ターンプレイヤーが優先する効果を選ぶ。

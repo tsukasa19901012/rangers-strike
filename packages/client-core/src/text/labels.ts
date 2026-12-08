@@ -3,6 +3,7 @@
 // readable (if plain) label without a UI change.
 import type { GameAction, GameState, PlayerId } from "../engineApi";
 import { effectChoiceButton } from "./choiceButtons";
+import { zoneSendButton } from "./zoneSend";
 
 type PendingChoice = NonNullable<GameState["pendingEffectChoice"]>;
 
@@ -439,6 +440,9 @@ export function describeAction(
   const pending = state.pendingEffectChoice;
   if (pending?.effectId === "rs363_panther_claw" && action.type === "skip_effect_choice" && pending.sourceInstanceId && pending.validInstanceIds.includes(pending.sourceInstanceId))
     return "捨札にしない（プロジェットカノンを優先）";
+  // 「ゾーンに送る／置く」の送り先（text/zoneSend.ts）。
+  const zoneSend = zoneSendButton(state, action, index);
+  if (zoneSend) return zoneSend;
   // 効果に合った言葉（発動する／発動しない、ドローする／ドローしない…。text/choiceButtons.ts）。
   const worded = effectChoiceButton(state, action, index, (id) => optionLabel(state, id));
   if (worded) return worded;
