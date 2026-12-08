@@ -176,8 +176,16 @@ XG4_KEYWORDS["XG4-086::ixa"] = (state, ctx) => {
 //  また、自軍バトルエリアに「仮面ライダーW・CC」があれば、これは「SP1」になる。」（atwiki/page-2101）。
 // DSL の joint_combo_r（rules/jointComboProcedure.ts）。コンビネーションしたユニットは左隣。BP はいまの BP。敵軍ユニットはエリア・サイズを問わない。
 // 撃破を選んだとき（発動したとき）、W・CC があればこのターン SP1（バトルエリアにいる間）。
+// 「また、」の後は撃破できたかどうかに関わらず行う（grnrngr/faq-rider-1 RK-017 ミッションメモリー「「その後」…直前の操作が
+// 実行できたかどうかに関わらず、実行」「RCを持つユニットを選ぶことができなくても、コマンドゾーンに置くためだけに発動することは
+// できますか？→はい」）。選べる敵軍ユニットがいなくても W・CC があれば、SP1 になるためだけに発動できる（発動する／発動しない）。
 
 const KIRIFUDA_EFFECT_ID = "xg4089_kirifuda";
+const KIRIFUDA_SP_ONLY_EFFECT_ID = "xg4089_kirifuda_sp_only";
+
+function hasWcc(state: GameState, playerId: PlayerId): boolean {
+  return state.players[playerId].battle.some((c) => isCard(c.cardId, "XG4-088"));
+}
 
 XG4_KEYWORDS["XG4-089::kirifuda"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
@@ -191,7 +199,13 @@ XG4_KEYWORDS["XG4-089::kirifuda"] = (state, ctx) => {
   const ids = fieldUnits(state, enemyId)
     .filter((c) => isUnit(state, c.cardId) && effectiveBp(state, enemyId, c) < limit && selectableEnemy(state, ctx.playerId, "XG4-089", c))
     .map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: "xg4089:no_targets" };
+  if (ids.length === 0) {
+    if (!hasWcc(state, ctx.playerId)) return { state, detail: "xg4089:no_targets" };
+    return {
+      state: openAfter(state, { ...base(ctxBase(ctx), "XG4-089"), effectId: KIRIFUDA_SP_ONLY_EFFECT_ID, kind: "confirm", validInstanceIds: [id], selectCount: 1, optional: true }),
+      detail: KIRIFUDA_SP_ONLY_EFFECT_ID,
+    };
+  }
   return { state: openAfter(state, { ...base(ctxBase(ctx), "XG4-089"), effectId: KIRIFUDA_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }), detail: KIRIFUDA_EFFECT_ID };
 };
 
@@ -199,13 +213,25 @@ XG4_RESOLVERS[KIRIFUDA_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   let next = close(state, pending);
   const selfId = pending.sourceInstanceId;
-  if (selfId && next.players[playerId].battle.some((c) => isCard(c.cardId, "XG4-088"))) {
+  if (selfId && hasWcc(next, playerId)) {
     next = patchPlayer(next, playerId, (p) => grantSp1OnPlayer(p, selfId, next.definitions));
   }
   next = destroyAll(next, pendingBase(pending), "XG4-089", `${KIRIFUDA_EFFECT_ID}_destroy`, [instanceId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-089", `${KIRIFUDA_EFFECT_ID}:${instanceId}`) };
 };
 XG4_SKIPPERS[KIRIFUDA_EFFECT_ID] = simpleSkip();
+
+// 選べる敵軍ユニットがいないとき: 発動すれば「また、」以降（W・CC があれば SP1）だけを行う。
+XG4_RESOLVERS[KIRIFUDA_SP_ONLY_EFFECT_ID] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  let next = close(state, pending);
+  const selfId = pending.sourceInstanceId;
+  if (selfId && hasWcc(next, playerId)) {
+    next = patchPlayer(next, playerId, (p) => grantSp1OnPlayer(p, selfId, next.definitions));
+  }
+  return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-089", `${KIRIFUDA_SP_ONLY_EFFECT_ID}:${instanceId}`) };
+};
+XG4_SKIPPERS[KIRIFUDA_SP_ONLY_EFFECT_ID] = simpleSkip();
 
 // ---------------------------------------------------------------------------
 // XG4-091 ガンギブソン【スピンドルキャノン】（起動。rules/fieldActivatedAbilities.ts）

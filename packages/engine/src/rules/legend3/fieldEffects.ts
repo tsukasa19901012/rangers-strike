@@ -103,6 +103,8 @@ export function legend3FieldBpBonus(
       bonus +=
         4000 *
         (countJointLGrant(instance, "oni_neck_last") + countJointLGrant(instance, "maximum_penetration"));
+      // XG4-088 仮面ライダーW・CC【旋風の右半身】「自軍ターン中、BP+3000され」（atwiki/page-2039）。
+      bonus += 3000 * countJointLGrant(instance, "kaze_no");
     }
   }
 
@@ -255,6 +257,14 @@ function legend3EffectiveSpUncached(
   if (instance.cardId === "RS-310" && effectiveBp(state, playerId, instance) >= 8000) sp = Math.max(sp, 1);
   // RS-364 ヘルサターン総統【黒き太陽神への忠誠】: 効果を得た S ユニットは BP8000以上のとき「SP1」になる（faq-card-6 RS-364 Q1）。
   if (hellSaturnGrantCount(state, playerId, instance) > 0 && effectiveBp(state, playerId, instance) >= 8000) {
+    sp = Math.max(sp, 1);
+  }
+  // XG4-088 仮面ライダーW・CC【旋風の右半身】: 能力を得た S ユニットは自軍ターン中、BP8000以上のとき「SP1」になる（atwiki/page-2039）。
+  if (
+    state.activePlayer === playerId &&
+    countJointLGrant(instance, "kaze_no") > 0 &&
+    effectiveBp(state, playerId, instance) >= 8000
+  ) {
     sp = Math.max(sp, 1);
   }
   sp = set5AEffectiveSp(state, playerId, instance, sp);
