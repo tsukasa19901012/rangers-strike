@@ -379,7 +379,16 @@ export function buildCategoryPayment(
     callLeadKind,
     continuation.type === "rush" ? sourceCardId : undefined,
   ).map((c) => c.instanceId);
-  const validInstanceIds = usePrism || useShifu
+  // ラッシュの宣言で先に決めた追加分（「追加で自軍コマンドをNつホールドする」・【母艦】のホールド）は、
+  // カテゴリの支払いには選べない（同じコマンドを2回ホールドすることになる）。候補に残すと、
+  // 支払いの合法判定（previewPaymentResolve は候補の先頭から選ぶ）が追加分を選んで失敗し、
+  // リリース状態のコマンドが1つでコールで支払うとき、ラッシュの手が出なかった（XG7-014 マジレッド＋XG7-019, 2026-12-08）。
+  const reserved = new Set(
+    continuation.type === "rush"
+      ? [...(continuation.zordExtraCommandHoldInstanceIds ?? []), ...(continuation.zordMothershipHoldInstanceIds ?? [])]
+      : [],
+  );
+  const validInstanceIds = (usePrism || useShifu
     ? player.command.filter((c) => !c.commandHeld).map((c) => c.instanceId)
     : [
         ...matchingIds,
@@ -391,7 +400,8 @@ export function buildCategoryPayment(
         ...(continuation.type === "rush"
           ? driverCommandRushIds(state, playerId, sourceCardId).filter((id) => !matchingIds.includes(id))
           : []),
-      ];
+      ]
+  ).filter((id) => !reserved.has(id));
 
   if (validInstanceIds.length < selectCount) return null;
 
@@ -399,7 +409,7 @@ export function buildCategoryPayment(
   // （追加分はカテゴリを問わないリリース状態の自軍コマンド。rules/rm/rm1Fields.ts）。
   const sonicExtra = continuation.type === "rush" && !usePrism && !useShifu ? rm1SonicFlapExtraHolds(state, playerId, sourceCardId) : 0;
   if (sonicExtra > 0) {
-    const extras = player.command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
+    const extras = player.command.filter((c) => !c.commandHeld && !reserved.has(c.instanceId)).map((c) => c.instanceId);
     const all = [...new Set([...validInstanceIds, ...extras])];
     if (all.length < selectCount + sonicExtra) return null;
     return {
