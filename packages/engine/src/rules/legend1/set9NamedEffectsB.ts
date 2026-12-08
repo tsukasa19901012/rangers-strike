@@ -23,6 +23,8 @@ import { patchPlayer } from "../playerPatches";
 import { parseEnemyTargetZone, parseEnemyUnitFilter, startGenericEnemyUnitChoice } from "../rs/rsCatchallChoices";
 import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { residentZoneCardCount } from "../unitNow";
+import { residentZoneCards } from "../xg1/xg1Shared";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -486,12 +488,15 @@ function applyGigantisBuster(state: GameState, ctx: GrantKeywordContext): GrantK
 // ※「これは敵軍常駐置き場のカード1枚につきSP+1される。」（atwiki/page-1492）
 // 【マーズフレア】「自軍ターン中、これがバトルエリアに出たとき、相手は自分自身の常駐置き場からカードを1枚選び（ウラ向きのカードは
 //  ウラ向きのまま選ぶ）、自分自身のコマンドゾーンにホールド状態で置く。置けなければ捨札にする。」（強制。R-ZONE-08）
+// 常駐置き場のカードは常駐に重ねたカードを含む（XG1-002・XG1-051 と同じ。rules/xg1/xg1Shared.ts residentZoneCards）。
+// 常駐を選べば、それに重ねたカードは捨札になる。
 
 /** SP の継続効果（rules/legend3/fieldEffects.ts から呼ぶ）。 */
 export function set9BEffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number): number {
   if (instance.cardId !== "RS-645") return sp;
   if (!fieldUnits(state, playerId).some((c) => c.instanceId === instance.instanceId)) return sp;
-  return sp + state.players[opponent(playerId)].operation.length;
+  // 常駐に重ねたカード（ウラ向きも）も常駐置き場のカード（rules/unitNow.ts）。
+  return sp + residentZoneCardCount(state, opponent(playerId));
 }
 
 export const MARS_FLARE_EFFECT_ID = "rs645_mars_flare";
@@ -499,7 +504,7 @@ export const MARS_FLARE_EFFECT_ID = "rs645_mars_flare";
 function applyMarsFlare(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (!ownTurn(state, ctx)) return { state, detail: `${MARS_FLARE_EFFECT_ID}:not_own_turn` };
   const enemyId = opponent(ctx.playerId);
-  const ids = state.players[enemyId].operation.map((c) => c.instanceId);
+  const ids = residentZoneCards(state, enemyId).map((e) => e.card.instanceId);
   if (ids.length === 0) return { state, detail: `${MARS_FLARE_EFFECT_ID}:no_resident` };
   return {
     state: openOrQueue(state, {
@@ -516,15 +521,19 @@ function applyMarsFlare(state: GameState, ctx: GrantKeywordContext): GrantKeywor
 
 CHOICE_RESOLVERS[MARS_FLARE_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const card = state.players[playerId].operation.find((c) => c.instanceId === instanceId);
-  if (!card) return { error: "invalid_target" };
+  const entry = residentZoneCards(state, playerId).find((e) => e.card.instanceId === instanceId);
+  if (!entry) return { error: "invalid_target" };
+  const card = entry.card;
   const toCommand = state.players[playerId].command.length < COMMAND_ZONE_MAX;
+  const leftover = entry.parent ? [] : (card.stackedCards ?? []).map(stripForZone);
   const next = patchPlayer(close(state, pending), playerId, (p) => ({
     ...p,
-    operation: p.operation.filter((c) => c.instanceId !== instanceId),
+    operation: entry.parent
+      ? p.operation.map((op) => (op.instanceId === entry.parent ? { ...op, stackedCards: (op.stackedCards ?? []).filter((c) => c.instanceId !== instanceId) } : op))
+      : p.operation.filter((c) => c.instanceId !== instanceId),
     ...(toCommand
-      ? { command: [...p.command, { ...stripForZone(card), commandHeld: true }] }
-      : { discard: [...p.discard, stripForZone(card)] }),
+      ? { command: [...p.command, { ...stripForZone(card), commandHeld: true }], discard: [...p.discard, ...leftover] }
+      : { discard: [...p.discard, stripForZone(card), ...leftover] }),
   }));
   return { state: proceed(next, pending), log: logFor(state, playerId, "RS-645", `${MARS_FLARE_EFFECT_ID}:${toCommand ? "command" : "discard"}`) };
 };

@@ -28,6 +28,7 @@ import { baseLargeNow, hasBecomesLIfAnyLText } from "./set8NamedEffectsB";
 import { rk6CommandHoldBlocked } from "../rk/rk6Fields";
 import { canonicalCardIdAmong } from "../promo/cardIdentity";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { fieldUnitsNow, residentZoneCardCount } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -122,7 +123,7 @@ const SET6B_FIELD_BP_IDS = ["RS-409", "RS-415", "RS-431"] as const;
 
 /**
  * 効果による BP の継続修正（rules/fieldAuras.ts passiveNamedFieldBpBonus の general から呼ぶ）。
- * - RS-409 冥府神スレイプニル【フレンジー・スピア・クラッシュ】: 自軍と敵軍の常駐置き場のカード1枚につき BP+1000。
+ * - RS-409 冥府神スレイプニル【フレンジー・スピア・クラッシュ】: 自軍と敵軍の常駐置き場のカード1枚につき BP+1000（常駐に重ねたカードも数える）。
  * - RS-415 冥府神ワイバーン【飛竜剣法・散弾月】: 自軍ダメージが5点以上なら BP+4000。
  * - RS-431 黒獅子リオ【剛勇吼波】: 敵軍 S ユニット1体につき BP+1000。
  */
@@ -130,7 +131,8 @@ export function set6BFieldBpBonus(state: GameState, playerId: PlayerId, instance
   switch (canonicalCardIdAmong(instance.cardId, SET6B_FIELD_BP_IDS)) {
     case "RS-409": {
       if (!inField(state, playerId, instance.instanceId)) return 0;
-      const count = state.players.player1.operation.length + state.players.player2.operation.length;
+      // 常駐に重ねたカード（RS-256 闇の戒律・RK-081 ゲゲル等。ウラ向きも）も常駐置き場のカード（rules/unitNow.ts）。
+      const count = residentZoneCardCount(state, "player1") + residentZoneCardCount(state, "player2");
       return 1000 * count;
     }
     case "RS-415":
@@ -149,7 +151,7 @@ export function set6BFieldBpBonus(state: GameState, playerId: PlayerId, instance
 /**
  * 「SP1」になる継続効果（rules/legend3/fieldEffects.ts legend3EffectiveSp から呼ぶ）。
  * - RS-409: BP6000以上のとき「SP1」。
- * - RS-410 冥府神ドレイク【竜闘気爆炸球】: 敵軍ユニットが1体もなければ「SP1」。
+ * - RS-410 冥府神ドレイク【竜闘気爆炸球】: 敵軍ユニットが1体もなければ「SP1」（敵軍ビークルだけなら「SP1」）。
  * - RS-415: 自軍ダメージが5点以上なら「SP1」。
  */
 export function set6BEffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number): number {
@@ -157,7 +159,8 @@ export function set6BEffectiveSp(state: GameState, playerId: PlayerId, instance:
     case "RS-409":
       return effectiveBp(state, playerId, instance) >= 6000 ? Math.max(sp, 1) : sp;
     case "RS-410":
-      return fieldUnits(state, opponent(playerId)).length === 0 ? Math.max(sp, 1) : sp;
+      // ビークル（ビークルとして扱っているユニットも）はユニットではないので数えない（rules/unitNow.ts）。
+      return fieldUnitsNow(state, opponent(playerId)).length === 0 ? Math.max(sp, 1) : sp;
     case "RS-415":
       return state.players[playerId].damage >= 5 ? Math.max(sp, 1) : sp;
     default:
