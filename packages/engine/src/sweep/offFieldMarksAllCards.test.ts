@@ -120,12 +120,12 @@ function makeProbe(tally: Tally, label: string): Probe {
   };
 }
 
-/** 1 本あたり数秒〜十数秒。 */
 const TIMEOUT = 300_000;
-let sinceYield = 0;
-const breathe = async () => {
-  if (++sinceYield % 20 === 0) await new Promise((resolve) => setImmediate(resolve));
-};
+/**
+ * 何秒もイベントループを止めると、vitest のワーカーの通信（onTaskUpdate）が時間切れになり「Unhandled Error」で落ちる
+ * （CI で起きた）。2 通りの選び方で進めるので、カード 1 枚ごとに処理を返す。
+ */
+const breathe = () => new Promise((resolve) => setImmediate(resolve));
 
 /** 全カードを通して、少なくとも一度は通るはずの行き先（自軍・敵軍のユニットのどちらかで）。 */
 const EXPECTED_DESTINATIONS = [
