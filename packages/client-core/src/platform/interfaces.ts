@@ -62,6 +62,8 @@ export type Platform = {
   memory: MemoryProbe;
   storage: KeyValueStore;
   assets: AssetLoader;
+  /** A number in [0, 1) for coin tosses such as 先攻 「ランダム」 (default Math.random; tests pin it). */
+  random?(): number;
   /** Keeps the record of a finished match somewhere the developers can read it (web: api/share.js). */
   sendGameRecord?(record: GameRecord): void;
 };
