@@ -1,3 +1,4 @@
+import { zordSendPart } from "../log/zordMaterialLog";
 import { activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
@@ -2783,13 +2784,12 @@ function applyActionCore(
       // RK-301 ガタックエクステンダー【エクステンドライダー落とし】はバトルエリアに出たときのコンビネーション（rules/rk/rk15UnitEffects.ts）。
       // ラッシュでは発動しない。
 
-      const mainLog = buildLogEntry(
-        playerId,
-        "rush",
-        found.card.cardId,
-        state.definitions,
-        rushFinal.counterPending ? "counter_pending" : undefined,
-      );
+      // 追加条件で動かした素材の行き先（公開の情報。log/zordMaterialLog.ts）。
+      const zordSend = zordSendPart(player, nextPlayer, zordMaterialIds);
+      const mainLog = [
+        buildLogEntry(playerId, "rush", found.card.cardId, state.definitions, rushFinal.counterPending ? "counter_pending" : zordSend ? "-" : undefined),
+        ...(zordSend ? [zordSend] : []),
+      ].join("|");
 
       if (!rushFinal.counterPending) {
         nextState = applyAutoBattleEntryOnRush(nextState, playerId, handFound.card.instanceId);

@@ -1650,3 +1650,71 @@ describe("dropSharedEnd", () => {
     expect(dropSharedEnd(["Aにチャージ", "Bにチャージ"])).toEqual(["Aにチャージ", "Bにチャージ"]);
   });
 });
+
+describe("sending a unit to a zone for a rush: the unit first, then the zone (XG2-005 スカイアルファー, XG2-006 キャリアベータ)", () => {
+  // 2026-12-08/09: 「自軍Sユニット…を自軍ゾーンに送る」 asked the zone first and called the power zone 「行き先:捨札」.
+  // The window now lists the S units; picking one opens 「「…」の送り先を選ぶ」 with the power and command zones.
+  function board(card: string, units: string[]): AppController {
+    const app = startGui(5);
+    const session = app.session!;
+    const s = structuredClone(session.state);
+    const p = s.players.player1;
+    let n = 0;
+    const mk = (cardId: string) => ({ instanceId: `${cardId}-z${n++}`, cardId });
+    p.hand = [mk(card)];
+    p.rush = units.map(mk);
+    p.battle = [];
+    p.power = Array.from({ length: 8 }, () => ({ ...mk("XG2-010"), faceDown: true }));
+    p.command = [{ ...mk("XG2-001"), commandHeld: false }];
+    s.phase = "rush";
+    s.activePlayer = "player1";
+    s.pendingEffectChoice = undefined;
+    session.loadState(s);
+    const begin = session.humanOptions().findIndex((o) => o.action.type === "begin_zord_setup");
+    expect(begin).toBeGreaterThanOrEqual(0);
+    session.chooseHuman(begin);
+    return app;
+  }
+  const pickRow = (app: AppController, text: string) => {
+    const list = app.view().gui!.list!;
+    const row = list.rows.findIndex((r) => r.text.includes(text));
+    if (row < 0) throw new Error(`no row 「${text}」 in ${list.rows.map((r) => r.text).join(" / ")}`);
+    app.dispatch(input.select(row, true));
+  };
+
+  it("lists the S unit with no zone buttons, then asks its zone", () => {
+    const app = board("XG2-005", ["XG2-002"]);
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("自軍ゾーンに送る自軍Sユニットを選ぶ");
+    expect(dialog.cards.map((c) => c.cardId)).toEqual(["XG2-002"]);
+    expect(dialog.buttons.map((b) => b.text).join(" / ")).not.toMatch(/ゾーンに送る|行き先/);
+    app.dispatch(input.confirm);
+    const list = app.view().gui!.list!;
+    expect(list.title).toContain("「ファイブブルー」の送り先を選ぶ");
+    expect(list.rows.map((r) => r.text)).toEqual(expect.arrayContaining(["パワーゾーンに送る（オモテ向き）", "コマンドゾーンに送る（リリース状態）"]));
+    pickRow(app, "パワーゾーン");
+    const me = app.session!.state.players.player1;
+    expect(app.session!.state.pendingZordSetup).toBeUndefined();
+    expect(me.power.find((c) => c.cardId === "XG2-002")?.faceDown).toBeFalsy();
+  });
+
+  it("asks each of the two units in turn (それぞれ)", () => {
+    const app = board("XG2-006", ["XG2-002", "XG2-003"]);
+    const focusCard = (cardId: string) => {
+      const dialog = app.view().gui!.dialog!;
+      const index = dialog.cards.findIndex((c) => c.cardId === cardId);
+      app.dispatch(input.select(index, true));
+    };
+    focusCard("XG2-002");
+    pickRow(app, "コマンドゾーン");
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("（2体目）");
+    focusCard("XG2-003");
+    pickRow(app, "パワーゾーン");
+    const state = app.session!.state;
+    if (state.pendingCommandPayment) app.dispatch(input.confirm);
+    const me = app.session!.state.players.player1;
+    expect(me.command.map((c) => c.cardId)).toContain("XG2-002");
+    expect(me.power.map((c) => c.cardId)).toContain("XG2-003");
+    expect(me.rush.map((c) => c.cardId)).toContain("XG2-006");
+  });
+});

@@ -205,6 +205,9 @@ type Mode =
   | { kind: "target"; prompt: string; targets: Target[]; cursor: number }
   | { kind: "list"; title: string; items: MenuItem[]; labels: string[]; cursor: ListCursor; grouped?: boolean };
 
+/** 送り先の前に素材を選ぶ窓（unitFirstPicks）: 素材のカードごとの「送り先 → 素材」の組と、その代わりに隠すエンジンの手。 */
+type UnitFirstPicks = { byCard: Map<string, MenuItem[]>; handled: Set<number> };
+
 type DialogItem = { kind: "card"; id: string; items: MenuItem[] } | { kind: "button"; items: MenuItem[] };
 
 const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_battle", "end_phase", "charge_power", "rush"]);
@@ -776,13 +779,71 @@ export class GuiMatch {
     return last;
   }
 
+  private unitFirstCache: { version: number; picks: UnitFirstPicks | null } | null = null;
+
+  /**
+   * 素材の送り先を選ぶ手順（ゾードラッシュの追加条件「コマンドゾーンに送るか捨札にする」「自軍ゾーンに送る」、XG1-013 の
+   * ホールド、ライダーパス等の置き換えの素材）: エンジンは「送り先 → 素材」の順に聞くが、窓では素材のカードを先に選び、
+   * そのあと送り先を選ぶ（2026-12-09 利用者「ユニットを選んでからゾーンを選ぶ順序にしたい」）。送り先と素材の組を
+   * 状態の写しで試し、通る組だけを素材のカードの手にする。選ぶと両方の手を順にセッションに渡す。
+   */
+  private unitFirstPicks(): UnitFirstPicks | null {
+    const version = this.session.version;
+    if (this.unitFirstCache?.version === version) return this.unitFirstCache.picks;
+    const picks = this.buildUnitFirstPicks();
+    this.unitFirstCache = { version, picks };
+    return picks;
+  }
+
+  private buildUnitFirstPicks(): UnitFirstPicks | null {
+    const state = this.state();
+    const setup = state.pendingZordSetup;
+    const choice = state.pendingEffectChoice;
+    const zordDest = setup?.playerId === HUMAN && setup.step === "destination";
+    const riderDest = choice?.playerId === HUMAN && choice.effectId === "rider_pass_destination";
+    if (!zordDest && !riderDest) return null;
+    const isDest = (a: GameAction) =>
+      zordDest ? a.type === "resolve_zord_setup" && a.destination !== undefined : a.type === "resolve_effect_choice";
+    const isMaterial = (a: GameAction) =>
+      zordDest ? a.type === "resolve_zord_setup" && a.materialInstanceId !== undefined && a.destination === undefined : false;
+    const byCard = new Map<string, MenuItem[]>();
+    const handled = new Set<number>();
+    for (const item of this.allItems()) {
+      const dest = item.option.action;
+      if (isMaterial(dest)) handled.add(item.index);
+      if (!isDest(dest)) continue;
+      handled.add(item.index);
+      const tried = this.engine.applyAction(state, dest);
+      if (!tried.ok || !tried.state) continue;
+      const after = tried.state as GameState;
+      const materials = this.engine
+        .getLegalActions(after)
+        .filter((a) =>
+          zordDest
+            ? a.type === "resolve_zord_setup" && a.materialInstanceId !== undefined && after.pendingZordSetup?.step === "material"
+            : a.type === "resolve_effect_choice" && after.pendingEffectChoice?.effectId === "rider_pass_material",
+        );
+      for (const material of materials) {
+        const id = material.type === "resolve_zord_setup" ? material.materialInstanceId! : (material as { instanceId: string }).instanceId;
+        if (!locateInstance(state, id)) continue;
+        const label = describeAction(state, dest);
+        byCard.set(id, [...(byCard.get(id) ?? []), { option: { label, action: material }, index: -1, commit: [dest, material] }]);
+      }
+    }
+    if (byCard.size === 0) return null;
+    return { byCard, handled };
+  }
+
   private dialogItems(): DialogItem[] {
     if (this.callPick) return this.callPickItems();
     if (this.checkMode()) return this.checkItems();
     const cards = new Map<string, MenuItem[]>();
     const buttons: DialogItem[] = [];
     const pass: DialogItem[] = [];
+    const unitFirst = this.unitFirstPicks();
+    if (unitFirst) for (const [id, items] of unitFirst.byCard) cards.set(id, [...items]);
     for (const item of this.allItems()) {
+      if (unitFirst?.handled.has(item.index)) continue;
       const id = actionTargetId(item.option.action) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
       if (id && locateInstance(this.state(), id) && !isPantherClawLoopStop(this.state(), item.option.action)) {
         const list = cards.get(id) ?? [];
@@ -1105,7 +1166,11 @@ export class GuiMatch {
       else this.toggleCheck(first.checkToggle);
       return null;
     }
-    if (first?.commit) return this.commitChecks(first.commit);
+    if (first?.commit && items.length === 1) return this.commitChecks(first.commit);
+    if (first?.commit) {
+      this.openList(this.unitFirstPicks() ? `「${title}」の送り先を選ぶ` : title, items);
+      return null;
+    }
     if (items[0]?.index === -1) {
       // 「コールをやめる」 (the only move that is not the engine's).
       this.callPick = null;
@@ -1120,6 +1185,7 @@ export class GuiMatch {
   }
 
   private execute(item: MenuItem): StepResult {
+    if (item.commit) return this.commitChecks(item.commit) ?? { ok: false, error: "選択できませんでした" };
     this.mode = { kind: "board" };
     const result = this.session.chooseHuman(item.index);
     this.message = result.ok ? `あなた: ${result.label}` : `エラー: ${result.error}`;
