@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxfibtly21",
+  "name": "対戦記録のデッキ（宏のオルゴール時計・オメデトロフィー・スーパー戦隊アドレスブック）",
+  "source": "本番の対戦記録 custom:dmxfibtly21",
+  "entries": [
+    {
+      "cardId": "PR-019",
+      "count": 1
+    },
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RK-203",
+      "count": 1
+    },
+    {
+      "cardId": "RM-010",
+      "count": 1
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-058",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-091",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 3
+    }
+  ]
+}
