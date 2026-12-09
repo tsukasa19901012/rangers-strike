@@ -1904,7 +1904,7 @@ function performSwap(state: GameState, playerId: PlayerId, op: CardInstance, uni
     [RESTRICTION_IDS.RUSHED_THIS_TURN],
   );
   const next = { ...state, ...updatePlayer(state, playerId, swapped) };
-  return { ...next, log: [...next.log, ...logFor(state, playerId, op.cardId, `${RIDER_PASS_UNIT}:${replaced.cardId}->${passCard.cardId}`)] };
+  return { ...next, log: [...next.log, logFor(state, playerId, op.cardId, `${RIDER_PASS_UNIT}:${replaced.cardId}->${passCard.cardId}`)] };
 }
 
 function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome {

@@ -342,6 +342,8 @@ export type PendingMorph = {
   counterInstanceIdsAtOpen?: string[];
   /** モーフを1つ以上解決した（効果の解決に入った。R-TIME-03）。 */
   morphResolved?: boolean;
+  /** 効果で直接バトルエリアに出たユニットへのモーフ（EffectRushTrigger.battleEntry）。後にカウンター窓は開かない（今までどおり）。 */
+  noCounterWindow?: boolean;
 };
 
 /** ライダーEXP vol.2 RK-127〜RK-147 の選択の続き（rules/rk/rk7UnitEffects.ts）。 */
@@ -1659,6 +1661,11 @@ export type EffectRushTrigger = {
    * （「ラッシュしたとき」の効果の選択待ちの後に開く、R-RUSH-30）。
    */
   windowOnly?: boolean;
+  /**
+   * ラッシュエリアを経ずに効果で直接バトルエリアに出たユニット（RK-061【一本釣り】・RS-194【ビートハンマー】等）。
+   * ラッシュされたユニットとして敵軍のモーフの窓だけを開く（R-KW-MORPH-01、R-RUSH-22）。
+   */
+  battleEntry?: boolean;
 };
 
 /** 効果でラッシュエリアに出せるカードの置き場。 */

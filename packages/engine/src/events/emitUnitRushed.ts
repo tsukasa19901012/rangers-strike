@@ -222,6 +222,13 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       ...nextState,
       effectRushTriggerQueue: rest.length > 0 ? rest : undefined,
     };
+    if (head.battleEntry) {
+      // 効果で直接バトルエリアに出たユニット: 敵軍のモーフの窓だけを開く（誘発は settleEffectRushes で処理済み）。
+      nextState = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId, "effect", {
+        directBattleEntry: true,
+      });
+      continue;
+    }
     if (!findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) continue;
     if (head.windowOnly) {
       nextState = openRushReactionWindows(
