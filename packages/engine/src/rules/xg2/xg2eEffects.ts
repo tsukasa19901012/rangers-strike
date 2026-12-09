@@ -7,7 +7,7 @@ import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { unitOnlySize, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { unitOnlySize, cardName, currentCommandCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -448,7 +448,8 @@ const CANNON_RETURN_EFFECT_ID = "xg2_097_lightning_cannon";
 const CANNON_DESTROY_EFFECT_ID = "xg2_097_lightning_cannon_destroy";
 
 function applyCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const ids = state.players[ctx.playerId].command.filter((c) => printedCategories(state, c.cardId).length >= 2).map((c) => c.instanceId);
+  // 効果で追加されたカテゴリ（タカカン・ドーパント等）を含む今のカテゴリで数える（core/catalog.ts currentCommandCategories）。
+  const ids = state.players[ctx.playerId].command.filter((c) => currentCommandCategories(state, ctx.playerId, c).length >= 2).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg2_097:no_commands" };
   return { state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG2-097", CANNON_RETURN_EFFECT_ID, ids, true), kind: "select_command" }), detail: CANNON_RETURN_EFFECT_ID };
 }
@@ -458,7 +459,8 @@ registerXg2Choice(CANNON_RETURN_EFFECT_ID, {
     const pending = state.pendingEffectChoice!;
     const card = state.players[playerId].command.find((c) => c.instanceId === instanceId);
     if (!card) return { error: "invalid_target" };
-    const cats = printedCategories(state, card.cardId);
+    // 「戻したカードの持つカテゴリ」は、コマンドゾーンにあったときの今のカテゴリ（効果で追加されたものを含む）。
+    const cats: string[] = currentCommandCategories(state, playerId, card);
     const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId), hand: [...p.hand, stripForZone(card)] }));
     const enemyId = opponent(playerId);
     const ids = sortedIds(enemyUnits(next, playerId, "XG2-097", (c) => rk1IsSmallNow(next, c) && categoriesNow(next, enemyId, c).some((cat) => cats.includes(cat))));

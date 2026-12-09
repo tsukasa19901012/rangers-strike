@@ -18,7 +18,7 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Playe
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, effectiveBp, effectiveCommandCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { countAvailablePower } from "../../core/power";
+import { countAvailablePower, countOpponentMultiCategoryCommands } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
@@ -760,14 +760,18 @@ CHOICE_RESOLVERS[CANDROID_CATEGORY] = (state, playerId, category) => {
   const owner = pending.xg6Meta?.targetPlayerId ?? playerId;
   const cmdId = pending.xg6Meta?.ids?.[0];
   const cmd = state.players[owner].command.find((c) => c.instanceId === cmdId);
-  return finish(state, pending, `${cmdId}:${category}:${owner}`, (s) =>
+  const addCategory = (s: GameState): GameState =>
     cmd
       ? patchPlayer(s, owner, (p) => ({
           ...p,
           modifiers: [...(p.modifiers ?? []), { kind: "rule", ruleId: XG6_CANDROID_RULE_ID, scope: "turn", sourceCardId: "XG6-060", payload: { cardId: cmd.cardId, instanceId: cmd.instanceId, category } }],
         }))
-      : s,
-  );
+      : s;
+  // カテゴリが追加されてマルチカテゴリになったコマンドは、持ち主の相手のパワーを1増やす（atwiki/page-1581 ヨゴシュタイン Q1。core/power.ts）。
+  // 増えたパワーは公開の情報なので、ログの印に残す（`:power+N`。log/effectChoiceNotice.ts candroidNotice）。
+  const beneficiary = opponent(owner);
+  const gained = countOpponentMultiCategoryCommands(addCategory(state), beneficiary) - countOpponentMultiCategoryCommands(state, beneficiary);
+  return finish(state, pending, `${cmdId}:${category}:${owner}${gained > 0 ? `:power+${gained}` : ""}`, addCategory);
 };
 
 // ---------------------------------------------------------------------------

@@ -226,11 +226,11 @@ export function xg6CommandCategories<T extends string>(cardId: string, printed: 
 }
 
 /**
- * コマンドゾーンのカードが相手のパワーに足す数（マルチカテゴリの1を含む）。XG6-013 はカテゴリが追加されてマルチカテゴリになり（1）、
- * 「敵軍パワーは追加で2増える」（2）。それ以外は 0（呼び出し側の印刷のマルチカテゴリの判定に任せる）。
+ * コマンドゾーンのカードが相手のパワーに追加で足す数（マルチカテゴリの1は含まない）。XG6-013「敵軍パワーは追加で2増える」（2）。
+ * マルチカテゴリの1は、追加された WB・MA・ET を含む今のカテゴリで core/power.ts が数える。それ以外は 0。
  */
 export function xg6CommandPowerBonus(cardId: string): number {
-  return isSameCardIdentity(cardId, "XG6-013") ? 3 : 0;
+  return isSameCardIdentity(cardId, "XG6-013") ? 2 : 0;
 }
 
 /** XG6-020【究極の大冒険】「これが自軍エリアにある間、自分はダメージが10点になるまでゲームに負けない。」 */

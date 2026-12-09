@@ -1,7 +1,7 @@
 import type { CardDefinition } from "@rangers-strike/cards";
 import { cardCategories } from "@rangers-strike/cards";
 import type { GameState, PlayerId, PlayerState } from "../types/game";
-import { getDefinition } from "./catalog";
+import { currentCommandCategories, getDefinition, type CommandCategoryBoard } from "./catalog";
 import { opponent } from "./helpers";
 import { godomDiscardPowerBonus } from "../rules/godomRushPay";
 import { flowerBombPowerCostOverride } from "../rules/legend1/coreGapEffects";
@@ -15,7 +15,7 @@ import {
   hasMirrorRiderPowerMinusRule,
 } from "../rules/bkOperationTurnRules";
 
-/** コマンドゾーンのカードがマルチカテゴリ（2+）か。表裏・ホールド不問。 */
+/** コマンドゾーンのカードが印刷でマルチカテゴリ（2+）か。表裏・ホールド不問。効果で増えたカテゴリは見ない（今のカテゴリは currentCommandCategories）。 */
 export function isMultiCategoryCommand(
   definitions: Record<string, CardDefinition>,
   cardId: string,
@@ -24,18 +24,22 @@ export function isMultiCategoryCommand(
   return cardCategories(def).length >= 2;
 }
 
-/** 相手コマンドゾーンのマルチカテゴリ枚数（公式パワー加算分）。 */
+/**
+ * 相手コマンドゾーンのマルチカテゴリ枚数（公式パワー加算分）。
+ * 効果でカテゴリが追加されてマルチカテゴリになったコマンドも数える（atwiki/page-1581 XG1-033 Q1「効果でカテゴリが追加されたコマンドも、
+ * 相手のパワーとして扱われます」。XG6-060 タカカン・XG7-055〜059 ドーパント・XG6-021/022 等。core/catalog.ts currentCommandCategories）。
+ * RS-270【プリズムブーツ】で「OT」に変更されたホールド状態のコマンドは1つのカテゴリなので数えない。
+ */
 export function countOpponentMultiCategoryCommands(
-  state: Pick<GameState, "players" | "definitions">,
+  state: CommandCategoryBoard,
   playerId: PlayerId,
 ): number {
-  const enemy = state.players[opponent(playerId)];
+  const enemyId = opponent(playerId);
   let count = 0;
-  for (const cmd of enemy.command) {
-    // XG6-013【未来の戦士達へ】: カテゴリが追加されてマルチカテゴリになり、敵軍パワーは追加で2増える（rules/xg6/xg6Fields.ts）。
-    const xg6 = xg6CommandPowerBonus(cmd.cardId);
-    if (xg6 > 0) count += xg6;
-    else if (isMultiCategoryCommand(state.definitions, cmd.cardId)) count += 1;
+  for (const cmd of state.players[enemyId].command) {
+    if (currentCommandCategories(state, enemyId, cmd).length >= 2) count += 1;
+    // XG6-013【未来の戦士達へ】: カテゴリが追加されてマルチカテゴリになり（上の1）、敵軍パワーは追加で2増える（rules/xg6/xg6Fields.ts）。
+    count += xg6CommandPowerBonus(cmd.cardId);
   }
   return count;
 }
