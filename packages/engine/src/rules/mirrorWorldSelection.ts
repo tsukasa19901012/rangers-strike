@@ -11,6 +11,7 @@
  *   （rules/rk/rk1NamedEffects.ts rk1DefenderBlocksAttack）はそのまま。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
+import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 
 const MIRROR_WORLD_CARD_ID = "RK-016";
@@ -56,6 +57,8 @@ function releasedCommandCount(state: Pick<GameState, "players">, playerId: Playe
 /** この選択でミラーワールドの制限を見るか（自前で払う選択・すでに選んだもの（選び直し）は見ない）。 */
 function appliesTo(pending: PendingEffectChoice, instanceId: string): boolean {
   if (SELF_PAYING_EFFECT_IDS.has(pending.effectId)) return false;
+  // 「すべて」「好きな順に並べ替える」は選んでいない（「相手に選ばれない」と同じ。rules/notChoosingEffects.ts）。
+  if (NOT_CHOOSING_EFFECT_IDS.has(pending.effectId)) return false;
   return !(pending.selectedInstanceIds ?? []).includes(instanceId);
 }
 
