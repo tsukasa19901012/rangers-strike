@@ -7,6 +7,7 @@ import { registerLineText } from "./lineTextRegistry";
 import { formatHomingBulletLine } from "./homingBulletLog";
 import { EFFECT_STEP_MARK, EFFECT_TARGET_PREFIX } from "./effectStep";
 import { formatMorphSwapLine } from "./morphSwapLog";
+import { formatZordSendPart } from "./zordMaterialLog";
 import {
   declaredCategoryNotice,
   detailTokenNotice,
@@ -181,7 +182,7 @@ function formatGameLogLine(
       case "release_command":
         return `${player}が「${cardName}」のコマンドをリリース`;
       case "rush":
-        return `${player}が「${cardName}」をラッシュ`;
+        return `${player}が「${cardName}」をラッシュ${formatZordSendPart(parts.slice(4), definitions)}`;
       case "move_to_battle":
         return `${player}が「${cardName}」をバトルエリアへ移動`;
       case "joint_combo_l": {

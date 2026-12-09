@@ -18,6 +18,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GameState } from "../types/game";
+import { formatGameLog } from "../log/formatLog";
 import {
   accept,
   act,
@@ -299,6 +300,18 @@ function zoneZordTests(id: string, page: string, n: number, power: number) {
     const r = rushFromHand(board(n), "player1", `${id}:z`, { destination: "command" });
     expect(r.ok, r.error).toBe(true);
     expect(zoneOf(resolveAll(r.state), "player1", "TST-UNIT-0:s0")).toBe("command");
+  });
+
+  it(`${id}: 追加条件で送った S ユニットと送り先（公開の情報）がラッシュのログに書かれる（出典: 利用者のルール 2026-11-29「ルール上公開の情報はログに残す」）`, () => {
+    const r = rushFromHand(board(n), "player1", `${id}:z`, { destination: "command" });
+    expect(r.ok, r.error).toBe(true);
+    const s = resolveAll(r.state);
+    const line = s.log.find((l) => l.startsWith(`player1|rush|${id}|`));
+    expect(line).toBeDefined();
+    const text = formatGameLog(line!, s.definitions);
+    expect(text).toContain(`をラッシュ（追加条件：`);
+    expect(text).toContain("をコマンドゾーンに送った");
+    for (let i = 0; i < n; i++) expect(line).toContain(`TST-UNIT-0>`);
   });
 }
 
