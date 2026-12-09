@@ -51,6 +51,7 @@ import {
   deckCards,
 } from "./XG6-045-065.helpers";
 import { formatGameLog } from "../log/formatLog";
+import { countAvailablePower } from "../core/power";
 import { redactNewLogLines } from "../view/viewFor";
 
 const ETL = sUnit("SPEC-ETL", { category: "ET", bp: 10000, size: "L" });
@@ -136,6 +137,19 @@ describe("XG6-060 タカカン", () => {
     // コマンドを選んだ行は出さず（""）、1行にまとめて書く（エンジンのログの行の数は変えない）。
     expect(lines).toEqual([`相手の「タカカン」の効果 → あなたのコマンド「${name}」にカテゴリ「WB」を追加（このターン）`]);
     expect(redacted).toHaveLength(2);
+  });
+
+  // 2026-12-09 報告「タカカンで相手コマンドをマルチカテゴリにしてもパワー増加なし」（share zw6HQXoX）。
+  // atwiki/page-1581 XG1-033 Q1「効果でカテゴリが追加されたコマンドも、相手のパワーとして扱われます」。
+  it("XG6-060: ◎ 敵軍コマンドにカテゴリを追加してマルチカテゴリにすると、このターン自分のパワーが1増え、ログにも出る", () => {
+    const s0 = beltUsed("XG6-060", "ET", 1, { command: [released("TST-OP-MA", "m")] }, { command: [released("TST-OP", "e")] }, EXTRA);
+    const before = countAvailablePower(s0, "player1");
+    const s = pick(pick(s0, "TST-OP:e"), "MA");
+    expect(countAvailablePower(s, "player1")).toBe(before + 1);
+    expect(countAvailablePower(s, "player2")).toBe(countAvailablePower(s0, "player2"));
+    const name = s.definitions["TST-OP"]!.name;
+    const mine = s.log.slice(s0.log.length).map((l) => formatGameLog(l, s.definitions, { player1: "あなた", player2: "相手" })).filter((l) => l.includes("カテゴリ「MA」"));
+    expect(mine).toEqual([`あなたの「タカカン」の効果 → 相手のコマンド「${name}」にカテゴリ「MA」を追加（このターン）。マルチカテゴリになり、あなたのパワー+1（このターン）`]);
   });
 });
 

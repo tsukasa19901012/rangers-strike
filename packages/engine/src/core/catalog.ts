@@ -68,6 +68,7 @@ import { rk12ResidentsNegated } from "../rules/rk/rk12Fields";
 import { gatedBpBonus } from "../rules/setHookGates";
 import { xg1BpBonus, xg1HandCardAddedCategories, xg1YogosteinOnEitherField } from "../rules/xg1/xg1Fields";
 import { actionContextState } from "../rules/zordFeatureContext";
+import { hasTurnRuleModifier } from "./scopedModifiers";
 import { memoizePerCardInSearch } from "./searchCache";
 
 export function buildDefinitionMap(
@@ -616,6 +617,7 @@ export function effectiveCommandCategories(
   definitions: Record<string, CardDefinition>,
   cardId: string,
   turnPlayerId?: PlayerId,
+  phase?: GameState["phase"],
 ): Category[] {
   const def = getDefinition(definitions, cardId);
   // XG6-013【未来の戦士達へ】: コマンドゾーンにある間、WB・MA・ET が追加される（rules/xg6/xg6Fields.ts）。
@@ -626,7 +628,17 @@ export function effectiveCommandCategories(
   // XG7-055〜XG7-059 の※（自軍ゾーン＝コマンドゾーンにある間も、自軍ターン中はカテゴリが追加される）。
   // コマンドのカテゴリはプレイヤー単位で判定するので、いまのターンは applyAction / getLegalActions の入口の状態で見る。
   const ownTurnExtra = XG7_OWN_TURN_ADDED_CATEGORY[cardId];
-  const printed = ownTurnExtra && !withTurn.includes(ownTurnExtra) && (turnPlayerId !== undefined ? turnPlayerId === player.id : isTurnPlayerInActionContext(player.id)) ? [...withTurn, ownTurnExtra] : withTurn;
+  const isOwnTurn = () => (turnPlayerId !== undefined ? turnPlayerId === player.id : isTurnPlayerInActionContext(player.id));
+  const withOwnTurn = ownTurnExtra && !withTurn.includes(ownTurnExtra) && isOwnTurn() ? [...withTurn, ownTurnExtra] : withTurn;
+  // XG6-021 リンライオン・XG6-022 リンカメレオン「※これは自軍バトルフェイズ中、カテゴリにWBが追加される。」（場所の指定がないので、
+  // コマンドゾーンにある間も追加される。2026-12-09 利用者の報告「リンライオンも自分のターンでマルチカテゴリになる」）。
+  const printed =
+    !withOwnTurn.includes("WB") &&
+    cardHasGrantKeyword(cardId, "category_wb_battle_phase") &&
+    (phase ?? actionContextState()?.phase) === "battle" &&
+    isOwnTurn()
+      ? [...withOwnTurn, "WB" as Category]
+      : withOwnTurn;
   if (!yogosteinGrantsDa(player)) return printed;
   if (printed.includes("DA")) return printed;
   if (parsePowerCost(def?.powerCost) > 3) return printed;
@@ -639,7 +651,41 @@ export function effectiveCommandCategories(
  */
 export function commandCategoriesOf(state: GameState, playerId: PlayerId, cardId: string): Category[] {
   const turnPlayer = state.pendingRush?.phasePlayerId ?? state.pendingEffectChoice?.phasePlayerId ?? state.activePlayer;
-  return effectiveCommandCategories(state.players[playerId], state.definitions, cardId, turnPlayer);
+  return effectiveCommandCategories(state.players[playerId], state.definitions, cardId, turnPlayer, state.phase);
+}
+
+/** コマンドの今のカテゴリを見るのに要る盤面（パワーの計算は一部だけの状態でも呼ばれる）。 */
+export type CommandCategoryBoard = Pick<GameState, "players" | "definitions"> &
+  Partial<Pick<GameState, "activePlayer" | "phase" | "pendingRush" | "pendingEffectChoice">>;
+
+/**
+ * コマンドゾーンのカード1枚の今のカテゴリ（効果で追加・変更されたものを含む）。
+ * - 追加: XG6-013・XG6-060 タカカン・XG1-033 ヨゴシュタイン・XG7-055〜059 ドーパント・XG6-021/022（effectiveCommandCategories）。
+ * - 変更: RS-270 ピンクフラッシュ【プリズムブーツ】「ホールド状態のコマンドのカテゴリは、すべて「OT」になる」
+ *   （変更なので1つのカテゴリになる。atwiki/page-451 コメント「マルチカテゴリのコマンドも単色になるので、むしろパワーが減る」）。
+ * マルチカテゴリのコマンドの数（相手のパワー・XG2-004 等）はこれで数える（atwiki/page-1581 XG1-033 Q1
+ * 「効果でカテゴリが追加されたコマンドも、相手のパワーとして扱われます」）。
+ */
+export function currentCommandCategories(state: CommandCategoryBoard, ownerId: PlayerId, card: Pick<CardInstance, "cardId" | "commandHeld">): Category[] {
+  if (card.commandHeld) {
+    for (const pid of ["player1", "player2"] as const) {
+      for (const category of ["OT", "ET", "MA", "WB", "DA"] as const) {
+        if (hasTurnRuleModifier(state.players[pid], `rs_category_modify_all_held::${category}`)) return [category];
+      }
+    }
+  }
+  const turnPlayer = state.pendingRush?.phasePlayerId ?? state.pendingEffectChoice?.phasePlayerId ?? state.activePlayer;
+  const cats = effectiveCommandCategories(state.players[ownerId], state.definitions, card.cardId, turnPlayer, state.phase);
+  // XG1-033【汚れた大地】は敵軍エリアにあっても、両軍のコマンドゾーンのカードに DA を追加する（effectiveCommandCategories は
+  // applyAction の入口の状態で敵軍エリアを見るので、ここでは渡された盤面で見る）。
+  if (
+    !cats.includes("DA") &&
+    parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost) <= 3 &&
+    (["player1", "player2"] as const).some((pid) => [...state.players[pid].rush, ...state.players[pid].battle].some((c) => c.cardId === YOGOSTEIN_CARD_ID))
+  ) {
+    return [...cats, "DA"];
+  }
+  return cats;
 }
 
 /** コマンドゾーンに必要カテゴリがすべて揃っているか（atwiki 1559）。 */
