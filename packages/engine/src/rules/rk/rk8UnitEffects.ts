@@ -646,7 +646,7 @@ function applyV3Kick(state: GameState, ctx: GrantKeywordContext): GrantKeywordRe
 export const JAGUAR_EFFECT_ID = "rk160_nano_robot";
 
 function releasedDaCommand(state: GameState, playerId: PlayerId): CardInstance | undefined {
-  return state.players[playerId].command.find((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c.cardId).includes("DA"));
+  return state.players[playerId].command.find((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c).includes("DA"));
 }
 
 export function openRk8JaguarOnEnemyRush(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {

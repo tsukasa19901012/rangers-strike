@@ -206,7 +206,7 @@ export function beginCastoffOnRush(
   const otCommands = player.command
     .filter((cmd) => {
       if (cmd.commandHeld) return false;
-      const cats = commandCategoriesOf(state, params.playerId, cmd.cardId);
+      const cats = commandCategoriesOf(state, params.playerId, cmd);
       return cats.includes("OT" as Category);
     })
     .map((cmd) => cmd.instanceId);

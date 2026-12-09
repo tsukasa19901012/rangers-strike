@@ -187,7 +187,7 @@ function agito(before: GameState, after: GameState): GameState {
     if (prevUnits.length === 0 || fieldUnits(after, pid).some((c) => isUnit(after, c.cardId))) continue;
     if (!prevUnits.some((c) => unitFeatures(before, pid, c).includes("仮面ライダー"))) continue;
     const ids = after.players[pid].command
-      .filter((c) => !c.commandHeld && (effectiveCommandCategories(after.players[pid], after.definitions, c.cardId) as string[]).includes("MA"))
+      .filter((c) => !c.commandHeld && (effectiveCommandCategories(after.players[pid], after.definitions, c) as string[]).includes("MA"))
       .map((c) => c.instanceId);
     if (ids.length === 0) continue;
     next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: card.instanceId }, "XG4-053"), effectId: AGITO_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: true });

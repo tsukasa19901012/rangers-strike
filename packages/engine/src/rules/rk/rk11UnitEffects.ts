@@ -428,7 +428,7 @@ CHOICE_RESOLVERS[RAY_BULLET_ANSWER_EFFECT_ID] = (state, playerId, instanceId) =>
 function applyGravitySlash(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const enemy = state.players[enemyId];
-  const kinds = new Set(enemy.command.flatMap((c) => effectiveCommandCategories(enemy, state.definitions, c.cardId)));
+  const kinds = new Set(enemy.command.flatMap((c) => effectiveCommandCategories(enemy, state.definitions, c)));
   const ids = enemy.battle
     .filter((c) => {
       const n = costNumber(state, c.cardId);
@@ -661,7 +661,7 @@ export const SHAKUNETSU_EFFECT_ID = "rk222_shakunetsu";
 
 function releasedMaCommands(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c.cardId).includes("MA")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c).includes("MA")).map((c) => c.instanceId);
 }
 
 function applyShakunetsu(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {

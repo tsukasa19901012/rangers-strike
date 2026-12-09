@@ -25,7 +25,7 @@ function holdCountFor(state: GameState, pending: PendingStrike): number {
 
 function releasedEtCommandIds(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].command
-    .filter((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c.cardId).includes("ET"))
+    .filter((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c).includes("ET"))
     .map((c) => c.instanceId);
 }
 

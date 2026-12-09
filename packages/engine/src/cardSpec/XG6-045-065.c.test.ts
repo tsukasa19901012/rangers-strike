@@ -52,6 +52,7 @@ import {
 } from "./XG6-045-065.helpers";
 import { formatGameLog } from "../log/formatLog";
 import { countAvailablePower } from "../core/power";
+import { commandCategoriesOf } from "../core/catalog";
 import { redactNewLogLines } from "../view/viewFor";
 
 const ETL = sUnit("SPEC-ETL", { category: "ET", bp: 10000, size: "L" });
@@ -150,6 +151,22 @@ describe("XG6-060 タカカン", () => {
     const name = s.definitions["TST-OP"]!.name;
     const mine = s.log.slice(s0.log.length).map((l) => formatGameLog(l, s.definitions, { player1: "あなた", player2: "相手" })).filter((l) => l.includes("カテゴリ「MA」"));
     expect(mine).toEqual([`あなたの「タカカン」の効果 → 相手のコマンド「${name}」にカテゴリ「MA」を追加（このターン）。マルチカテゴリになり、あなたのパワー+1（このターン）`]);
+  });
+
+  // 2026-12-09 報告「タカカンで相手のコマンド1つをマルチにしたのに、自分のパワーが2増えた」（share HfURhrvp。敵軍コマンドに RS-049 が2枚）。
+  // 追加したカテゴリを cardId で記録していたので、同じカードのもう1枚もマルチカテゴリになっていた。選んだ1枚（instanceId）だけに足す。
+  it("XG6-060: ◎ 同じカードのコマンドが2枚あっても、カテゴリが追加されるのは選んだ1枚だけ（パワー+1、ログも+1）", () => {
+    const s0 = beltUsed("XG6-060", "ET", 1, { command: [released("TST-OP-MA", "m")] }, { command: [released("TST-OP", "e1"), released("TST-OP", "e2")] }, EXTRA);
+    const before = countAvailablePower(s0, "player1");
+    const s = pick(pick(s0, "TST-OP:e1"), "DA");
+    expect(countAvailablePower(s, "player1")).toBe(before + 1);
+    const lines = s.log.slice(s0.log.length).map((l) => formatGameLog(l, s.definitions, { player1: "あなた", player2: "相手" })).filter((l) => l.includes("カテゴリ「DA」"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("あなたのパワー+1（このターン）");
+    // 選んでいない方は DA を持たない（「DA を持つコマンド」を数える効果も1つだけ）。
+    const [e1, e2] = s.players.player2.command;
+    expect(commandCategoriesOf(s, "player2", e1!)).toEqual(["WB", "DA"]);
+    expect(commandCategoriesOf(s, "player2", e2!)).toEqual(["WB"]);
   });
 });
 

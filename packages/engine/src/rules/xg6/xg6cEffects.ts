@@ -690,11 +690,11 @@ CHOICE_RESOLVERS[VOID_OWN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const player = state.players[playerId];
   const cmd = player.command.find((c) => c.instanceId === instanceId)!;
-  const own = effectiveCommandCategories(player, state.definitions, cmd.cardId) as string[];
+  const own = effectiveCommandCategories(player, state.definitions, cmd) as string[];
   const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId), discard: [...p.discard, stripForZone(cmd)] }));
   const enemyId = opponent(playerId);
   const enemy = next.players[enemyId];
-  const ids = enemy.command.filter((c) => (effectiveCommandCategories(enemy, next.definitions, c.cardId) as string[]).some((cat) => own.includes(cat))).map((c) => c.instanceId);
+  const ids = enemy.command.filter((c) => (effectiveCommandCategories(enemy, next.definitions, c) as string[]).some((cat) => own.includes(cat))).map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG6-058", `${VOID_OWN}:${instanceId}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, choice(pendingBase(pending), "XG6-058", VOID_ENEMY, "select_command", ids, false)), log };

@@ -287,7 +287,7 @@ function categoriesOfDef(def: CardDefinition | undefined): string[] {
 }
 
 function releasedEtCommands(player: PlayerState, definitions: Record<string, CardDefinition>): CardInstance[] {
-  return player.command.filter((c) => !c.commandHeld && effectiveCommandCategories(player, definitions, c.cardId).includes("ET"));
+  return player.command.filter((c) => !c.commandHeld && effectiveCommandCategories(player, definitions, c).includes("ET"));
 }
 
 /**

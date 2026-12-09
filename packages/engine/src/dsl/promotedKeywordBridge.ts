@@ -237,7 +237,7 @@ export function promotedKeywordBpBonus(
     ) {
       const enemyId = playerId === "player1" ? "player2" : "player1";
       const count = state.players[enemyId].command.filter((cmd) => {
-        return commandCategoriesOf(state, enemyId, cmd.cardId).includes("OT");
+        return commandCategoriesOf(state, enemyId, cmd).includes("OT");
       }).length;
       bonus += count * 1000;
       continue;

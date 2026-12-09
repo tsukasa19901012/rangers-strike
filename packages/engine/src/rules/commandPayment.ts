@@ -196,7 +196,7 @@ function unheldPaymentSourcesMatchingCategory(
 ): CardInstance[] {
   const fromCommand = player.command.filter((cmd) => {
     if (cmd.commandHeld) return false;
-    const cmdCats = effectiveCommandCategories(player, definitions, cmd.cardId);
+    const cmdCats = effectiveCommandCategories(player, definitions, cmd);
     return categories.some((cat) => cmdCats.includes(cat));
   });
   // ルール: R-KW-CALL-01 — コールのユニットはビークルのラッシュには使えない。
@@ -487,7 +487,7 @@ function validateShifuEffectHold(
   const player = state.players[pending.playerId];
   const hasCategory = (id: string | undefined, category: Category) => {
     const cmd = player.command.find((c) => c.instanceId === id);
-    return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd.cardId).includes(category);
+    return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd).includes(category);
   };
   if (commandInstanceIds.length === 1) return hasCategory(commandInstanceIds[0], "MA") ? null : "invalid_command";
   if (commandInstanceIds.length === 2) return commandInstanceIds.some((id) => hasCategory(id, "WB")) ? null : "invalid_command";
@@ -574,7 +574,7 @@ export function validatePaymentSelection(
       // RS-429: 選んだ2つのうち1つは WB のコマンド（もう1つは追加のコマンド。カテゴリは問わない）。
       const hasWb = commandInstanceIds.some((id) => {
         const cmd = player.command.find((c) => c.instanceId === id);
-        return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd.cardId).includes("WB");
+        return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd).includes("WB");
       });
       return hasWb ? null : "invalid_command";
     }

@@ -258,7 +258,7 @@ function tajaTargets(state: GameState, playerId: PlayerId): string[] {
 
 function canActivateTaja(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   if (!isCard(card.cardId, "XG7-052") || state.phase !== "battle" || !ownTurn(state, playerId)) return false;
-  const wb = state.players[playerId].command.filter((c) => commandCategoriesOf(state, playerId, c.cardId).includes("WB")).length;
+  const wb = state.players[playerId].command.filter((c) => commandCategoriesOf(state, playerId, c).includes("WB")).length;
   return wb >= 3 && tajaTargets(state, playerId).length > 0;
 }
 

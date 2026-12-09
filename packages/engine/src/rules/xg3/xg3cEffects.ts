@@ -383,7 +383,7 @@ const GIGA_PICK_EFFECT_ID = "xg3050_giga_launcher_pick";
 
 KEYWORDS["XG3-050::giga_launcher"] = (state, ctx) => {
   const p = state.players[ctx.playerId];
-  const ids = p.command.filter((c) => (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("WB")).map((c) => c.instanceId);
+  const ids = p.command.filter((c) => (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("WB")).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg3050:no_command" };
   return {
     state: openAfter(state, { ...base(ctxBase(ctx), "XG3-050"), effectId: GIGA_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),

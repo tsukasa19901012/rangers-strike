@@ -170,7 +170,7 @@ function ownHoldableCommands(state: GameState, playerId: PlayerId, category: Cat
   const player = state.players[playerId];
   return player.command
     .filter((c) => !c.commandHeld)
-    .filter((c) => effectiveCommandCategories(player, state.definitions, c.cardId).includes(category))
+    .filter((c) => effectiveCommandCategories(player, state.definitions, c).includes(category))
     .map((c) => c.instanceId);
 }
 
@@ -262,7 +262,7 @@ export function shifuSubstituteCommandId(state: GameState, playerId: PlayerId, c
   return (
     commandInstanceIds.find((id) => {
       const cmd = player.command.find((c) => c.instanceId === id);
-      return !!cmd && effectiveCommandCategories(player, state.definitions, cmd.cardId).includes("WB");
+      return !!cmd && effectiveCommandCategories(player, state.definitions, cmd).includes("WB");
     }) ?? commandInstanceIds[0]!
   );
 }

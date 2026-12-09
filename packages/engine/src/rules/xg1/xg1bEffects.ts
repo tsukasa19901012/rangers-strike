@@ -455,7 +455,7 @@ XG1_KEYWORDS["XG1-040::on_rush"] = (state) => {
   for (const owner of ["player1", "player2"] as const) {
     next = patchPlayer(next, owner, (p) => ({
       ...p,
-      command: p.command.map((c) => (c.commandHeld && !(effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("MA") ? { ...c, commandHeld: false } : c)),
+      command: p.command.map((c) => (c.commandHeld && !(effectiveCommandCategories(p, state.definitions, c) as string[]).includes("MA") ? { ...c, commandHeld: false } : c)),
     }));
   }
   return { state: next, detail: "xg1_040:release_non_ma_commands" };

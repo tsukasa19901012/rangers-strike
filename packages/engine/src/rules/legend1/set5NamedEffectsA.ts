@@ -187,7 +187,7 @@ export function operationPaymentCategories(
   if (!player.rush.some((c) => c.cardId === "RS-292")) return categories;
   const present = new Set<Category>();
   for (const cmd of player.command) {
-    for (const cat of effectiveCommandCategories(player, state.definitions, cmd.cardId)) present.add(cat);
+    for (const cat of effectiveCommandCategories(player, state.definitions, cmd)) present.add(cat);
   }
   return present.size > 0 ? [...present] : categories;
 }
