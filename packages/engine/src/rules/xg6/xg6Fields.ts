@@ -325,17 +325,23 @@ function xg6cEffectiveSp(state: GameState, playerId: PlayerId, instance: CardIns
 /** XG6-060 カンドロイド◎「このターン、宣言したカテゴリを選んだコマンドに追加する。」（持ち主のこのターンの記録） */
 export const XG6_CANDROID_RULE_ID = "xg6_060_candroid_category";
 
-export function xg6TurnCommandCategories<T extends string>(player: PlayerState, cardId: string): T[] {
+/**
+ * タカカンで選んだコマンドに追加したカテゴリ。記録はコマンドの instanceId（同じカードが2枚あっても選んだ1枚だけ。2026-12-09 報告
+ * 「1つをマルチにしたのにパワーが2増えた」）。instanceId を渡さない呼び出し・instanceId のない古い記録は cardId で照合する。
+ */
+export function xg6TurnCommandCategories<T extends string>(player: PlayerState, card: string | { cardId: string; instanceId?: string }): T[] {
+  const cardId = typeof card === "string" ? card : card.cardId;
+  const instanceId = typeof card === "string" ? undefined : card.instanceId;
   return getPlayerModifiers(player)
     .filter((m) => m.kind === "rule" && m.ruleId === XG6_CANDROID_RULE_ID && m.scope === "turn")
-    .map((m) => (m as { payload?: { cardId?: string; category?: string } }).payload)
-    .filter((p) => !!p && p.cardId === cardId && !!p.category)
+    .map((m) => (m as { payload?: { cardId?: string; instanceId?: string; category?: string } }).payload)
+    .filter((p) => !!p && !!p.category && (instanceId !== undefined && p.instanceId !== undefined ? p.instanceId === instanceId : p.cardId === cardId))
     .map((p) => p!.category as T);
 }
 
 function commandHasDa(state: Pick<GameState, "players" | "definitions">, pid: PlayerId): boolean {
   const player = state.players[pid];
-  return player.command.some((c) => [...xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)), ...xg6TurnCommandCategories(player, c.cardId)].includes("DA"));
+  return player.command.some((c) => [...xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)), ...xg6TurnCommandCategories(player, c)].includes("DA"));
 }
 
 /**

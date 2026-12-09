@@ -603,7 +603,7 @@ function ridingVehicleCardId(state: GameState, playerId: PlayerId, instance: Car
 /** BP の継続効果（rules/fieldAuras.ts から呼ぶ）。 */
 export function set8AFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   if (ridingVehicleCardId(state, playerId, instance) !== "RS-527") return 0;
-  const otCommands = state.players[opponent(playerId)].command.filter((c) => commandCategoriesOf(state, opponent(playerId), c.cardId).includes("OT")).length;
+  const otCommands = state.players[opponent(playerId)].command.filter((c) => commandCategoriesOf(state, opponent(playerId), c).includes("OT")).length;
   return 1000 * otCommands;
 }
 
@@ -625,7 +625,7 @@ export function applyThunderboltSword(state: GameState, playerId: PlayerId, sour
   if (sourceCardId !== "RS-529") return state;
   const numbers: number[] = [];
   for (const c of state.players[playerId].command) {
-    if (!commandCategoriesOf(state, playerId, c.cardId).includes("MA")) continue;
+    if (!commandCategoriesOf(state, playerId, c).includes("MA")) continue;
     const n = powerCostNumber(state, c.cardId);
     if (!numbers.includes(n)) numbers.push(n);
   }
@@ -1144,7 +1144,7 @@ function redHoldCandidates(state: GameState, playerId: PlayerId): string[] {
 function releasedWbCommands(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return player.command
-    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("WB"))
+    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("WB"))
     .map((c) => c.instanceId);
 }
 
@@ -1214,7 +1214,7 @@ const LENDING_BOLDS: Record<string, { effectId: string; kind: PendingEffectChoic
     candidates: (state, playerId) => {
       const player = state.players[playerId];
       return player.command
-        .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("MA"))
+        .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("MA"))
         .map((c) => c.instanceId);
     },
   },

@@ -132,7 +132,7 @@ function holdCommands(state: GameState, playerId: PlayerId, ids: string[]): Game
 /** カテゴリ cat を持つリリース状態の自軍コマンド。 */
 function releasedCommandsOf(state: GameState, playerId: PlayerId, cat: string): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes(cat)).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes(cat)).map((c) => c.instanceId);
 }
 
 /** ホールドするコマンドを選ぶ選択とコマンドの支払いを開く（候補がちょうど n なら選ばずにホールドして続ける）。 */

@@ -396,7 +396,7 @@ export const XG4_DECK_BOTTOM = "deck_bottom";
 
 function releasedEt(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("ET")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("ET")).map((c) => c.instanceId);
 }
 
 export function isXg4bFieldAbilityCard(cardId: string): boolean {

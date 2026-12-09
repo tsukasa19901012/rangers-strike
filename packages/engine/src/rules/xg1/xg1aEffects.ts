@@ -228,7 +228,7 @@ const DREAM_GALAXY_EFFECT_ID = "xg1_005_dream_galaxy";
 function commandCategoryKinds(state: GameState, playerId: PlayerId): number {
   const p = state.players[playerId];
   const cats = new Set<string>();
-  for (const c of p.command) for (const cat of effectiveCommandCategories(p, state.definitions, c.cardId) as string[]) cats.add(cat);
+  for (const c of p.command) for (const cat of effectiveCommandCategories(p, state.definitions, c) as string[]) cats.add(cat);
   return cats.size;
 }
 

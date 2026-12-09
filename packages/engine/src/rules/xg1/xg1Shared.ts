@@ -24,7 +24,7 @@ export function holdCommands(state: GameState, playerId: PlayerId, ids: string[]
 export function releasedCommands(state: GameState, playerId: PlayerId, cat?: string): string[] {
   const p = state.players[playerId];
   return p.command
-    .filter((c) => !c.commandHeld && (!cat || (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes(cat)))
+    .filter((c) => !c.commandHeld && (!cat || (effectiveCommandCategories(p, state.definitions, c) as string[]).includes(cat)))
     .map((c) => c.instanceId);
 }
 

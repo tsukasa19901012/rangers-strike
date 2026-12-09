@@ -142,7 +142,7 @@ function scrambleTargets(state: GameState, playerId: PlayerId): string[] {
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (!def || def.type !== "unit" || unitSizeOf(state.definitions, c) !== "M") return false;
-      if (!commandCategoriesOf(state, playerId, c.cardId).includes("ET")) return false;
+      if (!commandCategoriesOf(state, playerId, c).includes("ET")) return false;
       const cost = rushEffectivePowerCost(state, playerId, parsePowerCost(def.powerCost), def.id);
       return available >= cost;
     })

@@ -390,7 +390,7 @@ const JICK_EFFECT_ID = "rm046_jick_cannon";
 
 function applyJickCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const p = state.players[ctx.playerId];
-  const commandCats = new Set(p.command.flatMap((c) => effectiveCommandCategories(p, state.definitions, c.cardId) as string[]));
+  const commandCats = new Set(p.command.flatMap((c) => effectiveCommandCategories(p, state.definitions, c) as string[]));
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
     .filter((c) => isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && fieldCategories(state, enemyId, c).some((cat) => !commandCats.has(cat)) && selectableEnemy(state, ctx.playerId, "RM-046", c))
@@ -497,7 +497,7 @@ function applyDictator(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(ctx.playerId);
   const enemy = state.players[enemyId];
   const ids = enemy.command
-    .filter((c) => hasAnyCategory(effectiveCommandCategories(enemy, state.definitions, c.cardId) as string[], DA_OT) && selectableEnemyZoneCard(c.cardId))
+    .filter((c) => hasAnyCategory(effectiveCommandCategories(enemy, state.definitions, c) as string[], DA_OT) && selectableEnemyZoneCard(c.cardId))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rm049:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "RM-049", DICTATOR_EFFECT_ID, ids, false)), detail: DICTATOR_EFFECT_ID };

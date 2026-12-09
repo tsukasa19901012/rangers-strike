@@ -540,7 +540,7 @@ const GOSHOKU_FEATURES = ["レッド", "イエロー", "ブルー", "ブラッ�
 function releasedWbCommands(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return player.command
-    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("WB"))
+    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("WB"))
     .map((c) => c.instanceId);
 }
 

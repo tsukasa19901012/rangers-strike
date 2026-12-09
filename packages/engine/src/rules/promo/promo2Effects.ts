@@ -212,7 +212,7 @@ registerPromoKeyword("SX-004::sonic_samurai", (state, ctx) => {
 
 function commandCats(state: GameState, playerId: PlayerId): Set<string> {
   const p = state.players[playerId];
-  return new Set(p.command.flatMap((c) => effectiveCommandCategories(p, state.definitions, c.cardId) as string[]));
+  return new Set(p.command.flatMap((c) => effectiveCommandCategories(p, state.definitions, c) as string[]));
 }
 
 function isCjx(state: GameState, playerId: PlayerId, unit: CardInstance): boolean {
@@ -350,7 +350,7 @@ function trilogyCats(state: GameState, ctx: GrantKeywordContext): Set<string> {
   for (const id of paid) {
     const command = p.command.find((c) => c.instanceId === id);
     if (command) {
-      for (const c of effectiveCommandCategories(p, state.definitions, command.cardId)) cats.add(c);
+      for (const c of effectiveCommandCategories(p, state.definitions, command)) cats.add(c);
       continue;
     }
     const unit = [...p.battle, ...p.rush].find((c) => c.instanceId === id);

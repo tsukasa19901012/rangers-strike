@@ -875,7 +875,7 @@ function applyHighVibe(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   if (state.activePlayer !== ctx.playerId) return { state, detail: "rk181:enemy_turn" };
   const player = state.players[ctx.playerId];
   const ids = player.command
-    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("WB"))
+    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("WB"))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk181:no_wb" };
   return {

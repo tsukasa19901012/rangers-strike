@@ -209,7 +209,7 @@ export function paymentSourceMatchesCategories(
 ): boolean {
   const cmd = player.command.find((c) => c.instanceId === instanceId);
   if (cmd) {
-    const cmdCats = effectiveCommandCategories(player, definitions, cmd.cardId);
+    const cmdCats = effectiveCommandCategories(player, definitions, cmd);
     return categories.some((cat) => cmdCats.includes(cat));
   }
 

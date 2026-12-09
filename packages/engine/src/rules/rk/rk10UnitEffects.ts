@@ -868,7 +868,7 @@ export const OGRE_EFFECT_ID = "rk204_ogre_strash";
 
 function releasedDaCommands(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c.cardId).includes("DA")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c).includes("DA")).map((c) => c.instanceId);
 }
 
 /** ダメージを受けた後（rules/damagePayment.ts から呼ぶ）。points はストライク以外の方法で受けたダメージの点数。 */

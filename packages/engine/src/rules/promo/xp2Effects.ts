@@ -93,7 +93,7 @@ registerPromoKeywordGrant((state, ownerId, unit, keyword) => {
   if (!owner.operation.some((c) => isSameCardIdentity(c.cardId, GOLD_SUSHI_ID))) return false;
   if (getDefinition(state.definitions, unit.cardId)?.type !== "unit" || !isSmallUnitNow(state, ownerId, unit)) return false;
   if (!unitFeatures(state, ownerId, unit).some((f) => SUSHI_FEATURES.includes(f))) return false;
-  return owner.command.some((c) => commandCategoriesOf(state, ownerId, c.cardId).includes(category as never));
+  return owner.command.some((c) => commandCategoriesOf(state, ownerId, c).includes(category as never));
 });
 
 // ---------------------------------------------------------------------------
@@ -391,7 +391,7 @@ const SUMMON_DAMAGE = "xp028_summon_wonder_power_damage";
 
 function releasedCommandCats(state: GameState, playerId: PlayerId): Map<string, string[]> {
   const p = state.players[playerId];
-  return new Map(p.command.filter((c) => !c.commandHeld).map((c) => [c.instanceId, effectiveCommandCategories(p, state.definitions, c.cardId) as string[]]));
+  return new Map(p.command.filter((c) => !c.commandHeld).map((c) => [c.instanceId, effectiveCommandCategories(p, state.definitions, c) as string[]]));
 }
 
 function summonPairOk(a: string[], b: string[]): boolean {

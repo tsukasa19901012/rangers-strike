@@ -156,7 +156,7 @@ function noteOtherNcBpBonus(
   // XG1-020: BP+1000 per own command with 2+ categories
   if (cardId === "XG1-020") {
     // 効果で追加されたカテゴリ（XG1-033【汚れた大地】の DA）も数える（atwiki/page-1581 Q1「マルチカテゴリのコマンドとして扱います」）。
-    bonus += own.command.filter((c) => effectiveCommandCategories(own, state.definitions, c.cardId).length >= 2).length * 1000;
+    bonus += own.command.filter((c) => effectiveCommandCategories(own, state.definitions, c).length >= 2).length * 1000;
   }
 
   // RS-558 (ガンマジン): BP+4000 if any L-unit on field (own or enemy)

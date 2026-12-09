@@ -515,7 +515,7 @@ function hasPlusCost(state: GameState, cardId: string): boolean {
 
 function releasedDaCommands(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("DA")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("DA")).map((c) => c.instanceId);
 }
 
 export function openXg1cMantisOnEnemyRush(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {

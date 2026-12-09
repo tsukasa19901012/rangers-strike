@@ -1250,7 +1250,7 @@ function isNormalOperation(text: string | undefined): boolean {
 
 function releasedDaCommand(state: GameState, playerId: PlayerId): CardInstance | undefined {
   const p = state.players[playerId];
-  return p.command.find((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c.cardId).includes("DA"));
+  return p.command.find((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c).includes("DA"));
 }
 
 /**
