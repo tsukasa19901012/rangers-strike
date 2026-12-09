@@ -4,6 +4,10 @@
   "source": "本番の対戦記録 custom:dmxe6fx33p",
   "entries": [
     {
+      "cardId": "PK-007",
+      "count": 2
+    },
+    {
       "cardId": "RK-146",
       "count": 1
     },
@@ -14,10 +18,6 @@
     {
       "cardId": "RS-110",
       "count": 3
-    },
-    {
-      "cardId": "RS-150",
-      "count": 2
     },
     {
       "cardId": "RS-474",

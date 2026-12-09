@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxfh4o0pj8",
+  "name": "対戦記録のデッキ（スーパーハイウェイバスター・デネブ・デンジイエロー）",
+  "source": "本番の対戦記録 custom:dmxfh4o0pj8",
+  "entries": [
+    {
+      "cardId": "PR-025",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-668",
+      "count": 3
+    },
+    {
+      "cardId": "RS-673",
+      "count": 3
+    },
+    {
+      "cardId": "RS-686",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 3
+    }
+  ]
+}
