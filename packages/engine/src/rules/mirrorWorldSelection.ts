@@ -77,6 +77,20 @@ export function payMirrorWorldSelection(state: GameState, chooserId: PlayerId, i
   const pending = state.pendingEffectChoice;
   if (!pending || pending.playerId !== chooserId || !appliesTo(pending, instanceId)) return state;
   if (!pending.validInstanceIds.includes(instanceId)) return state;
+  return payMirrorWorldTarget(state, chooserId, instanceId);
+}
+
+/**
+ * 選択の窓を開かずに対象を決める効果（使うときに対象を決めるオペレーション等）で、相手のユニット instanceId を選べるか。
+ * reserve: これから別の支払いでホールドするコマンドの数（オペレーションのカテゴリの支払いの前に候補を出すとき）。
+ */
+export function mirrorWorldTargetAffordable(state: GameState, chooserId: PlayerId, instanceId: string, reserve = 0): boolean {
+  const cost = mirrorWorldSelectionCost(state, chooserId, instanceId);
+  return cost === 0 || releasedCommandCount(state, chooserId) - reserve >= cost;
+}
+
+/** 選んだとき: 選ぶプレイヤーのリリース状態のコマンドを能力の数だけホールドする。払えなければ null。制限がなければそのまま。 */
+export function payMirrorWorldTarget(state: GameState, chooserId: PlayerId, instanceId: string): GameState | null {
   const cost = mirrorWorldSelectionCost(state, chooserId, instanceId);
   if (cost === 0) return state;
   if (releasedCommandCount(state, chooserId) < cost) return null;

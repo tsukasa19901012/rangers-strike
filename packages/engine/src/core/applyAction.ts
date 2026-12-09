@@ -16,7 +16,7 @@ import {
   skipXg7Strike,
 } from "../rules/xg7/xg7Effects";
 import { OOO_COST_FLAG } from "../rules/xg7/xg7cEffects";
-import { mirrorWorldBlocksAllChoices, payMirrorWorldSelection } from "../rules/mirrorWorldSelection";
+import { mirrorWorldBlocksAllChoices, payMirrorWorldSelection, payMirrorWorldTarget } from "../rules/mirrorWorldSelection";
 import { activeSearchCache, memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
 import { isInstancePlacedAnywhere } from "./helpers";
 import { rk6RecordSnakeSelected } from "../rules/rk/rk6Fields";
@@ -2234,6 +2234,13 @@ function applyActionCore(
         return fail("target_required");
       }
       if (xg2RejectsOperationTarget(state, playerId, found.card, action.targetInstanceId)) return fail("invalid_target");
+      // RK-016 ミラーワールド: 使うときに相手のユニットを対象に選んだら、選ぶ側のコマンドをホールドする（払えなければ選べない）。
+      // RK-251 ゴルゴムの仕業の窓の後の再開（rk12GorgomPassedOp）では払い済み。
+      if (action.targetInstanceId && state.rk12GorgomPassedOp !== action.instanceId) {
+        const paid = payMirrorWorldTarget(state, playerId, action.targetInstanceId);
+        if (!paid) return fail("invalid_target");
+        state = paid;
+      }
 
       if (
         !fizzle &&
@@ -2264,7 +2271,7 @@ function applyActionCore(
       }
 
       const [, hand] = removeAt(player.hand, found.index);
-      let nextPlayer = clearCostWindow({ ...player, hand }, "operation_category");
+      let nextPlayer = clearCostWindow({ ...state.players[playerId], hand }, "operation_category");
       let nextState: GameState = {
         ...state,
         ...updatePlayer(state, playerId, nextPlayer),

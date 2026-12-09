@@ -46,3 +46,27 @@ export const untouchableBoard: Tweak = (s: GameState) => {
 };
 
 export const LATER_RESTRICTION_BOARDS: Record<string, Tweak> = { mirror: mirrorWorldBoard, untouchable: untouchableBoard };
+
+/** 敵軍の場のユニットを index 番目の 1 体だけにしたミラーワールドの盤面（候補が 1 体のときに選択を開かずに決める効果を見る）。 */
+export function mirrorWorldSingleBoard(index: number): Tweak {
+  return (s: GameState) => {
+    const p2 = s.players.player2;
+    const units = [...p2.rush.map((c) => ["rush", c] as const), ...p2.battle.map((c) => ["battle", c] as const)];
+    const kept = units.filter((_, i) => i === index);
+    const trimmed: GameState = {
+      ...s,
+      players: {
+        ...s.players,
+        player2: { ...p2, rush: kept.filter(([z]) => z === "rush").map(([, c]) => c), battle: kept.filter(([z]) => z === "battle").map(([, c]) => c) },
+      },
+    };
+    return mirrorWorldBoard(trimmed);
+  };
+}
+
+/** ミラーワールドの能力 1 つ（重ねたカード 1 枚ずつ）。選ぶ側はリリース状態のコマンドが 1 つあれば払える。 */
+export const mirrorWorldAffordableBoard: Tweak = (s: GameState) => {
+  const p2 = s.players.player2;
+  const names = [...new Set([...p2.rush, ...p2.battle].map((c) => c.cardId))];
+  return { ...s, players: { ...s.players, player2: { ...p2, operation: [...p2.operation, mk("RK-016", { stackedCards: names.map((id) => mk(id)) })] } } };
+};

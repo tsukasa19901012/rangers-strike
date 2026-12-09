@@ -649,6 +649,8 @@ CHOICE_RESOLVERS[ALL_STAR_BUSTER_EFFECT_ID] = (state, playerId, instanceId) => {
 // RS-658 デカグリーンSWAT【突入】（CN：3）「敵軍ラッシュエリアからSユニットを2体まで選びバトルエリアに出してもよい（出す順番は自分が選ぶ）。」
 // （atwiki/page-1526）— 1体ずつ選んだ順に出す（rules/pendingChoices.ts の pit_in_dive_order を2体までで使う）。
 
+export const RS658_RAID_EFFECT_ID = "rs658_raid";
+
 function openRaid(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].rush
@@ -658,7 +660,8 @@ function openRaid(state: GameState, ctx: GrantKeywordContext): GrantKeywordResul
   return {
     state: openEffectChoice(state, {
       playerId: ctx.playerId,
-      effectId: "pit_in_dive",
+      // RS-049 ピットインダイブ（すべて出す＝選んでいない、pit_in_dive）と違い、2体まで「選ぶ」。ミラーワールド・「相手に選ばれない」が効く。
+      effectId: RS658_RAID_EFFECT_ID,
       sourceCardId: ctx.sourceCardId,
       sourceInstanceId: ctx.triggerSourceInstanceId,
       kind: "pit_in_dive_order",
