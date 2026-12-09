@@ -1,4 +1,5 @@
 import { recordLoopPriority } from "./loopPriority";
+import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import { recordReveal } from "./revealNotice";
 import { deckLookChoice, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
@@ -829,14 +830,6 @@ const PROTECTED_TARGET_KINDS = new Set<PendingEffectChoice["kind"]>([
  * RK-087 ゼクトマイザー、RS-049 ピットインダイブ、RS-284 スワンウィング、RK-286【戦いのリセット】（atwiki/page-2355 Q6）、
  * RK-305【俺の必殺技特別編】の「…敵軍Sユニットをすべて撃破する」。
  */
-const NOT_CHOOSING_EFFECT_IDS = new Set([
-  "rk087_zectmizer_enter",
-  "rk087_zectmizer_order",
-  "pit_in_dive",
-  "swan_wing_order",
-  "rk286_battle_reset",
-  "rk305_special_destroy",
-]);
 
 /**
  * 「※これは（アタックされる以外では）相手に選ばれない。」等の敵軍のカードを、選ぶ人の効果の候補から外す。

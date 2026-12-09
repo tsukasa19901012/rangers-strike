@@ -1267,7 +1267,7 @@ export function buildPaymentFromInitiateAction(
         // DSL の choose で解決時に対象を選ぶものは、対象なしで支払いを始めてよい。
         if (
           !dslChoose &&
-          !operationFizzles(state, playerId, handFound.card.instanceId, handFound.card.cardId)
+          !operationFizzles(state, playerId, handFound.card.instanceId, handFound.card.cardId, categories.length)
         ) {
           return null;
         }

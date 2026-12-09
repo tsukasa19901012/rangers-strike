@@ -1,7 +1,7 @@
 import { canUseKyouryuumaru } from "../rules/legend1/otherLinesNamedEffects";
 import { isXg3ZordUpVehicle } from "../rules/xg3/xg3Fields";
 import { driverCommandRushIds } from "../rules/driverCommandRush";
-import { mirrorWorldChoiceAffordable } from "../rules/mirrorWorldSelection";
+import { mirrorWorldBlocksAllChoices, mirrorWorldChoiceAffordable, mirrorWorldTargetAffordable } from "../rules/mirrorWorldSelection";
 import { lionArmorAvailable } from "../rules/legend1/set6NamedEffects348";
 import { runWithStateRng } from "./rng";
 import { engineSideEffectCount } from "./sideEffects";
@@ -755,6 +755,7 @@ function appendOperationActions(
         instanceId: card.instanceId,
       });
       for (const targetInstanceId of targets) {
+        if (!mirrorWorldTargetAffordable(state, playerId, targetInstanceId)) continue;
         actions.push({
           type: "play_operation",
           playerId,
@@ -767,6 +768,8 @@ function appendOperationActions(
 
     if (needsOperationTarget(card.cardId) && !dslChoose) {
       for (const targetInstanceId of collectOperationTargets(state, playerId, card.cardId)) {
+        // RK-016 ミラーワールド（rules/mirrorWorldSelection.ts）。払えない相手のユニットは選べない。
+        if (!mirrorWorldTargetAffordable(state, playerId, targetInstanceId)) continue;
         actions.push({
           type: "play_operation",
           playerId,
@@ -1083,7 +1086,7 @@ function appendOperationCategoryPaymentActions(
       dslOperationOpensChoose(dslEffect);
     // 対象を先に選ぶオペレーションは、対象ごとに支払いを開始する（空撃ちは対象なし）。
     // DSL の choose は対象を指定しても、指定せず解決時に選んでもよい。
-    const fizzles = operationFizzles(state, playerId, card.instanceId, card.cardId);
+    const fizzles = operationFizzles(state, playerId, card.instanceId, card.cardId, categories.length);
     let targets: Array<string | undefined> = [undefined];
     if (!fizzles && dslChoose && dslEffect.effects[0]?.type === "choose") {
       targets = [
@@ -1093,6 +1096,8 @@ function appendOperationCategoryPaymentActions(
     } else if (!fizzles && needsOperationTarget(card.cardId) && !dslChoose) {
       targets = collectOperationTargets(state, playerId, card.cardId);
     }
+    // RK-016 ミラーワールド: 選ぶのにホールドが要る相手のユニットは、カテゴリの支払いの後に残るリリース状態のコマンドで払えるときだけ。
+    targets = targets.filter((id) => id === undefined || mirrorWorldTargetAffordable(state, playerId, id, categories.length));
     for (const targetInstanceId of targets) {
       pushPayment(card.instanceId, targetInstanceId, undefined, options.prismSubstitute);
       if (options.prismAvailable && !options.prismSubstitute) {
@@ -1345,7 +1350,7 @@ function appendEffectChoiceActions(
   if (!pending || pending.playerId !== playerId) return;
   // RK-016 ミラーワールド: ホールドするコマンドが足りない相手のユニットは選べない（rules/mirrorWorldSelection.ts）。
   const choiceIds = pending.validInstanceIds.filter((id) => mirrorWorldChoiceAffordable(state, pending, id));
-  if (choiceIds.length === 0 && pending.validInstanceIds.length > 0 && !pending.mayConfirm) {
+  if (mirrorWorldBlocksAllChoices(state, pending)) {
     // 候補がすべて選べなくなった — 選ばずに終える。
     actions.push({ type: "skip_effect_choice", playerId });
     return;

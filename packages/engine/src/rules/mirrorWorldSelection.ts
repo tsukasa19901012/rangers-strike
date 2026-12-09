@@ -11,6 +11,7 @@
  *   （rules/rk/rk1NamedEffects.ts rk1DefenderBlocksAttack）はそのまま。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
+import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 
 const MIRROR_WORLD_CARD_ID = "RK-016";
@@ -56,6 +57,8 @@ function releasedCommandCount(state: Pick<GameState, "players">, playerId: Playe
 /** この選択でミラーワールドの制限を見るか（自前で払う選択・すでに選んだもの（選び直し）は見ない）。 */
 function appliesTo(pending: PendingEffectChoice, instanceId: string): boolean {
   if (SELF_PAYING_EFFECT_IDS.has(pending.effectId)) return false;
+  // 「すべて」「好きな順に並べ替える」は選んでいない（「相手に選ばれない」と同じ。rules/notChoosingEffects.ts）。
+  if (NOT_CHOOSING_EFFECT_IDS.has(pending.effectId)) return false;
   return !(pending.selectedInstanceIds ?? []).includes(instanceId);
 }
 
@@ -74,6 +77,20 @@ export function payMirrorWorldSelection(state: GameState, chooserId: PlayerId, i
   const pending = state.pendingEffectChoice;
   if (!pending || pending.playerId !== chooserId || !appliesTo(pending, instanceId)) return state;
   if (!pending.validInstanceIds.includes(instanceId)) return state;
+  return payMirrorWorldTarget(state, chooserId, instanceId);
+}
+
+/**
+ * 選択の窓を開かずに対象を決める効果（使うときに対象を決めるオペレーション等）で、相手のユニット instanceId を選べるか。
+ * reserve: これから別の支払いでホールドするコマンドの数（オペレーションのカテゴリの支払いの前に候補を出すとき）。
+ */
+export function mirrorWorldTargetAffordable(state: GameState, chooserId: PlayerId, instanceId: string, reserve = 0): boolean {
+  const cost = mirrorWorldSelectionCost(state, chooserId, instanceId);
+  return cost === 0 || releasedCommandCount(state, chooserId) - reserve >= cost;
+}
+
+/** 選んだとき: 選ぶプレイヤーのリリース状態のコマンドを能力の数だけホールドする。払えなければ null。制限がなければそのまま。 */
+export function payMirrorWorldTarget(state: GameState, chooserId: PlayerId, instanceId: string): GameState | null {
   const cost = mirrorWorldSelectionCost(state, chooserId, instanceId);
   if (cost === 0) return state;
   if (releasedCommandCount(state, chooserId) < cost) return null;
@@ -85,4 +102,13 @@ export function payMirrorWorldSelection(state: GameState, chooserId: PlayerId, i
     return { ...c, commandHeld: true };
   });
   return { ...state, players: { ...state.players, [chooserId]: { ...player, command } } };
+}
+
+/**
+ * 候補がすべてミラーワールドで選べない（払えない）か。強制の選択でも「選ばずに終える」（skip_effect_choice）しかない
+ * （core/legalActions.ts が skip を出す。core/applyAction.ts は強制の選択でもこのときは skip を受け付ける）。
+ */
+export function mirrorWorldBlocksAllChoices(state: GameState, pending: PendingEffectChoice): boolean {
+  if (pending.mayConfirm || pending.validInstanceIds.length === 0) return false;
+  return pending.validInstanceIds.every((id) => !mirrorWorldChoiceAffordable(state, pending, id));
 }

@@ -3,6 +3,7 @@
  * （cardSpec PROMO2-SX-SR の監査）。起点は DSL の grant_keyword（`promo::<ID>::name`。rules/promo/promoRegistry.ts）と、
  * rules/promo/promoHooks.ts の継続効果の登録。
  */
+import { payMirrorWorldTarget } from "../mirrorWorldSelection";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -262,6 +263,8 @@ registerPromoChoice(
 // 「必要パワーを満たしていないSユニットとSビークルを可能な限りすべて選び、捨札にする。」（atwiki/page-2269）
 // 敵味方を問わない。満たしているかは持ち主のパワーの数（R-POW-01）と印刷の必要パワーの数字で比べる。「選び」なので選ばれない敵軍のカード
 // （ブレイカー等）は残る。捨札は撃破ではない。
+// RK-016 ミラーワールドの能力を持つ敵軍ユニットも「選ぶ」ので、選ぶにはコマンドのホールドが要る（ユーザー決定 2026-12-09）。
+// 「可能な限りすべて」なので、払えるうちは並び順（バトルエリア→ラッシュエリア）に払って選び、払えなくなったら残す。
 
 registerPromoKeyword("SX-006::time_police", (state, ctx) => {
   let next = state;
@@ -273,6 +276,11 @@ registerPromoKeyword("SX-006::time_police", (state, ctx) => {
       if (!d || (d.type !== "unit" && d.type !== "vehicle") || unitSizeOf(state.definitions, c) !== "S") continue;
       if (parsePowerCost(d.powerCost) <= power) continue;
       if (pid !== ctx.playerId && !selectableEnemy(state, ctx.playerId, ctx.sourceCardId, c)) continue;
+      if (pid !== ctx.playerId) {
+        const paid = payMirrorWorldTarget(next, ctx.playerId, c.instanceId);
+        if (!paid) continue;
+        next = paid;
+      }
       hits.push(`${pid}|${c.instanceId}`);
     }
   }
