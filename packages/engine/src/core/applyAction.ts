@@ -349,6 +349,7 @@ import {
   markBattleBlocked,
   markRushedThisTurn,
   wasRushedThisTurn,
+  dropUnitTurnMarksOffField,
 } from "../rules/turnModifiers";
 import { applyPassChase, applyResolveChase, listValidChaseVehicleIds } from "../keywords/chase";
 import {
@@ -1175,6 +1176,8 @@ function applyActionWithRng(
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
+  // R-ZONE-04: 場にいないカードに残った「このターン」の印は始めにも消す（印が残ったまま保存・共有された盤面でも、出し直したユニットを新しいユニットとして扱う）。
+  state = dropUnitTurnMarksOffField(state);
   if (applyActionDepth === 0) {
     resetDestroyTracker();
     resetEffectScope();
@@ -1197,6 +1200,8 @@ function applyActionWithRng(
   }
   // ルール: R-ZONE-04, R-HOLD-02 — エリアを離れたカードの付加情報はどの経路で移動しても消える。
   let next = clearRegisterHoldOffField(result.state);
+  // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
+  next = dropUnitTurnMarksOffField(next);
   next = settleEffectRushes(state, next);
   // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {

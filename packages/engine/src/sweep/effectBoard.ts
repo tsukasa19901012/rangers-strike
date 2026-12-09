@@ -191,6 +191,8 @@ export type Probe = {
   see?: (s: GameState) => void;
   /** 相手（player2）の手を選ぶ（反応を使う等。undefined なら既定の見送り。sweep/leaveReactionResumeAllCards.test.ts）。 */
   react?: (s: GameState, actions: GameAction[]) => GameAction | undefined;
+  /** 合法手を1つ適用するたびに、前後の盤面と手を渡す（場を離れたカードの印の確認。sweep/offFieldMarksAllCards.test.ts）。 */
+  afterAction?: (before: GameState, after: GameState, action: GameAction) => void;
 };
 
 /** first を適用し、保留中の選択・支払い・反応が無くなるまで合法手で進める。 */
@@ -207,6 +209,7 @@ function drive(start: GameState, first: GameAction, card: CardInstance, policy: 
   const r0 = applyAction(start, first);
   if (!r0.ok) return { kind: "error", why: `${first.type} refused: ${r0.error}` };
   let s = r0.state!;
+  probe?.afterAction?.(start, s, first);
   let prompted = false;
   let branches: number | undefined = branch ? 0 : undefined;
   let picked: GameAction | undefined;
@@ -252,6 +255,7 @@ function drive(start: GameState, first: GameAction, card: CardInstance, policy: 
     if (!prompted && (s.pendingCommandPayment || s.pendingZordSetup)) exclude(next);
     const r = applyAction(s, next);
     if (!r.ok) return { kind: "error", why: `${next.type} refused: ${r.error}` };
+    probe?.afterAction?.(s, r.state!, next);
     s = r.state!;
   }
   return { kind: "error", why: "did not settle in 80 steps" };
