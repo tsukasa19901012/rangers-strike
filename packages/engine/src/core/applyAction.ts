@@ -1082,6 +1082,8 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
     }
     // RK-053【ガタックバルカン】も、直接バトルエリアに出された敵軍 S ユニットに発動する（rules/rk/rk3UnitEffects.ts）。
     next = openRk3OnEnemyRush(next, entry.pid, entry.instanceId, turnPlayer);
+    // 敵軍のモーフ（R-KW-MORPH-01）: 直接バトルエリアに出たユニットもラッシュされたユニット（RK-061【一本釣り】で出た敵軍ユニット等）。
+    triggers.push({ rusherPlayerId: entry.pid, instanceId: entry.instanceId, phasePlayerId: turnPlayer, battleEntry: true });
   }
   if (triggers.length > 0) {
     next = {

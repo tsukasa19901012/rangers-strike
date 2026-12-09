@@ -245,9 +245,14 @@ export function openMorphReactionWindow(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
   rushMethod: RushMethod = "normal",
+  options: { directBattleEntry?: boolean } = {},
 ): GameState {
   const defenderId = rusherPlayerId === "player1" ? "player2" : "player1";
-  const rushed = findInZone(state.players[rusherPlayerId], "rush", rushedInstanceId);
+  // 効果で直接バトルエリアに出たユニット（RK-061【一本釣り】等）もラッシュされたユニット（R-RUSH-22。atwiki/page-166 カード評価
+  // 「バトルフェイズ中に敵軍ユニットをラッシュできるので、自軍ターン中にモーフを発動する鍵にもなる」）。
+  const rushed = options.directBattleEntry
+    ? findInZone(state.players[rusherPlayerId], "battle", rushedInstanceId)
+    : findInZone(state.players[rusherPlayerId], "rush", rushedInstanceId);
   if (!rushed) return state;
 
   const reactors = listMorphReactors(state, defenderId, rushMethod);
@@ -260,12 +265,15 @@ export function openMorphReactionWindow(
     phasePlayerId,
     morphUnitInstanceIds: reactors.map((r) => r.instanceId),
     // ルール: R-TIME-03 — モーフの解決に入った後は、この時点で発動できたカウンターしか使えない（atwiki/page-1828）。
-    counterInstanceIdsAtOpen: listUsableRushCounters(
-      { ...state, activePlayer: phasePlayerId },
-      defenderId,
-      rushedInstanceId,
-      rusherPlayerId,
-    ),
+    counterInstanceIdsAtOpen: options.directBattleEntry
+      ? []
+      : listUsableRushCounters(
+          { ...state, activePlayer: phasePlayerId },
+          defenderId,
+          rushedInstanceId,
+          rusherPlayerId,
+        ),
+    ...(options.directBattleEntry ? { noCounterWindow: true } : {}),
   };
 
   if (reactors.length === 1) {
@@ -312,6 +320,7 @@ export function finalizeMorphAndContinue(
     pendingMorph: undefined,
     activePlayer: state.pendingEffectChoice ? state.activePlayer : pending.phasePlayerId,
   };
+  if (pending.noCounterWindow) return withoutMorph;
   return openRushCounterWindow(
     withoutMorph,
     pending.rusherPlayerId,
@@ -340,7 +349,7 @@ export function continueMorphAfterReplacement(
   );
   const rushed = findInZone(
     state.players[pending.rusherPlayerId],
-    "rush",
+    pending.noCounterWindow ? "battle" : "rush",
     pending.rushedInstanceId,
   );
   if (!rushed) {

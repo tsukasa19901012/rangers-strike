@@ -1735,3 +1735,34 @@ describe("sending a unit to a zone for a rush: the unit first, then the zone (XG
     expect(me.rush.map((c) => c.cardId)).toContain("XG2-006");
   });
 });
+
+describe("morph on a unit put straight into the battle area (RK-061)", () => {
+  // 2026-12-09 shared board (uDCPUMBY): 電王RF rides マシンデンバード, rides off and its RC【一本釣り】 puts the CPU's
+  // デンオウモモタロス from the power zone into the CPU battle area. That unit counts as rushed, so the human's
+  // 仮面ライダーディケイド (※モーフ) in the rush area may swap; the morph window never opened before.
+  it("opens the human's morph window after 一本釣り and goes back to the battle entry", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk061-morph.json", import.meta.url), "utf8")))!;
+    app.startSharedMatch(payload);
+    for (let i = 0; i < 5; i++) app.tick();
+    const session = app.session!;
+    const choose = (pred: (a: { type: string } & Record<string, unknown>) => boolean) => {
+      const index = session.humanOptions().findIndex((o) => pred(o.action as { type: string } & Record<string, unknown>));
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(session.chooseHuman(index).ok).toBe(true);
+    };
+    choose((a) => a.type === "mount_ride" && a.riderInstanceId === "RK-061-14");
+    choose((a) => a.type === "resolve_ride_off_choice" && a.rideOff === true);
+    choose((a) => a.type === "resolve_effect_choice" && a.instanceId === "XG2-081-70");
+    expect(session.state.players.player2.battle.map((c) => c.instanceId)).toContain("XG2-081-70");
+    expect(session.state.pendingEffectChoice?.effectId).toBe("morph_replacement");
+    expect(session.state.pendingEffectChoice?.sourceInstanceId).toBe("XG2-077-36");
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual(["XG1-070-26", "XG1-070-27"]);
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 30; i++) app.tick();
+    expect(session.state.players.player1.rush.map((c) => c.instanceId)).toContain("XG1-070-26");
+    expect(session.state.pendingMorph).toBeUndefined();
+    expect(session.humanOptions().some((o) => o.action.type === "battle" && (o.action as { attackerInstanceId?: string }).attackerInstanceId === "RK-061-14")).toBe(true);
+  });
+});
