@@ -1,0 +1,71 @@
+{
+  "id": "shared-jcCydvKh",
+  "name": "ゴーグルロボ",
+  "source": "共有デッキ /?d=jcCydvKh",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-172",
+      "count": 1
+    },
+    {
+      "cardId": "RS-197",
+      "count": 1
+    },
+    {
+      "cardId": "RS-386",
+      "count": 2
+    },
+    {
+      "cardId": "RS-446",
+      "count": 3
+    },
+    {
+      "cardId": "RS-472",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-062",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-064",
+      "count": 2
+    }
+  ]
+}

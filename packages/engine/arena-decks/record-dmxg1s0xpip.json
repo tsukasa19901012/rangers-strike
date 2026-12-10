@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxg1s0xpip",
+  "name": "対戦記録のデッキ（超次元戦闘母艦グランドバース・バトルバースフォーメーション・デンジ犬アイシー）",
+  "source": "本番の対戦記録 custom:dmxg1s0xpip",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RM-026",
+      "count": 3
+    },
+    {
+      "cardId": "RM-027",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-655",
+      "count": 3
+    },
+    {
+      "cardId": "RS-656",
+      "count": 2
+    },
+    {
+      "cardId": "RS-657",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-002",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-003",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-062",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-065",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 2
+    }
+  ]
+}

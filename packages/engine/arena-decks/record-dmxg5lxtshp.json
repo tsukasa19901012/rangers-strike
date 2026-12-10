@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxg5lxtshp",
+  "name": "対戦記録のデッキ（ライドシューター・仮面ライダー王蛇・仮面ライダーカリス）",
+  "source": "本番の対戦記録 custom:dmxg5lxtshp",
+  "entries": [
+    {
+      "cardId": "RK-036",
+      "count": 1
+    },
+    {
+      "cardId": "RK-043",
+      "count": 4
+    },
+    {
+      "cardId": "RK-068",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-250",
+      "count": 2
+    },
+    {
+      "cardId": "RK-269",
+      "count": 1
+    },
+    {
+      "cardId": "RM-045",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-054",
+      "count": 2
+    }
+  ]
+}

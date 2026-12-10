@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxfju4a1ai",
+  "name": "対戦記録のデッキ（タイガーロイド・マジブルー・闇のヤイバ）",
+  "source": "本番の対戦記録 custom:dmxfju4a1ai",
+  "entries": [
+    {
+      "cardId": "RK-101",
+      "count": 3
+    },
+    {
+      "cardId": "RK-193",
+      "count": 2
+    },
+    {
+      "cardId": "RK-237",
+      "count": 2
+    },
+    {
+      "cardId": "RK-239",
+      "count": 1
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-313",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-339",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

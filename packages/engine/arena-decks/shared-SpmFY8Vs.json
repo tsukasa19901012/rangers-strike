@@ -1,0 +1,71 @@
+{
+  "id": "shared-SpmFY8Vs",
+  "name": "加速グレートタイタン",
+  "source": "共有デッキ /?d=SpmFY8Vs",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-186",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-062",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-065",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-069",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-010",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-011",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-012",
+      "count": 3
+    }
+  ]
+}

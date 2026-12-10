@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxhdma01ou",
+  "name": "対戦記録のデッキ（仮面ライダー1号・仮面ライダーファイズ・ロボタック）",
+  "source": "本番の対戦記録 custom:dmxhdma01ou",
+  "entries": [
+    {
+      "cardId": "RK-023",
+      "count": 3
+    },
+    {
+      "cardId": "RK-030",
+      "count": 2
+    },
+    {
+      "cardId": "RK-203",
+      "count": 2
+    },
+    {
+      "cardId": "RK-254",
+      "count": 1
+    },
+    {
+      "cardId": "RK-256",
+      "count": 2
+    },
+    {
+      "cardId": "RK-319",
+      "count": 2
+    },
+    {
+      "cardId": "RK-325",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-063",
+      "count": 2
+    },
+    {
+      "cardId": "RS-584",
+      "count": 2
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-056",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}

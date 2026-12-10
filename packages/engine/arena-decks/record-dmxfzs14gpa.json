@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxfzs14gpa",
+  "name": "対戦記録のデッキ（トライチェイサー・ガードチェイサー・仮面ライダーゼロノスAF）",
+  "source": "本番の対戦記録 custom:dmxfzs14gpa",
+  "entries": [
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-111",
+      "count": 3
+    },
+    {
+      "cardId": "RK-139",
+      "count": 3
+    },
+    {
+      "cardId": "RK-194",
+      "count": 3
+    },
+    {
+      "cardId": "RM-018",
+      "count": 2
+    },
+    {
+      "cardId": "RM-019",
+      "count": 3
+    },
+    {
+      "cardId": "RM-020",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-082",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-094",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 2
+    }
+  ]
+}

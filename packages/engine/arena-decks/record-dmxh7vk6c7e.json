@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxh7vk6c7e",
+  "name": "対戦記録のデッキ（凱聖バルスキー・勇気の魔法・エージェント・アブレラ）",
+  "source": "本番の対戦記録 custom:dmxh7vk6c7e",
+  "entries": [
+    {
+      "cardId": "RM-038",
+      "count": 3
+    },
+    {
+      "cardId": "RM-045",
+      "count": 2
+    },
+    {
+      "cardId": "RS-029",
+      "count": 3
+    },
+    {
+      "cardId": "RS-170",
+      "count": 3
+    },
+    {
+      "cardId": "RS-215",
+      "count": 2
+    },
+    {
+      "cardId": "RS-364",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 2
+    },
+    {
+      "cardId": "RS-602",
+      "count": 3
+    },
+    {
+      "cardId": "RS-634",
+      "count": 3
+    },
+    {
+      "cardId": "SR-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-034",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

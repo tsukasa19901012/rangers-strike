@@ -1,0 +1,99 @@
+{
+  "id": "record-dmxhemflw30",
+  "name": "対戦記録のデッキ（ガオキング・ガオライオン・ガオタイガー）",
+  "source": "本番の対戦記録 custom:dmxhemflw30",
+  "entries": [
+    {
+      "cardId": "RS-025",
+      "count": 1
+    },
+    {
+      "cardId": "RS-125",
+      "count": 1
+    },
+    {
+      "cardId": "RS-151",
+      "count": 3
+    },
+    {
+      "cardId": "RS-152",
+      "count": 3
+    },
+    {
+      "cardId": "RS-153",
+      "count": 2
+    },
+    {
+      "cardId": "RS-154",
+      "count": 2
+    },
+    {
+      "cardId": "RS-155",
+      "count": 2
+    },
+    {
+      "cardId": "RS-156",
+      "count": 3
+    },
+    {
+      "cardId": "RS-157",
+      "count": 2
+    },
+    {
+      "cardId": "RS-160",
+      "count": 2
+    },
+    {
+      "cardId": "RS-161",
+      "count": 2
+    },
+    {
+      "cardId": "RS-162",
+      "count": 2
+    },
+    {
+      "cardId": "RS-163",
+      "count": 2
+    },
+    {
+      "cardId": "RS-164",
+      "count": 2
+    },
+    {
+      "cardId": "RS-181",
+      "count": 1
+    },
+    {
+      "cardId": "RS-245",
+      "count": 2
+    },
+    {
+      "cardId": "RS-607",
+      "count": 3
+    },
+    {
+      "cardId": "RS-648",
+      "count": 2
+    },
+    {
+      "cardId": "RS-649",
+      "count": 3
+    },
+    {
+      "cardId": "RS-650",
+      "count": 2
+    },
+    {
+      "cardId": "RS-651",
+      "count": 2
+    },
+    {
+      "cardId": "RS-652",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-017",
+      "count": 2
+    }
+  ]
+}

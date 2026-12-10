@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxh1c3131w",
+  "name": "対戦記録のデッキ（ガンマジン・異次元からの翼・スーパーゴセイレッド）",
+  "source": "本番の対戦記録 custom:dmxh1c3131w",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "SX-008",
+      "count": 3
+    },
+    {
+      "cardId": "SX-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-073",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 2
+    }
+  ]
+}

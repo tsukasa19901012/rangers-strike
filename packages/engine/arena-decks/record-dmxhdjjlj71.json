@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxhdjjlj71",
+  "name": "対戦記録のデッキ（シャドームーン・仮面ライダーBLACK・仮面ライダーアギトGF）",
+  "source": "本番の対戦記録 custom:dmxhdjjlj71",
+  "entries": [
+    {
+      "cardId": "BK-009",
+      "count": 2
+    },
+    {
+      "cardId": "PK-006",
+      "count": 3
+    },
+    {
+      "cardId": "RK-027",
+      "count": 3
+    },
+    {
+      "cardId": "RK-028",
+      "count": 2
+    },
+    {
+      "cardId": "RK-108",
+      "count": 2
+    },
+    {
+      "cardId": "RK-122",
+      "count": 2
+    },
+    {
+      "cardId": "RK-162",
+      "count": 3
+    },
+    {
+      "cardId": "RK-191",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-263",
+      "count": 2
+    },
+    {
+      "cardId": "RK-264",
+      "count": 3
+    },
+    {
+      "cardId": "RK-265",
+      "count": 2
+    },
+    {
+      "cardId": "RM-034",
+      "count": 2
+    },
+    {
+      "cardId": "RM-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-048",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-080",
+      "count": 2
+    }
+  ]
+}

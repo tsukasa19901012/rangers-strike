@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxgvahfrlc",
+  "name": "対戦記録のデッキ（デカレッドSWAT・炎神ソウル・仮面ライダーカブトMF）",
+  "source": "本番の対戦記録 custom:dmxgvahfrlc",
+  "entries": [
+    {
+      "cardId": "PR-006",
+      "count": 1
+    },
+    {
+      "cardId": "RS-043",
+      "count": 2
+    },
+    {
+      "cardId": "RS-106",
+      "count": 1
+    },
+    {
+      "cardId": "RS-218",
+      "count": 1
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    },
+    {
+      "cardId": "RS-403",
+      "count": 1
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-559",
+      "count": 1
+    },
+    {
+      "cardId": "RS-572",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-006",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-010",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-011",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-012",
+      "count": 3
+    },
+    {
+      "cardId": "XP-032",
+      "count": 3
+    }
+  ]
+}

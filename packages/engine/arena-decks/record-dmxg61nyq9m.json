@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxg61nyq9m",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・仮面ライダーキバGF・疾風流超忍法）",
+  "source": "本番の対戦記録 custom:dmxg61nyq9m",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 1
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 2
+    },
+    {
+      "cardId": "RS-342",
+      "count": 3
+    },
+    {
+      "cardId": "RS-427",
+      "count": 1
+    },
+    {
+      "cardId": "RS-548",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-043",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "id": "record-dmxfxd7m8xu",
+  "name": "対戦記録のデッキ（焼結・ランドバルカン・ジャガーバルカン）",
+  "source": "本番の対戦記録 custom:dmxfxd7m8xu",
+  "entries": [
+    {
+      "cardId": "RM-003",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 3
+    },
+    {
+      "cardId": "RS-012",
+      "count": 2
+    },
+    {
+      "cardId": "RS-031",
+      "count": 1
+    },
+    {
+      "cardId": "RS-076",
+      "count": 3
+    },
+    {
+      "cardId": "RS-134",
+      "count": 3
+    },
+    {
+      "cardId": "RS-135",
+      "count": 3
+    },
+    {
+      "cardId": "RS-136",
+      "count": 3
+    },
+    {
+      "cardId": "RS-137",
+      "count": 3
+    },
+    {
+      "cardId": "RS-252",
+      "count": 3
+    },
+    {
+      "cardId": "RS-361",
+      "count": 2
+    },
+    {
+      "cardId": "RS-362",
+      "count": 2
+    },
+    {
+      "cardId": "RS-363",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-082",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-094",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-094",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 1
+    }
+  ]
+}

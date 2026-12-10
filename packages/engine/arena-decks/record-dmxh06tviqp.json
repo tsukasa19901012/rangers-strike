@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxh06tviqp",
+  "name": "対戦記録のデッキ（キバットベルト・モモタロス・仮面ライダーギャレン）",
+  "source": "本番の対戦記録 custom:dmxh06tviqp",
+  "entries": [
+    {
+      "cardId": "BK-019",
+      "count": 3
+    },
+    {
+      "cardId": "PK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-126",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-214",
+      "count": 3
+    },
+    {
+      "cardId": "RK-228",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}

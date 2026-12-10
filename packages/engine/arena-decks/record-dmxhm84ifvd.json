@@ -1,0 +1,119 @@
+{
+  "id": "record-dmxhm84ifvd",
+  "name": "対戦記録のデッキ（科学アカデミアの科学力・バルイーグル・ボウケンレッド）",
+  "source": "本番の対戦記録 custom:dmxhm84ifvd",
+  "entries": [
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-012",
+      "count": 3
+    },
+    {
+      "cardId": "RS-014",
+      "count": 2
+    },
+    {
+      "cardId": "RS-031",
+      "count": 3
+    },
+    {
+      "cardId": "RS-062",
+      "count": 3
+    },
+    {
+      "cardId": "RS-073",
+      "count": 3
+    },
+    {
+      "cardId": "RS-074",
+      "count": 3
+    },
+    {
+      "cardId": "RS-075",
+      "count": 3
+    },
+    {
+      "cardId": "RS-076",
+      "count": 3
+    },
+    {
+      "cardId": "RS-135",
+      "count": 2
+    },
+    {
+      "cardId": "RS-139",
+      "count": 3
+    },
+    {
+      "cardId": "RS-140",
+      "count": 2
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-252",
+      "count": 2
+    },
+    {
+      "cardId": "RS-258",
+      "count": 3
+    },
+    {
+      "cardId": "RS-272",
+      "count": 3
+    },
+    {
+      "cardId": "RS-278",
+      "count": 3
+    },
+    {
+      "cardId": "RS-279",
+      "count": 3
+    },
+    {
+      "cardId": "RS-346",
+      "count": 1
+    },
+    {
+      "cardId": "RS-362",
+      "count": 3
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-373",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 2
+    },
+    {
+      "cardId": "RS-443",
+      "count": 1
+    },
+    {
+      "cardId": "RS-611",
+      "count": 2
+    },
+    {
+      "cardId": "RS-690",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 1
+    }
+  ]
+}

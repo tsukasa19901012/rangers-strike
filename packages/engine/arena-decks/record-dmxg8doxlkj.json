@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxg8doxlkj",
+  "name": "対戦記録のデッキ（超電子頭脳・バルパンサー・デカグリーン）",
+  "source": "本番の対戦記録 custom:dmxg8doxlkj",
+  "entries": [
+    {
+      "cardId": "RS-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-031",
+      "count": 2
+    },
+    {
+      "cardId": "RS-032",
+      "count": 2
+    },
+    {
+      "cardId": "RS-033",
+      "count": 3
+    },
+    {
+      "cardId": "RS-087",
+      "count": 1
+    },
+    {
+      "cardId": "RS-106",
+      "count": 1
+    },
+    {
+      "cardId": "RS-107",
+      "count": 1
+    },
+    {
+      "cardId": "RS-108",
+      "count": 3
+    },
+    {
+      "cardId": "RS-109",
+      "count": 1
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-130",
+      "count": 2
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-668",
+      "count": 3
+    },
+    {
+      "cardId": "RS-686",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    }
+  ]
+}

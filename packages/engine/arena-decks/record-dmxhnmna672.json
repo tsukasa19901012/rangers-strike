@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxhnmna672",
+  "name": "対戦記録のデッキ（仮面ライダーガイ・オメデトロフィー・バトルシャーク）",
+  "source": "本番の対戦記録 custom:dmxhnmna672",
+  "entries": [
+    {
+      "cardId": "RK-038",
+      "count": 3
+    },
+    {
+      "cardId": "RK-039",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-153",
+      "count": 2
+    },
+    {
+      "cardId": "RS-380",
+      "count": 1
+    },
+    {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
+      "cardId": "RS-440",
+      "count": 2
+    },
+    {
+      "cardId": "RS-561",
+      "count": 2
+    },
+    {
+      "cardId": "RS-607",
+      "count": 3
+    },
+    {
+      "cardId": "RS-640",
+      "count": 3
+    },
+    {
+      "cardId": "RS-641",
+      "count": 1
+    },
+    {
+      "cardId": "RS-642",
+      "count": 3
+    },
+    {
+      "cardId": "RS-643",
+      "count": 3
+    },
+    {
+      "cardId": "RS-644",
+      "count": 3
+    },
+    {
+      "cardId": "RS-688",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    }
+  ]
+}
