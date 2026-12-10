@@ -32,6 +32,7 @@ import { emitUnitRushedAndFinalize } from "../../events/emitUnitRushed";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -825,7 +826,8 @@ export const ZERONOS_AF_EFFECT_ID = "rk139_zeronos_af";
 
 function applyZeronosAf(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
-  const ids = state.players[enemyId].rush.filter((c) => isUnitCard(state, c.cardId)).map((c) => c.instanceId);
+  // ビークルとして扱っているユニットのカード（ホールドした RK-280 等。rules/unitNow.ts）はユニットではないので選べない。
+  const ids = state.players[enemyId].rush.filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk139:no_targets" };
   return {
     state: openOrQueue(state, {
