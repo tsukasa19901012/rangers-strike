@@ -6,7 +6,7 @@ import {
   getDslOperationEffect,
   shouldUseDslOperation,
 } from "../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../dsl/targetSelectors";
 import type { GameState, PlayerId } from "../types/game";
 
 /**
@@ -39,10 +39,10 @@ export function operationFizzles(
     dslOperationOpensChoose(dslEffect);
   if (dslChoose && dslEffect.effects[0]?.type === "choose") {
     const choose = dslEffect.effects[0];
-    const targets = collectTargetInstanceIds(
+    const targets = collectChooseTargetIds(
       state,
       playerId,
-      choose.valid,
+      choose,
       operationInstanceId,
       operationCardId,
     );

@@ -14,7 +14,7 @@ import { FEATURE_KEYWORDS } from "../../dsl/featureKeywords";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { buildLogEntry } from "../../log/formatLog";
 import { getDslOperationEffect } from "../../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../../dsl/targetSelectors";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import { openEffectChoice } from "../pendingChoices";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
@@ -568,7 +568,7 @@ export function xg2RejectsOperationTarget(state: GameState, playerId: PlayerId, 
   if (!targetInstanceId || !isSameCardIdentity(operationCard.cardId, "XG2-052")) return false;
   const first = getDslOperationEffect(operationCard.cardId, "rush")?.effects[0];
   if (first?.type !== "choose") return false;
-  return !collectTargetInstanceIds(state, playerId, first.valid, operationCard.instanceId, operationCard.cardId).includes(targetInstanceId);
+  return !collectChooseTargetIds(state, playerId, first, operationCard.instanceId, operationCard.cardId).includes(targetInstanceId);
 }
 
 // ユナイトベントが（RK-321【スネーキングデスブレイク】等で）先に下から離れていても、ウラ向きのカードはターゲットの下に残り、

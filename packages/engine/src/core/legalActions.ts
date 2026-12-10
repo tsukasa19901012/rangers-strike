@@ -29,7 +29,7 @@ import {
   isDslInterpretableEffect,
   shouldUseDslOperation,
 } from "../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../dsl/targetSelectors";
 import {
   canPlayOperation,
   canPlayOperationExceptCommandHold,
@@ -737,10 +737,10 @@ function appendOperationActions(
 
     if (dslChoose && dslEffect.effects[0]?.type === "choose") {
       const choose = dslEffect.effects[0];
-      const targets = collectTargetInstanceIds(
+      const targets = collectChooseTargetIds(
         state,
         playerId,
-        choose.valid,
+        choose,
         card.instanceId,
         card.cardId,
       );
@@ -1090,7 +1090,7 @@ function appendOperationCategoryPaymentActions(
     let targets: Array<string | undefined> = [undefined];
     if (!fizzles && dslChoose && dslEffect.effects[0]?.type === "choose") {
       targets = [
-        ...collectTargetInstanceIds(state, playerId, dslEffect.effects[0].valid, card.instanceId, card.cardId),
+        ...collectChooseTargetIds(state, playerId, dslEffect.effects[0], card.instanceId, card.cardId),
         undefined,
       ];
     } else if (!fizzles && needsOperationTarget(card.cardId) && !dslChoose) {

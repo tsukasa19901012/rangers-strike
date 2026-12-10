@@ -101,6 +101,20 @@ export function augmentChooseValidSelector(
   return { ...valid, filter: withUnitTypeFilter(valid.filter) };
 }
 
+/**
+ * DSL の choose の候補（kind に応じた暗黙の絞り込み込み）。オペレーションの「対象を先に選ぶ」使用（core/legalActions.ts）や
+ * 空撃ちの判定でも解決時と同じ候補を使う（2026-12-10 報告: RS-245 の使用時の対象にビークルが出ていた）。
+ */
+export function collectChooseTargetIds(
+  state: GameState,
+  playerId: PlayerId,
+  choose: { valid: TargetSelector; kind: EffectChoiceKind },
+  operationInstanceId?: string,
+  sourceCardId?: string,
+): string[] {
+  return collectTargetInstanceIds(state, playerId, augmentChooseValidSelector(choose.valid, choose.kind), operationInstanceId, sourceCardId);
+}
+
 export function collectTargetInstanceIds(
   state: GameState,
   playerId: PlayerId,
