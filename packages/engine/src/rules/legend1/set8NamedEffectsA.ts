@@ -592,7 +592,7 @@ register(
 // 「これにライドしているユニットは「Lユニット」になり、OTを持つ敵軍コマンド1つにつき、「BP+1000」される。
 //  また、これにライドしているユニットは、「バイオハンター・シルバ」なら「SP1」になる。」（atwiki/page-1156）
 
-function ridingVehicleCardId(state: GameState, playerId: PlayerId, instance: CardInstance): string | undefined {
+export function ridingVehicleCardId(state: Pick<GameState, "players">, playerId: PlayerId, instance: CardInstance): string | undefined {
   const p = state.players[playerId];
   const self = [...p.battle, ...p.rush].find((c) => c.instanceId === instance.instanceId);
   const vehicleId = self?.mountedOnInstanceId;

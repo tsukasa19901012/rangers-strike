@@ -63,7 +63,7 @@ import {
 } from "../rules/legend1/set7NamedEffectsA";
 import { keepWaitingChoices } from "../rules/waitingChoices";
 import { openLoopPriorityIfNeeded } from "../rules/loopPriority";
-import { activateSet8BHandEffect, openKeyHolderWishDraw, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
+import { activateSet8BHandEffect, clearZordConditionExecuted, markZordConditionExecuted, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
 import { openKibaShotIfReady, queueKibaShot } from "../rules/legend1/set6AuditFixes";
 import { icyStateForAction, isIcyPhantom, settleIcyPhantoms } from "../rules/legend1/icyLastResort";
 import { applySpecialExtinguisher, beginLionArmor, lionArmorAvailable, openDaidenjinBoomerangIfReady, openPantherClawIfReady, queueDaidenjinBoomerang, queuePantherClaw, settleDarkArmor } from "../rules/legend1/set6NamedEffects348";
@@ -81,6 +81,7 @@ import {
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
 import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
+import { syncConditionalSizes } from "../rules/sizeSync";
 import { openBlueMoonSlash, openChargeInsteadOfBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
 import { applySet8AAfterAction, applyThunderboltSword, isSet8AResident } from "../rules/legend1/set8NamedEffectsA";
@@ -1398,6 +1399,9 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = applyRm3AfterAction(state, next);
   // クロスギャザー XG5 の後処理（rules/xg5/xg5Effects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG5", () => applyXg5AfterAction(state, n0, applyAction)); }
+  // 条件で L/M ユニットになる継続効果（RS-558 ガンマジン等）のサイズを場のカードに合わせる
+  // （印刷サイズしか見ない判定でも S ユニットとして選ばれないように。rules/sizeSync.ts）。
+  if (applyActionDepth === 0) next = syncConditionalSizes(next);
   // XG6-042 の※（手札が0枚のとき撃破）・XG6-025【ここからは私のターンだ】のバトルフェイズの終了（rules/xg6/xg6bEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => applyXg6AfterAction(n0)); }
   if (applyActionDepth === 0 && next.xg6?.endBattlePhase && !hasBlockingInteraction(next) && !next.winner) {
@@ -2525,6 +2529,11 @@ function applyActionCore(
             found.card.instanceId,
           );
           if (!afterZord) return fail("zord_material_required");
+          // パワーゾーンに送る合体（RS-569・XG6-010 等）も追加条件の実行（RS-558【鍵の持ち主の願い】。捨札にしたものは下で拾う）。
+          const fieldAfter = new Set([...afterZord.rush, ...afterZord.battle].map((c) => c.instanceId));
+          zordExecutedIds = [...nextPlayer.rush, ...nextPlayer.battle]
+            .map((c) => c.instanceId)
+            .filter((id) => id !== found.card.instanceId && !fieldAfter.has(id));
           nextPlayer = afterZord;
         } else if (needsZordExtendedMaterial(state.definitions, found.card.cardId)) {
           const extendedIds =
@@ -2650,6 +2659,14 @@ function applyActionCore(
           const { lastZordExecuted: _staleExecuted, ...rest } = nextPlayer;
           nextPlayer = rest as PlayerState;
         }
+        // RS-558【鍵の持ち主の願い】: 追加条件を実行して満たしたか（捨札にした・手札に戻した・ホールドした・相手にドローさせた）。
+        // RS-359【最後の手段】で山札のカードを「捨札にしたことにした」のは実行ではない（grnrngr/faq-card-8 RS-558 Q2）。
+        const usedIcy = nextPlayer.discard.some((c) => zordDiscarded.includes(c.instanceId) && c.icyPhantomDeckIndex !== undefined);
+        const executedCondition =
+          !usedIcy && (zordDiscarded.length > 0 || executed.length > 0 || needsOpponentDrawCost(state.definitions, found.card.cardId));
+        nextPlayer = executedCondition
+          ? markZordConditionExecuted(nextPlayer, found.card.instanceId)
+          : clearZordConditionExecuted(nextPlayer, found.card.instanceId);
       }
 
       let nextStateAfterRush = state;
@@ -2787,8 +2804,7 @@ function applyActionCore(
         ...rushFinal.state,
         log: [...rushFinal.state.log, ...rushFinal.logs],
       };
-      // RS-558【鍵の持ち主の願い】: 「＋」のユニットカードの追加条件を実行して満たしたとき、持ち主は1枚ドローしてもよい。
-      nextState = openKeyHolderWishDraw(nextState, playerId, handFound.card.instanceId, playerId);
+      // RS-558【鍵の持ち主の願い】のドローは「ラッシュしたとき」の処理の中で開く（events/emitUnitRushed.ts。モーフ・カウンターの窓より前）。
 
       if (found.card.cardId === "RS-397") {
         // RS-397【予期せぬ出現】: 敵軍バトルエリアを好きな順に並び替えてもよい（rules/legend1/set6NamedEffectsB.ts）。

@@ -67,6 +67,7 @@ import {
   needsOpponentDrawCost,
   needsZordExtendedMaterial,
 } from "./zordExtended";
+import { clearZordConditionExecuted, markZordConditionExecuted } from "./legend1/set8NamedEffectsB";
 import { canUseMothershipForZordRush } from "./mothership";
 import { buildEffectHoldPayment } from "./commandPayment";
 import { markBattleBlocked } from "./turnModifiers";
@@ -579,7 +580,7 @@ function stripCommandFlags(card: CardInstance): CardInstance {
 }
 
 /** 1体をラッシュエリアに出し、誘発とカウンター窓を処理する。 */
-function placeUnit(state: GameState, instanceId: string): GameState {
+function placeUnit(state: GameState, instanceId: string, executedCondition = false): GameState {
   const pending = state.pendingEffectRush!;
   const owner = state.players[pending.playerId];
   const found = findInZone(owner, pending.fromZone, instanceId);
@@ -594,6 +595,8 @@ function placeUnit(state: GameState, instanceId: string): GameState {
   // XG4-009【緊急出動】: ビークルにライドした状態で出す（rules/xg4/xg4aEffects.ts）。
   if (pending.mountOnInstanceId) nextOwner = { ...nextOwner, rush: nextOwner.rush.map((c) => (c.instanceId === instanceId ? { ...c, mountedOnInstanceId: pending.mountOnInstanceId } : c)) };
   if (pending.blockBattleEntryThisTurn) nextOwner = markBattleBlocked(nextOwner, instanceId);
+  // RS-558【鍵の持ち主の願い】: 「追加条件は満たすこと」の効果のラッシュで追加条件を実行したか（ドローは events/emitUnitRushed.ts）。
+  nextOwner = executedCondition ? markZordConditionExecuted(nextOwner, instanceId) : clearZordConditionExecuted(nextOwner, instanceId);
   const placed = { ...state, ...updatePlayer(state, pending.playerId, nextOwner) };
   // ルール: R-RUSH-24 — 「このとき出したユニットの効果は発動しない」（RS-371【マスキーリボン】等）なら自身の効果を止める。
   const result = finalizeEffectRush(placed, pending.playerId, [instanceId], pending.phasePlayerId, {
@@ -641,7 +644,8 @@ function executeConditionAndPlace(state: GameState): GameState {
         );
   if (!applied) return continuePendingEffectRush(next);
   next = { ...next, ...updatePlayer(next, pending.playerId, applied) };
-  return continueAfterPlacement(placeUnit(next, current.instanceId));
+  // デンジ犬アイシーで「捨札にしたことにした」素材を使ったら、追加条件を実行したことにならない（grnrngr/faq-card-8 RS-558 Q2）。
+  return continueAfterPlacement(placeUnit(next, current.instanceId, (current.icyCount ?? 0) === 0));
 }
 
 function continueAfterPlacement(state: GameState): GameState {
@@ -847,14 +851,14 @@ export function continuePendingEffectRush(state: GameState): GameState {
     if (plan.kind === "none") {
       // 追加条件「相手は1枚ドローする」を実行してから出す。
       if (plan.opponentDraw) next = applyOpponentDrawCost(next, pending.playerId);
-      next = placeUnit(next, head!);
+      next = placeUnit(next, head!, !!plan.opponentDraw);
       continue;
     }
     if (plan.kind === "hold") {
       // 追加条件「追加で自軍コマンドをNつホールドする」: ホールドするコマンドを選ぶ（母艦の代替と同じ手続き）。
       const withHold = withPending(next, {
         ...next.pendingEffectRush!,
-        current: { instanceId: head!, direction: "up", needed: plan.needed, chosen: [] },
+        current: { instanceId: head!, direction: "up", needed: plan.needed, chosen: [], extraHold: true },
       });
       return openMothershipHold(withHold, plan.holdIds, plan.needed);
     }
@@ -866,7 +870,7 @@ export function continuePendingEffectRush(state: GameState): GameState {
         found.card.instanceId,
       );
       if (!applied) continue;
-      next = placeUnit({ ...next, ...updatePlayer(next, pending.playerId, applied) }, head!);
+      next = placeUnit({ ...next, ...updatePlayer(next, pending.playerId, applied) }, head!, true);
       continue;
     }
 
@@ -1094,5 +1098,6 @@ export function continueEffectRushAfterMothershipHold(state: GameState): GameSta
   const cleared = closeChoice(state);
   if (!pending || !current) return cleared;
   const next = withPending(cleared, { ...pending, current: undefined });
-  return continueAfterPlacement(placeUnit(next, current.instanceId));
+  // 「追加で自軍コマンドをホールドする」追加条件の実行（母艦の代わりのホールドは実行ではない: grnrngr/faq-card-8 RS-558 Q1）。
+  return continueAfterPlacement(placeUnit(next, current.instanceId, current.extraHold === true));
 }

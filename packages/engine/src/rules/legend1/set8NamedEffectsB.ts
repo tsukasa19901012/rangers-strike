@@ -8,7 +8,7 @@
  * 判定はできるだけカードの文言（正規化した本文）で行う。構成は rules/legend1/set7NamedEffectsD.ts と同じ。
  */
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, isLargeUnit, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
@@ -251,10 +251,30 @@ export function hasBecomesLIfAnyLText(state: Pick<GameState, "definitions">, car
   return BECOMES_L_IF_ANY_L_RE.test(textOf(state, cardId));
 }
 
+/**
+ * 「自分か相手のLユニットがあれば、これはLユニットになる」能力を持つか（RS-420 大剣人ズバーン・RS-454 ニンジャマン（DSL の
+ * becomes_l_if_l_present）・RS-558 ガンマジン（文言））。
+ */
+export function hasBecomesLAbility(state: Pick<GameState, "definitions">, cardId: string): boolean {
+  // 行動のたびに場・手札のカードを見るので、定義表ごとにカード ID で覚える。
+  let memo = becomesLMemo.get(state.definitions);
+  if (!memo) becomesLMemo.set(state.definitions, (memo = new Map()));
+  let hit = memo.get(cardId);
+  if (hit === undefined) {
+    hit = isSameCardIdentity(cardId, "RS-420") || cardHasGrantKeyword(cardId, "becomes_l_if_l_present") || hasBecomesLIfAnyLText(state, cardId);
+    memo.set(cardId, hit);
+  }
+  return hit;
+}
+const becomesLMemo = new WeakMap<object, Map<string, boolean>>();
+
 /** 条件つきの能力に頼らずに L ユニットであるか（印刷サイズ L、または【再生巨大化能力】）。 */
-export function baseLargeNow(state: Pick<GameState, "players" | "definitions">, card: CardInstance): boolean {
-  const def = getDefinition(state.definitions, card.cardId);
+export function baseLargeNow(state: Pick<GameState, "players" | "definitions">, card0: CardInstance): boolean {
+  const def = getDefinition(state.definitions, card0.cardId);
   if (def?.type !== "unit") return false;
+  // 「ほかの L があれば L」の能力で付けた L（rules/sizeSync.ts）は条件つきの L なので数えない
+  // （互いに支え合うと、もとの L ユニットが離れても L のままになる）。
+  const card = card0.sizeFromSync && hasBecomesLAbility(state, card0.cardId) ? { ...card0, sizeOverride: undefined } : card0;
   // RK-013 Jパワー・RS-255 巨大化爆弾を重ねたユニットも L（core/catalog.ts unitSizeOf）。
   if (isLargeUnit(state.definitions, card)) return true;
   const ownerId = ownerOf(state, card.instanceId);
@@ -795,41 +815,67 @@ export function set8BRequiresBattleEntry(state: GameState, playerId: PlayerId, c
 // 「これが自軍エリアにある間、自分も相手も次のようにする⇒必要パワーに「＋」を持つユニットカードの追加条件を実行して満たしたとき、
 //  そのカードの持ち主は1枚ドローしてもよい。」（atwiki/page-1186）
 // 追加条件を「実行して」満たした＝追加条件で合体ユニット等を捨札にした（場の状況を参照するだけの追加条件は対象外。
-// grnrngr/faq-card-8 RS-558 Q3）。core/applyAction.ts の手札からのラッシュから呼ぶ。
+// grnrngr/faq-card-8 RS-558 Q3）。実行したラッシュは PlayerState.zordExecutedRushes に記録し（手札から: core/applyAction.ts、
+// 効果で: rules/effectRush.ts）、events/emitUnitRushed.ts の「ラッシュしたとき」の処理でドローを開く。
 
 const KEY_HOLDER_WISH_RE = /自分も相手も次のようにする⇒必要パワーに「[+＋]」を持つユニットカードの追加条件を実行して満たしたとき、そのカードの持ち主は1枚ドローしてもよい/;
 export const KEY_HOLDER_WISH_EFFECT_ID = "rs558_key_holder_wish";
 
-export function openKeyHolderWishDraw(state: GameState, ownerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
+/** 追加条件を実行して満たしてラッシュしたことを記録する（手札からのラッシュ: core/applyAction.ts、効果のラッシュ: rules/effectRush.ts）。 */
+export function markZordConditionExecuted(player: PlayerState, rushedInstanceId: string): PlayerState {
+  const marks = (player.zordExecutedRushes ?? []).filter((id) => id !== rushedInstanceId);
+  return { ...player, zordExecutedRushes: [...marks, rushedInstanceId] };
+}
+
+/** 追加条件を実行しなかったラッシュでは、前の記録を消す（同じカードを出し直したときに残らないように）。 */
+export function clearZordConditionExecuted(player: PlayerState, rushedInstanceId: string): PlayerState {
+  const marks = player.zordExecutedRushes;
+  if (!marks?.includes(rushedInstanceId)) return player;
+  const rest = marks.filter((id) => id !== rushedInstanceId);
+  if (rest.length > 0) return { ...player, zordExecutedRushes: rest };
+  const { zordExecutedRushes: _drop, ...others } = player;
+  return others as PlayerState;
+}
+
+/**
+ * ラッシュしたユニットの「ラッシュしたとき」の処理の前に呼ぶ（events/emitUnitRushed.ts）。追加条件を実行して満たした「＋」のユニット
+ * なら、そのときに場にある【鍵の持ち主の願い】（自軍・敵軍の全部）を返し、記録を消す。ドローの選択は openKeyHolderWishDraw で開く
+ * （RS-330 マジレジェンドの「ラッシュしたとき」で敵軍のガンマジンが山札に戻っても、追加条件を満たしたときにあったので発動する）。
+ */
+export function takeKeyHolderWishSources(state: GameState, ownerId: PlayerId, rushedInstanceId: string): { state: GameState; sources: CardInstance[] } {
   const owner = state.players[ownerId];
-  const discarded = owner.lastZordDiscard?.rushedInstanceId === rushedInstanceId ? owner.lastZordDiscard.instanceIds : [];
-  // 手札に戻す（XG2-080 リュウキドラグレッダー「自軍「仮面ライダー龍騎」1体を手札に戻す」）・コマンドをホールドする等も実行に入る。
-  const executed = owner.lastZordExecuted?.rushedInstanceId === rushedInstanceId ? owner.lastZordExecuted.instanceIds : [];
-  if (discarded.length === 0 && executed.length === 0) return state;
-  // RS-359【最後の手段】で山札のカードを捨札にして満たした（「捨札にしたことにできる」）のは追加条件の実行ではない
-  // （grnrngr/faq-card-8 RS-558 Q2）。
-  const usedReplacement = owner.discard.some(
-    (c) => discarded.includes(c.instanceId) && c.icyPhantomDeckIndex !== undefined,
+  if (!owner.zordExecutedRushes?.includes(rushedInstanceId)) return { state, sources: [] };
+  const next: GameState = { ...state, players: { ...state.players, [ownerId]: clearZordConditionExecuted(owner, rushedInstanceId) } };
+  const rushed = fieldUnits(next, ownerId).find((c) => c.instanceId === rushedInstanceId);
+  if (!rushed || !powerCostHasPlus(getDefinition(next.definitions, rushed.cardId))) return { state: next, sources: [] };
+  const sources = (["player1", "player2"] as const).flatMap((pid) =>
+    fieldUnits(next, pid).filter((c) => KEY_HOLDER_WISH_RE.test(textOf(next, c.cardId))),
   );
-  if (usedReplacement) return state;
-  const rushed = fieldUnits(state, ownerId).find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || !powerCostHasPlus(getDefinition(state.definitions, rushed.cardId))) return state;
-  let source: CardInstance | undefined;
-  for (const pid of ["player1", "player2"] as const) {
-    source ??= fieldUnits(state, pid).find((c) => KEY_HOLDER_WISH_RE.test(textOf(state, c.cardId)));
+  return { state: next, sources };
+}
+
+/**
+ * 【鍵の持ち主の願い】1つにつき1回ずつ、ラッシュしたカードの持ち主が1枚ドローしてもよい（同じ継続効果は重複する: docs/rules
+ * R-CONT-01、grnrngr/faq-card-1 RS-030 Q1 等）。手札から・効果で（ランドバルカン RS-005、ゴセイレッド×ゴーカイレッド SX-009 等
+ * 「追加条件は満たすこと」）のどちらのラッシュでも（atwiki/page-1186）。モーフ・カウンター（「ラッシュされたとき」）の窓より前に開く。
+ */
+export function openKeyHolderWishDraw(state: GameState, ownerId: PlayerId, sources: CardInstance[], phasePlayerId: PlayerId): GameState {
+  if (sources.length === 0 || state.players[ownerId].deck.length === 0) return state;
+  let next = state;
+  for (const source of sources) {
+    next = openOrQueue(next, {
+      playerId: ownerId,
+      effectId: KEY_HOLDER_WISH_EFFECT_ID,
+      sourceCardId: source.cardId,
+      sourceInstanceId: source.instanceId,
+      kind: "optional_deck_draw",
+      phasePlayerId,
+      validInstanceIds: ["draw"],
+      selectedInstanceIds: [],
+      optional: true,
+    });
   }
-  if (!source || owner.deck.length === 0) return state;
-  return openOrQueue(state, {
-    playerId: ownerId,
-    effectId: KEY_HOLDER_WISH_EFFECT_ID,
-    sourceCardId: source.cardId,
-    sourceInstanceId: source.instanceId,
-    kind: "optional_deck_draw",
-    phasePlayerId,
-    validInstanceIds: ["draw"],
-    selectedInstanceIds: [],
-    optional: true,
-  });
+  return next;
 }
 
 // ---------------------------------------------------------------------------

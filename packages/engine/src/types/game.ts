@@ -115,6 +115,11 @@ export type CardInstance = {
    * ※「Mユニットになり」を優先したとき（rules/xg3/xg3Fields.ts。atwiki/page-211 Q8）。
    */
   sizeOverride?: "S" | "M" | "L";
+  /**
+   * sizeOverride が rules/sizeSync.ts の後処理で付けたもの（条件で L/M になる継続効果: RS-558 ガンマジン等の※「自分か相手のLユニットが
+   * あれば」、RS-539【再生巨大化能力】、RS-527 バルジオンにライド、XG3-029 の※）。条件が崩れたら・場を離れたら外す。
+   */
+  sizeFromSync?: boolean;
   /** XG1-048【エレキ光線】で選ばれたターン番号（そのターンを終えるとき隣のユニットが撃破される）。 */
   electroBeamTurn?: number;
   /** XG7-001〜XG7-068 のこのターンだけの付与（クロス・ライドオフ不可。rules/xg7/xg7Types.ts）。 */
@@ -147,6 +152,11 @@ export type PlayerState = {
   lastZordDiscard?: { rushedInstanceId: string; instanceIds: string[] };
   /** 「＋」の追加条件を実行して動かしたカード（手札に戻す・ホールドする等。RS-558【鍵の持ち主の願い】）。 */
   lastZordExecuted?: { rushedInstanceId: string; instanceIds: string[] };
+  /**
+   * 追加条件を実行して満たしてラッシュしたユニット（手札からのラッシュも効果のラッシュも）。RS-558【鍵の持ち主の願い】のドローを
+   * 「ラッシュしたとき」の処理（events/emitUnitRushed.ts）で見て消す。
+   */
+  zordExecutedRushes?: string[];
   /** RS-432 隠流マキビシ: 現在のバトルフェイズが始まったときに受けていたダメージ（「そのバトルフェイズ中に受けたダメージ」）。 */
   damageAtBattlePhaseStart?: number;
   /** damage_gate_battle_entry: 敵軍ターン中にダメージを受けた（自軍ターン終了で消える）。 */
@@ -1709,6 +1719,8 @@ export type PendingEffectRush = {
     icyPending?: string;
     /** デンジ犬アイシーで山札から捨札にした素材のカード（合体の枠の割り当てに使う）。 */
     icyChosen?: string[];
+    /** 追加条件「追加で自軍コマンドをNつホールドする」を実行している（母艦の代わりのホールドではない。RS-558 のドローに使う）。 */
+    extraHold?: boolean;
   };
 };
 
