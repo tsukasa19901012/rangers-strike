@@ -1,0 +1,60 @@
+/**
+ * 「ユニット」を選ぶ効果でビークルを選べない（ビークルはユニットではない。R-TGT-01）。
+ * ユーザー報告（2026-12-10）「ガオメインバスターでビークルが倒せる」（RS-245。DSL の select_unit × zones の絞り込み漏れ）、
+ * 続けて「RS-448 ダイナイエローでも選べた」（rules/legend1/set7NamedEffectsA.ts の候補づくり）から、全カードの効果を
+ * 敵軍・自軍のバトルエリア・ラッシュエリアにビークル（RK-045 オートバジンVM S・RM-024 ギャビオン M）を足した盤面で進め、
+ * 効果の選択の合法手にビークルが入らないかを見る。本文に「ビークル」「カード」とある効果（ビークルを選ぶ・場のカードを選ぶ）は除く。
+ */
+import { describe, expect, it } from "vitest";
+import type { CardInstance, GameState } from "../types/game";
+import { getLegalActions } from "../core/legalActions";
+import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, type Probe, type Tweak } from "./effectBoard";
+
+const V = (id: string, tag: string, extra: Partial<CardInstance> = {}) => mk(id, { instanceId: `${id}~V${tag}`, ...extra });
+
+const addVehicles: Tweak = (s) => {
+  const add = (pid: "player1" | "player2", side: string) => {
+    const p = s.players[pid];
+    return { ...p, battle: [...p.battle, V("RK-045", `${side}b`)], rush: [...p.rush, V("RM-024", `${side}r`)] };
+  };
+  return { ...s, players: { ...s.players, player1: add("player1", "o"), player2: add("player2", "e") } };
+};
+
+/** 本文で「ビークル」や「カード」（種類を問わない）を選ぶ効果。 */
+const mayPickVehicle = (text: string) => /ビークル|カード/.test(text);
+/** 選んでいない効果（バトルエリアの並べ替え。ビークルも場所を持つ）。 */
+const NOT_CHOOSING = new Set(["RS-397"]);
+
+describe("「ユニット」を選ぶ効果でビークルを選べない", () => {
+  it("全カードの効果の選択にビークルが入らない", async () => {
+    const hits = new Set<string>();
+    const probe = (d: { id: string; name: string; type: string; text?: string }, where: string): Probe => ({
+      see: (s: GameState) => {
+        if (mayPickVehicle(d.text ?? "") || NOT_CHOOSING.has(d.id)) return;
+        const c = s.pendingEffectChoice;
+        if (!c) return;
+        for (const a of getLegalActions(s)) {
+          if (/^(battle|attack|strike|ride|move_to_battle)/.test(a.type)) continue;
+          for (const id of JSON.stringify(a).match(/"[A-Z0-9]+-\d+~V[a-z]+"/g) ?? []) {
+            hits.add(`${d.id} ${d.name} (${where}, ${c.effectId}) ${a.type} ${id}`);
+          }
+        }
+      },
+    });
+    const targets = [...allFieldCards, ...allOperations];
+    for (const d of targets) {
+      // カード 1 枚ごとに処理を返す（vitest の onTaskUpdate の時間切れを避ける。morphOnEffectEntryAllCards.test.ts と同じ）。
+      await new Promise((resolve) => setImmediate(resolve));
+      for (const policy of ["first", "last"] as const) {
+        if (d.type === "operation") {
+          checkOperation(d, policy, undefined, addVehicles, probe(d, "op"));
+          continue;
+        }
+        checkOnRush(d, policy, undefined, addVehicles, probe(d, "rush"));
+        checkEnterBattle(d, policy, undefined, addVehicles, probe(d, "enter"));
+        checkActivations(d, policy, addVehicles, () => probe(d, "act"));
+      }
+    }
+    expect([...hits].sort()).toEqual([]);
+  }, 900_000);
+});

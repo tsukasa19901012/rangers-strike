@@ -60,10 +60,11 @@ function shuffle<T>(cards: T[]): T[] {
 
 function fieldUnits(state: GameState, playerId: PlayerId): Array<{ card: CardInstance; zone: "rush" | "battle" }> {
   const p = state.players[playerId];
+  // ビークルとビークルとして扱っているユニットを除く（rules/unitNow.ts。2026-12-10 報告）。
   return [
     ...p.battle.map((card) => ({ card, zone: "battle" as const })),
     ...p.rush.map((card) => ({ card, zone: "rush" as const })),
-  ];
+  ].filter((u) => isUnitNow(state, playerId, u.card));
 }
 
 function countS(state: GameState, playerId: PlayerId): number {

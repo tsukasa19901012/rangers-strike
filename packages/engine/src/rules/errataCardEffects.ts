@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { fieldUnitsNow } from "./unitNow";
 import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
@@ -99,8 +100,7 @@ function beginBlayRouzer(state: GameState, ctx: GrantKeywordContext): GameState 
 }
 
 function enemySUnitsToHold(state: GameState, playerId: PlayerId): string[] {
-  const enemy = state.players[opponent(playerId)];
-  return fieldUnits(enemy)
+  return fieldUnitsNow(state, opponent(playerId))
     .filter((c) => !c.commandHeld && isSmallUnit(state.definitions, c))
     .map((c) => c.instanceId);
 }
@@ -357,7 +357,7 @@ function resolveImaginPower(
       break;
     case "ウラタロス": {
       // 特徴「女」を持つ敵軍ユニットを1体選び、持ち主のパワーゾーンに送る。
-      const targets = fieldUnits(next.players[opponent(playerId)])
+      const targets = fieldUnitsNow(next, opponent(playerId))
         .filter((c) => (getDefinition(next.definitions, c.cardId)?.features ?? []).includes("女"))
         .map((c) => c.instanceId);
       if (targets.length > 0) {
@@ -379,7 +379,7 @@ function resolveImaginPower(
     case "リュウタロス": {
       // 自軍捨札の特徴「獣」を持つユニットカードの枚数以下の必要パワーを持つ敵軍ユニットを1体撃破。
       const limit = countDiscardFeatureUnits(next, playerId, "獣");
-      const targets = fieldUnits(next.players[opponent(playerId)])
+      const targets = fieldUnitsNow(next, opponent(playerId))
         .filter((c) => {
           const def = getDefinition(next.definitions, c.cardId);
           return def?.type === "unit" && parsePowerCost(def.powerCost) <= limit;
@@ -436,9 +436,8 @@ const ELECTRO_BEAM_PICK = "ereki_hikari_pick";
  * あるとき、選んだユニットと隣り合っているユニットは、そのターンを終えるとき撃破される。
  */
 function beginElectroBeam(state: GameState, ctx: GrantKeywordContext): GameState | null {
-  const enemy = state.players[opponent(ctx.playerId)];
-  // 「相手に選ばれない」ユニット（XG1-074 等）は選べない。
-  const targets = fieldUnits(enemy)
+  // 「相手に選ばれない」ユニット（XG1-074 等）は選べない。ビークルはユニットではない（rules/unitNow.ts）。
+  const targets = fieldUnitsNow(state, opponent(ctx.playerId))
     .filter((c) => isSmallUnit(state.definitions, c) && isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId, ctx.playerId))
     .map((c) => c.instanceId);
   if (targets.length === 0) return null;
@@ -1090,7 +1089,7 @@ function resolveKiryoku(state: GameState, playerId: PlayerId, instanceId: string
       },
     };
   }
-  const targets = fieldUnits(held.players[opponent(playerId)])
+  const targets = fieldUnitsNow(held, opponent(playerId))
     .filter((c) => isSmallUnit(held.definitions, c))
     .map((c) => c.instanceId);
   const cleared = clearPending(held, pending.phasePlayerId);

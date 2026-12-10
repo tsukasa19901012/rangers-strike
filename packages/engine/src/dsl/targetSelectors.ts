@@ -7,6 +7,7 @@ import { opponent } from "../core/helpers";
 import { findOwnUnit } from "../core/modifiers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { zubaanIsLarge } from "../rules/legend1/set6NamedEffectsB";
+import { isUnitNow } from "../rules/unitNow";
 
 type FieldZone = keyof Pick<PlayerState, "hand" | "discard" | "power" | "command" | "rush" | "battle">;
 
@@ -54,6 +55,9 @@ function matchesFilter(
     if (bp % 1000 !== filter.bpLastThreeDigits) return false;
   }
   if (filter.cardType && filter.cardType !== "any" && def?.type !== filter.cardType) return false;
+  // ユニットのカードでもビークルとして扱っている間（RK-280・RK-281・XG2-082 のホールド中/ライドされている間、RM-020・RM-023）はユニットではない
+  // （rules/unitNow.ts）。「ユニットを選び」の候補に入れない。
+  if (filter.cardType === "unit" && ownerId && !isUnitNow(state, ownerId, card)) return false;
   // 効果でサイズが変わったユニット（RS-255 巨大化爆弾を重ねたユニットは「Lユニット」、「自分か相手のLユニットがあれば、
   // これはLユニットになり」RS-420・RS-672 等）は変わったサイズで判定する。
   if (filter.size && currentSize(state, card) !== filter.size) return false;
@@ -88,6 +92,11 @@ export function augmentChooseValidSelector(
   kind: EffectChoiceKind,
 ): TargetSelector {
   if (kind !== "select_unit") return valid;
+  // 「敵軍ラッシュエリアかバトルエリアの…」のように複数ゾーン（zones）にまたがる選択も、各ゾーンでユニットに絞る。
+  // 絞らないとビークル（XG7-031 新サイクロン号など）が「Sユニット」の候補に入る（RS-245 ガオメインバスター報告、2026-12-10）。
+  if (valid.type === "zones") {
+    return { ...valid, zones: valid.zones.map((part) => ({ ...part, filter: withUnitTypeFilter(part.filter) })) };
+  }
   if (valid.type !== "zone") return valid;
   return { ...valid, filter: withUnitTypeFilter(valid.filter) };
 }

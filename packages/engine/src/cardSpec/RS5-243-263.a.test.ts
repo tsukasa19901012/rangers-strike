@@ -310,6 +310,28 @@ describe("RS-245 ガオメインバスター", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:er")).toBe("discard");
   });
 
+  // 2026-12-10 報告（共有盤面 GATG3dSH）: 敵軍バトルエリアのビークル XG7-031 新サイクロン号を選んで撃破できた。
+  // 「Sユニット」なのでビークルは選べない（ビークルはユニットではない。R-TGT-01）。
+  it("RS-245: 敵軍の S ビークル（XG7-031 新サイクロン号）は選べない（出典: atwiki/page-420「敵軍Sユニット」・2026-12-10 報告）", () => {
+    let s = gao({ battle: [inst("XG7-031", "cy"), inst("TST-UNIT-0", "es")], rush: [inst("TST-UNIT-0", "er")] });
+    s = payAndUse(s, "player1", "RS-245:gb");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:er", "TST-UNIT-0:es"]);
+  });
+
+  it("RS-245: 敵軍に S ビークルしかなければ何も撃破されない（ビークルは残る）（出典: atwiki/page-420・2026-12-10 報告）", () => {
+    let s = gao({ battle: [inst("XG7-031", "cy")] });
+    const r = tryPayAndUse(s, "player1", "RS-245:gb");
+    if (r.ok) s = settle(r.state);
+    expect(s.pendingEffectChoice?.validInstanceIds ?? []).not.toContain("XG7-031:cy");
+    expect(zoneOf(s, "player2", "XG7-031:cy")).toBe("battle");
+  });
+
+  it("RS-245: ビークルとして扱っているユニット（ホールド状態の RK-280）は選べない（出典: RK-280 本文・rules/unitNow.ts）", () => {
+    let s = gao({ battle: [{ ...inst("RK-280", "veh"), commandHeld: true }, inst("TST-UNIT-0", "es")] });
+    s = payAndUse(s, "player1", "RS-245:gb");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:es"]);
+  });
+
   // 「撃破する」なので「撃破されて捨札になったとき」の効果が誘発する（ファイズAF: 捨札からファイズをラッシュエリアに出す）
   it("RS-245: 撃破なので、撃破されたユニットの「撃破されて捨札になったとき」の効果が働く（出典: atwiki/page-420「撃破する」・RK-203 本文）", () => {
     let s = gao({ battle: [inst("RK-203", "af")], discard: [inst("RK-064", "faiz")] });

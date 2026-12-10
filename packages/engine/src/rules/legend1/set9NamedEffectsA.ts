@@ -7,6 +7,7 @@
  *   applyAction の後処理（RS-607 の続き・RS-613 のホールド待ち・RS-623 の重ねたカード）。
  * 構成は rules/legend1/set8NamedEffectsC.ts と同じ。
  */
+import { fieldUnitsNow } from "../unitNow";
 import { lookCtx, openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -1260,7 +1261,8 @@ const BLIZZARD_BUDGET = 8000;
 
 function blizzardCandidates(state: GameState, playerId: PlayerId, selected: string[]): string[] {
   const enemyId = opponent(playerId);
-  const all = fieldUnits(state, enemyId);
+  // ビークルはユニットではない（rules/unitNow.ts。2026-12-10 報告）。
+  const all = fieldUnitsNow(state, enemyId);
   const used = selected.reduce((sum, id) => sum + printedBp(state, all.find((c) => c.instanceId === id)?.cardId ?? ""), 0);
   return all
     .filter((c) => !selected.includes(c.instanceId) && used + printedBp(state, c.cardId) <= BLIZZARD_BUDGET)
