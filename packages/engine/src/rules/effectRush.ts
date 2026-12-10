@@ -47,6 +47,8 @@ import {
   isValidZordUpMaterial,
   needsZordMaterial,
   requiresAllFusionPartners,
+  resolveZordUpCondition,
+  zordOffersCommandOrDiscard,
 } from "./zord";
 import {
   applyMultipleZordDownMaterials,
@@ -224,8 +226,12 @@ type EffectRushPlan =
       kind: "up" | "down";
       materials: string[];
       needed: number;
-      /** 「コマンドゾーンに送るか捨札にする」で送り先を選べる。 */
+      /**
+       * 「コマンドゾーンに送るか捨札にする」「自軍ゾーンに送る」（XG2-005〜007。"discard" はパワーゾーン）で送り先を選べる。
+       */
       destinationChoice: boolean;
+      /** 「それぞれ」: 1体ごとに送り先を選ぶ（grnrngr/faq-card-4 RS-196 Q2）。 */
+      perUnitDestination?: boolean;
       /** 母艦の代替でホールドできるコマンド（必要数以上あるときだけ）。 */
       mothershipHoldIds?: string[];
       /** 必要パワー「－」: 必要パワーも満たしているので、追加条件を使わずに出すこともできる（EFFECT_RUSH_PAY_MODE で選ぶ）。 */
@@ -351,11 +357,17 @@ export function planEffectRush(
     const mothershipHoldIds = effectRushMothershipHoldIds(state, playerId, card, needed);
     const icySupply = icySupplyCount(state, playerId, card);
     if (materials.length + icySupply < needed && !mothershipHoldIds) return null;
+    // 送り先を選ぶ追加条件は手札からのラッシュ（rules/zordSetup.ts needsDestinationChoice）と同じ判定にする。
+    // 2026-12-10: 「send_s_unit_to_command_or_discard」だけにしていたので、RS-605 異次元からの翼で出すスカイアルファー
+    // （「自軍ゾーンに送る」）の素材が選べずにパワーゾーンへ送られた（X の不具合報告 #レンストアプリ改善）。
+    const conditionId = resolveZordUpCondition(state.definitions, card.cardId)?.conditionId ?? getZordCondition(card.cardId);
+    const destinationChoice = zordOffersCommandOrDiscard(card.cardId, conditionId);
     return {
       kind: "up",
       materials,
       needed,
-      destinationChoice: getZordCondition(card.cardId) === "send_s_unit_to_command_or_discard",
+      destinationChoice,
+      ...(destinationChoice && destinationPerUnit(def) ? { perUnitDestination: true } : {}),
       mothershipHoldIds,
     };
   }
@@ -640,7 +652,9 @@ function executeConditionAndPlace(state: GameState): GameState {
           found.card.cardId,
           found.card.instanceId,
           current.chosen,
-          current.destination ?? "discard",
+          current.perUnitDestination
+            ? current.chosen.map((_, i) => current.destinations?.[i] ?? current.destination ?? "discard")
+            : (current.destination ?? "discard"),
         );
   if (!applied) return continuePendingEffectRush(next);
   next = { ...next, ...updatePlayer(next, pending.playerId, applied) };
@@ -814,6 +828,11 @@ function proceedMaterials(state: GameState): GameState {
       withPending(state, { ...state.pendingEffectRush!, current: undefined }),
     );
   }
+  if (current.perUnitDestination && current.destination !== undefined) {
+    // 「それぞれ」: 選んだ送り先は次の1体の分。候補がちょうどでも、どれをその送り先にするかを選ぶ（残りが1体なら自動）。
+    if (materials.length === 1) return addMaterial(state, materials[0]!);
+    return openMaterialChoice(state, materials);
+  }
   if (materials.length === remainingNeeded) {
     return executeConditionAndPlace(
       withPending(state, {
@@ -823,6 +842,21 @@ function proceedMaterials(state: GameState): GameState {
     );
   }
   return openMaterialChoice(state, materials);
+}
+
+/** 素材を1体選んだ。「それぞれ」なら、その1体の送り先を記録し、次の1体の送り先を聞く。 */
+function addMaterial(state: GameState, instanceId: string): GameState {
+  const pending = state.pendingEffectRush!;
+  const current = pending.current!;
+  const chosen = [...current.chosen, instanceId];
+  if (!current.perUnitDestination) {
+    return proceedMaterials(withPending(state, { ...pending, current: { ...current, chosen } }));
+  }
+  const destinations = [...(current.destinations ?? []), current.destination ?? "discard"];
+  const next = withPending(state, { ...pending, current: { ...current, chosen, destinations } });
+  const remainingNeeded = current.needed - chosen.length - (current.icyCount ?? 0);
+  if (remainingNeeded <= 0) return executeConditionAndPlace(next);
+  return askDestination(next);
 }
 
 /**
@@ -894,43 +928,68 @@ export function continuePendingEffectRush(state: GameState): GameState {
         optional: !pending.forced,
       });
     }
-    return beginMaterials(withCurrent, plan, owner);
+    return beginMaterials(withCurrent, plan);
   }
   return next;
+}
+
+/** 「それぞれ」の付いた追加条件（1体ごとに送り先を選ぶ。grnrngr/faq-card-4 RS-196 Q2）。 */
+function destinationPerUnit(def: CardDefinition): boolean {
+  return /それぞれ/.test((resolveRushAdditionalCondition(def.id, def)?.text ?? "").normalize("NFKC"));
+}
+
+/**
+ * 送り先にコマンドゾーンを選べるか（出すユニットがまだ元の場所にある時点。RS-197 Q4）。
+ * 「それぞれ」は次の1体が入る空き、「それぞれ」の無い条件は送る素材すべてが入る空きが要る（atwiki/page-1158 Q1）。
+ */
+function commandZoneTakesNext(state: GameState): boolean {
+  const pending = state.pendingEffectRush!;
+  const current = pending.current!;
+  const owner = state.players[pending.playerId];
+  const sent = (current.destinations ?? []).filter((d) => d === "command").length;
+  const room = COMMAND_ZONE_MAX - owner.command.length - sent;
+  return current.perUnitDestination ? room >= 1 : room >= current.needed;
+}
+
+/** 送り先の選択を開く。コマンドゾーンに空きが無ければ捨札（パワーゾーンに送る追加条件ではパワーゾーン）にして進む。 */
+function askDestination(state: GameState, mothershipHoldIds?: string[]): GameState {
+  const pending = state.pendingEffectRush!;
+  const current = pending.current!;
+  if (!commandZoneTakesNext(state)) {
+    // ルール: R-ADD-04 — 空きがあっても捨札を選べる。空きが無ければ捨札（RS-120 Q1）。
+    return proceedMaterials(withPending(state, { ...pending, current: { ...current, destination: "discard" } }));
+  }
+  return openChoice(withPending(state, { ...pending, current: { ...current, destination: undefined } }), {
+    effectId: EFFECT_RUSH_DESTINATION,
+    sourceCardId: pending.sourceCardId,
+    sourceInstanceId: current.instanceId,
+    kind: "confirm",
+    validInstanceIds: mothershipHoldIds ? ["command", "discard", "mothership"] : ["command", "discard"],
+    optional: !pending.forced,
+  });
 }
 
 /** 追加条件の素材の選択を始める（current を置いた状態から）。 */
 function beginMaterials(
   withCurrent: GameState,
   plan: Extract<EffectRushPlan, { kind: "up" | "down" | "extended" }>,
-  owner: PlayerState,
 ): GameState {
   const pending = withCurrent.pendingEffectRush!;
-  const head = pending.current!.instanceId;
   if (plan.kind === "extended") return proceedMaterials(withCurrent);
   const materialsAvailable = plan.materials.length >= plan.needed;
   if (plan.mothershipHoldIds && !materialsAvailable) {
     return openMothershipHold(withCurrent, plan.mothershipHoldIds, plan.needed);
   }
   if (plan.destinationChoice) {
-    // ルール: R-ADD-04 — 空きがあっても捨札を選べる。空きが無ければ捨札（RS-120 Q1）。
-    // 判定は出すユニットがまだ元の場所にある時点（RS-197 Q4）。
-    if (owner.command.length >= COMMAND_ZONE_MAX) {
-      return proceedMaterials(
-        withPending(withCurrent, {
-          ...withCurrent.pendingEffectRush!,
-          current: { ...withCurrent.pendingEffectRush!.current!, destination: "discard" },
-        }),
-      );
-    }
-    return openChoice(withCurrent, {
-      effectId: EFFECT_RUSH_DESTINATION,
-      sourceCardId: pending.sourceCardId,
-      sourceInstanceId: head,
-      kind: "confirm",
-      validInstanceIds: plan.mothershipHoldIds ? ["command", "discard", "mothership"] : ["command", "discard"],
-      optional: !pending.forced,
+    const withPlan = withPending(withCurrent, {
+      ...pending,
+      current: {
+        ...pending.current!,
+        destinationChoice: true,
+        ...(plan.perUnitDestination ? { perUnitDestination: true, destinations: [] } : {}),
+      },
     });
+    return askDestination(withPlan, plan.mothershipHoldIds);
   }
   return proceedMaterials(withCurrent);
 }
@@ -1028,7 +1087,7 @@ export function resolveEffectRushChoice(
     const found = findInZone(owner, pending.fromZone, current.instanceId);
     const plan = found ? planEffectRush(state, pending.playerId, found.card, pending.requireConditions, pending.ignorePowerCost) : null;
     if (!plan || plan.kind !== "down") return { error: "invalid_target" };
-    return { state: beginMaterials(closeChoice(state), plan, owner) };
+    return { state: beginMaterials(closeChoice(state), plan) };
   }
 
   // 素材選択
@@ -1040,10 +1099,7 @@ export function resolveEffectRushChoice(
   ) {
     return { state: activateIcy(closeChoice(state), instanceId) };
   }
-  const next = closeChoice(
-    withPending(state, { ...pending, current: { ...current, chosen: [...current.chosen, instanceId] } }),
-  );
-  return { state: proceedMaterials(next) };
+  return { state: addMaterial(closeChoice(state), instanceId) };
 }
 
 /** 効果ラッシュの選択をスキップする（「出してもよい」を出さない）。 */

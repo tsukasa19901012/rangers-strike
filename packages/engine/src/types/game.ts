@@ -1712,7 +1712,14 @@ export type PendingEffectRush = {
     direction: "up" | "down" | "extended";
     needed: number;
     chosen: string[];
+    /** 送り先（「自軍ゾーンに送る」XG2-005〜007 では "discard" がパワーゾーン）。「それぞれ」では次に選ぶ1体の送り先。 */
     destination?: "command" | "discard";
+    /** 送り先を選ぶ追加条件（「コマンドゾーンに送るか捨札にする」「自軍ゾーンに送る」）。 */
+    destinationChoice?: boolean;
+    /** 「それぞれ」: 1体ごとに送り先を選ぶ（grnrngr/faq-card-4 RS-196 Q2）。 */
+    perUnitDestination?: boolean;
+    /** 「それぞれ」: chosen の各素材の送り先。 */
+    destinations?: ("command" | "discard")[];
     /** RS-359 デンジ犬アイシー【最後の手段】で山札から捨札にして「捨札にしたことにした」素材の数。 */
     icyCount?: number;
     /** デンジ犬アイシーを捨札にして、山札から素材のカードを選んでいる途中のアイシー。 */

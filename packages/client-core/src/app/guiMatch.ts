@@ -801,9 +801,13 @@ export class GuiMatch {
     const choice = state.pendingEffectChoice;
     const zordDest = setup?.playerId === HUMAN && setup.step === "destination";
     const riderDest = choice?.playerId === HUMAN && choice.effectId === "rider_pass_destination";
-    if (!zordDest && !riderDest) return null;
+    // 効果ラッシュ（RS-605 異次元からの翼 等）の追加条件の送り先（engine rules/effectRush.ts）。母艦で払うボタンは残す。
+    const effectDest = choice?.playerId === HUMAN && choice.effectId === "effect_rush_destination";
+    if (!zordDest && !riderDest && !effectDest) return null;
     const isDest = (a: GameAction) =>
-      zordDest ? a.type === "resolve_zord_setup" && a.destination !== undefined : a.type === "resolve_effect_choice";
+      zordDest
+        ? a.type === "resolve_zord_setup" && a.destination !== undefined
+        : a.type === "resolve_effect_choice" && (!effectDest || a.instanceId === "command" || a.instanceId === "discard");
     const isMaterial = (a: GameAction) =>
       zordDest ? a.type === "resolve_zord_setup" && a.materialInstanceId !== undefined && a.destination === undefined : false;
     const byCard = new Map<string, MenuItem[]>();
@@ -821,7 +825,8 @@ export class GuiMatch {
         .filter((a) =>
           zordDest
             ? a.type === "resolve_zord_setup" && a.materialInstanceId !== undefined && after.pendingZordSetup?.step === "material"
-            : a.type === "resolve_effect_choice" && after.pendingEffectChoice?.effectId === "rider_pass_material",
+            : a.type === "resolve_effect_choice" &&
+              after.pendingEffectChoice?.effectId === (effectDest ? "effect_rush_material" : "rider_pass_material"),
         );
       for (const material of materials) {
         const id = material.type === "resolve_zord_setup" ? material.materialInstanceId! : (material as { instanceId: string }).instanceId;

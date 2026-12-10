@@ -100,6 +100,24 @@ describe("RS-605 異次元からの翼", () => {
     expect(["command", "discard"]).toContain(zoneOf(s, "player1", "TST-UNIT-0:s"));
   });
 
+  it("RS-605: スカイアルファー（「自軍Sユニット1体を自軍ゾーンに送る」）を出すとき、S ユニットの送り先にコマンドゾーンもパワーゾーンも選べる（出典: atwiki/page-1448「ただし、追加条件は満たすこと」・atwiki/page-1517 Q1。2026-12-10 X の不具合報告「強制的にパワーに送られました」の盤面）", () => {
+    const toZone = (dest: "command" | "discard") => {
+      let s = play(board([inst("XG2-005", "a")], { rush: [inst("XG3-064", "rf")] }));
+      expect(choiceIds(s)).toEqual(["XG2-005:a"]);
+      s = pick(s, "XG2-005:a");
+      expect(s.pendingEffectChoice?.effectId).toBe("effect_rush_destination");
+      expect([...choiceIds(s)].sort()).toEqual(["command", "discard"]);
+      s = resolveAll(pick(s, dest));
+      expect(zoneOf(s, "player1", "XG2-005:a")).toBe("rush");
+      return s;
+    };
+    const command = toZone("command");
+    expect(zoneOf(command, "player1", "XG3-064:rf")).toBe("command");
+    expect(command.players.player1.command.find((c) => c.instanceId === "XG3-064:rf")?.commandHeld).toBeFalsy();
+    const power = toZone("discard");
+    expect(zoneOf(power, "player1", "XG3-064:rf")).toBe("power");
+  });
+
   it("RS-605: 追加条件を満たせないウイング持ち（自軍 S ユニットがない状況のバリブルーン）は選べない（出典: atwiki/page-1448「ただし、追加条件は満たすこと」）", () => {
     const s = play(board([inst("RS-611", "b"), inst("RS-622", "g")]));
     expect(choiceIds(s)).toEqual(["RS-622:g"]);

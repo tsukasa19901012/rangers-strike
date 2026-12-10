@@ -606,7 +606,7 @@ function matchesPartnerName(def: CardDefinition | undefined, partnerName: string
   return normalizeName(def.name).includes(normalizeName(partnerName));
 }
 
-function resolveZordUpCondition(
+export function resolveZordUpCondition(
   definitions: Record<string, CardDefinition>,
   rushingCardId: string,
 ) {

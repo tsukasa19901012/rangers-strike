@@ -35,6 +35,39 @@ export function isZoneSendZord(state: GameState, zordCardId: string | undefined)
   return /自軍ゾーンに送る/.test((def?.rushAdditionalCondition?.text ?? "").normalize("NFKC"));
 }
 
+/**
+ * 効果ラッシュ（RS-605 異次元からの翼 等。engine rules/effectRush.ts）で追加条件を満たしている途中のユニット。
+ * 送り先の窓（effect_rush_destination）と素材の窓（effect_rush_material）の題・ボタンに使う。
+ */
+function effectRushCurrent(state: GameState):
+  | { cardId: string; needed: number; chosen: number; destination?: string; destinationChoice: boolean }
+  | undefined {
+  const choice = state.pendingEffectChoice;
+  if (choice?.effectId !== "effect_rush_destination" && choice?.effectId !== "effect_rush_material") return undefined;
+  const pending = state.pendingEffectRush;
+  const current = pending?.current;
+  if (!pending || !current) return undefined;
+  const zone = state.players[pending.playerId]?.[pending.fromZone as "hand"] as { instanceId: string; cardId: string }[] | undefined;
+  const card = zone?.find((c) => c.instanceId === current.instanceId);
+  if (!card) return undefined;
+  return {
+    cardId: card.cardId,
+    needed: current.needed,
+    chosen: current.chosen.length,
+    destination: current.destination,
+    destinationChoice: current.destinationChoice === true,
+  };
+}
+
+/** 送り先の言葉（「自軍ゾーンに送る」では "discard" がパワーゾーン）。 */
+function destinationWords(state: GameState, cardId: string, dest: string | undefined): string | undefined {
+  if (isZoneSendZord(state, cardId)) {
+    const zone = zordZone(dest);
+    return zone ? `${ZONE_WORDS[zone]}に送る（${ZONE_HOW[zone]}）` : undefined;
+  }
+  return dest === "command" || dest === "discard" ? OTHER_DESTINATIONS[dest] : undefined;
+}
+
 /** ゾードラッシュの行き先 "discard" / "command" を、その追加条件での本当の送り先（power / command）にする。 */
 function zordZone(dest: string | undefined): string | undefined {
   return dest === "discard" ? "power" : dest === "command" ? "command" : undefined;
@@ -52,6 +85,11 @@ export function zoneSendButton(state: GameState, action: GameAction, index: Map<
   // 置き換え（ライダーパス等）の素材の送り先（engine rules/errataCardEffects.ts）。
   if (pending?.effectId === "rider_pass_destination" && action.type === "resolve_effect_choice") {
     return OTHER_DESTINATIONS[action.instanceId];
+  }
+  // 効果ラッシュの追加条件の送り先（2026-12-10 RS-605 でスカイアルファーを出すとき、パワーゾーンが「捨札」と出ていた）。
+  if (pending?.effectId === "effect_rush_destination" && action.type === "resolve_effect_choice") {
+    const current = effectRushCurrent(state);
+    return current ? destinationWords(state, current.cardId, action.instanceId) : undefined;
   }
   const setup = state.pendingZordSetup;
   if (setup && action.type === "resolve_zord_setup" && action.destination && !isZoneSendZord(state, setup.zordCardId)) {
@@ -85,6 +123,18 @@ export function zoneSendTitle(state: GameState, index: Map<string, string>): { t
     return {
       title: `効果の選択「${cardName(state, pending.sourceCardId)}」: 「${name}」を${owner.verb}${whose}のゾーンを選ぶ`,
     };
+  }
+  const rushing = effectRushCurrent(state);
+  if (rushing?.destinationChoice) {
+    const def = state.definitions[rushing.cardId] as { rushAdditionalCondition?: { text?: string } } | undefined;
+    const text = def?.rushAdditionalCondition?.text ?? "";
+    const nth = rushing.needed > 1 ? `（${rushing.chosen + 1}体目）` : "";
+    const name = cardName(state, rushing.cardId);
+    if (state.pendingEffectChoice?.effectId === "effect_rush_destination") {
+      return { title: `「${name}」の追加条件${nth}: 送るユニットと送り先を選ぶ`, detail: `追加条件：${text}` };
+    }
+    const how = destinationWords(state, rushing.cardId, rushing.destination)?.replace(/（.*）$/, "");
+    return { title: `「${name}」の追加条件${nth}: ${how ?? "送る"}ユニットを選ぶ`, detail: `追加条件：${text}` };
   }
   const setup = state.pendingZordSetup;
   if (setup && isZoneSendZord(state, setup.zordCardId)) {
