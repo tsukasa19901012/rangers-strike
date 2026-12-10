@@ -318,6 +318,17 @@ describe("RS-245 ガオメインバスター", () => {
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:er", "TST-UNIT-0:es"]);
   });
 
+  // 2026-12-10 続報（同じ共有盤面）: 解決時の選択は直ったが、使うときに先に対象を選ぶ合法手（targetInstanceId）にビークルが残っていた。
+  it("RS-245: 使うときに先に選ぶ対象にも敵軍の S ビークルは入らない（出典: atwiki/page-420・2026-12-10 報告）", () => {
+    const s = gao({ battle: [inst("XG7-031", "cy"), inst("TST-UNIT-0", "es")] });
+    const targets = legal(s)
+      .filter((a) => JSON.stringify(a).includes('"RS-245:gb"'))
+      .map((a) => (a as { targetInstanceId?: string }).targetInstanceId)
+      .filter((t): t is string => !!t);
+    expect(targets).toContain("TST-UNIT-0:es");
+    expect(targets).not.toContain("XG7-031:cy");
+  });
+
   it("RS-245: 敵軍に S ビークルしかなければ何も撃破されない（ビークルは残る）（出典: atwiki/page-420・2026-12-10 報告）", () => {
     let s = gao({ battle: [inst("XG7-031", "cy")] });
     const r = tryPayAndUse(s, "player1", "RS-245:gb");

@@ -47,7 +47,19 @@ describe("「ユニット」を選ぶ効果でビークルを選べない", () =
       await new Promise((resolve) => setImmediate(resolve));
       for (const policy of ["first", "last"] as const) {
         if (d.type === "operation") {
-          checkOperation(d, policy, undefined, addVehicles, probe(d, "op"));
+          // 使うときに先に選ぶ対象（play_operation / initiate_command_payment の targetInstanceId）にもビークルが入らない
+          // （2026-12-10: RS-245 は解決時の選択は直ったが、使用時の対象にビークルが残っていた。core/legalActions.ts）。
+          const atPlay: Tweak = (s0) => {
+            const s1 = addVehicles(s0);
+            if (!mayPickVehicle(d.text ?? "")) {
+              for (const a of getLegalActions(s1)) {
+                const target = (a as { targetInstanceId?: string }).targetInstanceId;
+                if (target && /~V[a-z]+$/.test(target)) hits.add(`${d.id} ${d.name} (play target) ${a.type} "${target}"`);
+              }
+            }
+            return s1;
+          };
+          checkOperation(d, policy, undefined, atPlay, probe(d, "op"));
           continue;
         }
         checkOnRush(d, policy, undefined, addVehicles, probe(d, "rush"));

@@ -67,7 +67,7 @@ import {
   getDslOperationEffect,
   shouldUseDslOperation,
 } from "../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../dsl/targetSelectors";
 import { operationFizzles } from "./operationFizzle";
 import { canCompleteRushAfterCommandPayment, rushPowerBudget } from "./rushDeclaration";
 import {
@@ -1331,10 +1331,10 @@ function isPlayOperationContinuationLegal(
 
   if (dslChoose && dslEffect.effects[0]?.type === "choose") {
     const choose = dslEffect.effects[0];
-    const targets = collectTargetInstanceIds(
+    const targets = collectChooseTargetIds(
       state,
       playerId,
-      choose.valid,
+      choose,
       sourceInstanceId,
       found.cardId,
     );
