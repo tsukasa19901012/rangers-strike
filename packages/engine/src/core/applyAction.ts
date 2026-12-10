@@ -768,6 +768,14 @@ function finalizeTurnEnd(state: GameState): GameState {
     // ルール: R-START-06, R-TIME-06 — 「スタートフェイズ開始時」「ターン開始時」の効果は
     // 3行程（リリース・戻す・ドロー）より前に発動・解決する。ホールド中のコマンドの有無に依存しない。
     next = applyStartPhaseBeginEffects(next, next.activePlayer);
+    // XG6-042【ゼロのスタート】等でドローを済ませたことになったとき、リリース・戻すもなければスタートフェイズで行う手がない。
+    // ドローしたときと同じく、アースフォースの維持を確かめてからチャージフェイズへ進める
+    // （2026-12-09 X の不具合報告: ゼロノスAF の効果を使うと、次の CPU のターンで「CPU が行動できません」になって止まった）。
+    if (next.players[next.activePlayer].hasDrawnThisStart && !next.pendingEffectChoice) {
+      const active = next.activePlayer;
+      const advanced = withStartPhaseAutoAdvance({ ok: true, state: openEarthForceUpkeepChoiceIfNeeded(next, active) }, active);
+      if (advanced.ok) next = advanced.state;
+    }
   }
 
   return withWinner(next);

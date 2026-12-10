@@ -572,6 +572,24 @@ describe("XG6-042 仮面ライダーゼロノスAF", () => {
       expect(s.players.player2.hand.length).toBe(before + 1);
     },
   );
+
+  // 2026-12-09 X の不具合報告「XG6 のゼロノス（アルタイルフォーム）の効果を使うと、CPU 君がエラーを起こす」の回帰。
+  // ドローを済ませたことになり、リリース・戻す・ボーナスドローもないと、スタートフェイズに合法手がなく止まっていた。
+  it(
+    `XG6-042: 【ゼロのスタート】次の相手ターンのスタートフェイズはドローせず、ほかに行うことがなければそのままチャージフェイズに進む（止まらない）（出典: ${PAGE}「次の相手ターンのスタートフェイズ中、相手は山札からカードをドローできない」）`,
+    () => {
+      let s = strike(p1Battle({ battle: [...fill(3), inst("XG6-042", "z")], hand: [inst("TST-OP", "h")] }, { hand: [inst("TST-OP", "eh")] }, EXTRA), "XG6-042:z");
+      s = resolveAll(accept(s));
+      const hand = s.players.player2.hand.length;
+      const deck = s.players.player2.deck.length;
+      for (let i = 0; i < 5 && s.activePlayer === "player1"; i++) s = resolveAll(act(s, { type: "end_phase", playerId: "player1" }));
+      expect(s.activePlayer).toBe("player2");
+      expect(s.phase).toBe("charge");
+      expect(s.players.player2.hand.length).toBe(hand);
+      expect(s.players.player2.deck.length).toBe(deck);
+      expect(legal(s).length).toBeGreaterThan(0);
+    },
+  );
 });
 
 // ===========================================================================
