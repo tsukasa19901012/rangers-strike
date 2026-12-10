@@ -89,9 +89,11 @@ function effectRushWishes(unit: CardDefinition): number | string {
   return placed || wishes > 0 ? wishes : "出せなかった";
 }
 
-function survey(units: CardDefinition[], run: (u: CardDefinition) => number | string, expected: (u: CardDefinition) => number): string[] {
+/** 長い同期のループは vitest のワーカーの RPC を止める（"Timeout calling onTaskUpdate"）ので、数枚ごとにイベントループへ戻す。 */
+async function survey(units: CardDefinition[], run: (u: CardDefinition) => number | string, expected: (u: CardDefinition) => number): Promise<string[]> {
   const out: string[] = [];
-  for (const unit of units) {
+  for (const [i, unit] of units.entries()) {
+    if (i % 5 === 0) await new Promise((resolve) => setImmediate(resolve));
     try {
       const got = run(unit);
       if (typeof got === "string") continue; // 盤面の都合で出せないカードは rushAllUnits.test.ts の領分
@@ -119,16 +121,16 @@ describe("RS-558【鍵の持ち主の願い】全カード", () => {
     expect(plusUnits.length).toBeGreaterThan(300);
   });
 
-  it("手札からのラッシュ: 追加条件を実行したら 1 回、場の状況を見るだけなら 0 回", () => {
-    expect(survey(plusUnits, handRushWishes, executed)).toEqual([]);
+  it("手札からのラッシュ: 追加条件を実行したら 1 回、場の状況を見るだけなら 0 回", async () => {
+    expect(await survey(plusUnits, handRushWishes, executed)).toEqual([]);
   }, TIMEOUT);
 
-  it("効果のラッシュ（追加条件は満たすこと）: 追加条件を実行したら 1 回、場の状況を見るだけなら 0 回", () => {
-    expect(survey(plusUnits, effectRushWishes, executed)).toEqual([]);
+  it("効果のラッシュ（追加条件は満たすこと）: 追加条件を実行したら 1 回、場の状況を見るだけなら 0 回", async () => {
+    expect(await survey(plusUnits, effectRushWishes, executed)).toEqual([]);
   }, TIMEOUT);
 
-  it("「－」のユニット（ゾードダウン）は追加条件を実行してもドローしない（出典: atwiki/page-1186「必要パワーに「＋」を持つ」）", () => {
-    expect(survey(minusUnits, handRushWishes, () => 0)).toEqual([]);
-    expect(survey(minusUnits, effectRushWishes, () => 0)).toEqual([]);
+  it("「－」のユニット（ゾードダウン）は追加条件を実行してもドローしない（出典: atwiki/page-1186「必要パワーに「＋」を持つ」）", async () => {
+    expect(await survey(minusUnits, handRushWishes, () => 0)).toEqual([]);
+    expect(await survey(minusUnits, effectRushWishes, () => 0)).toEqual([]);
   }, TIMEOUT);
 });
