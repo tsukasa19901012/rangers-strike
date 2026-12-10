@@ -279,6 +279,19 @@ describe("RS-448 ダイナイエロー", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:e0")).toBe("battle");
   });
 
+  // 2026-12-10 報告「RS-448 ダイナイエローでも（ビークルを）選べた」。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-448: 【イエロービッグボール】同じ数字（2）を持つ敵軍ビークル（RK-028 バトルホッパー）は選べない（出典: atwiki/page-787「敵軍ユニット」・2026-12-10 報告）", () => {
+    const s = accept(
+      at(
+        "RS-448",
+        4,
+        { deck: [inst("TST-UNIT-2", "top"), ...deckCards(4)] },
+        { battle: [inst("RK-028", "veh"), inst("TST-UNIT-2", "e2")], rush: [inst("RK-028", "vehr")] },
+      ),
+    );
+    expect(choiceIds(s)).toEqual(["TST-UNIT-2:e2"]);
+  });
+
   it("RS-448: 【イエロービッグボール】は「置いてもよい」— 置かなければ山札は減らず、何も撃破しない（出典: atwiki/page-787「置いてもよい」）", () => {
     let s = yellow();
     if (s.pendingEffectChoice?.sourceCardId === "RS-448") {

@@ -1,3 +1,4 @@
+import { isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
 import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import { recordReveal } from "./revealNotice";
@@ -563,6 +564,8 @@ function collectFieldUnitIds(
   const ids: string[] = [];
   for (const zone of zones) {
     for (const card of player[zone]) {
+      // ビークル（ビークルとして扱っているユニットも）はユニットではない（rules/unitNow.ts。2026-12-10 報告）。
+      if (!isUnitNow(state, playerId, card)) continue;
       if (effectiveBp(state, playerId, card) <= maxBp) {
         ids.push(card.instanceId);
       }

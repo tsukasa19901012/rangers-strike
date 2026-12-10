@@ -1,3 +1,4 @@
+import { fieldUnitsNow } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
  * 第5弾「五龍の逆鱗」（legend1）のカード固有の名前付き効果（RS-306〜RS-347 の一部）。
@@ -534,7 +535,8 @@ export const DESTRUCTION_FIRE_PICK_EFFECT_ID = "rs328_destruction_fire_pick";
 function openDestructionFire(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (ctx.phasePlayerId !== ctx.playerId) return { state, detail: "desutorakushonfuaiya:not_own_turn" };
   const enemyId = opponent(ctx.playerId);
-  const enemyUnits = state.players[enemyId].rush.length + state.players[enemyId].battle.length;
+  // 「敵軍ユニットの数」にビークルは数えない（rules/unitNow.ts。2026-12-10 報告）。
+  const enemyUnits = fieldUnitsNow(state, enemyId).length;
   if (enemyUnits <= state.players[ctx.playerId].command.length) return { state, detail: "desutorakushonfuaiya:unmet" };
   const sourceInstanceId = ctx.triggerSourceInstanceId;
   const opened = openOptionalEffectConfirm(state, {
@@ -555,7 +557,7 @@ registerOptionalEffect(DESTRUCTION_FIRE_CONFIRM_EFFECT_ID, {
   apply: (state, pending) => {
     const enemyId = opponent(pending.playerId);
     const enemy = state.players[enemyId];
-    const ids = [...enemy.battle, ...enemy.rush].map((c) => c.instanceId);
+    const ids = fieldUnitsNow(state, enemyId).map((c) => c.instanceId);
     if (ids.length === 0) return state;
     return openEffectChoice(state, {
       playerId: enemyId,
