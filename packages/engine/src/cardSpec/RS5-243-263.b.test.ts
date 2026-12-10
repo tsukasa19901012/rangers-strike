@@ -293,6 +293,11 @@ describe("RS-252 バイモーションバスター", () => {
     expect(zoneOf(s, "player1", "RS-252:bb")).toBe("discard");
   });
 
+  it("RS-252: 敵軍の S ビークル（XG7-031 新サイクロン号）は選べない（出典: atwiki/page-423「敵軍Sユニット」・2026-12-10 RS-245 報告の横展開）", () => {
+    const s = payAndUse(bimo({ battle: [inst("XG7-031", "cy"), inst("TST-UNIT-0", "es")] }), "player1", "RS-252:bb");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:es"]);
+  });
+
   it("RS-252: M ユニット・自軍ユニットは選べず、選択は見送れない（出典: atwiki/page-423「敵軍Sユニットを1体選び」）", () => {
     const s = payAndUse(bimo({ battle: [inst("TST-UNIT-0", "es"), inst("TST-UNIT-2", "em")] }, { rush: [inst("TST-UNIT-0", "own")] }), "player1", "RS-252:bb");
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:es"]);
