@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxh0kf8k2p",
+  "name": "対戦記録のデッキ（マジブルー・ガンマジン・異次元からの翼）",
+  "source": "本番の対戦記録 custom:dmxh0kf8k2p",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "SX-008",
+      "count": 3
+    },
+    {
+      "cardId": "SX-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-042",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-029",
+      "count": 3
+    }
+  ]
+}

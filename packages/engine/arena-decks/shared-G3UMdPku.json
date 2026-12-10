@@ -1,0 +1,111 @@
+{
+  "id": "shared-G3UMdPku",
+  "name": "頭脳筋",
+  "source": "共有デッキ /?d=G3UMdPku",
+  "entries": [
+    {
+      "cardId": "PR-026",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RM-032",
+      "count": 2
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "RS-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-020",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 2
+    },
+    {
+      "cardId": "RS-245",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-054",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-058",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-045",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-058",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-051",
+      "count": 3
+    },
+    {
+      "cardId": "XP-031",
+      "count": 3
+    }
+  ]
+}

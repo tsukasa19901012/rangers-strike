@@ -1,0 +1,87 @@
+{
+  "id": "record-dmxh70havpi",
+  "name": "対戦記録のデッキ（冥獣人ニンジャキリカゲ・ネジブラック・イカファイア）",
+  "source": "本番の対戦記録 custom:dmxh70havpi",
+  "entries": [
+    {
+      "cardId": "RK-101",
+      "count": 2
+    },
+    {
+      "cardId": "RS-256",
+      "count": 2
+    },
+    {
+      "cardId": "RS-409",
+      "count": 2
+    },
+    {
+      "cardId": "RS-410",
+      "count": 2
+    },
+    {
+      "cardId": "RS-492",
+      "count": 2
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "RS-636",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-012",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-049",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-055",
+      "count": 3
+    }
+  ]
+}

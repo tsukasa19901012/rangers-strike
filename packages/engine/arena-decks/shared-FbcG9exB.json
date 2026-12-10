@@ -1,0 +1,75 @@
+{
+  "id": "shared-FbcG9exB",
+  "name": "赤デッキ",
+  "source": "共有デッキ /?d=FbcG9exB",
+  "entries": [
+    {
+      "cardId": "RS-013",
+      "count": 3
+    },
+    {
+      "cardId": "RS-091",
+      "count": 2
+    },
+    {
+      "cardId": "RS-130",
+      "count": 3
+    },
+    {
+      "cardId": "RS-148",
+      "count": 2
+    },
+    {
+      "cardId": "RS-218",
+      "count": 3
+    },
+    {
+      "cardId": "RS-351",
+      "count": 3
+    },
+    {
+      "cardId": "RS-421",
+      "count": 3
+    },
+    {
+      "cardId": "RS-443",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "SX-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 2
+    },
+    {
+      "cardId": "XP-022",
+      "count": 1
+    }
+  ]
+}

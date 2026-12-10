@@ -1,0 +1,67 @@
+{
+  "id": "shared-64CRwmbD",
+  "name": "魔法チェンジロボ",
+  "source": "共有デッキ /?d=64CRwmbD",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-516",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    }
+  ]
+}

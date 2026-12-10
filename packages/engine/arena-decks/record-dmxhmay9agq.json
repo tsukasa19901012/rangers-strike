@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxhmay9agq",
+  "name": "対戦記録のデッキ（仮面ライダー1号・ジェイクロッサー・仮面ライダーキバDGBKF）",
+  "source": "本番の対戦記録 custom:dmxhmay9agq",
+  "entries": [
+    {
+      "cardId": "RK-023",
+      "count": 3
+    },
+    {
+      "cardId": "RK-170",
+      "count": 2
+    },
+    {
+      "cardId": "RK-189",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-254",
+      "count": 1
+    },
+    {
+      "cardId": "RK-256",
+      "count": 2
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RK-319",
+      "count": 2
+    },
+    {
+      "cardId": "RK-323",
+      "count": 2
+    },
+    {
+      "cardId": "RK-325",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-079",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

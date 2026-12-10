@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxet25p0w9",
+  "name": "対戦記録のデッキ（仮面ライダーブレイド・仮面ライダーカリス・仮面ライダーキバGF）",
+  "source": "本番の対戦記録 custom:dmxet25p0w9",
+  "entries": [
+    {
+      "cardId": "RK-043",
+      "count": 1
+    },
+    {
+      "cardId": "RK-125",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RS-026",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-470",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-067",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}

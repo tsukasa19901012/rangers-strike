@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxh8dggo5l",
+  "name": "対戦記録のデッキ（ガオイーグル・ガオタイガー・気伝獣ウォンタイガー）",
+  "source": "本番の対戦記録 custom:dmxh8dggo5l",
+  "entries": [
+    {
+      "cardId": "RS-153",
+      "count": 3
+    },
+    {
+      "cardId": "RS-156",
+      "count": 3
+    },
+    {
+      "cardId": "RS-293",
+      "count": 3
+    },
+    {
+      "cardId": "RS-479",
+      "count": 1
+    },
+    {
+      "cardId": "RS-564",
+      "count": 3
+    },
+    {
+      "cardId": "RS-623",
+      "count": 3
+    },
+    {
+      "cardId": "RS-649",
+      "count": 3
+    },
+    {
+      "cardId": "RS-680",
+      "count": 3
+    },
+    {
+      "cardId": "RS-683",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-028",
+      "count": 3
+    }
+  ]
+}

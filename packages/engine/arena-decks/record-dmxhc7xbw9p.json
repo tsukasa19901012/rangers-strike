@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxhc7xbw9p",
+  "name": "対戦記録のデッキ（赤射・宇宙刑事シャリバン・モトシャリアン）",
+  "source": "本番の対戦記録 custom:dmxhc7xbw9p",
+  "entries": [
+    {
+      "cardId": "RM-002",
+      "count": 3
+    },
+    {
+      "cardId": "RM-025",
+      "count": 3
+    },
+    {
+      "cardId": "RM-028",
+      "count": 3
+    },
+    {
+      "cardId": "RS-019",
+      "count": 3
+    },
+    {
+      "cardId": "RS-062",
+      "count": 2
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-148",
+      "count": 2
+    },
+    {
+      "cardId": "RS-182",
+      "count": 1
+    },
+    {
+      "cardId": "RS-211",
+      "count": 2
+    },
+    {
+      "cardId": "RS-212",
+      "count": 2
+    },
+    {
+      "cardId": "RS-241",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-014",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-029",
+      "count": 3
+    }
+  ]
+}

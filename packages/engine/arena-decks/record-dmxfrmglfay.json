@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxfrmglfay",
+  "name": "対戦記録のデッキ（マジブルー・大帝ラー・デウス・天空大聖者マジエル）",
+  "source": "本番の対戦記録 custom:dmxfrmglfay",
+  "entries": [
+    {
+      "cardId": "RK-122",
+      "count": 1
+    },
+    {
+      "cardId": "RK-207",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-203",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-610",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-046",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-071",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-075",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-076",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    }
+  ]
+}

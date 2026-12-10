@@ -1,0 +1,367 @@
+{
+  "id": "record-dmxfwww6qsx",
+  "name": "対戦記録のデッキ（ジライヤ・JPカード・スターピース）",
+  "source": "本番の対戦記録 custom:dmxfwww6qsx",
+  "entries": [
+    {
+      "cardId": "PM-001",
+      "count": 3
+    },
+    {
+      "cardId": "RM-001",
+      "count": 2
+    },
+    {
+      "cardId": "RM-002",
+      "count": 2
+    },
+    {
+      "cardId": "RM-003",
+      "count": 2
+    },
+    {
+      "cardId": "RM-004",
+      "count": 1
+    },
+    {
+      "cardId": "RM-005",
+      "count": 1
+    },
+    {
+      "cardId": "RM-006",
+      "count": 1
+    },
+    {
+      "cardId": "RM-008",
+      "count": 1
+    },
+    {
+      "cardId": "RM-009",
+      "count": 1
+    },
+    {
+      "cardId": "RM-010",
+      "count": 2
+    },
+    {
+      "cardId": "RM-011",
+      "count": 1
+    },
+    {
+      "cardId": "RM-012",
+      "count": 3
+    },
+    {
+      "cardId": "RM-013",
+      "count": 1
+    },
+    {
+      "cardId": "RM-014",
+      "count": 1
+    },
+    {
+      "cardId": "RM-015",
+      "count": 1
+    },
+    {
+      "cardId": "RM-016",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RM-018",
+      "count": 2
+    },
+    {
+      "cardId": "RM-022",
+      "count": 2
+    },
+    {
+      "cardId": "RM-025",
+      "count": 3
+    },
+    {
+      "cardId": "RM-028",
+      "count": 2
+    },
+    {
+      "cardId": "RM-029",
+      "count": 2
+    },
+    {
+      "cardId": "RM-032",
+      "count": 2
+    },
+    {
+      "cardId": "RM-033",
+      "count": 3
+    },
+    {
+      "cardId": "RM-034",
+      "count": 3
+    },
+    {
+      "cardId": "RM-039",
+      "count": 3
+    },
+    {
+      "cardId": "RM-040",
+      "count": 3
+    },
+    {
+      "cardId": "RM-041",
+      "count": 2
+    },
+    {
+      "cardId": "RM-044",
+      "count": 2
+    },
+    {
+      "cardId": "RM-045",
+      "count": 2
+    },
+    {
+      "cardId": "RM-047",
+      "count": 2
+    },
+    {
+      "cardId": "RM-048",
+      "count": 2
+    },
+    {
+      "cardId": "RM-049",
+      "count": 3
+    },
+    {
+      "cardId": "RM-050",
+      "count": 3
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RM-056",
+      "count": 2
+    },
+    {
+      "cardId": "RM-057",
+      "count": 2
+    },
+    {
+      "cardId": "RM-062",
+      "count": 2
+    },
+    {
+      "cardId": "SM-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-082",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-085",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-086",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-092",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-093",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-085",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-092",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-093",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-092",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-096",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-091",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-092",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-098",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-099",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-089",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-062",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-065",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 3
+    }
+  ]
+}
