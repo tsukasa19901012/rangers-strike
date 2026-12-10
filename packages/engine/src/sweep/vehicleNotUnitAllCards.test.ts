@@ -42,8 +42,9 @@ describe("「ユニット」を選ぶ効果でビークルを選べない", () =
       },
     });
     const targets = [...allFieldCards, ...allOperations];
-    for (const [i, d] of targets.entries()) {
-      if (i % 10 === 0) await new Promise((resolve) => setImmediate(resolve));
+    for (const d of targets) {
+      // カード 1 枚ごとに処理を返す（vitest の onTaskUpdate の時間切れを避ける。morphOnEffectEntryAllCards.test.ts と同じ）。
+      await new Promise((resolve) => setImmediate(resolve));
       for (const policy of ["first", "last"] as const) {
         if (d.type === "operation") {
           checkOperation(d, policy, undefined, addVehicles, probe(d, "op"));
