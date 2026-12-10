@@ -5,7 +5,7 @@ import { xg1GrantsCallLead } from "./xg1/xg1Fields";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
-import { effectiveCommandCategories, getDefinition, isUnit } from "../core/catalog";
+import { effectiveCommandCategories, getDefinition, isUnit, unitSizeOf } from "../core/catalog";
 import { actionContextState } from "./zordFeatureContext";
 import { promoGrantsKeyword } from "./promo/promoHooks";
 
@@ -27,8 +27,9 @@ export function unitHasCallLeadKeyword(
   kind: CallLeadKind,
   category: Category,
   owner?: Pick<PlayerState, "operation">,
+  instance?: CardInstance,
 ): boolean {
-  return cardHasGrantKeyword(cardId, `${kind}_${category}`) || (!!owner && residentGrantsCallLead(owner, cardId, kind, category));
+  return cardHasGrantKeyword(cardId, `${kind}_${category}`) || (!!owner && residentGrantsCallLead(owner, cardId, kind, category, instance));
 }
 
 /**
@@ -53,12 +54,20 @@ function residentCallLeadGrantMatch(text: string | undefined): RegExpMatchArray 
   return m;
 }
 
-function residentGrantsCallLead(owner: Pick<PlayerState, "operation">, cardId: string, kind: CallLeadKind, category: Category): boolean {
+function residentGrantsCallLead(
+  owner: Pick<PlayerState, "operation">,
+  cardId: string,
+  kind: CallLeadKind,
+  category: Category,
+  instance?: CardInstance,
+): boolean {
   if (owner.operation.length === 0) return false;
   const state = actionContextState();
   if (!state) return false;
   const def = getDefinition(state.definitions, cardId);
-  if (!def || def.type !== "unit" || def.size !== "S" || (def.sp !== undefined && def.sp !== null)) return false;
+  // 場のユニットはいまのサイズで見る（L ユニットになった RS-558 ガンマジン等は S ユニットではない。2026-12-10 報告）。
+  const size = instance ? unitSizeOf(state.definitions, instance) : def?.size;
+  if (!def || def.type !== "unit" || size !== "S" || (def.sp !== undefined && def.sp !== null)) return false;
   const cats: string[] = Array.isArray(def.category) ? def.category : [def.category as string];
   for (const op of owner.operation) {
     const m = residentCallLeadGrantMatch(getDefinition(state.definitions, op.cardId)?.text);
@@ -78,7 +87,7 @@ function fieldUnitHasCallLead(
   category: Category,
 ): boolean {
   return (
-    unitHasCallLeadKeyword(card.cardId, kind, category, player) ||
+    unitHasCallLeadKeyword(card.cardId, kind, category, player, card) ||
     set9AGrantsCallLead(player, definitions, card, kind, category) ||
     // RK-249 アドベント「このターン、選んだユニットは次の能力を得る⇒※コールWB」（rules/rk/rk249Advent.ts）。
     adventGrantsCall(player, card, kind, category) ||
@@ -192,7 +201,7 @@ export function playerHasAllyWithLeadOnField(
   const cats = categories ?? (["MA", "ET", "DA", "WB", "OT"] as Category[]);
   for (const zone of ["rush", "battle"] as const) {
     for (const card of player[zone]) {
-      if (cats.some((cat) => unitHasCallLeadKeyword(card.cardId, "lead", cat, player))) {
+      if (cats.some((cat) => unitHasCallLeadKeyword(card.cardId, "lead", cat, player, card))) {
         return true;
       }
     }

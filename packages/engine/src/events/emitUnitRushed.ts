@@ -10,6 +10,7 @@ import { buildUnitRushedEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 import { resolveUntilBlocked } from "./EventResolver";
+import { openKeyHolderWishDraw, takeKeyHolderWishSources } from "../rules/legend1/set8NamedEffectsB";
 
 /**
  * ラッシュ配置後に `UnitRushed` を発火し、効果解決後にカウンター窓を開く。
@@ -33,6 +34,9 @@ export function emitUnitRushedAndFinalize(
     ...state,
     rushedBpSnapshot: { instanceId: rushedInstanceId, bp: effectiveBp(state, rusherPlayerId, found.card) },
   };
+  // RS-558【鍵の持ち主の願い】: 追加条件を実行して満たしたときに場にあったガンマジン（「ラッシュしたとき」の処理で場を離れても発動する）。
+  const wish = takeKeyHolderWishSources(state, rusherPlayerId, rushedInstanceId);
+  state = wish.state;
   const queue = new EventQueue();
   queue.enqueue(
     buildUnitRushedEvent({
@@ -46,7 +50,13 @@ export function emitUnitRushedAndFinalize(
     }),
   );
 
-  const resolved = resolveUntilBlocked(state, queue, getEngineEventDispatcher());
+  const resolvedRaw = resolveUntilBlocked(state, queue, getEngineEventDispatcher());
+  // RS-558【鍵の持ち主の願い】: 追加条件を実行して満たしたラッシュのドロー。ラッシュしたときの処理なので、モーフ・カウンター
+  // （「ラッシュされたとき」）の窓より前に開く（相手のモーフの順番の窓が先に開くと、ドローの選択が操作できずに消えていた）。
+  const resolved = {
+    ...resolvedRaw,
+    state: openKeyHolderWishDraw(resolvedRaw.state, rusherPlayerId, wish.sources, phasePlayerId),
+  };
   if (hasPendingPromptBlockingEffectRush(resolved.state)) {
     // ルール: R-RUSH-30 — 「ラッシュされたとき」の窓は、ラッシュしたユニットの「ラッシュしたとき」の
     // 効果とそれに誘発する処理をすべて終えてから開く。選択待ちが解けたら窓を開く（applyAction の後処理）。

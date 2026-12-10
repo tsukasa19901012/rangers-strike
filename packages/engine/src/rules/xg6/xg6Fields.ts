@@ -15,6 +15,7 @@ import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types
 import { getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { arkLargeLoopLost } from "../loopPriority";
+import { hasBecomesLAbility } from "../legend1/set8NamedEffectsB";
 
 type Marks = NonNullable<NonNullable<GameState["xg6"]>["marks"]>;
 type Mark = Marks[number];
@@ -287,7 +288,9 @@ export function xg6ArkIsLarge(state: Pick<GameState, "players" | "definitions"> 
   // ガンマジン等（ほかの L があれば L）とのループで、ターンプレイヤーが相手側を優先したら L にならない（atwiki/page-1186 Q6。rules/loopPriority.ts）。
   if (arkLargeLoopLost(state, instance.instanceId)) return false;
   const others = [...fieldUnitsOf(state, "player1"), ...fieldUnitsOf(state, "player2")].filter((c) => c.instanceId !== instance.instanceId);
-  return others.every((c) => sizeOf(state, c) === "S");
+  // ガンマジン等の※で付けた L（rules/sizeSync.ts）は印刷サイズで見る。ほかの本来の L が
+  // あればアークはどのみち L にならず、アークだけに支えられた L はこのループの優先で決まる（上の arkLargeLoopLost）。
+  return others.every((c) => (c.sizeFromSync && hasBecomesLAbility(state, c.cardId) ? sizeOf(state, { ...c, sizeOverride: undefined }) : sizeOf(state, c)) === "S");
 }
 
 function xg6cFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
