@@ -37,6 +37,46 @@ describe("AppController", () => {
     expect(sent[0]!.actions.length).toBeGreaterThan(10);
   });
 
+  it("lets the CPU take the first turn when 先攻 is set to CPU, and records who went first", () => {
+    const sent: GameRecord[] = [];
+    const app = new AppController({ platform: { ...testPlatform(), sendGameRecord: (r) => sent.push(r) }, viewport: { width: 480, height: 272 }, cpuDelayFrames: 0, seed: () => 5 });
+    app.updateSettings({ firstPlayer: "cpu" });
+    app.dispatch(input.select(3, true));
+    expect(app.view().screen).toBe("match");
+    const session = app.session!;
+    expect(session.state.firstPlayer).toBe("player2");
+    expect(session.state.activePlayer).toBe("player2");
+    // The CPU starts on its own: no human input until it is the human's turn.
+    for (let frame = 0; frame < 2000 && session.state.activePlayer === "player2"; frame++) app.tick();
+    expect(session.state.activePlayer).toBe("player1");
+    expect(session.state.log.find((l) => /^player[12]\|/.test(l))).toMatch(/^player2\|/);
+    for (let frame = 0; frame < 20000 && app.currentScreen === "match"; frame++) {
+      if (!app.tick() && app.view().rows.length > 0) app.dispatch(input.confirm);
+    }
+    expect(app.currentScreen).toBe("result");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.firstPlayer).toBe("player2");
+  });
+
+  it("picks 先攻 from the setting: 自分, CPU, or a coin toss", () => {
+    const first = (firstPlayer: "human" | "cpu" | "random" | undefined, coin: number) => {
+      const app = new AppController({ platform: { ...testPlatform(), random: () => coin }, viewport: { width: 480, height: 272 }, cpuDelayFrames: 0, seed: () => 5 });
+      if (firstPlayer) app.updateSettings({ firstPlayer });
+      app.dispatch(input.select(3, true));
+      return app.session!.state.firstPlayer;
+    };
+    expect(first("human", 0.9)).toBe("player1");
+    expect(first("cpu", 0.1)).toBe("player2");
+    expect(first("random", 0.1)).toBe("player1");
+    expect(first("random", 0.9)).toBe("player2");
+    // Not set yet: ランダム.
+    expect(first(undefined, 0.9)).toBe("player2");
+    // The choice is saved with the settings.
+    const platform = testPlatform();
+    new AppController({ platform, viewport: { width: 480, height: 272 } }).updateSettings({ firstPlayer: "cpu" });
+    expect(new AppController({ platform, viewport: { width: 480, height: 272 } }).matchSettings.firstPlayer).toBe("cpu");
+  });
+
   it("plays CPU-vs-CPU matches on its own when an autoplay request is stored", () => {
     const sent: GameRecord[] = [];
     const platform = { ...testPlatform(), sendGameRecord: (r: GameRecord) => sent.push(r) };

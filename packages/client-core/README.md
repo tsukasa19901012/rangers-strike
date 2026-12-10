@@ -12,7 +12,7 @@ DOM・Node・PocketJS には依存しません（`lib` は ES2022、`types` な�
 | ファイル | 内容 |
 |---|---|
 | `src/engineApi.ts` | クライアントが使うエンジンの最小 API（型のみ import） |
-| `src/app/controller.ts` | `AppController`: タイトル → 対戦 → 結果の状態機械。毎フレーム `tick()` で CPU を 1 手ずつ進める |
+| `src/app/controller.ts` | `AppController`: タイトル → 対戦 → 結果の状態機械。毎フレーム `tick()` で CPU を 1 手ずつ進める。CPU 戦の先攻は設定 `firstPlayer`（human / cpu / random、既定 random。コイントスは `Platform.random`、テストでは 0 ＝自分が先攻）で決め、対戦の記録に `firstPlayer` を残す（それ以前の記録は自分が先攻）。自動対戦（計測）は従来どおり自分側が先攻 |
 | `src/app/guiMatch.ts` | 対戦画面の GUI 状態（カードのフォーカス・操作メニュー）。合法手をカードごとに振り分ける。「すべての操作」はカードごとの行で、名前の列は幅の 42%（各カードの最初のボタンが横に入るなら 60% まで）、入らない名前は「…」で切る。カードのポップアップは画面の内側に置く |
 | `src/app/deckBuilder.ts` | デッキ構築画面の状態（一覧・絞り込み・保存）。`deckSharing` のシェルでは「共有する」「テキストから取り込む」も出す |
 | `src/app/deckShare.ts` | デッキの共有形式（URL 用の `{v, name, cards}` とテキストのカードリスト）の作成と読み取り |
