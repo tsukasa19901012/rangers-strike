@@ -51,7 +51,8 @@ import {
   sr003SpFloor,
   srBigBatonSpFloor,
 } from "../srEffects";
-import { resolveInstanceSpValue } from "../fractionalSp";
+import { alignedFractionSpIn, resolveInstanceSpValue } from "../fractionalSp";
+import { logicalBattlePosition } from "../battleLine";
 
 export function legend3FieldBpBonus(
   state: GameState,
@@ -315,7 +316,7 @@ function legend3EffectiveSpUncached(
   // RM-051 メガヘラクレス【メガビートフォーメーション】（自軍エリアに「ビートルーダー」があれば「SP1」。rules/rm/rm3Fields.ts）。
   sp = rm3EffectiveSp(state, playerId, instance, sp);
   // XG5-051 仮面ライダーカブトHF ※・XG5-054【歩く完全ライダー図鑑】の「SP1」（rules/xg5/xg5Fields.ts）。
-  sp = xg5EffectiveSp(state, playerId, instance, sp);
+  sp = xg5EffectiveSp(state, playerId, instance, sp, alignedFractionSpIn);
   // XG7-007【龍撃剣＆獣奏剣】（BP8000以上のとき SP1。rules/xg7/xg7Fields.ts）。
   sp = xg7EffectiveSp(state, playerId, instance, sp);
   // XG1-011・XG1-012・XG1-020 の「SP1」になる継続効果（rules/xg1/xg1Fields.ts）。
@@ -368,8 +369,9 @@ function legend3EffectiveSpUncached(
   // XG7-008: SP1 when in battle position 2 or 3 and own MA command present
   if (instance.cardId === "XG7-008") {
     const player = state.players[playerId];
-    const battleIndex = player.battle.findIndex((c) => c.instanceId === instance.instanceId);
-    if (battleIndex === 1 || battleIndex === 2) {
+    // 2番目か3番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+    const position = logicalBattlePosition(player.battle, instance.instanceId);
+    if (position === 2 || position === 3) {
       const hasMACommand = player.command.some((c) => {
         const d = getDefinition(state.definitions, c.cardId);
         const cats = Array.isArray(d?.category) ? d.category : d?.category ? [d.category] : [];

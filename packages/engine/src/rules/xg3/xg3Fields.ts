@@ -219,7 +219,8 @@ function abareMaxBonus(state: View, playerId: PlayerId, instance: CardInstance):
 function gekiBlueApplies(state: View, playerId: PlayerId, instance: CardInstance): boolean {
   if (!(state.xg3?.gekiBlue ?? []).some((g) => g.ownerId === playerId && g.turn === state.turn)) return false;
   const battle = state.players[playerId].battle;
-  if (battle[1]?.instanceId !== instance.instanceId) return false;
+  // 2番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(battle, instance.instanceId) !== 2) return false;
   if (unitOnlySize(state.definitions, instance) !== "M") return false;
   return (getDefinition(state.definitions, instance.cardId)?.features ?? []).includes("激気") || xg3AddedFeatures(state, instance).includes("激気");
 }

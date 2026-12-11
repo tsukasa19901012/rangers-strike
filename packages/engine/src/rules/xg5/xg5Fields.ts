@@ -17,9 +17,6 @@ import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import type { Xg5Flag } from "./xg5Types";
 import { hasTurnRuleModifier } from "../../core/scopedModifiers";
-import { logicalBattlePosition } from "../battleLine";
-import { alignedFractionSp } from "../fractionalSp";
-import { crossReductionFor } from "../../keywords/battleKeywords";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -154,13 +151,23 @@ function nameOf(state: Defs, cardId: string): string {
  * - XG5-054 仮面ライダーディケイドCF【歩く完全ライダー図鑑】「これは、自軍パワーゾーンのオモテ向きのカードに、特徴「仮面ライダー」を持つ同名のカードが3枚以上
  *   あれば、「SP1」になる。」（atwiki/page-2244）。
  */
-export function xg5EffectiveSp(state: Pick<GameState, "players" | "definitions"> & Partial<Pick<GameState, "xg5" | "turn">>, playerId: PlayerId, instance: CardInstance, sp: number): number {
+export function xg5EffectiveSp(
+  state: Pick<GameState, "players" | "definitions"> & Partial<Pick<GameState, "xg5" | "turn">>,
+  playerId: PlayerId,
+  instance: CardInstance,
+  sp: number,
+  // 分数 SP の並び判定（rules/fractionalSp.ts alignedFractionSpIn）。keywords/battleKeywords がこのファイルを読むので、
+  // ここから battleKeywords や fractionalSp を import すると読み込み順が回ってビルド時に壊れる。呼び出し側から渡す。
+  alignedFractionSpIn?: (battle: CardInstance[], instanceId: string, sp: "1/3") => number,
+): number {
   // XG5-074 仮面ライダーキバ【ファンガイアの王】で得た「本来のSPが空欄なら「SP1/3」」（3番目に出ていれば SP1。flags の xg5-074）。
   if (
     state.xg5?.flags?.some((f) => f.kind === "xg5-074" && f.playerId === playerId && f.target === instance.instanceId && f.turn === state.turn) &&
     state.definitions[instance.cardId]?.sp == null &&
-    // 「SP1/3」: 分母の位置（ライド中のビークルとライダーは1つ。左側のクロスで分母が減る）なら SP1（rules/fractionalSp.ts）。
-    alignedFractionSp("1/3", logicalBattlePosition(state.players[playerId].battle, instance.instanceId) ?? 0, crossReductionFor(state.players[playerId].battle, instance.instanceId)) === 1
+    // 「SP1/3」: 分母の位置（ライド中のビークルとライダーは1つ。左側のクロスで分母が減る）なら SP1。
+    (alignedFractionSpIn
+      ? alignedFractionSpIn(state.players[playerId].battle, instance.instanceId, "1/3") === 1
+      : state.players[playerId].battle.findIndex((c) => c.instanceId === instance.instanceId) === 2)
   ) {
     sp = Math.max(sp, 1);
   }

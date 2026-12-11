@@ -149,8 +149,8 @@ const FEATURE_POSITION_SP_RE = /^battle_position_sp_(.+)_pos2_sp1$/;
 
 /** battle_position_sp_<特徴 slug>_pos2_sp1（any 以外）: 特徴を持つ S ユニットがバトルエリアの2番目なら SP1。 */
 function featurePositionSpFloor(state: GameState, playerId: PlayerId, instance: CardInstance): number {
-  const index = state.players[playerId].battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index !== 1) return 0;
+  // 2番目はバトルエリアの並び（ライド中のビークルとライダーは1つ）で数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(state.players[playerId].battle, instance.instanceId) !== 2) return 0;
   const def = getDefinition(state.definitions, instance.cardId);
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, instance) !== "S") return 0;
   const features = unitFeatures(state, playerId, instance);
@@ -184,9 +184,8 @@ export function fieldPositionSpFloor(
   );
   if (!hasSource) return 0;
 
-  const index = player.battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index < 0) return 0;
-  if (index + 1 !== 2) return 0;
+  // 2番目はバトルエリアの並び（ライド中のビークルとライダーは1つ）で数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(player.battle, instance.instanceId) !== 2) return 0;
 
   const def = getDefinition(state.definitions, instance.cardId);
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, instance) !== "S") return 0;
