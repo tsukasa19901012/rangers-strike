@@ -1062,6 +1062,11 @@ export type PendingEffectChoice = {
    */
   refreshOnOpen?: { key: string; destroyedBattleBp?: number };
   /**
+   * ほかの選択の後ろで待っている間に書いておく、候補のカードがいた場所（候補のインスタンスID → "player1:field" 等）。
+   * 開いたときにその場所にもういない候補は外す（rules/waitingChoiceCandidates.ts）。
+   */
+  waitingFrom?: Record<string, string>;
+  /**
    * 撃破に関わる誘発のタイミング（R-TIME-01・R-DESTROY-02。rules/destroyTriggerTiming.ts）。
    * "destroyer" = 1.「撃破したとき」（撃破した側）、"destroyed" = 2.「撃破されたとき」（撃破された側。捨札を問わない）、
    * （3. 捨札へ移動）、"after_discard" = 4.「撃破されて捨札になったとき」「捨札になったとき」。

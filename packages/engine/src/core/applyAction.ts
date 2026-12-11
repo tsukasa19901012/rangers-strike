@@ -406,6 +406,7 @@ import {
 import { applyLionDance, applyUseJuuKunDo, isLionDanceCard } from "../rules/juuKunDo";
 import { applyResolveRuinSurvey } from "../rules/ruinSurvey";
 import { applySeabedDrawPlacement, guardOpponentProtectedTargets, openEffectChoice, SUPER_BRAIN_KEEP_EFFECT_ID } from "../rules/pendingChoices";
+import { settleWaitingChoiceCandidates } from "../rules/waitingChoiceCandidates";
 import { applyConfirmDenjiReveal } from "../rules/denjiMachine";
 import {
   applyConfirmShironReveal,
@@ -1169,7 +1170,9 @@ function applyActionUncached(
   );
   // 「自軍山札を見て…」の選択には、山札の全部を見るだけのカードとして足す（rules/deckLook.ts）。
   // 「相手に選ばれない」敵軍のカードは、どの効果の選択の候補にも入れない（rules/pendingChoices.ts guardOpponentProtectedTargets）。
-  const result = raw.ok && raw.state ? { ...raw, state: withDeckLookView(guardOpponentProtectedTargets(raw.state)) } : raw;
+  // ほかの選択の後ろで待っていた選択が開いたら、待っている間に場から消えた候補を外す（rules/waitingChoiceCandidates.ts）。
+  const settled = (s: GameState) => (applyActionDepth === 0 ? settleWaitingChoiceCandidates(s) : s);
+  const result = raw.ok && raw.state ? { ...raw, state: withDeckLookView(guardOpponentProtectedTargets(settled(raw.state))) } : raw;
   if (!result.ok || rngState === undefined) return result;
   const withRng = { ...result.state, rngState };
   sharePerCardCacheInSearch(result.state, withRng);
