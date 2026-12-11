@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState } from "../types/game";
-import { act, card, hasLegal, inst, KW, legal, powerCards, realDef, state, unitDef, where } from "./07-helpers";
+import { openMorphReactionWindow } from "../keywords/morphReaction";
+import { act, card, hasLegal, inst, KW, legal, opDef, powerCards, realDef, state, unitDef, where } from "./07-helpers";
 
 const FEATURES = ["仮面ライダー", "男"];
 const MORPH = unitDef("RSPEC-MORPH", { features: FEATURES, text: KW.morph, bp: 2000 });
@@ -379,3 +380,91 @@ describe("R-REPL-04 モーフで出たユニットはラッシュされた扱い
     expect(s.pendingEffectChoice?.sourceCardId).toBe("RK-057");
   });
 });
+
+// 2026-12-11 報告「1体モーフした後効果発動して、その後2体目のモーフ選ぶ前に終わってしまいました。RFで敵パワーをラッシュすると確認できます」
+// RK-061 電王RF【一本釣り】で敵軍パワーゾーンのユニットをバトルエリアに出す → 自軍の XG6-058 タカキリバ・XG6-057 ラトラーター（モーフ）が反応 →
+// 1体目のモーフで出た XG6-057【トラクロー】がラッシュされた敵を除外すると、2体目のモーフが打ち切られていた。
+describe("R-KW-MORPH-03 同時に発動したモーフは、ラッシュされたユニットが離れても残りを実行する", () => {
+  const OOO = ["仮面ライダー", "男", "オーズドライバー"];
+  const MORPH_O = unitDef("RSPEC-MORPH-O", { features: OOO, text: KW.morph, bp: 2000 });
+  /** 必要パワーを満たしていない敵軍ユニット（【トラクロー】の対象）。 */
+  const HEAVY = unitDef("RSPEC-HEAVY", { category: "WB", powerCost: 5, bp: 5000 });
+
+  // XG6-057【トラクロー】「これをラッシュしたとき、必要パワーを満たしていない敵軍ユニットまたは敵軍ビークルを1体選びゲームから除外する。」
+  it("R-KW-MORPH-03: 1体目のモーフで出たユニット（XG6-057【トラクロー】）がラッシュされた敵軍ユニットを除外しても、2体目のモーフを選べる（出典: atwiki/page-1294 A6「同時に発動したＢとＣのモーフをそれぞれ順番に実行する」）", () => {
+    const heavy = inst(HEAVY.id, "h");
+    const mo1 = inst(MORPH_O.id, "mo1");
+    const mo2 = inst(MORPH_O.id, "mo2");
+    const ra1 = inst("XG6-057", "ra1");
+    const ra2 = inst("XG6-057", "ra2");
+    let s = state([MORPH_O, HEAVY, realDef("XG6-057")], {
+      phase: "rush",
+      player1: { rush: [heavy], power: powerCards(1) },
+      player2: { rush: [mo1, mo2], command: [ra1, ra2] },
+    });
+    s = openMorphReactionWindow(s, "player1", heavy.instanceId, "player1");
+    expect(s.pendingMorph?.morphUnitInstanceIds).toEqual([mo1.instanceId, mo2.instanceId]);
+    // 敵軍ターン中のモーフの順はターンプレイヤーが選ぶ（R-SIM-01）
+    s = act(s, { type: "select_morph_unit", playerId: "player1", morphUnitInstanceId: mo1.instanceId });
+    s = swap(s, ra1.instanceId);
+    expect(where(s, "player2", ra1.instanceId)).toBe("rush");
+    expect(s.pendingEffectChoice?.effectId).toBe("xg6057_tora_claw");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain(heavy.instanceId);
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: heavy.instanceId });
+    expect(s.players.player1.exile.some((c) => c.instanceId === heavy.instanceId)).toBe(true);
+    // ラッシュされたユニットはもういないが、2体目のモーフは続く
+    expect(morphCandidates(s)).toContain(ra2.instanceId);
+    s = swap(s, ra2.instanceId);
+    expect(where(s, "player2", ra2.instanceId)).toBe("rush");
+    expect(where(s, "player2", mo2.instanceId)).toBe("command");
+  });
+
+  it("R-KW-MORPH-03: 1体目のモーフで出たユニットが別の敵を除外したときも、2体目のモーフは続く（出典: atwiki/page-1294 A6）", () => {
+    const heavy = inst(HEAVY.id, "h");
+    const other = inst(HEAVY.id, "o");
+    const mo1 = inst(MORPH_O.id, "mo1");
+    const mo2 = inst(MORPH_O.id, "mo2");
+    const ra1 = inst("XG6-057", "ra1");
+    const ra2 = inst("XG6-057", "ra2");
+    let s = state([MORPH_O, HEAVY, realDef("XG6-057")], {
+      phase: "rush",
+      player1: { rush: [heavy, other], power: powerCards(1) },
+      player2: { rush: [mo1, mo2], command: [ra1, ra2] },
+    });
+    s = openMorphReactionWindow(s, "player1", heavy.instanceId, "player1");
+    s = act(s, { type: "select_morph_unit", playerId: "player1", morphUnitInstanceId: mo1.instanceId });
+    s = swap(s, ra1.instanceId);
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: other.instanceId });
+    expect(morphCandidates(s)).toContain(ra2.instanceId);
+  });
+  // RK-160 シザーズジャガー【ナノロボット散布実験】「…敵軍Sユニットがラッシュされたとき、…DAのユニットカードを自分の手札から1枚選び、
+  // ラッシュエリアに出してもよい。…そうしたとき、ラッシュされた敵軍ユニットを撃破する。」— モーフと同じ「ラッシュされたとき」の誘発。
+  it("R-KW-MORPH-03: 自軍の「ラッシュされたとき」（RK-160【ナノロボット散布実験】）でラッシュされた敵軍ユニットを撃破しても、モーフは発動できる（出典: atwiki/page-1294 A6・atwiki/page-424 Q12）", () => {
+    const DA_UNIT = unitDef("RSPEC-DA-UNIT", { category: "DA", powerCost: 1 });
+    const DA_OP = opDef("RSPEC-DA-OP", { category: "DA" });
+    let s = enemyRushes(
+      { battle: [inst("RK-160", "j")], hand: [inst(DA_UNIT.id, "da")], command: [inst(DA_OP.id, "dc"), t], rush: [m] },
+      [realDef("RK-160"), DA_UNIT, DA_OP],
+    );
+    expect(s.pendingEffectChoice?.effectId).toBe("rk160_nano_robot");
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: `${DA_UNIT.id}:da` });
+    expect(where(s, "player1", `${ENEMY.id}:e`)).not.toBe("rush");
+    expect(morphCandidates(s)).toContain(t.instanceId);
+    s = swap(s, t.instanceId);
+    expect(where(s, "player2", t.instanceId)).toBe("rush");
+    expect(where(s, "player2", m.instanceId)).toBe("command");
+  });
+  it("R-TIME-01: 自軍の「ラッシュされたとき」（RK-160）の選択を見送ったあとも、モーフの窓が開く（出典: docs/rules/06-effects-timing.md R-TIME-01・atwiki/page-1294 規定文）", () => {
+    const DA_UNIT = unitDef("RSPEC-DA-UNIT", { category: "DA", powerCost: 1 });
+    const DA_OP = opDef("RSPEC-DA-OP", { category: "DA" });
+    let s = enemyRushes(
+      { battle: [inst("RK-160", "j")], hand: [inst(DA_UNIT.id, "da")], command: [inst(DA_OP.id, "dc"), t], rush: [m] },
+      [realDef("RK-160"), DA_UNIT, DA_OP],
+    );
+    expect(s.pendingEffectChoice?.effectId).toBe("rk160_nano_robot");
+    s = act(s, { type: "skip_effect_choice", playerId: "player2" });
+    expect(s.deferredRushReaction).toBeUndefined();
+    expect(morphCandidates(s)).toContain(t.instanceId);
+  });
+});
+

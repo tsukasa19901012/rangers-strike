@@ -54,6 +54,7 @@ import {
 import { CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG7_KEYWORDS, addFlag, costNumberOf, hasFlag, isCard, noop } from "./xg7Registry";
 import { addTurnCross, boostBp, registerMultiPick, selectOne, selfUnit } from "./xg7aEffects";
 import { gateReveal } from "../revealGate";
+import { registerGateRevealSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -587,6 +588,9 @@ CHOICE_SKIPPERS[DECLARE_EFFECT_ID] = simpleSkip();
 // XG7-037 仮面ライダーカイザ×仮面ライダーファイズ【紅と金】（自軍ターン中、バトルエリアに出たとき）
 // 「次の効果を2回まで発動できる⇒自分の手札を1枚選び、自軍コマンドゾーンにホールド状態で置く。そうしたとき、敵軍ユニットを1体選び、このターン、
 //  BP-1500する。」2回目は「発動しない」（__none__）も選べる。敵軍ユニットはエリア・サイズを問わず、見送れない。
+// 2回目は1回目を終えてから（1回目で置いたカードの「置かれたとき」の誘発の後に）開き、開くときの盤面でコマンドゾーンの空きと手札を見る。
+// 2026-12-11 報告: 1回目でタカカンを置いてコマンドゾーンが5枚になると、タカカンの※で手札に戻して4枚になっても2回目が出なかった
+// （2回目を出すかを1回目で置いた直後に決めていた）。
 
 const RED_GOLD_EFFECT_ID = "xg7037_red_gold";
 const RED_GOLD_TARGET_EFFECT_ID = "xg7037_red_gold_target";
@@ -597,6 +601,25 @@ function redGoldChoice(state: GameState, ctx: BaseCtx, round: number): PendingEf
   if (p.hand.length === 0 || p.command.length >= COMMAND_ZONE_MAX) return null;
   const ids = p.hand.map((c) => c.instanceId);
   return selectOne(ctx, "XG7-037", RED_GOLD_EFFECT_ID, round > 1 ? [...ids, NONE] : ids, true, { kind: "select_hand", xg7Meta: { remaining: 2 - round } });
+}
+
+/** 2回目（開くときの盤面で作り直す。コマンドゾーンが5枚・手札がなければ開かない）。 */
+function redGoldSecond(ctx: BaseCtx): PendingEffectChoice {
+  return {
+    ...selectOne(ctx, "XG7-037", RED_GOLD_EFFECT_ID, [NONE], true, { kind: "select_hand", xg7Meta: { remaining: 0 } }),
+    refreshOnOpen: { key: RED_GOLD_EFFECT_ID },
+  };
+}
+
+registerWaitingChoiceRefresher(RED_GOLD_EFFECT_ID, (state, choice) => {
+  const p = state.players[choice.playerId];
+  if (p.hand.length === 0 || p.command.length >= COMMAND_ZONE_MAX) return null;
+  const ids = p.hand.map((c) => c.instanceId);
+  return { ...choice, validInstanceIds: choice.validInstanceIds.includes(NONE) ? [...ids, NONE] : ids };
+});
+
+function appendLast(choice: PendingEffectChoice | undefined, next: PendingEffectChoice): PendingEffectChoice {
+  return choice ? { ...choice, resumeChoice: appendLast(choice.resumeChoice, next) } : next;
 }
 
 function applyRedGold(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -620,17 +643,22 @@ CHOICE_RESOLVERS[RED_GOLD_EFFECT_ID] = (state, playerId, instanceId) => {
   const ids = fieldUnits(next, enemyId).filter((c) => selectableEnemy(next, playerId, "XG7-037", c)).map((c) => c.instanceId);
   const remaining = pending.xg7Meta?.remaining ?? 0;
   const log = logFor(state, playerId, "XG7-037", `${RED_GOLD_EFFECT_ID}:command`);
-  const again = remaining > 0 ? redGoldChoice(next, pendingBase(pending), 2) : null;
-  const resumed = again ? { ...pending, resumeChoice: pending.resumeChoice ? { ...again, resumeChoice: pending.resumeChoice } : again } : pending;
-  if (ids.length === 0) return { state: proceed(next, resumed), log };
-  return { state: openNext(next, resumed, selectOne(pendingBase(pending), "XG7-037", RED_GOLD_TARGET_EFFECT_ID, ids, false)), log };
+  if (ids.length === 0) {
+    const again = remaining > 0 && next.players[playerId].hand.length > 0 ? redGoldSecond(pendingBase(pending)) : null;
+    const resumed = again ? { ...pending, resumeChoice: pending.resumeChoice ? { ...again, resumeChoice: pending.resumeChoice } : again } : pending;
+    return { state: proceed(next, resumed), log };
+  }
+  // 2回目は BP-1500 を選び終えたときに、そのときまでに待っている選択（置いたカードの誘発など）の後ろに回す。
+  return { state: openNext(next, pending, selectOne(pendingBase(pending), "XG7-037", RED_GOLD_TARGET_EFFECT_ID, ids, false, { xg7Meta: { remaining } })), log };
 };
 CHOICE_SKIPPERS[RED_GOLD_EFFECT_ID] = simpleSkip();
 
 CHOICE_RESOLVERS[RED_GOLD_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = boostBp(close(state, pending), opponent(playerId), instanceId, -1500);
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG7-037", `${RED_GOLD_TARGET_EFFECT_ID}:${instanceId}`) };
+  const remaining = pending.xg7Meta?.remaining ?? 0;
+  const resumed = remaining > 0 ? { ...pending, resumeChoice: appendLast(pending.resumeChoice, redGoldSecond(pendingBase(pending))) } : pending;
+  return { state: proceed(next, resumed), log: logFor(state, playerId, "XG7-037", `${RED_GOLD_TARGET_EFFECT_ID}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------
@@ -887,6 +915,8 @@ export function openXg7bTurnEndEntry(state: GameState, endingPlayerId: PlayerId,
   return openEffectChoice(state, gateReveal(selectOne({ playerId: endingPlayerId, phasePlayerId: endingPlayerId, sourceInstanceId: instanceId }, "XG7-042", RIDER_WAR_EFFECT_ID, top, true)));
 }
 
+// SR-006【超忍法・分身魔球】: 発動すると決めたら、5枚をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+registerGateRevealSwaps(RIDER_WAR_EFFECT_ID, 5);
 CHOICE_RESOLVERS[RIDER_WAR_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const p0 = state.players[playerId];

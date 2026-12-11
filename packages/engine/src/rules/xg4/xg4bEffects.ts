@@ -40,6 +40,7 @@ import { unitFeatures } from "../addedFeatures";
 import { XG4_CONFIRMERS, XG4_KEYWORDS, XG4_RESOLVERS, XG4_SKIPPERS, addTurnRecord, hasTurnRecordFor, isCard, noop } from "./xg4Common";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { returnToDeckInOrder } from "../deckOrder";
+import { registerDeckRevealStep, revealWithSwaps, swapsBeforeResolve, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 function costNumber(state: GameState, cardId: string): number {
   return rm1CostNumber(state, cardId);
@@ -421,13 +422,17 @@ function programReveal(state: GameState, ctx: BaseCtx, resume?: PendingEffectCho
   return next;
 }
 
+const PROGRAM_SWAPS = "xg4035_program_swaps";
+registerDeckRevealStep<DeckRevealStepCtx>(PROGRAM_SWAPS, (s, c) => programReveal(s, c));
+
 export function activateXg4bFieldAbility(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
   const ctx: BaseCtx = { playerId, phasePlayerId: playerId, sourceInstanceId: card.instanceId };
   const ids = releasedEt(state, playerId);
   if (ids.length === 0) return state;
   if (ids.length === 1) {
     const held = patchPlayer(state, playerId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === ids[0] ? { ...c, commandHeld: true } : c)) }));
-    return programReveal(held, ctx);
+    // オモテにする前にシュリケンジャーFM【超忍法・分身魔球】を挟める。
+    return revealWithSwaps(held, playerId, { ...ctx, sourceCardId: card.cardId }, 1, PROGRAM_SWAPS, (s, c) => programReveal(s, c));
   }
   return openEffectChoice(state, { ...base(ctx, "XG4-035"), effectId: PROGRAM_HOLD_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: false });
 }
@@ -438,6 +443,8 @@ XG4_RESOLVERS[PROGRAM_HOLD_EFFECT_ID] = (state, playerId, instanceId) => {
   next = programReveal(next, pendingBase(pending), pending);
   return { state: next.pendingEffectChoice ? next : proceed(next, pending), log: logFor(state, playerId, "XG4-035", `${PROGRAM_HOLD_EFFECT_ID}:${instanceId}`) };
 };
+
+swapsBeforeResolve(XG4_RESOLVERS, PROGRAM_HOLD_EFFECT_ID, 1);
 
 XG4_RESOLVERS[PROGRAM_PLACE_EFFECT_ID] = (state, playerId, mode) => {
   const pending = state.pendingEffectChoice!;

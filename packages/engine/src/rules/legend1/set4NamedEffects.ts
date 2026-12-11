@@ -33,6 +33,7 @@ import { applyUnitLeave, openEffectChoice, type ChoiceOutcome } from "../pending
 import { registerChoiceRefresher } from "../choiceRefreshers";
 import { destroyTriggerTimingOfNamedEffect, openDestroyTimedChoice } from "../destroyTriggerTiming";
 import { deckOrderChoice } from "../deckOrder";
+import { optionalApplyWithSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -59,7 +60,8 @@ function finish(state: GameState, phasePlayerId: PlayerId, before?: GameState): 
       const now = findCardInField(cleared, id);
       return !!was && !!now && was.playerId === now.playerId && was.zone === now.zone;
     });
-    if (valid.length > 0) return openEffectChoice(cleared, { ...resume, validInstanceIds: valid });
+    // 候補を持たない確認（XG6-060 タカカン※「手札に加えてもよい」等）は、そのまま再開する。
+    if (valid.length > 0 || resume.validInstanceIds.length === 0) return openEffectChoice(cleared, { ...resume, validInstanceIds: valid });
   }
   return promoteDeferredBattleEntry(cleared);
 }
@@ -503,7 +505,8 @@ function resolveFlowerCarnival(state: GameState, playerId: PlayerId, instanceId:
   if (ids.length > 0) {
     return { state: { ...next, pendingEffectChoice: { ...pending, validInstanceIds: ids } }, log };
   }
-  return { state: clearPending(next, pending.phasePlayerId), log };
+  // 置ききったら、続きの選択（置いた XG6-060 タカカン※の確認など）を開く。
+  return { state: finish(next, pending.phasePlayerId, state), log };
 }
 
 /** 「自分がターンを終えるとき」の RS-192 / RS-193 の選択を開く（エンドフェイズの効果メニューの前）。 */
@@ -836,8 +839,9 @@ function beginTripleLiquid(state: GameState, ctx: GrantKeywordContext): GameStat
   });
 }
 
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
 registerOptionalEffect(TRIPLE_LIQUID_CONFIRM_EFFECT_ID, {
-  apply: (state, pending) => {
+  apply: optionalApplyWithSwaps("rs237_triple_liquid_swaps", 3, (_s, p) => opponent(p.playerId), (state, pending) => {
     const enemyId = opponent(pending.playerId);
     const revealed = state.players[enemyId].deck.slice(0, 3).map((c) => c.instanceId);
     if (revealed.length < 3) return state;
@@ -868,7 +872,7 @@ registerOptionalEffect(TRIPLE_LIQUID_CONFIRM_EFFECT_ID, {
       selectedInstanceIds: [],
       optional: true,
     });
-  },
+  }),
   // CPU（相手に手札を与える）は行わない。
   cpuAccepts: () => false,
 });

@@ -39,6 +39,7 @@ import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEf
 import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { optionalApplyWithSwaps, swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -537,8 +538,9 @@ function resolveDaikaen(state: GameState, playerId: PlayerId, instanceId: string
 
 export const ROAR_CONFIRM_EFFECT_ID = "daihoukou_reveal";
 
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
 registerOptionalEffect(ROAR_CONFIRM_EFFECT_ID, {
-  apply: (state, pending) => {
+  apply: optionalApplyWithSwaps("rs293_roar_swaps", 3, (_s, p) => opponent(p.playerId), (state, pending) => {
     const enemyId = opponent(pending.playerId);
     const revealed = state.players[enemyId].deck.slice(0, 3);
     if (revealed.length === 0) return promoteDeferredBattleEntry(state);
@@ -570,7 +572,7 @@ registerOptionalEffect(ROAR_CONFIRM_EFFECT_ID, {
       "top",
     );
     return order ? openEffectChoice(next, order) : promoteDeferredBattleEntry(next);
-  },
+  }),
 });
 
 // ---------------------------------------------------------------------------
@@ -886,6 +888,8 @@ const CHOICE_RESOLVERS: Record<string, ChoiceResolver> = {
   [DARK_LAW_STACK_EFFECT_ID]: resolveDarkLawStack,
   [CITY_GUARDIANS_EFFECT_ID]: resolveCityGuardians,
 };
+// SR-006【超忍法・分身魔球】: RS-257【予告ホームラン】でオモテにする敵軍山札の上を、持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, HOMERUN_REVEAL_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 /** 「好きな数」選んで確定できる選択（confirm_effect_choice を出す）。 */
 export function isSet5AConfirmableChoice(pending: PendingEffectChoice): boolean {

@@ -24,7 +24,9 @@ import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { openEffectChoice } from "../pendingChoices";
+import { commandLeaveRefillChoice } from "../commandLeaveRefill";
 import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
@@ -197,6 +199,17 @@ function gekijoubanCandidates(state: GameState, playerId: PlayerId, shownIds: st
 export function openXg6OnHandRush(state: GameState, playerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
   const self = findField(state, playerId, instanceId);
   if (!self || !isCard(self.cardId, "XG6-046")) return state;
+  if (state.players[playerId].deck.length === 0) return state;
+  // オモテにする前に シュリケンジャーFM【超忍法・分身魔球】を挟める（オモテにする8枚それぞれ）。
+  const c: DeckRevealStepCtx = { playerId, phasePlayerId, sourceCardId: "XG6-046", sourceInstanceId: instanceId };
+  return revealWithSwaps(state, playerId, c, Math.min(8, state.players[playerId].deck.length), GEKIJOUBAN_SWAPS, gekijoubanReveal);
+}
+
+const GEKIJOUBAN_SWAPS = "xg6046_gekijouban_swaps";
+registerDeckRevealStep(GEKIJOUBAN_SWAPS, gekijoubanReveal);
+function gekijoubanReveal(state: GameState, ctx: DeckRevealStepCtx): GameState {
+  const { playerId, phasePlayerId } = ctx;
+  const instanceId = ctx.sourceInstanceId!;
   const shown = state.players[playerId].deck.slice(0, 8);
   if (shown.length === 0) return state;
   let next = recordReveal(state, { playerId, ownerId: playerId, sourceCardId: "XG6-046", effectLabel: "ゲキジョウバン", from: "deck_top", cards: revealedCards(shown, "stay") });
@@ -719,7 +732,7 @@ CHOICE_RESOLVERS[VOID_ENEMY] = (state, playerId, instanceId) => {
 // ◎「コマンドを１つ選び、カテゴリを１つ宣言する。そうしたとき、このターン、宣言したカテゴリを選んだコマンドに追加する。」（atwiki/page-2291）
 // 両軍のコマンドから選ぶ。追加したカテゴリはコマンドの持ち主のこのターンの記録（rules/xg6/xg6Fields.ts xg6TurnCommandCategories）。
 
-const CANDROID_HAND = "xg6060_to_hand";
+export const CANDROID_HAND = "xg6060_to_hand";
 const CANDROID_PICK = "xg6060_pick_command";
 const CANDROID_CATEGORY = "xg6060_category";
 const CATEGORIES = ["WB", "MA", "OT", "ET", "DA"];
@@ -752,12 +765,17 @@ CHOICE_RESOLVERS[CANDROID_HAND] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[CANDROID_HAND] = simpleSkip();
 CHOICE_CONFIRMERS[CANDROID_HAND] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  return finish(state, pending, "hand", (s) =>
-    patchPlayer(s, playerId, (p) => {
-      const card = p.command.find((c) => c.instanceId === pending.sourceInstanceId);
-      return card ? { ...p, command: p.command.filter((c) => c !== card), hand: [...p.hand, stripForZone(card)] } : p;
-    }),
-  );
+  // 手札に加えるのは「自軍コマンドゾーンのカードがコマンドゾーンを離れた」ことになる。敵軍ターン中ならゴーゴーファイヤー
+  // 【プロジェットカノン】で捨札から置ける（faq-card-4 の Q2「手札に戻る」でも発動。rules/commandLeaveRefill.ts）。続きの選択の後に開く。
+  let refill: PendingEffectChoice | null = null;
+  const out = finish(state, pending, "hand", (s) => {
+    const card = s.players[playerId].command.find((c) => c.instanceId === pending.sourceInstanceId);
+    if (!card) return s;
+    const moved = patchPlayer(s, playerId, (p) => ({ ...p, command: p.command.filter((c) => c !== card), hand: [...p.hand, stripForZone(card)] }));
+    refill = commandLeaveRefillChoice(moved, playerId, 1);
+    return moved;
+  });
+  return refill ? { ...out, state: openAfter(out.state, refill) } : out;
 };
 
 function applyCandroid(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {

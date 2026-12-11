@@ -42,19 +42,8 @@ import {
   XG2_VEHICLE_UNIT_SUFFIX,
   xg2IsVehicleUnitAlias,
 } from "./xg2Fields";
-import {
-  type ChoiceOutcome,
-  costNumber,
-  metaOf,
-  ownTurn,
-  ownerZoneOptions,
-  placeInOwnersZone,
-  registerXg2Choice,
-  registerXg2Keyword,
-  returnFieldUnitToDeck,
-  simpleSkipXg2,
-  xg2Hook,
-} from "./xg2Core";
+import { type ChoiceOutcome, costNumber, metaOf, ownTurn, ownerZoneOptions, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, returnFieldUnitToDeck, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -366,6 +355,9 @@ registerXg2Choice(TIGER_EFFECT_ID, {
   },
   skip: simpleSkipXg2(),
 });
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(xg2ChoiceResolvers(), TIGER_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG2-012 牙大王【飛翔剣・木端微塵】・XG2-017 大連王【大王剣・疾風怒濤】（自軍ターン中、バトルエリアに出たとき）

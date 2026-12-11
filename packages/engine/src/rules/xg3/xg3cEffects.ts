@@ -21,6 +21,7 @@ import { base, close, ctxBase, destroyAll, fieldUnits, isUnitCard, logFor, moveF
 import { AFTER_ACTION_HOOKS, BATTLE_DESTROY_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, ENTER_BATTLE_HOOKS, FIELD_ABILITIES, KEYWORDS, LEAVE_STAY_HOOKS, ZONE_ACTIVATIONS } from "./xg3Registry";
 import { nameIs, printedFeatures, skipThen } from "./xg3Common";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeResolve, registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of ["XG3-043::pluton", "XG3-051::matsuri", "XG3-052::kaiwan", "XG3-054::uketomeru", "XG3-057::ongekiko", "XG3-058::zanki_note", "XG3-058::yomigaeru"]) {
@@ -82,6 +83,17 @@ FIELD_ABILITIES.push({
   resolve: (state, playerId, card) => {
     const enemyId = opponent(playerId);
     const moved = moveFieldUnit(state, playerId, card.instanceId, playerId, "discard");
+    const c: DeckRevealStepCtx = { playerId, phasePlayerId: playerId, sourceCardId: "XG3-043", sourceInstanceId: card.instanceId };
+    return revealWithSwaps(moved, enemyId, c, Math.min(5, moved.players[enemyId].deck.length), PLUTON_SWAPS, plutonReveal);
+  },
+});
+// SR-006【超忍法・分身魔球】: 敵軍山札の上5枚をオモテにする前に、山札の持ち主（相手）が1枚ずつ手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const PLUTON_SWAPS = "xg3043_pluton_swaps";
+function plutonReveal(moved: GameState, c: DeckRevealStepCtx): GameState {
+  {
+    const playerId = c.playerId;
+    const card = { instanceId: c.sourceInstanceId ?? "" };
+    const enemyId = opponent(playerId);
     const ids = plutonIds(moved, enemyId);
     // オモテにした5枚は公開情報（選べるオペレーションが無いとそのままシャッフルして、何をオモテにしたか見えなかった）。
     const shown = moved.players[enemyId].deck.slice(0, 5);
@@ -90,8 +102,9 @@ FIELD_ABILITIES.push({
       : moved;
     if (ids.length === 0) return shuffleDeck(next, enemyId);
     return openAfter(next, { ...base({ playerId, phasePlayerId: playerId, sourceInstanceId: card.instanceId }, "XG3-043"), effectId: PLUTON_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false });
-  },
-});
+  }
+}
+registerDeckRevealStep(PLUTON_SWAPS, plutonReveal);
 CHOICE_RESOLVERS[PLUTON_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
@@ -442,6 +455,7 @@ CHOICE_RESOLVERS[BUNRETSU_EFFECT_ID] = (state, playerId) => {
   const next = recordReveal(moved, { playerId, ownerId: playerId, sourceCardId: "XG3-053", effectLabel: "分裂", from: "deck_top", cards: revealedCards(revealed, (c) => (isUwan(c as CardInstance) ? "rush" : "discard")) });
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-053", `${BUNRETSU_EFFECT_ID}:reveal`) };
 };
+swapsBeforeResolve(CHOICE_RESOLVERS, BUNRETSU_EFFECT_ID, 2);
 
 // ---------------------------------------------------------------------------
 // XG3-056 仮面ライダー響鬼【集う音撃】（atwiki/page-1920）

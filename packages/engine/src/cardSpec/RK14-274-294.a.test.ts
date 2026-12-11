@@ -410,9 +410,7 @@ describe("RK-277 ン・ダグバ・ゼバ", () => {
     s = resolveAll(pick(pick(pick(s, "SPEC-OPDA:o3"), "SPEC-OPDA:o1"), "SPEC-OPDA:o0"));
     expect((cardIn(s, "player1", "RK-277:dg")?.stackedCards ?? []).map((c) => c.instanceId)).toEqual(["SPEC-OPDA:o3", "SPEC-OPDA:o1", "SPEC-OPDA:o0", "SPEC-OPDA:o2"]);
   });
-  it.todo(
-    "RK-277: 手札・山札に戻るときも「ユニットでなくなるとき」としてその場に留まるか（出典: atwiki/page-1254）— エンジンの手札・山札に戻す処理が「ユニットでなくなるとき」の置換を通らない（RK12 RK-250 の it.todo と同じ）",
-  );
+  // 手札・山札に戻るときも「ユニットでなくなるとき」としてその場に留まる: cardSpec/stayOnHandReturn.test.ts
 });
 
 // ===========================================================================

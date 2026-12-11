@@ -29,6 +29,8 @@ import { newlyEnteredRushUnitIds } from "../rushAreaEntries";
 import { continueBattleToRushEffectQueue } from "../startPhase";
 import type { ComboOutcome } from "../comboTypes";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { logicalBattlePosition } from "../battleLine";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -292,8 +294,8 @@ function icarusBindActiveAgainst(state: GameState, returningPlayerId: PlayerId):
 }
 
 function bubbleCaptureBlocks(state: GameState, returningPlayerId: PlayerId, instanceId: string): boolean {
-  const first = state.players[returningPlayerId].battle[0];
-  if (!first || first.instanceId !== instanceId) return false;
+  // 1番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(state.players[returningPlayerId].battle, instanceId) !== 1) return false;
   const enemyId = opponent(returningPlayerId);
   return state.players[enemyId].battle.some(
     (c) => c.cardId === "RS-652" && jointRGrantActive(state, enemyId, c, "baburukyapucha"),
@@ -921,6 +923,8 @@ CHOICE_RESOLVERS[KYOURETSU_EXPRESS_EFFECT_ID] = (state, playerId) => {
     log: logFor(state, playerId, "RS-665", `${pending.effectId}:${cardName(state.definitions, top.cardId)}:${hit ? "sp1" : "miss"}`),
   };
 };
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, KYOURETSU_EXPRESS_EFFECT_ID, 1);
 
 // ---------------------------------------------------------------------------
 // DSL grant_keyword（`set9c::cardId::name`、または既存のキーワード）からの起点

@@ -227,12 +227,78 @@ describe("RK-170 プロジェクトG4", () => {
     expect(zoneOf(r.state, "player1", "RK-170:g4")).toBe("operation");
   });
 
-  it.todo(
-    "RK-170: 自軍エンドフェイズ中、自軍バトルエリアに特徴「メカ」を持つユニットがあれば、MA の自軍コマンドを1つホールドして、自軍バトルエリアの特徴「メカ」の S ユニットを1体ラッシュエリアに戻せる（何度でも。コメント欄「太字部分の実行さえ出来れば可能」）（出典: atwiki/page-905）— 常駐自身の効果（自軍エンドフェイズ中の起動）が未実装。エンジンのエンドフェイズには常駐を起動する手番がない（ターンを終えるときの処理が自動で進む）。※タッグの同名の扱いは 2026-10-19 にユーザー決定済み（docs/verification/review-items-2026-10.md B-11。太字部分を貸す側としては実装済み）",
-  );
-  it.todo(
-    "RK-170: 呉越同舟（RS-524）とのタッグで、太字部分のかわりに呉越同舟の太字部分（手札を1枚見せる）を実行して特徴「メカ」の S ユニットを戻す「プロジェクト呉越」（出典: atwiki/page-905 カード評価・コメント欄）— 上と同じく RK-170 自身のエンドフェイズ中の起動が未実装のため",
-  );
+  // 2026-12-11 報告:「リリース黄コマンドありor呉越同舟とタッグ配置＋手札」の条件を満たしていても、エンドフェイズに自軍メカを戻せなかった
+  // （常駐自身の効果が未実装だった）。エンドフェイズの効果の一覧から尋ねる（rules/rk/rk9UnitEffects.ts openRk170EndPhaseChoice）。
+  const MECHA_S = sUnit("SPEC-MECHA-S", { bp: 3000, powerCost: 1, features: ["メカ"] });
+  const MECHA_L = sUnit("SPEC-MECHA-L", { bp: 9000, powerCost: 4, size: "L", features: ["メカ"] } as never);
+  const PLAIN_S = sUnit("SPEC-PLAIN-S", { bp: 3000, powerCost: 1, features: ["男"] });
+  const DEFS170 = [MECHA_S, MECHA_L, PLAIN_S];
+  const endWith = (p1: Partial<GameState["players"]["player1"]>) =>
+    act(st({ phase: "battle", activePlayer: "player1", player1: { deck: deckCards(5), ...p1 }, player2: { deck: deckCards(5, "e") } }, DEFS170), { type: "end_phase", playerId: "player1" });
+
+  it("RK-170: 自軍エンドフェイズ中、MA の自軍コマンドを1つホールドして、自軍バトルエリアの特徴「メカ」の S ユニットを1体ラッシュエリアに戻せる（出典: atwiki/page-905）", () => {
+    let s = endWith({ operation: [inst("RK-170", "g4")], command: releasedCat("MA", 1), battle: [inst("SPEC-MECHA-S", "m"), inst("SPEC-PLAIN-S", "p")] });
+    expect(s.pendingEffectChoice?.effectId).toBe("rk170_g4_use");
+    expect(canSkip(s)).toBe(true);
+    s = confirm(s);
+    expect(choiceIds(s)).toEqual(["TST-OP-MA:cMA0"]);
+    s = pick(s, "TST-OP-MA:cMA0");
+    expect(s.players.player1.command.find((c) => c.instanceId === "TST-OP-MA:cMA0")?.commandHeld).toBe(true);
+    // 戻すのは特徴「メカ」の S ユニットだけ。
+    expect(choiceIds(s)).toEqual(["SPEC-MECHA-S:m"]);
+    s = settle(pick(s, "SPEC-MECHA-S:m"));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.activePlayer).toBe("player2");
+    expect(zoneOf(s, "player1", "SPEC-MECHA-S:m")).toBe("rush");
+  });
+
+  it("RK-170: 太字部分を実行できれば何度でも使える（出典: atwiki/page-905 コメント欄「太字部分の実行さえ出来れば可能」）", () => {
+    let s = endWith({ operation: [inst("RK-170", "g4")], command: releasedCat("MA", 2), battle: [inst("SPEC-MECHA-S", "a"), inst("SPEC-MECHA-S", "b")] });
+    s = pick(pick(confirm(s), "TST-OP-MA:cMA0"), "SPEC-MECHA-S:a");
+    expect(s.pendingEffectChoice?.effectId).toBe("rk170_g4_use");
+    s = settle(pick(pick(confirm(s), "TST-OP-MA:cMA1"), "SPEC-MECHA-S:b"));
+    expect(zoneOf(s, "player1", "SPEC-MECHA-S:a")).toBe("rush");
+    expect(zoneOf(s, "player1", "SPEC-MECHA-S:b")).toBe("rush");
+    expect(s.activePlayer).toBe("player2");
+  });
+
+  it("RK-170: 使わなければ（見送り）そのままターンを終える。MA のリリース状態のコマンドがなければ（タッグもなければ）尋ねない", () => {
+    let s = settle(skip(endWith({ operation: [inst("RK-170", "g4")], command: releasedCat("MA", 1), battle: [inst("SPEC-MECHA-S", "m")] })));
+    expect(s.activePlayer).toBe("player2");
+    expect(zoneOf(s, "player1", "SPEC-MECHA-S:m")).toBe("battle");
+    expect(s.players.player1.command[0]?.commandHeld).toBeFalsy();
+
+    s = settle(endWith({ operation: [inst("RK-170", "g4")], command: releasedCat("WB", 2), battle: [inst("SPEC-MECHA-S", "m")] }));
+    expect(s.activePlayer).toBe("player2");
+    expect(zoneOf(s, "player1", "SPEC-MECHA-S:m")).toBe("battle");
+  });
+
+  it("RK-170: 戻せる特徴「メカ」の S ユニットがなければ尋ねない（L のメカだけ・メカでない S だけ）", () => {
+    const s = settle(endWith({ operation: [inst("RK-170", "g4")], command: releasedCat("MA", 1), battle: [inst("SPEC-MECHA-L", "l"), inst("SPEC-PLAIN-S", "p")] }));
+    expect(s.activePlayer).toBe("player2");
+    expect(s.players.player1.command[0]?.commandHeld).toBeFalsy();
+  });
+
+  it("RK-170: 呉越同舟（RS-524）とのタッグで、太字部分のかわりに手札を1枚見せて特徴「メカ」の S ユニットを戻せる（「プロジェクト呉越」。出典: atwiki/page-905 カード評価・コメント欄）", () => {
+    let s = endWith({
+      operation: [inst("RK-170", "g4"), inst("RS-524", "go")],
+      command: releasedCat("WB", 1),
+      hand: [inst("SPEC-PLAIN-S", "h")],
+      battle: [inst("SPEC-MECHA-S", "m")],
+    });
+    expect(s.pendingEffectChoice?.effectId).toBe("rk170_g4_use");
+    s = confirm(s);
+    // MA のコマンドがないので、実行できる太字部分は呉越同舟のものだけ。
+    expect(choiceIds(s)).toEqual(["RS-524:go"]);
+    s = pick(s, "RS-524:go");
+    expect(choiceIds(s)).toEqual(["SPEC-PLAIN-S:h"]);
+    s = pick(s, "SPEC-PLAIN-S:h");
+    expect(zoneOf(s, "player1", "SPEC-PLAIN-S:h")).toBe("hand");
+    expect(choiceIds(s)).toEqual(["SPEC-MECHA-S:m"]);
+    s = settle(pick(s, "SPEC-MECHA-S:m"));
+    expect(zoneOf(s, "player1", "SPEC-MECHA-S:m")).toBe("rush");
+    expect(s.activePlayer).toBe("player2");
+  });
 });
 
 // ===========================================================================

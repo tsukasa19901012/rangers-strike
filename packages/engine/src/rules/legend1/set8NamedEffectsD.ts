@@ -45,6 +45,7 @@ import { rs603BlocksVehicle } from "../rs/rsCatchallField";
 import { namedTextNegated } from "./set6NamedEffects348";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -608,6 +609,8 @@ CHOICE_RESOLVERS[FLAME_SWORD_EFFECT_ID] = (state, playerId, instanceId) => {
   };
 };
 CHOICE_SKIPPERS[FLAME_SWORD_EFFECT_ID] = simpleSkip();
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, FLAME_SWORD_EFFECT_ID, 1);
 
 // ---------------------------------------------------------------------------
 // RS-598 シシノシン【正義の出陣】

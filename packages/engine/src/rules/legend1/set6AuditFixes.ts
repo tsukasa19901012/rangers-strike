@@ -27,6 +27,7 @@ import { registerChoiceRefresher } from "../choiceRefreshers";
 import { applyNumberComboEffect } from "../numberComboEffects";
 import { getNumberComboEffect } from "@rangers-strike/cards";
 import { gateReveal } from "../revealGate";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 type ChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -122,9 +123,30 @@ function finishFighterChange(state: GameState, pending: PendingEffectChoice, rev
   return { state: placed.order ? reopen(placed.state, pending, placed.order) : finish(placed.state, pending), logs };
 }
 
+// 1枚ずつオモテにする前に、そのカードをシュリケンジャーFM【超忍法・分身魔球】で手札のカードと差し替えられる（差し替えたカードをオモテにする）。
+const FIGHTER_CHANGE_SWAPS = "rs353_fighter_change_swaps";
+registerDeckRevealContinuation(FIGHTER_CHANGE_SWAPS, (state, pending) => {
+  const k = pending.processedInstanceIds?.length ?? 0;
+  const card = state.players[pending.playerId].deck[k];
+  if (!card) return finishFighterChange(state, pending, pending.processedInstanceIds ?? []);
+  const reopened: PendingEffectChoice = { ...pending, validInstanceIds: [card.instanceId] };
+  return resolveFighterChange({ ...state, pendingEffectChoice: reopened }, pending.playerId, card.instanceId);
+});
+
 function resolveFighterChange(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome {
   const pending = state.pendingEffectChoice!;
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
+  {
+    const k = pending.processedInstanceIds?.length ?? 0;
+    const meta = (pending.promoMeta ?? {}) as Record<string, unknown>;
+    const done = (meta.deckTopSwapsDone as string[] | undefined) ?? [];
+    const doneKey = `${FIGHTER_CHANGE_SWAPS}:${k}`;
+    if (!done.includes(doneKey)) {
+      const orig: PendingEffectChoice = { ...pending, promoMeta: { ...meta, deckTopSwapsDone: [...done, doneKey] } };
+      const opened = startDeckTopSwaps({ ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId }, orig, 1, FIGHTER_CHANGE_SWAPS, k);
+      if (opened) return { state: opened };
+    }
+  }
   const revealed = [...(pending.processedInstanceIds ?? []), instanceId];
   const deck = state.players[playerId].deck;
   const nextCard = deck[revealed.length];

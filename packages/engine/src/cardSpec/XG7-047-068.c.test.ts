@@ -321,6 +321,23 @@ describe("XG7-067 シンクレッダー", () => {
   it("XG7-067: ※ ホールド状態なら使えない（出典: atwiki/page-2448「これがリリース状態で」）", () => {
     expect(offeredBy(struck({ ...inst("XG7-067", "sr"), commandHeld: true }), "XG7-067", "XG7-067:sr")).toBe(false);
   });
+
+  // 2026-12-11 の報告: ゴーゴーファイヤー（RS-238【プロジェットカノン】）が自軍ラッシュエリアにあっても、シンクレッダーを捨札にしたあと
+  // 捨札からコマンドに置く選択が出なかった。シンクレッダーを捨札にするのも「自軍コマンドゾーンのカードがコマンドゾーンを離れた」こと
+  // （faq-card-4 RS-238 Q2「離れ方は問わない」）。
+  it("XG7-067: ※で捨札にしたとき、自軍ラッシュエリアのゴーゴーファイヤー【プロジェットカノン】で捨札からカードをホールド状態でコマンドに置ける（シンクレッダー自身も選べる）（出典: atwiki/page-2448・faq-card-4 RS-238 Q2）", () => {
+    let s = st({ activePlayer: "player2", player1: { command: [released("XG7-067", "sr"), released("SPEC-PLAIN", "c2")], rush: [inst("RS-238", "gf")], discard: [inst("SPEC-PLAIN", "d1")], deck: deckCards(5) }, player2: { battle: [inst("SPEC-STRIKER", "s")], deck: deckCards(5, "e") } }, EXTRA);
+    s = strike(s, "SPEC-STRIKER:s", "player2");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XG7-067");
+    s = pick(s, "XG7-067:sr");
+    expect(zoneOf(s, "player1", "XG7-067:sr")).toBe("discard");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-238");
+    expect(choiceIds(s)).toContain("XG7-067:sr");
+    s = pick(s, "XG7-067:sr");
+    expect(zoneOf(s, "player1", "XG7-067:sr")).toBe("command");
+    expect(cardIn(s, "player1", "XG7-067:sr")?.commandHeld).toBe(true);
+    expect(s.players.player2.damage ?? 0).toBe(0);
+  });
 });
 
 // ===========================================================================

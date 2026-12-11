@@ -28,6 +28,7 @@ import { unitFeatures } from "../addedFeatures";
 import { blockRushAreaEntry } from "./set5NamedEffects";
 import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { openMultiDestroy } from "./set7NamedEffectsD";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -789,6 +790,13 @@ CHOICE_RESOLVERS[SALDA_CLAW_EFFECT_ID] = (state, playerId) => {
   return { state: next, log };
 };
 CHOICE_SKIPPERS[SALDA_CLAW_EFFECT_ID] = simpleSkip();
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(
+  CHOICE_RESOLVERS,
+  SALDA_CLAW_EFFECT_ID,
+  (s, p) => fieldUnits(s, opponent(p.playerId)).filter((c) => isUnitCard(s, c.cardId)).length,
+  (_s, p) => opponent(p.playerId),
+);
 
 // ---------------------------------------------------------------------------
 // RS-557 ビンボーガミ【札束の誘惑】

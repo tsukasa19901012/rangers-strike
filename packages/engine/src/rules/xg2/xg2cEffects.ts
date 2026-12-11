@@ -50,19 +50,9 @@ import {
   zoneOfField,
 } from "../rm/rm1Effects";
 import { XG2_FAR_KEY, XG2_HENSHIN_KEY, XG2_NO_STRIKE_RESTRICTION, XG2_RYOKU_KEY, type Xg2TurnEntry } from "./xg2Fields";
-import {
-  type ChoiceOutcome,
-  XG2_ZONE_COMMAND,
-  costNumber,
-  metaOf,
-  ownTurn,
-  placeInOwnersZone,
-  registerXg2Choice,
-  registerXg2Keyword,
-  simpleSkipXg2,
-  xg2Hook,
-} from "./xg2Core";
+import { type ChoiceOutcome, XG2_ZONE_COMMAND, costNumber, metaOf, ownTurn, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook, xg2ChoiceConfirmers } from "./xg2Core";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeConfirm, keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -414,6 +404,10 @@ registerXg2Choice(RADAR_EFFECT_ID, {
   },
 });
 
+// SR-006【超忍法・分身魔球】: お互いの山札の上を、オモテにする前に持ち主が手札のカードと差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(xg2ChoiceConfirmers(), RADAR_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
+swapsBeforeConfirm(xg2ChoiceConfirmers(), RADAR_EFFECT_ID, 1);
+
 registerXg2Choice(RADAR_PLACE_EFFECT_ID, {
   resolve: (state, playerId, where) => {
     const pending = state.pendingEffectChoice!;
@@ -433,7 +427,7 @@ registerXg2Choice(RADAR_PLACE_EFFECT_ID, {
 
 const FANG_EFFECT_ID = "xg2_049_demons_fang";
 
-function applyFang(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function applyFangReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const top = state.players[enemyId].deck[0];
   if (!top) return { state, detail: "xg2_049:no_deck" };
@@ -442,8 +436,10 @@ function applyFang(state: GameState, ctx: GrantKeywordContext): GrantKeywordResu
   // オモテにしたカードは公開情報（S ユニットなら、出すかをこの後で選ぶ）。
   const shown = recordReveal(state, { playerId: ctx.playerId, ownerId: enemyId, sourceCardId: "XG2-049", effectLabel: "デモンズファングクラッシャー", from: "deck_top", matched: sUnit, cards: revealedCards([top], sUnit ? "stay" : "deck_top") });
   if (!sUnit) return { state: shown, detail: `xg2_049:revealed:${top.cardId}` };
-  return { state: openAfter(shown, selectOne(ctxBase(ctx), "XG2-049", FANG_EFFECT_ID, [top.instanceId], true)), detail: FANG_EFFECT_ID };
+  return { state: openAfter(shown, selectOne({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "XG2-049", FANG_EFFECT_ID, [top.instanceId], true)), detail: FANG_EFFECT_ID };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyFang = keywordRevealWithSwaps("xg2049_fang_swaps", "XG2-049", 1, applyFangReveal, undefined, (c) => opponent(c.playerId));
 
 registerXg2Choice(FANG_EFFECT_ID, {
   resolve: (state, playerId, instanceId) => {

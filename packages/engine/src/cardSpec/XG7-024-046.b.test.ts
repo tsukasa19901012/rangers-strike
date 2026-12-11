@@ -22,6 +22,7 @@ import {
   canSkip,
   cardIn,
   choiceIds,
+  confirm,
   crossTests,
   damageOf,
   deckCards,
@@ -367,6 +368,35 @@ describe("XG7-037 仮面ライダーカイザ×仮面ライダーファイズ", 
     expect(zoneOf(s, "player1", "TST-OP:h0")).toBe("hand");
     expect(s.players.player1.command.length).toBe(5);
     expect(bpOf(s, "player2", "SPEC-E-M:m")).toBe(3000);
+  });
+
+  // 2026-12-11 報告: 1回目でタカカンを置いてコマンドゾーンが5枚になり、タカカンの※で手札に戻して4枚になっても、2回目が出なかった。
+  const redFour = () =>
+    enter(
+      p1Battle({ rush: [inst("XG7-037", "k")], hand: [inst("XG6-060", "t"), inst("TST-OP", "h1")], command: releasedCat("ET", 4, "c") }, { battle: [inst("SPEC-E3000", "a")] }, EXTRA),
+      "XG7-037:k",
+    );
+
+  it("XG7-037: 【紅と金】1回目で置いた XG6-060 タカカンを※で手札に戻してコマンドゾーンが空けば、2回目を発動できる（出典: atwiki/page-2428「2回まで発動できる」・atwiki/page-2291 タカカン「これが自軍コマンドゾーンに置かれたとき、これを手札に加えてもよい」・2026-12-11 報告）", () => {
+    let s = pick(pick(redFour(), "XG6-060:t"), "SPEC-E3000:a");
+    expect(s.players.player1.command.length).toBe(5);
+    // 1回目を終えてから、置いたタカカンの※を先に処理する。
+    expect(s.pendingEffectChoice?.effectId).toBe("xg6060_to_hand");
+    s = confirm(s);
+    expect(zoneOf(s, "player1", "XG6-060:t")).toBe("hand");
+    expectChoiceFrom(s, "player1", "XG7-037");
+    expect(choiceIds(s)).toEqual(expect.arrayContaining(["TST-OP:h1", "XG6-060:t", "__none__"]));
+    s = resolveAll(pick(s, "TST-OP:h1"), ["SPEC-E3000:a"]);
+    expect(zoneOf(s, "player1", "TST-OP:h1")).toBe("command");
+    expect(bpOf(s, "player2", "SPEC-E3000:a")).toBe(0);
+  });
+
+  it("XG7-037: 【紅と金】タカカンを手札に戻さなければ（コマンドゾーンが5枚のまま）2回目は出ない（出典: 一般ルール「コマンドゾーンに置けるカードは5枚まで」）", () => {
+    let s = pick(pick(redFour(), "XG6-060:t"), "SPEC-E3000:a");
+    s = resolveAll(skip(s));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "TST-OP:h1")).toBe("hand");
+    expect(s.players.player1.command.length).toBe(5);
   });
 });
 

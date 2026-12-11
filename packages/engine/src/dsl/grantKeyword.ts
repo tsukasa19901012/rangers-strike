@@ -1,4 +1,5 @@
 import { releasedCommandUnitIds, startEffectRush } from "../rules/effectRush";
+import { registerDeckRevealStep, revealWithSwaps } from "../rules/promo/promoRegistry";
 import { FEATURE_KEYWORDS } from "./featureKeywords";
 import {
   INAZUMA_HOLD_EFFECT_ID,
@@ -332,6 +333,10 @@ export type GrantKeywordResult = {
   state: GameState;
   detail?: string;
 };
+
+const JUDGMENT_REVEAL_KEY = "judgment_reveal_top";
+const judgmentReveal = (state: GameState, ctx: GrantKeywordContext): GameState => resolveJudgmentKeyword(state, ctx).state;
+registerDeckRevealStep(JUDGMENT_REVEAL_KEY, judgmentReveal);
 
 function resolveJudgmentKeyword(
   state: GameState,
@@ -685,8 +690,13 @@ export function applyGrantKeyword(
       );
       return { state: { ...state, ...updatePlayer(state, ctx.playerId, nextPlayer) }, detail: `aura_power:${name}` };
     }
-    case "reveal_top_destroy_if_same_size":
-      return resolveJudgmentKeyword(state, ctx);
+    case "reveal_top_destroy_if_same_size": {
+      // オモテにしたカードを使う前に SR-006【超忍法・分身魔球】で手札のカードと入れ替えられる（rules/promo/promo2Effects.ts）。
+      const target = ctx.triggerSourceInstanceId;
+      const enemy = state.players[opponent(ctx.playerId)];
+      if (!target || ![...enemy.battle, ...enemy.rush].some((c) => c.instanceId === target)) return resolveJudgmentKeyword(state, ctx);
+      return { state: revealWithSwaps(state, ctx.playerId, ctx, 1, JUDGMENT_REVEAL_KEY, judgmentReveal) };
+    }
     case "combo_number_delta_minus_1": {
       const player = state.players[ctx.playerId];
       return {

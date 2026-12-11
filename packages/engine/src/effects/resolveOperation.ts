@@ -38,6 +38,8 @@ import { tryResolveP0OperationEffect } from "./p0EffectBridge";
 import { recordSUnitRecoveredFromDiscardToHand } from "../rules/turnRecoveryTracking";
 import { startRocketBoosterChoice } from "../rules/rocketBooster";
 import { recordReveal } from "../rules/revealNotice";
+import { deckRevealSwapsFirst, registerDeckRevealStep } from "../rules/promo/promoRegistry";
+import { buildLogEntry } from "../log/formatLog";
 
 export type EffectContext = {
   state: GameState;
@@ -89,9 +91,15 @@ function applyBpBoost(ctx: EffectContext, amount: number): EffectOutcome {
   };
 }
 
+// RS-004: SR-006【超忍法・分身魔球】で、3枚をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+const DENJI_SWAPS = "rs004_denji_swaps";
+registerDeckRevealStep(DENJI_SWAPS, (state, c) => startDenjiMachineChoice(state, c.playerId, c.phasePlayerId, c.sourceCardId) ?? state);
+
 function resolveDenjiMachine(ctx: EffectContext): EffectOutcome {
   const player = ctx.state.players[ctx.playerId];
   if (player.deck.length < 3) return fail(ctx.state, "insufficient_deck");
+  const swapped = deckRevealSwapsFirst(ctx.state, ctx.playerId, { playerId: ctx.playerId, phasePlayerId: ctx.playerId, sourceCardId: ctx.operationCardId }, 3, DENJI_SWAPS);
+  if (swapped) return { state: swapped, detail: "denji:shuriken", discardOperation: true };
 
   const withChoice = startDenjiMachineChoice(
     ctx.state,
@@ -309,7 +317,16 @@ function resolvePowerBazooka(ctx: EffectContext): EffectOutcome {
   };
 }
 
-function resolveJudgment(ctx: EffectContext): EffectOutcome {
+const JUDGMENT_REVEAL_KEY = "judgment_operation_reveal_top";
+type JudgmentStepCtx = { playerId: PlayerId; phasePlayerId: PlayerId; sourceCardId: string; targetInstanceId: string };
+
+// 分身魔球のあと、オモテにするところから続ける（入れ替えたカードが山札の上にある）。
+registerDeckRevealStep<JudgmentStepCtx>(JUDGMENT_REVEAL_KEY, (state, c) => {
+  const r = resolveJudgment({ state, playerId: c.playerId, operationCardId: c.sourceCardId, targetInstanceId: c.targetInstanceId }, true);
+  return { ...r.state, log: [...r.state.log, buildLogEntry(c.playerId, "play_operation", c.sourceCardId, state.definitions, r.detail)] };
+});
+
+function resolveJudgment(ctx: EffectContext, swapsDone = false): EffectOutcome {
   if (!ctx.targetInstanceId) return fail(ctx.state, "target_required");
 
   const enemyId = opponent(ctx.playerId);
@@ -333,6 +350,13 @@ function resolveJudgment(ctx: EffectContext): EffectOutcome {
 
   const player = ctx.state.players[ctx.playerId];
   if (player.deck.length === 0) return fail(ctx.state, "empty_deck");
+
+  // オモテにしたカードを使う前に SR-006【超忍法・分身魔球】で手札のカードと入れ替えられる（rules/promo/promo2Effects.ts）。
+  if (!swapsDone) {
+    const stepCtx: JudgmentStepCtx = { playerId: ctx.playerId, phasePlayerId: turnPlayerOf(ctx.state), sourceCardId: ctx.operationCardId, targetInstanceId: ctx.targetInstanceId };
+    const swapped = deckRevealSwapsFirst(ctx.state, ctx.playerId, stepCtx, 1, JUDGMENT_REVEAL_KEY);
+    if (swapped) return { state: swapped, detail: `judgment:shuriken:${cardName(ctx.state.definitions, targetFound.card.cardId)}`, discardOperation: true };
+  }
 
   const revealed = player.deck[0]!;
   const restDeck = player.deck.slice(1);

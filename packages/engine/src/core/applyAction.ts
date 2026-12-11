@@ -1,5 +1,5 @@
 import { zordSendPart } from "../log/zordMaterialLog";
-import { activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
 import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
@@ -59,6 +59,7 @@ import { applySwordTornadoAfterShuffle, continueUltimaStorm } from "../rules/leg
 import {
   applySet7AStrikeCounter,
   applySet7AStrikeDamageTriggers,
+  afterUnitsReturnedToRush,
   openPowerUnitToHandAfterPlace,
   set7AStrikeCounterIds,
 } from "../rules/legend1/set7NamedEffectsA";
@@ -129,7 +130,7 @@ import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
 import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, openXg2OnBattlePhaseStart, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
 import { promoOperationCostReduction } from "../rules/promo/promoHooks";
 import { applyPromoAfterAction, isPromoAttackedChoice, openPromoAttacked, resolvePromoAttacked, skipPromoAttacked } from "../rules/promo";
-import { applyRm1AfterAction, applyRm1DolFire, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
+import { applyRm1AfterAction, applyRm1DolFire, openAfter as openAfterRm1, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
 import {
   applyXg4aAfterAction,
   applyXg4AfterActionRest,
@@ -158,6 +159,8 @@ import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Te
 import { rk16NoteStrike } from "../rules/rk/rk16Fields";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
 import { openXg7bOnEffectRushes } from "../rules/xg7/xg7bEffects";
+import { battleDanceUnits, openBattleDanceHoldChoice, performBattleDanceRetreat } from "../rules/battleDance";
+import { reuniteSplitRides } from "../rules/rideReunite";
 import {
   canPlayOperation,
   cardName,
@@ -180,7 +183,7 @@ import {
 import {
   hidoraEggLog,
   infiniteChainLog,
-  resolveHidoraEgg,
+  resolveHidoraEgg, hidoraEggSwapsFirst,
   resolveInfiniteChain,
 } from "../rules/legend2/operations";
 import {
@@ -208,7 +211,7 @@ import {
 } from "../rules/combo";
 import { addRushPhaseRuleModifier, addTurnRestrictionModifier } from "./scopedModifiers";
 import { emitBattleDeclaredAndResolve } from "../events/emitBattleDeclared";
-import { afterCommandCardsLeft } from "../rules/commandLeaveRefill";
+import { afterCommandCardsLeft, commandLeaveRefillChoicesAfterAction } from "../rules/commandLeaveRefill";
 import {
   ATTACK_HOLD_BONUS_EFFECT_ID,
   listAttackHoldSources,
@@ -439,6 +442,7 @@ import {
 } from "../rules/fieldActivatedAbilities";
 import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
+import { gateRevealSwaps } from "../rules/promo/promoRegistry";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effectStep";
@@ -479,6 +483,14 @@ function withStartPhaseAutoAdvance(
   const advanced = transitionStartToChargePhase(result.state, playerId);
   if (!advanced) return result;
   return { ok: true, state: advanced };
+}
+
+/**
+ * エンドフェイズの「ターンを終えるとき」の選択を終えたら、残りの効果へ進む（エンドフェイズのメニューを開き直し、なければターンを終える）。
+ * RS-192 / RS-193 のほか、RS-193【フラワーカーニバル】で置いた XG6-060 タカカン※（手札に加えてもよい）の確認も、その続きとして扱う。
+ */
+function resumesEndTurnEffects(effectId: string | undefined): boolean {
+  return isSet4EndTurnEffect(effectId) || effectId === XG6_CANDROID_HAND_EFFECT_ID;
 }
 
 function withEndPhaseAutoFinalize(
@@ -1228,6 +1240,11 @@ function applyActionWithRng(
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
     next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
   }
+  // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
+  // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。
+  if (next.deferredRushReaction && !hasPendingPromptBlockingEffectRush(next)) {
+    next = openDeferredRushReaction(next);
+  }
   // バトル進入の効果（RS-572【ディーソード・ベガ】等）の選択のあとにダメージの支払いなどが挟まると、中断したバトル進入
   // （deferredBattleEntry）を再開する経路がなかった。操作待ちがすべて終わった時点でここから再開する（2026-11-12）。
   if (applyActionDepth === 0) next = resumeDeferredBattleEntryWhenIdle(next);
@@ -1337,6 +1354,8 @@ function applyActionWithRng(
   if (next.pendingFieldAbilityAfterLeave) next = continueFieldAbilityAfterLeave(next);
   // ルール: R-KW-CHASE-01 — チェイス等の応答を待っていた、効果でコマンドゾーン等へ移す残りのカード（rules/fieldLeaveQueue.ts）。
   next = drainQueuedFieldLeaves(next);
+  // ライド中のユニットとビークルがバトルエリアとラッシュエリアに分かれたら、同じエリアにそろえる（rules/rideReunite.ts）。
+  if (applyActionDepth === 0) next = reuniteSplitRides(state, next);
   // RS-566【アルティマストーム】: 間に開いた【プロジェットカノン】・ダイノガッツ等が済んだら、残りを山札に戻す（rules/legend1/set8NamedEffectsC.ts）。
   if (next.ultimaStorm) next = continueUltimaStorm(next);
   next = continueDeferredPowerFlip(next);
@@ -1426,6 +1445,11 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = syncSUnitsRecoveredFromDiscard(state, next);
   // XG6-060 タカカン ※（自軍コマンドゾーンに置かれたとき手札に加えてもよい）: チャージ以外の方法で置かれたとき（rules/xg6/xg6cEffects.ts）。
   if (applyActionDepth === 0 && action.type !== "charge_command") { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => openXg6CommandArrivals(state, n0)); }
+  // RS-238 ゴーゴーファイヤー【プロジェットカノン】: 敵軍ターン中に自軍コマンドゾーンのカードが離れたのに、離れ方の側で選択を開いていない
+  // もの（XG7-067 シンクレッダーの※で捨札にした等）を、前後の比較で補う（rules/commandLeaveRefill.ts）。
+  if (applyActionDepth === 0 && !next.winner) {
+    for (const refill of commandLeaveRefillChoicesAfterAction(state, next, action.type)) next = openAfterRm1(next, refill);
+  }
   if (applyActionDepth === 0 && next.xg6?.endBattlePhase && !hasBlockingInteraction(next) && !next.winner) {
     const ending = takeXg6BattlePhaseEnd(next);
     if (ending) next = ending.playerId && ending.state.activePlayer === ending.playerId ? endXg6BattlePhase(ending.state, ending.playerId) : ending.state;
@@ -3599,6 +3623,9 @@ function applyActionCore(
       }
       // 「山札の上から…をオモテにしてもよい」を発動する: 確認を外し、山札のカードを見せて同じ選択を続ける（rules/revealGate.ts）。
       {
+        // 発動してから山札の上をオモテにする効果は、オモテにする前に分身魔球（SR-006）を挟む（rules/promo/promoRegistry.ts）。
+        const swaps = gateRevealSwaps(state);
+        if (swaps) return ok(swaps, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
         const revealed = openRevealGate(state);
         if (revealed?.empty) {
           // 候補が無い: 発動して何も選ばなかったのと同じ（確認を外した選択の見送り。山札のシャッフル等の続きを行う）。
@@ -3621,7 +3648,7 @@ function applyActionCore(
       if (
         result.state.phase === "end" &&
         !result.state.pendingEffectChoice &&
-        isSet4EndTurnEffect(confirming?.effectId)
+        resumesEndTurnEffects(confirming?.effectId)
       ) {
         // RS-192【アタックボード】等、エンドフェイズの任意効果を行った — 残りの「ターンを終えるとき」へ進む。
         const reopened = tryOpenEndTurnEffectsMenu(result.state, confirming!.phasePlayerId) ?? result.state;
@@ -3795,7 +3822,7 @@ function applyActionCore(
       ) {
         nextState = tryOpenEndTurnEffectsMenu(nextState, playerId) ?? nextState;
       }
-      if (nextState.phase === "end" && !nextState.pendingEffectChoice && isSet4EndTurnEffect(pending?.effectId)) {
+      if (nextState.phase === "end" && !nextState.pendingEffectChoice && resumesEndTurnEffects(pending?.effectId)) {
         nextState = tryOpenEndTurnEffectsMenu(nextState, pending!.phasePlayerId) ?? nextState;
       }
       return withEndPhaseAutoFinalize(
@@ -3949,7 +3976,7 @@ function applyActionCore(
         }
         afterSkip = tryOpenEndTurnEffectsMenu(afterSkip, playerId) ?? afterSkip;
       }
-      if (afterSkip.phase === "end" && !afterSkip.pendingEffectChoice && isSet4EndTurnEffect(pending?.effectId)) {
+      if (afterSkip.phase === "end" && !afterSkip.pendingEffectChoice && resumesEndTurnEffects(pending?.effectId)) {
         afterSkip = tryOpenEndTurnEffectsMenu(afterSkip, pending!.phasePlayerId) ?? afterSkip;
       }
       return withEndPhaseAutoFinalize(
@@ -4382,52 +4409,16 @@ function applyActionCore(
     }
 
     case "battle_dance_retreat": {
+      // RS-003 バトルダンス（rules/battleDance.ts）。コマンドを指定しないときは、ホールドするコマンドを2つ選ぶ選択を開く。
       if (state.phase !== "battle") return fail("wrong_phase");
-      if (!hasOperationEffect(player, "battle_dance", state.definitions)) {
-        return fail("illegal_action");
+      if (!battleDanceUnits(state, playerId).some((c) => c.instanceId === action.battleInstanceId)) {
+        return fail(hasOperationEffect(player, "battle_dance", state.definitions) ? "invalid_target" : "illegal_action");
       }
-
-      const commandIds = action.commandInstanceIds;
-      if (!commandIds || commandIds.length !== 2) {
-        return fail("invalid_command_payment");
-      }
-      const uniqueCommandIds = new Set(commandIds);
-      if (uniqueCommandIds.size !== 2) return fail("invalid_command_payment");
-
-      let nextPlayer = player;
-      for (const commandInstanceId of commandIds) {
-        const cmdFound = findInZone(nextPlayer, "command", commandInstanceId);
-        if (!cmdFound || cmdFound.card.commandHeld) {
-          return fail("invalid_command_payment");
-        }
-        const command = nextPlayer.command.map((c) =>
-          c.instanceId === commandInstanceId
-            ? { ...c, commandHeld: true, mothershipHold: false }
-            : c,
-        );
-        nextPlayer = { ...nextPlayer, command };
-      }
-
-      const found = findInZone(nextPlayer, "battle", action.battleInstanceId);
-      if (!found || !isSmallUnit(state.definitions, found.card)) {
-        return fail("invalid_target");
-      }
-
-      const [, battle] = removeAt(nextPlayer.battle, found.index);
-      nextPlayer = markBattleBlocked(
-        { ...nextPlayer, battle, rush: [...nextPlayer.rush, found.card] },
-        found.card.instanceId,
-      );
-
-      let nextState: GameState = {
-        ...state,
-        ...updatePlayer(state, playerId, nextPlayer),
-      };
-      nextState = tryLegend3BattleToRush(nextState, playerId, found.card, playerId);
-      return ok(
-        nextState,
-        buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions),
-      );
+      const out = action.commandInstanceIds
+        ? performBattleDanceRetreat(state, playerId, action.battleInstanceId, action.commandInstanceIds)
+        : openBattleDanceHoldChoice(state, playerId, action.battleInstanceId);
+      if ("error" in out) return fail(out.error as Parameters<typeof fail>[0]);
+      return ok(out.state, out.log ?? buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions, "start"));
     }
 
     case "shiron_light": {
@@ -4451,14 +4442,12 @@ function applyActionCore(
       }
       if (isHidoraEggUsed(player)) return fail("already_used");
 
-      const result = resolveHidoraEgg(state, playerId);
-      const nextPlayer = addRushPhaseRuleModifier(result.state.players[playerId], RUSH_PHASE_RULE_IDS.HIDORA_EGG, {
-        sourceCardId: "RS-071",
-      });
-      return ok(
-        { ...result.state, ...updatePlayer(result.state, playerId, nextPlayer) },
-        hidoraEggLog(playerId, result.detail, state.definitions),
-      );
+      const marked = { ...state, ...updatePlayer(state, playerId, addRushPhaseRuleModifier(player, RUSH_PHASE_RULE_IDS.HIDORA_EGG, { sourceCardId: "RS-071" })) };
+      // SR-006【超忍法・分身魔球】を先に挟む（rules/legend2/operations.ts）。
+      const swaps = hidoraEggSwapsFirst(marked, playerId);
+      if (swaps) return ok(swaps, hidoraEggLog(playerId, "shuriken", state.definitions));
+      const result = resolveHidoraEgg(marked, playerId);
+      return ok(result.state, hidoraEggLog(playerId, result.detail, state.definitions));
     }
 
     case "activate_resident_operation": {
