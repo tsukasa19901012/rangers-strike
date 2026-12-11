@@ -162,6 +162,47 @@ describe("RK-190 フォッグマザー", () => {
     for (const id of shown) expect(zoneOf(s, "player1", id)).toBe("deck");
   });
 
+  // ユーザー報告（2026-12-11）「フォッグマザーの効果で、シュリケンジャーFMの手札と入れ替える効果が発動しない」
+  const withShuriken = (deck: ReturnType<typeof inst>[], hand: ReturnType<typeof inst>[]) => {
+    const s = afterRush(deck);
+    const p1 = s.players.player1;
+    return { ...s, players: { ...s.players, player1: { ...p1, rush: [...p1.rush, inst("SR-006", "fm6")], hand: [...p1.hand, ...hand] } } };
+  };
+
+  it("RK-190: SR-006 シュリケンジャーFMがいれば、オモテにした1枚目・2枚目それぞれを使う前に手札のカードと入れ替えられる（出典: atwiki/page-811「自軍山札の上のカードが1枚オモテになるたび、オモテにしたカードを効果の対象にする前に」・atwiki/page-911 カード評価「シュリケンジャーFMで手札のカードとオモテにしたカードを入れ替えれば、狙ったユニットを出しやすくなる」）", () => {
+    const deck = [inst("SPEC-DA3", "d0"), inst("SPEC-DA3", "d1"), inst("SPEC-DA3", "d2"), inst("SPEC-WB3", "w0"), inst("SPEC-WB3", "w1")];
+    let s = accept(withShuriken(deck, [inst("SPEC-WB3", "h")]));
+    // 1枚目: オモテにしたカードを手札に加え、手札の WB を1枚目のかわりにする。
+    expect(s.pendingEffectChoice?.effectId).toBe("sr006_bunshin_makyu_each");
+    const first = s.players.player1.deck[0]!.instanceId;
+    expect(s.pendingEffectChoice?.viewedInstanceIds).toEqual([first]);
+    expect(choiceIds(s)).toContain("SPEC-WB3:h");
+    s = pick(s, "SPEC-WB3:h");
+    expect(zoneOf(s, "player1", first)).toBe("hand");
+    expect(s.players.player1.deck[0]!.instanceId).toBe("SPEC-WB3:h");
+    // 2枚目: 入れ替えずに使う。
+    expect(s.pendingEffectChoice?.effectId).toBe("sr006_bunshin_makyu_each");
+    const second = s.players.player1.deck[1]!.instanceId;
+    expect(s.pendingEffectChoice?.viewedInstanceIds).toEqual([second]);
+    s = skip(s);
+    expectChoiceFrom(s, "player1", "RK-190");
+    expect(revealed(s)).toEqual(["SPEC-WB3:h", second]);
+    // カテゴリは入れ替えた WB、必要パワーの数字は2枚目（3）。
+    expect(choiceIds(s).sort()).toEqual(["SPEC-WB3:w0", "SPEC-WB3:w1"].filter((id) => id !== second));
+    expect(choiceIds(s).length).toBeGreaterThan(0);
+  });
+
+  it("RK-190: シュリケンジャーFMを使わなければ、オモテにした2枚のまま処理する（出典: atwiki/page-811「次の効果を発動できる」）", () => {
+    const deck = [inst("SPEC-DA3", "d0"), inst("SPEC-DA3", "d1"), inst("SPEC-DA3", "d2"), inst("SPEC-DA3", "d3")];
+    let s = accept(withShuriken(deck, [inst("SPEC-WB3", "h")]));
+    const top2 = s.players.player1.deck.slice(0, 2).map((c) => c.instanceId);
+    s = skip(skip(s));
+    expectChoiceFrom(s, "player1", "RK-190");
+    expect(revealed(s)).toEqual(top2);
+    expect(choiceIds(s)).toHaveLength(2);
+    expect(zoneOf(s, "player1", "SPEC-WB3:h")).toBe("hand");
+  });
+
   it("RK-190: オペレーションのカードは選べない（出典: atwiki/page-911「ユニットカードを1枚選び」）", () => {
     const deck = [inst("SPEC-OPDA3", "o0"), inst("SPEC-OPDA3", "o1"), inst("SPEC-OPDA3", "o2"), inst("SPEC-OPDA3", "o3")];
     // 選べるカードがないので、山札を見るだけの窓が開く（rules/deckLook.ts）。閉じれば効果は終わる。

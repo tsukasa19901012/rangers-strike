@@ -31,6 +31,7 @@ import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { registerOptionalEffect, openOptionalEffectConfirm } from "../optionalEffects";
 import type { ComboOutcome } from "../comboTypes";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
+import { optionalApplyWithSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -552,8 +553,9 @@ NC_HANDLERS["RS-457"] = {
   },
 };
 
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
 registerOptionalEffect(KAEN_REVEAL, {
-  apply: (state, pending) => {
+  apply: optionalApplyWithSwaps("rs457_kaen_swaps", (s, p) => enemyUnitCount(s, opponent(p.playerId)), (_s, p) => opponent(p.playerId), (state, pending) => {
     const playerId = pending.playerId;
     const enemyId = opponent(playerId);
     const count = enemyUnitCount(state, enemyId);
@@ -611,7 +613,7 @@ registerOptionalEffect(KAEN_REVEAL, {
       });
     }
     return releaseDestroyTriggerHold(next, hadHold);
-  },
+  }),
 });
 
 function finishKaenPick(state: GameState, playerId: PlayerId): ChoiceOutcome {

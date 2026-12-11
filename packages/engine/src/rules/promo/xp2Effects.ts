@@ -18,7 +18,7 @@ import { finalizeLeaveReaction } from "../operationCounters";
 import { patchPlayer } from "../playerPatches";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { base, close, ctxBase, fieldUnits, genericPick, logFor, moveFieldUnit, openAfter, openNext, proceed, selectableEnemy, shuffleDeck, simpleSkip } from "../rm/rm1Effects";
-import { registerPromoAfterAction, registerPromoBpBonus, registerPromoChoice, registerPromoFieldAbility, registerPromoKeyword, registerPromoKeywordGrant, registerPromoStayOnLeave, registerPromoTurnEnd } from "./promoRegistry";
+import { registerPromoAfterAction, registerPromoBpBonus, registerPromoChoice, registerPromoFieldAbility, registerPromoKeyword, registerPromoKeywordGrant, registerPromoStayOnLeave, registerPromoTurnEnd, swapsBeforePromoChoice } from "./promoRegistry";
 import { fillsSlot } from "./xpEffects";
 import { registerPromoAttackerBpBonus, registerPromoOperationCostReduction } from "./promoHooks";
 import { returnToDeckInOrder } from "../deckOrder";
@@ -591,6 +591,10 @@ registerPromoChoice(MEDAL_PICK, (state, playerId, instanceId) => {
   const rest = pending.validInstanceIds.filter((id) => id !== instanceId);
   return { state: returnToDeckInOrder(next, pending, rest), log: logFor(state, playerId, pending.sourceCardId, `${MEDAL_PICK}:${instanceId}`) };
 });
+// 山札の上から3枚をオモテにする前に SR-006【超忍法・分身魔球】を挟める（除外する捨札を選んだときだけ）。
+swapsBeforePromoChoice(MEDAL, (state, pending, instanceId) =>
+  pending.validInstanceIds.includes(instanceId) && state.players[pending.playerId].discard.some((c) => c.instanceId === instanceId) ? Math.min(3, state.players[pending.playerId].deck.length) : 0,
+);
 registerPromoKeyword("XP-031::medal_ticket", (state) => ({ state, detail: `${MEDAL}:activated_ability` }));
 
 // ---------------------------------------------------------------------------

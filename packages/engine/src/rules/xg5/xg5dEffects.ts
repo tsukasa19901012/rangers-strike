@@ -3,7 +3,7 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { effectiveBp } from "../../core/catalog";
 import { countAvailablePower } from "../../core/power";
 import { consumeRideShooterRushRule, isRideShooterRushTarget } from "../fieldActivatedAbilities";
@@ -53,6 +53,7 @@ import { opponentInfiniteChainBlocks } from "../turnModifiers";
 import { printedCostNumber, xg5CostNumber, xg5Flags, xg5TurnPlayer } from "./xg5Fields";
 import { addFlag, defOf, newBattleUnits, opp, patchXg5, printedCategories, printedFeatures, selectOne, setFieldHeld, sizeOf, xg5Busy } from "./xg5Shared";
 import { deckOrderChoice } from "../deckOrder";
+import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 const PLAYERS: PlayerId[] = ["player1", "player2"];
 
@@ -401,16 +402,28 @@ XG5_KEYWORDS["XG5-072::ibuki"] = (state, ctx) => {
   const source = ctx.sourceCardId === "XG5-079" ? "XG5-079" : "XG5-072";
   return { state: openAfter(state, selectOne(ctxBase(ctx), source, IBUKI, ["shuffle"], true)), detail: IBUKI };
 };
+type IbukiCtx = DeckRevealStepCtx & { pending: PendingEffectChoice };
+// SR-006【超忍法・分身魔球】: シャッフルした後、敵軍山札の上3枚をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const IBUKI_SWAPS = "xg5_072_ibuki_swaps";
+function ibukiReveal(state: GameState, c: IbukiCtx): GameState {
+  const { pending, playerId } = c;
+  const enemyId = opp(playerId);
+  let next = state;
+  const top = next.players[enemyId].deck.slice(0, 3);
+  if (top.some((x) => printedCategories(next, x.cardId).includes("DA")) && pending.sourceInstanceId) next = setFieldHeld(next, playerId, pending.sourceInstanceId, false);
+  if (top.length <= 1) return proceed(next, pending);
+  const order = deckOrderChoice(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: pending.sourceCardId, sourceInstanceId: pending.sourceInstanceId }, top.map((x) => x.instanceId), "top")!;
+  return openNext(next, pending, order);
+}
+registerDeckRevealStep(IBUKI_SWAPS, ibukiReveal);
 CHOICE_RESOLVERS[IBUKI] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opp(playerId);
-  let next = shuffleDeck(close(state, pending), enemyId);
-  const top = next.players[enemyId].deck.slice(0, 3);
-  if (top.some((c) => printedCategories(next, c.cardId).includes("DA")) && pending.sourceInstanceId) next = setFieldHeld(next, playerId, pending.sourceInstanceId, false);
+  const next = shuffleDeck(close(state, pending), enemyId);
   const log = logFor(state, playerId, pending.sourceCardId, `${IBUKI}:shuffle`);
-  if (top.length <= 1) return { state: proceed(next, pending), log };
-  const order = deckOrderChoice(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: pending.sourceCardId, sourceInstanceId: pending.sourceInstanceId }, top.map((c) => c.instanceId), "top")!;
-  return { state: openNext(next, pending, order), log };
+  const c: IbukiCtx = { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: pending.sourceCardId, sourceInstanceId: pending.sourceInstanceId, pending };
+  const swapped = deckRevealSwapsFirst(next, enemyId, c, Math.min(3, next.players[enemyId].deck.length), IBUKI_SWAPS);
+  return { state: swapped ?? ibukiReveal(next, c), log };
 };
 CHOICE_SKIPPERS[IBUKI] = simpleSkip();
 

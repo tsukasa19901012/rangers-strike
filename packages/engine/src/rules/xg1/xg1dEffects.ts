@@ -51,6 +51,7 @@ import { XG1_CONFIRMERS, XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from 
 import { addTurnMark, costNumber, enemySUnits, hasTurnMark, holdCommands, isUnitDef, printedFeatures, releasedCommands, unitCatsNow } from "./xg1Shared";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { gateReveal } from "../revealGate";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 function pickOne(ctx: BaseCtx, sourceCardId: string, effectId: string, ids: string[], optional: boolean, extra: Partial<PendingEffectChoice> = {}): PendingEffectChoice {
   return { ...base(ctx, sourceCardId), effectId, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional, ...extra };
@@ -521,14 +522,17 @@ XG1_SKIPPERS[DECADRIVER_POWER_EFFECT_ID] = simpleSkip((s, pending) => shuffleDec
 
 const RIDE_BOOKER_EFFECT_ID = "xg1_077_ride_booker";
 
-XG1_KEYWORDS["XG1-077::ride_booker"] = (state, ctx) => {
+function rideBookerReveal(state: GameState, ctx: DeckRevealStepCtx): { state: GameState; detail: string } {
   const top = state.players[ctx.playerId].deck.slice(0, 3);
   if (top.length === 0) return { state, detail: "xg1_077:empty_deck" };
   const ids = top.filter((c) => isUnitDef(state, c.cardId) && printedFeatures(state, c.cardId).includes("仮面ライダー")).map((c) => c.instanceId);
   const meta = { xg1Meta: { steps: top.map((c) => c.instanceId) } };
-  const choice = ids.length > 0 ? pickOne(ctxBase(ctx), "XG1-077", RIDE_BOOKER_EFFECT_ID, ids, true, meta) : confirmOptions(ctxBase(ctx), "XG1-077", RIDE_BOOKER_EFFECT_ID, ["accept"], true, meta);
+  const b = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId };
+  const choice = ids.length > 0 ? pickOne(b, "XG1-077", RIDE_BOOKER_EFFECT_ID, ids, true, meta) : confirmOptions(b, "XG1-077", RIDE_BOOKER_EFFECT_ID, ["accept"], true, meta);
   return { state: openAfter(state, gateReveal(choice)), detail: RIDE_BOOKER_EFFECT_ID };
-};
+}
+// SR-006【超忍法・分身魔球】: 山札の上3枚の候補を決める前に、手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+XG1_KEYWORDS["XG1-077::ride_booker"] = keywordRevealWithSwaps("xg1077_ride_booker_swaps", "XG1-077", 3, rideBookerReveal);
 
 XG1_RESOLVERS[RIDE_BOOKER_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

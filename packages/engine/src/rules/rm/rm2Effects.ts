@@ -61,6 +61,7 @@ import {
 } from "./rm1Effects";
 import { rm2ActsAsVehicle, rm2CostNumber } from "./rm2Fields";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -441,7 +442,7 @@ CHOICE_CONFIRMERS[MOTO_EFFECT_ID] = (state, playerId) => {
 //  持ち主のパワーゾーンに送ってから、相手に1点ダメージを与える。」（atwiki/page-896）
 // WB のユニットカードは持ち主の効果のラッシュで出す（必要パワー・追加条件は問わない）。パワーゾーンにはオモテ向きで置く。※は rules/rm/rm2Fields.ts。
 
-function applyCosmicHarley(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function applyCosmicHarleyReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const top = state.players[enemyId].deck[0];
   if (!top) return { state, detail: "rm029:empty_deck" };
@@ -462,7 +463,7 @@ function applyCosmicHarley(state: GameState, ctx: GrantKeywordContext): GrantKey
       phasePlayerId: ctx.phasePlayerId,
       effectId: "rm029_cosmic_harley_rush",
       sourceCardId: "RM-029",
-      sourceInstanceId: ctx.triggerSourceInstanceId,
+      sourceInstanceId: ctx.sourceInstanceId,
       fromZone: "deck",
       candidates: [top.instanceId],
       maxCount: 1,
@@ -476,6 +477,8 @@ function applyCosmicHarley(state: GameState, ctx: GrantKeywordContext): GrantKey
   next = applyDamageToPlayer(next, enemyId, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   return { state: next, detail: "rm029:power_and_damage" };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyCosmicHarley = keywordRevealWithSwaps("rm029_cosmic_harley_swaps", "RM-029", 1, applyCosmicHarleyReveal, undefined, (c) => opponent(c.playerId));
 
 // ---------------------------------------------------------------------------
 // RM-030 超惑星戦闘母艦ダイレオン【ダイレオンレーザー】・RM-033 メタルダー ※（バトルの BP）

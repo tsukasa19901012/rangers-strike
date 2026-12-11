@@ -376,6 +376,11 @@ export function canWingAttackFromRush(
   // 「追加でアタックできる」（RS-167 と同じ記録。XG4-060【フォトンブレイカー】等）を得ていれば、アタックしたあとでもラッシュエリアからアタックできる。
   if (unit.battleActed && !hasBakiBakiExtraAttack(state.players[playerId], unit.instanceId)) return false;
   if (!unit.commandHeld) return false;
+  // ルール: R-HOLD-02 — ユニットのホールドはスタートフェイズでも解けないので、前のターンにウイングでホールドしたユニットは
+  // ホールドのまま残る。アタックできるのは、このターンにウイングでホールドしたとき（その印 wing_turn_no_strike はターン限り）だけ。
+  // 以前は「ホールド状態」だけを見ていたので、一度ウイングを使ったユニットが次のターンからホールドし直さずに毎ターン
+  // ラッシュエリアからアタックできていた（2026-12-11 報告「前のターンでウイング使ったユニットがまたウイング使える」）。
+  if (!wingTurnBlocksStrike(state.players[playerId], unit.instanceId)) return false;
   // ルール: R-HOLD-03 — レジストのホールドはウイングのホールドの代わりにならない。
   if (unit.registerHeld) return false;
   const inRush = state.players[playerId].rush.some((c) => c.instanceId === unit.instanceId);

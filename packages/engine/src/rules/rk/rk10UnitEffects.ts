@@ -15,6 +15,7 @@
  * - `rk10EffectiveSp`: RK-191【ガライソード】の SP1（rules/legend3/fieldEffects.ts）。
  * 継続効果の判定（RK-194・RK-196・RK-197・RK-199・RK-206・RK-209）は rules/rk/rk10Fields.ts。構成は rules/rk/rk9UnitEffects.ts と同じ。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -39,6 +40,7 @@ import { resolveBattlePending } from "../operationCounters";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { RK10_GARAI_SP1_RULE, rk10HasInstancePayload, rk10UnitHasResist } from "./rk10Fields";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -294,7 +296,18 @@ CHOICE_RESOLVERS[FOG_MOTHER_EFFECT_ID] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[FOG_MOTHER_EFFECT_ID] = simpleSkip();
 CHOICE_CONFIRMERS[FOG_MOTHER_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  let next = reshuffleDeck(close(state, pending), playerId);
+  const shuffled = reshuffleDeck(close(state, pending), playerId);
+  // SR-006【超忍法・分身魔球】: オモテにした 2 枚それぞれを、使う前に手札のカードと差し替えられる（atwiki/page-911 カード評価）。
+  const swaps = startDeckTopSwaps(shuffled, pending, 2, FOG_MOTHER_EFFECT_ID);
+  if (swaps) return { state: swaps };
+  return fogMotherReveal(shuffled, pending);
+};
+registerDeckRevealContinuation(FOG_MOTHER_EFFECT_ID, fogMotherReveal);
+
+/** シャッフルした（差し替えた）山札の上 2 枚をオモテにして、出せるカードを選ぶ。 */
+function fogMotherReveal(state: GameState, pending: PendingEffectChoice): ChoiceOutcome {
+  const playerId = pending.playerId;
+  let next = state;
   const deck = next.players[playerId].deck;
   const shown = deck.slice(0, 2);
   const log = logFor(state, playerId, "RK-190", `${FOG_MOTHER_EFFECT_ID}:${shown.map((c) => cardName(state.definitions, c.cardId)).join(",")}`);
@@ -1210,6 +1223,12 @@ CHOICE_RESOLVERS[BURNING_SHOT_EFFECT_ID] = (state, playerId, instanceId) => {
   };
 };
 CHOICE_SKIPPERS[BURNING_SHOT_EFFECT_ID] = simpleSkip();
+// ほかの選択（RM-059 異次元調達屋カブトで手札に加える等）の後ろで待ったあとに開くときは、そのときの手札から選ぶ（3枚未満なら開かない）。
+registerWaitingChoiceRefresher(BURNING_SHOT_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const hand = state.players[choice.playerId].hand;
+  return hand.length >= 3 ? { ...choice, validInstanceIds: hand.map((c) => c.instanceId) } : null;
+});
 
 // ---------------------------------------------------------------------------
 // 起点

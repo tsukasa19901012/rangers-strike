@@ -41,6 +41,7 @@ import { collectZordMaterials } from "./zord";
 import { applyMultipleZordDownMaterials, collectZordDownMaterials } from "./zordDown";
 import { applyExtendedZordPayment, applyMultipleFieldZordMaterials, applyOpponentDrawCost, collectExtendedZordMaterials } from "./zordExtended";
 import { COMMAND_ZONE_MAX } from "../types/game";
+import { swapsBeforeResolve } from "./promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -1984,6 +1985,8 @@ const CHOICE_RESOLVERS: Record<string, ChoiceResolver> = {
   [IMAGIN_URATAROS_SEND]: resolveImaginSubChoice,
   [IMAGIN_RYUTAROS_DESTROY]: resolveImaginSubChoice,
 };
+// XG6-044【カウンターストライク】: SR-006【超忍法・分身魔球】で、オモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, COUNTER_STRIKE, 1);
 
 /** このモジュールが開いた選択なら解決する。 */
 export function tryResolveErrataChoice(

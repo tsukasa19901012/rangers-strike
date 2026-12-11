@@ -34,6 +34,7 @@ import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { isUnitNow } from "../unitNow";
+import { registerDeckRevealContinuation, startDeckTopSwaps, swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -678,6 +679,8 @@ CHOICE_CONFIRMERS[GOUKI_REVEAL_EFFECT_ID] = (state, playerId) => {
   if (count >= GOUKI_MAX || count >= deck.length) return { state: reveal(finishGouki(state, pending, count)), log };
   return { state: reveal({ ...state, pendingEffectChoice: { ...pending, rk7Meta: { ...pending.rk7Meta, count } } }), log };
 };
+// SR-006【超忍法・分身魔球】: 1枚オモテにするたび、その前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, GOUKI_REVEAL_EFFECT_ID, 1, undefined, (_s, p) => p.rk7Meta?.count ?? 0);
 CHOICE_SKIPPERS[GOUKI_REVEAL_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   return { state: finishGouki(state, pending, pending.rk7Meta?.count ?? 0), log: skipLog(state, playerId, "RK-131", GOUKI_REVEAL_EFFECT_ID) };
@@ -934,6 +937,12 @@ function continueDenebic(state: GameState, pending: PendingEffectChoice, meta: N
   const enemyId = opponent(owner);
   let next = state;
   while ((m.remaining ?? 0) > 0) {
+    // SR-006【超忍法・分身魔球】: 相手がオモテにする前に、相手が手札のカードと差し替えられる（1回ごと。rules/promo/promo2Effects.ts）。
+    if ((pending.promoMeta as { denebicSwapAt?: number } | undefined)?.denebicSwapAt !== m.remaining) {
+      const orig: PendingEffectChoice = { ...pending, playerId: enemyId, rk7Meta: m, promoMeta: { ...(pending.promoMeta ?? {}), denebicSwapAt: m.remaining } };
+      const opened = startDeckTopSwaps({ ...next, pendingEffectChoice: undefined }, orig, 1, DENEBIC_ENEMY_SWAPS);
+      if (opened) return opened;
+    }
     m = { ...m, remaining: (m.remaining ?? 0) - 1 };
     const r = denebicReveal(next, enemyId, pending, m);
     next = r.state;
@@ -941,6 +950,9 @@ function continueDenebic(state: GameState, pending: PendingEffectChoice, meta: N
   }
   return proceed(next, pending);
 }
+
+const DENEBIC_ENEMY_SWAPS = "rk141_denebic_enemy_swaps";
+registerDeckRevealContinuation(DENEBIC_ENEMY_SWAPS, (state, orig) => ({ state: continueDenebic(state, orig, orig.rk7Meta ?? {}) }));
 
 CHOICE_RESOLVERS[DENEBIC_STEP_EFFECT_ID] = () => ({ error: "invalid_target" });
 CHOICE_CONFIRMERS[DENEBIC_STEP_EFFECT_ID] = (state, playerId) => {
@@ -952,6 +964,8 @@ CHOICE_CONFIRMERS[DENEBIC_STEP_EFFECT_ID] = (state, playerId) => {
   if (r.choice) return { state: openEffectChoice(r.state, r.choice), log };
   return { state: continueDenebic(r.state, pending, meta), log };
 };
+// SR-006【超忍法・分身魔球】: 自分がオモテにする前に手札のカードと差し替えられる（1回ごと。rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, DENEBIC_STEP_EFFECT_ID, 1);
 CHOICE_SKIPPERS[DENEBIC_STEP_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const meta = { ...(pending.rk7Meta ?? {}), remaining: pending.rk7Meta?.done ?? 0 };

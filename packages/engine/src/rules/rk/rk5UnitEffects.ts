@@ -32,6 +32,7 @@ import { startEffectRush } from "../effectRush";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { APOLLO_SP_RULE, BLAST_PEGASUS_RULE } from "./rk5Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 
@@ -461,10 +462,21 @@ CHOICE_RESOLVERS[IMAGIN_CONTRACT_EFFECT_ID] = (state, playerId, instanceId) => {
 export const BOARDING_REFUSAL_EFFECT_ID = "rk089_boarding_refusal_order";
 
 /** owners の分を順に行う。並べる選択が開けば、確定した後に残りの owners を行う（DECK_ORDER_THEN rk089）。 */
-function runBoardingRefusal(state: GameState, owners: PlayerId[], template: PendingEffectChoice): GameState {
+type BoardingSwapsCtx = DeckRevealStepCtx & { owners: PlayerId[]; template: PendingEffectChoice; swapped: PlayerId[] };
+const BOARDING_SWAPS = "rk089_boarding_refusal_swaps";
+registerDeckRevealStep<BoardingSwapsCtx>(BOARDING_SWAPS, (s, c) => runBoardingRefusal(s, c.owners, c.template, c.swapped));
+
+function runBoardingRefusal(state: GameState, owners: PlayerId[], template: PendingEffectChoice, swapped: PlayerId[] = []): GameState {
   let next = state;
   for (let i = 0; i < owners.length; i++) {
     const owner = owners[i]!;
+    // 山札の持ち主ごとに、オモテにする前にシュリケンジャーFM【超忍法・分身魔球】を挟める（3枚それぞれ）。
+    if (!swapped.includes(owner)) {
+      const c: BoardingSwapsCtx = { playerId: template.playerId, phasePlayerId: template.phasePlayerId, sourceCardId: template.sourceCardId, sourceInstanceId: template.sourceInstanceId, owners: owners.slice(i), template, swapped: [...swapped, owner] };
+      const opened = deckRevealSwapsFirst(next, owner, c, Math.min(3, next.players[owner].deck.length), BOARDING_SWAPS);
+      if (opened) return opened;
+      swapped = [...swapped, owner];
+    }
     const revealed = next.players[owner].deck.slice(0, 3);
     const trains = revealed.filter((c) => {
       const def = getDefinition(next.definitions, c.cardId);
@@ -495,7 +507,7 @@ function runBoardingRefusal(state: GameState, owners: PlayerId[], template: Pend
         phasePlayerId: template.phasePlayerId,
         sourceCardId: template.sourceCardId,
         sourceInstanceId: template.sourceInstanceId,
-        then: { key: BOARDING_REFUSAL_EFFECT_ID, data: { owners: owners.slice(i + 1), template } },
+        then: { key: BOARDING_REFUSAL_EFFECT_ID, data: { owners: owners.slice(i + 1), template, swapped } },
       },
       others,
       "bottom",
@@ -507,8 +519,8 @@ function runBoardingRefusal(state: GameState, owners: PlayerId[], template: Pend
 }
 
 DECK_ORDER_THEN[BOARDING_REFUSAL_EFFECT_ID] = (state, _pending, data) => {
-  const { owners, template } = data as { owners: PlayerId[]; template: PendingEffectChoice };
-  return runBoardingRefusal(state, owners, template);
+  const { owners, template, swapped } = data as { owners: PlayerId[]; template: PendingEffectChoice; swapped?: PlayerId[] };
+  return runBoardingRefusal(state, owners, template, swapped ?? []);
 };
 
 function applyBoardingRefusal(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {

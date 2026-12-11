@@ -27,6 +27,7 @@ import { startEffectRush } from "../effectRush";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { fireAkaRedSoulNc } from "./set6AuditFixes";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -1055,6 +1056,8 @@ CHOICE_RESOLVERS[PROPHECY_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: proceed(next, pending), log };
 };
 CHOICE_SKIPPERS[PROPHECY_EFFECT_ID] = simpleSkip("RS-490");
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, PROPHECY_EFFECT_ID, 1);
 
 // ---------------------------------------------------------------------------
 // RS-491 三の槍マンマルバ成体【目覚めた凶暴性】（NC。ライドオフしたときはナンバーに関係なく発動する）

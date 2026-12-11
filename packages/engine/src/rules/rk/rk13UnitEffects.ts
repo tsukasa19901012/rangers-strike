@@ -34,6 +34,7 @@ import { finishForeignTagBold, registerForeignTagBold, registerTagResident } fro
 import { turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealStep, revealWithSwaps, swapsBeforeConfirm } from "../promo/promoRegistry";
 import {
   RK13_FEMALE_DESTROYED_RULE,
   RK13_KICK_RULE,
@@ -789,11 +790,20 @@ function settleTitans(prev: GameState, next: GameState): GameState {
 
 export const TAROT_DRAW_EFFECT_ID = "rk259_tarot_draw";
 
+const TAROT_REVEAL_KEY = "rk259_tarot";
+
 function applyTarot(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const id = ctx.triggerSourceInstanceId;
   if (!id || state.activePlayer !== ctx.playerId || !findField(state, ctx.playerId, id)) return { state, detail: "rk259:not_own_turn" };
+  if (!state.players[ctx.playerId].deck[0]) return { state, detail: "rk259:empty_deck" };
+  // オモテにしたカードを使う前に SR-006【超忍法・分身魔球】で手札のカードと入れ替えられる（rules/promo/promo2Effects.ts）。
+  return { state: revealWithSwaps(state, ctx.playerId, ctx, 1, TAROT_REVEAL_KEY, tarotReveal), detail: "rk259_tarot" };
+}
+
+function tarotReveal(state: GameState, ctx: GrantKeywordContext): GameState {
+  const id = ctx.triggerSourceInstanceId;
   const top = state.players[ctx.playerId].deck[0];
-  if (!top) return { state, detail: "rk259:empty_deck" };
+  if (!id || !top) return state;
   const n = costNumber(state, top.cardId);
   let next = patchPlayer(state, ctx.playerId, (p) => ({ ...p, deck: [...p.deck.slice(1), p.deck[0]!] }));
   // オモテにしたカードは公開情報。山札の下に戻す。
@@ -813,8 +823,9 @@ function applyTarot(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
   } else if (Number.isFinite(n) && n >= 7) {
     next = patchPlayer(next, ctx.playerId, (p) => grantSp1OnPlayer(p, id, next.definitions));
   }
-  return { state: next, detail: `rk259_tarot:${n}` };
+  return next;
 }
+registerDeckRevealStep(TAROT_REVEAL_KEY, tarotReveal);
 
 CHOICE_RESOLVERS[TAROT_DRAW_EFFECT_ID] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[TAROT_DRAW_EFFECT_ID] = simpleSkip();
@@ -982,6 +993,9 @@ CHOICE_CONFIRMERS[SCOUT_EFFECT_ID] = (state, playerId) => {
     log: logFor(state, playerId, "RK-270", `${SCOUT_EFFECT_ID}:reveal:${cardName(state.definitions, top.cardId)}`),
   };
 };
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, SCOUT_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 CHOICE_RESOLVERS[SCOUT_PLACE_EFFECT_ID] = (state, playerId, where) => {
   const pending = state.pendingEffectChoice!;

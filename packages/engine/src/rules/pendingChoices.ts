@@ -111,7 +111,7 @@ import {
 import { completeToPowerOnDestroyChoice } from "./toPowerOnDestroy";
 import { hasSeabedSurvey } from "./legend2/fieldEffects";
 import { promoteDeferredBattleEntry } from "./battleEntry";
-import { getChoiceRefresher } from "./choiceRefreshers";
+import { getChoiceRefresher, registerWaitingChoiceRefresher } from "./choiceRefreshers";
 import { acceptOptionalEffect } from "./optionalEffects";
 import {
   afterCommandCardsLeft,
@@ -175,6 +175,7 @@ import { isRm1ChoiceEffect, tryConfirmRm1Choice, tryResolveRm1Choice, trySkipRm1
 import { isXg6ChoiceEffect, tryConfirmXg6Choice, tryResolveXg6Choice, trySkipXg6Choice } from "./xg6/xg6Hooks";
 import { isXg4ChoiceEffect, tryConfirmXg4Choice, tryResolveXg4Choice, trySkipXg4Choice } from "./xg4/xg4Effects";
 import { isPromoChoiceEffect, promoInterceptDeckReveal, tryConfirmPromoChoice, tryResolvePromoChoice, trySkipPromoChoice } from "./promo";
+import { registerDeckRevealContinuation, registerSwapsBeforeSelect, startDeckTopSwaps, swapsBeforeSelect } from "./promo/promoRegistry";
 import { isRm2ChoiceEffect, tryCompleteRm2HoldChoice, tryConfirmRm2Choice, tryResolveRm2Choice, trySkipRm2Choice } from "./rm/rm2Effects";
 import { isXg5ChoiceEffect, tryConfirmXg5Choice, tryResolveXg5Choice, trySkipXg5Choice } from "./xg5/xg5Effects";
 import { openXg5WarpOnDeckReveal } from "./xg5/xg5eEffects";
@@ -923,7 +924,8 @@ export function openEffectChoice(
       if (choice.resumeChoice) return openEffectChoice(state, choice.resumeChoice);
       return promoteDeferredBattleEntry({ ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId });
     }
-    choice = { ...refreshed, refreshOnOpen: undefined };
+    // 開くときの盤面で作り直したので、待っていたときの場所の印（waitingFrom）はもう使わない。
+    choice = { ...refreshed, refreshOnOpen: undefined, waitingFrom: undefined };
   }
   const guarded = withoutOpponentProtectedTargets(state, choice);
   if (!guarded) {
@@ -1464,8 +1466,7 @@ export function startSilverBlazerChoice(
     phasePlayerId: PlayerId;
   },
 ): GameState | null {
-  const player = state.players[params.playerId];
-  const valid = player.command.map((c) => c.instanceId);
+  const valid = silverBlazerTargets(state, params.playerId);
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
     ...params,
@@ -1475,6 +1476,18 @@ export function startSilverBlazerChoice(
     optional: true,
   });
 }
+
+/** RS-633【シルバブレイザー】の候補（自軍コマンドゾーンのカード全部）。 */
+function silverBlazerTargets(state: GameState, playerId: PlayerId): string[] {
+  return state.players[playerId].command.map((c) => c.instanceId);
+}
+
+// ほかの選択（RM-017 おめでトロフィーでコマンドゾーンに置く等）の後ろで待ったあとに開くときは、そのときの自軍コマンドゾーンから選ぶ。
+registerWaitingChoiceRefresher("shirubabureiza", (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const ids = silverBlazerTargets(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 /** RS-504 臨獣カメレオン拳。 */
 export function startMereChameleonChoice(
@@ -1779,20 +1792,30 @@ export function startFireGeneralChoice(
     phasePlayerId: PlayerId;
   },
 ): GameState | null {
-  const ownCount = state.players[params.playerId].command.length;
-  if (ownCount === 0) return null;
-  const enemyId = opponent(params.playerId);
-  const valid = collectEnemyCommandsMatchingPower(state, enemyId, ownCount);
+  const valid = fireGeneralTargets(state, params.playerId);
   if (valid.length === 0) return null;
+  // 選ぶのはこれを出したプレイヤー（「敵軍コマンドゾーンから1枚選び捨札にしてもよい」）。
   return openEffectChoice(state, {
     ...params,
-    playerId: enemyId,
     kind: "select_command",
     validInstanceIds: valid,
     commandAction: "discard",
     optional: true,
   });
 }
+
+/** RS-662【火将危願】の候補（自軍コマンドゾーンの枚数と同じ必要パワーの数字を持つ敵軍コマンド）。 */
+function fireGeneralTargets(state: GameState, playerId: PlayerId): string[] {
+  const ownCount = state.players[playerId].command.length;
+  if (ownCount === 0) return [];
+  return collectEnemyCommandsMatchingPower(state, opponent(playerId), ownCount);
+}
+
+// ほかの選択（RM-017 おめでトロフィーでコマンドゾーンに置く等）の後ろで待ったあとに開くときは、そのときの自軍コマンドゾーンの枚数で数え直す。
+registerWaitingChoiceRefresher("hi", (state, choice) => {
+  const ids = fireGeneralTargets(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 /** RS-662 撃破時メレ蘇生。 */
 export function startPhoenixMereDestroyChoice(
@@ -2454,6 +2477,25 @@ function withoutHoldBlockedCommands(
   });
 }
 
+/** コマンドを選ぶ選択の候補（playerId のコマンドゾーンの commandFilter のコマンド。ホールドできないものは除く）。 */
+export function commandChoiceCandidates(
+  state: GameState,
+  params: {
+    playerId: PlayerId;
+    sourceCardId: string;
+    commandFilter: "held" | "released" | "any";
+    commandAction: PendingEffectChoice["commandAction"];
+    validInstanceIds?: string[];
+  },
+): string[] {
+  return withoutHoldBlockedCommands(
+    state,
+    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
+    params.commandAction,
+    params.sourceCardId,
+  );
+}
+
 export function startMultiCommandChoice(
   state: GameState,
   params: {
@@ -2469,12 +2511,7 @@ export function startMultiCommandChoice(
     sourceInstanceId?: string;
   },
 ): GameState | null {
-  const valid = withoutHoldBlockedCommands(
-    state,
-    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
-    params.commandAction,
-    params.sourceCardId,
-  );
+  const valid = commandChoiceCandidates(state, params);
   if (valid.length === 0 && !params.optional) return null;
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
@@ -2508,12 +2545,7 @@ export function startSelectCommandChoice(
     selectCount?: number;
   },
 ): GameState | null {
-  const valid = withoutHoldBlockedCommands(
-    state,
-    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
-    params.commandAction,
-    params.sourceCardId,
-  );
+  const valid = commandChoiceCandidates(state, params);
   const selectCount = params.selectCount ?? 1;
   if (valid.length === 0 || valid.length < selectCount) return null;
   return openEffectChoice(state, {
@@ -3593,6 +3625,10 @@ export function applyEffectChoiceSelect(
   // 「好きな順で山札の下（上）に戻す」の順（rules/deckOrder.ts）。どのカードの効果でも同じ選択。
   if (pending.deckOrderMeta) return resolveDeckOrderPick(state, playerId, instanceId);
 
+  // SR-006【超忍法・分身魔球】: 山札の上をオモテにする効果は、オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+  const swapsFirst = swapsBeforeSelect(state, playerId, instanceId);
+  if (swapsFirst) return swapsFirst;
+
   const errata = tryResolveErrataChoice(state, playerId, instanceId);
   if (errata) return errata;
   const set4 = tryResolveSet4Choice(state, playerId, instanceId);
@@ -4054,6 +4090,9 @@ export function applyEffectChoiceSelect(
         };
       }
       if (pending.effectId === "declare_number_deck_reveal_destroy") {
+        // SR-006【超忍法・分身魔球】: 宣言の後、山札の上をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+        const swaps = startDeckTopSwaps(clearChoice(state, pending.phasePlayerId), { ...pending, promoMeta: { ...(pending.promoMeta ?? {}), declared } }, 1, DECLARE_REVEAL_SWAPS);
+        if (swaps) return { state: swaps };
         const revealed = resolveDeclareNumberDeckReveal(
           clearChoice(state, pending.phasePlayerId),
           pending,
@@ -6071,6 +6110,7 @@ export {
   collectCommandIds,
   collectPowerIds,
   collectEnemyRushSmallIds,
+  withoutHoldBlockedCommands,
 };
 
 function findCardOwnerCardId(state: GameState, instanceId: string): string {
@@ -6082,3 +6122,19 @@ function findCardOwnerCardId(state: GameState, instanceId: string): string {
   }
   return instanceId;
 }
+
+// SR-006【超忍法・分身魔球】で、オモテにする前に差し替えられる効果（rules/promo/promoRegistry.ts registerSwapsBeforeSelect）。
+// RS-229 爆竜ブラキオサウルス【超ハンガー進化】: 自軍山札の上から1枚。
+registerSwapsBeforeSelect("hanga", (_s, _p, id) => (id === "draw" ? 1 : 0), applyEffectChoiceSelect);
+// RS-585 ボウケンシルバー【サガスピアー】: 自軍か敵軍の山札の上から3枚（敵軍の山札なら相手のシュリケンジャーFM）。
+registerSwapsBeforeSelect("sagasupia", (_s, _p, id) => (id === "deck_own" || id === "deck_enemy" ? 3 : 0), applyEffectChoiceSelect, (_s, p, id) => (id === "deck_enemy" ? opponent(p.playerId) : p.playerId));
+// RS-318 ドギー・クルーガー【出動指令】: オモテにする前に分身魔球を挟む。
+registerSwapsBeforeSelect(DISPATCH_ORDER_EFFECT_ID, 1, applyEffectChoiceSelect);
+
+// XG2-069 / XP-007 NEW電王SF【カウント】: 宣言した数字を持ったまま、差し替えの後に山札の上をオモテにする。
+const DECLARE_REVEAL_SWAPS = "declare_number_deck_reveal_swaps";
+registerDeckRevealContinuation(DECLARE_REVEAL_SWAPS, (state, orig) => {
+  const declared = Number((orig.promoMeta as Record<string, unknown> | undefined)?.declared ?? 0);
+  const revealed = resolveDeclareNumberDeckReveal(state, orig, declared);
+  return { state: revealed.pendingEffectChoice ? revealed : promoteDeferredBattleEntry(revealed) };
+});

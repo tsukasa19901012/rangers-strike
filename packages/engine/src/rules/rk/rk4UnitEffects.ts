@@ -27,6 +27,7 @@ import { addBakiBakiExtraAttack } from "../turnModifierBridge";
 import { filterEffectRushCandidates, startEffectRush } from "../effectRush";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -636,7 +637,9 @@ function discardRevealed(state: GameState, playerId: PlayerId, revealed: string[
   }));
 }
 
-function applyTrickVent(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+// オモテにする前にシュリケンジャーFM【超忍法・分身魔球】を挟める（3枚それぞれ）。
+const applyTrickVent = keywordRevealWithSwaps("rk084_trick_vent_swaps", "RK-084", (s, c) => Math.min(3, s.players[c.playerId].deck.length), trickVentReveal);
+function trickVentReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const pid = ctx.playerId;
   const revealed = state.players[pid].deck.slice(0, 3);
   if (revealed.length === 0) return { state, detail: `${TRICK_VENT_EFFECT_ID}:empty` };
@@ -651,7 +654,7 @@ function applyTrickVent(state: GameState, ctx: GrantKeywordContext): GrantKeywor
       phasePlayerId: ctx.phasePlayerId,
       effectId: TRICK_VENT_EFFECT_ID,
       sourceCardId: ctx.sourceCardId,
-      sourceInstanceId: ctx.operationInstanceId,
+      sourceInstanceId: ctx.sourceInstanceId,
       fromZone: "deck",
       candidates: rushable,
       maxCount: rushable.length,

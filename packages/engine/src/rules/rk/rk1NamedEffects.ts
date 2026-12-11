@@ -37,6 +37,7 @@ import { enemyCommandHoldSubstitutes } from "../legend1/set7NamedEffectsB";
 import { J_POWER_CARD_ID, hasJPower, isStackedUnderUnitOperation, rk1AddedUnitFeatures, rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { rk2FeaturesStripped } from "./rk2Features";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 export { J_POWER_CARD_ID, hasJPower, rk1AddedUnitFeatures, rk1IsSmallNow, rk1ZoneCardFeatures };
 
@@ -662,6 +663,22 @@ export const HYBRID_CARD_ID = "RK-010";
 export function applyRk1TurnEndResident(state: GameState, ownerId: PlayerId, opCardId: string, endingPlayerId: PlayerId): GameState | null {
   if (opCardId !== HYBRID_CARD_ID) return null;
   if (ownerId !== endingPlayerId) return state;
+  const top = state.players[ownerId].deck[0];
+  if (!top || top.hybridRevealed) return state;
+  // SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+  const swaps = startDeckTopSwaps(
+    { ...state, activePlayer: endingPlayerId },
+    { playerId: ownerId, phasePlayerId: endingPlayerId, sourceCardId: HYBRID_CARD_ID, effectId: HYBRID_SWAPS, kind: "confirm", validInstanceIds: [], selectedInstanceIds: [] },
+    1,
+    HYBRID_SWAPS,
+  );
+  return swaps ?? flipHybridTop(state, ownerId);
+}
+
+const HYBRID_SWAPS = "rk010_hybrid_swaps";
+registerDeckRevealContinuation(HYBRID_SWAPS, (state, orig) => ({ state: flipHybridTop(state, orig.playerId) }));
+
+function flipHybridTop(state: GameState, ownerId: PlayerId): GameState {
   const top = state.players[ownerId].deck[0];
   if (!top || top.hybridRevealed) return state;
   const flipped = patchPlayer(state, ownerId, (p) => ({ ...p, deck: [{ ...top, hybridRevealed: true }, ...p.deck.slice(1)] }));

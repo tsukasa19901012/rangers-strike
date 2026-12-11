@@ -22,6 +22,7 @@ import { base, close, ctxBase, destroyAll, fieldUnits, findField, isUnitCard, lo
 import { AFTER_ACTION_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, FIELD_ABILITIES, KEYWORDS, LEAVE_STAY_HOOKS, ZONE_ACTIVATIONS } from "./xg3Registry";
 import { holdCommands, nameIs, printedFeatures, skipThen } from "./xg3Common";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -224,9 +225,16 @@ CHOICE_RESOLVERS[SEKAI_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
 // 「これをラッシュしたとき、自軍山札の上から1枚をオモテにする。そうしたとき、オモテにしたカードがユニットカードだったなら捨札にする。
 //  それ以外だったなら自分の手札に加える。」
 
+const KAPU_SWAPS = "xg3071_kapu_swaps";
 KEYWORDS["XG3-071::kapu"] = (state, ctx) => {
+  if (!state.players[ctx.playerId].deck[0]) return { state, detail: "xg3071:no_deck" };
+  const c: DeckRevealStepCtx = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceCardId: "XG3-071", sourceInstanceId: ctx.triggerSourceInstanceId ?? ctx.operationInstanceId };
+  return { state: revealWithSwaps(state, ctx.playerId, c, 1, KAPU_SWAPS, kapuReveal), detail: "xg3071_kapu" };
+};
+registerDeckRevealStep(KAPU_SWAPS, kapuReveal);
+function kapuReveal(state: GameState, ctx: DeckRevealStepCtx): GameState {
   const top = state.players[ctx.playerId].deck[0];
-  if (!top) return { state, detail: "xg3071:no_deck" };
+  if (!top) return state;
   const unit = isUnitCard(state, top.cardId);
   const moved = patchPlayer(state, ctx.playerId, (p) => ({
     ...p,
@@ -234,8 +242,8 @@ KEYWORDS["XG3-071::kapu"] = (state, ctx) => {
     ...(unit ? { discard: [...p.discard, stripForZone(top)] } : { hand: [...p.hand, stripForZone(top)] }),
   }));
   const next = recordReveal(moved, { playerId: ctx.playerId, ownerId: ctx.playerId, sourceCardId: "XG3-071", effectLabel: "カプッ", from: "deck_top", cards: revealedCards([top], unit ? "discard" : "hand") });
-  return { state: { ...next, log: [...next.log, logFor(state, ctx.playerId, "XG3-071", `xg3071_kapu:${unit ? "discard" : "hand"}:${top.instanceId}`)] }, detail: "xg3071_kapu" };
-};
+  return { ...next, log: [...next.log, logFor(state, ctx.playerId, "XG3-071", `xg3071_kapu:${unit ? "discard" : "hand"}:${top.instanceId}`)] };
+}
 
 // ---------------------------------------------------------------------------
 // XG3-072 仮面ライダーキバーラ ※（atwiki/page-1963）
