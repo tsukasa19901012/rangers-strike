@@ -1818,3 +1818,90 @@ describe("RS-605 異次元からの翼 でスカイアルファーを出す: 送
     });
   }
 });
+
+describe("ウイングのホールドの後、バトルエリアに出たときと同じアタックのポップアップが開く", () => {
+  // 2026-12-11「アタックと同じ挙動やUIにしたい」: ホールドしても何も開かず、ユニットをもう一度押すと「ウイングのホールドをやめる」が
+  // 先頭に選ばれたポップアップが出ていた。
+  function board(): AppController {
+    const app = startGui(5);
+    const session = app.session!;
+    const s = session.state;
+    session.loadState({
+      ...s,
+      turn: 5,
+      activePlayer: "player1",
+      phase: "battle",
+      pendingBattleEntry: undefined,
+      players: {
+        player1: { ...s.players.player1, rush: [{ instanceId: "W1", cardId: "RS-666" }, { instanceId: "N1", cardId: "RS-110" }], battle: [] },
+        player2: { ...s.players.player2, rush: [], battle: [{ instanceId: "E1", cardId: "RS-055" }, { instanceId: "E2", cardId: "RS-055" }] },
+      },
+    });
+    return app;
+  }
+  const tileAt = (gui: GuiView, id: string) => {
+    const row = gui.rows.findIndex((r) => r.tiles.some((t) => t.instanceId === id));
+    return { row, slot: gui.rows[row]!.tiles.findIndex((t) => t.instanceId === id) };
+  };
+  const pressRow = (app: AppController, text: string) => {
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    const index = rows.findIndex((t) => t.includes(text));
+    if (index < 0) throw new Error(`no popup row 「${text}」 in ${rows.join(" / ")}`);
+    for (let i = 0; i < index; i++) app.dispatch(input.next);
+    app.dispatch(input.confirm);
+  };
+  const hold = (app: AppController) => {
+    const w = tileAt(app.view().gui!, "W1");
+    app.dispatch(input.focusTile(w.row, w.slot, true));
+    pressRow(app, "ウイングのためホールド");
+  };
+
+  it("ホールドするとアタックが先頭のポップアップが開き、光っている敵を押すとそのままアタックする", () => {
+    const app = board();
+    hold(app);
+    const gui = app.view().gui!;
+    expect(app.session!.state.players.player1.rush.find((c) => c.instanceId === "W1")?.commandHeld).toBe(true);
+    expect(gui.battleEntry).toBe(true);
+    expect(gui.popup!.title).toBe("ジェットラスがウイングでアタック");
+    const rows = gui.popup!.rows.map((r) => r.text);
+    expect(rows[0]).toBe("アタック（相手を選ぶ）");
+    expect(rows[rows.length - 1]).toBe("ウイングのホールドをやめる");
+    const e2 = tileAt(gui, "E2");
+    app.dispatch(input.focusTile(e2.row, e2.slot, true));
+    expect(app.session!.state.log.some((l) => l.startsWith("player1|battle|RS-666|"))).toBe(true);
+    expect(app.session!.state.players.player2.battle.map((c) => c.instanceId)).toEqual(["E1"]);
+  });
+
+  it("「アタック（相手を選ぶ）」はバトルエリアに出たときと同じく盤面で相手を選ぶ", () => {
+    const app = board();
+    hold(app);
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.footer).toContain("アタックする相手");
+    expect(app.view().gui!.rows.flatMap((r) => r.tiles.filter((t) => t.targetable).map((t) => t.instanceId))).toEqual(["E1", "E2"]);
+  });
+
+  it("閉じれば盤面に戻り、ユニットを押せば今までどおりの操作が出る（ポップアップは1回のホールドで1回）", () => {
+    const app = board();
+    hold(app);
+    app.dispatch(input.cancel);
+    expect(app.view().gui!.popup).toBeUndefined();
+    app.dispatch(input.next);
+    expect(app.view().gui!.popup).toBeUndefined();
+    const w = tileAt(app.view().gui!, "W1");
+    app.dispatch(input.focusTile(w.row, w.slot, true));
+    expect(app.view().gui!.popup!.rows.map((r) => r.text)).toContain("ウイングのホールドをやめる");
+  });
+
+  it("敵のカードへドラッグしたときはポップアップを開かずにホールドからアタックまで進む", () => {
+    const app = board();
+    app.dropCard("W1", { zone: "player2:battle", instanceId: "E1" });
+    expect(app.session!.state.log.some((l) => l.startsWith("player1|battle|RS-666|"))).toBe(true);
+    expect(app.view().gui!.popup).toBeUndefined();
+  });
+
+  it("敵のエリアへドラッグしたとき（相手を決めていない）はホールドしてポップアップを開く", () => {
+    const app = board();
+    app.dropCard("W1", { zone: "player2:battle" });
+    expect(app.view().gui!.popup?.title).toBe("ジェットラスがウイングでアタック");
+  });
+});
