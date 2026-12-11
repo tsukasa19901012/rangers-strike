@@ -3812,6 +3812,8 @@ export function applyEffectChoiceSelect(
   if (isCommandLeaveRefillChoice(pending)) {
     const result = resolveCommandLeaveRefill(state, playerId, instanceId);
     if ("error" in result) return result;
+    // ほかの選択の途中で開いた【プロジェットカノン】（XG6-060 タカカン※の後など）なら、置き終えたあとに続きを開く。
+    if (!result.state.pendingEffectChoice && pending.resumeChoice) return { state: openEffectChoice(result.state, pending.resumeChoice), log: result.log };
     const next = result.state.pendingEffectChoice ? result.state : promoteDeferredBattleEntry(result.state);
     return { state: next, log: result.log };
   }

@@ -28,7 +28,7 @@ import { transformationHindranceNegates } from "./set7NamedEffectsD";
 import { afterEnterBattle, promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice, type ChoiceOutcome } from "../pendingChoices";
 import { registerOptionalEffect } from "../optionalEffects";
-import { afterCommandCardsLeft, commandLeaveRefillWouldOpen } from "../commandLeaveRefill";
+import { afterCommandCardsLeft, commandLeaveRefillWouldOpen, registerCommandLeaveRefillSelfHandled } from "../commandLeaveRefill";
 import { rk16NamedTextNegated } from "../rk/rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 
@@ -425,6 +425,9 @@ export function openPantherClawIfReady(state: GameState, phasePlayerId: PlayerId
 function pantherClawLoopedRule(instanceId: string): string {
   return `${PANTHER_CLAW_RULE}_looped:${instanceId}`;
 }
+
+// 【パンサークロー】の解決は【プロジェットカノン】を自分で扱う（優先を選んだら発動しない）。core/applyAction.ts の補いに拾わせない。
+registerCommandLeaveRefillSelfHandled(PANTHER_CLAW_EFFECT_ID);
 
 CHOICE_RESOLVERS[PANTHER_CLAW_EFFECT_ID] = (state, playerId, picked) => {
   const pending = state.pendingEffectChoice!;

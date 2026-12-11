@@ -46,6 +46,7 @@ export {
   xg6OnAttackWin,
 } from "./xg6bEffects";
 export {
+  CANDROID_HAND as XG6_CANDROID_HAND_EFFECT_ID,
   applyXg6OnBattleStart,
   openXg6CommandArrivals,
   openXg6OnCharged,
