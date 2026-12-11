@@ -35,7 +35,7 @@ import { opponent } from "../../core/helpers";
 import { memoizePerCardInSearch } from "../../core/searchCache";
 import { promotedKeywordSpFloor } from "../../dsl/promotedKeywordBridge";
 import { legend2EffectiveSp } from "../legend2/fieldEffects";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { set5AEffectiveSp } from "../legend1/set5NamedEffectsA";
 import { set6BEffectiveSp, turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { set7AEffectiveSp } from "../legend1/set7NamedEffectsA";
@@ -162,9 +162,8 @@ export function scorchingRoarBypassesHold(
   const def = getDefinition(state.definitions, cardId);
   if (def?.category !== "WB" || !isMediumUnit(state.definitions, cardId)) return false;
   if (!hasScorchingRoarOnField(state, playerId)) return false;
-  const unitName = def.name;
   return state.players[playerId].discard.some(
-    (c) => sameCardName(getDefinition(state.definitions, c.cardId)?.name, unitName),
+    (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
   );
 }
 

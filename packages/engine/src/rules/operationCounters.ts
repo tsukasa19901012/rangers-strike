@@ -125,6 +125,7 @@ import {
 } from "../keywords";
 import { findFieldInstanceByKeyword } from "../dsl/fieldKeywords";
 import { openCityGuardiansSubstitute } from "./legend1/set5NamedEffectsA";
+import { sharesCardName } from "../core/cardNames";
 
 function findUnitInRushOrBattle(
   player: PlayerState,
@@ -901,7 +902,8 @@ export function hasPlayableDinoChronicleCounter(
 
   const owner = state.players[ownerId];
   const sameNameInDiscard = owner.discard.some(
-    (c) => cardName(state.definitions, c.cardId) === cardName(state.definitions, leavingCardId),
+    // 別名（「としてつかえる」）も同じ名前として数える（atwiki/page-1668 Q1）。
+    (c) => sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, leavingCardId)),
   );
   if (!sameNameInDiscard) return false;
 

@@ -8,6 +8,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { unitOnlySize, cardName, currentCommandCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -229,8 +230,7 @@ registerXg2Choice(LASER_EFFECT_ID, {
     const enemyId = opponent(playerId);
     const top = state.players[enemyId].deck[0];
     if (!top || top.instanceId !== instanceId) return { error: "invalid_target" };
-    const name = cardName(state.definitions, top.cardId);
-    const ids = sortedIds(fieldUnits(state, enemyId).filter((c) => !xg2ActsAsVehicle(state.players[enemyId], c) && cardName(state.definitions, c.cardId) === name));
+    const ids = sortedIds(fieldUnits(state, enemyId).filter((c) => !xg2ActsAsVehicle(state.players[enemyId], c) && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, top.cardId))));
     let next = destroyAll(close(state, pending), pendingBase(pending), "XG2-084", `${LASER_EFFECT_ID}_destroy`, ids);
     next = patchPlayer(next, enemyId, (p) => {
       const card = p.deck.find((c) => c.instanceId === instanceId);

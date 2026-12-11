@@ -111,6 +111,16 @@ describe("RS-404 マーフィーK9", () => {
     expect(zoneOf(s, "player1", "TST-UNIT-0:dx")).toBe("deck");
   });
 
+  // X の不具合報告（2026-12-09）「マーフィーK9 でマジレッドを選んでもマジフェニックスを持ってこられない」:
+  // 「〜としてつかえる」の別名を見ていなかった。別名はどの効果でも有効（atwiki/page-1668 Q1・page-1739）。
+  it("RS-404: 選んだユニットが別名（「マジフェニックス」としてつかえる マジレッド）を持つとき、その別名のカードも山札から選べる（出典: atwiki/page-561、atwiki/page-1668 Q1）", () => {
+    let s = rushMurphy({ rush: [inst("RS-057", "mr")], deck: [inst("RS-576", "mf"), inst("RS-577", "mr2"), inst("TST-UNIT-0", "dx")] });
+    s = pick(s, "RS-057:mr");
+    expect(choiceIds(s).sort()).toEqual(["RS-576:mf", "RS-577:mr2"]);
+    s = pick(s, "RS-576:mf");
+    expect(zoneOf(s, "player1", "RS-576:mf")).toBe("hand");
+  });
+
   it("RS-404: 「次の効果を発動できる」— 発動しないことを選べる（出典: atwiki/page-561「発動できる」）", () => {
     let s = rushMurphy({ rush: [inst("RS-405", "own")] });
     expect(canSkip(s)).toBe(true);

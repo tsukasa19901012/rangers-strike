@@ -727,6 +727,24 @@ export function openXg6OnCharged(state: GameState, playerId: PlayerId, instanceI
   return openAfter(state, confirmChoice({ playerId, phasePlayerId: turnPlayer(state), sourceInstanceId: instanceId }, "XG6-060", CANDROID_HAND));
 }
 
+/**
+ * XG6-060 タカカン「※これが自軍コマンドゾーンに置かれたとき、これを手札に加えてもよい。」はチャージ以外で置かれたときも発動する
+ * （XG6-061 ライドベンダーで山札から置く等、効果で置く。atwiki/page-2301 カード評価「ライドベンダーからサーチすると、
+ * そのまま手札に回収できる」）。チャージは core/applyAction.ts の charge_command が openXg6OnCharged を呼ぶので、それ以外の
+ * 行動の前後を比べて、新しく自軍コマンドゾーンに置かれたタカカンについて確認を開く（core/applyAction.ts の後処理）。
+ */
+export function openXg6CommandArrivals(prev: GameState, next: GameState): GameState {
+  let out = next;
+  for (const pid of ["player1", "player2"] as const) {
+    const before = new Set(prev.players[pid].command.map((c) => c.instanceId));
+    for (const c of next.players[pid].command) {
+      if (before.has(c.instanceId) || !isCard(c.cardId, "XG6-060")) continue;
+      out = openXg6OnCharged(out, pid, c.instanceId);
+    }
+  }
+  return out;
+}
+
 CHOICE_RESOLVERS[CANDROID_HAND] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[CANDROID_HAND] = simpleSkip();
 CHOICE_CONFIRMERS[CANDROID_HAND] = (state, playerId) => {

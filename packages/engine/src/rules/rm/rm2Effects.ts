@@ -20,7 +20,7 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Playe
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
@@ -827,10 +827,9 @@ CHOICE_RESOLVERS[JUMONJI_DISCARD_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const card = state.players[enemyId].discard.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
-  const name = getDefinition(state.definitions, card.cardId)?.name;
   const next = close(state, pending);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => sameCardName(getDefinition(next.definitions, c.cardId)?.name, name) && selectableEnemy(next, playerId, "RM-039", c))
+    .filter((c) => sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, card.cardId)) && selectableEnemy(next, playerId, "RM-039", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RM-039", `${JUMONJI_DISCARD_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
@@ -906,8 +905,7 @@ CHOICE_RESOLVERS[FUKUROU_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const unit = findField(state, enemyId, instanceId);
   if (!unit) return { error: "invalid_target" };
-  const name = getDefinition(state.definitions, unit.cardId)?.name;
-  const dup = fieldUnits(state, enemyId).some((c) => c.instanceId !== instanceId && sameCardName(getDefinition(state.definitions, c.cardId)?.name, name));
+  const dup = fieldUnits(state, enemyId).some((c) => c.instanceId !== instanceId && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, unit.cardId)));
   let next = close(state, pending);
   if (dup) next = moveFieldUnit(next, enemyId, instanceId, pending.phasePlayerId, "power_damage");
   return { state: proceed(next, pending), log: logFor(state, playerId, "RM-041", `${FUKUROU_EFFECT_ID}:${instanceId}:${dup ? "damage" : "no_duplicate"}`) };

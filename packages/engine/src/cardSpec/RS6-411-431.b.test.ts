@@ -222,6 +222,14 @@ describe("RS-420 大剣人ズバーン", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:e2")).toBe("discard");
   });
 
+  it("RS-420: 【ズバズバンキック】自軍ラッシュエリアに2体いれば、それぞれ発動する — 2体を捨札にした轟雷神なら4体まで撃破できる（出典: atwiki/page-572・docs/rules/06-effects-timing.md R-TIME-05）", () => {
+    const four = { battle: [inst("TST-UNIT-0", "e1"), inst("TST-UNIT-0", "e3")], rush: [inst("TST-UNIT-0", "e2"), inst("TST-UNIT-0", "e4")] };
+    let s = rushGouraijin(withZuban({ rush: [inst("RS-420", "zb"), inst("RS-420", "zb2"), inst("RS-310", "b"), inst("RS-311", "st")] }), four);
+    // 2026-12-11 までは2体目のズバーンの分がなく、2体で終わっていた。
+    s = resolveAll(s, ["TST-UNIT-0:e1", "TST-UNIT-0:e2", "TST-UNIT-0:e3", "TST-UNIT-0:e4"]);
+    for (const id of ["TST-UNIT-0:e1", "TST-UNIT-0:e2", "TST-UNIT-0:e3", "TST-UNIT-0:e4"]) expect(zoneOf(s, "player2", id)).toBe("discard");
+  });
+
   it("RS-420: 【ズバズバンキック】「撃破してもよい」— 見送れる（出典: atwiki/page-572）", () => {
     let s = rushGouraijin(withZuban(), enemies);
     expect(canSkip(s)).toBe(true);

@@ -281,6 +281,16 @@ describe("XP-024 仮面ライダー2号", () => {
     expect(attackTargets(s, "XP-024:n2")).toEqual([]);
   });
 
+  it("XP-024: 【力の2号】同じカードがもう1体バトルエリアにいても、発動したユニットでバトルし、アタックできなくなるのもそのユニットだけ（出典: atwiki/page-2255「このユニットと」）", () => {
+    let s = rcBoard("XP-024:n2", { battle: [inst("XP-024", "n1")] }, { battle: [inst("SPEC-E4", "a"), inst("SPEC-E35", "b")] }, EXTRA);
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("XP-024:n2");
+    s = settle(pick(s, "SPEC-E4:a"));
+    expect(zoneOf(s, "player2", "SPEC-E4:a")).toBe("discard");
+    // 2026-12-11 までは先にいた n1 がバトルし、n1 がアタックできなくなっていた。
+    expect(attackTargets(s, "XP-024:n2")).toEqual([]);
+    expect(attackTargets(s, "XP-024:n1")).toContain("SPEC-E35:b");
+  });
+
   it("XP-024: 【力の2号】を使わなければ、そのターンにアタックできる（出典: atwiki/page-2255「そうしたとき、」）", () => {
     let s = rcBoard("XP-024:n2", {}, { battle: [inst("SPEC-E4", "a"), inst("SPEC-E35", "b")] }, EXTRA);
     s = settle(act(s, { type: "skip_effect_choice", playerId: "player1" }));

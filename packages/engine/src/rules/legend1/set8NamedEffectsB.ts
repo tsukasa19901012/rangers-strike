@@ -10,6 +10,7 @@
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, isLargeUnit, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -238,11 +239,10 @@ export function regenGiantLarge(state: Pick<GameState, "players" | "definitions"
   const def = getDefinition(state.definitions, card.cardId);
   if (def?.type !== "unit") return false;
   const owner = state.players[ownerId];
-  const name = cardName(state.definitions, card.cardId);
   return fieldUnits(state, ownerId).some((src) => {
     const m = textOf(state, src.cardId).match(REGEN_GIANT_RE);
     if (!m || !(def.features ?? []).includes(m[1]!)) return false;
-    return owner.discard.some((d) => isUnitCard(state, d.cardId) && cardName(state.definitions, d.cardId) === name);
+    return owner.discard.some((d) => isUnitCard(state, d.cardId) && sharesCardName(getDefinition(state.definitions, d.cardId), def));
   });
 }
 

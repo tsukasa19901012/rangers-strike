@@ -162,7 +162,7 @@ function sourceOwner(state: GameState, pending: NonNullable<GameState["pendingEf
     for (const owner of PLAYERS) {
       const p = state.players[owner] as unknown as Record<string, unknown>;
       for (const zone of Object.values(p)) {
-        if (Array.isArray(zone) && zone.some((c) => (c as CardInstance)?.instanceId === id)) return owner;
+        if (Array.isArray(zone) && zone.some((c) => (c as CardInstance)?.instanceId === id && !!(c as CardInstance)?.cardId)) return owner;
       }
     }
   }

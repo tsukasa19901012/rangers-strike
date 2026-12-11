@@ -1395,9 +1395,16 @@ const DRAGON_HARLEY = "dragon_harley";
  * 出典: atwiki/page-99 — これが自軍ラッシュエリアにある間、自分がターンを終えるとき、BP3000のユニットがあれば
  * 1体選び撃破する（どちらの軍のユニットでもよい。選択は必須）。
  */
-export function applyDragonHarleyTurnEnd(state: GameState, endingPlayerId: PlayerId): GameState {
+export function applyDragonHarleyTurnEnd(
+  state: GameState,
+  endingPlayerId: PlayerId,
+  doneInstanceIds: readonly string[] = [],
+): GameState {
   if (state.pendingEffectChoice) return state;
-  const source = state.players[endingPlayerId].rush.find((c) => c.cardId === "RS-288");
+  // 同じカードが2枚あればそれぞれ発動する（docs/rules/06-effects-timing.md）。処理済みのコピーは飛ばす。
+  const source = state.players[endingPlayerId].rush.find(
+    (c) => c.cardId === "RS-288" && !doneInstanceIds.includes(c.instanceId),
+  );
   if (!source) return state;
   const canHold = state.players[endingPlayerId].command.some((c) => !c.commandHeld);
   const targets = (["player1", "player2"] as const).flatMap((pid) =>

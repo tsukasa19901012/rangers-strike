@@ -44,6 +44,7 @@ import {
   needsZordMaterial,
   parsePowerCost,
   rushPowerCost,
+  effectiveCommandCategories,
 } from "./catalog";
 import { effectivePowerCost } from "./power";
 import { godomDiscardCandidates } from "../rules/godomRushPay";
@@ -3190,11 +3191,17 @@ function appendCommandPaymentChoices(
 ): void {
   const valid = pending.validInstanceIds;
   const signature = new Map<string, string>();
-  for (const player of Object.values(state.players)) {
-    for (const zone of Object.values(player)) {
-      if (!Array.isArray(zone)) continue;
-      for (const card of zone as { instanceId?: string; cardId?: string; faceDown?: boolean }[]) {
-        if (card?.instanceId && valid.includes(card.instanceId)) signature.set(card.instanceId, `${card.cardId}|${card.faceDown ? 1 : 0}`);
+  // 入れ替えても同じ手になるのは、同じプレイヤーのコマンドゾーンにある同じカード（cardId と裏表が同じ）どうしだけ。
+  // コールのユニット（バトルエリア・ラッシュエリア）は1体ずつ別の手（どれをホールドするかで盤面が変わる）、
+  // 自軍と敵軍のコマンド（RS-223 は敵軍のコマンドをリリースする）、コマンドとユニットも別の手として出す。
+  // カードの置き場だけを見る（modifiers など instanceId だけを持つ記録は cardId がないので見ない。以前は上書きして
+  // このターンにラッシュしたユニットが全部同じ札とみなされ、2枚目以降を選べなかった。2026-12-11 ニンジャブラック）。
+  for (const [owner, player] of Object.entries(state.players)) {
+    for (const card of player.command) {
+      if (card?.instanceId && card.cardId && valid.includes(card.instanceId)) {
+        // カテゴリはカード単位で変わることがある（XG6-060【カンドロイド】は選んだ1枚だけに足す）ので、いまのカテゴリも見る。
+        const categories = effectiveCommandCategories(player, state.definitions, card, state.activePlayer, state.phase).slice().sort().join("/");
+        signature.set(card.instanceId, `${owner}|command|${card.cardId}|${card.faceDown ? 1 : 0}|${categories}`);
       }
     }
   }

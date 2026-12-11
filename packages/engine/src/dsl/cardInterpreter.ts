@@ -41,6 +41,8 @@ export type DslCardContext = {
   operationInstanceId?: string;
   operationCard?: CardInstance;
   triggerSourceInstanceId?: string;
+  /** 効果を発動した場のカード。choose の後は triggerSourceInstanceId が選んだカードに替わるので別に持つ。 */
+  sourceInstanceId?: string;
   /** cyber_s_rider 等の追加手札 instanceId。 */
   extraInstanceIds?: string[];
   leavingCardId?: string;
@@ -333,6 +335,7 @@ function applyPrimitive(
         sourceCardId: ctx.sourceCardId,
         effectId: ctx.effectId,
         triggerSourceInstanceId: ctx.triggerSourceInstanceId ?? ctx.operationInstanceId,
+        sourceInstanceId: ctx.sourceInstanceId,
         operationInstanceId: ctx.operationInstanceId,
         extraInstanceIds: ctx.extraInstanceIds,
         leavingCardId: ctx.leavingCardId,
@@ -414,6 +417,7 @@ function applyPrimitive(
           playerId: ctx.playerId,
           phasePlayerId: ctx.phasePlayerId,
           operationInstanceId: ctx.operationInstanceId,
+          sourceInstanceId: ctx.sourceInstanceId,
           discardOperation: ctx.discardOperation,
         },
       };

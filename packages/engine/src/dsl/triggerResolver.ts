@@ -89,6 +89,7 @@ function buildTriggerContext(args: {
     playerId: args.playerId,
     phasePlayerId: args.phasePlayerId,
     triggerSourceInstanceId: args.triggerSourceInstanceId,
+    sourceInstanceId: args.triggerSourceInstanceId,
     discardOperation: false,
     optional: args.optional,
   };

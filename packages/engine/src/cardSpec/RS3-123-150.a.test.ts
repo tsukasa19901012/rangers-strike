@@ -128,8 +128,15 @@ describe("RS-124 超電子レーダー", () => {
   const S1 = sUnit("SPEC-S1", { powerCost: 0 });
   const M1 = sUnit("SPEC-M1", { powerCost: 0, size: "M" });
 
-  function radarRush(unitId: string, power = powerCards(2), opts: { radarOwner?: "player1" | "player2" } = {}) {
+  function radarRush(
+    unitId: string,
+    power = powerCards(2),
+    opts: { radarOwner?: "player1" | "player2" | "both" } = {},
+  ) {
     const radar = [inst("RS-124", "radar")];
+    const p1Radar = opts.radarOwner === "player2" ? [] : radar;
+    const p2Radar =
+      opts.radarOwner === "player2" ? radar : opts.radarOwner === "both" ? [inst("RS-124", "radar2")] : [];
     const s = st(
       {
         phase: "rush",
@@ -137,9 +144,9 @@ describe("RS-124 超電子レーダー", () => {
           hand: [inst(unitId, "u")],
           command: [released("TST-OP", "c")],
           power,
-          operation: opts.radarOwner === "player2" ? [] : radar,
+          operation: p1Radar,
         },
-        player2: { operation: opts.radarOwner === "player2" ? radar : [] },
+        player2: { operation: p2Radar },
       },
       [S1, M1],
     );
@@ -195,6 +202,34 @@ describe("RS-124 超電子レーダー", () => {
     const s = pick(r.state, "TST-P:pw1");
     expect(zoneOf(s, "player1", "TST-P:pw1")).toBe("hand");
     expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("power");
+  });
+
+  // ルール: R-TIME-05（同名カードはそれぞれ発動）。アドベンチャーの QA: 両プレイヤーが1枚ずつ置いていれば重複する。
+  it("RS-124: 両プレイヤーが1枚ずつ置いていれば2回発動し、パワーを2枚戻す（出典: R-TIME-05、アドベンチャーの QA）", () => {
+    const s = drain(radarRush("SPEC-S1", [...damageCards(1), ...powerCards(2)], { radarOwner: "both" }).state, "player1");
+    expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("hand");
+    expect(zoneOf(s, "player1", "TST-P:pw1")).toBe("hand");
+    expect(s.players.player1.power).toHaveLength(1);
+    expect(s.players.player1.power.every((c) => c.faceDown)).toBe(true);
+  });
+
+  it("RS-124: 2回発動するときは戻す2枚を持ち主が選ぶ（出典: R-TIME-05、atwiki/page-362「1枚選んで」）", () => {
+    const r = radarRush("SPEC-S1", powerCards(3), { radarOwner: "both" });
+    expect(r.state.pendingEffectChoice?.selectCount).toBe(2);
+    expect(choiceIds(r.state)).toEqual(["TST-P:pw0", "TST-P:pw1", "TST-P:pw2"]);
+    let s = pick(r.state, "TST-P:pw0");
+    s = pick(s, "TST-P:pw2");
+    expect(s.pendingEffectChoice).toBeFalsy();
+    expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("hand");
+    expect(zoneOf(s, "player1", "TST-P:pw2")).toBe("hand");
+    expect(zoneOf(s, "player1", "TST-P:pw1")).toBe("power");
+  });
+
+  it("RS-124: 2回発動でもダメージ以外のカードが1枚なら1枚だけ戻す（出典: atwiki/page-362「ダメージ以外のカードがあれば」）", () => {
+    const s = drain(radarRush("SPEC-S1", [...damageCards(1), ...powerCards(1)], { radarOwner: "both" }).state, "player1");
+    expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("hand");
+    expect(s.players.player1.hand).toHaveLength(1);
+    expect(s.players.player1.power).toHaveLength(1);
   });
 
   // faq-card-3 RS-124 Q1「その合体ユニットであるＳユニットを捨札からバトルエリアに１体出すたび…はい、その通りです。」

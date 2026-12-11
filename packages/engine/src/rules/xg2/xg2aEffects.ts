@@ -7,7 +7,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { openEffectChoice } from "../pendingChoices";
@@ -350,7 +350,7 @@ registerXg2Choice(TIGER_EFFECT_ID, {
     let next = close(state, pending);
     const top = next.players[enemyId].deck[0];
     if (!top) return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-011", `${TIGER_EFFECT_ID}:no_deck`) };
-    const hit = sameCardName(cardName(next.definitions, top.cardId), declared);
+    const hit = sameCardName(cardName(next.definitions, top.cardId), declared) || hasNameOrAlias(getDefinition(next.definitions, top.cardId), declared);
     if (hit) {
       next = patchPlayer(next, enemyId, (p) => ({ ...p, deck: p.deck.slice(1), power: [...p.power, { instanceId: top.instanceId, cardId: top.cardId, faceDown: true }], damage: p.damage + 1 }));
     }

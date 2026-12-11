@@ -1145,8 +1145,13 @@ CHOICE_SKIPPERS[TAKE_THE_BLOW_EFFECT_ID] = () => ({ error: "handled_by_attack" }
 export const MEE_MEGALO_EFFECT_ID = "rs582_mee_megalo";
 const COUNTER_USE_ACTIONS = new Set(["play_counter", "initiate_command_payment", "resolve_command_payment"]);
 
-function openMeeMegalo(state: GameState, playerId: PlayerId, usedCardId: string): GameState {
-  const mee = fieldUnits(state, playerId).find((c) => c.cardId === "RS-582" && namedTextLive(state, playerId, c));
+function liveMeeMegalos(state: GameState, playerId: PlayerId): CardInstance[] {
+  return fieldUnits(state, playerId).filter((c) => c.cardId === "RS-582" && namedTextLive(state, playerId, c));
+}
+
+/** 【メー・メガロ】の選択を開く。自軍エリアに2体いればそれぞれ発動するので、まだ発動していない1体を使う（meeDone）。 */
+function openMeeMegalo(state: GameState, playerId: PlayerId, usedCardId: string, meeDone: readonly string[] = []): GameState {
+  const mee = liveMeeMegalos(state, playerId).find((c) => !meeDone.includes(c.instanceId));
   if (!mee) return state;
   const deck = state.players[playerId].deck;
   const name = cardName(state.definitions, usedCardId);
@@ -1163,7 +1168,7 @@ function openMeeMegalo(state: GameState, playerId: PlayerId, usedCardId: string)
     selectedInstanceIds: [],
     selectCount: 1,
     optional: true,
-    set8dMeta: { cardId: usedCardId },
+    set8dMeta: { cardId: usedCardId, meeDone: [...meeDone, mee.instanceId] },
   };
   if (ids.length === 0) {
     // 山札を見たが同名のカードがない: その後、山札をシャッフルする。山札を見る窓は開く（rules/deckLook.ts）。
@@ -1199,13 +1204,21 @@ CHOICE_RESOLVERS[MEE_MEGALO_EFFECT_ID] = (state, playerId, instanceId) => {
     hand: [...p.hand, stripForZone(card)],
   }));
   // 相手に見せてから手札に加える（ログに公開する）。
-  return { state: finish(next, pending), log: logFor(state, playerId, "RS-582", `${MEE_MEGALO_EFFECT_ID}:reveal:${cardName(state.definitions, card.cardId)}`) };
+  return { state: nextMeeMegalo(finish(next, pending), playerId, pending), log: logFor(state, playerId, "RS-582", `${MEE_MEGALO_EFFECT_ID}:reveal:${cardName(state.definitions, card.cardId)}`) };
 };
 CHOICE_SKIPPERS[MEE_MEGALO_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const next = patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) }));
-  return { state: finish(next, pending), log: skipLog(state, playerId, "RS-582", MEE_MEGALO_EFFECT_ID) };
+  return { state: nextMeeMegalo(finish(next, pending), playerId, pending), log: skipLog(state, playerId, "RS-582", MEE_MEGALO_EFFECT_ID) };
 };
+
+/** 自軍エリアにもう1体メーミィがいれば、続けてその【メー・メガロ】を開く（山札は1体目の解決後のものを見る）。 */
+function nextMeeMegalo(state: GameState, playerId: PlayerId, pending: PendingEffectChoice): GameState {
+  const usedCardId = pending.set8dMeta?.cardId;
+  const done = pending.set8dMeta?.meeDone;
+  if (!usedCardId || !done) return state;
+  return openMeeMegalo(state, playerId, usedCardId, done);
+}
 
 // ---------------------------------------------------------------------------
 // RS-602 害水大臣ケガレシア【汚染された水】

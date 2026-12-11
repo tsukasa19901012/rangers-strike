@@ -283,6 +283,12 @@ describe("XG4-096 バビロスBF", () => {
     expect(zoneOf(s, "player1", "XG2-084:bb")).toBe("hand");
   });
 
+  it("XG4-096: 追加条件 — 「バビロスSF」を手札に戻してもラッシュできる（名前を並べた追加条件は、どれかに完全一致すればよい）（出典: atwiki/page-2122「または「バビロスSF」」）", () => {
+    const r = rushVia(board({ hand: [inst("XG4-096", "bf")], rush: [inst("XG4-095", "sf")], command: releasedCat("OT", 1), power: powerCards(6) }), "player1", "XG4-096:bf");
+    expect(r.ok, r.error).toBe(true);
+    expect(zoneOf(resolveAll(r.state), "player1", "XG4-095:sf")).toBe("hand");
+  });
+
   it("XG4-096:【バビロスファイヤー】— ラッシュしたとき、敵軍パワーゾーンのカードを1枚選んで捨札にできる（任意）（出典: atwiki/page-2122「敵軍パワーゾーンからカードを1枚選び捨札にしてもよい」）", () => {
     const s = rushed();
     expectChoiceFrom(s, "player1", "XG4-096");

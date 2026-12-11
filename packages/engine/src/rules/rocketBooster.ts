@@ -1,5 +1,6 @@
 import type { GameState, PlayerId, ScopedModifier } from "../types/game";
 import { cardName, isSmallUnit } from "../core/catalog";
+import { hasNameOrAlias } from "../core/cardNames";
 import { updatePlayer } from "../core/helpers";
 import { addTurnRuleModifier, getPlayerModifiers } from "../core/scopedModifiers";
 import { openEffectChoice } from "./pendingChoices";
@@ -30,7 +31,8 @@ export function rocketBoosterMatchesCard(
   const declared = getRocketBoosterDeclaredName(state, playerId);
   if (!declared) return false;
   if (!isSmallUnit(state.definitions, cardId)) return false;
-  return cardName(state.definitions, cardId) === declared;
+  // 「としてつかえる」別名でも宣言したカード名と同名（atwiki/page-1668 Q1）。
+  return cardName(state.definitions, cardId) === declared || hasNameOrAlias(state.definitions[cardId], declared);
 }
 
 export function listRocketBoosterNameChoices(

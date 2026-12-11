@@ -10,7 +10,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sameCardName, sharesCardName } from "../../core/cardNames";
 import { addNextTurnRuleModifier, addTurnRuleModifier, getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
@@ -561,8 +561,9 @@ registerOptionalEffect(KAEN_REVEAL, {
     if (count === 0 || deck.length < count) return state;
     const revealed = deck.slice(0, count);
     const names = revealed.map((c) => cardName(state.definitions, c.cardId));
+    const revealedDefs = revealed.map((c) => getDefinition(state.definitions, c.cardId));
     const targets = fieldUnits(state, enemyId).filter(
-      (c) => isUnitCard(state, c.cardId) && names.some((n) => sameCardName(n, cardName(state.definitions, c.cardId))),
+      (c) => isUnitCard(state, c.cardId) && revealedDefs.some((d) => sharesCardName(d, getDefinition(state.definitions, c.cardId))),
     );
     const hadHold = !!state.destroyTriggerHold;
     let next = beginDestroyTriggerHold({

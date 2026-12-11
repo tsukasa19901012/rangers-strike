@@ -250,6 +250,24 @@ describe("RS-223 タック", () => {
     expect(r.state.players.player2.command[0]?.commandHeld).toBe(true);
   });
 
+  // 2026-12-11 見直し: 支払いの選び方を「同じカード（cardId）」でまとめていたため、自軍のコマンドと敵軍のコマンドが同じカードだと
+  // 敵軍コマンドをリリースする選び方が出なかった（自軍をホールドするのと敵軍をリリースするのは別の手）。
+  it("RS-223: 自軍コマンドと敵軍コマンドが同じカードでも、自軍をホールドする選び方と敵軍をリリースする選び方の両方を選べる（出典: atwiki/page-406「リリースしてもよい」）", () => {
+    const s = tuckRush([released("TST-OP", "own")], 1);
+    const r = tryAct(s, { type: "initiate_command_payment", playerId: "player1", kind: "category_use", sourceInstanceId: "SPEC-WB-M:m" });
+    expect(r.ok).toBe(true);
+    expect([...(r.state.pendingCommandPayment?.validInstanceIds ?? [])].sort()).toEqual(["TST-OP:eh0", "TST-OP:own"]);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("TST-OP:own");
+    expect(offered).toContain("TST-OP:eh0");
+    const viaEnemy = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["TST-OP:eh0"] });
+    expect(viaEnemy.ok).toBe(true);
+    expect(viaEnemy.state.players.player2.command[0]?.commandHeld).toBe(false);
+    expect(viaEnemy.state.players.player1.command[0]?.commandHeld).toBeFalsy();
+  });
+
   it("RS-223: S ユニットのラッシュには使えない（自軍コマンドがなければラッシュできない）（出典: atwiki/page-406「Mユニットをラッシュするとき」）", () => {
     const s = tuckRush([], 1, inst("TST-UNIT-0", "s"));
     expect(canStartRush(s, "player1", "TST-UNIT-0:s")).toBe(false);

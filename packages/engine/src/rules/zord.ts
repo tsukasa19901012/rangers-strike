@@ -27,6 +27,7 @@ import { actionContextState, zordMaterialAlteredName, zordMaterialFeatures } fro
 import { rk11IsHandSubstitute } from "./rk/rk11Fields";
 import { xg1HoldSubstituteAvailable } from "./xg1/xg1Fields";
 import { xg4FusionSlotWaived, xg4HandSubstituteBudget, xg4HoldForHandSubstitute, xg4IsHandSubstituteMaterial } from "./xg4/xg4Fields";
+import { partnerNameMatches } from "../core/cardNames";
 
 /** ゾードアップ素材を取れるゾーン（フィールドのみ、手札不可）。 */
 export type ZordMaterialZone = "rush" | "battle" | "hand";
@@ -603,7 +604,7 @@ function normalizeName(value: string): string {
 
 function matchesPartnerName(def: CardDefinition | undefined, partnerName: string): boolean {
   if (!def) return false;
-  return normalizeName(def.name).includes(normalizeName(partnerName));
+  return partnerNameMatches(def.name, partnerName);
 }
 
 export function resolveZordUpCondition(
@@ -618,7 +619,8 @@ export function resolveZordUpCondition(
  * 「自軍「X」1体を捨札にする」の X。「自軍「A」、または自軍「B」1体を捨札にする」のように本文に複数あれば全部
  * （取り込みデータの partnerName は最後の1つだけのことがある）。
  */
-function namedUnitPartnerNames(condition: { text?: string; partnerName?: string }): string[] {
+/** 追加条件の本文が「自軍「A」または「B」」等で名前を並べているとき、そのすべて（partnerName を含む）。 */
+export function namedUnitPartnerNames(condition: { text?: string; partnerName?: string }): string[] {
   const text = (condition.text ?? "").normalize("NFKC");
   const names = /、または/.test(text)
     ? [...text.matchAll(/自軍[「｢]([^」｣]+)[」｣]/g)].map((m) => m[1]!)
@@ -691,9 +693,10 @@ export function isValidZordUpMaterial(
         namedUnitPartnerNames(condition).some(
           (name) =>
             // RS-602【汚染された水】で変わったカード名で判定する。
-            normalizeName(zordMaterialAlteredName(card) ?? def.name).includes(normalizeName(name)) ||
+            // 名前は完全一致（「名前に…を含む」は discard_name_contains_unit）。
+            partnerNameMatches(zordMaterialAlteredName(card) ?? def.name, name) ||
             // 「※これは「X」としてつかえる」（XG1-067 等。atwiki/page-1668 Q1「全ての場にあるとき常に有効」）。
-            fusionMaterialAliasNames(def.text).some((n) => normalizeName(n).includes(normalizeName(name))),
+            fusionMaterialAliasNames(def.text).some((n) => partnerNameMatches(n, name)),
         )
       );
     case "discard_feature_unit": {
@@ -737,9 +740,9 @@ export function isValidZordUpMaterial(
           return (
             card.instanceId !== rushingInstanceId &&
             def.type === "unit" &&
-            (normalizeName(zordMaterialAlteredName(card) ?? def.name).includes(normalizeName(named)) ||
+            (partnerNameMatches(zordMaterialAlteredName(card) ?? def.name, named) ||
               // 「※これは「X」としてつかえる」（XG1-070 ディケイド カブトRF で XG2-065 仮面ライダーカブトHF をラッシュ）。
-              fusionMaterialAliasNames(def.text).some((n) => normalizeName(n).includes(normalizeName(named))))
+              fusionMaterialAliasNames(def.text).some((n) => partnerNameMatches(n, named)))
           );
         }
         // 「特徴「X」を持つ自軍Sユニットを1体パワーゾーンに送る」はその特徴を持つ S ユニットだけ（XG1-018 サイレンダーPM atwiki/page-1585）。

@@ -1,10 +1,9 @@
 import type { GameState, PlayerId } from "../types/game";
-import { cardName, getDefinition, unitSizeOf } from "../core/catalog";
+import { cardName, getDefinition } from "../core/catalog";
 import { opponent, removeAt, updatePlayer, turnPlayerOf } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { applyDamageToPlayer } from "./damagePayment";
 import { startSelectPowerChoice, startSelectUnitChoice } from "./pendingChoices";
-import { releaseHeldSUnitCommands } from "./batch03RushEffects";
 import type { NamedEffectOutcome } from "./namedUnitEffects";
 import { openXg6Teddy } from "./xg6/xg6Hooks";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -20,61 +19,10 @@ export function resolveNoteOtherOnRushEffects(
   let nextState = state;
   const logs: string[] = [];
 
-  // XG1-040 (虎折神): on rush → release all non-MA command cards
-  if (cardId === "XG1-040") {
-    const player = nextState.players[rusherPlayerId];
-    let changed = false;
-    const newCommand = player.command.map((c) => {
-      const def = getDefinition(nextState.definitions, c.cardId);
-      const cats = Array.isArray(def?.category)
-        ? def.category
-        : def?.category
-          ? [def.category]
-          : [];
-      if (cats.includes("MA")) return c;
-      if (c.commandHeld) {
-        changed = true;
-        return { ...c, commandHeld: false };
-      }
-      return c;
-    });
-    if (changed) {
-      nextState = {
-        ...nextState,
-        ...updatePlayer(nextState, rusherPlayerId, { ...player, command: newCommand }),
-      };
-      logs.push(buildLogEntry(rusherPlayerId, "rush_effect", cardId, nextState.definitions, "release_non_ma_commands"));
-    }
-  }
-
-  // XG1-036 (舵木折神): on rush → release all S-unit command cards
-  if (cardId === "XG1-036") {
-    const player = nextState.players[rusherPlayerId];
-    let changed = false;
-    const newCommand = player.command.map((c) => {
-      const def = getDefinition(nextState.definitions, c.cardId);
-      if (def?.type === "unit" && unitSizeOf(nextState.definitions, c) === "S" && c.commandHeld) {
-        changed = true;
-        return { ...c, commandHeld: false };
-      }
-      return c;
-    });
-    if (changed) {
-      nextState = {
-        ...nextState,
-        ...updatePlayer(nextState, rusherPlayerId, { ...player, command: newCommand }),
-      };
-      logs.push(buildLogEntry(rusherPlayerId, "rush_effect", cardId, nextState.definitions, "release_s_units"));
-    }
-  }
-
-  // RS-576 (マジフェニックス): on rush → may release all held S-unit commands (auto-yes)
-  if (cardId === "RS-576") {
-    nextState = releaseHeldSUnitCommands(nextState, rusherPlayerId);
-    if (nextState !== state) {
-      logs.push(buildLogEntry(rusherPlayerId, "rush_effect", cardId, nextState.definitions, "release_held_s_units"));
-    }
-  }
+  // XG1-040 虎折神・XG1-036 舵木折神の※（ラッシュしたとき、コマンド／ホールド状態の S ユニットをリリース）は
+  // rules/xg1/xg1bEffects.ts（XG1_KEYWORDS）、RS-576 マジフェニックスの※（ホールド状態の自軍 S ユニットをすべてリリース
+  // してもよい）は rules/legend1/set8NamedEffectsC.ts（rs576_release_held_s）で処理する。ここで重ねて処理すると、確認なしに
+  // 自軍コマンドゾーンの S ユニットのカードまでリリースしていた（X の不具合報告 2026-12-10）。
 
   // XG1-026 (ヤミマル): on rush → if own damage ≤ 3, take 1 damage
   if (cardId === "XG1-026") {

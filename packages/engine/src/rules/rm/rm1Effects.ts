@@ -20,7 +20,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, Pendin
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sameCardName, sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -1031,8 +1031,7 @@ CHOICE_RESOLVERS[INPUT_GUN_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const unit = findField(state, enemyId, instanceId);
   if (!unit) return { error: "invalid_target" };
-  const name = getDefinition(state.definitions, unit.cardId)?.name;
-  const matched = state.players[enemyId].discard.some((c) => isUnitCard(state, c.cardId) && sameCardName(getDefinition(state.definitions, c.cardId)?.name, name));
+  const matched = state.players[enemyId].discard.some((c) => isUnitCard(state, c.cardId) && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, unit.cardId)));
   let next = destroyAll(close(state, pending), pendingBase(pending), "RM-015", `${INPUT_GUN_EFFECT_ID}_destroy`, [instanceId]);
   if (matched) next = openAfter(next, { ...confirmChoice(pendingBase(pending), "RM-015", INPUT_GUN_RETURN_EFFECT_ID), resumeChoice: pending.resumeChoice });
   else next = proceed(next, pending);

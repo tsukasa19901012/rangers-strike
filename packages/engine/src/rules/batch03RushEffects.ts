@@ -1,5 +1,5 @@
-import type { GameState, PlayerId } from "../types/game";
-import { getDefinition, unitSizeOf } from "../core/catalog";
+import type { CardInstance, GameState, PlayerId } from "../types/game";
+import { getDefinition, isSmallUnit, unitSizeOf } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 
 function isUnriddenSVehicle(
@@ -43,20 +43,25 @@ export function applyPinkRaiderVehicleReturn(
   return next;
 }
 
+/**
+ * RS-576 マジフェニックス「※これをラッシュしたとき、ホールド状態の自軍Sユニットをすべてリリースしてもよい。」（atwiki）。
+ * 「ユニット」は場（ラッシュエリア・バトルエリア）のユニットだけで、コマンドゾーンのカードは含まない（grnrngr FAQ）。
+ * 通常は rules/legend1/set8NamedEffectsC.ts の確認つきの効果（rs576_release_held_s）が使われる。これは DSL の汎用キーワードの受け皿。
+ */
 export function releaseHeldSUnitCommands(
   state: GameState,
   playerId: PlayerId,
 ): GameState {
   const player = state.players[playerId];
   let changed = false;
-  const command = player.command.map((c) => {
-    const def = getDefinition(state.definitions, c.cardId);
-    if (def?.type === "unit" && unitSizeOf(state.definitions, c) === "S" && c.commandHeld) {
-      changed = true;
-      return { ...c, commandHeld: false };
-    }
-    return c;
-  });
+  const release = (c: CardInstance): CardInstance => {
+    if (!c.commandHeld || !isSmallUnit(state.definitions, c)) return c;
+    changed = true;
+    const { commandHeld: _h, registerHeld: _r, ...rest } = c;
+    return rest as CardInstance;
+  };
+  const rush = player.rush.map(release);
+  const battle = player.battle.map(release);
   if (!changed) return state;
-  return { ...state, ...updatePlayer(state, playerId, { ...player, command }) };
+  return { ...state, ...updatePlayer(state, playerId, { ...player, rush, battle }) };
 }
