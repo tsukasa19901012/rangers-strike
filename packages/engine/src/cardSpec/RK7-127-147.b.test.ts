@@ -428,6 +428,11 @@ describe("RK-139 仮面ライダーゼロノスAF", () => {
     expect(zoneOf(s, "player2", "SPEC-E1:r1")).toBe("rush");
   });
 
+  it("RK-139: RC — ホールド状態でSビークルとして扱っている RK-280 ダークレイダーはユニットではないので選べない（出典: atwiki/page-670「ユニットを1体選び」・atwiki/page-1375「自軍エリアでホールド状態かライドされている間、Sビークルとして扱う」）", () => {
+    const s = rc({ rush: [{ ...inst("RK-280", "dr"), commandHeld: true }, inst("SPEC-E1", "r1")] });
+    expect(choiceIds(s)).toEqual(["SPEC-E1:r1"]);
+  });
+
   it("RK-139: RC — 相手のラッシュエリアにユニットがなければ何も起きない（出典: atwiki/page-670）", () => {
     const s = settle(rc({ battle: [inst("SPEC-E1", "b")] }));
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-139");

@@ -1766,3 +1766,55 @@ describe("morph on a unit put straight into the battle area (RK-061)", () => {
     expect(session.humanOptions().some((o) => o.action.type === "battle" && (o.action as { attackerInstanceId?: string }).attackerInstanceId === "RK-061-14")).toBe(true);
   });
 });
+
+describe("RS-605 異次元からの翼 でスカイアルファーを出す: 送るユニットを選んでから送り先（パワーゾーン／コマンドゾーン）を選ぶ", () => {
+  // 2026-12-10 X の不具合報告「スカイアルファーの追加条件、また強制的にパワーに送られました」: 効果で出すときは送り先を聞かずに
+  // パワーゾーンへ送っていた（engine rules/effectRush.ts）。手札からのラッシュと同じく、ユニット → 送り先の順に選ぶ。
+  function board(): AppController {
+    const app = startGui(5);
+    const session = app.session!;
+    const s = structuredClone(session.state);
+    const p = s.players.player1;
+    let n = 0;
+    const mk = (cardId: string) => ({ instanceId: `${cardId}-w${n++}`, cardId });
+    p.hand = [mk("RS-605")];
+    p.deck = [mk("XG2-005"), ...p.deck.slice(0, 5)];
+    p.rush = ["XG2-002", "XG2-003"].map(mk);
+    p.battle = [];
+    p.power = Array.from({ length: 8 }, () => ({ ...mk("XG2-010"), faceDown: true }));
+    p.command = [{ ...mk("XG2-001"), commandHeld: false }, { ...mk("RS-610"), commandHeld: false }];
+    s.phase = "rush";
+    s.activePlayer = "player1";
+    s.pendingEffectChoice = undefined;
+    session.loadState(s);
+    session.chooseHuman(session.humanOptions().findIndex((o) => o.action.type === "initiate_command_payment"));
+    for (let i = 0; i < 4 && !session.state.pendingEffectChoice; i++) {
+      const k = session.humanOptions().findIndex((o) => o.action.type === "resolve_command_payment" || o.action.type === "play_operation");
+      expect(k).toBeGreaterThanOrEqual(0);
+      session.chooseHuman(k);
+    }
+    expect(session.state.pendingEffectChoice?.effectId).toBe("rs605_wing_from_deck");
+    app.dispatch(input.confirm); // スカイアルファーを選ぶ
+    return app;
+  }
+
+  for (const [zone, where] of [["パワーゾーン", "power"], ["コマンドゾーン", "command"]] as const) {
+    it(`ファイブブルーを選び、${zone}に送る`, () => {
+      const app = board();
+      const dialog = app.view().gui!.dialog!;
+      expect(dialog.titleLines.map((l) => l.text).join("")).toContain("「スカイアルファー」の追加条件: 送るユニットと送り先を選ぶ");
+      expect(dialog.cards.map((c) => c.cardId)).toEqual(["XG2-002", "XG2-003"]);
+      app.dispatch(input.confirm);
+      const list = app.view().gui!.list!;
+      expect(list.title).toContain("「ファイブブルー」の送り先を選ぶ");
+      expect(list.rows.map((r) => r.text)).toEqual(expect.arrayContaining(["パワーゾーンに送る（オモテ向き）", "コマンドゾーンに送る（リリース状態）"]));
+      const row = list.rows.findIndex((r) => r.text.startsWith(zone));
+      app.dispatch(input.select(row, true));
+      const me = app.session!.state.players.player1;
+      expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+      expect(me.rush.map((c) => c.cardId)).toContain("XG2-005");
+      expect(me[where].map((c) => c.cardId)).toContain("XG2-002");
+      expect(me.rush.map((c) => c.cardId)).toContain("XG2-003");
+    });
+  }
+});

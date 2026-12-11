@@ -16,7 +16,7 @@ import { COMMAND_ZONE_MAX } from "../types/game";
 import { cardName, getDefinition } from "../core/catalog";
 import { opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
-import { collectZordMaterials, applyZordMaterial } from "./zord";
+import { collectZordMaterials, applyZordMaterial, resolveZordUpCondition, zordOffersCommandOrDiscard } from "./zord";
 import {
   applyMothershipHolds,
   canUseMothershipForZordRush,
@@ -323,10 +323,10 @@ export function resolveAbductionChoice(
   }
 
   const payer = state.players[ctx.payerId];
-  if (
-    condition === "send_s_unit_to_command_or_discard" &&
-    payer.command.length < COMMAND_ZONE_MAX
-  ) {
+  // 送り先を選べる追加条件（「コマンドゾーンに送るか捨札にする」・XG2-005〜007「自軍ゾーンに送る」は "discard" がパワーゾーン）。
+  // 手札からのラッシュ（rules/zordSetup.ts）・効果ラッシュ（rules/effectRush.ts）と同じ判定。
+  const conditionId = resolveZordUpCondition(state.definitions, ctx.cardId)?.conditionId ?? condition;
+  if (zordOffersCommandOrDiscard(ctx.cardId, conditionId) && payer.command.length < COMMAND_ZONE_MAX) {
     return {
       state: openChoice(state, ctx, ABDUCTION_DESTINATION_EFFECT_ID, ["command", "discard"], instanceId),
     };

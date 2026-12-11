@@ -101,6 +101,7 @@ import { getBattleEntryPowerDiscardCount } from "./batch07FieldEffects";
 import { damageGateBlocksEntry } from "./keywordGapRuntime";
 import { rk6BlocksBattleEntry } from "./rk/rk6Fields";
 import { rk14NeedsEntryHold } from "./rk/rk14Fields";
+import { isUnitNow } from "./unitNow";
 import { rk15BlocksAttackStrike, rk15RequiresBattleEntry } from "./rk/rk15Fields";
 import { xg5RequiresBattleEntry } from "./xg5/xg5Fields";
 import { rk8BlocksBattleEntry } from "./rk/rk8UnitEffects";
@@ -387,7 +388,10 @@ function canMoveUnitToBattleUncached(
   if (!def || !canEnterBattleFromRush(def)) return false;
   const player = state.players[playerId];
 
-  if (isVehicle(def)) {
+  // ユニットのカードでもビークルとして扱っている間（RK-280・RK-281 のホールド状態、XG2-082、RM-020・RM-023。rules/unitNow.ts）は
+  // ビークルの決まりで判定する（ライドされていなければ、ひとりでは出られない）。2026-12-09 X の不具合報告:
+  // ホールドした RK-280 ダークレイダーが、ライドされずにひとりでバトルエリアに出て攻撃していた。
+  if (isVehicle(def) || (def.type === "unit" && !isUnitNow(state, playerId, unit))) {
     if (!canVehicleEnterBattleFromRush(state, playerId, unit)) return false;
   }
 

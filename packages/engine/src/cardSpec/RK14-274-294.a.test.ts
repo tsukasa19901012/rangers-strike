@@ -605,6 +605,15 @@ describe("RK-280 ダークレイダー", () => {
     expect(cardIn(t, "player1", "SPEC-RCU:r")?.mountedOnInstanceId).toBe("RK-280:dr");
   });
 
+  // 2026-12-09 X の不具合報告「ホールド中（Sビークル扱い）のダークレイダーが勝手にバトルエリアに出て BP4000 で攻撃してくる」の回帰。
+  it("RK-280: ※ ホールド状態（Sビークル扱い）のこれは、ライドされずにひとりではバトルエリアに出られない（ラッシュフェイズでホールドしてからバトルフェイズに進んでも出る手がない）（出典: atwiki/page-1375「自軍エリアでホールド状態かライドされている間、Sビークルとして扱う」・ビークルはライドされていなければバトルエリアに出られない）", () => {
+    const s = nextPhase(activateField(rushPhase({ rush: [inst("RK-280", "dr")], command: releasedCat("WB", 2) }), "RK-280:dr"));
+    expect(s.phase).toBe("battle");
+    expect(cardIn(s, "player1", "RK-280:dr")?.commandHeld).toBe(true);
+    expect(canEnter(s, "RK-280:dr")).toBe(false);
+    expect(canEnter(board({ rush: [{ ...inst("RK-280", "dr"), commandHeld: true }], command: releasedCat("WB", 2) }), "RK-280:dr")).toBe(false);
+  });
+
   it("RK-280: ※ リリース状態のこれ（ユニット）には、ライドできない（出典: atwiki/page-1011 Q1「リリース状態ならユニット、ホールド状態ならビークルとして扱われ」）", () => {
     expect(canMount(board({ rush: [inst("RK-280", "dr"), inst("SPEC-RCU", "r")] }), "SPEC-RCU:r", "RK-280:dr")).toBe(false);
   });
