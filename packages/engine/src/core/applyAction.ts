@@ -158,6 +158,7 @@ import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
 import { rk16NoteStrike } from "../rules/rk/rk16Fields";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
+import { openXg7bOnEffectRushes } from "../rules/xg7/xg7bEffects";
 import { battleDanceUnits, openBattleDanceHoldChoice, performBattleDanceRetreat } from "../rules/battleDance";
 import { reuniteSplitRides } from "../rules/rideReunite";
 import {
@@ -1231,6 +1232,10 @@ function applyActionWithRng(
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
   next = dropUnitTurnMarksOffField(next);
   next = settleEffectRushes(state, next);
+  // XG7-044【風都の護り手】: 効果でラッシュエリアに出た（手札以外からラッシュされた）ユニットにも発動する（rules/xg7/xg7bEffects.ts）。
+  if (applyActionDepth === 0) {
+    next = openXg7bOnEffectRushes(state, next, action.type === "self_rush_from_zone" ? action.instanceId : undefined);
+  }
   // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
     next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
