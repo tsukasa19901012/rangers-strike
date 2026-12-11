@@ -10,6 +10,7 @@
  * - `collectRk11TurnEndQueue` / `openRk11TurnEndEntry`: RK-216・RK-218・RK-221・RK-222 で得た「ターンを終えるとき」（rules/turnEndingEffects.ts）。
  * 継続効果の判定（RK-215 の BP・SP1・RK-217・RK-220・RK-224・RK-225・RK-217／218 の※）は rules/rk/rk11Fields.ts。構成は rules/rk/rk10UnitEffects.ts と同じ。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories } from "../../core/catalog";
@@ -309,6 +310,13 @@ function applyLightningSlash(state: GameState, ctx: GrantKeywordContext): GrantK
     detail: LIGHTNING_EFFECT_ID,
   };
 }
+
+// ほかの選択（RM-059 異次元調達屋カブトで手札に加える等）の後ろで待ったあとに開くときは、そのときの手札から選ぶ（2枚未満なら開かない）。
+registerWaitingChoiceRefresher(LIGHTNING_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const hand = state.players[choice.playerId].hand;
+  return hand.length >= 2 ? { ...choice, validInstanceIds: hand.map((c) => c.instanceId) } : null;
+});
 
 function printedSp(state: Pick<GameState, "definitions">, cardId: string): number {
   const sp = getDefinition(state.definitions, cardId)?.sp;

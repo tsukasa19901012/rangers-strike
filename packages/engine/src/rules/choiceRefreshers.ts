@@ -8,6 +8,7 @@ export type ChoiceRefresher = (state: GameState, choice: PendingEffectChoice) =>
 
 const CHOICE_REFRESHERS: Record<string, ChoiceRefresher> = {};
 const ZONE_REFRESHER_KEYS = new Set<string>();
+const WAITING_REFRESHER_KEYS = new Set<string>();
 
 /** null を返すと選択を開かない。 */
 export function registerChoiceRefresher(key: string, refresher: ChoiceRefresher): void {
@@ -38,4 +39,25 @@ export function registerZoneChoiceRefresher(key: string, ids: (state: GameState,
 export function deferredForInterrupt(existing: PendingEffectChoice): PendingEffectChoice {
   if (existing.refreshOnOpen || !ZONE_REFRESHER_KEYS.has(existing.effectId)) return existing;
   return { ...existing, refreshOnOpen: { key: existing.effectId } };
+}
+
+/**
+ * ほかの選択の後ろで待ったあとに開くとき、そのときの盤面で候補を作り直す効果（effectId ごと）。
+ * 待っている選択には、アクションの終わりに refreshOnOpen: { key: effectId } が付く（rules/waitingChoiceCandidates.ts）。
+ * 待っている間に場から消えたカードを外すのは全効果共通（同ファイル）。ここに登録した効果は、待っている間に
+ * 新しく条件を満たしたカード（出てきたユニット・ホールドされたコマンド・パワーに置かれたカード等）も候補に入る。
+ * 作り直しは選択を作るときと同じ候補の関数を使う（選択を作るときとずれないように）。null を返すと選択を開かない。
+ */
+export function registerWaitingChoiceRefresher(effectId: string, refresher: ChoiceRefresher): void {
+  WAITING_REFRESHER_KEYS.add(effectId);
+  registerChoiceRefresher(effectId, refresher);
+}
+
+export function refreshesWhileWaiting(effectId: string): boolean {
+  return WAITING_REFRESHER_KEYS.has(effectId);
+}
+
+/** 待っている間の作り直しを登録した効果（テストで全部の効果を確かめるため）。 */
+export function waitingRefreshEffectIds(): string[] {
+  return [...WAITING_REFRESHER_KEYS];
 }

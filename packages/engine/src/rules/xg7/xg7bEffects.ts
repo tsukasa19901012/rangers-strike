@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -327,6 +328,12 @@ registerMultiPick(
   (state, pending, selected) => heldOwn(state, pending.playerId, selected),
   (state, pending, selected) => releaseUltimate(close(state, pending), pending, selected, 0),
 );
+// ほかの選択（ホールド状態のコマンドを置く効果など）の後ろで待ったあとに開くときは、そのときのホールド状態のコマンド・ユニットから選ぶ。
+registerWaitingChoiceRefresher(ULTIMATE_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const ids = heldOwn(state, choice.playerId, []);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 /**
  * 選んだカードを1つずつリリースする。リリースで発動する効果（仮面ライダーG4【再起動と暴走】。rules/rk/rk10UnitEffects.ts。選択の解決なので弾ごとのフックの絞り込みとは関係しない）が開くときは、そこで止めて
@@ -646,6 +653,13 @@ function enemySmall(state: GameState, playerId: PlayerId): string[] {
   const enemyId = opponent(playerId);
   return fieldUnits(state, enemyId).filter((c) => rk1IsSmallNow(state, c) && selectableEnemy(state, playerId, "XG7-038", c)).map((c) => c.instanceId);
 }
+
+// ほかの選択（手札に加える効果など）の後ろで待ったあとに開くときは、そのときの手札から選ぶ（2枚未満なら開かない）。
+registerWaitingChoiceRefresher(BLAST_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const ids = state.players[choice.playerId].hand.map((c) => c.instanceId);
+  return ids.length >= 2 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 registerMultiPick(
   BLAST_EFFECT_ID,

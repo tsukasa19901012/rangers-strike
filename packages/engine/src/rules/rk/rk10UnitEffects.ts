@@ -15,6 +15,7 @@
  * - `rk10EffectiveSp`: RK-191【ガライソード】の SP1（rules/legend3/fieldEffects.ts）。
  * 継続効果の判定（RK-194・RK-196・RK-197・RK-199・RK-206・RK-209）は rules/rk/rk10Fields.ts。構成は rules/rk/rk9UnitEffects.ts と同じ。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -1210,6 +1211,12 @@ CHOICE_RESOLVERS[BURNING_SHOT_EFFECT_ID] = (state, playerId, instanceId) => {
   };
 };
 CHOICE_SKIPPERS[BURNING_SHOT_EFFECT_ID] = simpleSkip();
+// ほかの選択（RM-059 異次元調達屋カブトで手札に加える等）の後ろで待ったあとに開くときは、そのときの手札から選ぶ（3枚未満なら開かない）。
+registerWaitingChoiceRefresher(BURNING_SHOT_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const hand = state.players[choice.playerId].hand;
+  return hand.length >= 3 ? { ...choice, validInstanceIds: hand.map((c) => c.instanceId) } : null;
+});
 
 // ---------------------------------------------------------------------------
 // 起点
