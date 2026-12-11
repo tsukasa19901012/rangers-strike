@@ -265,15 +265,13 @@ export function openMorphReactionWindow(
     phasePlayerId,
     morphUnitInstanceIds: reactors.map((r) => r.instanceId),
     // ルール: R-TIME-03 — モーフの解決に入った後は、この時点で発動できたカウンターしか使えない（atwiki/page-1828）。
-    counterInstanceIdsAtOpen: options.directBattleEntry
-      ? []
-      : listUsableRushCounters(
+    counterInstanceIdsAtOpen: listUsableRushCounters(
           { ...state, activePlayer: phasePlayerId },
           defenderId,
           rushedInstanceId,
           rusherPlayerId,
         ),
-    ...(options.directBattleEntry ? { noCounterWindow: true } : {}),
+    ...(options.directBattleEntry ? { directBattleEntry: true } : {}),
   };
 
   if (reactors.length === 1) {
@@ -320,7 +318,6 @@ export function finalizeMorphAndContinue(
     pendingMorph: undefined,
     activePlayer: state.pendingEffectChoice ? state.activePlayer : pending.phasePlayerId,
   };
-  if (pending.noCounterWindow) return withoutMorph;
   return openRushCounterWindow(
     withoutMorph,
     pending.rusherPlayerId,
@@ -349,7 +346,7 @@ export function continueMorphAfterReplacement(
   );
   const rushed = findInZone(
     state.players[pending.rusherPlayerId],
-    pending.noCounterWindow ? "battle" : "rush",
+    pending.directBattleEntry ? "battle" : "rush",
     pending.rushedInstanceId,
   );
   if (!rushed) {

@@ -15,6 +15,7 @@ import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKey
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 import { patchPlayer } from "../playerPatches";
 import { findCardInField } from "../fieldLookup";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -158,7 +159,7 @@ function isOwnBattlePhase(state: GameState, playerId: PlayerId): boolean {
 function openChoice(state: GameState, choice: PendingEffectChoice): GameState {
   const existing = state.pendingEffectChoice;
   if (!existing) return openEffectChoice(state, choice);
-  return { ...state, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId };
+  return { ...state, pendingEffectChoice: { ...choice, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId };
 }
 
 /** 「確認」の選択（効果のユニット自身を選ぶと行う。見送れば行わない）。 */

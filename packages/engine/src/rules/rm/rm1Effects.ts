@@ -28,6 +28,7 @@ import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyConfirmEffectChoice, openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { patchPlayer } from "../playerPatches";
 import { KIRIGAKURE_RULE_ID, addTurnFeatureModifier, unitFeatures } from "../addedFeatures";
@@ -1172,7 +1173,7 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
     const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
     const choice = trophyChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId, trigger.unitCardId);
     if (!choice) continue;
-    next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
+    next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
     break;
   }
   return { ...next, rm1PendingTriggers: queue.length > 0 ? queue : undefined };

@@ -22,6 +22,7 @@ import { breakerBlocksEffectTarget, cardHasBattleKeyword, prepareWingUnitReturne
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 import { buildEffectHoldPayment } from "../commandPayment";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
@@ -684,7 +685,7 @@ export function applyRm3AfterAction(before: GameState, after: GameState): GameSt
     const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
     const choice = trunkChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId);
     if (!choice) continue;
-    next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
+    next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
     break;
   }
   return { ...next, rm3PendingTriggers: queue.length > 0 ? queue : undefined };

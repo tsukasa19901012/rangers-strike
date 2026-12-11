@@ -11,6 +11,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, Player
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import type { ChoiceOutcome } from "../rm/rm1Effects";
 import { openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 
 export type PromoChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 export type PromoChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -278,7 +279,7 @@ export function applyPromoAfterAction(before: GameState, after: GameState): Game
     if (!choice) continue;
     const existing = next.pendingEffectChoice;
     next = existing
-      ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId }
+      ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId }
       : openEffectChoice(next, choice);
     break;
   }

@@ -52,6 +52,16 @@ describe("TurnCutIn", () => {
     expect(cut.frame(counter, LABELS, false)).toBe(false);
   });
 
+  it("a strike's window answered by the other side is still the striker's turn", () => {
+    const cut = new TurnCutIn();
+    cut.frame(state(5, HUMAN), LABELS, false);
+    for (let i = 0; i < TURN_CUT_IN_FRAMES; i++) cut.frame(state(5, HUMAN), LABELS, false);
+    // 「ストライクしたとき」の効果の後に開いたストライクの窓（バトルエリアへの進入の記録はもうない）で CPU が応答する。
+    const strike = state(5, CPU, { pendingStrike: { strikerPlayerId: HUMAN, strikerInstanceId: "u", damage: 1, battlePhasePlayer: HUMAN } } as Partial<GameState>);
+    expect(turnPlayer(strike)).toBe(HUMAN);
+    expect(cut.frame(strike, LABELS, false)).toBe(false);
+  });
+
   it("shows nothing once the game is decided", () => {
     const cut = new TurnCutIn();
     expect(cut.frame(state(4, CPU, { winner: HUMAN } as Partial<GameState>), LABELS, false)).toBe(false);

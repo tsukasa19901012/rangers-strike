@@ -4,6 +4,7 @@
  * XG2-088 の BP と SP・XG2-093 の選ばれない・XG2-099 のリリースできない・XG2-100・XG2-102 のアタックできない）は rules/xg2/xg2Fields.ts。
  */
 import { openDeckLook } from "../deckLook";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -447,12 +448,20 @@ registerXg2Choice(STINGER_EFFECT_ID, {
 const CANNON_RETURN_EFFECT_ID = "xg2_097_lightning_cannon";
 const CANNON_DESTROY_EFFECT_ID = "xg2_097_lightning_cannon_destroy";
 
-function applyCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function cannonIds(state: GameState, playerId: PlayerId): string[] {
   // 効果で追加されたカテゴリ（タカカン・ドーパント等）を含む今のカテゴリで数える（core/catalog.ts currentCommandCategories）。
-  const ids = state.players[ctx.playerId].command.filter((c) => currentCommandCategories(state, ctx.playerId, c).length >= 2).map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: "xg2_097:no_commands" };
-  return { state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG2-097", CANNON_RETURN_EFFECT_ID, ids, true), kind: "select_command" }), detail: CANNON_RETURN_EFFECT_ID };
+  return state.players[playerId].command.filter((c) => currentCommandCategories(state, playerId, c).length >= 2).map((c) => c.instanceId);
 }
+function applyCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  const ids = cannonIds(state, ctx.playerId);
+  if (ids.length === 0) return { state, detail: "xg2_097:no_commands" };
+  return {
+    state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG2-097", CANNON_RETURN_EFFECT_ID, ids, true), kind: "select_command", refreshOnOpen: { key: CANNON_RETURN_EFFECT_ID } }),
+    detail: CANNON_RETURN_EFFECT_ID,
+  };
+}
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(CANNON_RETURN_EFFECT_ID, (state, c) => cannonIds(state, c.playerId));
 
 registerXg2Choice(CANNON_RETURN_EFFECT_ID, {
   resolve: (state, playerId, instanceId) => {

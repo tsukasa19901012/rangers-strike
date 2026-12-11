@@ -394,6 +394,20 @@ describe("XG5-020 ボウケンレッド", () => {
     expect(zoneOf(t, "player1", "TST-OP:c1")).toBe("command");
   });
 
+  // 2026-12-11 報告: 同時に誘発した RM-017【オメデトロフィー】で置いたコマンドを、後から開いた【レッドゾーンクラッシュ】で選べなかった
+  // （誘発したときのコマンドゾーンで候補を決めていた）。開くときのコマンドゾーンから選ぶ。
+  it("XG5-020: NC【レッドゾーンクラッシュ】— 同時に誘発した RM-017 オメデトロフィーで先にコマンドゾーンに置いたカードも選べる（出典: atwiki/page-2230「自軍コマンドを1つ選び手札に戻してもよい」・atwiki/page-885 RM-017）", () => {
+    let s = nc("XG5-020:r", 0, { command: COMMAND(), operation: [{ instanceId: "RM-017:tr", cardId: "RM-017" }], deck: [inst("SPEC-MECHA-M", "top"), ...deckCards(4)] });
+    expectChoiceFrom(s, "player1", "RM-017");
+    s = pick(s, "to_command");
+    expect(zoneOf(s, "player1", "SPEC-MECHA-M:top")).toBe("command");
+    expectChoiceFrom(s, "player1", "XG5-020");
+    expect(choiceIds(s)).toContain("SPEC-MECHA-M:top");
+    s = resolveAll(pick(s, "SPEC-MECHA-M:top"));
+    expect(zoneOf(s, "player1", "SPEC-MECHA-M:top")).toBe("hand");
+    expect(bpOf(s, "player1", "XG5-020:r")).toBe(8000);
+  });
+
   it("XG5-020: 1番目以外に出れば【レッドゾーンクラッシュ】は発動しない（出典: atwiki/page-2230「CN：1」）", () => {
     const s = nc("XG5-020:r", 1, { command: COMMAND() });
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG5-020");

@@ -21,6 +21,7 @@ import { applyDamageToPlayer } from "../damagePayment";
 import { requestDrawFromDeck } from "../drawFromDeck";
 import { countAvailablePower } from "../../core/power";
 import { requiresAllFusionPartners } from "../zord";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import {
   type BaseCtx,
@@ -40,7 +41,7 @@ import {
   stripForZone,
 } from "../rm/rm1Effects";
 import { AFTER_ACTION_HOOKS, CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, HAND_ACTIVATIONS, STRIKE_RESOLVED_HOOKS, WATCH_HANDLERS, XG5_KEYWORDS, noop } from "./xg5Core";
-import { printedCostNumber, xg5CostNumber } from "./xg5Fields";
+import { printedCostNumber, xg5CostNumber, xg5Flags } from "./xg5Fields";
 import {
   addBp,
   addFlag,
@@ -60,6 +61,13 @@ import {
 } from "./xg5Shared";
 
 const PLAYERS: PlayerId[] = ["player1", "player2"];
+
+/** openXg5BattleEntryEffects で「バトルエリアに出たとき」をもう開いたユニット（同じ操作の後処理では見ない）。 */
+const ENTRY_OFFERED = "xg5-entry-offered";
+function freshBattleUnits(before: GameState, after: GameState, pid: PlayerId): CardInstance[] {
+  const offered = new Set(xg5Flags(after, ENTRY_OFFERED).map((f) => f.target));
+  return newBattleUnits(before, after, pid).filter((c) => !offered.has(c.instanceId));
+}
 
 // ---------------------------------------------------------------------------
 // XG5-001 ゴーグルレッド【レッドロープ】（NC）
@@ -173,16 +181,20 @@ CHOICE_SKIPPERS[YELLOW_BALL] = simpleSkip();
 //  手札に加える。」（atwiki/page-2187）。後処理で、新しく敵軍バトルエリアに出た S ユニットを見る。
 
 const PINK = "xg5_005_pink";
+/** 敵軍 enteredOwner の S ユニット entered がバトルエリアに出た: その敵（pid）のバトルエリアの pinks ごとに選択を開く。 */
+function openPinks(state: GameState, pid: PlayerId, pinks: CardInstance[], entered: CardInstance[]): GameState {
+  if (pinks.length === 0 || !entered.some((c) => unitOnlySize(state.definitions, c) === "S")) return state;
+  let next = state;
+  for (const pink of pinks) {
+    next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(state), sourceInstanceId: pink.instanceId }, "XG5-005", PINK));
+  }
+  return next;
+}
 AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   for (const pid of PLAYERS) {
     const pinks = after.players[pid].battle.filter((c) => isSameCardIdentity(c.cardId, "XG5-005") && before.players[pid].battle.some((b) => b.instanceId === c.instanceId));
-    if (pinks.length === 0) continue;
-    const entered = newBattleUnits(before, after, opp(pid)).filter((c) => unitOnlySize(after.definitions, c) === "S");
-    if (entered.length === 0) continue;
-    for (const pink of pinks) {
-      next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: pink.instanceId }, "XG5-005", PINK));
-    }
+    next = openPinks(next, pid, pinks, freshBattleUnits(before, after, opp(pid)));
   }
   return next;
 });
@@ -338,21 +350,47 @@ type CommandOp = { cardId: string; category: string; extra?: (state: GameState, 
 const COMMAND_OPS: CommandOp[] = [];
 const COMMAND_OP_CONFIRM = "xg5_command_op";
 
-AFTER_ACTION_HOOKS.push((before, after) => {
-  let next = after;
-  for (const pid of PLAYERS) {
-    const entered = newBattleUnits(before, after, pid).filter((c) => unitOnlySize(after.definitions, c) === "L");
-    if (entered.length === 0) continue;
-    for (const op of COMMAND_OPS) {
-      if (!entered.some((u) => fieldCategories(after, pid, u).includes(op.category) && (!op.extra || op.extra(after, pid, u)))) continue;
-      for (const c of after.players[pid].command) {
-        if (c.commandHeld || !isSameCardIdentity(c.cardId, op.cardId)) continue;
-        next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: c.instanceId }, op.cardId, COMMAND_OP_CONFIRM));
-      }
+/** 自軍 pid のユニット entered がバトルエリアに出た: リリース状態のこれらのオペレーションごとに「ホールドして発動する」かの選択を開く。 */
+function openCommandOps(state: GameState, pid: PlayerId, enteredUnits: CardInstance[]): GameState {
+  const entered = enteredUnits.filter((c) => unitOnlySize(state.definitions, c) === "L");
+  if (entered.length === 0) return state;
+  let next = state;
+  for (const op of COMMAND_OPS) {
+    if (!entered.some((u) => fieldCategories(state, pid, u).includes(op.category) && (!op.extra || op.extra(state, pid, u)))) continue;
+    for (const c of state.players[pid].command) {
+      if (c.commandHeld || !isSameCardIdentity(c.cardId, op.cardId)) continue;
+      next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(state), sourceInstanceId: c.instanceId }, op.cardId, COMMAND_OP_CONFIRM));
     }
   }
   return next;
+}
+AFTER_ACTION_HOOKS.push((before, after) => {
+  let next = after;
+  for (const pid of PLAYERS) next = openCommandOps(next, pid, freshBattleUnits(before, after, pid));
+  return next;
 });
+
+/**
+ * アタックされたユニットの置き換え（セイントカイザーの【マジカルショータイム】・ベリーの【地空人のエージェント】）でバトルエリアに出たユニットの、
+ * 「バトルエリアに出たとき」（XG5-005【ピンクバード】・コマンドゾーンの XG5-010・XG5-016・XG5-017）を、バトルの前に開く。
+ * 後処理だけで見ると、同じ操作の中でバトルして撃破されたユニットは「出た」ことにならず、選択が出なかった
+ * （2026-12-11 報告: セイントカイザーがバトルで負けるとキングカリバーの選択が出なかった）。開いたユニットは後処理では見ない。
+ */
+export function openXg5BattleEntryEffects(state: GameState, ownerId: PlayerId, instanceIds: readonly string[]): GameState {
+  const entered = state.players[ownerId].battle.filter((c) => instanceIds.includes(c.instanceId) && defOf(state, c.cardId)?.type === "unit");
+  if (entered.length === 0) return state;
+  let next = openCommandOps(state, ownerId, entered);
+  const pinks = state.players[opp(ownerId)].battle.filter((c) => isSameCardIdentity(c.cardId, "XG5-005"));
+  next = openPinks(next, opp(ownerId), pinks, entered);
+  // 何も開かなければ印も付けない（後処理でも何も開かない）。
+  if (next === state) return state;
+  for (const u of entered) next = addFlag(next, { kind: ENTRY_OFFERED, playerId: ownerId, turn: state.turn, target: u.instanceId });
+  return next;
+}
+// 上の後処理（XG5-005・コマンドゾーンのオペレーション）で見終えたら、印を消す。
+AFTER_ACTION_HOOKS.push((_before, after) =>
+  xg5Flags(after, ENTRY_OFFERED).length === 0 ? after : patchXg5(after, (x) => ({ ...x, flags: (x.flags ?? []).filter((f) => f.kind !== ENTRY_OFFERED) })),
+);
 CHOICE_RESOLVERS[COMMAND_OP_CONFIRM] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[COMMAND_OP_CONFIRM] = simpleSkip();
 CHOICE_CONFIRMERS[COMMAND_OP_CONFIRM] = (state, playerId) => {
@@ -626,8 +664,10 @@ const RED_ZONE = "xg5_020_red_zone_crash";
 XG5_KEYWORDS["XG5-020::red_zone_crash"] = (state, ctx) => {
   const ids = state.players[ctx.playerId].command.map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_020:no_targets" };
-  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-020", RED_ZONE, ids, true)), detail: RED_ZONE };
+  return { state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG5-020", RED_ZONE, ids, true), refreshOnOpen: { key: RED_ZONE } }), detail: RED_ZONE };
 };
+// 同時に誘発した RM-017【オメデトロフィー】等の後に開くときは、そのとき自軍コマンドゾーンにあるカードから選ぶ（2026-12-11 報告）。
+registerZoneChoiceRefresher(RED_ZONE, (state, choice) => state.players[choice.playerId].command.map((c) => c.instanceId));
 CHOICE_RESOLVERS[RED_ZONE] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].command.find((c) => c.instanceId === instanceId)!;

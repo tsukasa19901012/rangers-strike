@@ -233,10 +233,18 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       effectRushTriggerQueue: rest.length > 0 ? rest : undefined,
     };
     if (head.battleEntry) {
-      // 効果で直接バトルエリアに出たユニット: 敵軍のモーフの窓だけを開く（誘発は settleEffectRushes で処理済み）。
-      nextState = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId, "effect", {
+      // 効果で直接バトルエリアに出たユニット: 「ラッシュされたとき」の窓（敵軍のモーフ、続いてカウンター）を開く
+      // （誘発は settleEffectRushes で処理済み）。直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01/02）なので、
+      // 疾風流超忍法・宏のオルゴール時計も使える（grnrngr/faq-card-1 RS-009 Q2、atwiki XG6-005 Q【マジカルショータイム】×RS-026。
+      // 2026-12-11 報告: 敵軍ターン中に XG4-059【自律変形】で出した自軍オートバジンBMに RK-012 が使えなかった）。
+      if (!findInZone(nextState.players[head.rusherPlayerId], "battle", head.instanceId)) continue;
+      const withMorph = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId, "effect", {
         directBattleEntry: true,
       });
+      nextState =
+        withMorph.pendingMorph || withMorph.pendingEffectChoice !== nextState.pendingEffectChoice
+          ? withMorph
+          : openRushCounterWindow(withMorph, head.rusherPlayerId, head.instanceId, head.phasePlayerId);
       continue;
     }
     if (!findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) continue;
