@@ -12,7 +12,7 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Pendi
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { prepareWingUnitReturnedToRush } from "../../keywords/battleKeywords";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -133,12 +133,12 @@ export function xg1aAfterBattle(
     { self: r.attacker, selfOwner: pending.attackerPlayerId, enemy: r.defender, enemyOwner: r.defenderOwner, enemyDestroyed: r.defenderDestroyed, attacking: true },
     { self: r.defender, selfOwner: r.defenderOwner, enemy: r.attacker, enemyOwner: pending.attackerPlayerId, enemyDestroyed: r.attackerDestroyed, attacking: false },
   ];
-  const hits: Array<{ selfOwner: PlayerId; enemyOwner: PlayerId; name: string | undefined; destroyedId: string; sourceInstanceId: string }> = [];
+  const hits: Array<{ selfOwner: PlayerId; enemyOwner: PlayerId; name: string | undefined; destroyedCardId: string; destroyedId: string; sourceInstanceId: string }> = [];
   for (const s of sides) {
     if (!isSameCardIdentity(s.self.cardId, "XG1-003") || s.selfOwner === s.enemyOwner || !s.enemyDestroyed) continue;
     const wing = s.attacking && zoneOfField(state, s.selfOwner, s.self.instanceId) === "rush";
     if (!wing && !hasBattleNcEffect(s.self, HIBAGAESHI_MARK)) continue;
-    hits.push({ selfOwner: s.selfOwner, enemyOwner: s.enemyOwner, name: getDefinition(state.definitions, s.enemy.cardId)?.name, destroyedId: s.enemy.instanceId, sourceInstanceId: s.self.instanceId });
+    hits.push({ selfOwner: s.selfOwner, enemyOwner: s.enemyOwner, name: getDefinition(state.definitions, s.enemy.cardId)?.name, destroyedCardId: s.enemy.cardId, destroyedId: s.enemy.instanceId, sourceInstanceId: s.self.instanceId });
   }
   // XG1-037【虚空からの一撃】（rules/xg1/xg1bEffects.ts）。
   const kokuu = xg1bAfterBattle(state, pending.attackerPlayerId, r.attacker, r.defenderOwner, r.defender, r.defenderDestroyed);
@@ -153,7 +153,7 @@ export function xg1aAfterBattle(
     let next = before ? before(s) : s;
     for (const h of hits) {
       const ids = fieldUnits(next, h.enemyOwner)
-        .filter((c) => c.instanceId !== h.destroyedId && sameCardName(getDefinition(next.definitions, c.cardId)?.name, h.name))
+        .filter((c) => c.instanceId !== h.destroyedId && sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, h.destroyedCardId)))
         .map((c) => c.instanceId);
       next = destroyAll(next, { playerId: h.selfOwner, phasePlayerId: pending.phasePlayerId, sourceInstanceId: h.sourceInstanceId }, "XG1-003", `${HIBAGAESHI_MARK}_destroy`, ids);
     }

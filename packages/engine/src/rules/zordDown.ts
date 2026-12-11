@@ -34,8 +34,9 @@ import { COMMAND_ZONE_MAX } from "../types/game";
 import { findInZone, removeAt } from "../core/helpers";
 import { getDefinition } from "../core/catalog";
 import { rk11IsHandSubstitute } from "./rk/rk11Fields";
-import { collectRequiredFusionMaterials } from "./zord";
+import { collectRequiredFusionMaterials, namedUnitPartnerNames } from "./zord";
 import { resolveZordFusionPartnerIds } from "../dsl/zordBridge";
+import { partnerNameMatches } from "../core/cardNames";
 
 /**
  * ゾードダウン素材を取れるゾーン。「自軍「X」1体を捨札にすれば／パワーゾーンに送れば」の「自軍「X」」は
@@ -59,15 +60,11 @@ function isAllowedFromZone(
 
 export { needsZordDownPayment };
 
-function normalizeName(value: string): string {
-  return value.replace(/\s/g, "");
-}
-
 function matchesPartnerName(def: CardDefinition | undefined, partnerName: string): boolean {
   if (!def) return false;
-  const target = normalizeName(partnerName);
+  // 名前は完全一致（RK-313 キバDGBKF の「自軍「仮面ライダーキバ」」に GF・DF は当てはまらない。atwiki/page-1247 コメント）。
   // 「※これは「X」としてつかえる」（XG1-064 等。atwiki/page-1668 Q1「全ての場にあるとき常に有効」）。
-  return normalizeName(def.name).includes(target) || fusionMaterialAliasNames(def.text).some((n) => normalizeName(n).includes(target));
+  return partnerNameMatches(def.name, partnerName) || fusionMaterialAliasNames(def.text).some((n) => partnerNameMatches(n, partnerName));
 }
 
 function isValidZordDownFusionMaterial(cardId: string): boolean {
@@ -116,7 +113,7 @@ export function isValidZordDownMaterial(
     case "zord_down_send_to_power":
     case "zord_down_send_to_command_or_discard":
       return condition.partnerName
-        ? matchesPartnerName(def, condition.partnerName)
+        ? namedUnitPartnerNames(condition).some((name) => matchesPartnerName(def, name))
         : false;
     case "zord_down_discard_feature":
       return condition.requiredFeature

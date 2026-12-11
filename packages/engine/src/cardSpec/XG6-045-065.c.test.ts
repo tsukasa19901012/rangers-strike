@@ -204,6 +204,24 @@ describe("XG6-061 ライドベンダー", () => {
       expect(a).toBeDefined();
     },
   );
+
+  // X の不具合報告（2026-12-09）「タカカンをライドベンダーでコマンドに置いても手札に戻らない」: チャージ以外で置いたとき、
+  // XG6-060 タカカンの※（自軍コマンドゾーンに置かれたとき手札に加えてもよい）が開いていなかった。
+  it(
+    `XG6-061 → XG6-060: ライドベンダーで山札のタカカンをコマンドゾーンに置くと、タカカンの※で手札に加えるかを選べる（出典: ${PAGE}、atwiki/page-2301 カード評価「ライドベンダーからサーチすると、そのまま手札に回収できる」）`,
+    () => {
+      let s = rushBoard({ rush: [inst("XG6-061", "rv")], deck: [inst("TST-UNIT-0", "u"), inst("XG6-060", "op"), ...deckCards(2)] }, {}, EXTRA);
+      s = act(s, legal(s).find((x) => x.playerId === "player1" && JSON.stringify(x).includes("XG6-061:rv"))!);
+      s = pick(s, "XG6-060:op");
+      expect(zoneOf(s, "player1", "XG6-060:op")).toBe("command");
+      expectChoiceFrom(s, "player1", "XG6-060");
+      expect(canSkip(s)).toBe(true);
+      const added = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+      expect(zoneOf(added, "player1", "XG6-060:op")).toBe("hand");
+      const kept = act(s, { type: "skip_effect_choice", playerId: "player1" });
+      expect(zoneOf(kept, "player1", "XG6-060:op")).toBe("command");
+    },
+  );
 });
 
 // ===========================================================================

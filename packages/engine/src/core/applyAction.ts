@@ -1,5 +1,6 @@
 import { zordSendPart } from "../log/zordMaterialLog";
-import { activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
 import {
@@ -1412,6 +1413,10 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = syncConditionalSizes(next);
   // XG6-042 の※（手札が0枚のとき撃破）・XG6-025【ここからは私のターンだ】のバトルフェイズの終了（rules/xg6/xg6bEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => applyXg6AfterAction(n0)); }
+  // RS-382・RS-388「このターン自軍捨札から S ユニットのカードを手札に加えた」の記録漏れを、前後の比較で補う（rules/turnRecoveryTracking.ts）。
+  if (applyActionDepth === 0) next = syncSUnitsRecoveredFromDiscard(state, next);
+  // XG6-060 タカカン ※（自軍コマンドゾーンに置かれたとき手札に加えてもよい）: チャージ以外の方法で置かれたとき（rules/xg6/xg6cEffects.ts）。
+  if (applyActionDepth === 0 && action.type !== "charge_command") { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => openXg6CommandArrivals(state, n0)); }
   if (applyActionDepth === 0 && next.xg6?.endBattlePhase && !hasBlockingInteraction(next) && !next.winner) {
     const ending = takeXg6BattlePhaseEnd(next);
     if (ending) next = ending.playerId && ending.state.activePlayer === ending.playerId ? endXg6BattlePhase(ending.state, ending.playerId) : ending.state;

@@ -11,6 +11,7 @@
  *   （rules/rk/rk1NamedEffects.ts rk1DefenderBlocksAttack）はそのまま。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
+import { sharesCardName } from "../core/cardNames";
 import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 
@@ -34,7 +35,7 @@ function mirrorWorldCount(state: Pick<GameState, "players" | "definitions">, own
     name ??= state.definitions[unit.cardId]?.name;
     if (!name) return 0;
     for (const st of op.stackedCards ?? []) {
-      if (state.definitions[st.cardId]?.name === name) copies += 1;
+      if (state.definitions[st.cardId]?.name === name || sharesCardName(state.definitions[st.cardId], state.definitions[unit.cardId])) copies += 1;
     }
   }
   return copies;

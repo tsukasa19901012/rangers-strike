@@ -47,6 +47,7 @@ export {
 } from "./xg6bEffects";
 export {
   applyXg6OnBattleStart,
+  openXg6CommandArrivals,
   openXg6OnCharged,
   openXg6OnHandRush,
   xg6SummonedNoStrike,

@@ -5,7 +5,8 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition } from "../../core/catalog";
+import { effectiveBp, getDefinition } from "../../core/catalog";
+import { sharesCardName } from "../../core/cardNames";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addNextTurnRuleModifier, addTurnRestrictionModifier, addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -545,9 +546,8 @@ registerXg2Choice(DUST_EFFECT_ID, {
     const chosen = state.players[enemyId].discard.find((c) => c.instanceId === instanceId);
     let next = close(state, pending);
     if (chosen) {
-      const name = cardName(state.definitions, chosen.cardId);
       const ids = fieldUnits(next, enemyId)
-        .filter((c) => cardName(next.definitions, c.cardId) === name && selectableEnemy(next, playerId, "XG2-051", c))
+        .filter((c) => sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, chosen.cardId)) && selectableEnemy(next, playerId, "XG2-051", c))
         .map((c) => c.instanceId);
       if (ids.length > 0) next = destroyAll(next, pendingBase(pending), "XG2-051", `${DUST_EFFECT_ID}_destroy`, ids);
     }

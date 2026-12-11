@@ -11,6 +11,7 @@
  * - `isRm1StackedUnderUnitOperation`: RM-009・RM-011（ユニットの下に重ね、ユニットでなくなるとき捨札。rules/rk/rk1Features.ts）。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
+import { sharesCardName } from "../../core/cardNames";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { rk12ResidentsNegated } from "../rk/rk12Fields";
 
@@ -74,7 +75,7 @@ export function rm1SonicFlapExtraHolds(state: Pick<GameState, "players" | "defin
   if (d?.type !== "unit") return 0;
   const copies = rm1ResidentCount(state, "player1", "RM-014") + rm1ResidentCount(state, "player2", "RM-014");
   if (copies === 0) return 0;
-  const sameInDiscard = state.players[playerId].discard.some((c) => def(state, c.cardId)?.type === "unit" && named(state, c.cardId, d.name));
+  const sameInDiscard = state.players[playerId].discard.some((c) => def(state, c.cardId)?.type === "unit" && sharesCardName(def(state, c.cardId), d));
   return sameInDiscard ? 2 * copies : 0;
 }
 
@@ -88,7 +89,7 @@ export function rm1DorugiranWaivesCondition(state: Pick<GameState, "players" | "
   if (!named(state, cardId, "電子星獣ドル") && !named(state, cardId, "ギラン円盤")) return false;
   const player = state.players[playerId];
   if (!player.discard.some((c) => named(state, c.cardId, "超次元高速機ドルギラン"))) return false;
-  return !fieldCards(player).some((c) => def(state, c.cardId)?.type === "unit" && named(state, c.cardId, d.name));
+  return !fieldCards(player).some((c) => def(state, c.cardId)?.type === "unit" && sharesCardName(def(state, c.cardId), d));
 }
 
 /**

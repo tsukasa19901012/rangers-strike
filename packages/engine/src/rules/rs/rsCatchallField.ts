@@ -8,7 +8,7 @@ import {
 } from "../../core/catalog";
 import { playerHasFieldCard } from "./rsCatchallChoices";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { wasRushedThisTurn } from "../turnModifiers";
 
 /**
@@ -121,9 +121,8 @@ export function rs560BeastMBpBonus(
   const def = getDefinition(state.definitions, cardId);
   if (!isMediumUnit(state.definitions, cardId)) return 0;
   if (!def || !(def.features ?? []).includes("獣")) return 0;
-  const name = def.name;
   const hasCopy = state.players[playerId].discard.some(
-    (c) => sameCardName(getDefinition(state.definitions, c.cardId)?.name, name),
+    (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
   );
   return hasCopy ? 1000 : 0;
 }

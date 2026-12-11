@@ -12,7 +12,7 @@ import { engineRandomInt } from "../../core/rng";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { tryLeaveField } from "../operationCounters";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories } from "../../core/catalog";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -373,9 +373,8 @@ export function openWolfRoarBeforeNc(state: GameState, ncPlayerId: PlayerId, car
   const owner = state.players[wolfOwner];
   const wolf = [...owner.battle, ...owner.rush].find((c) => c.cardId === "RS-477");
   if (!wolf) return null;
-  const name = cardName(state.definitions, card.cardId);
   const sameNameInDiscard = state.players[ncPlayerId].discard.some(
-    (c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && sameCardName(cardName(state.definitions, c.cardId), name),
+    (c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, card.cardId)),
   );
   if (!sameNameInDiscard) return null;
   return openEffectChoice(state, {
@@ -746,9 +745,8 @@ export function openBunshinIfReady(state: GameState): GameState {
   while ((next.bunshinQueue ?? []).length > 0 && !next.pendingEffectChoice) {
     const [entry, ...rest] = next.bunshinQueue!;
     next = { ...next, bunshinQueue: rest.length > 0 ? rest : undefined };
-    const name = cardName(next.definitions, entry!.cardId);
     const ids = next.players[entry!.playerId].hand
-      .filter((c) => getDefinition(next.definitions, c.cardId)?.type === "unit" && sameCardName(cardName(next.definitions, c.cardId), name))
+      .filter((c) => getDefinition(next.definitions, c.cardId)?.type === "unit" && sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, entry!.cardId)))
       .map((c) => c.instanceId);
     const max = fusionUnitCount(entry!.cardId);
     if (ids.length === 0 || max === 0) continue;

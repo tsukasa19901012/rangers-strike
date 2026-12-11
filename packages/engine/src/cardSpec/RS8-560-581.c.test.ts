@@ -261,7 +261,7 @@ describe("RS-576 マジフェニックス", () => {
       player1: {
         hand: [inst("RS-576", "mp")],
         battle: [heldUnit("TST-UNIT-0", "hs"), heldUnit("TST-UNIT-2", "hm")],
-        command: releasedCat("MA", 1),
+        command: [...releasedCat("MA", 1), heldUnit("TST-UNIT-0", "cs")],
         power: powerCards(7),
         deck: deckCards(3),
       },
@@ -281,6 +281,17 @@ describe("RS-576 マジフェニックス", () => {
     expect(isHeld(s, "player1", "TST-UNIT-0:hs")).toBe(false);
     expect(isHeld(s, "player1", "TST-UNIT-2:hm")).toBe(true);
     expect(isHeld(s, "player2", "TST-UNIT-0:es")).toBe(true);
+  });
+
+  // X の不具合報告（2026-12-09）「マジフェニックスをラッシュするとコマンドのカードまでリリースされる」: 古い処理が
+  // 選択の有無に関係なく、コマンドゾーンのホールド状態の S ユニットのカードをリリースしていた。
+  it("RS-576: ※ リリースするのは場のユニットだけで、コマンドゾーンにホールドされた S ユニットのカードは、発動してもしなくてもホールドのまま（出典: atwiki/page-1193「ホールド状態の自軍Sユニットをすべてリリースしてもよい」）", () => {
+    const heldInCommand = (s: GameState) => s.players.player1.command.find((c) => c.instanceId === "TST-UNIT-0:cs")?.commandHeld ?? false;
+    let s = rushed();
+    expect(heldInCommand(s)).toBe(true);
+    const accept = legal(s).find((a) => a.type === "confirm_effect_choice" || a.type === "resolve_effect_choice");
+    expect(heldInCommand(resolveAll(act(s, accept!)))).toBe(true);
+    expect(heldInCommand(resolveAll(skip(s)))).toBe(true);
   });
 
   it("RS-576: ※ 任意 — リリースしないことを選べる（出典: atwiki/page-1193「リリースしてもよい」）", () => {
