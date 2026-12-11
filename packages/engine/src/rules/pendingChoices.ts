@@ -111,7 +111,7 @@ import {
 import { completeToPowerOnDestroyChoice } from "./toPowerOnDestroy";
 import { hasSeabedSurvey } from "./legend2/fieldEffects";
 import { promoteDeferredBattleEntry } from "./battleEntry";
-import { getChoiceRefresher } from "./choiceRefreshers";
+import { getChoiceRefresher, registerWaitingChoiceRefresher } from "./choiceRefreshers";
 import { acceptOptionalEffect } from "./optionalEffects";
 import {
   afterCommandCardsLeft,
@@ -923,7 +923,8 @@ export function openEffectChoice(
       if (choice.resumeChoice) return openEffectChoice(state, choice.resumeChoice);
       return promoteDeferredBattleEntry({ ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId });
     }
-    choice = { ...refreshed, refreshOnOpen: undefined };
+    // 開くときの盤面で作り直したので、待っていたときの場所の印（waitingFrom）はもう使わない。
+    choice = { ...refreshed, refreshOnOpen: undefined, waitingFrom: undefined };
   }
   const guarded = withoutOpponentProtectedTargets(state, choice);
   if (!guarded) {
@@ -1464,8 +1465,7 @@ export function startSilverBlazerChoice(
     phasePlayerId: PlayerId;
   },
 ): GameState | null {
-  const player = state.players[params.playerId];
-  const valid = player.command.map((c) => c.instanceId);
+  const valid = silverBlazerTargets(state, params.playerId);
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
     ...params,
@@ -1475,6 +1475,18 @@ export function startSilverBlazerChoice(
     optional: true,
   });
 }
+
+/** RS-633【シルバブレイザー】の候補（自軍コマンドゾーンのカード全部）。 */
+function silverBlazerTargets(state: GameState, playerId: PlayerId): string[] {
+  return state.players[playerId].command.map((c) => c.instanceId);
+}
+
+// ほかの選択（RM-017 おめでトロフィーでコマンドゾーンに置く等）の後ろで待ったあとに開くときは、そのときの自軍コマンドゾーンから選ぶ。
+registerWaitingChoiceRefresher("shirubabureiza", (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const ids = silverBlazerTargets(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 /** RS-504 臨獣カメレオン拳。 */
 export function startMereChameleonChoice(
@@ -1779,20 +1791,30 @@ export function startFireGeneralChoice(
     phasePlayerId: PlayerId;
   },
 ): GameState | null {
-  const ownCount = state.players[params.playerId].command.length;
-  if (ownCount === 0) return null;
-  const enemyId = opponent(params.playerId);
-  const valid = collectEnemyCommandsMatchingPower(state, enemyId, ownCount);
+  const valid = fireGeneralTargets(state, params.playerId);
   if (valid.length === 0) return null;
+  // 選ぶのはこれを出したプレイヤー（「敵軍コマンドゾーンから1枚選び捨札にしてもよい」）。
   return openEffectChoice(state, {
     ...params,
-    playerId: enemyId,
     kind: "select_command",
     validInstanceIds: valid,
     commandAction: "discard",
     optional: true,
   });
 }
+
+/** RS-662【火将危願】の候補（自軍コマンドゾーンの枚数と同じ必要パワーの数字を持つ敵軍コマンド）。 */
+function fireGeneralTargets(state: GameState, playerId: PlayerId): string[] {
+  const ownCount = state.players[playerId].command.length;
+  if (ownCount === 0) return [];
+  return collectEnemyCommandsMatchingPower(state, opponent(playerId), ownCount);
+}
+
+// ほかの選択（RM-017 おめでトロフィーでコマンドゾーンに置く等）の後ろで待ったあとに開くときは、そのときの自軍コマンドゾーンの枚数で数え直す。
+registerWaitingChoiceRefresher("hi", (state, choice) => {
+  const ids = fireGeneralTargets(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 /** RS-662 撃破時メレ蘇生。 */
 export function startPhoenixMereDestroyChoice(
@@ -2454,6 +2476,25 @@ function withoutHoldBlockedCommands(
   });
 }
 
+/** コマンドを選ぶ選択の候補（playerId のコマンドゾーンの commandFilter のコマンド。ホールドできないものは除く）。 */
+export function commandChoiceCandidates(
+  state: GameState,
+  params: {
+    playerId: PlayerId;
+    sourceCardId: string;
+    commandFilter: "held" | "released" | "any";
+    commandAction: PendingEffectChoice["commandAction"];
+    validInstanceIds?: string[];
+  },
+): string[] {
+  return withoutHoldBlockedCommands(
+    state,
+    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
+    params.commandAction,
+    params.sourceCardId,
+  );
+}
+
 export function startMultiCommandChoice(
   state: GameState,
   params: {
@@ -2469,12 +2510,7 @@ export function startMultiCommandChoice(
     sourceInstanceId?: string;
   },
 ): GameState | null {
-  const valid = withoutHoldBlockedCommands(
-    state,
-    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
-    params.commandAction,
-    params.sourceCardId,
-  );
+  const valid = commandChoiceCandidates(state, params);
   if (valid.length === 0 && !params.optional) return null;
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
@@ -2508,12 +2544,7 @@ export function startSelectCommandChoice(
     selectCount?: number;
   },
 ): GameState | null {
-  const valid = withoutHoldBlockedCommands(
-    state,
-    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
-    params.commandAction,
-    params.sourceCardId,
-  );
+  const valid = commandChoiceCandidates(state, params);
   const selectCount = params.selectCount ?? 1;
   if (valid.length === 0 || valid.length < selectCount) return null;
   return openEffectChoice(state, {
@@ -6071,6 +6102,7 @@ export {
   collectCommandIds,
   collectPowerIds,
   collectEnemyRushSmallIds,
+  withoutHoldBlockedCommands,
 };
 
 function findCardOwnerCardId(state: GameState, instanceId: string): string {
