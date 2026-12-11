@@ -137,13 +137,17 @@ CHOICE_CONFIRMERS[ZERO_START] = (state, playerId) => {
   });
 };
 
-/** XG6-042: 記録した次の相手のスタートフェイズ（スタートフェイズに入った直後）。ドローを済ませたことにする。 */
+/**
+ * XG6-042: 記録した次の相手のスタートフェイズ（スタートフェイズに入った直後）。ドローを済ませたことにし、追加ドローもできなくする
+ * （「スタートフェイズ中、相手は山札からカードをドローできない」。追加ドローもドロー — docs/rules/03-turn.md R-START-03。
+ * atwiki/page-2347「最終的に相手の追加ドローを防ぐ効果」）。リリース・戻すはそのまま行える。
+ */
 export function applyXg6StartPhaseBegin(state: GameState, playerId: PlayerId): GameState {
   const entries = state.xg6?.noStartDraw ?? [];
   const mine = entries.find((e) => e.playerId === playerId && e.turn < state.turn);
   if (!mine) return state;
   const rest = entries.filter((e) => e !== mine);
-  const next = patchPlayer(state, playerId, (p) => ({ ...p, hasDrawnThisStart: true }));
+  const next = patchPlayer(state, playerId, (p) => ({ ...p, hasDrawnThisStart: true, hasBonusDrawnThisStart: true }));
   return { ...next, xg6: { ...next.xg6, noStartDraw: rest.length > 0 ? rest : undefined } };
 }
 

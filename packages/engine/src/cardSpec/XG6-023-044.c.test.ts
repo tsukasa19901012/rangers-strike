@@ -590,6 +590,51 @@ describe("XG6-042 仮面ライダーゼロノスAF", () => {
       expect(legal(s).length).toBeGreaterThan(0);
     },
   );
+
+  // 2026-12-11 の確認: ドローできないのは追加ドローも同じ。リリース・戻すはふだんどおり行える。
+  const zeronosThenEnemyStart = (p2: Partial<GameState["players"]["player2"]>) => {
+    let s = strike(p1Battle({ battle: [...fill(3), inst("XG6-042", "z")], hand: [inst("TST-OP", "h")] }, { hand: [inst("TST-OP", "eh")], deck: deckCards(8, "e"), damage: 4, ...p2 }, EXTRA), "XG6-042:z");
+    s = resolveAll(accept(s));
+    for (let i = 0; i < 5 && s.activePlayer === "player1"; i++) s = resolveAll(act(s, { type: "end_phase", playerId: "player1" }));
+    expect(s.activePlayer).toBe("player2");
+    return s;
+  };
+
+  it(
+    `XG6-042: 【ゼロのスタート】次の相手ターンのスタートフェイズは、手札がダメージ未満でも追加ドローできない（出典: ${PAGE}「最終的に相手の追加ドローを防ぐ効果」・R-START-03 追加ドローもドロー）`,
+    () => {
+      const s = zeronosThenEnemyStart({});
+      const p2 = s.players.player2;
+      expect(p2.hand.length).toBeLessThan(p2.damage);
+      expect(s.phase).toBe("charge");
+      // 山札8 − ストライクのダメージ1 − 【ゼロのスタート】のドロー1。スタートフェイズでは引いていない。
+      expect(p2.hand.length).toBe(2);
+      expect(p2.deck.length).toBe(6);
+      expect(legal(s).some((a) => a.type === "bonus_draw")).toBe(false);
+    },
+  );
+
+  it(
+    `XG6-042: 【ゼロのスタート】次の相手ターンのスタートフェイズでも、ホールド状態のコマンドのリリースとバトルエリアのユニットを戻すことはでき、終えるとドローせずにチャージフェイズへ進む（出典: ${PAGE}「スタートフェイズ中、相手は山札からカードをドローできない」— 止めるのはドローだけ）`,
+    () => {
+      let s = zeronosThenEnemyStart({ command: [{ ...inst("TST-OP", "ec"), commandHeld: true }], battle: [inst("TST-UNIT-0", "eb")] });
+      expect(s.phase).toBe("start");
+      const types = legal(s).map((a) => a.type);
+      expect(types).toContain("release_start_commands");
+      expect(types).toContain("return_all_battle_to_rush");
+      expect(types).not.toContain("draw");
+      expect(types).not.toContain("bonus_draw");
+      s = resolveAll(act(s, { type: "release_start_commands", playerId: "player2" }));
+      s = resolveAll(act(s, { type: "return_all_battle_to_rush", playerId: "player2" }));
+      const p2 = s.players.player2;
+      expect(p2.command.every((c) => !c.commandHeld)).toBe(true);
+      expect(p2.rush.map((c) => c.instanceId)).toContain("TST-UNIT-0:eb");
+      expect(s.phase).toBe("charge");
+      // 山札8 − ストライクのダメージ1 − 【ゼロのスタート】のドロー1。スタートフェイズでは引いていない。
+      expect(p2.hand.length).toBe(2);
+      expect(p2.deck.length).toBe(6);
+    },
+  );
 });
 
 // ===========================================================================
