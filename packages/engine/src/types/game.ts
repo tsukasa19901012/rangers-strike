@@ -390,8 +390,9 @@ export type PendingLeave = {
    * deck_top: 持ち主の山札の上（ピンクストーム等。R-MOVE-01）。
    * deck_bottom: 持ち主の山札の下（RS-489【宇宙忍法・箱次元】等。R-MOVE-01）。
    * battle: 効果でラッシュエリアからバトルエリアへ移される（ピットインダイブ。R-MOVE-01 — 移動も「場を離れる」）。
+   * hand: 持ち主の手札に戻す（rules/bounce.ts。「ユニットでなくなるとき」その場に留まる効果があるときだけここを通る）。
    */
-  toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle";
+  toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle" | "hand";
   leavingCardId: string;
   phasePlayerId: PlayerId;
   /** レジスト選択をスキップして捨札へ。 */
