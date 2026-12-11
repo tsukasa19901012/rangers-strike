@@ -48,6 +48,7 @@ import {
   zoneOf,
 } from "./RS4-222-242.helpers";
 import type { GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const MA_L = sUnit("SPEC-MA-L", { size: "L", category: "MA", bp: 13000, sp: 1, powerCost: "6+" });
 const WB_L = sUnit("SPEC-WB-L", { size: "L", category: "WB", bp: 13000, sp: 1, powerCost: "6+" });
@@ -849,9 +850,7 @@ describe("RS-227 爆竜トップゲイラー", () => {
     expect(heldEnemy(s)).toHaveLength(3);
   });
 
-  it.todo(
-    "RS-227: 敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-96「自軍ターン中」）— 敵軍ターン中に M ユニットのトップゲイラーをバトルエリアに出す効果（デンジピンク等は S ユニットのみ）を公開 API で用意できない",
-  );
+  enemyTurnEntryTests("RS-227", "【トップウインド】", "atwiki/page-96");
 });
 
 // ===========================================================================

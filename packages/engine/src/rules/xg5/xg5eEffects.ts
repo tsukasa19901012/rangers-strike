@@ -12,7 +12,7 @@ import { promoInterceptDeckReveal } from "../promo/promoRegistry";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp } from "../../core/catalog";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
-import { finalizeEffectRush } from "../../events/emitUnitRushed";
+import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { applyDamageToPlayer } from "../damagePayment";
 import { strikeDamageFor } from "../combo";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
@@ -136,7 +136,13 @@ CHOICE_RESOLVERS[BAT_SHOT] = (state, playerId, instanceId) => {
     const card = p.command.find((c) => c.instanceId === instanceId);
     return card ? { ...p, command: p.command.filter((c) => c.instanceId !== instanceId), rush: [...p.rush, { ...stripForZone(card), commandHeld: undefined }] } : p;
   });
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-082", `${BAT_SHOT}:${instanceId}`) };
+  // 「このとき、出したユニットの効果は発動しない」（XG5-023 と同じ扱い）。印を付けずに置くと行動の後処理が普通のラッシュとして拾い、
+  // 出したユニットの「ラッシュしたとき」が発動していた。
+  const placed = next.players[enemyId].rush.some((c) => c.instanceId === instanceId)
+    ? finalizeEffectRush(markFieldEntryHandled(next, [instanceId]), enemyId, [instanceId], pending.phasePlayerId, { silent: true })
+    : { state: next, logs: [] };
+  const settled = { ...placed.state, log: [...placed.state.log, ...placed.logs] };
+  return { state: proceed(settled, pending), log: logFor(state, playerId, "XG5-082", `${BAT_SHOT}:${instanceId}`) };
 };
 CHOICE_SKIPPERS[BAT_SHOT] = simpleSkip();
 AFTER_ACTION_HOOKS.push((_before, after) => {

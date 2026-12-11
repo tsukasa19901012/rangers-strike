@@ -46,18 +46,18 @@
       ]
     },
     {
-      "id": "fx_unknown_e99aa0",
+      "id": "inretsugo",
       "name": "隠烈剛",
       "text": "これが自軍エリアにある間、次の敵軍ターン中、ライドしている自軍Sユニットは敵軍ユニットにアタックされない。",
       "trigger": {
-        "type": "while_in_field"
+        "type": "riding_combo"
       },
       "optional": false,
       "effects": [
         {
           "type": "grant_keyword",
-          "keyword": "effect_card::XG4-100::fxunknowne99aa0",
-          "duration": "permanent"
+          "keyword": "xg4::XG4-100::inretsugo",
+          "duration": "turn"
         }
       ]
     }

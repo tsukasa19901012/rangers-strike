@@ -11,8 +11,10 @@
 import { describe, expect, it } from "vitest";
 import { validateDeckEntries } from "@rangers-strike/cards";
 import {
+  attack,
   attackTargets,
   canSkip,
+  canUseCard,
   canStartRush,
   choiceIds,
   deckCards,
@@ -28,11 +30,14 @@ import {
   releasedCat,
   resolveAll,
   rushFromHand,
+  settle,
   skip,
   st,
   toPhase,
+  useCard,
   zoneOf,
 } from "./RS7-453-473.helpers";
+import { featuresOf } from "./RK6-106-126.helpers";
 import type { CardInstance } from "../types/game";
 
 /** 敵軍（player2）のバトルフェイズで、player1 のバトルエリアが battle のとき、player2 の L ユニット（BP13000）がアタックできる相手。 */
@@ -151,8 +156,29 @@ describe("RS-461 花忍者スイレン", () => {
     expect(s.pendingEffectChoice).toBeUndefined();
   });
 
-  it.todo("RS-461: 【忍法花夢幻】宣言した特徴が、このターン、選んだユニットに追加される（出典: atwiki/page-824「このターン、宣言した特徴を選んだユニットに追加する」）— 特徴を宣言する選択（宣言の種類）がエンジンの公開 API にない");
-  it.todo("RS-461: atwiki Q — 特徴「怪人」を追加して撃破したユニットは「怪人」が撃破された扱いで巨大化爆弾を使える（出典: atwiki/page-824 コメント「条件を満たしているので、使用することができます。」）— 特徴を宣言する API がなく【忍法花夢幻】も未実装");
+  /** 2番目に出て NC が成立し、敵軍 TST-UNIT-0:e1 を選んで特徴「怪人」を宣言する（敵軍の手札に巨大化爆弾）。 */
+  const hanaMugenKaijin = () => {
+    let s = ncEnter("RS-461", 2, {}, { battle: [inst("TST-UNIT-0", "e1")], hand: [inst("RS-255", "bomb")], command: releasedCat("DA", 1), power: powerCards(4, "ep") });
+    s = pick(s, "TST-UNIT-0:e1");
+    expect(choiceIds(s)).toContain("怪人");
+    return resolveAll(pick(s, "怪人"));
+  };
+
+  it("RS-461: 【忍法花夢幻】宣言した特徴が、このターン、選んだユニットに追加される（ターンが終わると消える）（出典: atwiki/page-824「このターン、宣言した特徴を選んだユニットに追加する」）", () => {
+    const s = hanaMugenKaijin();
+    expect(featuresOf(s, "player2", "TST-UNIT-0:e1")).toContain("怪人");
+    const next = endTurn(passEntry(s));
+    expect(next.activePlayer).toBe("player2");
+    expect(featuresOf(next, "player2", "TST-UNIT-0:e1")).not.toContain("怪人");
+  });
+
+  it("RS-461: atwiki Q — 特徴「怪人」を追加して撃破したユニットは「怪人」が撃破された扱いで、持ち主は巨大化爆弾を使える（出典: atwiki/page-824 コメント「条件を満たしているので、使用することができます。」）", () => {
+    let s = attack(passEntry(hanaMugenKaijin()), "TST-UNIT-0:fill0", "TST-UNIT-0:e1");
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e1")).toBe("discard");
+    expect(canUseCard(s, "player2", "RS-255:bomb")).toBe(true);
+    s = settle(useCard(s, "player2", "RS-255:bomb"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e1")).toBe("rush");
+  });
 });
 
 // ===========================================================================

@@ -41,6 +41,8 @@ export const XG4_HARDSHOT_RULE = "xg4_080_hardshot";
 export const XG4_LIGHTNING_RULE = "xg4_081_lightning";
 /** XG4-083【アタックライド】の RC が成立した（payload: { instanceId }。このターン）。 */
 export const XG4_ATTACKRIDE_RULE = "xg4_083_attackride";
+/** XG4-100【隠烈剛】の RC が成立した（next_turn で付け、次の敵軍ターンに turn へ繰り上がる。payload: { instanceId }）。 */
+export const XG4_INRETSUGO_RULE = "xg4_100_inretsugo";
 
 function hasTurnRecord(state: Pick<GameState, "players">, playerId: PlayerId, ruleId: string, instanceId?: string): boolean {
   return getPlayerModifiers(state.players[playerId]).some(
@@ -237,6 +239,10 @@ export function xg4DefenderBlocksAttack(
   ) {
     return true;
   }
+  // XG4-100【隠烈剛】（RC）「これが自軍エリアにある間、次の敵軍ターン中、ライドしている自軍Sユニットは敵軍ユニットにアタックされない。」
+  // （atwiki/page-2109）。RC が成立した自軍ターンの次の敵軍ターン（next_turn から繰り上がった記録）に、記録したこれが自軍のバトルエリアか
+  // ラッシュエリアにあれば、ライドしている自軍 S ユニット（これ自身も含む）を守る。
+  if (defenderSize === "S" && defender.mountedOnInstanceId && xg4InretsugoActive(state, defenderPlayerId)) return true;
   // XG4-058【忠実な愛機】「これが自軍バトルエリアの最後に並んでいる間、これ以外の自軍Sユニットはアタックされない。」（atwiki/page-2114）。
   // 「最後に並んでいる」はライド中のビークルとライダーを1つに数える（ライドされていても最後尾。rules/battleLine.ts）。
   const defenderBattle = state.players[defenderPlayerId].battle;
@@ -245,6 +251,15 @@ export function xg4DefenderBlocksAttack(
     defenderBattle.some((c) => isSameCardIdentity(c.cardId, "XG4-058") && c.instanceId !== defender.instanceId && isInLastBattleSlot(defenderBattle, c.instanceId))
   ) return true;
   return false;
+}
+
+function xg4InretsugoActive(state: View, ownerId: PlayerId): boolean {
+  const owner = state.players[ownerId];
+  return getPlayerModifiers(owner).some((m) => {
+    if (m.kind !== "rule" || m.ruleId !== XG4_INRETSUGO_RULE || m.scope !== "turn" || !m.fromNextTurn) return false;
+    const id = (m.payload as { instanceId?: string } | undefined)?.instanceId;
+    return [...owner.battle, ...owner.rush].some((c) => c.instanceId === id && isSameCardIdentity(c.cardId, "XG4-100"));
+  });
 }
 
 /**

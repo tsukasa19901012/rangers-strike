@@ -496,9 +496,21 @@ describe("RS-652 ガオディアス", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-652");
   });
 
-  it.todo(
-    "RS-652: 【清輝顕現バブルキャプチャー】コンビネーションが成立しなくなれば（ガオディアスか L ユニットがバトルエリアを離れれば）制限も終わる（出典: atwiki/page-1473「このコンビネーションが成立している間」・R-CN-06）— 制限そのものが未実装（上の it.fails）のため、終了条件を検証できない",
-  );
+  const leave = (s: GameState, instanceId: string): GameState => {
+    const p = s.players.player1;
+    const card = p.battle.find((c) => c.instanceId === instanceId)!;
+    return { ...s, players: { ...s.players, player1: { ...p, battle: p.battle.filter((c) => c !== card), discard: [...p.discard, card] } } };
+  };
+
+  for (const [who, id] of [["ガオディアス", "RS-652:di"], ["L ユニット", "RS-151:gk"]] as const) {
+    it(`RS-652: 【清輝顕現バブルキャプチャー】コンビネーションが成立しなくなれば（${who}がバトルエリアを離れれば）制限も終わり、1番目のユニットも戻る（出典: atwiki/page-1473「このコンビネーションが成立している間」・R-CN-06）`, () => {
+      let s = board("RS-151:gk");
+      expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-652");
+      s = resolveAll(pick(s, s.pendingEffectChoice!.validInstanceIds[0]!));
+      s = enemyStartReturn(leave(s, id));
+      expect(zoneOf(s, "player2", "SPEC-ES:e1")).toBe("rush");
+    });
+  }
 });
 
 // ===========================================================================

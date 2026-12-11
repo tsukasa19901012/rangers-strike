@@ -32,6 +32,9 @@ import {
 } from "./xg3Registry";
 import { holdCommands, holdThen, nameIs, printedCategories, printedFeatures, releasedCommandIds, skipThen } from "./xg3Common";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { finalizeEffectRush } from "../../events/emitUnitRushed";
+import { addTurnRuleModifier } from "../../core/scopedModifiers";
+import { MUSIC_BOX_SKIP_BATTLE_RULE } from "../operationCounters";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -91,6 +94,16 @@ function moveHandToRush(state: GameState, playerId: PlayerId, instanceIds: strin
     const cards = instanceIds.map((id) => p.hand.find((c) => c.instanceId === id)).filter((c): c is CardInstance => !!c);
     return { ...p, hand: p.hand.filter((c) => !instanceIds.includes(c.instanceId)), rush: [...p.rush, ...cards.map(stripForZone)] };
   });
+}
+
+/** 手札のカードを効果で自軍ラッシュエリアに出す。効果で出したこともラッシュなので、ラッシュしたときの誘発（XG3-101 ※ など）とカウンターの機会を通す
+ *  （events/emitUnitRushed の finalizeEffectRush）。 */
+function rushFromHandByEffect(state: GameState, playerId: PlayerId, instanceIds: string[], phasePlayerId: PlayerId): GameState {
+  const placed = moveHandToRush(state, playerId, instanceIds);
+  const ids = instanceIds.filter((id) => placed.players[playerId].rush.some((c) => c.instanceId === id));
+  if (ids.length === 0) return placed;
+  const rushed = finalizeEffectRush(placed, playerId, ids, phasePlayerId);
+  return { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
 }
 
 /** 「特徴「昆虫」を持つユニットからコンビネーションするとき」: 直前に並ぶユニットが「昆虫」で、ライドして出たのでない。 */
@@ -247,7 +260,9 @@ HOLD_COMPLETERS[HARDOCK_HOLD_EFFECT_ID] = (state, pending) => {
   const target = pending.xg3Meta?.targetInstanceId;
   if (target) next = holdFieldCard(next, pending.xg3Meta?.ownerId ?? opponent(pending.playerId), target);
   next = { ...next, log: [...next.log, logFor(state, pending.playerId, "XG3-088", `${HARDOCK_HOLD_EFFECT_ID}:${target ?? ""}`)] };
-  return proceed(next, pending);
+  // 敵軍ユニットのホールドまでが1つの効果。出したことによる誘発はその後に通す。
+  const rushed = finalizeEffectRush(next, pending.playerId, [self], pending.phasePlayerId);
+  return proceed({ ...rushed.state, log: [...rushed.state.log, ...rushed.logs] }, pending);
 };
 
 // ---------------------------------------------------------------------------
@@ -686,7 +701,7 @@ CHOICE_RESOLVERS[DOMEI_EFFECT_ID] = (state, playerId, instanceId) => {
 };
 CHOICE_RESOLVERS[DOMEI_UNIT_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const next = moveHandToRush(close(state, pending), playerId, [...(pending.xg3Meta?.picked ?? []), instanceId]);
+  const next = rushFromHandByEffect(close(state, pending), playerId, [...(pending.xg3Meta?.picked ?? []), instanceId], pending.phasePlayerId);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-100", `${DOMEI_UNIT_EFFECT_ID}:${instanceId}`) };
 };
 
@@ -821,6 +836,19 @@ function sanagiIds(state: GameState, playerId: PlayerId): string[] {
   return fieldUnits(state, playerId).filter((c) => nameIs(state, c.cardId, "サナギマン")).map((c) => c.instanceId);
 }
 
+// XG3-101 イナズマン ※「敵軍ターン中、これをラッシュしたとき、そのターンのバトルフェイズを飛ばす。」（atwiki/page-1966）
+// XG3-102【チョーリキショーライ！】などで敵軍ターン中にラッシュされたとき、ターンプレイヤーにこのターンのバトルフェイズを飛ばすルールを付ける
+// （core/createGame.ts・core/legalActions.ts の battlePhaseSkippedThisTurn。XG2-0xx オルゴールと同じ仕組み）。
+const INAZUMAN_SKIP_EFFECT_ID = "xg3101_skip_battle";
+UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId) => {
+  const rushed = state.players[rusherPlayerId].rush.find((c) => c.instanceId === rushedInstanceId);
+  if (!rushed || !isSameCardIdentity(rushed.cardId, "XG3-101")) return state;
+  const turnPlayer = turnPlayerOf(state);
+  if (turnPlayer === rusherPlayerId) return state;
+  const next = patchPlayer(state, turnPlayer, (p) => addTurnRuleModifier(p, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG3-101" }));
+  return { ...next, log: [...next.log, logFor(state, rusherPlayerId, "XG3-101", `${INAZUMAN_SKIP_EFFECT_ID}:${rushedInstanceId}`)] };
+});
+
 HOLD_COMPLETERS[SANAGI_HOLD_EFFECT_ID] = (state, pending) => {
   const self = pending.sourceInstanceId!;
   const inazuman = sanagiIds(state, pending.playerId).length > 0
@@ -845,7 +873,7 @@ CHOICE_RESOLVERS[SANAGI_MODE_EFFECT_ID] = (state, playerId, instanceId) => {
   const sanagi = sanagiIds(next, playerId);
   if (sanagi.length === 1) {
     next = moveFieldUnit(next, playerId, sanagi[0]!, pending.phasePlayerId, "discard");
-    return { state: proceed(moveHandToRush(next, playerId, [instanceId]), pending), log };
+    return { state: proceed(rushFromHandByEffect(next, playerId, [instanceId], pending.phasePlayerId), pending), log };
   }
   return {
     state: openFollow(next, pending, { ...base(pendingBase(pending), "XG3-102"), effectId: SANAGI_DISCARD_EFFECT_ID, kind: "select_unit", validInstanceIds: sanagi, selectCount: 1, optional: false, xg3Meta: { targetInstanceId: instanceId } }),
@@ -856,7 +884,7 @@ CHOICE_RESOLVERS[SANAGI_DISCARD_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   let next = moveFieldUnit(close(state, pending), playerId, instanceId, pending.phasePlayerId, "discard");
   const target = pending.xg3Meta?.targetInstanceId;
-  if (target) next = moveHandToRush(next, playerId, [target]);
+  if (target) next = rushFromHandByEffect(next, playerId, [target], pending.phasePlayerId);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-102", `${SANAGI_DISCARD_EFFECT_ID}:${instanceId}`) };
 };
 

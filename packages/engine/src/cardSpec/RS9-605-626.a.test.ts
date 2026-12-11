@@ -484,8 +484,41 @@ describe("RS-609 戦士の魂", () => {
     expect(canActivateResident({ ...placed(), phase: "rush" }, "RS-609:op")).toBe(false);
   });
 
-  it.todo("RS-609: 選べるのは「ナンバーに数字を持ち、カテゴリに DA を持たない」S ユニットだけ（出典: atwiki/page-1496）— 起動そのものが未実装で、候補を公開 API で観測できないため");
-  it.todo("RS-609: 自軍バトルフェイズごとに1度だけ（出典: atwiki/page-1496）— 起動そのものが未実装のため");
+  const DA_N = sUnit("SPEC-DA-N2", { category: "DA", comboNumber: 2 } as never);
+  const NO_NUMBER = sUnit("SPEC-NONUM", { comboNumber: "R" } as never);
+  const activate = (s: GameState) => act(s, { type: "activate_resident_operation", playerId: "player1", operationInstanceId: "RS-609:op" });
+  const wide = () =>
+    st(
+      {
+        phase: "battle",
+        player1: {
+          operation: [inst("RS-609", "op")],
+          battle: [inst("RS-059", "blue"), inst("SPEC-DA-N2", "bda"), inst("SPEC-NONUM", "bnn")],
+          rush: [inst("TST-UNIT-0", "cost"), inst("RS-614", "king"), inst("SPEC-DA-N2", "rda")],
+          deck: deckCards(5),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      [DA_N, NO_NUMBER],
+    );
+
+  it("RS-609: 選べるのは「ナンバーに数字を持ち、カテゴリに DA を持たない」S ユニットだけ（DA・ナンバーが数字でないユニットは候補に出ない）（出典: atwiki/page-1496）", () => {
+    let s = activate(wide());
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-609");
+    s = pick(s, "TST-UNIT-0:cost");
+    s = pick(s, "discard");
+    expect(choiceIds(s)).toEqual(["RS-059:blue"]);
+    s = pick(s, "RS-059:blue");
+    expect(choiceIds(s)).toEqual(["RS-614:king"]);
+  });
+
+  it("RS-609: 自軍バトルフェイズごとに1度だけ — 一度起動すると、同じバトルフェイズにはもう起動できない（出典: atwiki/page-1496）", () => {
+    expect(canActivateResident(wide(), "RS-609:op")).toBe(true);
+    const s = resolveAll(activate(wide()), ["TST-UNIT-0:cost", "discard", "RS-059:blue", "RS-614:king"]);
+    expect(s.pendingEffectChoice).toBeFalsy();
+    expect(s.phase).toBe("battle");
+    expect(canActivateResident(s, "RS-609:op")).toBe(false);
+  });
   it.todo(
     "RS-609: atwiki コメント — 特殊条件（「ナンバーに関係なく発動する」）で効果を発動しても「NC を発動する」ことにはならず置き換えられない（出典: atwiki/page-1496 コメント）— 公式回答ではなく、起動そのものも未実装のため",
   );

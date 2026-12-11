@@ -754,9 +754,23 @@ describe("RS-523 臨気", () => {
     expect(canStrike(s, "SPEC-WB-SP1:w")).toBe(true);
   });
 
-  it.todo(
-    "RS-523: 「本来の」はSPだけにかかり、効果で DA が追加された（本来は DA でない）ユニットも選べる（出典: grnrngr/faq-card-8 RS-523 Q「「本来の」が指すのは「SP」だけです」）— 対象選択自体が未実装（上の it.fails）で、カテゴリ追加（呉越同舟等）も未実装のため組み立てられない",
-  );
+  it("RS-523: 「本来の」はSPだけにかかり、効果で DA が追加された（本来は DA でない）ユニットも選べる — RS-339 闇のヤイバ【闇への誘い】で DA が追加された特徴「男」の WB ユニット（出典: grnrngr/faq-card-8 RS-523 Q「「本来の」が指すのは「SP」だけです」・atwiki/page-1150）", () => {
+    const man = sUnit("SPEC-WB-MAN", { category: "WB", sp: 1, features: ["男"] });
+    const board = (withYaiba: boolean) =>
+      useOpInRush(
+        {
+          hand: [inst("RS-523", "rk")],
+          command: releasedCat("DA", 1),
+          power: powerCards(4),
+          rush: [inst("SPEC-WB-MAN", "man"), ...(withYaiba ? [inst("RS-339", "y")] : [inst("SPEC-DA-SP1", "u")])],
+        },
+        "RS-523:rk",
+        {},
+        [...EXTRA, man],
+      );
+    expect(choiceIds(board(true).state)).toContain("SPEC-WB-MAN:man");
+    expect(choiceIds(board(false).state)).not.toContain("SPEC-WB-MAN:man");
+  });
 });
 
 // ===========================================================================

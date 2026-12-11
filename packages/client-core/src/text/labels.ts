@@ -94,6 +94,7 @@ const LOG_LABELS: Record<string, string> = {
   zord_setup_step: "ゾード素材を選んだ",
   // Choices opened when a unit attacks or is attacked, before the battle (core/applyAction.ts).
   rk177_hypnotic_wave: "【催眠音波】（蜂女）の選択へ",
+  rs470_charge_instead: "【花の星獣】（ギンガット）の選択へ",
   rk188_agent_choice: "アタックされたときの選択へ（【地空人のエージェント】）",
   rm062_lina_stick_choice: "アタックされたときの選択へ（【リーナステッキ】）",
   xg1e_attacked_choice: "アタックされたときの選択へ（【人質と脅迫】・【瞬間移動】）",
@@ -204,6 +205,8 @@ const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
   xg7036_declare: { sp_1_2: "SP1/2を宣言", cross1: "クロス1を宣言" },
   rs462_opponent_destroy_or_penalty: { take_damage: "1点ダメージを受ける" },
   xg5_007_gogo_change: { release: "リリース状態で置く", discard: "捨札にする" },
+  // XG4-082【バイオアタック】: 相手は自分の S ユニットを撃破するか、バイオライダーを手札に戻すかを選ぶ。
+  xg4082_bio_attack: { return: "バイオライダーを持ち主の手札に戻す" },
   xg1_076_decadriver: { mode_1: "「仮面ライダーディケイド」をラッシュ", mode_2: "ディケイドライバーのカードをパワーゾーンへ" },
   xg7054_ooo_driver: { mode1_rush: "オーズドライバーのカードをラッシュ", mode2_cost: "次のカードの必要パワーを3減らす" },
   sx010_movie_war_mode: { deck_bottom: "山札の下に戻す" },

@@ -35,7 +35,8 @@ import {
   stripForZone,
 } from "../rm/rm1Effects";
 import { XG4_CONFIRMERS, XG4_KEYWORDS, XG4_RESOLVERS, XG4_SKIPPERS, addTurnRecord, allFieldUnits, hasTurnRecordFor, isCard, noop, printedFeatures } from "./xg4Common";
-import { XG4_ATTACKRIDE_RULE, XG4_HARDSHOT_RULE, XG4_LIGHTNING_RULE, XG4_RIDOL_RULE } from "./xg4Fields";
+import { XG4_ATTACKRIDE_RULE, XG4_HARDSHOT_RULE, XG4_INRETSUGO_RULE, XG4_LIGHTNING_RULE, XG4_RIDOL_RULE } from "./xg4Fields";
+import { addNextTurnRuleModifier } from "../../core/scopedModifiers";
 import { deckOrderChoice } from "../deckOrder";
 import { registerChoiceRefresher } from "../choiceRefreshers";
 import { WAKE_UP_ENTRY_TAKER, takeEntryTrigger, triggerOrderChoice } from "../triggerOrder";
@@ -562,6 +563,61 @@ XG4_RESOLVERS[APOLLO_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: proceed(left.state, pending), log };
 };
 
+// ---------------------------------------------------------------------------
+// XG4-082 バイオライダー【バイオアタック】
+// 「敵軍ターン中、これがバトルエリアに出たとき、相手は自分自身のSユニットを1体選び撃破するか、これを持ち主の手札に戻すか選ぶ。」（atwiki/page-2057）
+// 相手（ターンプレイヤー）の選択。候補は相手の場の S ユニットと「手札に戻す」。2026-12-12: DSL の仮実装が自軍ターン中にも動き、
+// 自分が敵軍ユニットを選んで手札に戻していた（全カード確認で発見）。自軍ターン中は何もしない。
+
+const BIO_EFFECT_ID = "xg4082_bio_attack";
+export const XG4_BIO_RETURN = "return";
+
+function bioOptions(state: GameState, ownerId: PlayerId, enemyId: PlayerId, bioId: string): string[] {
+  const ids = fieldUnits(state, enemyId)
+    .filter((c) => isUnit(state, c.cardId) && rk1IsSmallNow(state, c) && selectableOwnByEnemyEffect(state, enemyId, ownerId, "XG4-082", c))
+    .map((c) => c.instanceId);
+  return findField(state, ownerId, bioId) ? [...ids, XG4_BIO_RETURN] : ids;
+}
+
+XG4_KEYWORDS["XG4-082::bio_attack"] = (state, ctx) => {
+  const id = ctx.triggerSourceInstanceId;
+  if (!id || turnPlayerOf(state) === ctx.playerId) return { state, detail: "xg4082:not_enemy_turn" };
+  const enemyId = opponent(ctx.playerId);
+  const ids = bioOptions(state, ctx.playerId, enemyId, id);
+  if (ids.length === 0) return { state, detail: "xg4082:no_options" };
+  return {
+    state: openAfter(state, {
+      ...base({ playerId: enemyId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: id }, "XG4-082"),
+      effectId: BIO_EFFECT_ID,
+      kind: "pick_effect_branch",
+      validInstanceIds: ids,
+      selectCount: 1,
+      optional: false,
+      refreshOnOpen: { key: BIO_EFFECT_ID },
+    }),
+    detail: BIO_EFFECT_ID,
+  };
+};
+
+registerChoiceRefresher(BIO_EFFECT_ID, (state, choice) => {
+  const bioId = choice.sourceInstanceId;
+  if (!bioId) return choice;
+  const ids = bioOptions(state, opponent(choice.playerId), choice.playerId, bioId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
+
+XG4_RESOLVERS[BIO_EFFECT_ID] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  const log = logFor(state, playerId, "XG4-082", `${BIO_EFFECT_ID}:${instanceId}`);
+  if (instanceId === XG4_BIO_RETURN) {
+    const bounced = bounceToHandAuto(close(state, pending), opponent(playerId), pending.sourceInstanceId ?? "", ["rush", "battle"]);
+    return { state: proceed(bounced.state, pending), log };
+  }
+  const left = applyUnitLeave(close(state, pending), instanceId, "discard", pending.phasePlayerId);
+  if ("error" in left) return left;
+  return { state: proceed(left.state, pending), log };
+};
+
 export function collectXg4dTurnEndQueue(state: GameState, endingPlayerId: PlayerId): string[] {
   return fieldCards(state, endingPlayerId)
     .filter((c) => isCard(c.cardId, "XG4-075") && c.commandHeld)
@@ -600,6 +656,21 @@ XG4_KEYWORDS["XG4-080::hardshot"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
   if (!id) return { state, detail: "xg4080:no_source" };
   return { state: addTurnRecord(state, ctx.playerId, XG4_HARDSHOT_RULE, "XG4-080", { instanceId: id }), detail: "xg4080:rc" };
+};
+
+// ---------------------------------------------------------------------------
+// XG4-100 バイクロッサー・ケン【隠烈剛】（CN: RC）「これが自軍エリアにある間、次の敵軍ターン中、ライドしている自軍Sユニットは
+// 敵軍ユニットにアタックされない。」（atwiki/page-2109）。RC が成立したら次のターンの記録（next_turn）を付ける。守る判定は
+// rules/xg4/xg4Fields.ts xg4DefenderBlocksAttack。敵軍ターン中に RC が成立したときは、次のターンが自軍ターンなので何もしない。
+
+XG4_KEYWORDS["XG4-100::inretsugo"] = (state, ctx) => {
+  const id = ctx.triggerSourceInstanceId;
+  if (!id) return { state, detail: "xg4100:no_source" };
+  if (turnPlayerOf(state) !== ctx.playerId) return { state, detail: "xg4100:enemy_turn" };
+  return {
+    state: patchPlayer(state, ctx.playerId, (p) => addNextTurnRuleModifier(p, XG4_INRETSUGO_RULE, { sourceCardId: "XG4-100", payload: { instanceId: id } })),
+    detail: "xg4100:next_turn",
+  };
 };
 
 export function openXg4dOnStrike(state: GameState, pending: PendingStrike): GameState {

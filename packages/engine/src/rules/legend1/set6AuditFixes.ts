@@ -16,6 +16,7 @@ import { redRacerPowerCostBonus } from "../../core/power";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
+import { markRushedThisTurn } from "../turnModifiers";
 import { bounceToHand } from "../bounce";
 import { hasAdditionalCondition } from "../dispatchOrder";
 import { shuffleCards } from "../errataCardEffects";
@@ -324,9 +325,18 @@ function resolveMaskyRibbonDeploy(state: GameState, playerId: PlayerId, instance
   const found = findInZone(player, "hand", instanceId);
   if (!found) return { error: "invalid_target" };
   const [, hand] = removeAt(player.hand, found.index);
+  // ルール: R-RUSH-24 — 「このとき、出したユニットの効果は発動しない」。出したユニットはラッシュされた扱い（敵軍の「ラッシュされたとき」は
+  // 働く）だが、自身の「ラッシュしたとき」は止める（silent。events/emitUnitRushed.ts）。印を付けずに置くと、行動の後処理
+  // （core/applyAction.ts settleEffectRushes）が普通のラッシュとして拾い、出したユニットの効果が発動していた。
+  const placedPlayer = markRushedThisTurn({ ...player, hand, rush: [...player.rush, found.card] }, instanceId);
   const next: GameState = {
     ...state,
-    ...updatePlayer(state, playerId, { ...player, hand, rush: [...player.rush, found.card] }),
+    ...updatePlayer(state, playerId, placedPlayer),
+    effectRushTriggerQueue: [
+      ...(state.effectRushTriggerQueue ?? []),
+      { rusherPlayerId: playerId, instanceId, phasePlayerId: pending.phasePlayerId, silent: true },
+    ],
+    fieldEntryHandledIds: [...(state.fieldEntryHandledIds ?? []), instanceId],
   };
   const entry = buildLogEntry(playerId, "resolve_effect_choice", "RS-371", state.definitions, `masky_ribbon_deploy:${cardName(state.definitions, found.card.cardId)}`);
   const valid = maskyRibbonDeployCandidates(next, playerId);
