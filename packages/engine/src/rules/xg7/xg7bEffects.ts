@@ -962,6 +962,41 @@ export function openXg7bOnSelfRushFromZone(state: GameState, rusherId: PlayerId,
   return next;
 }
 
+/** 場の外で（行動の前に）あったゾーン。手札・山札・捨札・コマンドゾーン・パワーゾーン・オペレーションゾーン。 */
+const OFF_FIELD_ZONES = ["hand", "deck", "discard", "command", "power", "operation"] as const;
+
+function offFieldZoneOf(state: GameState, instanceId: string): string | undefined {
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    for (const zone of OFF_FIELD_ZONES) {
+      if ((p[zone] as CardInstance[] | undefined)?.some((c) => c.instanceId === instanceId)) return zone;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 効果でラッシュエリア（または直接バトルエリア）に出たユニットにも【風都の護り手】を発動する（core/applyAction.ts の行動の後処理）。
+ * 効果でラッシュエリアに出したユニットもラッシュされたユニット（R-RUSH-22）。2026-12-11 報告: 撃破されると強化前のユニットが帰ってくる
+ * ユニット（ボウケンレッドAT の※「撃破されて捨札になったとき、自軍捨札の…を自軍ラッシュエリアに出す」等）を撃破したとき、帰ってきた
+ * ユニットに発動しなかった（ゾーンからのラッシュの行動 self_rush_from_zone だけを見ていた）。
+ * 行動の前に場の外（手札以外）にあり、行動のあと場にあるユニットごとに開く。self_rush_from_zone で出たユニットはその処理で開くので除く。
+ */
+export function openXg7bOnEffectRushes(before: GameState, after: GameState, skipInstanceId?: string): GameState {
+  if (after.winner) return after;
+  if (![...after.players.player1.command, ...after.players.player2.command].some((c) => isCard(c.cardId, "XG7-044") && !c.commandHeld)) return after;
+  let next = after;
+  for (const pid of ["player1", "player2"] as const) {
+    for (const card of [...after.players[pid].rush, ...after.players[pid].battle]) {
+      if (card.instanceId === skipInstanceId) continue;
+      const zone = offFieldZoneOf(before, card.instanceId);
+      if (!zone || zone === "hand") continue;
+      next = openXg7bOnSelfRushFromZone(next, pid, zone, card.instanceId);
+    }
+  }
+  return next;
+}
+
 CHOICE_RESOLVERS[WIND_CITY_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const self = state.players[playerId].command.find((c) => c.instanceId === instanceId);
