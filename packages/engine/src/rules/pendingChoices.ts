@@ -175,6 +175,7 @@ import { isRm1ChoiceEffect, tryConfirmRm1Choice, tryResolveRm1Choice, trySkipRm1
 import { isXg6ChoiceEffect, tryConfirmXg6Choice, tryResolveXg6Choice, trySkipXg6Choice } from "./xg6/xg6Hooks";
 import { isXg4ChoiceEffect, tryConfirmXg4Choice, tryResolveXg4Choice, trySkipXg4Choice } from "./xg4/xg4Effects";
 import { isPromoChoiceEffect, promoInterceptDeckReveal, tryConfirmPromoChoice, tryResolvePromoChoice, trySkipPromoChoice } from "./promo";
+import { registerSwapsBeforeSelect, swapsBeforeSelect } from "./promo/promoRegistry";
 import { isRm2ChoiceEffect, tryCompleteRm2HoldChoice, tryConfirmRm2Choice, tryResolveRm2Choice, trySkipRm2Choice } from "./rm/rm2Effects";
 import { isXg5ChoiceEffect, tryConfirmXg5Choice, tryResolveXg5Choice, trySkipXg5Choice } from "./xg5/xg5Effects";
 import { openXg5WarpOnDeckReveal } from "./xg5/xg5eEffects";
@@ -3593,6 +3594,10 @@ export function applyEffectChoiceSelect(
   // 「好きな順で山札の下（上）に戻す」の順（rules/deckOrder.ts）。どのカードの効果でも同じ選択。
   if (pending.deckOrderMeta) return resolveDeckOrderPick(state, playerId, instanceId);
 
+  // SR-006【超忍法・分身魔球】: 山札の上をオモテにする効果は、オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+  const swapsFirst = swapsBeforeSelect(state, playerId, instanceId);
+  if (swapsFirst) return swapsFirst;
+
   const errata = tryResolveErrataChoice(state, playerId, instanceId);
   if (errata) return errata;
   const set4 = tryResolveSet4Choice(state, playerId, instanceId);
@@ -6082,3 +6087,9 @@ function findCardOwnerCardId(state: GameState, instanceId: string): string {
   }
   return instanceId;
 }
+
+// SR-006【超忍法・分身魔球】で、オモテにする前に差し替えられる効果（rules/promo/promoRegistry.ts registerSwapsBeforeSelect）。
+// RS-229 爆竜ブラキオサウルス【超ハンガー進化】: 自軍山札の上から1枚。
+registerSwapsBeforeSelect("hanga", (_s, _p, id) => (id === "draw" ? 1 : 0), applyEffectChoiceSelect);
+// RS-585 ボウケンシルバー【サガスピアー】: 自軍か敵軍の山札の上から3枚（敵軍の山札なら相手のシュリケンジャーFM）。
+registerSwapsBeforeSelect("sagasupia", (_s, _p, id) => (id === "deck_own" || id === "deck_enemy" ? 3 : 0), applyEffectChoiceSelect, (_s, p, id) => (id === "deck_enemy" ? opponent(p.playerId) : p.playerId));

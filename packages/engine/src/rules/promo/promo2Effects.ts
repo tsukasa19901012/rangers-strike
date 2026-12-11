@@ -22,6 +22,7 @@ import { recordReveal } from "../revealNotice";
 import type { ChoiceOutcome } from "../rm/rm1Effects";
 import { patchPlayer } from "../playerPatches";
 import {
+  appendResume,
   base,
   close,
   ctxBase,
@@ -54,6 +55,7 @@ import {
   registerPromoBpBonus,
   registerPromoChoice,
   registerPromoDeckRevealIntercept,
+  deckRevealStep,
   registerDeckTopSwapsStarter,
   registerPromoFieldAbility,
   registerPromoKeyword,
@@ -711,14 +713,14 @@ const BUNSHIN_EACH = "sr006_bunshin_makyu_each";
 
 type BunshinEachMeta = { i: number; count: number; key: string; orig: PendingEffectChoice };
 
-function openBunshinEach(state: GameState, meta: BunshinEachMeta): GameState | null {
+function openBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): GameState | null {
   const { orig } = meta;
   const playerId = orig.playerId;
   const p = state.players[playerId];
   const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
   const top = p.deck[meta.i];
   if (!fm || !top || meta.i >= meta.count) return null;
-  return openEffectChoice(state, {
+  const choice: PendingEffectChoice = {
     ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),
     effectId: BUNSHIN_EACH,
     kind: "select_hand",
@@ -728,18 +730,26 @@ function openBunshinEach(state: GameState, meta: BunshinEachMeta): GameState | n
     selectCount: 1,
     optional: true,
     promoMeta: { ...meta, top: top.instanceId },
-  });
+    resumeChoice: resume,
+  };
+  // ほかの選択が開いていれば（同時に誘発した効果等）、その後に積む。
+  if (state.pendingEffectChoice) return { ...state, pendingEffectChoice: appendResume(state.pendingEffectChoice, choice) };
+  return openEffectChoice(state, choice);
 }
 
-function nextBunshinEach(state: GameState, meta: BunshinEachMeta): ChoiceOutcome {
+/** 次のカードの分身魔球を開く。最後まで済んだら元の効果の続き（resume は分身魔球の後で待っていた選択）。 */
+function nextBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): ChoiceOutcome {
   for (let i = meta.i + 1; i < meta.count; i++) {
-    const opened = openBunshinEach(state, { ...meta, i });
+    const opened = openBunshinEach(state, { ...meta, i }, resume);
     if (opened) return { state: opened };
   }
-  return runDeckRevealContinuation(meta.key, state, meta.orig);
+  const orig: PendingEffectChoice = resume ? { ...meta.orig, resumeChoice: meta.orig.resumeChoice ? appendResume(resume, meta.orig.resumeChoice) : resume } : meta.orig;
+  const step = deckRevealStep(meta.key);
+  if (step) return { state: proceed(step(state, orig.promoMeta?.stepCtx), orig) };
+  return runDeckRevealContinuation(meta.key, state, orig);
 }
 
-registerDeckTopSwapsStarter((state, pending, count, key) => openBunshinEach(state, { i: 0, count, key, orig: pending }));
+registerDeckTopSwapsStarter((state, pending, count, key, from = 0) => openBunshinEach(state, { i: from, count: from + count, key, orig: pending }));
 
 registerPromoChoice(
   BUNSHIN_EACH,
@@ -768,12 +778,12 @@ registerPromoChoice(
       });
     }
     next = { ...next, log: [...next.log, logFor(state, playerId, "SR-006", `${BUNSHIN_EACH}:${instanceId}`)] };
-    return nextBunshinEach(next, meta);
+    return nextBunshinEach(next, meta, pending.resumeChoice);
   },
   (state, playerId) => {
     const pending = state.pendingEffectChoice!;
     const meta = pending.promoMeta as unknown as BunshinEachMeta;
     const next = close(state, pending);
-    return nextBunshinEach({ ...next, log: [...next.log, skipLog(state, playerId, "SR-006", BUNSHIN_EACH)] }, meta);
+    return nextBunshinEach({ ...next, log: [...next.log, skipLog(state, playerId, "SR-006", BUNSHIN_EACH)] }, meta, pending.resumeChoice);
   },
 );

@@ -33,6 +33,7 @@ import {
   stripForZone,
 } from "../rm/rm1Effects";
 import { unitFeatures } from "../addedFeatures";
+import { swapsBeforeConfirm } from "../promo/promoRegistry";
 import {
   XG4_CONFIRMERS,
   XG4_KEYWORDS,
@@ -669,6 +670,7 @@ XG4_CONFIRMERS[KARAKURI_CONFIRM_EFFECT_ID] = (state, playerId) => {
     log,
   };
 };
+swapsBeforeConfirm(XG4_CONFIRMERS, KARAKURI_CONFIRM_EFFECT_ID, 1);
 
 XG4_RESOLVERS[KARAKURI_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

@@ -20,6 +20,7 @@ import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
 import { markBattleBlocked } from "../turnModifiers";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { runRk10OnRush } from "../rk/rk10UnitEffects";
 import { namedTextNegated } from "../legend1/set6NamedEffects348";
@@ -154,10 +155,15 @@ function rushedFromHand(state: GameState, instanceId: string): boolean {
 const SPLIT_EFFECT_ID = "xg7049_split";
 const GATAKIRIBA = "仮面ライダーオーズ・ガタキリバコンボ";
 
-function applySplit(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const selfId = ctx.triggerSourceInstanceId;
+// オモテにする前に シュリケンジャーFM【超忍法・分身魔球】を挟める（2枚それぞれ）。
+const applySplit = keywordRevealWithSwaps("xg7049_split_swaps", "XG7-049", (s, c) => Math.min(2, s.players[c.playerId].deck.length), splitReveal, (state, ctx) => {
+  const selfId = ctx.sourceInstanceId;
   if (!selfId || !findField(state, ctx.playerId, selfId)) return { state, detail: "xg7049:no_self" };
   if (!rushedFromHand(state, selfId)) return { state, detail: "xg7049:not_from_hand" };
+  return null;
+});
+function splitReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
+  const selfId = ctx.sourceInstanceId!;
   const playerId = ctx.playerId;
   const top = state.players[playerId].deck.slice(0, 2);
   if (top.length === 0) return { state, detail: "xg7049:empty_deck" };

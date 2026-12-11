@@ -7,6 +7,7 @@
  * 登録先は関数の中に持つ（循環 import でカードのモジュールが先に評価されても登録できる。rules/legend1/set8NamedEffectsA.ts tagResidents と同じ）。
  * 選択の組み立ての部品は rules/rm/rm1Effects.ts のもの（openAfter・close・proceed・simpleSkip 等）を使う。
  */
+import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import type { ChoiceOutcome } from "../rm/rm1Effects";
@@ -249,13 +250,13 @@ export function promoInterceptDeckReveal(state: GameState, pending: PendingEffec
 // 自軍山札の上から N 枚をオモテにして使う効果で、オモテにしたカードを使う前に 1 枚ずつ SR-006【超忍法・分身魔球】を挟む。
 // 効果は山札の上を使う直前に startDeckTopSwaps を呼び、開いたら（state が返ったら）そこで止まる。差し替えが終わると
 // registerDeckRevealContinuation で登録した続き（key ごと）が、元の効果の選択（pending）を受け取って山札の上から処理を続ける。
-type DeckTopSwapsStarter = (state: GameState, pending: PendingEffectChoice, count: number, key: string) => GameState | null;
+type DeckTopSwapsStarter = (state: GameState, pending: PendingEffectChoice, count: number, key: string, from?: number) => GameState | null;
 type DeckRevealContinuation = (state: GameState, pending: PendingEffectChoice) => ChoiceOutcome;
-type DeckTopSwapStore = { starter?: DeckTopSwapsStarter; continuations: Record<string, DeckRevealContinuation> };
+type DeckTopSwapStore = { starter?: DeckTopSwapsStarter; continuations: Record<string, DeckRevealContinuation>; steps: Record<string, DeckRevealStep> };
 
 function deckTopSwapStore(): DeckTopSwapStore {
   const holder = deckTopSwapStore as unknown as { s?: DeckTopSwapStore };
-  return (holder.s ??= { continuations: {} });
+  return (holder.s ??= { continuations: {}, steps: {} });
 }
 
 export function registerDeckTopSwapsStarter(starter: DeckTopSwapsStarter): void {
@@ -263,8 +264,8 @@ export function registerDeckTopSwapsStarter(starter: DeckTopSwapsStarter): void 
 }
 
 /** 山札の上から count 枚の分身魔球を開いたら state、使えなければ null。pending は元の効果の選択（閉じたもの）。 */
-export function startDeckTopSwaps(state: GameState, pending: PendingEffectChoice, count: number, key: string): GameState | null {
-  return deckTopSwapStore().starter?.(state, pending, count, key) ?? null;
+export function startDeckTopSwaps(state: GameState, pending: PendingEffectChoice, count: number, key: string, from = 0): GameState | null {
+  return deckTopSwapStore().starter?.(state, pending, count, key, from) ?? null;
 }
 
 export function registerDeckRevealContinuation(key: string, cont: DeckRevealContinuation): void {
@@ -274,6 +275,138 @@ export function registerDeckRevealContinuation(key: string, cont: DeckRevealCont
 export function runDeckRevealContinuation(key: string, state: GameState, pending: PendingEffectChoice): ChoiceOutcome {
   const cont = deckTopSwapStore().continuations[key];
   return cont ? cont(state, pending) : { state };
+}
+
+/**
+ * 選択の解決の外（ラッシュしたとき・バトルエリアに出たとき・オペレーション等）で山札の上をオモテにする効果。
+ * オモテにする直前に deckRevealSwapsFirst を呼び、分身魔球を開いたら（state が返ったら）そこで止まる。
+ * 差し替えが終わると registerDeckRevealStep で登録した続き（key ごと）が ctx を受け取ってオモテにするところから処理し、
+ * そのあと元の流れ（待っている選択・バトル進入）に戻る。ctx は共有コードに載るので、直列化できる値だけにする。
+ * owner は山札の持ち主（その人の場の SR-006 を使う）。「お互いに山札の上から」は持ち主ごとに呼ぶ。
+ */
+export type DeckRevealStepCtx = { playerId: PlayerId; phasePlayerId: PlayerId; sourceCardId: string; sourceInstanceId?: string };
+type DeckRevealStep = (state: GameState, ctx: never) => GameState;
+
+export function registerDeckRevealStep<C extends DeckRevealStepCtx>(key: string, run: (state: GameState, ctx: C) => GameState): void {
+  deckTopSwapStore().steps[key] = run as DeckRevealStep;
+}
+
+export function deckRevealStep(key: string): ((state: GameState, ctx: unknown) => GameState) | undefined {
+  return deckTopSwapStore().steps[key] as ((state: GameState, ctx: unknown) => GameState) | undefined;
+}
+
+/**
+ * キーワード効果（GrantKeywordContext を受ける applier）を、山札の上をオモテにする前に分身魔球を挟む形にする。
+ * run は ctx（DeckRevealStepCtx）からオモテにするところを処理する。count は山札が空なら呼ばれない。
+ */
+type KeywordCtxLike = { playerId: PlayerId; phasePlayerId: PlayerId; sourceCardId?: string; triggerSourceInstanceId?: string; operationInstanceId?: string };
+type KeywordOutcome = { state: GameState; detail?: string };
+export function keywordRevealWithSwaps(
+  key: string,
+  sourceCardId: string,
+  count: number | ((state: GameState, ctx: DeckRevealStepCtx) => number),
+  run: (state: GameState, ctx: DeckRevealStepCtx) => KeywordOutcome,
+  guard?: (state: GameState, ctx: DeckRevealStepCtx) => KeywordOutcome | null,
+): (state: GameState, ctx: KeywordCtxLike) => KeywordOutcome {
+  registerDeckRevealStep(key, (state: GameState, ctx: DeckRevealStepCtx) => run(state, ctx).state);
+  return (state, kctx) => {
+    const ctx: DeckRevealStepCtx = { playerId: kctx.playerId, phasePlayerId: kctx.phasePlayerId, sourceCardId: kctx.sourceCardId ?? sourceCardId, sourceInstanceId: kctx.triggerSourceInstanceId ?? kctx.operationInstanceId };
+    const stop = guard?.(state, ctx);
+    if (stop) return stop;
+    if (state.players[ctx.playerId].deck.length === 0) return run(state, ctx);
+    const n = typeof count === "number" ? count : count(state, ctx);
+    const swapped = n > 0 ? deckRevealSwapsFirst(state, ctx.playerId, ctx, n, key) : null;
+    return swapped ? { state: swapped, detail: `${sourceCardId}:shuriken` } : run(state, ctx);
+  };
+}
+
+/** 自軍山札の上をオモテにする前に分身魔球（SR-006）を挟めるか（場にあって山札がある）。 */
+export function deckTopSwapsAvailable(state: GameState, playerId: PlayerId): boolean {
+  const p = state.players[playerId];
+  return p.deck.length > 0 && [...p.rush, ...p.battle].some((c) => isSameCardIdentity(c.cardId, "SR-006"));
+}
+
+/** 分身魔球が使えれば先に開き（続きは key の step）、使えなければそのまま run（オモテにするところから）。 */
+export function revealWithSwaps<C extends DeckRevealStepCtx>(state: GameState, owner: PlayerId, ctx: C, count: number, key: string, run: (state: GameState, ctx: C) => GameState): GameState {
+  return deckRevealSwapsFirst(state, owner, ctx, count, key) ?? run(state, ctx);
+}
+
+/** 山札の持ち主 owner の上から count 枚の分身魔球を開いたら（ほかの選択が開いていればその後に積んだら）state、使えなければ null。 */
+export function deckRevealSwapsFirst<C extends DeckRevealStepCtx>(state: GameState, owner: PlayerId, ctx: C, count: number, key: string): GameState | null {
+  const orig: PendingEffectChoice = {
+    playerId: owner,
+    phasePlayerId: ctx.phasePlayerId,
+    sourceCardId: ctx.sourceCardId,
+    sourceInstanceId: ctx.sourceInstanceId,
+    effectId: key,
+    kind: "confirm",
+    validInstanceIds: [],
+    selectedInstanceIds: [],
+    promoMeta: { stepCtx: ctx as unknown as Record<string, unknown> },
+  };
+  return startDeckTopSwaps(state, orig, count, key);
+}
+
+/**
+ * 選択の解決（resolver・confirmer）の中で山札の上をオモテにする効果を、分身魔球が先に挟まるように包む。
+ * 元の解決関数はそのまま。分身魔球を開いたらそこで止まり、差し替えが終わると元の選択を開き直して元の解決関数を呼ぶ
+ * （promoMeta.deckTopSwapsDone に key を記録して二度目は挟まない。「お互いに」は持ち主ごとに重ねて包む）。count が 0 なら挟まない。owner は山札の持ち主（既定は選ぶ人）。
+ */
+type SwapCount = (state: GameState, pending: PendingEffectChoice, instanceId: string) => number;
+type SwapOwner = (state: GameState, pending: PendingEffectChoice, instanceId: string) => PlayerId;
+type WrappedResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
+type WrappedConfirmer = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
+
+function swapsWrapper(effectId: string, count: number | SwapCount, owner: SwapOwner | undefined, call: (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome) {
+  const key = `resolve_swaps:${effectId}${owner ? ":owner" : ""}`;
+  registerDeckRevealContinuation(key, (state, pending) => {
+    const meta = (pending.promoMeta ?? {}) as Record<string, unknown>;
+    const chooser = (meta.swapChooser as PlayerId | undefined) ?? pending.playerId;
+    const done = [...((meta.deckTopSwapsDone as string[] | undefined) ?? []), key];
+    const reopened: PendingEffectChoice = { ...pending, playerId: chooser, promoMeta: { ...meta, deckTopSwapsDone: done } };
+    return call({ ...state, pendingEffectChoice: reopened }, chooser, (meta.swapInstanceId as string | undefined) ?? "");
+  });
+  return (state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome | null => {
+    const pending = state.pendingEffectChoice;
+    if (!pending || ((pending.promoMeta as Record<string, unknown> | undefined)?.deckTopSwapsDone as string[] | undefined)?.includes(key)) return null;
+    const n = typeof count === "function" ? count(state, pending, instanceId) : count;
+    if (n <= 0) return null;
+    const ownerId = owner ? owner(state, pending, instanceId) : playerId;
+    const closed: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
+    const orig: PendingEffectChoice = { ...pending, playerId: ownerId, promoMeta: { ...(pending.promoMeta ?? {}), swapChooser: playerId, swapInstanceId: instanceId } };
+    const swaps = startDeckTopSwaps(closed, orig, n, key);
+    return swaps ? { state: swaps } : null;
+  };
+}
+
+export function swapsBeforeResolve(map: Record<string, WrappedResolver>, effectId: string, count: number | SwapCount, owner?: SwapOwner): void {
+  const original = map[effectId]!;
+  const first = swapsWrapper(effectId, count, owner, original);
+  map[effectId] = (state, playerId, instanceId) => first(state, playerId, instanceId) ?? original(state, playerId, instanceId);
+}
+
+export function swapsBeforeConfirm(map: Record<string, WrappedConfirmer>, effectId: string, count: number | SwapCount, owner?: SwapOwner): void {
+  const original = map[effectId]!;
+  const first = swapsWrapper(effectId, count, owner, (state, playerId) => original(state, playerId));
+  map[effectId] = (state, playerId) => first(state, playerId, "") ?? original(state, playerId);
+}
+
+/** registerPromoChoice で登録したプロモの選択の解決の前に分身魔球を挟む。 */
+export function swapsBeforePromoChoice(effectId: string, count: number | SwapCount): void {
+  swapsBeforeResolve(store().resolvers as Record<string, WrappedResolver>, effectId, count);
+}
+
+/** 共通の選択の入口（rules/pendingChoices.ts applyEffectChoiceSelect）で解決する効果を、effectId ごとに分身魔球が先に挟まるよう登録する。 */
+const selectSwapHooks: Record<string, (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome | null> = {};
+
+export function registerSwapsBeforeSelect(effectId: string, count: number | SwapCount, again: WrappedResolver, owner?: SwapOwner): void {
+  selectSwapHooks[effectId] = swapsWrapper(effectId, count, owner, again);
+}
+
+export function swapsBeforeSelect(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome | null {
+  const pending = state.pendingEffectChoice;
+  const hook = pending ? selectSwapHooks[pending.effectId] : undefined;
+  return hook ? hook(state, playerId, instanceId) : null;
 }
 
 export { promoGrantsKeyword, registerPromoBpBonus, registerPromoKeywordGrant } from "./promoHooks";

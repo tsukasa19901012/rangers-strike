@@ -52,6 +52,7 @@ import {
 import { CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG6_DONE, XG6_KEYWORDS, costNumber, finish, isCard, noop, setHeld, skipped } from "./xg6Common";
 import { addXg6Mark } from "./xg6Fields";
 import { choice, currentCats, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEffects";
+import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 type Outcome = { state: GameState; log?: string };
 
@@ -227,7 +228,11 @@ CHOICE_RESOLVERS[ERASER_ENEMY] = (state, playerId, instanceId) => {
 //  カードなら、手札に加える。それ以外なら、オモテにしたカードを山札に戻してシャッフルする。」（atwiki/page-2286・page-2285）
 
 function applyLion(from: "top" | "bottom", sourceCardId: string, label: string, excludedName: string) {
-  return (state: GameState, ctx: GrantKeywordContext): GrantKeywordResult => {
+  // 山札の上をオモテにするスカイオンは、その前に シュリケンジャーFM【超忍法・分身魔球】を挟める。
+  const swapsKey = `${sourceCardId}_lion_swaps`;
+  const step = (state: GameState, ctx: DeckRevealStepCtx): GameState => reveal(state, ctx).state;
+  if (from === "top") registerDeckRevealStep(swapsKey, step);
+  const reveal = (state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult => {
     const deck = state.players[ctx.playerId].deck;
     const shown = from === "top" ? deck[0] : deck[deck.length - 1];
     if (!shown) return { state, detail: `${sourceCardId}:empty_deck` };
@@ -248,6 +253,12 @@ function applyLion(from: "top" | "bottom", sourceCardId: string, label: string, 
       return { state: next, detail: `${sourceCardId}:to_hand:${shown.instanceId}` };
     }
     return { state: shuffleDeck(next, ctx.playerId), detail: `${sourceCardId}:shuffle` };
+  };
+  return (state: GameState, ctx: GrantKeywordContext): GrantKeywordResult => {
+    const c: DeckRevealStepCtx = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceCardId, sourceInstanceId: ctx.triggerSourceInstanceId ?? ctx.operationInstanceId };
+    if (from !== "top" || state.players[ctx.playerId].deck.length === 0) return reveal(state, c);
+    const swapped = deckRevealSwapsFirst(state, ctx.playerId, c, 1, swapsKey);
+    return swapped ? { state: swapped, detail: `${sourceCardId}:shuriken` } : reveal(state, c);
   };
 }
 

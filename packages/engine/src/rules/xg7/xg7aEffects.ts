@@ -18,6 +18,7 @@ import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { applyOnRushUnitEffects } from "../onRushUnitEffects";
 import { rk1IsSmallNow } from "../rk/rk1Features";
@@ -768,7 +769,9 @@ CHOICE_RESOLVERS[GIRLS_ENEMY_EFFECT_ID] = (state, playerId, instanceId) => {
 
 const TWINKLE_EFFECT_ID = "xg7022_twinkle_illusion";
 
-function applyTwinkle(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+// オモテにする前に シュリケンジャーFM【超忍法・分身魔球】を挟める。
+const applyTwinkle = keywordRevealWithSwaps("xg7022_twinkle_swaps", "XG7-022", 1, twinkleReveal);
+function twinkleReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const top = state.players[ctx.playerId].deck[0];
   if (!top) return { state, detail: "xg7022:no_deck" };
   let next = patchPlayer(state, ctx.playerId, (p) => ({ ...p, deck: p.deck.slice(1), hand: [...p.hand, stripForZone(top)] }));
@@ -782,7 +785,7 @@ function applyTwinkle(state: GameState, ctx: GrantKeywordContext): GrantKeywordR
     : [];
   const detail = `xg7022:reveal:${cardName(state.definitions, top.cardId)}`;
   if (ids.length === 0) return { state: next, detail };
-  return { state: openAfter(next, selectOne(ctxBase(ctx), "XG7-022", TWINKLE_EFFECT_ID, ids, true)), detail };
+  return { state: openAfter(next, selectOne({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "XG7-022", TWINKLE_EFFECT_ID, ids, true)), detail };
 }
 
 CHOICE_RESOLVERS[TWINKLE_EFFECT_ID] = (state, playerId, instanceId) => {
