@@ -75,6 +75,14 @@ export function resolveLegend3UnnamedRushEffects(
   );
 }
 
+/** 場（両プレイヤーのオペレーションゾーン）に常駐している RS-124 超電子レーダーの枚数。 */
+export function superRadarCount(state: GameState): number {
+  return (["player1", "player2"] as PlayerId[]).reduce(
+    (sum, pid) => sum + state.players[pid].operation.filter((c) => c.cardId === "RS-124").length,
+    0,
+  );
+}
+
 export function isSuperRadarActive(state: GameState): boolean {
   return ["player1", "player2"].some((pid) =>
     state.players[pid as PlayerId].operation.some((c) => c.cardId === "RS-124"),
@@ -147,13 +155,25 @@ export function applySuperRadarOnRush(
     return { state, logs: [] };
   }
 
-  const faceUpIndex = rusher.power.findIndex((c) => !c.faceDown);
-  if (faceUpIndex < 0) return { state, logs: [] };
+  // ルール: R-TIME-05 — 同名カードはそれぞれ発動する（アドベンチャーの QA: 両プレイヤーが1枚ずつ
+  // 常駐させていれば2回発動）。場の RS-124 の枚数だけ、ダメージ以外のパワーカードを1枚ずつ手札に戻す。
+  const faceUpIds = rusher.power.filter((c) => !c.faceDown).map((c) => c.instanceId);
+  if (faceUpIds.length === 0) return { state, logs: [] };
+  const returnCount = Math.min(superRadarCount(state), faceUpIds.length);
+  const radarLog = () =>
+    buildLogEntry(
+      rusherPlayerId,
+      "rush_effect",
+      "RS-124",
+      state.definitions,
+      "super_radar_power_to_hand",
+    );
+  const logs = Array.from({ length: returnCount }, radarLog);
 
   // atwiki/page-362「1枚選んで手札に戻す」— 選ぶのはユニットの持ち主。
-  // 候補が2枚以上あり、ほかの選択が開いていなければ選ばせる（開いていれば先頭を戻す）。
-  const faceUpIds = rusher.power.filter((c) => !c.faceDown).map((c) => c.instanceId);
-  if (faceUpIds.length > 1 && options.allowChoice !== false && !state.pendingEffectChoice) {
+  // 選ぶ余地があり（候補が戻す枚数より多い）、ほかの選択が開いていなければ選ばせる
+  // （開いていれば先頭から戻す）。2回発動のときは2枚まとめて選ぶ（間に挟まる処理はない）。
+  if (faceUpIds.length > returnCount && options.allowChoice !== false && !state.pendingEffectChoice) {
     const withChoice = startSelectUnitChoice(state, {
       playerId: rusherPlayerId,
       effectId: SUPER_RADAR_RETURN_EFFECT_ID,
@@ -162,41 +182,22 @@ export function applySuperRadarOnRush(
       validInstanceIds: faceUpIds,
       unitDestination: "hand_from_power",
       optional: false,
+      selectCount: returnCount,
     });
-    if (withChoice) {
-      return {
-        state: withChoice,
-        logs: [
-          buildLogEntry(
-            rusherPlayerId,
-            "rush_effect",
-            "RS-124",
-            state.definitions,
-            "super_radar_power_to_hand",
-          ),
-        ],
-      };
-    }
+    if (withChoice) return { state: withChoice, logs };
   }
 
-  const [card, restPower] = removeAt(rusher.power, faceUpIndex);
+  const returning = new Set(faceUpIds.slice(0, returnCount));
+  const moved = rusher.power.filter((c) => returning.has(c.instanceId));
   const nextPlayer = {
     ...rusher,
-    power: restPower,
-    hand: [...rusher.hand, card!],
+    power: rusher.power.filter((c) => !returning.has(c.instanceId)),
+    hand: [...rusher.hand, ...moved],
   };
 
   return {
     state: { ...state, ...updatePlayer(state, rusherPlayerId, nextPlayer) },
-    logs: [
-      buildLogEntry(
-        rusherPlayerId,
-        "rush_effect",
-        "RS-124",
-        state.definitions,
-        "super_radar_power_to_hand",
-      ),
-    ],
+    logs,
   };
 }
 

@@ -165,7 +165,7 @@ export function applyOnRushUnitEffects(
     };
   }
   if (options.rushTriggerOrder === "super_radar_first") {
-    // 自身の効果を続けて処理するので、ここでは選択を開かない（先頭のオモテ向きカードを戻す）。
+    // 自身の効果を続けて処理するので、ここでは選択を開かない（先頭のオモテ向きカードから戻す）。
     const radarFirst = applySuperRadarOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId, {
       allowChoice: false,
     });
@@ -198,7 +198,7 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
 
-  // RS-124 超電子レーダーは applySuperRadarOnRush（下）で1回だけ処理する
+  // RS-124 超電子レーダーは applySuperRadarOnRush（下）でまとめて処理する（場の枚数ぶん発動）
   // （residentOps.applyRadarOnRush と二重に適用されてパワーが2枚戻っていた）。
 
   // RK-208【迎撃の毒矢】: 手札からラッシュされた敵軍ユニットの強制の「ラッシュしたとき」は、実行する前にクレインの窓を開く
