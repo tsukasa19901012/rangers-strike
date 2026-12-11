@@ -1223,6 +1223,11 @@ function applyActionWithRng(
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
     next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
   }
+  // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
+  // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。
+  if (next.deferredRushReaction && !hasPendingPromptBlockingEffectRush(next)) {
+    next = openDeferredRushReaction(next);
+  }
   // バトル進入の効果（RS-572【ディーソード・ベガ】等）の選択のあとにダメージの支払いなどが挟まると、中断したバトル進入
   // （deferredBattleEntry）を再開する経路がなかった。操作待ちがすべて終わった時点でここから再開する（2026-11-12）。
   if (applyActionDepth === 0) next = resumeDeferredBattleEntryWhenIdle(next);
