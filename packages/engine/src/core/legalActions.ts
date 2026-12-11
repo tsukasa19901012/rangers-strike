@@ -146,6 +146,7 @@ import { canConfirmRk8Choice, isRk8ChoiceEffect } from "../rules/rk/rk8UnitEffec
 import { canConfirmRk9Choice, isRk9BattleCounterCard, isRk9ChoiceEffect, rk9BattleCounterConditionMet } from "../rules/rk/rk9UnitEffects";
 import { canConfirmRk10Choice, isRk10ChoiceEffect } from "../rules/rk/rk10UnitEffects";
 import { canConfirmRk11Choice, isRk11ChoiceEffect } from "../rules/rk/rk11UnitEffects";
+import { battleDanceUnits, isBattleDanceChoiceEffect, releasedCommandIds } from "../rules/battleDance";
 import { canConfirmRk12Choice, isRk12ChoiceEffect } from "../rules/rk/rk12UnitEffects";
 import { canConfirmRk13Choice, isRk13ChoiceEffect } from "../rules/rk/rk13UnitEffects";
 import { canConfirmRk14Choice, isRk14ChoiceEffect } from "../rules/rk/rk14UnitEffects";
@@ -915,35 +916,18 @@ function appendBattleDanceActions(
   playerId: PlayerId,
   actions: GameAction[],
 ): void {
-  if (state.phase !== "battle") return;
-  const player = state.players[playerId];
-  if (!hasOperationEffect(player, "battle_dance", state.definitions)) return;
-  // XG2-006 キャリアベータ【ベータランチャー】（rules/xg2/xg2Fields.ts）。
-  if (xg2ReturnToRushBlocked(state, playerId)) return;
-
-  const released = player.command.filter((c) => !c.commandHeld);
-  if (released.length < 2) return;
-
-  const sUnits = player.battle.filter((card) =>
-    isSmallUnit(state.definitions, card),
-  );
+  // RS-003 バトルダンス（rules/battleDance.ts。XG2-006 キャリアベータ【ベータランチャー】の禁止も含む）。
+  const sUnits = battleDanceUnits(state, playerId);
   if (sUnits.length === 0) return;
-
-  for (let i = 0; i < released.length; i += 1) {
-    for (let j = i + 1; j < released.length; j += 1) {
-      const commandInstanceIds = [
-        released[i]!.instanceId,
-        released[j]!.instanceId,
-      ] as [string, string];
-      for (const unit of sUnits) {
-        actions.push({
-          type: "battle_dance_retreat",
-          playerId,
-          battleInstanceId: unit.instanceId,
-          commandInstanceIds,
-        });
-      }
-    }
+  const released = releasedCommandIds(state, playerId);
+  if (released.length < 2) return;
+  for (const unit of sUnits) {
+    // リリース状態のコマンドがちょうど2つならそれをホールドする。3つ以上なら、戻すユニットを選んだあとチェック式の窓で2つ選ぶ。
+    actions.push(
+      released.length === 2
+        ? { type: "battle_dance_retreat", playerId, battleInstanceId: unit.instanceId, commandInstanceIds: [released[0]!, released[1]!] }
+        : { type: "battle_dance_retreat", playerId, battleInstanceId: unit.instanceId },
+    );
   }
 }
 
@@ -1531,6 +1515,12 @@ function appendEffectChoiceActions(
       actions.push({ type: "resolve_effect_choice", playerId, instanceId });
     }
     if (canConfirmRk12Choice(pending) && !actions.some((a) => a.type === "confirm_effect_choice")) actions.push({ type: "confirm_effect_choice", playerId });
+    return;
+  }
+
+  if (isBattleDanceChoiceEffect(pending.effectId)) {
+    // RS-003 バトルダンス: ホールドするコマンドを2つ選ぶ（rules/battleDance.ts）。
+    for (const instanceId of choiceIds) actions.push({ type: "resolve_effect_choice", playerId, instanceId });
     return;
   }
 
@@ -3034,8 +3024,8 @@ function actionsEqual(a: GameAction, b: GameAction): boolean {
   }
 
   if (a.type === "battle_dance_retreat" && b.type === "battle_dance_retreat") {
-    const aCmd = [...a.commandInstanceIds].sort().join("\0");
-    const bCmd = [...b.commandInstanceIds].sort().join("\0");
+    const aCmd = [...(a.commandInstanceIds ?? [])].sort().join("\0");
+    const bCmd = [...(b.commandInstanceIds ?? [])].sort().join("\0");
     return a.battleInstanceId === b.battleInstanceId && aCmd === bCmd;
   }
 

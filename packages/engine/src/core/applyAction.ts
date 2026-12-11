@@ -59,6 +59,7 @@ import { applySwordTornadoAfterShuffle, continueUltimaStorm } from "../rules/leg
 import {
   applySet7AStrikeCounter,
   applySet7AStrikeDamageTriggers,
+  afterUnitsReturnedToRush,
   openPowerUnitToHandAfterPlace,
   set7AStrikeCounterIds,
 } from "../rules/legend1/set7NamedEffectsA";
@@ -157,6 +158,8 @@ import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
 import { rk16NoteStrike } from "../rules/rk/rk16Fields";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
+import { battleDanceUnits, openBattleDanceHoldChoice, performBattleDanceRetreat } from "../rules/battleDance";
+import { reuniteSplitRides } from "../rules/rideReunite";
 import {
   canPlayOperation,
   cardName,
@@ -1346,6 +1349,8 @@ function applyActionWithRng(
   if (next.pendingFieldAbilityAfterLeave) next = continueFieldAbilityAfterLeave(next);
   // ルール: R-KW-CHASE-01 — チェイス等の応答を待っていた、効果でコマンドゾーン等へ移す残りのカード（rules/fieldLeaveQueue.ts）。
   next = drainQueuedFieldLeaves(next);
+  // ライド中のユニットとビークルがバトルエリアとラッシュエリアに分かれたら、同じエリアにそろえる（rules/rideReunite.ts）。
+  if (applyActionDepth === 0) next = reuniteSplitRides(state, next);
   // RS-566【アルティマストーム】: 間に開いた【プロジェットカノン】・ダイノガッツ等が済んだら、残りを山札に戻す（rules/legend1/set8NamedEffectsC.ts）。
   if (next.ultimaStorm) next = continueUltimaStorm(next);
   next = continueDeferredPowerFlip(next);
@@ -4399,52 +4404,16 @@ function applyActionCore(
     }
 
     case "battle_dance_retreat": {
+      // RS-003 バトルダンス（rules/battleDance.ts）。コマンドを指定しないときは、ホールドするコマンドを2つ選ぶ選択を開く。
       if (state.phase !== "battle") return fail("wrong_phase");
-      if (!hasOperationEffect(player, "battle_dance", state.definitions)) {
-        return fail("illegal_action");
+      if (!battleDanceUnits(state, playerId).some((c) => c.instanceId === action.battleInstanceId)) {
+        return fail(hasOperationEffect(player, "battle_dance", state.definitions) ? "invalid_target" : "illegal_action");
       }
-
-      const commandIds = action.commandInstanceIds;
-      if (!commandIds || commandIds.length !== 2) {
-        return fail("invalid_command_payment");
-      }
-      const uniqueCommandIds = new Set(commandIds);
-      if (uniqueCommandIds.size !== 2) return fail("invalid_command_payment");
-
-      let nextPlayer = player;
-      for (const commandInstanceId of commandIds) {
-        const cmdFound = findInZone(nextPlayer, "command", commandInstanceId);
-        if (!cmdFound || cmdFound.card.commandHeld) {
-          return fail("invalid_command_payment");
-        }
-        const command = nextPlayer.command.map((c) =>
-          c.instanceId === commandInstanceId
-            ? { ...c, commandHeld: true, mothershipHold: false }
-            : c,
-        );
-        nextPlayer = { ...nextPlayer, command };
-      }
-
-      const found = findInZone(nextPlayer, "battle", action.battleInstanceId);
-      if (!found || !isSmallUnit(state.definitions, found.card)) {
-        return fail("invalid_target");
-      }
-
-      const [, battle] = removeAt(nextPlayer.battle, found.index);
-      nextPlayer = markBattleBlocked(
-        { ...nextPlayer, battle, rush: [...nextPlayer.rush, found.card] },
-        found.card.instanceId,
-      );
-
-      let nextState: GameState = {
-        ...state,
-        ...updatePlayer(state, playerId, nextPlayer),
-      };
-      nextState = tryLegend3BattleToRush(nextState, playerId, found.card, playerId);
-      return ok(
-        nextState,
-        buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions),
-      );
+      const out = action.commandInstanceIds
+        ? performBattleDanceRetreat(state, playerId, action.battleInstanceId, action.commandInstanceIds)
+        : openBattleDanceHoldChoice(state, playerId, action.battleInstanceId);
+      if ("error" in out) return fail(out.error as Parameters<typeof fail>[0]);
+      return ok(out.state, out.log ?? buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions, "start"));
     }
 
     case "shiron_light": {

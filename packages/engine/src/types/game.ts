@@ -920,6 +920,8 @@ export type PendingEffectChoice = {
   set9aMeta?: Set9AChoiceMeta;
   /** RS-568 風雷丸【各々方、合体で御座る！】: 相手に見せた手札の L ユニットのカード（rules/legend1/set8NamedEffectsC.ts）。 */
   set8cRevealedInstanceId?: string;
+  /** RS-003 バトルダンス: ホールドするコマンドを選んだあと、ラッシュエリアに戻す S ユニット（rules/battleDance.ts）。 */
+  battleDanceUnitInstanceId?: string;
   playerId: PlayerId;
   effectId: string;
   sourceCardId: string;
