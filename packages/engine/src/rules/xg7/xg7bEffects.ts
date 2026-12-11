@@ -53,6 +53,7 @@ import {
 import { CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG7_KEYWORDS, addFlag, costNumberOf, hasFlag, isCard, noop } from "./xg7Registry";
 import { addTurnCross, boostBp, registerMultiPick, selectOne, selfUnit } from "./xg7aEffects";
 import { gateReveal } from "../revealGate";
+import { registerGateRevealSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -873,6 +874,8 @@ export function openXg7bTurnEndEntry(state: GameState, endingPlayerId: PlayerId,
   return openEffectChoice(state, gateReveal(selectOne({ playerId: endingPlayerId, phasePlayerId: endingPlayerId, sourceInstanceId: instanceId }, "XG7-042", RIDER_WAR_EFFECT_ID, top, true)));
 }
 
+// SR-006【超忍法・分身魔球】: 発動すると決めたら、5枚をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+registerGateRevealSwaps(RIDER_WAR_EFFECT_ID, 5);
 CHOICE_RESOLVERS[RIDER_WAR_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const p0 = state.players[playerId];

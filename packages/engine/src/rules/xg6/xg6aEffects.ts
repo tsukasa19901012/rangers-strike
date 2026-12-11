@@ -74,7 +74,7 @@ import {
 } from "./xg6Common";
 import { XG6_BLAST_RULE_ID, addXg6Mark, hasXg6Mark, xg6Marks, xg6MultiCategoryDiscardCount } from "./xg6Fields";
 import { loseDamageThreshold } from "../../core/createGame";
-import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx, swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -294,6 +294,8 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
     log,
   };
 };
+// SR-006【超忍法・分身魔球】: 自軍ダメージの数だけオモテにする前に、手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, FIRE_MOUNTAIN_CONFIRM, (s, p) => Math.min(Math.max(0, s.players[p.playerId].damage), s.players[p.playerId].deck.length));
 
 /** 残りのカード（keep 以外）を山札の下に戻す（2枚以上なら順を選ぶ）。 */
 function fireMountainRest(state: GameState, pending: PendingEffectChoice, keep?: string): GameState {

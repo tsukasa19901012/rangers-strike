@@ -18,7 +18,7 @@ import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx, swapsBeforeResolve } from "../promo/promoRegistry";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { applyOnRushUnitEffects } from "../onRushUnitEffects";
 import { rk1IsSmallNow } from "../rk/rk1Features";
@@ -229,6 +229,8 @@ CHOICE_RESOLVERS[RANGER_KEY_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG7-001", `${RANGER_KEY_EFFECT_ID}:reveal:${colored ? "power" : "deck_bottom"}`) };
 };
 CHOICE_SKIPPERS[RANGER_KEY_EFFECT_ID] = simpleSkip();
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, RANGER_KEY_EFFECT_ID, 1);
 
 // ---------------------------------------------------------------------------
 // XG7-002 ゴーカイグリーン【ゴーカイガン】（NC）

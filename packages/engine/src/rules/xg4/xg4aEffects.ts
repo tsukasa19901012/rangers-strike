@@ -33,7 +33,7 @@ import {
   stripForZone,
 } from "../rm/rm1Effects";
 import { unitFeatures } from "../addedFeatures";
-import { swapsBeforeConfirm } from "../promo/promoRegistry";
+import { swapsBeforeConfirm, keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import {
   XG4_CONFIRMERS,
   XG4_KEYWORDS,
@@ -76,7 +76,7 @@ XG4_KEYWORDS["XG4-001::hariken"] = (state, ctx) => {
 // suppressesDeployedUnitEffects。効果のラッシュの effectId を DSL の効果 id「tv」にする）。アタック・ストライクの禁止は battleActed、
 // ターン終了時の捨札は tempDiscardAtTurnEnd（XG3-069 カメンライドと同じ。rules/riderKickEffects.ts）。
 
-XG4_KEYWORDS["XG4-002::tv"] = (state, ctx) => {
+function tvReveal(state: GameState, ctx: DeckRevealStepCtx): { state: GameState; detail: string } {
   const pid = ctx.playerId;
   const top = state.players[pid].deck[0];
   if (!top) return { state, detail: "xg4002:empty_deck" };
@@ -98,7 +98,7 @@ XG4_KEYWORDS["XG4-002::tv"] = (state, ctx) => {
     phasePlayerId: ctx.phasePlayerId,
     effectId: "tv",
     sourceCardId: "XG4-002",
-    sourceInstanceId: ctx.triggerSourceInstanceId,
+    sourceInstanceId: ctx.sourceInstanceId,
     fromZone: "deck",
     candidates: [top.instanceId],
     maxCount: 1,
@@ -110,8 +110,9 @@ XG4_KEYWORDS["XG4-002::tv"] = (state, ctx) => {
     ...p,
     rush: p.rush.map((c) => (c.instanceId === top.instanceId ? { ...c, battleActed: true, tempDiscardAtTurnEnd: true } : c)),
   }));
-  return { state: next, detail: "xg4002:rush" };
-};
+  return { state: next, detail: "xg4002:rush" };}
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+XG4_KEYWORDS["XG4-002::tv"] = keywordRevealWithSwaps("xg4002_tv_swaps", "XG4-002", 1, tvReveal);
 
 // ---------------------------------------------------------------------------
 // XG4-005 バギバギルガー－【バキバキビックサンダー】（ラッシュしたとき）

@@ -41,6 +41,7 @@ import {
   RK11_SP1_RULE,
   rk11TurnPayloads,
 } from "./rk11Fields";
+import { swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -732,6 +733,10 @@ CHOICE_CONFIRMERS[SHIPPU_EFFECT_ID] = (state, playerId) => {
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-223", `${SHIPPU_EFFECT_ID}:${names.join(",")}`) };
 };
+
+// SR-006【超忍法・分身魔球】: お互いの山札の上3枚を、オモテにする前に持ち主が手札のカードと差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, SHIPPU_EFFECT_ID, (s, p) => Math.min(3, s.players[opponent(p.playerId)].deck.length), (_s, p) => opponent(p.playerId));
+swapsBeforeConfirm(CHOICE_CONFIRMERS, SHIPPU_EFFECT_ID, (s, p) => Math.min(3, s.players[p.playerId].deck.length));
 
 /** ライドせずに出た威吹鬼の直前が特徴「猛士」を持つユニットなら RC の効果を発動する（rules/battleEntry.ts から呼ぶ）。対象外なら null。 */
 export function rk11IbukiOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {

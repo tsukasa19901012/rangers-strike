@@ -179,7 +179,7 @@ import {
 import {
   hidoraEggLog,
   infiniteChainLog,
-  resolveHidoraEgg,
+  resolveHidoraEgg, hidoraEggSwapsFirst,
   resolveInfiniteChain,
 } from "../rules/legend2/operations";
 import {
@@ -438,6 +438,7 @@ import {
 } from "../rules/fieldActivatedAbilities";
 import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
+import { gateRevealSwaps } from "../rules/promo/promoRegistry";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effectStep";
@@ -3594,6 +3595,9 @@ function applyActionCore(
       }
       // 「山札の上から…をオモテにしてもよい」を発動する: 確認を外し、山札のカードを見せて同じ選択を続ける（rules/revealGate.ts）。
       {
+        // 発動してから山札の上をオモテにする効果は、オモテにする前に分身魔球（SR-006）を挟む（rules/promo/promoRegistry.ts）。
+        const swaps = gateRevealSwaps(state);
+        if (swaps) return ok(swaps, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
         const revealed = openRevealGate(state);
         if (revealed?.empty) {
           // 候補が無い: 発動して何も選ばなかったのと同じ（確認を外した選択の見送り。山札のシャッフル等の続きを行う）。
@@ -4446,14 +4450,12 @@ function applyActionCore(
       }
       if (isHidoraEggUsed(player)) return fail("already_used");
 
-      const result = resolveHidoraEgg(state, playerId);
-      const nextPlayer = addRushPhaseRuleModifier(result.state.players[playerId], RUSH_PHASE_RULE_IDS.HIDORA_EGG, {
-        sourceCardId: "RS-071",
-      });
-      return ok(
-        { ...result.state, ...updatePlayer(result.state, playerId, nextPlayer) },
-        hidoraEggLog(playerId, result.detail, state.definitions),
-      );
+      const marked = { ...state, ...updatePlayer(state, playerId, addRushPhaseRuleModifier(player, RUSH_PHASE_RULE_IDS.HIDORA_EGG, { sourceCardId: "RS-071" })) };
+      // SR-006【超忍法・分身魔球】を先に挟む（rules/legend2/operations.ts）。
+      const swaps = hidoraEggSwapsFirst(marked, playerId);
+      if (swaps) return ok(swaps, hidoraEggLog(playerId, "shuriken", state.definitions));
+      const result = resolveHidoraEgg(marked, playerId);
+      return ok(result.state, hidoraEggLog(playerId, result.detail, state.definitions));
     }
 
     case "activate_resident_operation": {

@@ -34,7 +34,7 @@ import { finishForeignTagBold, registerForeignTagBold, registerTagResident } fro
 import { turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { registerDeckRevealStep, revealWithSwaps } from "../promo/promoRegistry";
+import { registerDeckRevealStep, revealWithSwaps, swapsBeforeConfirm } from "../promo/promoRegistry";
 import {
   RK13_FEMALE_DESTROYED_RULE,
   RK13_KICK_RULE,
@@ -993,6 +993,9 @@ CHOICE_CONFIRMERS[SCOUT_EFFECT_ID] = (state, playerId) => {
     log: logFor(state, playerId, "RK-270", `${SCOUT_EFFECT_ID}:reveal:${cardName(state.definitions, top.cardId)}`),
   };
 };
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, SCOUT_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 CHOICE_RESOLVERS[SCOUT_PLACE_EFFECT_ID] = (state, playerId, where) => {
   const pending = state.pendingEffectChoice!;

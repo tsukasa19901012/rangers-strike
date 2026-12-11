@@ -55,6 +55,16 @@ function registry(): Registry {
 
 export const XG2_KEYWORD_PREFIX = "xg2::";
 
+/** 登録した選択の解決（分身魔球を先に挟む包み等に使う）。 */
+export function xg2ChoiceResolvers(): Record<string, ChoiceResolver> {
+  return registry().resolvers;
+}
+
+/** 登録した選択の確定（分身魔球を先に挟む包み等に使う）。 */
+export function xg2ChoiceConfirmers(): Record<string, ChoiceSkipper> {
+  return registry().confirmers;
+}
+
 export function registerXg2Choice(effectId: string, handlers: { resolve?: ChoiceResolver; skip?: ChoiceSkipper; confirm?: ChoiceSkipper }): void {
   registry().resolvers[effectId] = handlers.resolve ?? (() => ({ error: "invalid_target" }));
   if (handlers.skip) registry().skippers[effectId] = handlers.skip;

@@ -40,6 +40,7 @@ import { rk1LeaveCounterConditionMet, rk1OngekiMarked } from "../rk/rk1NamedEffe
 import { rk11KyosukeTreatsAsWritten } from "../rk/rk11Fields";
 import { rk14ActsAsVehicle } from "../rk/rk14Fields";
 import { MULTI_PACK_CARD_ID, TURBO_UNIT_CARD_ID, hasRm1MultiPack, rm1CostNumber, rm1ResidentActive, rm1ResidentCount } from "./rm1Fields";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -420,7 +421,7 @@ CHOICE_RESOLVERS[BELT_UNIT_EFFECT_ID] = (state, playerId, instanceId) => {
 
 const KYOJU_EFFECT_ID = "rm004_kyoju_tokuso";
 
-function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function applyKyojuReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const pid = ctx.playerId;
   const enemyId = opponent(pid);
   const damage = state.players[pid].power.filter((c) => c.faceDown).length;
@@ -436,7 +437,7 @@ function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
       phasePlayerId: ctx.phasePlayerId,
       effectId: `${KYOJU_EFFECT_ID}_beast`,
       sourceCardId: "RM-004",
-      sourceInstanceId: ctx.operationInstanceId,
+      sourceInstanceId: ctx.sourceInstanceId,
       fromZone: "deck",
       candidates: beasts.map((c) => c.instanceId),
       maxCount: beasts.length,
@@ -467,12 +468,14 @@ function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
     })
     .map((c) => c.instanceId);
   // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
-  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(next, pid), lookCtx(ctx), "RM-004"), detail: log };
+  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(next, pid), { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "RM-004"), detail: log };
   return {
-    state: openAfter(next, { ...base(ctxBase(ctx), "RM-004"), effectId: KYOJU_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
+    state: openAfter(next, { ...base({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "RM-004"), effectId: KYOJU_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
     detail: log,
   };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyKyoju = keywordRevealWithSwaps("rm004_kyoju_swaps", "RM-004", (s, c) => s.players[c.playerId].power.filter((x) => x.faceDown).length, applyKyojuReveal, undefined, (c) => opponent(c.playerId));
 
 CHOICE_RESOLVERS[KYOJU_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

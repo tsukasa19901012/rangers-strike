@@ -40,6 +40,7 @@ import { destroyStriker } from "../strikeReactions";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -416,7 +417,7 @@ const VEHICLE_ENTER: Record<string, (state: GameState, playerId: PlayerId, vehic
 //  ホールド状態で置く。置けなかったカードと、それ以外のカードは、相手が好きな順で山札の上に戻す。」（atwiki/page-200）。強制。
 // 戻すカードが2枚なら、相手が番号を付けて山札の上の順を選ぶ（rules/deckOrder.ts。1番が一番上）。
 
-function applyDenpaNage(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function denpaNageReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const revealed = state.players[enemyId].deck.slice(0, 2);
   if (revealed.length === 0) return { state, detail: "rk025:empty" };
@@ -446,12 +447,14 @@ function applyDenpaNage(state: GameState, ctx: GrantKeywordContext): GrantKeywor
   });
   const order = deckOrderChoice(
     next,
-    { playerId: enemyId, phasePlayerId: ctx.phasePlayerId, sourceCardId: "RK-025", sourceInstanceId: ctx.triggerSourceInstanceId },
+    { playerId: enemyId, phasePlayerId: ctx.phasePlayerId, sourceCardId: "RK-025", sourceInstanceId: ctx.sourceInstanceId },
     back.map((c) => c.instanceId),
     "top",
   );
   return { state: order ? openOrQueue(next, order) : next, detail: "rk025:denpa_nage" };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上2枚をオモテにする前に、山札の持ち主（相手）が1枚ずつ手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyDenpaNage = keywordRevealWithSwaps("rk025_denpa_nage_swaps", "RK-025", 2, denpaNageReveal, undefined, (c) => opponent(c.playerId));
 
 // ---------------------------------------------------------------------------
 // RK-026 がんがんじい

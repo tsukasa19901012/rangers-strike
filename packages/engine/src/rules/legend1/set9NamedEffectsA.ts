@@ -32,6 +32,7 @@ import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { getNumberComboEffect, isSameCardIdentity } from "@rangers-strike/cards";
 import { applyNumberComboEffect } from "../numberComboEffects";
 import { zordMaterialFeatures } from "../zordFeatureContext";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -395,8 +396,29 @@ function setFalcon(state: GameState, falcon: NonNullable<GameState["set9aState"]
   return { ...state, set9aState: { ...(state.set9aState ?? {}), falcon } };
 }
 
-/** 1回実行する（山札の上をオモテにする）。 */
+// SR-006【超忍法・分身魔球】: 1回ごとに、山札の上をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+const FALCON_SWAPS = "rs607_falcon_swaps";
+registerDeckRevealContinuation(FALCON_SWAPS, (state) => ({ state: continueFalcon(runFalconOnceNow(state)) }));
+
+/** 1回実行する（分身魔球を挟めるなら先に挟む）。 */
 function runFalconOnce(state: GameState): GameState {
+  const falcon = state.set9aState?.falcon;
+  if (!falcon || falcon.remaining <= 0 || state.players[falcon.playerId].deck.length === 0) return runFalconOnceNow(state);
+  const orig: PendingEffectChoice = {
+    playerId: falcon.playerId,
+    phasePlayerId: falcon.phasePlayerId,
+    sourceCardId: "RS-607",
+    sourceInstanceId: falcon.sourceInstanceId,
+    effectId: FALCON_SWAPS,
+    kind: "confirm",
+    validInstanceIds: [],
+    selectedInstanceIds: [],
+  };
+  return startDeckTopSwaps({ ...state, activePlayer: falcon.phasePlayerId }, orig, 1, FALCON_SWAPS) ?? runFalconOnceNow(state);
+}
+
+/** 1回実行する（山札の上をオモテにする）。 */
+function runFalconOnceNow(state: GameState): GameState {
   const falcon = state.set9aState?.falcon;
   if (!falcon) return state;
   const pid = falcon.playerId;

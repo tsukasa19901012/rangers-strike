@@ -44,19 +44,10 @@ import {
 import { XG2_NIHONTO_KEY, XG2_ZENTOAKU_KEY, XG2_ZOOKA_KEY, xg2ActsAsVehicle } from "./xg2Fields";
 import { xg2PutInOwnersZone } from "./xg2aEffects";
 import { registerXg2FieldAbility, registerXg2MountedVehicleEnter } from "./xg2dEffects";
-import {
-  XG2_ZONE_COMMAND,
-  costNumber,
-  metaOf,
-  ownTurn,
-  placeInOwnersZone,
-  registerXg2Choice,
-  registerXg2Keyword,
-  simpleSkipXg2,
-  xg2Hook,
-} from "./xg2Core";
+import { XG2_ZONE_COMMAND, costNumber, metaOf, ownTurn, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -241,6 +232,9 @@ registerXg2Choice(LASER_EFFECT_ID, {
   },
   skip: simpleSkipXg2(),
 });
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(xg2ChoiceResolvers(), LASER_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG2-085 隊員コード153 ショウ【日本刀】（NC）「このターン、OTまたはDAを持つすべての敵軍SユニットはBP-1000される。（BP0以下になったユニットは

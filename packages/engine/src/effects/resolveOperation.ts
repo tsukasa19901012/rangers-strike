@@ -91,9 +91,15 @@ function applyBpBoost(ctx: EffectContext, amount: number): EffectOutcome {
   };
 }
 
+// RS-004: SR-006【超忍法・分身魔球】で、3枚をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+const DENJI_SWAPS = "rs004_denji_swaps";
+registerDeckRevealStep(DENJI_SWAPS, (state, c) => startDenjiMachineChoice(state, c.playerId, c.phasePlayerId, c.sourceCardId) ?? state);
+
 function resolveDenjiMachine(ctx: EffectContext): EffectOutcome {
   const player = ctx.state.players[ctx.playerId];
   if (player.deck.length < 3) return fail(ctx.state, "insufficient_deck");
+  const swapped = deckRevealSwapsFirst(ctx.state, ctx.playerId, { playerId: ctx.playerId, phasePlayerId: ctx.playerId, sourceCardId: ctx.operationCardId }, 3, DENJI_SWAPS);
+  if (swapped) return { state: swapped, detail: "denji:shuriken", discardOperation: true };
 
   const withChoice = startDenjiMachineChoice(
     ctx.state,

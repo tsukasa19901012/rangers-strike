@@ -315,6 +315,8 @@ XG1_RESOLVERS[SAILING_JUMP_EFFECT_ID] = (state, playerId) => {
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG1-049", `${SAILING_JUMP_EFFECT_ID}:${top?.cardId ?? "none"}:${bottom ? "bottom" : "top"}`) };
 };
 XG1_SKIPPERS[SAILING_JUMP_EFFECT_ID] = simpleSkip();
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(XG1_RESOLVERS, SAILING_JUMP_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG1-050 ライダーシンドローム（オペレーション）
