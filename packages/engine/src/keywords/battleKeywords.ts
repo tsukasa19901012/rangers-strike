@@ -20,6 +20,7 @@ import {
 } from "../core/scopedModifiers";
 import { cardHasGrantKeyword, listCardGrantKeywords, stackedEquipmentGrantsWing } from "../dsl/promotedKeywordBridge";
 import { battlePositionOneBased } from "../rules/fractionalSp";
+import { logicalBattlePosition } from "../rules/battleLine";
 import { srBigBatonTaxisCategory } from "../rules/srEffects";
 import { isBattleBlocked, markBattleBlocked } from "../rules/turnModifiers";
 import { RESTRICTION_IDS } from "../types/scopedModifiers";
@@ -116,21 +117,24 @@ export function taxisSpFloor(
   playerId: PlayerId,
   instance: CardInstance,
 ): number {
-  const player = state.players[playerId];
-  const index = player.battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index <= 0) return 0;
-
-  const left = player.battle[index - 1]!;
-  const taxisCategory =
-    parseTaxisCategory(left.cardId) ??
-    srBigBatonTaxisCategory(state, playerId, left.cardId) ??
-    // RS-610 秘伝ディスク: 特徴「侍」を持つユニットはタクスMA を得る（rules/legend1/set9NamedEffectsA.ts）。
-    set9ATaxisCategory(state, playerId, left) ??
-    // XP-018 ゴールド寿司「MAがあればタクスMAを得る」（rules/promo/xp2Effects.ts）。
-    (promoGrantsKeyword(state, playerId, left.instanceId, "taxis_MA") ? "MA" : null);
+  const battle = state.players[playerId].battle;
+  // 位置はバトルエリアの並び（ライド中のビークルとライダーは1つ）で数える（rules/battleLine.ts）。
+  const position = logicalBattlePosition(battle, instance.instanceId);
+  if (position === null || position <= 1) return 0;
+  const holderPosition = position - 1;
+  // 「これの次に並ぶ」: 1つ前の並びにいるユニット（ライド中ならビークルかライダー）がタクスを持つ。
+  const taxisCategory = battle
+    .filter((c) => logicalBattlePosition(battle, c.instanceId) === holderPosition)
+    .map((left) =>
+      parseTaxisCategory(left.cardId) ??
+      srBigBatonTaxisCategory(state, playerId, left.cardId) ??
+      // RS-610 秘伝ディスク: 特徴「侍」を持つユニットはタクスMA を得る（rules/legend1/set9NamedEffectsA.ts）。
+      set9ATaxisCategory(state, playerId, left) ??
+      // XP-018 ゴールド寿司「MAがあればタクスMAを得る」（rules/promo/xp2Effects.ts）。
+      (promoGrantsKeyword(state, playerId, left.instanceId, "taxis_MA") ? "MA" : null),
+    )
+    .find((c) => c !== null) ?? null;
   if (!taxisCategory) return 0;
-
-  const holderPosition = index;
   if (holderPosition !== TAXIS_POSITION[taxisCategory]) return 0;
 
   const def = getDefinition(state.definitions, instance.cardId);

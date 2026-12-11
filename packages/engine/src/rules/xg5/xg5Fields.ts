@@ -17,6 +17,9 @@ import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import type { Xg5Flag } from "./xg5Types";
 import { hasTurnRuleModifier } from "../../core/scopedModifiers";
+import { logicalBattlePosition } from "../battleLine";
+import { alignedFractionSp } from "../fractionalSp";
+import { crossReductionFor } from "../../keywords/battleKeywords";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -156,7 +159,8 @@ export function xg5EffectiveSp(state: Pick<GameState, "players" | "definitions">
   if (
     state.xg5?.flags?.some((f) => f.kind === "xg5-074" && f.playerId === playerId && f.target === instance.instanceId && f.turn === state.turn) &&
     state.definitions[instance.cardId]?.sp == null &&
-    state.players[playerId].battle.findIndex((c) => c.instanceId === instance.instanceId) === 2
+    // 「SP1/3」: 分母の位置（ライド中のビークルとライダーは1つ。左側のクロスで分母が減る）なら SP1（rules/fractionalSp.ts）。
+    alignedFractionSp("1/3", logicalBattlePosition(state.players[playerId].battle, instance.instanceId) ?? 0, crossReductionFor(state.players[playerId].battle, instance.instanceId)) === 1
   ) {
     sp = Math.max(sp, 1);
   }
