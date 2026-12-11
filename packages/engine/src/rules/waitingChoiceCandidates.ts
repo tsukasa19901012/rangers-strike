@@ -1,5 +1,6 @@
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { promoteDeferredBattleEntry } from "./battleEntry";
+import { refreshesWhileWaiting } from "./choiceRefreshers";
 import { openEffectChoice } from "./pendingChoices";
 
 /**
@@ -15,6 +16,7 @@ import { openEffectChoice } from "./pendingChoices";
  *
  * 場所は、ラッシュエリアとバトルエリアをまとめて「場」とし、ほかはゾーンごと（場の中の移動では外さない）。
  * 待っている間に新しく候補になるカードを足すのは効果ごとの作り直し（rules/choiceRefreshers.ts）の担当。
+ * 作り直しを登録した効果（registerWaitingChoiceRefresher）は、待っている選択に refreshOnOpen も付け、開くときの盤面で候補を作り直す。
  */
 
 /** カードを選ぶ選択の種類（候補がカードのインスタンスID）。言葉で答える選択や処理の順番（simultaneous_order）は見ない。 */
@@ -58,7 +60,13 @@ function stampChoice(choice: PendingEffectChoice, at: Map<string, string>): Pend
     const where = at.get(id);
     if (where) from[id] = where;
   }
-  return Object.keys(from).length > 0 ? { ...choice, waitingFrom: from } : choice;
+  const refresh = !choice.refreshOnOpen && refreshesWhileWaiting(choice.effectId);
+  if (Object.keys(from).length === 0 && !refresh) return choice;
+  return {
+    ...choice,
+    ...(Object.keys(from).length > 0 ? { waitingFrom: from } : {}),
+    ...(refresh ? { refreshOnOpen: { key: choice.effectId } } : {}),
+  };
 }
 
 /** v の中の待っている選択に印を付ける（変わったところだけ新しいオブジェクトにする）。open は開いている選択（印を付けない）。 */

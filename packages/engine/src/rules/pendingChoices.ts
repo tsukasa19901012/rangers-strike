@@ -111,7 +111,7 @@ import {
 import { completeToPowerOnDestroyChoice } from "./toPowerOnDestroy";
 import { hasSeabedSurvey } from "./legend2/fieldEffects";
 import { promoteDeferredBattleEntry } from "./battleEntry";
-import { getChoiceRefresher } from "./choiceRefreshers";
+import { getChoiceRefresher, registerWaitingChoiceRefresher } from "./choiceRefreshers";
 import { acceptOptionalEffect } from "./optionalEffects";
 import {
   afterCommandCardsLeft,
@@ -923,7 +923,8 @@ export function openEffectChoice(
       if (choice.resumeChoice) return openEffectChoice(state, choice.resumeChoice);
       return promoteDeferredBattleEntry({ ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId });
     }
-    choice = { ...refreshed, refreshOnOpen: undefined };
+    // 開くときの盤面で作り直したので、待っていたときの場所の印（waitingFrom）はもう使わない。
+    choice = { ...refreshed, refreshOnOpen: undefined, waitingFrom: undefined };
   }
   const guarded = withoutOpponentProtectedTargets(state, choice);
   if (!guarded) {
@@ -2389,13 +2390,25 @@ export function applyConfirmEffectChoice(
   return { error: "invalid_choice_kind" };
 }
 
+/** RS-035【ティラノソニック】の最初の候補（自軍の場の BP5000 以下のユニット）。 */
+function tyrannoSonicOwnTargets(state: GameState, rusherId: PlayerId): string[] {
+  return collectFieldUnitIds(state, rusherId, 5000);
+}
+
+// ほかの選択の後ろで待ったあとに開くときは、そのときの自軍の場から選ぶ（自軍を選んだ後の敵軍の段はそのまま）。
+registerWaitingChoiceRefresher("tyranno_sonic", (state, choice) => {
+  if (choice.step !== "own") return choice;
+  const ids = tyrannoSonicOwnTargets(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
+
 export function startTyrannoSonicChoice(
   state: GameState,
   rusherId: PlayerId,
   sourceCardId: string,
   phasePlayerId: PlayerId,
 ): GameState | null {
-  const ownTargets = collectFieldUnitIds(state, rusherId, 5000);
+  const ownTargets = tyrannoSonicOwnTargets(state, rusherId);
   if (ownTargets.length === 0) return null;
   return openEffectChoice(state, {
     playerId: rusherId,
@@ -2454,6 +2467,25 @@ function withoutHoldBlockedCommands(
   });
 }
 
+/** コマンドを選ぶ選択の候補（playerId のコマンドゾーンの commandFilter のコマンド。ホールドできないものは除く）。 */
+export function commandChoiceCandidates(
+  state: GameState,
+  params: {
+    playerId: PlayerId;
+    sourceCardId: string;
+    commandFilter: "held" | "released" | "any";
+    commandAction: PendingEffectChoice["commandAction"];
+    validInstanceIds?: string[];
+  },
+): string[] {
+  return withoutHoldBlockedCommands(
+    state,
+    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
+    params.commandAction,
+    params.sourceCardId,
+  );
+}
+
 export function startMultiCommandChoice(
   state: GameState,
   params: {
@@ -2469,12 +2501,7 @@ export function startMultiCommandChoice(
     sourceInstanceId?: string;
   },
 ): GameState | null {
-  const valid = withoutHoldBlockedCommands(
-    state,
-    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
-    params.commandAction,
-    params.sourceCardId,
-  );
+  const valid = commandChoiceCandidates(state, params);
   if (valid.length === 0 && !params.optional) return null;
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
@@ -2508,12 +2535,7 @@ export function startSelectCommandChoice(
     selectCount?: number;
   },
 ): GameState | null {
-  const valid = withoutHoldBlockedCommands(
-    state,
-    params.validInstanceIds ?? collectCommandIds(state, params.playerId, params.commandFilter),
-    params.commandAction,
-    params.sourceCardId,
-  );
+  const valid = commandChoiceCandidates(state, params);
   const selectCount = params.selectCount ?? 1;
   if (valid.length === 0 || valid.length < selectCount) return null;
   return openEffectChoice(state, {
@@ -6071,6 +6093,7 @@ export {
   collectCommandIds,
   collectPowerIds,
   collectEnemyRushSmallIds,
+  withoutHoldBlockedCommands,
 };
 
 function findCardOwnerCardId(state: GameState, instanceId: string): string {

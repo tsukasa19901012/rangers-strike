@@ -16,7 +16,7 @@ import { rk2BlocksDefenderCounters, rk2UsePrintedDefenderBp } from "./rk/rk2Unit
 import { rk4UsePrintedDefenderBp } from "./rk/rk4UnitEffects";
 import { rk3AttackerBattleBonus, rk3DefenderBattleBonus } from "./rk/rk3UnitEffects";
 import { activeOnAttackNamedEffect, namedEffectActive } from "./ncGatedEffects";
-import type { CardInstance, GameState, PendingBattle, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../types/game";
 import {
   bpSetValueOf,
   cardCategories,
@@ -64,10 +64,13 @@ import { findBattleAttacker, findInZone, opponent, removeAt, updatePlayer, turnP
 import { applyDamageToPlayer } from "./damagePayment";
 import { buildLogEntry } from "../log/formatLog";
 import { patchPlayer } from "./playerPatches";
+import { registerWaitingChoiceRefresher } from "./choiceRefreshers";
 import {
   collectAnyFieldUnitIds,
   collectCommandIds,
   collectFieldUnitIds,
+  collectPowerIds,
+  commandChoiceCandidates,
   openEffectChoice,
   startMultiCommandChoice,
   startPitInDiveOrderChoice,
@@ -469,6 +472,56 @@ function pickWeakestUnit(
   return best;
 }
 
+// ---------------------------------------------------------------------------
+// 選択の候補（選択を作るときと、ほかの選択の後ろで待ったあとに開くときの作り直しで同じ関数を使う）。
+// 待っている間に出てきたユニット・ホールドされたコマンド・パワーに置かれたカード等も、開くときに条件を満たせば候補に入る
+// （2026-12-11 全カードの確認の続き。rules/choiceRefreshers.ts registerWaitingChoiceRefresher）。
+
+/** RS-046【アーマーアタック】: 敵軍バトルエリアの BP8000 以下のユニット。 */
+function armorAttackTargets(state: GameState, rusherId: PlayerId): string[] {
+  return collectFieldUnitIds(state, opponent(rusherId), 8000, ["battle"]);
+}
+
+/** RS-036【モスブリザード】: 相手（選ぶ人）のリリース状態のコマンドを 2 つ（1 つしかなければ 1 つ）。 */
+const MOSS_BLIZZARD_COUNT = 2;
+function mossBlizzardTargets(state: GameState, chooserId: PlayerId, sourceCardId: string): string[] {
+  return commandChoiceCandidates(state, { playerId: chooserId, sourceCardId, commandFilter: "released", commandAction: "hold" });
+}
+
+/** RS-039【プテラビーム】: 敵軍コマンドゾーンのホールド状態のカード（「相手に選ばれない」カードは除く。atwiki/page-81 Q2）。 */
+function pteraBeamTargets(state: GameState, rusherId: PlayerId): string[] {
+  const enemyId = opponent(rusherId);
+  return collectCommandIds(state, enemyId, "held").filter((id) => {
+    const cmd = state.players[enemyId].command.find((c) => c.instanceId === id);
+    return !cmd || !cardNotSelectableByOpponent(cmd.cardId);
+  });
+}
+
+/** RS-050【爆竜電撃ドリルスピン】: 敵軍バトルエリアの BP4000 以下のユニット。 */
+const DESTROY_ENEMY_BP4000_MAX_BP = 4000;
+function destroyEnemyTargets(state: GameState, playerId: PlayerId, maxBp: number): string[] {
+  return collectFieldUnitIds(state, opponent(playerId), maxBp, ["battle"]);
+}
+
+/** RS-043【ジャッジメントソード】: 自軍パワーゾーンのダメージ以外のカードを 2 枚。 */
+const JUDGMENT_SWORD_COUNT = 2;
+
+const withIds = (choice: PendingEffectChoice, ids: string[], min = 1): PendingEffectChoice | null =>
+  ids.length >= min ? { ...choice, validInstanceIds: ids } : null;
+
+registerWaitingChoiceRefresher("armor_attack", (state, choice) => withIds(choice, armorAttackTargets(state, choice.playerId)));
+registerWaitingChoiceRefresher("moss_blizzard", (state, choice) => {
+  const ids = mossBlizzardTargets(state, choice.playerId, choice.sourceCardId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids, selectCount: Math.min(MOSS_BLIZZARD_COUNT, ids.length) } : null;
+});
+registerWaitingChoiceRefresher("ptera_beam", (state, choice) => withIds(choice, pteraBeamTargets(state, choice.playerId)));
+registerWaitingChoiceRefresher("destroy_enemy_bp4000", (state, choice) =>
+  withIds(choice, destroyEnemyTargets(state, choice.playerId, DESTROY_ENEMY_BP4000_MAX_BP)),
+);
+registerWaitingChoiceRefresher("judgment_sword", (state, choice) =>
+  withIds(choice, collectPowerIds(state, choice.playerId), choice.selectCount ?? JUDGMENT_SWORD_COUNT),
+);
+
 /** ラッシュ時の固有名効果 — 対象がある場合プレイヤー選択を開く。 */
 export function resolveNamedOnRushEffects(
   state: GameState,
@@ -489,7 +542,7 @@ export function resolveNamedOnRushEffects(
 
   switch (named.effectId) {
     case "armor_attack": {
-      const targets = collectFieldUnitIds(nextState, enemyId, 8000, ["battle"]);
+      const targets = armorAttackTargets(nextState, rusherPlayerId);
       const withChoice = startSelectUnitChoice(nextState, {
         playerId: rusherPlayerId,
         effectId: "armor_attack",
@@ -518,10 +571,11 @@ export function resolveNamedOnRushEffects(
         sourceCardId: found.card.cardId,
         phasePlayerId,
         // ルール: R-ERR-RS036 — リリース状態のコマンドを2つ（1つしかなければ1つ）必ずホールドする。
-        selectCount: 2,
+        selectCount: MOSS_BLIZZARD_COUNT,
         commandFilter: "released",
         commandAction: "hold",
         optional: false,
+        validInstanceIds: mossBlizzardTargets(nextState, enemyId, found.card.cardId),
       });
       if (withChoice) nextState = withChoice;
       break;
@@ -536,10 +590,7 @@ export function resolveNamedOnRushEffects(
         commandFilter: "held",
         commandAction: "discard",
         // 「相手に選ばれない」ユニットカード（ガタックRF 等）はホールド状態でも選べない（atwiki/page-81 Q2）。
-        validInstanceIds: collectCommandIds(nextState, enemyId, "held").filter((id) => {
-          const cmd = nextState.players[enemyId].command.find((c) => c.instanceId === id);
-          return !cmd || !cardNotSelectableByOpponent(cmd.cardId);
-        }),
+        validInstanceIds: pteraBeamTargets(nextState, rusherPlayerId),
       });
       if (withChoice) nextState = withChoice;
       break;
@@ -706,7 +757,7 @@ export function tryStartConditionalChoice(
       sourceCardId: card.cardId,
       sourceInstanceId: card.instanceId,
       phasePlayerId,
-      selectCount: 2,
+      selectCount: JUDGMENT_SWORD_COUNT,
       optional: true,
     });
   }
@@ -1020,8 +1071,7 @@ export function tryStartDestroyEnemyChoice(
   maxBp: number,
   phasePlayerId: PlayerId,
 ): GameState | null {
-  const enemyId = opponent(playerId);
-  const targets = collectFieldUnitIds(state, enemyId, maxBp, ["battle"]);
+  const targets = destroyEnemyTargets(state, playerId, maxBp);
   return startSelectUnitChoice(state, {
     playerId,
     effectId: "destroy_enemy_bp4000",
