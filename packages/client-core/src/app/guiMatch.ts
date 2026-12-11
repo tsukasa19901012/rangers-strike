@@ -302,6 +302,11 @@ export class GuiMatch {
   private endTurnOn: number | null = null;
   /** Session version the battle-entry popup was opened on (it opens once per entry; closed, the board plays as before). */
   private entryAsked = -1;
+  /**
+   * The wing unit the human just held (hold_for_wing): its attack opens as a popup like a battle entry's, on the next sync
+   * (2026-12-11「アタックと同じ挙動やUIにしたい」: before, nothing opened and the unit had to be tapped again).
+   */
+  private wingAsk: string | null = null;
   /** Session version the start-phase popup was opened on (it opens again after each step). */
   private startAsked = -1;
 
@@ -474,7 +479,11 @@ export class GuiMatch {
    */
   private askBattleEntry(): void {
     const pending = this.state().pendingBattleEntry;
-    if (!pending || pending.playerId !== HUMAN || this.entryAsked === this.session.version) return;
+    if (!pending) {
+      this.askWingAttack();
+      return;
+    }
+    if (pending.playerId !== HUMAN || this.entryAsked === this.session.version) return;
     if (this.mode.kind !== "board" || this.endTurnOn !== null || this.revealOpen || !this.humanActive()) return;
     if (!this.options().some((o) => o.action.type !== "pass_battle_entry")) return;
     const at = this.findTile(pending.instanceId);
@@ -484,7 +493,25 @@ export class GuiMatch {
     this.openEntryPopup(pending.instanceId);
   }
 
-  private openEntryPopup(instanceId: string): void {
+  /**
+   * Right after the human holds a unit for ウイング: its attack opens as a popup by the unit, as a battle entry's does
+   * (「アタック（相手を選ぶ）」 first, a tap on a lit enemy attacks it at once), with 「ウイングのホールドをやめる」 last.
+   * Once per hold; closed, the board plays as before (tapping the unit opens its moves).
+   */
+  private askWingAttack(): void {
+    const id = this.wingAsk;
+    if (id === null) return;
+    if (this.mode.kind !== "board" || this.endTurnOn !== null || this.revealOpen || !this.humanActive() || this.dialogShown()) return;
+    this.wingAsk = null;
+    if (!this.allItems().some((item) => item.option.action.type === "battle" && item.option.action.attackerInstanceId === id)) return;
+    const at = this.findTile(id);
+    if (!at) return;
+    this.entryAsked = this.session.version;
+    this.setFocus(at.row, at.index);
+    this.openEntryPopup(id, true);
+  }
+
+  private openEntryPopup(instanceId: string, wing = false): void {
     const name = this.instanceName(instanceId);
     const verbs = this.cardVerbs(instanceId).map((verb) => {
       const type = verb.items[0]!.option.action.type;
@@ -495,7 +522,7 @@ export class GuiMatch {
     verbs.sort((a, b) => rank(a) - rank(b));
     const pass = this.allItems().find((item) => item.option.action.type === "pass_battle_entry");
     if (pass) verbs.push({ label: "何もしない", items: [pass] });
-    this.openPopup(`${name}がバトルエリアへ`, this.focusedRect(), verbs);
+    this.openPopup(wing ? `${name}がウイングでアタック` : `${name}がバトルエリアへ`, this.focusedRect(), verbs);
     if (this.mode.kind === "popup") this.mode.entry = instanceId;
   }
 
@@ -1194,6 +1221,8 @@ export class GuiMatch {
     this.mode = { kind: "board" };
     const result = this.session.chooseHuman(item.index);
     this.message = result.ok ? `あなた: ${result.label}` : `エラー: ${result.error}`;
+    const action = item.option.action;
+    this.wingAsk = result.ok && action.type === "hold_for_wing" ? action.instanceId : null;
     if (result.ok && item.payWith) {
       // The rush opened its payment window: hold the コール unit the player started from.
       const options = this.session.humanOptions();
@@ -1370,11 +1399,16 @@ export class GuiMatch {
       const result = this.execute(items[0]!);
       // ウイングのホールドを相手のカードに落としたとき: ホールドの後、そのカードへのアタックが1通りならそのまま続ける。
       if (result.ok && items[0]!.option.action.type === "hold_for_wing" && to.instanceId) {
+        // Dropped on the enemy: attack it now. The wing popup opens only when that attack is not the one move.
+        const ask = this.wingAsk;
+        this.wingAsk = null;
         this.sync();
         const attack = this.allItems().filter(
           (item) => item.option.action.type === "battle" && actionSubjectId(item.option.action) === fromId && dropOnCard(item.option.action, to, fromId),
         );
         if (attack.length === 1 && this.mode.kind === "board" && !this.dialogShown()) return this.execute(attack[0]!);
+        this.wingAsk = ask;
+        this.askBattleEntry();
       }
       return result;
     }
