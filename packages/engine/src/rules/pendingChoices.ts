@@ -166,6 +166,7 @@ import { isRk8ChoiceEffect, tryConfirmRk8Choice, tryResolveRk8Choice, trySkipRk8
 import { isRk9ChoiceEffect, tryConfirmRk9Choice, tryResolveRk9Choice, trySkipRk9Choice } from "./rk/rk9UnitEffects";
 import { isRk10ChoiceEffect, tryConfirmRk10Choice, tryResolveRk10Choice, trySkipRk10Choice } from "./rk/rk10UnitEffects";
 import { isRk11ChoiceEffect, tryConfirmRk11Choice, tryResolveRk11Choice, trySkipRk11Choice } from "./rk/rk11UnitEffects";
+import { isBattleDanceChoiceEffect, tryResolveBattleDanceChoice, trySkipBattleDanceChoice } from "./battleDance";
 import { isRk12ChoiceEffect, tryConfirmRk12Choice, tryResolveRk12Choice, trySkipRk12Choice } from "./rk/rk12UnitEffects";
 import { isRk13ChoiceEffect, tryConfirmRk13Choice, tryResolveRk13Choice, trySkipRk13Choice } from "./rk/rk13UnitEffects";
 import { isRk14ChoiceEffect, tryConfirmRk14Choice, tryResolveRk14Choice, trySkipRk14Choice } from "./rk/rk14UnitEffects";
@@ -715,6 +716,7 @@ export function isValidEffectChoiceTarget(
     isRk9ChoiceEffect(pending.effectId) ||
     isRk10ChoiceEffect(pending.effectId) ||
     isRk11ChoiceEffect(pending.effectId) ||
+    isBattleDanceChoiceEffect(pending.effectId) ||
     isRk12ChoiceEffect(pending.effectId) ||
     isRk13ChoiceEffect(pending.effectId) ||
     isRk14ChoiceEffect(pending.effectId) ||
@@ -3317,6 +3319,8 @@ export function skipEffectChoice(state: GameState, playerId: PlayerId): ChoiceOu
   if (rk10) return rk10;
   const rk11 = trySkipRk11Choice(state, playerId);
   if (rk11) return rk11;
+  const battleDance = trySkipBattleDanceChoice(state, playerId);
+  if (battleDance) return battleDance;
   const rk12 = trySkipRk12Choice(state, playerId);
   if (rk12) return rk12;
   const rk13 = trySkipRk13Choice(state, playerId);
@@ -3673,6 +3677,8 @@ export function applyEffectChoiceSelect(
   if (rk10) return rk10;
   const rk11 = tryResolveRk11Choice(state, playerId, instanceId);
   if (rk11) return rk11;
+  const battleDance = tryResolveBattleDanceChoice(state, playerId, instanceId);
+  if (battleDance) return battleDance;
   const rk12 = tryResolveRk12Choice(state, playerId, instanceId);
   if (rk12) return rk12;
   const rk13 = tryResolveRk13Choice(state, playerId, instanceId);

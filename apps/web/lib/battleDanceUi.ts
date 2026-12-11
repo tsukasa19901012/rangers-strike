@@ -36,7 +36,8 @@ export function listBattleDanceTargetsForCommands(
   const ids = new Set<string>();
   for (const action of legalActions) {
     if (action.type !== "battle_dance_retreat") continue;
-    if (!sameBattleDanceCommandPair(action.commandInstanceIds, commandInstanceIds)) continue;
+    // コマンドを指定しない行動（リリース状態が3つ以上。エンジンが選ぶ窓を開く）は、どの2つでも戻せる。
+    if (action.commandInstanceIds && !sameBattleDanceCommandPair(action.commandInstanceIds, commandInstanceIds)) continue;
     ids.add(action.battleInstanceId);
   }
   return [...ids];
@@ -75,10 +76,12 @@ export function findBattleDanceAction(
   commandInstanceIds: [string, string],
   battleInstanceId: string,
 ): Extract<GameAction, { type: "battle_dance_retreat" }> | undefined {
-  return legalActions.find(
-    (action): action is Extract<GameAction, { type: "battle_dance_retreat" }> =>
-      action.type === "battle_dance_retreat" &&
-      action.battleInstanceId === battleInstanceId &&
-      sameBattleDanceCommandPair(action.commandInstanceIds, commandInstanceIds),
+  const action = legalActions.find(
+    (candidate): candidate is Extract<GameAction, { type: "battle_dance_retreat" }> =>
+      candidate.type === "battle_dance_retreat" &&
+      candidate.battleInstanceId === battleInstanceId &&
+      (!candidate.commandInstanceIds || sameBattleDanceCommandPair(candidate.commandInstanceIds, commandInstanceIds)),
   );
+  // このモーダルでコマンドを選んだので、選んだ2つを指定して送る（エンジン側の選ぶ窓は開かない）。
+  return action ? { ...action, commandInstanceIds } : undefined;
 }
