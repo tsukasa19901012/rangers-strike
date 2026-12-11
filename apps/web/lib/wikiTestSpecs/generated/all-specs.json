@@ -27620,7 +27620,8 @@
       "【バイオアタック】"
     ],
     "expectedDslKeywords": [
-      "morph"
+      "morph",
+      "xg4::XG4-082::bio_attack"
     ],
     "bp": 1000,
     "sp": null,
@@ -27939,7 +27940,7 @@
     "expectedDslKeywords": [
       "register",
       "taxis_OT",
-      "effect_card::XG4-100::fxunknowne99aa0"
+      "xg4::XG4-100::inretsugo"
     ],
     "bp": 3000,
     "sp": null,
