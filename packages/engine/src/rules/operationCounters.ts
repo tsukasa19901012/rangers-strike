@@ -1182,7 +1182,9 @@ export function applyShippuNinjaCounter(
   const located = findCardOwner(discarded.state, pending.rushedInstanceId);
   const ownerId = located?.playerId ?? pending.rusherPlayerId;
   const owner = discarded.state.players[ownerId];
-  const found = findInZone(owner, "rush", pending.rushedInstanceId);
+  // 効果で直接バトルエリアに出たユニット（R-RUSH-02）はバトルエリアから戻す。
+  const zone = findInZone(owner, "rush", pending.rushedInstanceId) ? "rush" : "battle";
+  const found = findInZone(owner, zone, pending.rushedInstanceId);
   if (!found) {
     return {
       state: discarded.state,
@@ -1204,10 +1206,11 @@ export function applyShippuNinjaCounter(
     }
   }
 
-  const [, rush] = removeAt(owner.rush, found.index);
+  const [, rest] = removeAt(owner[zone], found.index);
+  const unmount = (c: CardInstance) => (c.mountedOnInstanceId === pending.rushedInstanceId ? { ...c, mountedOnInstanceId: undefined } : c);
   const nextOwner = {
     ...owner,
-    rush,
+    [zone]: rest.map(unmount),
     deck: [{ ...found.card, faceDown: true }, ...owner.deck],
   };
 
