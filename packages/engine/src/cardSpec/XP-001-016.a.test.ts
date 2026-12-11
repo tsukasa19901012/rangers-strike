@@ -49,6 +49,7 @@ import {
   sUnit,
   zoneOf,
 } from "./XP-001-016.helpers";
+import { enterBattleByEffect } from "../testing/battleEntry";
 
 const ENEMY0 = sUnit("SPEC-ENEMY0", { category: "WB", powerCost: 0, bp: 1000 });
 const DA_S = sUnit("SPEC-DA-S", { category: "DA", bp: 3000 });
@@ -163,8 +164,39 @@ describe("XP-002 戦士の魂", () => {
     expect(s.players.player1.hand.length).toBe(hand + 1);
   });
 
-  it.todo("XP-002: 選べるのは「ナンバーに数字を持ち、カテゴリに DA を持たない」S ユニットだけ（出典: atwiki/page-1533）— RS-609 と同じく、選択の候補を公開 API で観測できる形になっていない（RS9-605-626.a の RS-609 と同じ）");
-  it.todo("XP-002: 自軍バトルフェイズごとに1度だけ（出典: atwiki/page-1533）— RS-609 と同じく公開 API で観測できない");
+  const DA_N = sUnit("SPEC-DA-N2", { category: "DA", comboNumber: 2 } as never);
+  const NO_NUMBER = sUnit("SPEC-NONUM", { comboNumber: "R" } as never);
+  const wide = () =>
+    st(
+      {
+        phase: "battle",
+        player1: {
+          operation: [inst("XP-002", "op")],
+          battle: [inst("RS-059", "blue"), inst("SPEC-DA-N2", "bda"), inst("SPEC-NONUM", "bnn")],
+          rush: [inst("TST-UNIT-0", "cost"), inst("RS-614", "king"), inst("SPEC-DA-N2", "rda")],
+          deck: deckCards(5),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      [DA_N, NO_NUMBER],
+    );
+
+  it("XP-002: 選べるのは「ナンバーに数字を持ち、カテゴリに DA を持たない」S ユニットだけ（DA・ナンバーが数字でないユニットは候補に出ない）（出典: atwiki/page-1533）", () => {
+    let s = activateResident(wide(), "XP-002:op");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XP-002");
+    s = pick(pick(s, "TST-UNIT-0:cost"), "discard");
+    expect(choiceIds(s)).toEqual(["RS-059:blue"]);
+    s = pick(s, "RS-059:blue");
+    expect(choiceIds(s)).toEqual(["RS-614:king"]);
+  });
+
+  it("XP-002: 自軍バトルフェイズごとに1度だけ — 一度起動すると、同じバトルフェイズにはもう起動できない（出典: atwiki/page-1533）", () => {
+    expect(canActivateResident(wide(), "XP-002:op")).toBe(true);
+    const s = resolveAll(activateResident(wide(), "XP-002:op"), ["TST-UNIT-0:cost", "discard", "RS-059:blue", "RS-614:king"]);
+    expect(s.pendingEffectChoice).toBeFalsy();
+    expect(s.phase).toBe("battle");
+    expect(canActivateResident(s, "XP-002:op")).toBe(false);
+  });
 });
 
 // ===========================================================================
@@ -427,5 +459,12 @@ describe("XP-005 仮面ライダーディケイドCF", () => {
     expect(zoneOf(s, "player1", "XG1-064:agito")).toBe("power");
   });
 
-  it.todo("XP-005: 【全てを集めた先にあるもの】敵軍ターン中にバトルエリアに出たとき（RK-139 ゼロノスAF の RC 等で出されたとき）は発動しない（出典: atwiki/page-1557「自軍ターン中、」）— 敵軍ターンに自軍ユニットをバトルエリアに出す手順を本範囲では組んでいない");
+  it("XP-005: 【全てを集めた先にあるもの】敵軍ターン中に効果でバトルエリアに出されたとき（RK-139 ゼロノスAF の RC 等）は発動しない（自軍ターン中に効果で出たときは発動する）（出典: atwiki/page-1557「自軍ターン中、」）", () => {
+    const board = st({ player1: { rush: [inst("XP-005", "cf")], power: [faceUpPower("XG1-064", "agito"), faceUpPower("XG2-043", "wcj")], deck: deckCards(3) }, player2: { battle: [inst("SPEC-DA-S", "da")], deck: deckCards(3, "e") } }, EXTRA);
+    expect(enterBattleByEffect(board, "player1", "XP-005:cf").pendingEffectChoice?.sourceCardId).toBe("XP-005");
+    const enemyTurn = resolveAll(enterBattleByEffect({ ...board, activePlayer: "player2" }, "player1", "XP-005:cf"));
+    expect(zoneOf(enemyTurn, "player1", "XP-005:cf")).toBe("battle");
+    expect(enemyTurn.pendingEffectChoice?.sourceCardId).not.toBe("XP-005");
+    expect(zoneOf(enemyTurn, "player2", "SPEC-DA-S:da")).toBe("battle");
+  });
 });

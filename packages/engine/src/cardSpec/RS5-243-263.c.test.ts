@@ -59,6 +59,7 @@ import {
   CMD,
 } from "./RS5-243-263.helpers";
 import type { CardInstance, GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 /** 保留中の選択で、候補にあれば want を、なければ先頭を選び続ける（最大 n 回）。 */
 function pickAll(s: GameState, want: string[], n = 6): GameState {
@@ -665,9 +666,7 @@ describe("RS-262 フラッシュキング", () => {
     expect(spOf(s, "player1", "RS-262:fk")).toBe(1);
   });
 
-  it.todo(
-    "RS-262: 敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-452「自軍ターン中、」）— 敵軍ターン中に L ユニットをバトルエリアに出す手段（ファイブテクター等は S ユニット限定）が公開 API で組めない",
-  );
+  enemyTurnEntryTests("RS-262", "【スーパーコズモフラッシュ】", "atwiki/page-452");
 
   // faq-card-5 RS-262 Q1（atwiki Q1）「いいえ、それはできません。OTを含むカードは「OTのカードである」として扱われます。」
   it("RS-262: Q&A — OT を含むマルチカテゴリ（ET/OT）のカードは捨札に選べない（出典: atwiki/page-452 Q1）", () => {

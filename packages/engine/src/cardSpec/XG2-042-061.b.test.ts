@@ -109,6 +109,16 @@ describe("XG2-049 仮面ライダーギルス", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:top")).toBe("battle");
   });
 
+  it("XG2-049: 【デモンズファングクラッシャー】「出したユニットの効果は発動しない」— 出した RK-198 の「これをラッシュしたとき、相手は1枚ドローしてもよい」は発動しない（出典: atwiki/page-1759「（出したユニットの効果は発動しない）」）", () => {
+    const s0 = rc(inst("RK-198", "top"));
+    const hand = s0.players.player1.hand.length;
+    let s = pick(s0, "RK-198:top");
+    expect(zoneOf(s, "player2", "RK-198:top")).toBe("battle");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-198");
+    s = resolveAll(s);
+    expect(s.players.player1.hand.length).toBe(hand);
+  });
+
   it("XG2-049: 【デモンズファングクラッシャー】S ユニットのカード以外（オペレーション）なら、山札の上に戻す（出典: atwiki/page-1759「Sユニットのカード以外だったなら、オモテにしたカードを山札の上に戻す」）", () => {
     let s = rc(inst("TST-OP", "top"));
     if (s.pendingEffectChoice?.sourceCardId === "XG2-049") s = skip(s);

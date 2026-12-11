@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP/SP 補正、バトル進入・アタック・支払いの制限）。
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
+import { unitFeatures } from "../addedFeatures";
 import { magiTicketCounterCandidates } from "./set5NamedEffects";
 import { placeDarkArmorAsDamage } from "./set6NamedEffects348";
 import { lookCtx, openDeckLook } from "../deckLook";
@@ -1248,8 +1249,12 @@ export function openGiantBombWindow(before: GameState, after: GameState): GameSt
   const prevField = fieldUnits(before, ownerId);
   const fresh = giantBombAvailable(after, ownerId) && turnPlayer !== ownerId
     ? owner.discard
-        .filter((c) => hasFeature(after, c.cardId, "怪人"))
-        .filter((c) => prevField.some((p) => p.instanceId === c.instanceId))
+        .filter((c) => {
+          // 撃破される前（場にいたとき）の特徴で見る。RS-461【忍法花夢幻】などで「怪人」を追加されたユニットも当たる
+          // （atwiki/page-824 コメント「条件を満たしているので、使用することができます。」）。
+          const prev = prevField.find((p) => p.instanceId === c.instanceId);
+          return !!prev && (hasFeature(after, c.cardId, "怪人") || unitFeatures(before, ownerId, prev).includes("怪人"));
+        })
         .map((c) => c.instanceId)
     : [];
   const deferred = after.deferredGiantBomb;

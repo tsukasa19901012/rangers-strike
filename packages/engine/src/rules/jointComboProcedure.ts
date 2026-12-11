@@ -1,4 +1,4 @@
-import type { CardDefinition, Category, ComboNumber } from "@rangers-strike/cards";
+import { isSameCardIdentity, type CardDefinition, type Category, type ComboNumber } from "@rangers-strike/cards";
 import {
   getJointLNamedEffect,
   getJointRNamedEffect,
@@ -11,7 +11,7 @@ import {
 } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getDefinition, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
-import { updatePlayer } from "../core/helpers";
+import { turnPlayerOf, updatePlayer } from "../core/helpers";
 import { crossReducedNumber, crossReductionFor } from "../keywords/battleKeywords";
 import { buildLogEntry } from "../log/formatLog";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
@@ -449,6 +449,38 @@ function applyJointRTrigger(
   return { state: nextState, logs };
 }
 
+/**
+ * XG7-050 仮面ライダーオーズ・タトバコンボ×仮面ライダーバース【行けますって、俺達が力を合わせれば】
+ * 「自軍ターン中、これとコンビネーションする、ナンバーに「L」または「R」を持つETのユニットのJCの効果は、これがJCの対象外でも発動できる。」
+ * （atwiki/page-2392）。並びが確定したとき、これの次に出た R の ET ユニット・これの前に並ぶ L の ET ユニットの JC を、L・R の条件
+ * （サイズ・カテゴリ等）を見ずに成立させる。
+ */
+function xg7050JointTriggers(
+  battle: CardInstance[],
+  definitions: GameState["definitions"],
+  enterIndex: number,
+  categoriesOf: JointCategoriesOf,
+): JointComboTrigger[] {
+  const out: JointComboTrigger[] = [];
+  const isXg7050 = (c: CardInstance | undefined) => !!c && isSameCardIdentity(c.cardId, "XG7-050");
+  const etWithNumber = (c: CardInstance | undefined, n: "L" | "R") => {
+    if (!c) return false;
+    const def = definitionWithCategories(definitions, c, categoriesOf);
+    return def?.comboNumber === n && (Array.isArray(def.category) ? def.category : [def.category]).includes("ET");
+  };
+  const entering = battle[enterIndex];
+  const leftIndex =
+    entering?.mountedOnInstanceId !== undefined && battle[enterIndex - 1]?.instanceId === entering.mountedOnInstanceId ? enterIndex - 2 : enterIndex - 1;
+  const left = battle[leftIndex];
+  // R の ET ユニットが、これの次に出た。
+  if (etWithNumber(entering, "R") && isXg7050(left)) out.push({ kind: "joint_r", rIndex: enterIndex, partnerIndex: leftIndex });
+  // これが、L の ET ユニットの次に出た。
+  if (isXg7050(entering) && etWithNumber(left, "L")) out.push({ kind: "joint_l", lIndex: leftIndex, partnerIndex: enterIndex });
+  // L の ET ユニットが出て、次にこれが並んでいる。
+  if (etWithNumber(entering, "L") && isXg7050(battle[enterIndex + 1])) out.push({ kind: "joint_l", lIndex: enterIndex, partnerIndex: enterIndex + 1 });
+  return out;
+}
+
 /** enter_battle の tail（NC 後）で、進入ユニットに関係する JC のみ解決。 */
 export function resolveJointCombosOnEnter(
   state: GameState,
@@ -467,6 +499,12 @@ export function resolveJointCombosOnEnter(
     enterIndex,
     (c) => unitEffectiveCategories(state, playerId, c, "battle"),
   );
+  // XG7-050【行けますって、俺達が力を合わせれば】（atwiki/page-2392）。
+  if (turnPlayerOf(state) === playerId) {
+    for (const t of xg7050JointTriggers(player.battle, state.definitions, enterIndex, (c) => unitEffectiveCategories(state, playerId, c, "battle"))) {
+      if (!triggers.some((x) => x.kind === t.kind && x.partnerIndex === t.partnerIndex)) triggers.push(t);
+    }
+  }
   if (triggers.length === 0) {
     return { state, logs: [] };
   }

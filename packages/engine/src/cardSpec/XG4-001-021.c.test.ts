@@ -52,6 +52,7 @@ import {
   useCounter,
   zoneOf,
 } from "./XG4-001-021.helpers";
+import { enterBattleByEffect } from "../testing/battleEntry";
 
 const SP1 = sUnit("SPEC-SP1", { category: "DA", bp: 1000, sp: 1 });
 const NOSP = sUnit("SPEC-NOSP", { category: "DA", bp: 1000, sp: undefined });
@@ -170,9 +171,15 @@ describe("XG4-016 タイムファイヤー（XG4）", () => {
     expect(choiceIds(s)).toEqual(["SPEC-C3:c3"]);
   });
 
-  it.todo(
-    "XG4-016:【DVディフェンダー】— 敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-2141「自軍ターン中、」）— 敵軍ターン中に自軍のこのユニットをバトルエリアに出す手段（割り込み等）が本範囲のカードだけでは作れないため",
-  );
+  it("XG4-016:【DVディフェンダー】— 敵軍ターン中に効果でバトルエリアに出されたときは発動しない（自軍ターン中に効果で出たときは発動する）（出典: atwiki/page-2141「自軍ターン中、」）", () => {
+    const board = battle({ rush: [inst("XG4-016", "tf"), inst("SPEC-L-OWN", "l7"), inst("SPEC-L-OWN5", "l5")] }, { ...ENEMY, power: [] });
+    expect(enterBattleByEffect(board, "player1", "XG4-016:tf").pendingEffectChoice?.sourceCardId).toBe("XG4-016");
+    const enemyTurn = resolveAll(enterBattleByEffect({ ...board, activePlayer: "player2" }, "player1", "XG4-016:tf"));
+    expect(zoneOf(enemyTurn, "player1", "XG4-016:tf")).toBe("battle");
+    expect(enemyTurn.pendingEffectChoice?.sourceCardId).not.toBe("XG4-016");
+    expect(zoneOf(enemyTurn, "player2", "SPEC-C3:c3")).toBe("battle");
+    expect(zoneOf(enemyTurn, "player2", "SPEC-C7:c7")).toBe("battle");
+  });
 });
 
 // ===========================================================================

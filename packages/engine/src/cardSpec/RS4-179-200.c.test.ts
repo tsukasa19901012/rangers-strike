@@ -40,6 +40,7 @@ import {
   zoneOf,
 } from "./RS4-179-200.helpers";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const fillIds = (n: number) => Array.from({ length: n }, (_, i) => `TST-UNIT-0:fill${i}`);
 
@@ -195,9 +196,7 @@ describe("RS-194 ダイナロボ", () => {
   });
 
   // 「自軍ターン中」
-  it.todo(
-    "RS-194: 敵軍ターン中にバトルエリアに出たとき（ファイブテクター等）は発動しない（出典: atwiki/page-396「自軍ターン中」）— L ユニットのダイナロボを敵軍ターン中にバトルエリアに出す手段（ファイブテクターは S ユニットのみ）が収録カードにない",
-  );
+  enemyTurnEntryTests("RS-194", "【ビートハンマー】", "atwiki/page-396");
 
   // grnrngr/faq-card-4 RS-194 Q1（grnrngr/faq-card-1 にも同じ Q）「「選ぶことはできるが、あえてそれを選んだ場合は何も起こらない」」
   it("RS-194: パトシグナーがあるとき BP5000 以上の M ユニットのカードは選べるが、選んでも何も起こらない（出典: grnrngr/faq-card-4 RS-194 Q1）", () => {

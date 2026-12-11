@@ -264,7 +264,25 @@ describe("XG5-072 仮面ライダー威吹鬼", () => {
     expect(s.players.player2.deck.slice(0, 3).map((c) => c.instanceId)).toEqual([shown[2], shown[1], shown[0]]);
   });
 
-  it.todo("XG5-072: RC【挫けぬ疾風】— オモテにした中に DA を持つカードがあれば、これをリリースする（出典: atwiki/page-2278「その中にDAを持つカードがあれば、このユニットをリリースする」）— ライドオフ（RC）するときこのユニットはリリース状態で出るため、ホールド状態からのリリースを公開 API で組めない");
+  /** RC の選択が開いたところで、これをホールド状態にしておき（盤面を直接組む）、シャッフルを選んで最後まで進める。 */
+  const ibukiHeld = (deck: ReturnType<typeof inst>[]) => {
+    const s0 = rc("XG5-072:ib", {}, { deck });
+    const hold = (cards: ReturnType<typeof inst>[]) => cards.map((c) => (c.instanceId === "XG5-072:ib" ? { ...c, commandHeld: true } : c));
+    const p1 = s0.players.player1;
+    const held = { ...s0, players: { ...s0.players, player1: { ...p1, battle: hold(p1.battle), rush: hold(p1.rush) } } };
+    return resolveAll(pick(held, "shuffle"), ["order_done"]);
+  };
+  const ibukiState = (s: GameState) => [...s.players.player1.battle, ...s.players.player1.rush].find((c) => c.instanceId === "XG5-072:ib");
+
+  it("XG5-072: RC【挫けぬ疾風】— オモテにした中に DA を持つカードがあれば、ホールド状態のこれをリリースする（出典: atwiki/page-2278「その中にDAを持つカードがあれば、このユニットをリリースする」）", () => {
+    const s = ibukiHeld([inst("SPEC-DA-CARD", "e0"), inst("SPEC-DA-CARD", "e1"), inst("SPEC-DA-CARD", "e2")]);
+    expect(ibukiState(s)?.commandHeld).toBeFalsy();
+  });
+
+  it("XG5-072: RC【挫けぬ疾風】— オモテにした中に DA を持つカードがなければ、ホールド状態のまま（出典: atwiki/page-2278「その中にDAを持つカードがあれば」）", () => {
+    const s = ibukiHeld(deckCards(3, "e"));
+    expect(ibukiState(s)?.commandHeld).toBe(true);
+  });
 });
 
 // ===========================================================================

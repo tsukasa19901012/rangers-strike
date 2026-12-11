@@ -205,6 +205,16 @@ describe("XG5-078 ファイナルフォームライド", () => {
     expect(zoneOf(s, "player1", "TST-UNIT-0:u")).toBe("power");
   });
 
+  it("XG5-078: 「このとき、出したユニットの効果は発動しない」— 置き換えて出した RK-198 の「これをラッシュしたとき、相手は1枚ドローしてもよい」は発動しない（出典: atwiki/page-2179「このとき、出したユニットの効果は発動しない」）", () => {
+    let s = beltUsed("XG5-078", "OT", 6, { rush: [inst("TST-UNIT-0", "u")], power: [faceUp("RK-198", "ip"), ...powerCards(5)] }, {}, EXTRA);
+    const hand = s.players.player2.hand.length;
+    s = pick(pick(s, "TST-UNIT-0:u"), "RK-198:ip");
+    expect(zoneOf(s, "player1", "RK-198:ip")).toBe("rush");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-198");
+    s = resolveAll(s);
+    expect(s.players.player2.hand.length).toBe(hand);
+  });
+
   it("XG5-078: 公式Q&A —「追加条件は満たさなくてもよい」とあっても、あえて追加条件を満たすことはできない（出典: atwiki/page-2179 Q1「いいえ、それはできません」）", () => {
     // 再生アポロガイストの追加条件「ホールド状態の自軍「アポロガイスト」1体を捨札にする」を満たせる盤面でも、捨札にする手順は出ない。
     const apollo = { ...inst("RK-099", "ap"), commandHeld: true };

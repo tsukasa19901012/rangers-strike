@@ -8,7 +8,9 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GameState } from "../types/game";
+import { enterBattleByEffect } from "../testing/battleEntry";
 import {
+  act,
   attack,
   attackUntilRegister,
   bpOf,
@@ -19,6 +21,7 @@ import {
   damageOf,
   deckCards,
   enterKeep,
+  endTurn,
   enterNow,
   expectCatalogText,
   expectChoiceFrom,
@@ -234,7 +237,41 @@ describe("XG4-082 バイオライダー（XG4）", () => {
 
   morphTests("XG4-082", "XG4-080", "XG4-073", "atwiki/page-2057");
 
-  it.todo("XG4-082:【バイオアタック】— 敵軍ターン中にバトルエリアに出たとき、相手は自分自身の S ユニットを1体撃破するか、これを手札に戻すかを選ぶ（出典: atwiki/page-2057）（未対応の理由: 敵軍ターン中に自軍ユニットをバトルエリアに出す手段（モーフでの置き換えが「バトルエリアに出た」に当たるか）が出典で決まらず、盤面を組めない）");
+  // 敵軍ターン中にバトルエリアに出す盤面: player1 の XG4-082 をラッシュエリアに置いてターンを渡し、player2 のターン中に効果でバトルエリアに出す
+  // （testing/battleEntry.ts。モーフで置き換わって出たときが「バトルエリアに出た」に当たるかは出典で決まらないので、効果で出す）。
+  const bioBoard = () => p1Battle({ rush: [inst("XG4-082", "bio")] }, { battle: [inst("SPEC-E-S", "a")], rush: [inst("TST-UNIT-2", "m")], deck: deckCards(5, "e") }, EXTRA);
+  const enemyTurnEntry = () => {
+    const s = settle(endTurn(bioBoard()));
+    expect(s.activePlayer).toBe("player2");
+    return settle(enterBattleByEffect(s, "player1", "XG4-082:bio"));
+  };
+
+  it("XG4-082:【バイオアタック】— 敵軍ターン中にバトルエリアに出たとき、相手が「自分の S ユニットを1体撃破する」か「これを持ち主の手札に戻す」かを選ぶ（M ユニットは選べない）（出典: atwiki/page-2057「相手は自分自身のSユニットを1体選び撃破するか、これを持ち主の手札に戻すか選ぶ」）", () => {
+    const s = enemyTurnEntry();
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XG4-082");
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect([...(s.pendingEffectChoice?.validInstanceIds ?? [])].sort()).toEqual(["SPEC-E-S:a", "return"]);
+  });
+
+  it("XG4-082:【バイオアタック】— 相手が S ユニットを選ぶと、そのユニットが撃破され、これは残る（出典: atwiki/page-2057「自分自身のSユニットを1体選び撃破する」）", () => {
+    const s = resolveAll(act(enemyTurnEntry(), { type: "resolve_effect_choice", playerId: "player2", instanceId: "SPEC-E-S:a" }));
+    expect(zoneOf(s, "player2", "SPEC-E-S:a")).toBe("discard");
+    expect(zoneOf(s, "player1", "XG4-082:bio")).toBe("battle");
+  });
+
+  it("XG4-082:【バイオアタック】— 相手が手札に戻すことを選ぶと、これは持ち主（自分）の手札に戻る（出典: atwiki/page-2057「これを持ち主の手札に戻す」）", () => {
+    const s = resolveAll(act(enemyTurnEntry(), { type: "resolve_effect_choice", playerId: "player2", instanceId: "return" }));
+    expect(zoneOf(s, "player1", "XG4-082:bio")).toBe("hand");
+    expect(zoneOf(s, "player2", "SPEC-E-S:a")).toBe("battle");
+  });
+
+  it("XG4-082:【バイオアタック】— 自軍ターン中にバトルエリアに出ても発動しない（敵軍ユニットは動かない）（出典: atwiki/page-2057「敵軍ターン中、」）", () => {
+    const s = settle(enterNow(bioBoard(), "XG4-082:bio"));
+    expect(zoneOf(s, "player1", "XG4-082:bio")).toBe("battle");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG4-082");
+    expect(zoneOf(s, "player2", "SPEC-E-S:a")).toBe("battle");
+    expect(zoneOf(s, "player2", "TST-UNIT-2:m")).toBe("rush");
+  });
 });
 
 // ===========================================================================

@@ -11,6 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GameState } from "../types/game";
+import { wasRushedThisTurn } from "../rules/turnModifiers";
 import {
   act,
   advanceToBattle,
@@ -185,7 +186,22 @@ describe("XG3-101 イナズマン", () => {
     expect(canStartRush(board({ hand: [inst("XG3-101", "iz")], rush: [inst("TST-UNIT-0", "u")], power: powerCards(6), command: releasedCat("MA", 1) }), "player1", "XG3-101:iz")).toBe(false);
   });
 
-  it.todo("XG3-101: ※ 敵軍ターン中にこれをラッシュしたとき、そのターンのバトルフェイズを飛ばす（敵軍ターン中にこれをラッシュする手順を用意できない。そのための XG3-102【チョーリキショーライ！】がエンジンにない）（出典: atwiki/page-1966「敵軍ターン中、これをラッシュしたとき、そのターンのバトルフェイズを飛ばす」）");
+  it("XG3-101: ※ 敵軍ターン中に【チョーリキショーライ！】でこれをラッシュしたとき、そのターンのバトルフェイズを飛ばす（残りのアタッカーはアタックもバトルエリアへの登場もできない）（出典: atwiki/page-1966「敵軍ターン中、これをラッシュしたとき、そのターンのバトルフェイズを飛ばす」）", () => {
+    const s0 = attackUntilRegister({ battle: [inst("XG3-102", "sg")], hand: [inst("XG3-101", "iz")], command: releasedCat("MA", 1) }, "XG3-102:sg", { battle: [inst("TST-UNIT-7", "atk"), inst("TST-UNIT-7", "atk2")], rush: [inst("TST-UNIT-0", "r")] });
+    let s = act(s0, legal(s0).find((a) => a.type === "use_register" && a.playerId === "player1")!);
+    s = resolveAll(useRef(s, "XG3-102:sg"), ["XG3-101:iz", "XG3-102:sg"]);
+    expect(zoneOf(s, "player1", "XG3-101:iz")).toBe("rush");
+    expect(wasRushedThisTurn(s.players.player1, "XG3-101:iz")).toBe(true);
+    const types = legal(s).filter((a) => a.playerId === "player2").map((a) => a.type);
+    expect(types).not.toContain("strike");
+    expect(types).not.toContain("move_to_battle");
+  });
+
+  it("XG3-101: ※ 自軍ターン中にラッシュしても、バトルフェイズは飛ばさない（出典: atwiki/page-1966「敵軍ターン中、これをラッシュしたとき」）", () => {
+    const r = rushFromHand(board({ hand: [inst("XG3-101", "iz")], rush: [inst("XG3-102", "sg")], power: powerCards(4), command: releasedCat("MA", 1) }), "player1", "XG3-101:iz", { materials: ["XG3-102:sg"] });
+    const s = advanceToBattle(resolveAll(r.state), "player1");
+    expect(s.phase).toBe("battle");
+  });
 
   it("XG3-101:【逆転チェスト】— RC した次の相手ターン、バトルで撃破されるとき、ホールドしてその場に留まり、BP4000 以下の敵軍ユニット（ラッシュエリアの BP1000）を撃破できる（出典: atwiki/page-1966「これがユニットでなくなるとき、これをホールドしてその場に留めてもよい。そうしたとき、これのBP以下のBPを持つ敵軍ユニットを1体選び撃破する」）", () => {
     let s = resolveAll(rcEnter("XG3-101:iz", { deck: deckCards(8) }, { battle: [inst("SPEC-BP5", "b5"), inst("TST-UNIT-0", "x")], deck: deckCards(8, "e") }, EXTRA));

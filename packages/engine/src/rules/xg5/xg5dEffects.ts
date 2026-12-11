@@ -11,7 +11,7 @@ import { addTurnRestrictionModifier, addTurnRuleModifier, TURN_RULE_IDS } from "
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
-import { finalizeEffectRush } from "../../events/emitUnitRushed";
+import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { patchPlayer } from "../playerPatches";
 import {
   type BaseCtx,
@@ -600,7 +600,17 @@ CHOICE_RESOLVERS[FFR_UNIT] = (state, playerId, instanceId) => {
 };
 CHOICE_RESOLVERS[FFR_CARD] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const next = swapFieldWith(close(state, pending), playerId, pending.xg5Meta?.target ?? "", instanceId);
+  const swapped = swapFieldWith(close(state, pending), playerId, pending.xg5Meta?.target ?? "", instanceId);
+  // 「このとき、出したユニットの効果は発動しない」。印を付けずに置くと行動の後処理（core/applyAction.ts settleEffectRushes）が普通の
+  // ラッシュとして拾い、出したユニットの「ラッシュしたとき」が発動していた。ラッシュエリアなら効果のラッシュとして自身の効果だけを止め
+  // （silent）。バトルエリアに出た場合は後処理が開くのは敵軍のモーフ・カウンターの窓だけで、出したユニットの効果は発動しないので、
+  // そのまま渡す（印を付けるとモーフの窓まで開かなくなる）。
+  const inRush = swapped.players[playerId].rush.some((c) => c.instanceId === instanceId);
+  let next = swapped;
+  if (inRush) {
+    const placed = finalizeEffectRush(markFieldEntryHandled(swapped, [instanceId]), playerId, [instanceId], pending.phasePlayerId, { silent: true });
+    next = { ...placed.state, log: [...placed.state.log, ...placed.logs] };
+  }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-078", `${FFR_CARD}:${instanceId}`) };
 };
 

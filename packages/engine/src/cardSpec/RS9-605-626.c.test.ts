@@ -22,6 +22,7 @@ import {
   confirm,
   deckCards,
   enterBattleByEffect,
+  endTurn,
   enterSeq,
   expectCatalogText,
   expectRarity,
@@ -455,7 +456,15 @@ describe("RS-625 メガウインガー・フライヤーモード", () => {
     expect(spOf(s, "player1", "RS-625:fl")).toBe(0);
   });
 
-  it.todo("RS-625: 【シルバー専用機】BP+2000・SP1 は「このターン」だけ（出典: atwiki/page-1461）— 効果自体が働かず、ターン経過後の解除を観測できないため");
+  it("RS-625: 【シルバー専用機】BP+2000・SP1 は「このターン」だけで、ターンを終えると元に戻る（出典: atwiki/page-1461「このターン」）", () => {
+    const s = rushWith(inst("RS-633", "sv"));
+    expect(bpOf(s, "player1", "RS-625:fl")).toBe(6000);
+    const t = endTurn(s);
+    expect(t.activePlayer).toBe("player2");
+    expect(zoneOf(t, "player1", "RS-625:fl")).toBe("rush");
+    expect(bpOf(t, "player1", "RS-625:fl")).toBe(4000);
+    expect(spOf(t, "player1", "RS-625:fl")).toBe(0);
+  });
 });
 
 // ===========================================================================

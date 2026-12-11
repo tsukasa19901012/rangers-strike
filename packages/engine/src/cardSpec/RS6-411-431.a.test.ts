@@ -28,6 +28,7 @@ import {
   inst,
   legal,
   nextPhase,
+  passEntry,
   pick,
   powerCards,
   releasedCat,
@@ -576,9 +577,21 @@ describe("RS-416 冥府神トード", () => {
     expect(zoneOf(s, "player2", "RS-342:gy")).toBe("discard");
   });
 
-  it.todo(
-    "RS-416: 【フェニックスファイヤー】を発動したターンに【魂のコレクション】で敵軍 S ユニットをダメージにして置けばドローできる（出典: grnrngr/faq-card-8 RS-533 Q「…ドローすることは可能ですか？」→「はい、可能です」）— RS-533 側の効果の検証で、RS-416 の【魂のコレクション】自体がダメージのカードを捨札にする手順を欠いており（上記 it.fails）、組み合わせを正しく再現できないため",
-  );
+  it("RS-416: 【フェニックスファイヤー】（RS-533）を発動したターンに【魂のコレクション】で敵軍 S ユニットをダメージにして置けばドローできる（出典: grnrngr/faq-card-8 RS-533 Q「…ドローすることは可能ですか？」→「はい、可能です」）", () => {
+    let s = st({
+      player1: { rush: [inst("RS-533", "ph"), inst("RS-416", "td"), inst("TST-UNIT-0", "r1")], deck: deckCards(3) },
+      player2: { deck: deckCards(3, "e"), battle: [inst("TST-UNIT-0", "es")], ...enemyDamage() },
+    });
+    s = passEntry(resolveAll(enter(s, "RS-533:ph")));
+    s = enter(s, "RS-416:td");
+    if (s.pendingEffectChoice?.validInstanceIds.includes("TST-UNIT-0:r1")) s = pick(s, "TST-UNIT-0:r1");
+    if (zoneOf(s, "player1", "RS-416:td") === "rush") s = enter(s, "RS-416:td");
+    s = pick(pick(s, "TST-P:ed"), "TST-UNIT-0:es");
+    expect(zoneOf(s, "player2", "TST-UNIT-0:es")).toBe("power");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-533");
+    s = resolveAll(s, ["RS-533:ph"]);
+    expect(s.players.player1.hand).toHaveLength(1);
+  });
 });
 
 // ===========================================================================

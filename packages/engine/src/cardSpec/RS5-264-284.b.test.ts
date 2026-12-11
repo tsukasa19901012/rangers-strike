@@ -38,6 +38,7 @@ import {
   zoneOf,
 } from "./RS5-264-284.helpers";
 import type { GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const SP_NONE = sUnit("SPEC-SPNONE", { sp: undefined, bp: 1000 });
 const RED_S = sUnit("SPEC-RED", { features: ["レッド"] });
@@ -272,9 +273,7 @@ describe("RS-277 ガロア艦長", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-277");
   });
 
-  it.todo(
-    "RS-277: 【古傷の因縁】敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-438「自軍ターン中」）— 敵軍ターン中にこのユニットを自軍バトルエリアへ出す手段が公開 API にないため",
-  );
+  enemyTurnEntryTests("RS-277", "【古傷の因縁】", "atwiki/page-438");
 
   // faq-card-5 RS-277 Q1 / faq-card-3 RS-124「はい、その通りです。」
   it("RS-277: 公式Q&A — 超電子レーダーが配置されていると、古傷の因縁で敵軍ラッシュエリアに出した相手は、パワーゾーンのダメージ以外のカードを1枚手札に戻す（出典: grnrngr/faq-card-5 RS-277 Q1・faq-card-3 RS-124）", () => {

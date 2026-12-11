@@ -29,6 +29,7 @@ import {
   zoneOf,
 } from "./RS1-024-046.helpers";
 import type { CardInstance, GameState, PlayerId } from "./RS1-024-046.helpers";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 function canStrike(state: GameState, playerId: PlayerId, instanceId: string): boolean {
   return legal(state).some(
@@ -255,9 +256,7 @@ describe("RS-043 パトストライカー", () => {
     expect(choiceOptions(state, "player1")).not.toContain("TST-P:dmg");
   });
 
-  it.todo(
-    "RS-043: 敵軍ターン中にバトルエリアに出たときは発動しない（出典: 修正後テキスト「自軍ターン中、」）— 敵軍ターン中に自軍のパトストライカーをバトルエリアに出す公開アクション経路が見つからず再現できない",
-  );
+  enemyTurnEntryTests("RS-043", "【ジャッジメントソード】", "docs/rules/08-errata.md 修正後テキスト");
 
   it("RS-043: 2体それぞれの発動は別々に操作する（1回の支払いで SP1 を得るのは出た1体だけ）（出典: grnrngr/faq-card-1 RS-051 Q2）", () => {
     // 「「RS-043 パトストライカー」の効果も、それぞれの発動条件は別々に操作して行う必要があります」

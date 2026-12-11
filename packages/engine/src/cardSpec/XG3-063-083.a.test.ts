@@ -58,6 +58,7 @@ import {
   useRef,
   zoneOf,
 } from "./XG3-063-083.helpers";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const WOMAN = sUnit("SPEC-WOMAN", { bp: 1000, features: ["女"] });
 const C1 = sUnit("SPEC-C1", { bp: 1000, powerCost: 1, sp: undefined });
@@ -173,7 +174,7 @@ describe("XG3-064 仮面ライダードレイクRF", () => {
     expect(zoneOf(s, "player2", "SPEC-C2:c2")).toBe("power");
   });
 
-  it.todo("XG3-064:【ライダーシューティング】— 敵軍ターン中にバトルエリアに出されたときは発動しない（出典: atwiki/page-1954「自軍ターン中、」）— 敵軍ターン中にこれをバトルエリアに出す手順を用意できない（相手の効果で出させようとしても、※「アタックされる以外では相手に選ばれない」でこれを選べない）");
+  enemyTurnEntryTests("XG3-064", "【ライダーシューティング】", "atwiki/page-1954");
 });
 
 // ===========================================================================

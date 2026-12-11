@@ -196,7 +196,7 @@ export type Probe = {
 };
 
 /** first を適用し、保留中の選択・支払い・反応が無くなるまで合法手で進める。 */
-function drive(start: GameState, first: GameAction, card: CardInstance, policy: ChoicePolicy, branch?: Branch, probe?: Probe): DriveResult {
+export function drive(start: GameState, first: GameAction | undefined, card: CardInstance, policy: ChoicePolicy, branch?: Branch, probe?: Probe): DriveResult {
   // 使ったカード自身と、効果の前の支払い・追加条件で動かしたカードは、結果の確認で比べない。
   const excluded = new Set<string>([card.instanceId]);
   const exclude = (a: GameAction) => {
@@ -205,11 +205,14 @@ function drive(start: GameState, first: GameAction, card: CardInstance, policy: 
       for (const id of Array.isArray(v) ? v : [v]) if (typeof id === "string") excluded.add(id);
     }
   };
-  exclude(first);
-  const r0 = applyAction(start, first);
-  if (!r0.ok) return { kind: "error", why: `${first.type} refused: ${r0.error}` };
-  let s = r0.state!;
-  probe?.afterAction?.(start, s, first);
+  let s = start;
+  if (first) {
+    exclude(first);
+    const r0 = applyAction(start, first);
+    if (!r0.ok) return { kind: "error", why: `${first.type} refused: ${r0.error}` };
+    s = r0.state!;
+    probe?.afterAction?.(start, s, first);
+  }
   let prompted = false;
   let branches: number | undefined = branch ? 0 : undefined;
   let picked: GameAction | undefined;
@@ -261,7 +264,7 @@ function drive(start: GameState, first: GameAction, card: CardInstance, policy: 
   return { kind: "error", why: "did not settle in 80 steps" };
 }
 
-function guarded(run: () => DriveResult): DriveResult {
+export function guarded(run: () => DriveResult): DriveResult {
   try {
     return run();
   } catch (e) {

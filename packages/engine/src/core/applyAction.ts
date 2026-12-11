@@ -83,7 +83,7 @@ import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCo
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
 import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
 import { syncConditionalSizes } from "../rules/sizeSync";
-import { openBlueMoonSlash, openChargeInsteadOfBattle } from "../rules/legend1/set7NamedEffectsB";
+import { openBlueMoonSlash, openChargeInsteadOfBattle, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
 import { applySet8AAfterAction, applyThunderboltSword, isSet8AResident } from "../rules/legend1/set8NamedEffectsA";
 import { applySet7DStrikeDamageTriggers, RIDE_OFF_RC_MARK, rideOffBlockedBySet7D } from "../rules/legend1/set7NamedEffectsD";
@@ -4550,6 +4550,9 @@ function applyActionCore(
       if (state.phase === "rush") {
         const hachi = openRk9HachiAtRushEnd(state, playerId);
         if (hachi) return ok(hachi, buildSimpleLogEntry(playerId, "rk177_hypnotic_wave"));
+        // RS-470 ギンガット【花の星獣】: バトルフェイズを行えないターンでも、かわりにチャージフェイズを行ってもよい（rules/legend1/set7NamedEffectsB.ts）。
+        const flower = openChargeInsteadOfSkippedBattle(state, playerId);
+        if (flower) return ok(flower, buildSimpleLogEntry(playerId, "rs470_charge_instead"));
       }
       let nextState: GameState = {
         ...advancePhase(state),

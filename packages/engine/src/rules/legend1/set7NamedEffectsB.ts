@@ -289,6 +289,47 @@ registerOptionalEffect(FLOWER_BEAST_EFFECT_ID, {
   cpuAccepts: () => false,
 });
 
+/**
+ * バトルフェイズを行えないターン（RK-012 宏のオルゴール時計・XG2-060【スペード10―タイム】等。ラッシュフェイズの次がエンドフェイズ）でも、
+ * 「かわりに」チャージフェイズを行える（atwiki/page-768 コメント「〜のかわりに、のテキストは〜ができなくても、後半のテキストが実行できる」・
+ * R-REPL-03）。ラッシュフェイズを終えるとき（core/applyAction.ts end_phase）に、行うかを1回だけ確認する。
+ */
+const FLOWER_BEAST_SKIPPED_EFFECT_ID = "rs470_charge_instead_of_skipped_battle";
+const FLOWER_BEAST_SKIPPED_OFFERED_RULE = "rs470_offered_on_skipped_battle";
+
+export function openChargeInsteadOfSkippedBattle(state: GameState, playerId: PlayerId): GameState | null {
+  if (state.phase !== "rush" || state.activePlayer !== playerId || state.pendingEffectChoice) return null;
+  const player = state.players[playerId];
+  if (!hasTurnRuleModifier(player, "skip_battle_phase_this_turn") || hasTurnRuleModifier(player, FLOWER_BEAST_SKIPPED_OFFERED_RULE)) return null;
+  const sources = riddenVehiclesMatching(state, playerId, RIDDEN_CHARGE_INSTEAD_RE);
+  if (sources.length === 0) return null;
+  const marked = patchPlayer(state, playerId, (p) => addTurnRuleModifier(p, FLOWER_BEAST_SKIPPED_OFFERED_RULE, { sourceCardId: sources[0]!.vehicle.cardId }));
+  return openOptionalEffectConfirm(marked, {
+    playerId,
+    effectId: FLOWER_BEAST_SKIPPED_EFFECT_ID,
+    sourceCardId: sources[0]!.vehicle.cardId,
+    sourceInstanceId: sources[0]!.vehicle.instanceId,
+    phasePlayerId: playerId,
+  });
+}
+
+registerOptionalEffect(FLOWER_BEAST_SKIPPED_EFFECT_ID, {
+  apply: (state, pending) => {
+    const playerId = pending.playerId;
+    const next = patchPlayer(state, playerId, (p) => ({
+      ...addTurnRuleModifier(p, CHARGE_INSTEAD_OF_BATTLE_RULE, { sourceCardId: pending.sourceCardId }),
+      hasChargedThisTurn: false,
+    }));
+    return {
+      ...next,
+      phase: "charge",
+      activePlayer: playerId,
+      log: [...next.log, `phase:rush->charge`, buildLogEntry(playerId, "named_effect", pending.sourceCardId, state.definitions, FLOWER_BEAST_EFFECT_ID)],
+    };
+  },
+  cpuAccepts: () => false,
+});
+
 /** バトルフェイズのかわりのチャージフェイズを行っているか（core/createGame.ts advancePhase）。 */
 export function chargeReplacesBattle(state: GameState): boolean {
   return state.phase === "charge" && hasTurnRuleModifier(state.players[state.activePlayer], CHARGE_INSTEAD_OF_BATTLE_RULE);

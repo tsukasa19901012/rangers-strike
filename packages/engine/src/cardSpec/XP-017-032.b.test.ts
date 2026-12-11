@@ -50,6 +50,7 @@ import {
 } from "./XP-017-032.helpers";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const E_M = sUnit("SPEC-E-M", { size: "M", bp: 4000 } as never);
 const E4 = sUnit("SPEC-E4", { bp: 4000 });
@@ -363,7 +364,7 @@ describe("XP-025 ダイカイシンケンオー", () => {
     expect(choiceIds(s)).toContain("TST-UNIT-7:r");
   });
 
-  it.todo("XP-025: 【二天一流乱れ斬り】敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-2256「自軍ターン中、」）— 敵軍ターン中に L ユニットをバトルエリアに出す手順を公開 API で組めない");
+  enemyTurnEntryTests("XP-025", "【二天一流乱れ斬り】", "atwiki/page-2256");
 });
 
 // ===========================================================================
