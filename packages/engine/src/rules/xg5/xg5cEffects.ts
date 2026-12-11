@@ -65,6 +65,7 @@ import {
 } from "./xg5Shared";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { deckOrderChoice } from "../deckOrder";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 const PLAYERS: PlayerId[] = ["player1", "player2"];
 
@@ -534,7 +535,7 @@ function discardRevealed(state: GameState, playerId: PlayerId, ids: string[]): G
   const set = new Set(ids);
   return patchPlayer(state, playerId, (p) => ({ ...p, deck: p.deck.filter((c) => !set.has(c.instanceId)), discard: [...p.discard, ...p.deck.filter((c) => set.has(c.instanceId)).map(stripForZone)] }));
 }
-XG5_KEYWORDS["XG5-058::royal_straight_flash"] = (state, ctx) => {
+function royalReveal(state: GameState, ctx: DeckRevealStepCtx): { state: GameState; detail: string } {
   const pid = ctx.playerId;
   const top = state.players[pid].deck.slice(0, 5);
   if (top.length === 0) return { state, detail: "xg5_058:empty_deck" };
@@ -543,8 +544,10 @@ XG5_KEYWORDS["XG5-058::royal_straight_flash"] = (state, ctx) => {
   const ids = fieldUnits(state, enemyId).filter((c) => effectiveBp(state, enemyId, c) <= sum && selectableEnemy(state, pid, "XG5-058", c)).map((c) => c.instanceId);
   const revealed = top.map((c) => c.instanceId);
   if (ids.length === 0) return { state: discardRevealed(state, pid, revealed), detail: "xg5_058:no_targets" };
-  return { state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG5-058", ROYAL, ids, false), xg5Meta: { ids: revealed } }), detail: ROYAL };
-};
+  return { state: openAfter(state, { ...selectOne({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "XG5-058", ROYAL, ids, false), xg5Meta: { ids: revealed } }), detail: ROYAL };
+}
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+XG5_KEYWORDS["XG5-058::royal_straight_flash"] = keywordRevealWithSwaps("xg5058_royal_swaps", "XG5-058", 5, royalReveal);
 CHOICE_RESOLVERS[ROYAL] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opp(playerId);

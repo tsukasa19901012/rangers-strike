@@ -43,6 +43,7 @@ import {
   rk12TurnPayloads,
   surviveCount,
 } from "./rk12Fields";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -1386,6 +1387,9 @@ CHOICE_RESOLVERS[ONKAKU_EFFECT_ID] = (state, playerId, mode) => {
     log: logFor(state, playerId, "RK-252", `${ONKAKU_EFFECT_ID}:reveal:${top ? cardName(state.definitions, top.cardId) : "none"}:${draw ? "draw" : "no_draw"}`),
   };
 };
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, ONKAKU_EFFECT_ID, (_s, _p, mode) => (mode === "reveal_draw" ? 1 : 0), (_s, p) => opponent(p.playerId));
 
 CHOICE_RESOLVERS[ONKAKU_HIBIKI_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

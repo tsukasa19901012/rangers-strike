@@ -25,6 +25,7 @@ import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { residentZoneCardCount } from "../unitNow";
 import { residentZoneCards } from "../xg1/xg1Shared";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -462,6 +463,8 @@ CHOICE_RESOLVERS[SCRAMBLE_EFFECT_ID] = (state, playerId) => {
   return { state: proceed(next, pending), log };
 };
 CHOICE_SKIPPERS[SCRAMBLE_EFFECT_ID] = simpleSkip("RS-641");
+// SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, SCRAMBLE_EFFECT_ID, 1);
 
 // ---------------------------------------------------------------------------
 // RS-642 ギガライノス【ギガンティスバスター】

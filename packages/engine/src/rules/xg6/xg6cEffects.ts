@@ -24,6 +24,7 @@ import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { openEffectChoice } from "../pendingChoices";
 import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
@@ -197,6 +198,17 @@ function gekijoubanCandidates(state: GameState, playerId: PlayerId, shownIds: st
 export function openXg6OnHandRush(state: GameState, playerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
   const self = findField(state, playerId, instanceId);
   if (!self || !isCard(self.cardId, "XG6-046")) return state;
+  if (state.players[playerId].deck.length === 0) return state;
+  // オモテにする前に シュリケンジャーFM【超忍法・分身魔球】を挟める（オモテにする8枚それぞれ）。
+  const c: DeckRevealStepCtx = { playerId, phasePlayerId, sourceCardId: "XG6-046", sourceInstanceId: instanceId };
+  return revealWithSwaps(state, playerId, c, Math.min(8, state.players[playerId].deck.length), GEKIJOUBAN_SWAPS, gekijoubanReveal);
+}
+
+const GEKIJOUBAN_SWAPS = "xg6046_gekijouban_swaps";
+registerDeckRevealStep(GEKIJOUBAN_SWAPS, gekijoubanReveal);
+function gekijoubanReveal(state: GameState, ctx: DeckRevealStepCtx): GameState {
+  const { playerId, phasePlayerId } = ctx;
+  const instanceId = ctx.sourceInstanceId!;
   const shown = state.players[playerId].deck.slice(0, 8);
   if (shown.length === 0) return state;
   let next = recordReveal(state, { playerId, ownerId: playerId, sourceCardId: "XG6-046", effectLabel: "ゲキジョウバン", from: "deck_top", cards: revealedCards(shown, "stay") });

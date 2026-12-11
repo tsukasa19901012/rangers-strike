@@ -39,6 +39,7 @@ import { XG4_ATTACKRIDE_RULE, XG4_HARDSHOT_RULE, XG4_LIGHTNING_RULE, XG4_RIDOL_R
 import { deckOrderChoice } from "../deckOrder";
 import { registerChoiceRefresher } from "../choiceRefreshers";
 import { WAKE_UP_ENTRY_TAKER, takeEntryTrigger, triggerOrderChoice } from "../triggerOrder";
+import { swapsBeforeConfirm } from "../promo/promoRegistry";
 
 const COMMAND_LIMIT = 5;
 
@@ -183,6 +184,9 @@ XG4_CONFIRMERS[TORPEDO_EFFECT_ID] = (state, playerId) => {
   const order = deckOrderChoice(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: "XG4-066", sourceInstanceId: pending.sourceInstanceId }, ids, "bottom")!;
   return { state: openNext(next, pending, order), log };
 };
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(XG4_CONFIRMERS, TORPEDO_EFFECT_ID, (s, p) => Math.min(3, s.players[opponent(p.playerId)].deck.length), (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG4-067 仮面ライダーW・LM【メタルシャフト】

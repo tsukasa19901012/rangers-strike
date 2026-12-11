@@ -40,6 +40,7 @@ import { resolveBattlePending } from "../operationCounters";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { RK10_GARAI_SP1_RULE, rk10HasInstancePayload, rk10UnitHasResist } from "./rk10Fields";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -295,7 +296,18 @@ CHOICE_RESOLVERS[FOG_MOTHER_EFFECT_ID] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[FOG_MOTHER_EFFECT_ID] = simpleSkip();
 CHOICE_CONFIRMERS[FOG_MOTHER_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  let next = reshuffleDeck(close(state, pending), playerId);
+  const shuffled = reshuffleDeck(close(state, pending), playerId);
+  // SR-006【超忍法・分身魔球】: オモテにした 2 枚それぞれを、使う前に手札のカードと差し替えられる（atwiki/page-911 カード評価）。
+  const swaps = startDeckTopSwaps(shuffled, pending, 2, FOG_MOTHER_EFFECT_ID);
+  if (swaps) return { state: swaps };
+  return fogMotherReveal(shuffled, pending);
+};
+registerDeckRevealContinuation(FOG_MOTHER_EFFECT_ID, fogMotherReveal);
+
+/** シャッフルした（差し替えた）山札の上 2 枚をオモテにして、出せるカードを選ぶ。 */
+function fogMotherReveal(state: GameState, pending: PendingEffectChoice): ChoiceOutcome {
+  const playerId = pending.playerId;
+  let next = state;
   const deck = next.players[playerId].deck;
   const shown = deck.slice(0, 2);
   const log = logFor(state, playerId, "RK-190", `${FOG_MOTHER_EFFECT_ID}:${shown.map((c) => cardName(state.definitions, c.cardId)).join(",")}`);

@@ -74,6 +74,7 @@ import {
 } from "./xg6Common";
 import { XG6_BLAST_RULE_ID, addXg6Mark, hasXg6Mark, xg6Marks, xg6MultiCategoryDiscardCount } from "./xg6Fields";
 import { loseDamageThreshold } from "../../core/createGame";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx, swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -293,6 +294,8 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
     log,
   };
 };
+// SR-006【超忍法・分身魔球】: 自軍ダメージの数だけオモテにする前に、手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, FIRE_MOUNTAIN_CONFIRM, (s, p) => Math.min(Math.max(0, s.players[p.playerId].damage), s.players[p.playerId].deck.length));
 
 /** 残りのカード（keep 以外）を山札の下に戻す（2枚以上なら順を選ぶ）。 */
 function fireMountainRest(state: GameState, pending: PendingEffectChoice, keep?: string): GameState {
@@ -766,8 +769,20 @@ function runSword(state: GameState, ctx: BaseCtx): GameState {
   return orders.reduce((s, order) => openAfter(s, order), next);
 }
 
+// シュリケンジャーFM【超忍法・分身魔球】: お互いの山札の上2枚を、オモテにする前に持ち主の手札と差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+const SWORD_SWAPS_ENEMY = "xg6008_sword_swaps_enemy";
+type SwordStepCtx = DeckRevealStepCtx;
+const swordFromStep = (s: GameState, c: SwordStepCtx) => runSword(s, { playerId: c.playerId, phasePlayerId: c.phasePlayerId, sourceInstanceId: c.sourceInstanceId });
+const swordEnemySwaps = (s: GameState, c: SwordStepCtx) => revealWithSwaps(s, opponent(c.playerId), c, 2, SWORD_SWAPS_ENEMY, swordFromStep);
+registerDeckRevealStep("xg6008_sword_swaps_own", swordEnemySwaps);
+registerDeckRevealStep(SWORD_SWAPS_ENEMY, swordFromStep);
+function swordWithSwaps(state: GameState, ctx: BaseCtx): GameState {
+  const c: SwordStepCtx = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceCardId: "XG6-008", sourceInstanceId: ctx.sourceInstanceId };
+  return revealWithSwaps(state, ctx.playerId, c, 2, "xg6008_sword_swaps_own", swordEnemySwaps);
+}
+
 function applySword(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  return { state: runSword(state, ctxBase(ctx)), detail: "xg6008_sword" };
+  return { state: swordWithSwaps(state, ctxBase(ctx)), detail: "xg6008_sword" };
 }
 
 /** XG6-008 の（）内: OT を持つ自軍 L ユニットがバトルエリアに出たとき、コマンドゾーンのリリース状態のこれをホールドしてもよい。 */
@@ -787,7 +802,7 @@ CHOICE_CONFIRMERS[SWORD_COMMAND] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const cmd = state.players[playerId].command.find((c) => c.instanceId === pending.sourceInstanceId);
   if (!cmd || cmd.commandHeld) return finish(state, pending, "not_released");
-  return finish(state, pending, "hold", (s) => runSword(setHeld(s, playerId, cmd.instanceId, true), pendingBase(pending)));
+  return finish(state, pending, "hold", (s) => swordWithSwaps(setHeld(s, playerId, cmd.instanceId, true), pendingBase(pending)));
 };
 
 // ---------------------------------------------------------------------------
