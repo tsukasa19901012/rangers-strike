@@ -49,6 +49,7 @@ import {
   passEntry,
   endTurn,
   toPhase,
+  tryAct,
 } from "./RS8-516-537.helpers";
 import type { GameState } from "../types/game";
 
@@ -143,6 +144,74 @@ describe("RS-516 アースフォース", () => {
 
   it("RS-516: 敵軍のチェンジマーメイドをホールドして自軍の ET ユニットをラッシュすることはできない（出典: atwiki/page-1149 コメント「後者については不可能です」・R-KW-CALL-01「このユニットは」）", () => {
     expect(canStartRush(rushState(MERMAID, { p1: true }, "player2"), "player1", "SPEC-ET-S:e")).toBe(false);
+  });
+
+  // 2026-12-11 報告: このターンにラッシュしたユニットが2体以上あると、コールの支払いで1体目しか選べなかった
+  // （ラッシュした記録だけで同じカードとみなしていた）。盤面はユーザー報告（マジブルー・ニンジャブラック）を写したもの。
+  const rushedThisTurn = (...ids: string[]) =>
+    ids.map((instanceId) => ({ kind: "restriction", instanceId, restriction: "rushed_this_turn", scope: "turn" })) as never;
+
+  it("RS-516: このターンにラッシュしたマジブルーとニンジャブラックの両方を、コールET の支払いに選べる（出典: atwiki/page-1149・2026-12-11 報告）", () => {
+    const s = st(
+      {
+        phase: "rush",
+        turn: 3,
+        player1: {
+          hand: [inst("SPEC-ET-S", "e")],
+          command: releasedCat("WB", 1),
+          operation: [inst("RS-516", "ef")],
+          rush: [inst("RS-059", "mb"), inst("RS-455", "nb")],
+          modifiers: rushedThisTurn("RS-059:mb", "RS-455:nb"),
+          deck: deckCards(3),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      [ET_S],
+    );
+    const r = tryAct(s, { type: "initiate_command_payment", playerId: "player1", kind: "category_use", sourceInstanceId: "SPEC-ET-S:e" });
+    expect(r.ok).toBe(true);
+    expect([...(r.state.pendingCommandPayment?.validInstanceIds ?? [])].sort()).toEqual(["RS-059:mb", "RS-455:nb"]);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("RS-059:mb");
+    expect(offered).toContain("RS-455:nb");
+    const paid = rushFromHand(s, "player1", "SPEC-ET-S:e");
+    expect(paid.ok).toBe(true);
+    const viaNinja = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["RS-455:nb"] });
+    expect(viaNinja.ok).toBe(true);
+    expect(cardIn(viaNinja.state, "player1", "RS-455:nb")?.commandHeld).toBe(true);
+    expect(cardIn(viaNinja.state, "player1", "RS-059:mb")?.commandHeld).toBeFalsy();
+  });
+
+  it("RS-516: ヘリチェンジャー2（ET の M ユニット）を、追加条件でマジブルーを送ったあと、ニンジャブラックのコールET で支払ってラッシュできる（出典: atwiki/page-1149・atwiki/page-1158・2026-12-11 報告）", () => {
+    const s = st({
+      phase: "rush",
+      turn: 3,
+      player1: {
+        hand: [inst("RS-531", "heli")],
+        command: releasedCat("WB", 1),
+        operation: [inst("RS-516", "ef")],
+        rush: [inst("RS-059", "mb"), inst("RS-455", "nb"), inst("TST-UNIT-0", "s0")],
+        modifiers: rushedThisTurn("RS-059:mb", "RS-455:nb"),
+        power: powerCards(6),
+        deck: deckCards(3),
+      },
+      player2: { deck: deckCards(3, "e") },
+    });
+    let r = tryAct(s, { type: "begin_zord_setup", playerId: "player1", zordInstanceId: "RS-531:heli" });
+    expect(r.ok).toBe(true);
+    r = tryAct(r.state, { type: "resolve_zord_setup", playerId: "player1", destination: "command" });
+    r = tryAct(r.state, { type: "resolve_zord_setup", playerId: "player1", materialInstanceId: "RS-059:mb" });
+    r = tryAct(r.state, { type: "resolve_zord_setup", playerId: "player1", materialInstanceId: "TST-UNIT-0:s0" });
+    expect(r.ok).toBe(true);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("RS-455:nb");
+    const paid = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["RS-455:nb"] });
+    expect(paid.ok).toBe(true);
+    expect(cardIn(paid.state, "player1", "RS-455:nb")?.commandHeld).toBe(true);
   });
 });
 

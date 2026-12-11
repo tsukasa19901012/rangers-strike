@@ -3190,11 +3190,13 @@ function appendCommandPaymentChoices(
 ): void {
   const valid = pending.validInstanceIds;
   const signature = new Map<string, string>();
+  // カードの置き場だけを見る（modifiers など instanceId だけを持つ記録で上書きしない。上書きすると
+  // このターンにラッシュしたユニットが全部同じ札とみなされ、2枚目以降を選べなくなる）。
   for (const player of Object.values(state.players)) {
     for (const zone of Object.values(player)) {
       if (!Array.isArray(zone)) continue;
       for (const card of zone as { instanceId?: string; cardId?: string; faceDown?: boolean }[]) {
-        if (card?.instanceId && valid.includes(card.instanceId)) signature.set(card.instanceId, `${card.cardId}|${card.faceDown ? 1 : 0}`);
+        if (card?.instanceId && card.cardId && valid.includes(card.instanceId) && !signature.has(card.instanceId)) signature.set(card.instanceId, `${card.cardId}|${card.faceDown ? 1 : 0}`);
       }
     }
   }
