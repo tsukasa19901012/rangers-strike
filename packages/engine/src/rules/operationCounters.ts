@@ -2150,11 +2150,14 @@ export function finalizeLeavePending(
   let toDeckInstead = false;
 
   if (pending.toZone === "deck_top") {
-    // ルール: R-MOVE-01 — 山札に戻すのも「場を離れる」移動（ウラ向きで山札の上へ）。
+    // ルール: R-MOVE-01 — 山札に戻すのも「場を離れる」移動（ウラ向きで山札の上へ）。下に重ねていたカードは捨札になる（山札の下と同じ。
+    // 2026-12-11: 山札の上に戻したユニットの下のカードがどこにも残らず消えていた）。
+    const stacked = (found.card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }));
     nextOwner = {
       ...owner,
       [pending.fromZone]: fromCards,
       deck: [{ instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }, ...owner.deck],
+      discard: [...owner.discard, ...stacked],
     };
   } else if (pending.toZone === "deck_bottom") {
     // ルール: R-MOVE-01 — 山札の下に戻すのも「場を離れる」移動（ウラ向きで山札の下へ）。下に重ねていたカードは捨札になり、
@@ -2171,6 +2174,23 @@ export function finalizeLeavePending(
       rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
       battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
       deck: [...owner.deck, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
+      discard: [...owner.discard, ...stacked],
+    };
+  } else if (pending.toZone === "hand") {
+    // 持ち主の手札に戻す（rules/bounce.ts。「ユニットでなくなるとき」その場に留まる効果を見送ったとき等）。手札に戻すのも「場を離れる」移動
+    // （R-MOVE-01）。下に重ねていたカードは捨札になり、これに乗っていたユニットはライドしていない状態になる（deck_bottom と同じ）。
+    const unmount = (cards: typeof fromCards) =>
+      cards.map((c) => {
+        if (c.mountedOnInstanceId !== leavingCard.instanceId) return c;
+        const { mountedOnInstanceId: _m, ...rest } = c;
+        return rest as typeof c;
+      });
+    const stacked = (found.card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }));
+    nextOwner = {
+      ...owner,
+      rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
+      battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
+      hand: [...owner.hand, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
       discard: [...owner.discard, ...stacked],
     };
   } else if (pending.toZone === "command") {
@@ -2410,6 +2430,24 @@ export function finalizeLeaveReaction(
   }
 
   return nextState;
+}
+
+/**
+ * 手札に戻す（rules/bounce.ts）ときの「ユニットでなくなるとき」その場に留まる効果。手札に戻すのもユニットでなくなる移動（R-MOVE-01）なので、
+ * 撃破・山札に戻すときと同じ留まる効果を通す（2026-12-11: RK-250 サバイブ・RK-277 ン・ダグバ・ゼバ等が手札に戻るときに留まらなかった）。
+ * 留まる効果があれば選択を開いた state（解決すると finalizeLeavePending の hand で手札に戻すか、留まる）、なければ null。
+ */
+export function openUnitStayOnHandReturn(state: GameState, intent: LeaveIntent): GameState | null {
+  return (
+    openXg6StayOnLeave(state, intent) ??
+    openKuugaStayOnLeave(state, intent) ??
+    openRk12SurviveStay(state, intent) ??
+    openXg7LeaveStay(state, intent) ??
+    promoStayOnLeave(state, intent) ??
+    openLiveCommentaryStay(state, intent) ??
+    openXg2LeaveStay(state, intent) ??
+    null
+  );
 }
 
 export function tryLeaveField(
