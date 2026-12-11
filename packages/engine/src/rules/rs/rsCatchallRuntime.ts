@@ -1,4 +1,5 @@
 import type { EffectPrimitive } from "@rangers-strike/cards/dsl/types";
+import { isSameCardIdentity } from "@rangers-strike/cards";
 import { applyRk1DestroyerDamage } from "../rk/rk1NamedEffects";
 import { openHolography, openMagnetFist } from "../rs4NcEffects";
 import { registerPinkBarrier } from "../powerFlipEffects";
@@ -484,6 +485,13 @@ export function tryRsCatchallRuntime(
   interpret: InterpretFn,
 ): { state: GameState; detail?: string } | null {
   if (!isRsCatchallCard(ctx.sourceCardId)) return null;
+
+  // RS-529 チェンジロボ【電撃剣スーパーサンダーボルト】は、敵軍「コマンド」を置く効果で、アタック・ストライクの宣言で
+  // applyThunderboltSword（rules/legend1/set8NamedEffectsA.ts）が処理する。汎用の「敵軍ユニットを1体選び…ダメージにして置く」
+  // （enemy_to_power_damage_generic）に流すと敵軍ユニット（ラッシュエリア等）を選ぶ選択が開いてしまう（2026-12-11 の報告）。
+  if (isSameCardIdentity(ctx.sourceCardId, "RS-529") && ctx.effectId === "geki_ken_supasandaboruto") {
+    return { state, detail: "rs529_thunderbolt_sword:handled_on_declare" };
+  }
 
   const effect = getDslEffectById(ctx.sourceCardId, ctx.effectId);
   const body = effect?.text ?? "";
