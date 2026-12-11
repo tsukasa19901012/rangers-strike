@@ -32,6 +32,7 @@ import {
   expectUnit,
   inst,
   legal,
+  ncEnter,
   morphTest,
   mount,
   p1Battle,
@@ -51,6 +52,10 @@ import {
   deckCards,
 } from "./XG6-045-065.helpers";
 import { formatGameLog } from "../log/formatLog";
+import * as R4 from "./RS4-179-200.helpers";
+import * as X1 from "./XG1-021-040.helpers";
+import { afterCommandCardsLeft } from "../rules/commandLeaveRefill";
+import type { GameState, PlayerId } from "../types/game";
 import { countAvailablePower } from "../core/power";
 import { commandCategoriesOf } from "../core/catalog";
 import { redactNewLogLines } from "../view/viewFor";
@@ -167,6 +172,99 @@ describe("XG6-060 タカカン", () => {
     const [e1, e2] = s.players.player2.command;
     expect(commandCategoriesOf(s, "player2", e1!)).toEqual(["WB", "DA"]);
     expect(commandCategoriesOf(s, "player2", e2!)).toEqual(["WB"]);
+  });
+});
+
+// ===========================================================================
+// タカカン※の横展開（2026-12-11 の報告: XG7-037 カイザファイズ【紅と金】でタカカンを置いて回収すると、2回目が出なかった）。
+// タカカンを効果で置くほかのカードとの組み合わせ。全カードの一括の確認は sweep/takakanArrivalAllCards.test.ts。
+describe("XG6-060 タカカン — ほかのカードで置かれたとき", () => {
+  const PAGE = "atwiki/page-2291";
+  const takakanChoice = (s: GameState, playerId: PlayerId, instanceId: string) =>
+    s.pendingEffectChoice?.effectId === "xg6060_to_hand" && s.pendingEffectChoice.playerId === playerId && s.pendingEffectChoice.sourceInstanceId === instanceId;
+
+  it(
+    `RS-238 → XG6-060: 敵軍ターン中に【プロジェットカノン】で捨札のタカカンを置き、※で手札に加えると、コマンドゾーンを離れたので【プロジェットカノン】でもう1枚置ける（出典: ${PAGE}・grnrngr/faq-card-4 RS-238 Q2「手札に戻る」でも発動）`,
+    () => {
+      let s = enemyTurn({ rush: [inst("RS-238", "gf")], discard: [inst("XG6-060", "tk"), inst("TST-OP", "x")], command: [released("TST-OP", "c1")] }, {}, EXTRA);
+      s = afterCommandCardsLeft(s, "player1", 1);
+      s = pick(s, "XG6-060:tk");
+      expect(takakanChoice(s, "player1", "XG6-060:tk")).toBe(true);
+      s = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+      expect(zoneOf(s, "player1", "XG6-060:tk")).toBe("hand");
+      expect(s.pendingEffectChoice?.effectId).toBe("command_leave_refill_from_discard");
+      expect(choiceIds(s)).toEqual(["TST-OP:x"]);
+      s = pick(s, "TST-OP:x");
+      expect(zoneOf(s, "player1", "TST-OP:x")).toBe("command");
+      expect(s.pendingEffectChoice).toBeUndefined();
+      expect(s.activePlayer).toBe("player2");
+    },
+  );
+
+  it("RS-238 → XG6-060: 自軍ターン中は【プロジェットカノン】は発動しない（タカカンを手札に加えても選択は開かない）", () => {
+    let s = rushBoard({ rush: [inst("RS-238", "gf"), inst("XG6-061", "rv")], discard: [inst("TST-OP", "x")], deck: [inst("XG6-060", "tk"), ...deckCards(2)] }, {}, EXTRA);
+    s = act(s, legal(s).find((x) => x.playerId === "player1" && JSON.stringify(x).includes("XG6-061:rv"))!);
+    s = pick(s, "XG6-060:tk");
+    s = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+    expect(zoneOf(s, "player1", "XG6-060:tk")).toBe("hand");
+    expect(s.pendingEffectChoice).toBeUndefined();
+  });
+
+  /** RS-193【フラワーカーニバル】を2番目で成立させて、自軍（player1）のターンを終えるところまで進める。 */
+  const flowerCarnivalEnd = (p2: Partial<GameState["players"]["player2"]>) => {
+    let s = st({ turn: 3, player1: { rush: [...R4.fillers(1), inst("RS-193", "p")], deck: deckCards(5) }, player2: { deck: deckCards(5, "e"), ...p2 } }, EXTRA);
+    s = R4.lineUp(s, R4.fillers(1).map((c) => c.instanceId));
+    s = R4.enter(s, "RS-193:p");
+    s = act(s, { type: "pass_battle_entry", playerId: "player1" });
+    return act(s, { type: "end_phase", playerId: "player1" });
+  };
+
+  it(
+    `RS-193 → XG6-060: 【フラワーカーニバル】で相手がタカカンをコマンドゾーンに置くと、ターンが渡る前に相手が※で手札に加えるかを選べ、その後に相手のターンになる（出典: ${PAGE}「これが自軍コマンドゾーンに置かれたとき、これを手札に加えてもよい」・atwiki/page-395）`,
+    () => {
+      let s = flowerCarnivalEnd({ command: [released("XG6-060", "tk"), released("TST-OP", "er")] });
+      expect(s.pendingEffectChoice?.effectId).toBe("furawakanibaru_hand_to_command");
+      s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "XG6-060:tk" });
+      s = R4.declineEffect(s, "player2");
+      expect(takakanChoice(s, "player2", "XG6-060:tk")).toBe(true);
+      expect(s.phase).toBe("end");
+      expect(s.turn).toBe(3);
+      s = act(s, { type: "confirm_effect_choice", playerId: "player2" });
+      expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("hand");
+      // ターンは相手（player2）に渡る（自軍が続けて動けない）。
+      expect(s.turn).toBe(4);
+      expect(legal(s).every((a) => a.playerId === "player2")).toBe(true);
+      expect(legal(s).length).toBeGreaterThan(0);
+    },
+  );
+
+  it("RS-193 → XG6-060: タカカンを置いてコマンドゾーンが5枚になっても、※の確認は消えない（手札に加えなければそのまま相手のターンになる）", () => {
+    let s = flowerCarnivalEnd({ command: [R4.held("TST-OP", "h1"), R4.held("TST-OP", "h2"), R4.held("TST-OP", "h3"), R4.held("TST-OP", "h4"), released("XG6-060", "tk")] });
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "XG6-060:tk" });
+    expect(s.players.player2.command).toHaveLength(5);
+    expect(takakanChoice(s, "player2", "XG6-060:tk")).toBe(true);
+    s = act(s, { type: "skip_effect_choice", playerId: "player2" });
+    expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("command");
+    expect(s.turn).toBe(4);
+    expect(legal(s).every((a) => a.playerId === "player2")).toBe(true);
+  });
+
+  it(`XG1-022 → XG6-060: 敵軍捨札のタカカンを持ち主（相手）のコマンドゾーンに置くと、※の確認は持ち主に開く（出典: ${PAGE}・atwiki/page-1575）`, () => {
+    let s = X1.ncAt("XG1-022:pt", 2, {}, { command: X1.fullCommand(3), discard: [inst("XG6-060", "tk")] }, EXTRA);
+    s = pick(s, "XG6-060:tk");
+    expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("command");
+    expect(takakanChoice(s, "player2", "XG6-060:tk")).toBe(true);
+    s = act(s, { type: "confirm_effect_choice", playerId: "player2" });
+    expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("hand");
+    expect(s.activePlayer).toBe("player1");
+  });
+
+  it("XG6-049 → XG6-060: 【オルフェノクの帝王】で手札のタカカンを置くと、続きの敵軍ユニットの選択は置いたタカカンの必要パワー（1）で選び、その後に※の確認が開く", () => {
+    let s = ncEnter("XG6-049:o", 0, { hand: [inst("XG6-060", "tk")] }, { battle: [inst("TST-UNIT-0", "e0"), inst("TST-UNIT-7", "big")] }, EXTRA);
+    s = pick(s, "XG6-060:tk");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:e0"]);
+    s = resolveAll(s);
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e0")).toBe("command");
   });
 });
 

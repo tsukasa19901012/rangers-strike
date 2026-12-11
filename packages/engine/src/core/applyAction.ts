@@ -1,5 +1,5 @@
 import { zordSendPart } from "../log/zordMaterialLog";
-import { activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
 import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
@@ -129,7 +129,7 @@ import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
 import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, openXg2OnBattlePhaseStart, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
 import { promoOperationCostReduction } from "../rules/promo/promoHooks";
 import { applyPromoAfterAction, isPromoAttackedChoice, openPromoAttacked, resolvePromoAttacked, skipPromoAttacked } from "../rules/promo";
-import { applyRm1AfterAction, applyRm1DolFire, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
+import { applyRm1AfterAction, applyRm1DolFire, openAfter as openAfterRm1, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
 import {
   applyXg4aAfterAction,
   applyXg4AfterActionRest,
@@ -207,7 +207,7 @@ import {
 } from "../rules/combo";
 import { addRushPhaseRuleModifier, addTurnRestrictionModifier } from "./scopedModifiers";
 import { emitBattleDeclaredAndResolve } from "../events/emitBattleDeclared";
-import { afterCommandCardsLeft } from "../rules/commandLeaveRefill";
+import { afterCommandCardsLeft, commandLeaveRefillChoicesAfterAction } from "../rules/commandLeaveRefill";
 import {
   ATTACK_HOLD_BONUS_EFFECT_ID,
   listAttackHoldSources,
@@ -479,6 +479,14 @@ function withStartPhaseAutoAdvance(
   const advanced = transitionStartToChargePhase(result.state, playerId);
   if (!advanced) return result;
   return { ok: true, state: advanced };
+}
+
+/**
+ * エンドフェイズの「ターンを終えるとき」の選択を終えたら、残りの効果へ進む（エンドフェイズのメニューを開き直し、なければターンを終える）。
+ * RS-192 / RS-193 のほか、RS-193【フラワーカーニバル】で置いた XG6-060 タカカン※（手札に加えてもよい）の確認も、その続きとして扱う。
+ */
+function resumesEndTurnEffects(effectId: string | undefined): boolean {
+  return isSet4EndTurnEffect(effectId) || effectId === XG6_CANDROID_HAND_EFFECT_ID;
 }
 
 function withEndPhaseAutoFinalize(
@@ -1427,6 +1435,11 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = syncSUnitsRecoveredFromDiscard(state, next);
   // XG6-060 タカカン ※（自軍コマンドゾーンに置かれたとき手札に加えてもよい）: チャージ以外の方法で置かれたとき（rules/xg6/xg6cEffects.ts）。
   if (applyActionDepth === 0 && action.type !== "charge_command") { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => openXg6CommandArrivals(state, n0)); }
+  // RS-238 ゴーゴーファイヤー【プロジェットカノン】: 敵軍ターン中に自軍コマンドゾーンのカードが離れたのに、離れ方の側で選択を開いていない
+  // もの（XG7-067 シンクレッダーの※で捨札にした等）を、前後の比較で補う（rules/commandLeaveRefill.ts）。
+  if (applyActionDepth === 0 && !next.winner) {
+    for (const refill of commandLeaveRefillChoicesAfterAction(state, next, action.type)) next = openAfterRm1(next, refill);
+  }
   if (applyActionDepth === 0 && next.xg6?.endBattlePhase && !hasBlockingInteraction(next) && !next.winner) {
     const ending = takeXg6BattlePhaseEnd(next);
     if (ending) next = ending.playerId && ending.state.activePlayer === ending.playerId ? endXg6BattlePhase(ending.state, ending.playerId) : ending.state;
@@ -3625,7 +3638,7 @@ function applyActionCore(
       if (
         result.state.phase === "end" &&
         !result.state.pendingEffectChoice &&
-        isSet4EndTurnEffect(confirming?.effectId)
+        resumesEndTurnEffects(confirming?.effectId)
       ) {
         // RS-192【アタックボード】等、エンドフェイズの任意効果を行った — 残りの「ターンを終えるとき」へ進む。
         const reopened = tryOpenEndTurnEffectsMenu(result.state, confirming!.phasePlayerId) ?? result.state;
@@ -3799,7 +3812,7 @@ function applyActionCore(
       ) {
         nextState = tryOpenEndTurnEffectsMenu(nextState, playerId) ?? nextState;
       }
-      if (nextState.phase === "end" && !nextState.pendingEffectChoice && isSet4EndTurnEffect(pending?.effectId)) {
+      if (nextState.phase === "end" && !nextState.pendingEffectChoice && resumesEndTurnEffects(pending?.effectId)) {
         nextState = tryOpenEndTurnEffectsMenu(nextState, pending!.phasePlayerId) ?? nextState;
       }
       return withEndPhaseAutoFinalize(
@@ -3953,7 +3966,7 @@ function applyActionCore(
         }
         afterSkip = tryOpenEndTurnEffectsMenu(afterSkip, playerId) ?? afterSkip;
       }
-      if (afterSkip.phase === "end" && !afterSkip.pendingEffectChoice && isSet4EndTurnEffect(pending?.effectId)) {
+      if (afterSkip.phase === "end" && !afterSkip.pendingEffectChoice && resumesEndTurnEffects(pending?.effectId)) {
         afterSkip = tryOpenEndTurnEffectsMenu(afterSkip, pending!.phasePlayerId) ?? afterSkip;
       }
       return withEndPhaseAutoFinalize(

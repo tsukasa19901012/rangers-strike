@@ -60,7 +60,8 @@ function finish(state: GameState, phasePlayerId: PlayerId, before?: GameState): 
       const now = findCardInField(cleared, id);
       return !!was && !!now && was.playerId === now.playerId && was.zone === now.zone;
     });
-    if (valid.length > 0) return openEffectChoice(cleared, { ...resume, validInstanceIds: valid });
+    // 候補を持たない確認（XG6-060 タカカン※「手札に加えてもよい」等）は、そのまま再開する。
+    if (valid.length > 0 || resume.validInstanceIds.length === 0) return openEffectChoice(cleared, { ...resume, validInstanceIds: valid });
   }
   return promoteDeferredBattleEntry(cleared);
 }
@@ -504,7 +505,8 @@ function resolveFlowerCarnival(state: GameState, playerId: PlayerId, instanceId:
   if (ids.length > 0) {
     return { state: { ...next, pendingEffectChoice: { ...pending, validInstanceIds: ids } }, log };
   }
-  return { state: clearPending(next, pending.phasePlayerId), log };
+  // 置ききったら、続きの選択（置いた XG6-060 タカカン※の確認など）を開く。
+  return { state: finish(next, pending.phasePlayerId, state), log };
 }
 
 /** 「自分がターンを終えるとき」の RS-192 / RS-193 の選択を開く（エンドフェイズの効果メニューの前）。 */
