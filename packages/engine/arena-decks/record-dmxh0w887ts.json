@@ -1,0 +1,47 @@
+{
+  "id": "record-dmxh0w887ts",
+  "name": "対戦記録のデッキ（ヒドラー兵・仮面ライダーザビーMF・デネブ）",
+  "source": "本番の対戦記録 custom:dmxh0w887ts",
+  "entries": [
+    {
+      "cardId": "RK-056",
+      "count": 3
+    },
+    {
+      "cardId": "RK-058",
+      "count": 2
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RM-029",
+      "count": 2
+    },
+    {
+      "cardId": "RS-071",
+      "count": 3
+    },
+    {
+      "cardId": "RS-080",
+      "count": 15
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-416",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-045",
+      "count": 3
+    }
+  ]
+}

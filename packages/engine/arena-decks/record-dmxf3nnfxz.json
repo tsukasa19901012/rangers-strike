@@ -1,8 +1,16 @@
 {
   "id": "record-dmxf3nnfxz",
-  "name": "対戦記録のデッキ（気力・隠流忍術・疾風流超忍法）",
+  "name": "対戦記録のデッキ（仮面ライダーキバGF・仮面ライダーキバDGBKF・気力）",
   "source": "本番の対戦記録 custom:dmxf3nnfxz",
   "entries": [
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
     {
       "cardId": "RS-017",
       "count": 3
@@ -13,10 +21,6 @@
     },
     {
       "cardId": "RS-026",
-      "count": 3
-    },
-    {
-      "cardId": "RS-057",
       "count": 3
     },
     {
@@ -52,18 +56,6 @@
       "count": 3
     },
     {
-      "cardId": "RS-205",
-      "count": 3
-    },
-    {
-      "cardId": "RS-206",
-      "count": 3
-    },
-    {
-      "cardId": "RS-207",
-      "count": 3
-    },
-    {
       "cardId": "RS-224",
       "count": 3
     },
@@ -73,6 +65,10 @@
     },
     {
       "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-325",
       "count": 3
     },
     {
@@ -105,6 +101,82 @@
     },
     {
       "cardId": "RS-337",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-486",
+      "count": 3
+    },
+    {
+      "cardId": "RS-487",
+      "count": 1
+    },
+    {
+      "cardId": "RS-573",
+      "count": 3
+    },
+    {
+      "cardId": "RS-576",
+      "count": 3
+    },
+    {
+      "cardId": "RS-578",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-029",
+      "count": 3
+    },
+    {
+      "cardId": "XP-028",
       "count": 3
     }
   ]

@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxhcijuvw",
+  "name": "対戦記録のデッキ（ダークレイダー・レッドル・ドラゴンレンジャー）",
+  "source": "本番の対戦記録 custom:dmxhcijuvw",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 2
+    },
+    {
+      "cardId": "RK-170",
+      "count": 2
+    },
+    {
+      "cardId": "RK-280",
+      "count": 3
+    },
+    {
+      "cardId": "RM-044",
+      "count": 2
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RM-057",
+      "count": 3
+    },
+    {
+      "cardId": "RS-041",
+      "count": 1
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-380",
+      "count": 3
+    },
+    {
+      "cardId": "RS-524",
+      "count": 3
+    },
+    {
+      "cardId": "SR-008",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-017",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

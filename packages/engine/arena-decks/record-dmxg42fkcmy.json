@@ -1,6 +1,6 @@
 {
   "id": "record-dmxg42fkcmy",
-  "name": "対戦記録のデッキ（気力・隠流忍術・マジブルー）",
+  "name": "対戦記録のデッキ（気力・マジブルー・マジグリーン）",
   "source": "本番の対戦記録 custom:dmxg42fkcmy",
   "entries": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "cardId": "RS-018",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-059",
@@ -32,11 +32,23 @@
       "count": 3
     },
     {
+      "cardId": "RS-572",
+      "count": 3
+    },
+    {
       "cardId": "RS-605",
-      "count": 2
+      "count": 3
+    },
+    {
+      "cardId": "RS-622",
+      "count": 1
     },
     {
       "cardId": "SX-007",
+      "count": 1
+    },
+    {
+      "cardId": "SX-008",
       "count": 1
     },
     {
@@ -56,7 +68,15 @@
       "count": 3
     },
     {
+      "cardId": "XG3-083",
+      "count": 1
+    },
+    {
       "cardId": "XG4-040",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-037",
       "count": 1
     },
     {
@@ -65,7 +85,7 @@
     },
     {
       "cardId": "XG7-025",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG7-028",
@@ -74,6 +94,10 @@
     {
       "cardId": "XG7-029",
       "count": 3
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 1
     },
     {
       "cardId": "XG7-056",

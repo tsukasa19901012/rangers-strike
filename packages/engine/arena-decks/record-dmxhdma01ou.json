@@ -1,34 +1,14 @@
 {
   "id": "record-dmxhdma01ou",
-  "name": "対戦記録のデッキ（仮面ライダー1号・仮面ライダーファイズ・ロボタック）",
+  "name": "対戦記録のデッキ（ボウケンブラック・レッドファルコン・仮面ライダーファイズ）",
   "source": "本番の対戦記録 custom:dmxhdma01ou",
   "entries": [
-    {
-      "cardId": "RK-023",
-      "count": 3
-    },
-    {
-      "cardId": "RK-030",
-      "count": 2
-    },
     {
       "cardId": "RK-203",
       "count": 2
     },
     {
-      "cardId": "RK-254",
-      "count": 1
-    },
-    {
-      "cardId": "RK-256",
-      "count": 2
-    },
-    {
-      "cardId": "RK-319",
-      "count": 2
-    },
-    {
-      "cardId": "RK-325",
+      "cardId": "RM-011",
       "count": 2
     },
     {
@@ -37,7 +17,19 @@
     },
     {
       "cardId": "RS-063",
+      "count": 3
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
       "count": 2
+    },
+    {
+      "cardId": "RS-393",
+      "count": 1
     },
     {
       "cardId": "RS-584",
@@ -54,6 +46,10 @@
     {
       "cardId": "XG1-089",
       "count": 1
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 2
     },
     {
       "cardId": "XG2-056",
@@ -85,7 +81,7 @@
     },
     {
       "cardId": "XG7-067",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XP-026",

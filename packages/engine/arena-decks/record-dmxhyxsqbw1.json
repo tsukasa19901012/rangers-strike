@@ -1,0 +1,139 @@
+{
+  "id": "record-dmxhyxsqbw1",
+  "name": "対戦記録のデッキ（サバイブ・ブルービート・守護獣プテラノドン）",
+  "source": "本番の対戦記録 custom:dmxhyxsqbw1",
+  "entries": [
+    {
+      "cardId": "RK-250",
+      "count": 3
+    },
+    {
+      "cardId": "RM-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-079",
+      "count": 3
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-431",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 3
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-504",
+      "count": 3
+    },
+    {
+      "cardId": "RS-527",
+      "count": 3
+    },
+    {
+      "cardId": "RS-622",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-080",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-060",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-057",
+      "count": 3
+    }
+  ]
+}

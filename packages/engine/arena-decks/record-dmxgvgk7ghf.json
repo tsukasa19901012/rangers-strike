@@ -1,6 +1,6 @@
 {
   "id": "record-dmxgvgk7ghf",
-  "name": "対戦記録のデッキ（アークル・仮面ライダークウガMF・超変身）",
+  "name": "対戦記録のデッキ（アークル・超変身・仮面ライダークウガDF）",
   "source": "本番の対戦記録 custom:dmxgvgk7ghf",
   "entries": [
     {
@@ -8,12 +8,8 @@
       "count": 3
     },
     {
-      "cardId": "RK-028",
+      "cardId": "RK-058",
       "count": 2
-    },
-    {
-      "cardId": "RK-029",
-      "count": 3
     },
     {
       "cardId": "RK-080",
@@ -29,6 +25,14 @@
     },
     {
       "cardId": "RK-104",
+      "count": 2
+    },
+    {
+      "cardId": "RK-144",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
       "count": 3
     },
     {
@@ -37,27 +41,31 @@
     },
     {
       "cardId": "RK-272",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-273",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-330",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-331",
-      "count": 3
-    },
-    {
-      "cardId": "SK-004",
-      "count": 3
-    },
-    {
-      "cardId": "XG4-051",
       "count": 2
+    },
+    {
+      "cardId": "XG4-052",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    },
+    {
+      "cardId": "XP-009",
+      "count": 3
     }
   ]
 }
