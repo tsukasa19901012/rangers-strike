@@ -43,6 +43,10 @@ import { addBakiBakiExtraAttack } from "../turnModifierBridge";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { rk1ResidentLeaving } from "./rk1NamedEffects";
+import { rk12ResidentsNegated } from "./rk12Fields";
+import { beginTagBold, registerTagResident, tagBoldExecutable } from "../legend1/set8NamedEffectsA";
+import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
+import { returnBattleUnitToRush } from "../xg1/xg1aEffects";
 import {
   RK9_CONTRACT_RULE,
   RK9_HACHI_DONE_RULE,
@@ -1189,3 +1193,124 @@ export function tryRk9CardEffect(state: GameState, ctx: GrantKeywordContext, key
   const handler = RK9_KEYWORDS[keyword.slice(RK9_KEYWORD_PREFIX.length)];
   return handler ? handler(state, ctx) : { state, detail: keyword };
 }
+
+// ---------------------------------------------------------------------------
+// RK-170 プロジェクトG4
+// 「※常駐 ※タッグ（…太字部分を実行するかわりに、他の自軍常駐の太字部分を実行できる） 自軍エンドフェイズ中、自軍バトルエリアに特徴「メカ」を持つ
+//  ユニットがあれば、『MAを持つ自軍コマンドを1つホールドする』を実行してもよい。そうしたとき、自軍バトルエリアから特徴「メカ」を持つSユニットを1体選び、
+//  自軍ラッシュエリアに戻す。」（atwiki/page-905）。何度でも使える（同ページのコメント欄「太字部分の実行さえ出来れば可能」）。
+// エンドフェイズの効果の一覧（rules/legend3/endTurnEffects.ts tryOpenEndTurnEffectsMenu）から「使うか」の確認を開き、使えば太字部分（タッグで入れ替えた
+// 他の常駐の太字部分を含む。RS-524 呉越同舟なら手札を1枚見せる「プロジェクト呉越」）→ 戻す S ユニットの選択へ進み、終えたら一覧へ戻る。
+// 見送ったら、そのターンはもう尋ねない（endTurnEffectsDeclined）。戻せる S ユニットがなければ尋ねない（太字部分だけを実行しても何も起きないため）。
+// 2026-12-11 報告: MA のコマンドがリリース状態、または呉越同舟とタッグで手札があっても、エンドフェイズにメカを戻せなかった（常駐自身の効果が未実装だった）。
+
+export const G4_USE_EFFECT_ID = "rk170_g4_use";
+const G4_OWN_BOLD_EFFECT_ID = "rk170_g4_hold_ma";
+const G4_RETURN_EFFECT_ID = "rk170_g4_return";
+
+function g4HasMecha(state: GameState, playerId: PlayerId, c: CardInstance): boolean {
+  return isUnitCard(state, c.cardId) && unitFeatures(state, playerId, c).includes("メカ");
+}
+
+function g4ReturnTargets(state: GameState, playerId: PlayerId): string[] {
+  return state.players[playerId].battle.filter((c) => g4HasMecha(state, playerId, c) && rk1IsSmallNow(state, c)).map((c) => c.instanceId);
+}
+
+function g4MaCommands(state: GameState, playerId: PlayerId): string[] {
+  const player = state.players[playerId];
+  return player.command
+    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("MA"))
+    .map((c) => c.instanceId);
+}
+
+function g4Declined(state: GameState): string[] {
+  return state.endTurnEffectsDeclined?.turn === state.turn ? state.endTurnEffectsDeclined.instanceIds : [];
+}
+
+/** 自軍エンドフェイズの効果（rules/legend3/endTurnEffects.ts tryOpenEndTurnEffectsMenu）。開かなければ null。 */
+export function openRk170EndPhaseChoice(state: GameState, playerId: PlayerId): GameState | null {
+  if (state.phase !== "end" || state.pendingEffectChoice) return null;
+  if (rk12ResidentsNegated(state, playerId)) return null;
+  // 「自軍バトルエリアに特徴「メカ」を持つユニットがあれば」は、戻す S ユニットがあれば満たす。
+  if (g4ReturnTargets(state, playerId).length === 0) return null;
+  const declined = g4Declined(state);
+  const op = state.players[playerId].operation.find(
+    (c) => isSameCardIdentity(c.cardId, "RK-170") && !declined.includes(c.instanceId) && tagBoldExecutable(state, playerId, c),
+  );
+  if (!op) return null;
+  return openEffectChoice(state, confirmChoice({ playerId, phasePlayerId: playerId, sourceInstanceId: op.instanceId }, op.cardId, G4_USE_EFFECT_ID));
+}
+
+/** 使い終えた・見送った: ほかのエンドフェイズの効果（もう一度の RK-170 を含む）へ続ける。 */
+function g4ContinueEndPhase(state: GameState, playerId: PlayerId): GameState {
+  if (state.pendingEffectChoice || state.phase !== "end") return state;
+  return tryOpenEndTurnEffectsMenu(state, playerId) ?? state;
+}
+
+CHOICE_RESOLVERS[G4_USE_EFFECT_ID] = () => ({ error: "invalid_target" });
+CHOICE_SKIPPERS[G4_USE_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  let next = proceed(close(state, pending), pending);
+  if (pending.sourceInstanceId) {
+    next = { ...next, endTurnEffectsDeclined: { turn: next.turn, instanceIds: [...g4Declined(next), pending.sourceInstanceId] } };
+  }
+  return { state: g4ContinueEndPhase(next, playerId), log: skipLog(state, playerId, "RK-170", G4_USE_EFFECT_ID) };
+};
+CHOICE_CONFIRMERS[G4_USE_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const op = state.players[playerId].operation.find((c) => c.instanceId === pending.sourceInstanceId);
+  const cleared = close(state, pending);
+  if (!op) return { state: g4ContinueEndPhase(proceed(cleared, pending), playerId) };
+  const opened = beginTagBold(cleared, playerId, op, { hostCardId: op.cardId, hostOpId: op.instanceId }, pending.resumeChoice);
+  return { state: opened.pendingEffectChoice ? opened : g4ContinueEndPhase(proceed(opened, pending), playerId), log: logFor(state, playerId, "RK-170", G4_USE_EFFECT_ID) };
+};
+
+/** 太字部分を実行した後（「そうしたとき」）: 戻す S ユニットを選ぶ。 */
+function g4After(state: GameState, playerId: PlayerId, frame: PendingEffectChoice): ChoiceOutcome {
+  const cleared = close(state, frame);
+  const ids = g4ReturnTargets(cleared, playerId);
+  if (ids.length === 0) return { state: g4ContinueEndPhase(proceed(cleared, frame), playerId) };
+  return {
+    state: openNext(cleared, frame, {
+      playerId,
+      phasePlayerId: frame.phasePlayerId,
+      sourceCardId: frame.tagMeta?.hostCardId ?? "RK-170",
+      sourceInstanceId: frame.tagMeta?.hostOpId ?? frame.sourceInstanceId,
+      effectId: G4_RETURN_EFFECT_ID,
+      kind: "select_unit",
+      validInstanceIds: ids,
+      selectedInstanceIds: [],
+      selectCount: 1,
+      optional: false,
+    }),
+  };
+}
+
+registerTagResident("RK-170", {
+  boldAvailable: (state, playerId) => g4MaCommands(state, playerId).length > 0,
+  ownBold: (state, playerId, frame) =>
+    openEffectChoice(
+      { ...state, pendingEffectChoice: undefined, activePlayer: frame.phasePlayerId },
+      { ...frame, effectId: G4_OWN_BOLD_EFFECT_ID, kind: "select_command", validInstanceIds: g4MaCommands(state, playerId), selectedInstanceIds: [], selectCount: 1, optional: false, mayConfirm: undefined },
+    ),
+  after: (state, playerId, frame) => g4After(state, playerId, frame),
+});
+
+CHOICE_RESOLVERS[G4_OWN_BOLD_EFFECT_ID] = (state, playerId, cmdId) => {
+  const pending = state.pendingEffectChoice!;
+  const held = patchPlayer(state, playerId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === cmdId ? { ...c, commandHeld: true } : c)) }));
+  const outcome = g4After({ ...held, pendingEffectChoice: pending }, playerId, pending);
+  if ("error" in outcome) return outcome;
+  return { state: outcome.state, log: logFor(state, playerId, "RK-170", `${G4_OWN_BOLD_EFFECT_ID}:${cardName(state.definitions, state.players[playerId].command.find((c) => c.instanceId === cmdId)?.cardId ?? "")}`) };
+};
+
+CHOICE_RESOLVERS[G4_RETURN_EFFECT_ID] = (state, playerId, unitId) => {
+  const pending = state.pendingEffectChoice!;
+  const unit = state.players[playerId].battle.find((c) => c.instanceId === unitId);
+  if (!unit) return { error: "invalid_target" };
+  const next = returnBattleUnitToRush(close(state, pending), playerId, unitId);
+  return {
+    state: g4ContinueEndPhase(proceed(next, pending), playerId),
+    log: logFor(state, playerId, "RK-170", `${G4_RETURN_EFFECT_ID}:${cardName(state.definitions, unit.cardId)}`),
+  };
+};
