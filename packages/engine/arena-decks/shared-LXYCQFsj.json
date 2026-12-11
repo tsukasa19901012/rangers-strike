@@ -1,0 +1,63 @@
+{
+  "id": "shared-LXYCQFsj",
+  "name": "ゲキレンジャー",
+  "source": "共有デッキ /?d=LXYCQFsj",
+  "entries": [
+    {
+      "cardId": "PR-021",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-424",
+      "count": 3
+    },
+    {
+      "cardId": "RS-498",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-031",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-029",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-024",
+      "count": 3
+    }
+  ]
+}

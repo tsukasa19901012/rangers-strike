@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxig2ue9xc",
+  "name": "対戦記録のデッキ（仮面ライダーG3-X・ダークレイダー・ウォルター）",
+  "source": "本番の対戦記録 custom:dmxig2ue9xc",
+  "entries": [
+    {
+      "cardId": "RK-111",
+      "count": 2
+    },
+    {
+      "cardId": "RK-127",
+      "count": 2
+    },
+    {
+      "cardId": "RK-176",
+      "count": 2
+    },
+    {
+      "cardId": "RK-181",
+      "count": 2
+    },
+    {
+      "cardId": "RK-194",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 2
+    },
+    {
+      "cardId": "RK-280",
+      "count": 3
+    },
+    {
+      "cardId": "RM-044",
+      "count": 2
+    },
+    {
+      "cardId": "RM-051",
+      "count": 2
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RM-057",
+      "count": 2
+    },
+    {
+      "cardId": "RS-037",
+      "count": 1
+    },
+    {
+      "cardId": "RS-228",
+      "count": 1
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-583",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-092",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

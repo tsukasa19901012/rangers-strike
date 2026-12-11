@@ -1,0 +1,99 @@
+{
+  "id": "record-dmxil6jak9y",
+  "name": "対戦記録のデッキ（五の槍サーガイン・闇の戒律・冥府神スレイプニル）",
+  "source": "本番の対戦記録 custom:dmxil6jak9y",
+  "entries": [
+    {
+      "cardId": "RK-269",
+      "count": 1
+    },
+    {
+      "cardId": "RK-275",
+      "count": 1
+    },
+    {
+      "cardId": "RS-102",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 3
+    },
+    {
+      "cardId": "RS-411",
+      "count": 1
+    },
+    {
+      "cardId": "RS-413",
+      "count": 1
+    },
+    {
+      "cardId": "RS-492",
+      "count": 2
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "RS-622",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-071",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-076",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-012",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

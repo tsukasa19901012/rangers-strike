@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxijxyv9wx",
+  "name": "対戦記録のデッキ（デネブ・デンジマシーン・マジブルー）",
+  "source": "本番の対戦記録 custom:dmxijxyv9wx",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-610",
+      "count": 3
+    },
+    {
+      "cardId": "RS-675",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "RS-677",
+      "count": 3
+    },
+    {
+      "cardId": "RS-678",
+      "count": 3
+    },
+    {
+      "cardId": "SX-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-034",
+      "count": 3
+    }
+  ]
+}

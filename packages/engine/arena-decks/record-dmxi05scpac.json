@@ -1,0 +1,111 @@
+{
+  "id": "record-dmxi05scpac",
+  "name": "対戦記録のデッキ（仮面ライダーキバGF・仮面ライダーBLACK RX・仮面ライダーキバDGBKF）",
+  "source": "本番の対戦記録 custom:dmxi05scpac",
+  "entries": [
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-261",
+      "count": 3
+    },
+    {
+      "cardId": "RK-263",
+      "count": 1
+    },
+    {
+      "cardId": "RK-264",
+      "count": 2
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RS-486",
+      "count": 2
+    },
+    {
+      "cardId": "RS-487",
+      "count": 2
+    },
+    {
+      "cardId": "RS-573",
+      "count": 3
+    },
+    {
+      "cardId": "RS-576",
+      "count": 3
+    },
+    {
+      "cardId": "SX-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-075",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-030",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-080",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

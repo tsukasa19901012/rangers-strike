@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxhe65ahin",
+  "name": "対戦記録のデッキ（宏のオルゴール時計・トライチェイサー・アクロバッター）",
+  "source": "本番の対戦記録 custom:dmxhe65ahin",
+  "entries": [
+    {
+      "cardId": "PK-007",
+      "count": 2
+    },
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RK-023",
+      "count": 2
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-162",
+      "count": 2
+    },
+    {
+      "cardId": "RK-183",
+      "count": 2
+    },
+    {
+      "cardId": "RK-254",
+      "count": 2
+    },
+    {
+      "cardId": "RK-264",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-077",
+      "count": 2
+    },
+    {
+      "cardId": "XP-024",
+      "count": 2
+    }
+  ]
+}
