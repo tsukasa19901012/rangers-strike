@@ -297,21 +297,23 @@ function applyHammerPunch(state: GameState, ctx: GrantKeywordContext): GameState
 
 export const DAIDENJIN_BOOMERANG_EFFECT_ID = "rs352_daidenjin_boomerang";
 
-function hasDaidenjin(state: GameState, playerId: PlayerId): boolean {
-  return fieldUnits(state, playerId).some((c) => c.cardId === "RS-352");
+/** 自軍エリアのダイデンジンの数。2体いれば1枚離れるごとに2回発動する（docs/rules/06-effects-timing.md R-TIME-05）。 */
+function daidenjinCount(state: GameState, playerId: PlayerId): number {
+  return fieldUnits(state, playerId).filter((c) => c.cardId === "RS-352").length;
 }
 
 /** applyAction の後処理: ダイデンジンの持ち主のパワーゾーンを離れたカードを待ち行列に積む。 */
 export function queueDaidenjinBoomerang(before: GameState, after: GameState): GameState {
   let queue = after.boomerangQueue ?? [];
   for (const pid of ["player1", "player2"] as const) {
-    if (!hasDaidenjin(before, pid)) continue;
+    const copies = daidenjinCount(before, pid);
+    if (copies === 0) continue;
     const now = new Set(after.players[pid].power.map((c) => c.instanceId));
     for (const card of before.players[pid].power) {
       if (now.has(card.instanceId)) continue;
       const def = getDefinition(before.definitions, card.cardId);
       const cost = parsePowerCost(def?.powerCost ?? 0) + redRacerPowerCostBonus(before, pid, card.cardId);
-      queue = [...queue, { ownerId: pid, cost, cardId: card.cardId }];
+      for (let i = 0; i < copies; i++) queue = [...queue, { ownerId: pid, cost, cardId: card.cardId }];
     }
   }
   return queue === (after.boomerangQueue ?? []) ? after : { ...after, boomerangQueue: queue };

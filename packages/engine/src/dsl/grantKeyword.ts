@@ -320,6 +320,8 @@ export type GrantKeywordContext = {
   sourceCardId: string;
   effectId: string;
   triggerSourceInstanceId?: string;
+  /** 効果を発動した場のカード（DSL の trigger から。choose の後も変わらない）。 */
+  sourceInstanceId?: string;
   operationInstanceId?: string;
   extraInstanceIds?: string[];
   leavingCardId?: string;
@@ -1435,7 +1437,10 @@ export function applyGrantKeyword(
         const defenderInstanceId = ctx.triggerSourceInstanceId;
         if (!defenderInstanceId) return { state };
         const player = state.players[ctx.playerId];
-        const attacker = player.battle.find((c) => c.cardId === ctx.sourceCardId);
+        // 同じカードが2体いても、発動したユニットでバトルする（2026-12-11 までは1体目を使っていた）。
+        const attacker =
+          player.battle.find((c) => c.instanceId === ctx.sourceInstanceId && c.cardId === ctx.sourceCardId) ??
+          (ctx.sourceInstanceId ? undefined : player.battle.find((c) => c.cardId === ctx.sourceCardId));
         if (!attacker) return { state };
         const enemyId = opponent(ctx.playerId);
         let nextState = state;

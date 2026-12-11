@@ -581,6 +581,8 @@ export type DslChoiceResume = {
     phasePlayerId: PlayerId;
     operationInstanceId?: string;
     triggerSourceInstanceId?: string;
+    /** 効果を発動した場のカード（同じカードが2枚あっても取り違えないため）。 */
+    sourceInstanceId?: string;
     discardOperation: boolean;
   };
   /** ラッシュ OP 解決後に捨札へ送るカード。 */
@@ -1161,6 +1163,8 @@ export type Set8DMeta = {
   amount?: number;
   /** カウンターの使用で捨札になったカード（RS-582【メー・メガロ】）。 */
   cardId?: string;
+  /** RS-582【メー・メガロ】: もう発動した自軍エリアのメーミィ（2体いれば1体ずつ発動する）。 */
+  meeDone?: string[];
   /** アタックの対象の付け替え（RS-583【災いを受け止める覚悟】）で保留しているバトル。 */
   battle?: PendingBattle;
   wingAttackFromRush?: boolean;
@@ -1776,6 +1780,8 @@ export type TurnEndProgress = {
   set8dQueue?: string[];
   /** RS-360【宇宙で一番美しいのは誰？】で、まだ選んで撃破していない回数（未計算なら undefined）。 */
   hedrianLeft?: number;
+  /** RS-288【ドラゴンハーレー】で、もう選択を開いた自軍ラッシュエリアのコピー（1枚ずつ発動する。rules/errataCardEffects.ts）。 */
+  dragonHarleyDone?: string[];
   /** 第8弾 RS-567【消身の術】の「相手がそのターンを終えたとき」の選択のうち未処理のもの（rules/legend1/set8NamedEffectsC.ts）。 */
   set8cQueue?: string[];
   /** RS 以外のラインの「自分がターンを終えるとき」の選択（XP-026 の※）のうち未処理のもの（rules/legend1/otherLinesNamedEffects.ts）。 */

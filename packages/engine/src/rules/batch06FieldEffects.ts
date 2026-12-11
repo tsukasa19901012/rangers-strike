@@ -321,7 +321,9 @@ export function tryZubazubanOnAllyRush(
   // （faq-card-6 RS-420 Q1: トラベリオンエクスプレスを捨札にしたトラベリオンでは発動しない）。
   if (resolveRushAdditionalCondition(found.card.cardId, def)?.conditionId !== "discard_fusion_unit") return state;
   // 「捨札にした合体ユニット1体につき」1体ずつ選んで撃破する（rules/legend1/set6NamedEffectsB.ts）。
-  const count = Math.max(1, listZordFusionPartnerIds(found.card.cardId).length);
+  // 自軍ラッシュエリアにズバーンが2体いれば、それぞれ発動する（docs/rules/06-effects-timing.md R-TIME-05。2026-12-11 までは1回分だった）。
+  const copies = rusher.rush.filter((c) => c.cardId === "RS-420").length;
+  const count = Math.max(1, listZordFusionPartnerIds(found.card.cardId).length) * copies;
   return openZubazubanKick(state, rusherPlayerId, rushedInstanceId, phasePlayerId, count);
 }
 
@@ -382,8 +384,8 @@ export function cityGuardRushPowerSurcharge(
   if (!def || def.type !== "unit" || def.size !== "S") return 0;
   if (!cardCategories(def).includes("DA")) return 0;
   const ownerId = opponent(rusherPlayerId);
-  if (!playerHasRs304OnBattle(state, ownerId)) return 0;
-  return 1;
+  // 1体につき1増える（atwiki/page-35 カード評価「居れば居るほど相手はラッシュしづらくなる」。2026-12-11 までは何体いても1だった）。
+  return state.players[ownerId].battle.filter((c) => c.cardId === "RS-304").length;
 }
 
 export function triggerCopiedOnRushFromRush(

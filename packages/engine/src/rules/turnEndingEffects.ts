@@ -296,6 +296,14 @@ export function resolveTurnEndingEffectsImpl(
     state: { ...s, turnEndProgress: progress },
     logs,
   });
+  const openDragonHarley = (s: GameState): GameState => {
+    const opened = applyDragonHarleyTurnEnd(s, endingPlayerId, progress.dragonHarleyDone ?? []);
+    const pending = opened.pendingEffectChoice;
+    if (pending && pending !== s.pendingEffectChoice && pending.sourceCardId === "RS-288" && pending.sourceInstanceId) {
+      progress = { ...progress, dragonHarleyDone: [...(progress.dragonHarleyDone ?? []), pending.sourceInstanceId] };
+    }
+    return opened;
+  };
 
   while (progress.residentQueue.length > 0) {
     if (turnEndBlocked(nextState)) return save(nextState);
@@ -303,7 +311,9 @@ export function resolveTurnEndingEffectsImpl(
     progress = { ...progress, residentQueue: rest };
     nextState = resolveTurnEndResident(nextState, entry!, endingPlayerId);
   }
-  if (turnEndBlocked(nextState) || progress.restDone) return save(nextState);
+  if (turnEndBlocked(nextState)) return save(nextState);
+  // RS-288【ドラゴンハーレー】が2枚以上あれば、1枚目の選択を解決したあと残りのコピーも1枚ずつ発動する。
+  if (progress.restDone) return save(openDragonHarley(nextState));
   // RS-398【時間漂流者の送還】・RS-413【もの言わぬ石と化せ】（rules/legend1/set6NamedEffectsB.ts）。
   if (!progress.set6bQueue) progress = { ...progress, set6bQueue: collectSet6BTurnEndQueue(nextState, endingPlayerId) };
   while ((progress.set6bQueue ?? []).length > 0) {
@@ -480,7 +490,7 @@ export function resolveTurnEndingEffectsImpl(
   nextState = applyTempDiscardAtTurnEnd(nextState, endingPlayerId);
   nextState = applyElectroBeamTurnEnd(nextState, endingPlayerId);
   nextState = applyOrochiTurnEnd(nextState, endingPlayerId);
-  nextState = applyDragonHarleyTurnEnd(nextState, endingPlayerId);
+  nextState = openDragonHarley(nextState);
   // RS-234【ウイングペンタクト】: アバレキラーからコンビネーションした「WB」の M ユニットは撃破される。
   for (const id of wingPentactUnitsToDestroy(nextState, endingPlayerId)) {
     const leave = applyUnitLeave(nextState, id, "discard", endingPlayerId);

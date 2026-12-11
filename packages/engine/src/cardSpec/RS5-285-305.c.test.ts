@@ -504,6 +504,14 @@ describe("RS-304 シティガーディアンズ隊員", () => {
     expect(zoneOf(r.state, "player2", "SPEC-DA-S2:h")).toBe("rush");
   });
 
+  it("RS-304: 【治安維持】2体いれば1体につき1、計2増える — 必要パワー2の DA の S ユニットにはパワー4が必要（出典: atwiki/page-35 カード評価「居れば居るほど相手はラッシュしづらくなる」）", () => {
+    const two = { battle: [inst("RS-304", "cg1"), inst("RS-304", "cg2")] };
+    // 2026-12-11 までは何体いても1しか増えず、パワー3でラッシュできていた。
+    expect(canStartRush(enemyRush("SPEC-DA-S2", 3, two), "player2", "SPEC-DA-S2:h")).toBe(false);
+    const r = rushFromHand(enemyRush("SPEC-DA-S2", 4, two), "player2", "SPEC-DA-S2:h");
+    expect(r.ok).toBe(true);
+  });
+
   it("RS-304: 【治安維持】DA の M ユニットや DA 以外の S ユニットには働かない（出典: atwiki/page-35「DAのSユニット」）", () => {
     expect(canStartRush(enemyRush("SPEC-DA-M2", 2), "player2", "SPEC-DA-M2:h")).toBe(true);
     expect(canStartRush(enemyRush("SPEC-WB-S2", 2), "player2", "SPEC-WB-S2:h")).toBe(true);

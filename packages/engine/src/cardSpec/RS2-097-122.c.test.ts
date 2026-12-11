@@ -167,6 +167,18 @@ describe("RS-112 ウルカイザー", () => {
     expect(zoneOf(s, "player1", "RS-112:uk")).toBe("hand");
   });
 
+  it("RS-112: ※ 同じエリアに2体いれば、2体とも持ち主の手札に戻る（※は1体ごと。出典: atwiki/page-332・docs/rules/06-effects-timing.md）", () => {
+    let s = st({
+      player1: { battle: [inst("RS-112", "uk1"), inst("RS-112", "uk2"), inst("TST-UNIT-0", "st")] },
+      player2: { damage: 5, power: [...powerCards(2, "e"), ...Array.from({ length: 5 }, (_, i) => ({ ...inst("TST-P", `d${i}`), faceDown: true }))], deck: deckCards(3, "e") },
+    });
+    s = settle(strike(s, "TST-UNIT-0:st"));
+    expect(s.players.player2.damage).toBe(6);
+    expect(zoneOf(s, "player1", "RS-112:uk1")).toBe("hand");
+    // 2026-12-11 までは1体目だけが戻り、2体目はバトルエリアに残っていた。
+    expect(zoneOf(s, "player1", "RS-112:uk2")).toBe("hand");
+  });
+
   it("RS-112: ※ 敵軍ダメージが5点以下のままなら戻らない（出典: atwiki/page-332）", () => {
     let s = st({
       player1: { battle: [inst("RS-112", "uk"), inst("TST-UNIT-0", "st")] },
