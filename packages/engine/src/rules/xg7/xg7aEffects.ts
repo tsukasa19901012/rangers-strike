@@ -62,6 +62,7 @@ import {
   sharedFeatureCount,
 } from "./xg7Registry";
 import { gateReveal } from "../revealGate";
+import { logicalBattlePosition } from "../battleLine";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -477,7 +478,8 @@ const GYRO_EFFECT_ID = "xg7011_gyro_shuriken";
 
 function applyGyroShuriken(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const self = ctx.triggerSourceInstanceId;
-  const position = state.players[ctx.playerId].battle.findIndex((c) => c.instanceId === self) + 1;
+  // ライド中のビークルとライダーは1つに数える（rules/battleLine.ts）。
+  const position = (self ? logicalBattlePosition(state.players[ctx.playerId].battle, self) : null) ?? 0;
   if (position <= 0) return { state, detail: "xg7011:not_in_battle" };
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)

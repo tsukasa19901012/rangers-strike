@@ -50,3 +50,9 @@ export function logicalBattlePosition(
   }
   return null;
 }
+
+/** バトルエリアの最後の並び（ライド中の組は1つ）にいるか。 */
+export function isInLastBattleSlot(battle: CardInstance[], instanceId: string): boolean {
+  const position = logicalBattlePosition(battle, instanceId);
+  return position !== null && position === countLogicalBattleSlots(battle);
+}

@@ -17,6 +17,7 @@ import { effectiveCommandCategories, isSmallUnit } from "../../core/catalog";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { rk12UnitHeldThisTurn } from "../rk/rk12Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { isInLastBattleSlot } from "../battleLine";
 
 type View = Pick<GameState, "players" | "definitions">;
 
@@ -237,8 +238,12 @@ export function xg4DefenderBlocksAttack(
     return true;
   }
   // XG4-058【忠実な愛機】「これが自軍バトルエリアの最後に並んでいる間、これ以外の自軍Sユニットはアタックされない。」（atwiki/page-2114）。
-  const lastInBattle = state.players[defenderPlayerId].battle.at(-1);
-  if (defenderSize === "S" && lastInBattle && isSameCardIdentity(lastInBattle.cardId, "XG4-058") && lastInBattle.instanceId !== defender.instanceId) return true;
+  // 「最後に並んでいる」はライド中のビークルとライダーを1つに数える（ライドされていても最後尾。rules/battleLine.ts）。
+  const defenderBattle = state.players[defenderPlayerId].battle;
+  if (
+    defenderSize === "S" &&
+    defenderBattle.some((c) => isSameCardIdentity(c.cardId, "XG4-058") && c.instanceId !== defender.instanceId && isInLastBattleSlot(defenderBattle, c.instanceId))
+  ) return true;
   return false;
 }
 

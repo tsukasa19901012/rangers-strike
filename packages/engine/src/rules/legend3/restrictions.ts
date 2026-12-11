@@ -63,6 +63,7 @@ import { rk16DefenderBlocksAttack } from "../rk/rk16Fields";
 import { xg7DefenderBlocksAttack } from "../xg7/xg7Fields";
 import { xg1AttackerCanAttackRush, xg1DefenderBlocksAttack } from "../xg1/xg1Fields";
 import { xg4DefenderBlocksAttack } from "../xg4/xg4Fields";
+import { isInLastBattleSlot } from "../battleLine";
 
 export function hasDarkDealInRush(state: GameState, playerId: PlayerId): boolean {
   return state.players[playerId].rush.some(
@@ -436,7 +437,8 @@ function timeJetRearGuardBlocksAttack(
   defenderInstanceId: string,
 ): boolean {
   const battle = state.players[defenderPlayerId].battle;
-  if (battle.at(-1)?.cardId !== "RS-401") return false;
+  // 「最後に並んでいる」はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  if (!battle.some((c) => c.cardId === "RS-401" && isInLastBattleSlot(battle, c.instanceId))) return false;
   const defender = battle.find((c) => c.instanceId === defenderInstanceId);
   if (!defender) return false;
   return unitFeatures(state, defenderPlayerId, defender).includes("航空機");
