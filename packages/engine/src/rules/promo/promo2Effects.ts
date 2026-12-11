@@ -17,7 +17,9 @@ import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
 import { spBecomesInZone } from "../fractionalSp";
 import { isSmallUnitNow, turnPlayerOf } from "../legend1/set6NamedEffectsB";
-import { applyUnitLeave } from "../pendingChoices";
+import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { recordReveal } from "../revealNotice";
+import type { ChoiceOutcome } from "../rm/rm1Effects";
 import { patchPlayer } from "../playerPatches";
 import {
   base,
@@ -33,6 +35,7 @@ import {
   selectableEnemy,
   shuffleDeck,
   simpleSkip,
+  skipLog,
 } from "../rm/rm1Effects";
 import { applyZorobTopDeckReveal } from "../batch06FieldEffects";
 import { plasmaShockwaveActive, srBigBatonHasFeature } from "../srEffects";
@@ -51,9 +54,11 @@ import {
   registerPromoBpBonus,
   registerPromoChoice,
   registerPromoDeckRevealIntercept,
+  registerDeckTopSwapsStarter,
   registerPromoFieldAbility,
   registerPromoKeyword,
   registerPromoKeywordGrant,
+  runDeckRevealContinuation,
 } from "./promoRegistry";
 
 function onField(state: GameState, playerId: PlayerId, unit: Pick<CardInstance, "instanceId">): boolean {
@@ -697,4 +702,78 @@ registerPromoChoice(
     return { state: proceed(applyZorobTopDeckReveal(next, playerId, instanceId), pending), log: logFor(state, playerId, "SR-006", `${BUNSHIN}:${instanceId}`) };
   },
   simpleSkip((state, pending) => applyZorobTopDeckReveal(state, pending.playerId, (pending.promoMeta?.top as string | undefined) ?? "")),
+);
+
+// 山札の上から N 枚をオモテにして使う効果（RK-190 フォッグマザー【孵化を迎える厄災】ほか。promoRegistry.ts startDeckTopSwaps）では、
+// 1 枚オモテになるたびに分身魔球を発動できる。i 枚目（山札の上から i 番目）について選ぶ。選んだ手札のカードはその位置に置いた
+// ものとして元の効果が処理する（上の RS-367 と同じ）。見送れば次の 1 枚へ。count 枚終わったら元の効果の続きへ。
+const BUNSHIN_EACH = "sr006_bunshin_makyu_each";
+
+type BunshinEachMeta = { i: number; count: number; key: string; orig: PendingEffectChoice };
+
+function openBunshinEach(state: GameState, meta: BunshinEachMeta): GameState | null {
+  const { orig } = meta;
+  const playerId = orig.playerId;
+  const p = state.players[playerId];
+  const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
+  const top = p.deck[meta.i];
+  if (!fm || !top || meta.i >= meta.count) return null;
+  return openEffectChoice(state, {
+    ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),
+    effectId: BUNSHIN_EACH,
+    kind: "select_hand",
+    // 先頭はオモテにしたカード自身（それを選べば元の効果の対象は変わらない）。
+    validInstanceIds: [top.instanceId, ...p.hand.map((c) => c.instanceId)],
+    viewedInstanceIds: [top.instanceId],
+    selectCount: 1,
+    optional: true,
+    promoMeta: { ...meta, top: top.instanceId },
+  });
+}
+
+function nextBunshinEach(state: GameState, meta: BunshinEachMeta): ChoiceOutcome {
+  for (let i = meta.i + 1; i < meta.count; i++) {
+    const opened = openBunshinEach(state, { ...meta, i });
+    if (opened) return { state: opened };
+  }
+  return runDeckRevealContinuation(meta.key, state, meta.orig);
+}
+
+registerDeckTopSwapsStarter((state, pending, count, key) => openBunshinEach(state, { i: 0, count, key, orig: pending }));
+
+registerPromoChoice(
+  BUNSHIN_EACH,
+  (state, playerId, instanceId) => {
+    const pending = state.pendingEffectChoice!;
+    const meta = pending.promoMeta as unknown as BunshinEachMeta & { top: string };
+    let next = close(state, pending);
+    const p = next.players[playerId];
+    const top = p.deck[meta.i];
+    if (top && top.instanceId === meta.top && instanceId !== meta.top) {
+      // オモテにしたカードを手札に加え、選んだ手札のカードを相手に見せて、その位置に（オモテにしたカードのかわりに）置く。
+      const chosen = p.hand.find((c) => c.instanceId === instanceId);
+      if (!chosen) return { error: "invalid_target" };
+      next = patchPlayer(next, playerId, (q) => ({
+        ...q,
+        deck: q.deck.map((c, i) => (i === meta.i ? { ...chosen, faceDown: false } : c)),
+        hand: [...q.hand.filter((c) => c.instanceId !== instanceId), { ...top, faceDown: false }],
+      }));
+      next = recordReveal(next, {
+        playerId,
+        ownerId: playerId,
+        sourceCardId: "SR-006",
+        effectLabel: "超忍法・分身魔球",
+        from: "hand",
+        cards: [{ instanceId: chosen.instanceId, cardId: chosen.cardId, destination: "deck_top" }],
+      });
+    }
+    next = { ...next, log: [...next.log, logFor(state, playerId, "SR-006", `${BUNSHIN_EACH}:${instanceId}`)] };
+    return nextBunshinEach(next, meta);
+  },
+  (state, playerId) => {
+    const pending = state.pendingEffectChoice!;
+    const meta = pending.promoMeta as unknown as BunshinEachMeta;
+    const next = close(state, pending);
+    return nextBunshinEach({ ...next, log: [...next.log, skipLog(state, playerId, "SR-006", BUNSHIN_EACH)] }, meta);
+  },
 );

@@ -246,6 +246,36 @@ export function promoInterceptDeckReveal(state: GameState, pending: PendingEffec
   return null;
 }
 
+// 自軍山札の上から N 枚をオモテにして使う効果で、オモテにしたカードを使う前に 1 枚ずつ SR-006【超忍法・分身魔球】を挟む。
+// 効果は山札の上を使う直前に startDeckTopSwaps を呼び、開いたら（state が返ったら）そこで止まる。差し替えが終わると
+// registerDeckRevealContinuation で登録した続き（key ごと）が、元の効果の選択（pending）を受け取って山札の上から処理を続ける。
+type DeckTopSwapsStarter = (state: GameState, pending: PendingEffectChoice, count: number, key: string) => GameState | null;
+type DeckRevealContinuation = (state: GameState, pending: PendingEffectChoice) => ChoiceOutcome;
+type DeckTopSwapStore = { starter?: DeckTopSwapsStarter; continuations: Record<string, DeckRevealContinuation> };
+
+function deckTopSwapStore(): DeckTopSwapStore {
+  const holder = deckTopSwapStore as unknown as { s?: DeckTopSwapStore };
+  return (holder.s ??= { continuations: {} });
+}
+
+export function registerDeckTopSwapsStarter(starter: DeckTopSwapsStarter): void {
+  deckTopSwapStore().starter = starter;
+}
+
+/** 山札の上から count 枚の分身魔球を開いたら state、使えなければ null。pending は元の効果の選択（閉じたもの）。 */
+export function startDeckTopSwaps(state: GameState, pending: PendingEffectChoice, count: number, key: string): GameState | null {
+  return deckTopSwapStore().starter?.(state, pending, count, key) ?? null;
+}
+
+export function registerDeckRevealContinuation(key: string, cont: DeckRevealContinuation): void {
+  deckTopSwapStore().continuations[key] = cont;
+}
+
+export function runDeckRevealContinuation(key: string, state: GameState, pending: PendingEffectChoice): ChoiceOutcome {
+  const cont = deckTopSwapStore().continuations[key];
+  return cont ? cont(state, pending) : { state };
+}
+
 export { promoGrantsKeyword, registerPromoBpBonus, registerPromoKeywordGrant } from "./promoHooks";
 
 function blocked(state: GameState): boolean {
