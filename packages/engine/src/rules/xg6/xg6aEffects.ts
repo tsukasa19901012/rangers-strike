@@ -13,6 +13,7 @@
  */
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
 import { openDeckLook } from "../deckLook";
+import { openXg5BattleEntryEffects } from "../xg5/xg5aEffects";
 import { isSameCardIdentity, matchesJointLPartnerById, matchesJointRPartnerById } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId, ZoneName } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
@@ -23,6 +24,7 @@ import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKey
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { openEffectChoice } from "../pendingChoices";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { planEffectRush, startEffectRush } from "../effectRush";
@@ -576,6 +578,8 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
     logAction: "on_rush",
   });
   next = fx.logs.length > 0 ? { ...fx.state, log: [...fx.state.log, ...fx.logs] } : fx.state;
+  // バトルエリアに出たとき（魔法剣キングカリバー等）は、バトルの前に開く（バトルで撃破されても出たことは変わらない）。
+  next = openXg5BattleEntryEffects(next, playerId, [kaiserId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-005", `${SHOWTIME}:swap`) };
 };
 
@@ -618,12 +622,17 @@ CHOICE_CONFIRMERS[TRUMP_STRIKE] = (state, playerId) => {
 const BOUKEN_COMMAND = "xg6006_bouken_command";
 const BOUKEN_TARGET = "xg6006_bouken_target";
 
+function boukenCommandIds(state: GameState, playerId: PlayerId): string[] {
+  return state.players[playerId].command.filter((c) => isUnitDef(state, c.cardId) && isLR(state, c.cardId)).map((c) => c.instanceId);
+}
 function applyBoukenFlash(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (turnPlayer(state) !== ctx.playerId) return { state, detail: "xg6006:not_own_turn" };
-  const ids = state.players[ctx.playerId].command.filter((c) => isUnitDef(state, c.cardId) && isLR(state, c.cardId)).map((c) => c.instanceId);
+  const ids = boukenCommandIds(state, ctx.playerId);
   if (ids.length === 0) return { state, detail: "xg6006:no_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-006", BOUKEN_COMMAND, "select_command", ids, true)), detail: BOUKEN_COMMAND };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-006", BOUKEN_COMMAND, "select_command", ids, true), refreshOnOpen: { key: BOUKEN_COMMAND } }), detail: BOUKEN_COMMAND };
 }
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(BOUKEN_COMMAND, (state, c) => boukenCommandIds(state, c.playerId));
 
 CHOICE_RESOLVERS[BOUKEN_COMMAND] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -820,16 +829,21 @@ function hasTitanName(state: GameState, cardId: string): boolean {
   return (def(state, cardId)?.name ?? "").includes("タイタン") || TITAN_RUBY.some((id) => isCard(cardId, id));
 }
 
-function applyTitanNova(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  if (turnPlayer(state) !== ctx.playerId) return { state, detail: "xg6010:not_own_turn" };
-  const p = state.players[ctx.playerId];
-  const ids = [
+function titanNovaIds(state: GameState, playerId: PlayerId): string[] {
+  const p = state.players[playerId];
+  return [
     ...p.command.filter((c) => hasTitanName(state, c.cardId)),
     ...p.power.filter((c) => !c.faceDown && !!def(state, c.cardId)?.rushAdditionalCondition),
   ].map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: "xg6010:no_cost" };
-  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-010", TITAN_NOVA, "select_power", ids, true), xg6Meta: { limit: 2 } }), detail: TITAN_NOVA };
 }
+function applyTitanNova(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  if (turnPlayer(state) !== ctx.playerId) return { state, detail: "xg6010:not_own_turn" };
+  const ids = titanNovaIds(state, ctx.playerId);
+  if (ids.length === 0) return { state, detail: "xg6010:no_cost" };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-010", TITAN_NOVA, "select_power", ids, true), xg6Meta: { limit: 2 }, refreshOnOpen: { key: TITAN_NOVA } }), detail: TITAN_NOVA };
+}
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(TITAN_NOVA, (state, c) => titanNovaIds(state, c.playerId));
 
 function finishTitanNova(state: GameState, pending: PendingEffectChoice, ids: string[]): ChoiceOutcome2 {
   const playerId = pending.playerId;
@@ -1099,12 +1113,17 @@ CHOICE_CONFIRMERS[TORNADO] = (state, playerId) => {
 
 const PHONE = "xg6017_phone";
 
-function applyPhone(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const p = state.players[ctx.playerId];
-  const ids = [...p.command, ...p.power.filter((c) => !c.faceDown)].map((c) => c.instanceId);
-  if (ids.length === 0 || !ctx.triggerSourceInstanceId) return { state, detail: "xg6017:no_target" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-017", PHONE, "select_command", ids, true)), detail: PHONE };
+function phoneIds(state: GameState, playerId: PlayerId): string[] {
+  const p = state.players[playerId];
+  return [...p.command, ...p.power.filter((c) => !c.faceDown)].map((c) => c.instanceId);
 }
+function applyPhone(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  const ids = phoneIds(state, ctx.playerId);
+  if (ids.length === 0 || !ctx.triggerSourceInstanceId) return { state, detail: "xg6017:no_target" };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-017", PHONE, "select_command", ids, true), refreshOnOpen: { key: PHONE } }), detail: PHONE };
+}
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(PHONE, (state, c) => phoneIds(state, c.playerId));
 
 CHOICE_RESOLVERS[PHONE] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

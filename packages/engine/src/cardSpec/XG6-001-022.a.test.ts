@@ -400,6 +400,33 @@ describe("XG6-005 セイントカイザー", () => {
     },
   );
 
+  // 2026-12-11 報告: 置き換えて出たセイントカイザーがバトルで負けると、コマンドの魔法剣キングカリバーの「使うか」が出なかった
+  // （バトルエリアに出たときを、バトルまで済んだ後で見ていた）。勝つときも負けるときも、バトルの前に選べる。
+  for (const bp of [1000, 7000]) {
+    it(
+      `XG6-005: 置き換えて出たら、リリース状態の XG5-017 魔法剣キングカリバー（コマンドゾーン）をホールドして発動するかを、バトルの前に選べる（アタックしたユニットの BP${bp}）（出典: ${PAGE}「アタックされたユニットとこれを置き換えてもよい」・atwiki/page-2184 XG5-017「MAを持ち合体を必要とする自軍Lユニットがバトルエリアに出たとき、これをホールドしてもよい」）`,
+      () => {
+        const ATK = sUnit(`SPEC-ATK${bp}`, { category: "WB", bp });
+        let s = enemyAttacks(
+          enemyTurn({ hand: [inst("XG6-005", "sk")], battle: [inst("SPEC-MAG", "m")], command: [released("XG5-017", "kc")], deck: [inst("TST-OP", "top"), inst("TST-OP", "top2"), ...deckCards(3)] }, { battle: [inst(`SPEC-ATK${bp}`, "atk")] }, [...EXTRA, ATK]),
+          `SPEC-ATK${bp}:atk`,
+          "SPEC-MAG:m",
+        );
+        s = accept(s);
+        expectChoiceFrom(s, "player1", "XG5-017");
+        // まだバトルしていない。
+        expect(zoneOf(s, "player2", `SPEC-ATK${bp}:atk`)).toBe("battle");
+        expect(zoneOf(s, "player1", "XG6-005:sk")).toBe("battle");
+        s = resolveAll(accept(s));
+        expect(cardIn(s, "player1", "XG5-017:kc")?.commandHeld).toBe(true);
+        expect(zoneOf(s, "player1", "TST-OP:top2")).toBe("hand");
+        // そのあとでバトルする（1回だけ選ばせる）。
+        expect(zoneOf(s, bp > 6000 ? "player1" : "player2", bp > 6000 ? "XG6-005:sk" : `SPEC-ATK${bp}:atk`)).toBe("discard");
+        expect(s.log.filter((l) => String(l).includes("xg5_command_op:activated"))).toHaveLength(1);
+      },
+    );
+  }
+
   it(`XG6-005: 特徴「魔法」を持たない自軍ユニットがアタックされても置き換えられない（出典: ${PAGE}「特徴「魔法」を持つ自軍ユニットがアタックされたとき」）`, () => {
     const s = showTime(inst("SPEC-NOMAG", "m"));
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG6-005");

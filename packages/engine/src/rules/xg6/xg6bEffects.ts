@@ -25,6 +25,7 @@ import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../o
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import { openEffectChoice } from "../pendingChoices";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import {
   appendResume,
   type BaseCtx,
@@ -192,8 +193,10 @@ const ERASER_ENEMY = "xg6026_eraser_enemy";
 function applyEraser(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].command.map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6026:no_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-026", ERASER_OWN, "select_command", ids, true)), detail: ERASER_OWN };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-026", ERASER_OWN, "select_command", ids, true), refreshOnOpen: { key: ERASER_OWN } }), detail: ERASER_OWN };
 }
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(ERASER_OWN, (state, c) => state.players[c.playerId].command.map((x) => x.instanceId));
 
 CHOICE_RESOLVERS[ERASER_OWN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

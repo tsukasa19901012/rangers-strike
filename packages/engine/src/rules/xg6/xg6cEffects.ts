@@ -25,6 +25,7 @@ import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { openEffectChoice } from "../pendingChoices";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
@@ -683,8 +684,10 @@ const VOID_ENEMY = "xg6058_void_enemy";
 function applyVoidScythe(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].command.map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6058:no_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-058", VOID_OWN, "select_command", ids, true)), detail: VOID_OWN };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-058", VOID_OWN, "select_command", ids, true), refreshOnOpen: { key: VOID_OWN } }), detail: VOID_OWN };
 }
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(VOID_OWN, (state, c) => state.players[c.playerId].command.map((x) => x.instanceId));
 
 CHOICE_RESOLVERS[VOID_OWN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

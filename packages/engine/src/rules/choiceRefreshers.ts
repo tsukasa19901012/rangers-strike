@@ -7,6 +7,7 @@ import type { GameState, PendingEffectChoice } from "../types/game";
 export type ChoiceRefresher = (state: GameState, choice: PendingEffectChoice) => PendingEffectChoice | null;
 
 const CHOICE_REFRESHERS: Record<string, ChoiceRefresher> = {};
+const ZONE_REFRESHER_KEYS = new Set<string>();
 
 /** null を返すと選択を開かない。 */
 export function registerChoiceRefresher(key: string, refresher: ChoiceRefresher): void {
@@ -15,4 +16,26 @@ export function registerChoiceRefresher(key: string, refresher: ChoiceRefresher)
 
 export function getChoiceRefresher(key: string): ChoiceRefresher | undefined {
   return CHOICE_REFRESHERS[key];
+}
+
+/**
+ * 候補をゾーンから選ぶ選択を、開くときの盤面で作り直す（ids が空なら開かない）。選択に refreshOnOpen: { key } を付けて使う。
+ * 同時に誘発した効果の後に回った選択は、先の効果でゾーンのカードが増えても減っても、開くときの盤面から選ぶ
+ * （2026-12-11 報告: RM-017 オメデトロフィーで置いたコマンドを、XG5-020 ボウケンレッド【レッドゾーンクラッシュ】で選べなかった）。
+ */
+export function registerZoneChoiceRefresher(key: string, ids: (state: GameState, choice: PendingEffectChoice) => string[]): void {
+  ZONE_REFRESHER_KEYS.add(key);
+  registerChoiceRefresher(key, (state, choice) => {
+    const next = ids(state, choice);
+    return next.length > 0 ? { ...choice, validInstanceIds: next } : null;
+  });
+}
+
+/**
+ * 開いている選択を、割り込んだ効果（RM-017 オメデトロフィー等）の後ろに回すときに使う。
+ * ゾーンから選ぶ選択（registerZoneChoiceRefresher の効果）は、再開するときの盤面で候補を作り直す。
+ */
+export function deferredForInterrupt(existing: PendingEffectChoice): PendingEffectChoice {
+  if (existing.refreshOnOpen || !ZONE_REFRESHER_KEYS.has(existing.effectId)) return existing;
+  return { ...existing, refreshOnOpen: { key: existing.effectId } };
 }

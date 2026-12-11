@@ -380,6 +380,19 @@ describe("RK-188 ベリー", () => {
     ]);
   });
 
+  // 2026-12-11 見直し（XG6-005 セイントカイザーとキングカリバーの報告の横展開）: 出したユニットがそのバトルで撃破されると、
+  // 「敵軍Sユニットがバトルエリアに出たとき」（XG5-005 ゴーグルピンク）の選択が出なかった。バトルの前に選べる。
+  it("RK-188: 出した S ユニットがそのバトルで撃破されても、敵軍の XG5-005 ゴーグルピンクの「敵軍Sユニットがバトルエリアに出たとき」をバトルの前に選べる（出典: atwiki/page-916「自軍バトルエリアに出してもよい」・atwiki/page-2187 XG5-005「敵軍Sユニットがバトルエリアに出たとき」）", () => {
+    // RK-210 仮面ライダーギャレンJF（S・BP4500・7-。追加条件で「仮面ライダーギャレン」を指定）を出し、BP9000 にアタックされて撃破される。
+    let s = pick(attacked(inst("RK-126", "g"), [inst("RK-210", "jf")], true, { battle: [inst("SPEC-E9000", "atk"), inst("XG5-005", "pk")] }), "RK-210:jf");
+    expectChoiceFrom(s, "player2", "XG5-005");
+    expect(zoneOf(s, "player1", "RK-210:jf")).toBe("battle");
+    s = settle(skip(s));
+    expect(zoneOf(s, "player1", "RK-210:jf")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E9000:atk")).toBe("battle");
+    expect(s.log.filter((l) => l.includes("xg5_005_pink")).length).toBeLessThanOrEqual(1);
+  });
+
   it("RK-188: 出したユニットの効果は発動しない（RK-187【ジャンボライダーキック】の選択は開かない）（出典: atwiki/page-916「（このとき出したユニットの効果は発動しない）」）", () => {
     const s = pick(attacked(inst("RK-186", "j"), [inst("RK-187", "jj")]), "RK-187:jj");
     expect(s.pendingEffectChoice?.effectId).not.toBe("rk187_jumbo_rider_kick");

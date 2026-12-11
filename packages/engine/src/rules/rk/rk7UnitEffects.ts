@@ -23,6 +23,7 @@ import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { markRushedThisTurn } from "../turnModifiers";
@@ -500,7 +501,7 @@ export function applyRk7AfterAction(before: GameState, after: GameState, shuffle
     if (!choice) continue;
     const existing = next.pendingEffectChoice;
     next = existing
-      ? { ...next, pendingEffectChoice: { ...choice, phasePlayerId: existing.phasePlayerId, resumeChoice: existing }, activePlayer: choice.playerId }
+      ? { ...next, pendingEffectChoice: { ...choice, phasePlayerId: existing.phasePlayerId, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId }
       : openEffectChoice(next, choice);
     break;
   }
