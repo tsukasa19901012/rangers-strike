@@ -495,7 +495,7 @@ export class GuiMatch {
 
   /**
    * Right after the human holds a unit for ウイング: its attack opens as a popup by the unit, as a battle entry's does
-   * (「アタック（相手を選ぶ）」 first, a tap on a lit enemy attacks it at once), with 「ウイングのホールドをやめる」 last.
+   * (「アタック（相手を選ぶ）」 first, a tap on a lit enemy attacks it at once). The hold can't be cancelled (R-KW-WING-04).
    * Once per hold; closed, the board plays as before (tapping the unit opens its moves).
    */
   private askWingAttack(): void {
