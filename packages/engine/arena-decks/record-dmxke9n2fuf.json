@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxke9n2fuf",
+  "name": "対戦記録のデッキ（デネブ・超電子頭脳・Vコマンダー）",
+  "source": "本番の対戦記録 custom:dmxke9n2fuf",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 2
+    },
+    {
+      "cardId": "RS-051",
+      "count": 2
+    },
+    {
+      "cardId": "RS-052",
+      "count": 2
+    },
+    {
+      "cardId": "RS-053",
+      "count": 2
+    },
+    {
+      "cardId": "RS-055",
+      "count": 1
+    },
+    {
+      "cardId": "RS-167",
+      "count": 1
+    },
+    {
+      "cardId": "RS-224",
+      "count": 2
+    },
+    {
+      "cardId": "RS-225",
+      "count": 1
+    },
+    {
+      "cardId": "RS-226",
+      "count": 2
+    },
+    {
+      "cardId": "RS-227",
+      "count": 1
+    },
+    {
+      "cardId": "RS-228",
+      "count": 1
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-524",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-028",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-003",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-016",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 3
+    },
+    {
+      "cardId": "XP-027",
+      "count": 3
+    }
+  ]
+}

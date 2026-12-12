@@ -1,6 +1,6 @@
 {
   "id": "record-dmxe31anfhl",
-  "name": "対戦記録のデッキ（ライドシューター・ストライクベント・ガードベント）",
+  "name": "対戦記録のデッキ（ミラーワールド・ライドシューター・ストライクベント）",
   "source": "本番の対戦記録 custom:dmxe31anfhl",
   "entries": [
     {
@@ -9,6 +9,14 @@
     },
     {
       "cardId": "RK-016",
+      "count": 3
+    },
+    {
+      "cardId": "RK-038",
+      "count": 2
+    },
+    {
+      "cardId": "RK-039",
       "count": 2
     },
     {
@@ -40,16 +48,8 @@
       "count": 3
     },
     {
-      "cardId": "RK-115",
-      "count": 2
-    },
-    {
-      "cardId": "RK-116",
-      "count": 1
-    },
-    {
       "cardId": "RK-201",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RK-243",
@@ -81,7 +81,7 @@
     },
     {
       "cardId": "XG3-050",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "XG4-078",

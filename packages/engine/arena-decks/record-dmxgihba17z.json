@@ -1,8 +1,12 @@
 {
   "id": "record-dmxgihba17z",
-  "name": "対戦記録のデッキ（オメデトロフィー・新体操アクション・スーパーレスキュー）",
+  "name": "対戦記録のデッキ（ソルインジケーター・オメデトロフィー・新体操アクション）",
   "source": "本番の対戦記録 custom:dmxgihba17z",
   "entries": [
+    {
+      "cardId": "RM-010",
+      "count": 3
+    },
     {
       "cardId": "RM-017",
       "count": 3
@@ -40,12 +44,28 @@
       "count": 3
     },
     {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
       "cardId": "RS-585",
       "count": 3
     },
     {
       "cardId": "RS-617",
       "count": 1
+    },
+    {
+      "cardId": "RS-626",
+      "count": 1
+    },
+    {
+      "cardId": "RS-627",
+      "count": 2
+    },
+    {
+      "cardId": "RS-628",
+      "count": 3
     },
     {
       "cardId": "RS-629",
@@ -57,6 +77,14 @@
     },
     {
       "cardId": "RS-632",
+      "count": 3
+    },
+    {
+      "cardId": "RS-685",
+      "count": 3
+    },
+    {
+      "cardId": "RS-689",
       "count": 3
     },
     {

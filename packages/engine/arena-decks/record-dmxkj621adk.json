@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxkj621adk",
+  "name": "対戦記録のデッキ（アドベンチャー・ボウケンブルー・デカピンク）",
+  "source": "本番の対戦記録 custom:dmxkj621adk",
+  "entries": [
+    {
+      "cardId": "RS-030",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-128",
+      "count": 2
+    },
+    {
+      "cardId": "RS-129",
+      "count": 2
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-201",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-393",
+      "count": 2
+    },
+    {
+      "cardId": "RS-448",
+      "count": 2
+    },
+    {
+      "cardId": "RS-508",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    }
+  ]
+}
