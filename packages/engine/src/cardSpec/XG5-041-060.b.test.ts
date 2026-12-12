@@ -14,6 +14,7 @@ import type { GameState } from "../types/game";
 import {
   act,
   attack,
+  attackTargets,
   attackUntilRegister,
   bpOf,
   canSkip,
@@ -239,6 +240,13 @@ describe("XG5-051 仮面ライダーカブトHF", () => {
     expectChoiceFrom(s, "player2", "XG5-037");
     expect(choiceIds(s)).toContain("TST-UNIT-0:o");
     expect(choiceIds(s)).not.toContain("XG5-051:kb");
+  });
+
+  // X 報告（2026-12-12）: 相手のユニットが HF にアタックできた。
+  it("XG5-051: ※ — 相手のアタックの対象にも選ばれない（敵軍ユニットは HF にアタックできず、ほかのユニットにはアタックできる）（出典: atwiki/page-2258「アタックだろうと能力だろうと問答無用で「相手に選ばれない」」・atwiki/page-999 RK-194 Q1）", () => {
+    const s = st({ player1: { battle: [inst("TST-UNIT-0", "atk")], deck: deckCards(5) }, player2: { battle: [inst("XG5-051", "kb"), inst("TST-UNIT-0", "o")], deck: deckCards(5, "e") } }, EXTRA);
+    expect(attackTargets(s, "TST-UNIT-0:atk")).toContain("TST-UNIT-0:o");
+    expect(attackTargets(s, "TST-UNIT-0:atk")).not.toContain("XG5-051:kb");
   });
 
   // RK-300 カブトエクステンダー・RK-056 仮面ライダーザビーMF・RK-135 仮面ライダードレイクMF・RK-294 仮面ライダーサソードMF。

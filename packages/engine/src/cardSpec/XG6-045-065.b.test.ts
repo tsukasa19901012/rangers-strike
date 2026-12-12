@@ -79,6 +79,12 @@ describe("XG6-052 仮面ライダーコーカサス", () => {
     expect(choiceIds(s)).not.toContain("XG6-052:c");
   });
 
+  it(`XG6-052: ※ 相手のアタックの対象にも選ばれない（敵軍ユニットはコーカサスにアタックできない）（出典: ${PAGE}「これは相手に選ばれない」・atwiki/page-999 RK-194 Q1）`, () => {
+    const s = p1Battle({ battle: [inst("TST-UNIT-0", "atk")] }, { battle: [inst("XG6-052", "c"), inst("TST-UNIT-0", "o")] }, EXTRA);
+    expect(attackTargets(s, "TST-UNIT-0:atk")).toContain("TST-UNIT-0:o");
+    expect(attackTargets(s, "TST-UNIT-0:atk")).not.toContain("XG6-052:c");
+  });
+
   it(
     `XG6-052: 【ハイパークロックアップ】自軍ターン中、敵軍バトルエリアの S ユニットの効果名を持たないテキスト（XG6-059「※これはBP3000以上のユニットにアタックされない」）は無効になり、BP5000 のこれでアタックできる（出典: ${PAGE}「効果名を持たないテキストは無効になり」・カード評価「効果名を持たない効果を無効」）`,
     () => {
