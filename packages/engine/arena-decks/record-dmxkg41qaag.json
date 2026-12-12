@@ -1,0 +1,115 @@
+{
+  "id": "record-dmxkg41qaag",
+  "name": "対戦記録のデッキ（スーパーハイウェイバスター・Vコマンダー・Vレックス）",
+  "source": "本番の対戦記録 custom:dmxkg41qaag",
+  "entries": [
+    {
+      "cardId": "PR-025",
+      "count": 3
+    },
+    {
+      "cardId": "RK-242",
+      "count": 1
+    },
+    {
+      "cardId": "RM-016",
+      "count": 1
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-301",
+      "count": 2
+    },
+    {
+      "cardId": "RS-302",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 1
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "RS-505",
+      "count": 2
+    },
+    {
+      "cardId": "RS-506",
+      "count": 3
+    },
+    {
+      "cardId": "RS-507",
+      "count": 2
+    },
+    {
+      "cardId": "RS-593",
+      "count": 2
+    },
+    {
+      "cardId": "RS-594",
+      "count": 2
+    },
+    {
+      "cardId": "RS-595",
+      "count": 3
+    },
+    {
+      "cardId": "RS-598",
+      "count": 3
+    },
+    {
+      "cardId": "RS-663",
+      "count": 1
+    },
+    {
+      "cardId": "RS-664",
+      "count": 1
+    },
+    {
+      "cardId": "RS-665",
+      "count": 1
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-668",
+      "count": 2
+    },
+    {
+      "cardId": "RS-669",
+      "count": 2
+    },
+    {
+      "cardId": "RS-670",
+      "count": 3
+    },
+    {
+      "cardId": "RS-671",
+      "count": 2
+    },
+    {
+      "cardId": "RS-686",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-016",
+      "count": 3
+    },
+    {
+      "cardId": "XP-032",
+      "count": 1
+    }
+  ]
+}
