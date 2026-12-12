@@ -44,7 +44,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, matchButtons, setOpponentName, peekLayout, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, matchButtons, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ResultView } from "./ResultView";
@@ -469,7 +469,7 @@ export default function App() {
     peekCards: () => {
       const gui = controller.view().gui;
       const shown = peek();
-      return gui && shown ? peekLayout(gui.geometry, shown).cards : null;
+      return gui && shown ? peekLayout(gui.geometry, shown, gui.popup?.rect).cards : null;
     },
   };
   const repeater = new ButtonRepeater(BINDINGS);
@@ -565,7 +565,7 @@ export default function App() {
     if (gui.dialog && inside(gui.dialog.rect, p)) return faceUp(gui.dialog.cards.find((c) => inside(c.rect, p)));
     const shown = peek();
     if (shown && !gui.dialog) {
-      const layout = peekLayout(gui.geometry, shown);
+      const layout = peekLayout(gui.geometry, shown, gui.popup?.rect);
       if (inside(layout.panel, p)) return faceUp(layout.cards.find((c) => inside(c.rect, p)));
     }
     const state = controller.session!.state;
@@ -597,7 +597,7 @@ export default function App() {
       gui.menuOpen ? null : pileHit([CPU, HUMAN].map((player) => pileLayout(state, player, webPileRect(gui.geometry, player))), p);
     // A face-up card among the enlarged ones under the pointer (its text goes to the detail panel).
     const shown = peek();
-    const shownLayout = shown ? peekLayout(gui.geometry, shown) : null;
+    const shownLayout = shown ? peekLayout(gui.geometry, shown, gui.popup?.rect) : null;
     const peekCard = () => (shownLayout ? shownLayout.cards.find((c) => !c.hidden && inside(c.rect, p)) ?? null : null);
     // A tapped zone stays open (a touch ends with a leave) until another tap or hovering another zone.
     if (e.kind === "leave") {
@@ -774,7 +774,8 @@ export default function App() {
     // with nothing to do it shows them enlarged (phones have no hover). Any other tap hides them.
     const tapped = pileCard();
     if (tapped && tapped.ids.length > 0) {
-      dispatch(input.openCards(tapped.ids, tapped.key.startsWith("d:") ? "捨札" : tapped.title, tapped.anchor));
+      // On a phone the cards cover the board, so the menu goes just under them (not over the right-hand ones).
+      dispatch(input.openCards(tapped.ids, tapped.key.startsWith("d:") ? "捨札" : tapped.title, peekMenuAnchor(gui.geometry, tapped)));
       if (controller.view().gui?.popup) {
         // The zone stays shown under its menu, so every card in it can be seen (and tapped) on a phone too.
         setPeek(tapped);
