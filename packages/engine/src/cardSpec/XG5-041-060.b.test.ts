@@ -14,6 +14,7 @@ import type { GameState } from "../types/game";
 import {
   act,
   attack,
+  attackTargets,
   attackUntilRegister,
   bpOf,
   canSkip,
@@ -241,6 +242,13 @@ describe("XG5-051 仮面ライダーカブトHF", () => {
     expect(choiceIds(s)).not.toContain("XG5-051:kb");
   });
 
+  // X 報告（2026-12-12）: 相手のユニットが HF にアタックできた。
+  it("XG5-051: ※ — 相手のアタックの対象にも選ばれない（敵軍ユニットは HF にアタックできず、ほかのユニットにはアタックできる）（出典: atwiki/page-2258「アタックだろうと能力だろうと問答無用で「相手に選ばれない」」・atwiki/page-999 RK-194 Q1）", () => {
+    const s = st({ player1: { battle: [inst("TST-UNIT-0", "atk")], deck: deckCards(5) }, player2: { battle: [inst("XG5-051", "kb"), inst("TST-UNIT-0", "o")], deck: deckCards(5, "e") } }, EXTRA);
+    expect(attackTargets(s, "TST-UNIT-0:atk")).toContain("TST-UNIT-0:o");
+    expect(attackTargets(s, "TST-UNIT-0:atk")).not.toContain("XG5-051:kb");
+  });
+
   // RK-300 カブトエクステンダー・RK-056 仮面ライダーザビーMF・RK-135 仮面ライダードレイクMF・RK-294 仮面ライダーサソードMF。
   const NAMES = () => [faceUp("RK-300", "k"), faceUp("RK-056", "z"), faceUp("RK-135", "d"), faceUp("RK-294", "s")];
   const spWith = (power: ReturnType<typeof inst>[]) => spOf(battle({ battle: [inst("XG5-051", "kb")], power }), "player1", "XG5-051:kb");
@@ -291,6 +299,13 @@ describe("XG5-052 仮面ライダー電王CF", () => {
     expect(morphCandidates(s)).toEqual(["RK-061:rf"]);
   });
 
+  // X 報告（2026-12-12）の横展開: ビークルのラッシュにもモーフの選択が開いていた。
+  it("XG5-052: ※モーフ — 敵軍ビークル（RK-028 バトルホッパー）がラッシュされても置き換えられない（ビークルはユニットではない）（出典: atwiki/page-2226「敵軍ユニットが通常の手段でラッシュされたとき」・R-CARD-04）", () => {
+    const s = enemyRushes({ rush: [inst("XG5-052", "dn")], power: [faceUp("RK-061", "rf"), faceUp("RK-056", "z")] }, "RK-028:v", [], { command: releasedCat("MA", 1), power: powerCards(3, "e2") });
+    expect(zoneOf(s, "player2", "RK-028:v")).toBe("rush");
+    expect(morphCandidates(s)).toEqual([]);
+  });
+
   it("XG5-052: ※ — 自軍バトルフェイズにラッシュエリアにあり出られるなら、出ずにフェイズを終えられない（出典: atwiki/page-2226「これは毎ターン可能ならバトルエリアに出る」）", () => {
     const s = battle({ rush: [inst("XG5-052", "dn")] });
     expect(legal(s).some((a) => a.type === "end_phase")).toBe(false);
@@ -315,6 +330,30 @@ describe("XG5-052 仮面ライダー電王CF", () => {
     const s = skipFrom(won(), "XG5-052");
     expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
     expect(damageOf(s, "player2")).toBe(0);
+  });
+
+  // X の不具合報告（2026-12-12）「電王CF 同士の相打ちで【俺達の必殺技】が発動しない」: 相打ちも「互いに相手を撃破した」ことになる（R-BTL-02）。
+  it("XG5-052:【俺達の必殺技】— 相打ちでも、自軍ターン中に撃破した敵軍ユニットをパワーゾーンに送れる（これが場を離れていても）（出典: atwiki/page-2226「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
+    const mutual = settle(attack(enter(battle({ rush: [inst("XG5-052", "dn")] }, { battle: [inst("XG5-052", "e")] }), "XG5-052:dn"), "XG5-052:dn", "XG5-052:e"));
+    expect(zoneOf(mutual, "player1", "XG5-052:dn")).toBe("discard");
+    expectChoiceFrom(mutual, "player1", "XG5-052");
+    const s = resolveAll(mutual);
+    expect(zoneOf(s, "player2", "XG5-052:e")).toBe("power");
+    expect(damageOf(s, "player2")).toBe(1);
+  });
+
+  // X の不具合報告（2026-12-12）「電王CF でマジフェニックスを撃破してパワーゾーンに送ったのに、マジレッドが出た」:
+  // 捨札にするかわりに送ったカードは捨札になっていないので、「撃破されて捨札になったとき」は発動しない。
+  const wonPhoenix = () => settle(attack(enter(battle({ rush: [inst("XG5-052", "dn")] }, { battle: [inst("RS-576", "mp")], discard: [inst("RS-057", "red")] }), "XG5-052:dn"), "XG5-052:dn", "RS-576:mp"));
+  it("XG5-052:【俺達の必殺技】— パワーゾーンに送った RS-576 マジフェニックスの「撃破されて捨札になったとき」は発動しない（出典: atwiki/page-2226「捨札にするかわりに」・atwiki/page-1193「これが撃破されて捨札になったとき」）", () => {
+    const s = resolveAll(wonPhoenix());
+    expect(zoneOf(s, "player2", "RS-576:mp")).toBe("power");
+    expect(zoneOf(s, "player2", "RS-057:red")).toBe("discard");
+  });
+  it("XG5-052:【俺達の必殺技】— 送らなければ RS-576 マジフェニックスは捨札になり、マジレッドが出る（出典: atwiki/page-1193「これが撃破されて捨札になったとき」）", () => {
+    const s = resolveAll(skipFrom(wonPhoenix(), "XG5-052"));
+    expect(zoneOf(s, "player2", "RS-576:mp")).toBe("discard");
+    expect(zoneOf(s, "player2", "RS-057:red")).toBe("rush");
   });
 });
 

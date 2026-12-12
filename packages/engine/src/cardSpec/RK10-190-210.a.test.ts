@@ -21,6 +21,7 @@ import {
   act,
   attackUntilRegister,
   boardOf,
+  legal,
   canEnter,
   canSkip,
   canStartRush,
@@ -411,6 +412,14 @@ describe("RK-194 仮面ライダーG3-X", () => {
   it("RK-194: ※ G3-X がなければ SP が空欄のユニットも選ばれる（出典: atwiki/page-999「これが自軍エリアにある間」）", () => {
     const s = gingaioh({ rush: [inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")] });
     expect(choiceIds(s)).toEqual(["SPEC-NOSP:n", "TST-UNIT-0:u"]);
+  });
+
+  it("RK-194: ※ 守られた SP 空欄のユニットは、敵軍ラッシュエリアにアタックできるユニット（RS-479）のアタックの対象にも選ばれない（出典: atwiki/page-999「相手に選ばれない」・コメント「実はアタックすらされない「相手に選ばれない」テキストはこれが初出」）", () => {
+    const board = (rush: ReturnType<typeof inst>[], battle: ReturnType<typeof inst>[]) =>
+      boardOf("battle", "player2", { battle, rush }, { battle: [inst("RS-479", "h")] }, EXTRA);
+    const targets = (s: GameState) => legal(s).filter((a) => a.type === "battle" && a.attackerInstanceId === "RS-479:h").map((a) => (a as { defenderInstanceId: string }).defenderInstanceId);
+    expect(targets(board([inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")], [inst("RK-194", "g3")]))).toEqual(["TST-UNIT-0:u"]);
+    expect(targets(board([inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")], [])).sort()).toEqual(["SPEC-NOSP:n", "TST-UNIT-0:u"]);
   });
 
   const enemy = { battle: [inst("SPEC-C1", "a"), inst("SPEC-C3", "b"), inst("SPEC-M1", "m")], rush: [inst("SPEC-C1", "r")] };

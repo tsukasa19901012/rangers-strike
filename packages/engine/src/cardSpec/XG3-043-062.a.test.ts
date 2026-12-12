@@ -61,7 +61,8 @@ const C4 = sUnit("SPEC-C4", { bp: 1000, powerCost: 4 });
 const BP3000_CARD = sUnit("SPEC-BP3000", { bp: 3000 });
 const MIRROR = sUnit("SPEC-MIRROR", { category: "WB", bp: 1000, features: ["ミラーライダー"] });
 const VEHICLE2 = vehicleCard("SPEC-VEHICLE2", { category: "ET" });
-const EXTRA = [NOSP, ENEMY, C2, C4, BP3000_CARD, MIRROR, VEHICLE2, PLAIN_VEHICLE];
+const BP6500 = sUnit("SPEC-BP6500", { bp: 6500, sp: 1 });
+const EXTRA = [NOSP, ENEMY, C2, C4, BP3000_CARD, MIRROR, VEHICLE2, PLAIN_VEHICLE, BP6500];
 
 type P1 = Partial<GameState["players"]["player1"]>;
 type P2 = Partial<GameState["players"]["player2"]>;
@@ -178,6 +179,16 @@ describe("XG3-045 チャージアップストロンガー", () => {
     const before = s.players.player2.damage;
     s = resolveAll(settle(attack(s, "XG3-045:cs", "TST-UNIT-0:e")));
     expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
+    expect(s.players.player2.damage).toBe(before + 1);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG3-045:【超電稲妻キック】— 同じ BP（6500）の SP のあるユニットと相打ちになっても相手に1点ダメージ（出典: atwiki/page-2015・R-BTL-02）", () => {
+    let s = resolveAll(rc("XG3-045:cs", {}, { battle: [inst("SPEC-BP6500", "e")] }));
+    const before = s.players.player2.damage;
+    s = resolveAll(settle(attack(s, "XG3-045:cs", "SPEC-BP6500:e")));
+    expect(zoneOf(s, "player1", "XG3-045:cs")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-BP6500:e")).toBe("discard");
     expect(s.players.player2.damage).toBe(before + 1);
   });
 

@@ -70,6 +70,22 @@ const UNIT_TURN_MARKS: ReadonlySet<string> = new Set([
   RESTRICTION_IDS.BAKI_BAKI_EXTRA_ATTACK,
   RESTRICTION_IDS.WING_TURN_NO_STRIKE,
   RESTRICTION_IDS.NO_STRIKE_AFTER_RIDEOFF,
+  // 「このターン、そのユニット（これ）は…できない」等、そのユニット自身に付いた制限・許可（場を離れれば新しいユニット — R-ZONE-04）。
+  // RS-326【猫だまし】・RK-205・XG3-099（アタックもストライクもできない）、RK-048・XG2-009（アタックできない）、
+  // XG5-091（ストライクできない）、XG2-009・XG2-033・XG2-055（ストライクできない）、XG5-063（アタックとストライクを1度ずつ）。
+  "neko_damashi_no_attack_strike",
+  "no_attack_this_turn",
+  "xg5_no_strike_this_turn",
+  "xg2_no_strike_this_turn",
+  "xg5_attack_and_strike_once",
+  // そのユニット・ビークル自身に付いた「このターン」の目印（場を離れて出し直したものは別のカード — R-ZONE-04）。
+  // XG5-064 コンファインベントの「効果名を持つテキストは無効」（rules/xg5/xg5Core.ts XG5_CONFINE_RESTRICTION）、
+  // 【ゼニボム】の「新しくラッシュエリアに出た」目印（rules/rushAreaEntries.ts）、直接バトルエリアにラッシュした目印
+  // （rules/restrictions.ts DIRECT_BATTLE_RUSH_RESTRICTION）、ライドしないでバトルできるビークルの目印（rules/bkOperationTurnRules.ts）。
+  "xg5_064_named_text_negated",
+  "zenibomb_new_rush_entry",
+  "direct_battle_rush",
+  "vehicle_battle_without_ride",
 ]);
 
 /**

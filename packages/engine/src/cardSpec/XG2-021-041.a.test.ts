@@ -57,7 +57,8 @@ import {
 const MECHA_S = sUnit("SPEC-MECHA-S", { bp: 1000, features: ["メカ"] });
 const MECHA_M = sUnit("SPEC-MECHA-M", { bp: 3000, size: "M", features: ["メカ"] });
 const NONUM_M = sUnit("SPEC-NONUM-M", { bp: 3000, size: "M" });
-const EXTRA = [MECHA_S, MECHA_M, NONUM_M];
+const BP3000_S = sUnit("SPEC-BP3000-S", { bp: 3000 });
+const EXTRA = [MECHA_S, MECHA_M, NONUM_M, BP3000_S];
 
 const heldCount = (s: GameState, p: "player1" | "player2") => s.players[p].command.filter((c) => c.commandHeld).length;
 
@@ -391,6 +392,18 @@ describe("XG2-026 ギンガブルー", () => {
     const before = handN(s);
     s = resolveAll(accept(s));
     expect(handN(s)).toBe(before + 1);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG2-026: 【激流一刀】同じ BP（3000）の敵軍ユニットと相打ちになっても、1枚ドローするかを選べる（出典: atwiki/page-1749・R-BTL-02）", () => {
+    let s = settle(attack(settle(ncEnter("XG2-026:b", 1, {}, { battle: [inst("SPEC-BP3000-S", "x")] }, EXTRA)), "XG2-026:b", "SPEC-BP3000-S:x"));
+    expect(zoneOf(s, "player2", "SPEC-BP3000-S:x")).toBe("discard");
+    expectChoiceFrom(s, "player1", "XG2-026");
+    const before = handN(s);
+    s = resolveAll(accept(s));
+    expect(handN(s)).toBe(before + 1);
+    expect(zoneOf(s, "player1", "XG2-026:b")).toBe("discard");
+    expect(s.pendingEffectChoice).toBeFalsy();
   });
 
   it("XG2-026: 【激流一刀】バトルで撃破できなければ（相手が BP13000）ドローしない（出典: atwiki/page-1749「撃破したとき」）", () => {
