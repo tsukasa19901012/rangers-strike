@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxi2vp8pyu",
+  "name": "対戦記録のデッキ（クルマジックパワー・サイバースライダー・ブルーレーサー）",
+  "source": "本番の対戦記録 custom:dmxi2vp8pyu",
+  "entries": [
+    {
+      "cardId": "RM-049",
+      "count": 2
+    },
+    {
+      "cardId": "RS-002",
+      "count": 2
+    },
+    {
+      "cardId": "RS-007",
+      "count": 2
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-021",
+      "count": 3
+    },
+    {
+      "cardId": "RS-024",
+      "count": 2
+    },
+    {
+      "cardId": "RS-048",
+      "count": 3
+    },
+    {
+      "cardId": "RS-068",
+      "count": 1
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-283",
+      "count": 1
+    },
+    {
+      "cardId": "RS-356",
+      "count": 1
+    },
+    {
+      "cardId": "RS-505",
+      "count": 2
+    },
+    {
+      "cardId": "RS-520",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-040",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "id": "shared-zAMgqmCW",
+  "name": "ファイブロボデッキ",
+  "source": "共有デッキ /?d=zAMgqmCW",
+  "entries": [
+    {
+      "cardId": "RS-041",
+      "count": 2
+    },
+    {
+      "cardId": "RS-062",
+      "count": 3
+    },
+    {
+      "cardId": "RS-076",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-002",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-004",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-044",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-085",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-081",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-092",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 2
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxjnh86i6l",
+  "name": "対戦記録のデッキ（オメデトロフィー・アバレンオー・爆竜トリケラトプス）",
+  "source": "本番の対戦記録 custom:dmxjnh86i6l",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RK-322",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 3
+    },
+    {
+      "cardId": "RS-051",
+      "count": 2
+    },
+    {
+      "cardId": "RS-052",
+      "count": 3
+    },
+    {
+      "cardId": "RS-053",
+      "count": 3
+    },
+    {
+      "cardId": "RS-167",
+      "count": 1
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-437",
+      "count": 1
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-028",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 3
+    }
+  ]
+}

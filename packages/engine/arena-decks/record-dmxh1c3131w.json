@@ -1,63 +1,75 @@
 {
   "id": "record-dmxh1c3131w",
-  "name": "対戦記録のデッキ（ガンマジン・異次元からの翼・スーパーゴセイレッド）",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・守護獣プテラノドン・Vコマンダー）",
   "source": "本番の対戦記録 custom:dmxh1c3131w",
   "entries": [
     {
-      "cardId": "RS-059",
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RS-035",
       "count": 2
     },
     {
-      "cardId": "RS-558",
+      "cardId": "RS-039",
       "count": 3
     },
     {
-      "cardId": "RS-605",
-      "count": 3
-    },
-    {
-      "cardId": "SX-007",
-      "count": 3
-    },
-    {
-      "cardId": "SX-008",
-      "count": 3
-    },
-    {
-      "cardId": "SX-009",
-      "count": 3
-    },
-    {
-      "cardId": "XG2-064",
-      "count": 3
-    },
-    {
-      "cardId": "XG2-066",
-      "count": 3
-    },
-    {
-      "cardId": "XG2-067",
-      "count": 3
-    },
-    {
-      "cardId": "XG3-063",
-      "count": 3
-    },
-    {
-      "cardId": "XG3-064",
-      "count": 3
-    },
-    {
-      "cardId": "XG5-052",
-      "count": 3
-    },
-    {
-      "cardId": "XG5-073",
-      "count": 3
-    },
-    {
-      "cardId": "XG7-022",
+      "cardId": "RS-089",
       "count": 2
+    },
+    {
+      "cardId": "RS-110",
+      "count": 2
+    },
+    {
+      "cardId": "RS-124",
+      "count": 2
+    },
+    {
+      "cardId": "RS-167",
+      "count": 1
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-016",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
     }
   ]
 }

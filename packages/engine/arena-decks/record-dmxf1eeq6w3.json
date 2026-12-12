@@ -4,10 +4,6 @@
   "source": "本番の対戦記録 custom:dmxf1eeq6w3",
   "entries": [
     {
-      "cardId": "BK-015",
-      "count": 1
-    },
-    {
       "cardId": "RK-005",
       "count": 3
     },
@@ -41,7 +37,7 @@
     },
     {
       "cardId": "RK-254",
-      "count": 3
+      "count": 1
     },
     {
       "cardId": "RK-274",
@@ -50,10 +46,6 @@
     {
       "cardId": "RM-010",
       "count": 3
-    },
-    {
-      "cardId": "RS-002",
-      "count": 1
     },
     {
       "cardId": "RS-007",
@@ -76,8 +68,20 @@
       "count": 3
     },
     {
+      "cardId": "RS-171",
+      "count": 1
+    },
+    {
       "cardId": "RS-172",
       "count": 3
+    },
+    {
+      "cardId": "RS-173",
+      "count": 1
+    },
+    {
+      "cardId": "RS-174",
+      "count": 1
     },
     {
       "cardId": "RS-177",
@@ -160,6 +164,10 @@
       "count": 3
     },
     {
+      "cardId": "XG2-016",
+      "count": 1
+    },
+    {
       "cardId": "XG2-092",
       "count": 3
     },
@@ -185,10 +193,6 @@
     },
     {
       "cardId": "XG3-099",
-      "count": 3
-    },
-    {
-      "cardId": "XG4-008",
       "count": 3
     },
     {
@@ -222,6 +226,14 @@
     {
       "cardId": "XG5-093",
       "count": 3
+    },
+    {
+      "cardId": "XG6-019",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-020",
+      "count": 1
     },
     {
       "cardId": "XG6-061",

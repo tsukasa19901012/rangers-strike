@@ -1,0 +1,99 @@
+{
+  "id": "record-dmxk3pqmq2c",
+  "name": "対戦記録のデッキ（共同戦線・仮面ライダークウガMF・トライチェイサー）",
+  "source": "本番の対戦記録 custom:dmxk3pqmq2c",
+  "entries": [
+    {
+      "cardId": "BK-011",
+      "count": 2
+    },
+    {
+      "cardId": "RK-014",
+      "count": 3
+    },
+    {
+      "cardId": "RK-029",
+      "count": 3
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-031",
+      "count": 3
+    },
+    {
+      "cardId": "RK-080",
+      "count": 2
+    },
+    {
+      "cardId": "RK-102",
+      "count": 2
+    },
+    {
+      "cardId": "RK-103",
+      "count": 2
+    },
+    {
+      "cardId": "RK-104",
+      "count": 1
+    },
+    {
+      "cardId": "RK-111",
+      "count": 3
+    },
+    {
+      "cardId": "RK-166",
+      "count": 2
+    },
+    {
+      "cardId": "RK-194",
+      "count": 2
+    },
+    {
+      "cardId": "RK-271",
+      "count": 3
+    },
+    {
+      "cardId": "RK-272",
+      "count": 2
+    },
+    {
+      "cardId": "RK-330",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-073",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-065",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

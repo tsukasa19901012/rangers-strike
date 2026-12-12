@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxj848nnf8",
+  "name": "対戦記録のデッキ（ディケイドライバー・仮面ライダーディケイド・仮面ライダー電王CF）",
+  "source": "本番の対戦記録 custom:dmxj848nnf8",
+  "entries": [
+    {
+      "cardId": "RK-058",
+      "count": 2
+    },
+    {
+      "cardId": "RS-110",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-074",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-073",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-051",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 2
+    },
+    {
+      "cardId": "XP-031",
+      "count": 3
+    }
+  ]
+}

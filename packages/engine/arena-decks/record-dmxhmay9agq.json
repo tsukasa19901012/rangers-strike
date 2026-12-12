@@ -1,11 +1,15 @@
 {
   "id": "record-dmxhmay9agq",
-  "name": "対戦記録のデッキ（仮面ライダー1号・ジェイクロッサー・仮面ライダーキバDGBKF）",
+  "name": "対戦記録のデッキ（仮面ライダー1号・ジェイクロッサー・メディテーション）",
   "source": "本番の対戦記録 custom:dmxhmay9agq",
   "entries": [
     {
       "cardId": "RK-023",
       "count": 3
+    },
+    {
+      "cardId": "RK-100",
+      "count": 1
     },
     {
       "cardId": "RK-170",
@@ -14,6 +18,10 @@
     {
       "cardId": "RK-189",
       "count": 3
+    },
+    {
+      "cardId": "RK-221",
+      "count": 2
     },
     {
       "cardId": "RK-246",
@@ -25,15 +33,15 @@
     },
     {
       "cardId": "RK-256",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RK-313",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-319",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RK-323",
@@ -41,7 +49,7 @@
     },
     {
       "cardId": "RK-325",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RM-017",
@@ -49,11 +57,23 @@
     },
     {
       "cardId": "RS-079",
+      "count": 2
+    },
+    {
+      "cardId": "RS-348",
       "count": 3
     },
     {
-      "cardId": "XG1-088",
+      "cardId": "RS-349",
       "count": 2
+    },
+    {
+      "cardId": "XG1-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
     },
     {
       "cardId": "XG1-089",
@@ -69,10 +89,6 @@
     },
     {
       "cardId": "XG5-074",
-      "count": 3
-    },
-    {
-      "cardId": "XG7-067",
       "count": 2
     }
   ]
