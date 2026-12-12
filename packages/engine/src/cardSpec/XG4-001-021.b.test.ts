@@ -79,7 +79,8 @@ const E_4500 = sUnit("SPEC-E-4500", { bp: 4500 });
 const E_4000_M = sUnit("SPEC-E-4000-M", { bp: 4000, size: "M" });
 const OWN_V = vehicleCard("SPEC-OWN-V", { category: "WB" });
 const WING_E = sUnit("SPEC-WING-E", { bp: 9000, keywords: ["wing"] } as never);
-const EXTRA = [SILVER, NOSILVER, SILVER_M, CMD_S5, CMD_S4, CMD_M, E_WEAK, E_STRONG, GINGA, E_MECHA, E_MECHA_M, E_PLAIN, E_4000, E_4500, E_4000_M, OWN_V, WING_E];
+const E_5500 = sUnit("SPEC-E-5500", { bp: 5500, sp: undefined });
+const EXTRA = [E_5500, SILVER, NOSILVER, SILVER_M, CMD_S5, CMD_S4, CMD_M, E_WEAK, E_STRONG, GINGA, E_MECHA, E_MECHA_M, E_PLAIN, E_4000, E_4500, E_4000_M, OWN_V, WING_E];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => rushBoard(p1, p2, EXTRA);
 const battle = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
@@ -260,6 +261,19 @@ describe("XG4-010 獣装光ギンガブルー", () => {
     expect(isExiled(s, "player2", "SPEC-E-WEAK:e")).toBe(true);
     expect(zoneOf(s, "player2", "SPEC-E-WEAK:e")).toBe(null);
     expect(s.players.player1.hand).toHaveLength(hand + 1);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG4-010: NC — 同じ BP（5500）の敵軍ユニットと相打ちになっても、撃破したユニットを除外するかを選べ、除外すれば1枚ドローする（出典: atwiki/page-2103・R-BTL-02）", () => {
+    let s = resolveAllKeep(ncEnter("XG4-010:gb", 1, {}, { battle: [inst("SPEC-E-5500", "e")], deck: deckCards(5, "e") }, EXTRA));
+    s = attack(s, "XG4-010:gb", "SPEC-E-5500:e");
+    s = settleUntilChoice(s, "XG4-010");
+    expectChoiceFrom(s, "player1", "XG4-010");
+    const hand = s.players.player1.hand.length;
+    s = resolveAll(s.pendingEffectChoice?.kind === "confirm" ? confirm(s) : pick(s, s.pendingEffectChoice!.validInstanceIds[0]!));
+    expect(isExiled(s, "player2", "SPEC-E-5500:e")).toBe(true);
+    expect(s.players.player1.hand).toHaveLength(hand + 1);
+    expect(zoneOf(s, "player1", "XG4-010:gb")).toBe("discard");
   });
 
   it("XG4-010: NC — 除外しなければ撃破したユニットは捨札になり、ドローしない（出典: atwiki/page-2103「してもよい」）", () => {

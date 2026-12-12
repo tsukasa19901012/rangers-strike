@@ -588,7 +588,8 @@ describe("RS-226 キラーオー", () => {
   const E5 = sUnit("SPEC-E5", { bp: 5000 });
   const E4 = sUnit("SPEC-E4", { bp: 4000 });
   const E3 = sUnit("SPEC-E3", { bp: 3000 });
-  const KS = [E5, E4, E3];
+  const E8 = sUnit("SPEC-E8", { bp: 8000 });
+  const KS = [E5, E4, E3, E8];
 
   function killerAttack(p2: Partial<GameState["players"]["player2"]>, target = "SPEC-E5:t", extra: ReturnType<typeof sUnit>[] = []) {
     let s = st({ player1: { battle: [inst("RS-226", "k")] }, player2: p2 }, [...KS, ...extra]);
@@ -609,6 +610,17 @@ describe("RS-226 キラーオー", () => {
     s = settle(pick(s, "SPEC-E3:r3"));
     expect(zoneOf(s, "player2", "SPEC-E3:r3")).toBe("discard");
     expect(zoneOf(s, "player2", "SPEC-E4:b4")).toBe("battle");
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RS-226: 同じ BP（8000）のユニットと相打ちになっても【爆竜必殺デススティンガー】が発動する（出典: atwiki/page-376「これがバトルでユニットを撃破したとき」・R-BTL-02）", () => {
+    let s = killerAttack({ battle: [inst("SPEC-E8", "t")], rush: [inst("SPEC-E3", "r3")] }, "SPEC-E8:t");
+    expect(zoneOf(s, "player1", "RS-226:k")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E8:t")).toBe("discard");
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toEqual(["SPEC-E3:r3"]);
+    s = settle(pick(s, "SPEC-E3:r3"));
+    expect(zoneOf(s, "player2", "SPEC-E3:r3")).toBe("discard");
   });
 
   it("RS-226: BP の低いユニットがいなければ何も撃破しない（出典: atwiki/page-376）", () => {

@@ -32,6 +32,7 @@ import { openLiveCommentaryStay, openLoyaltyToEmperor } from "./legend1/set7Name
 import { openKuugaStayOnLeave } from "./legend1/otherLinesNamedEffects";
 import {
   openDeathStingerChoice,
+  openMirageKnuckleChoice,
   reflectBarrierDestroysWinner,
 } from "./legend1/set4NamedEffects";
 import { applyProminenceShower, openDaiganganKen } from "./legend1/set6NamedEffectsB";
@@ -109,7 +110,7 @@ import { effectiveRushAdditionalCondition } from "./rushAdditionalCondition";
 import { opponentInfiniteChainBlocks } from "./turnModifiers";
 import { shouldBattleDestroyToPower } from "./turnModifierBridge";
 import { returnFusionPartnersFromDiscard } from "./fusionReturn";
-import { resolveLegend3OnBattleWin } from "./legend3/destroyEffects";
+import { openRedBoot, resolveLegend3OnBattleWin } from "./legend3/destroyEffects";
 import { shouldMedicalRescueToPower } from "./legend2/fieldEffects";
 import {
   shouldOfferToPowerOnDestroy,
@@ -1332,15 +1333,155 @@ export function processMutualDestruction(
   // 攻撃側がまだ並びにある時点で処理順に関係なく解決する。
   const withDestroyFx = applyDefenderDestroyedEffects(state);
   const r1 = tryLeaveField(withDestroyFx, { ...first, followUpAttackerLeave: second });
-  if (r1.deferred) return r1;
-  const r2 = tryLeaveField(r1.state, second);
-  if (r2.deferred) return r2;
-  const afterBoth = restoreHungerGodMutualPartner(r2.state, first, second);
+  // 離場の応答・置き換えの選択などで先のユニットがまだ場に残っているときは、その解決後に後のユニットを続ける（followUpAttackerLeave）。
+  // 先のユニットが場を離れ終え、そのあとの「撃破したとき」等の選択が開いただけ（XG2-026【激流一刀】のドロー等）なら、
+  // 後のユニットもここで離場させる（そうしないと後のユニットが場に残ってしまう。R-BTL-02）。
+  if (r1.deferred && !mutualLeaverHasLeft(r1.state, first)) return r1;
+  // 後に処理するユニットを撃破したのは、先に場を離れたユニット。撃破した側がバトルの時点の並びにいる形で離場させ、
+  // 離場のときに撃破した側を見る効果（XG7-008 の除外・XG2-026【激流一刀】等）が相打ちでも働くようにする（R-BTL-02）。
+  // 同じ持ち主どうしのバトル（RS-018 隠流忍術で自軍ユニットと相撃ち等）は、敵軍ユニットを撃破したことにならないので戻さない。
+  let secondDeferred = false;
+  const leaveSecond = (s: GameState) => {
+    const r = tryLeaveField(s, second);
+    secondDeferred = r.deferred;
+    return r.state;
+  };
+  const r2State =
+    first.ownerPlayerId !== second.ownerPlayerId
+      ? withMutualGhost(withDestroyFx, r1.state, first.ownerPlayerId, first.instanceId, leaveSecond)
+      : leaveSecond(r1.state);
+  if (secondDeferred && !mutualLeaverHasLeft(r2State, second)) return { state: r2State, deferred: true };
+  const afterBoth = restoreHungerGodMutualPartner(r2State, first, second);
+  // 「これがバトルで撃破したとき」— 相打ちでも互いに相手を撃破したことになる（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。
+  // ターンプレイヤー（攻撃側）の効果から。
+  const afterAttackerFx = applyMutualBattleDestroyFx(withDestroyFx, afterBoth, ctx, "attacker");
+  const afterDefenderFx = applyMutualBattleDestroyFx(withDestroyFx, afterAttackerFx, ctx, "defender");
   // XG5-052 電王CF【俺達の必殺技】等（相打ちでも敵軍ユニットを撃破したことになる。rules/xg5/xg5Core.ts MUTUAL_DESTROY_HOOKS）。
-  const afterXg5 = applyXg5MutualDestroy(afterBoth, ctx.attackerPlayerId, ctx.attackerCardId, ctx.attackerInstanceId, ctx.defenderCard.instanceId);
+  const afterXg5 = applyXg5MutualDestroy(afterDefenderFx, ctx.attackerPlayerId, ctx.attackerCardId, ctx.attackerInstanceId, ctx.defenderCard.instanceId);
   const afterSniper = applySagasSniperOnMutualDestruction(afterXg5, ctx);
   // RS-450 地帝忍オヨブー【皇帝への忠義】（お互いに撃破されて捨札になったとき。rules/legend1/set7NamedEffectsA.ts）。
-  return { state: openLoyaltyToEmperor(afterSniper, ctx), deferred: false };
+  const done = openLoyaltyToEmperor(afterSniper, ctx);
+  // 選択が開いたまま（先・後の離場のあとの「撃破したとき」等）なら、呼び出し側は選択の解決を待つ。
+  return { state: done, deferred: r1.deferred || secondDeferred };
+}
+
+/** 相打ちで離場するユニットが、離場元（バトル／ラッシュエリア）からいなくなったか。 */
+function mutualLeaverHasLeft(state: GameState, intent: LeaveIntent): boolean {
+  return !findInZone(state.players[intent.ownerPlayerId], intent.fromZone, intent.instanceId);
+}
+
+const GHOST_FIELD_ZONES = ["battle", "rush"] as const;
+const GHOST_OTHER_ZONES = ["discard", "power", "command", "hand", "deck", "operation", "exile"] as const;
+
+/**
+ * 相打ちで場を離れたユニット（instanceId）を、バトルの時点（pre）の並びの位置に置いた形で run を行い、そのあと離場後の置き場に戻す。
+ * 撃破した側が場にいることを前提にした「撃破したとき」の判定を、相打ちでもバトルの時点の状態で行うため（R-BTL-02）。
+ * pre の並びにいない、または post で場にいる（離場が止まった）ときは、そのまま run する。
+ */
+function withMutualGhost(pre: GameState, post: GameState, ownerId: PlayerId, instanceId: string, run: (s: GameState) => GameState): GameState {
+  const prePlayer = pre.players[ownerId];
+  let fieldZone: (typeof GHOST_FIELD_ZONES)[number] | undefined;
+  let fieldIndex = -1;
+  for (const z of GHOST_FIELD_ZONES) {
+    const i = prePlayer[z].findIndex((c) => c.instanceId === instanceId);
+    if (i >= 0) {
+      fieldZone = z;
+      fieldIndex = i;
+      break;
+    }
+  }
+  const postPlayer = post.players[ownerId];
+  if (!fieldZone || GHOST_FIELD_ZONES.some((z) => postPlayer[z].some((c) => c.instanceId === instanceId))) return run(post);
+  const ghost = prePlayer[fieldZone][fieldIndex];
+  if (!ghost) return run(post);
+  let restZone: (typeof GHOST_OTHER_ZONES)[number] | undefined;
+  let restIndex = -1;
+  let restCard: CardInstance | undefined;
+  for (const z of GHOST_OTHER_ZONES) {
+    const cards = postPlayer[z] ?? [];
+    const i = cards.findIndex((c) => c.instanceId === instanceId);
+    if (i >= 0) {
+      restZone = z;
+      restIndex = i;
+      restCard = cards[i];
+      break;
+    }
+  }
+  const field = [...postPlayer[fieldZone]];
+  field.splice(Math.min(fieldIndex, field.length), 0, ghost);
+  const withGhostPlayer = { ...postPlayer, [fieldZone]: field };
+  if (restZone) withGhostPlayer[restZone] = (postPlayer[restZone] ?? []).filter((c) => c.instanceId !== instanceId);
+  const ran = run({ ...post, players: { ...post.players, [ownerId]: withGhostPlayer } });
+  const after = ran.players[ownerId];
+  const ghostZone = GHOST_FIELD_ZONES.find((z) => after[z].some((c) => c.instanceId === instanceId));
+  // run の中で場を離れた（効果で動かした）ときは、その置き場のまま。
+  if (!ghostZone) return ran;
+  const restored = { ...after, [ghostZone]: after[ghostZone].filter((c) => c.instanceId !== instanceId) };
+  if (restZone && restCard) {
+    const cards = [...(restored[restZone] ?? [])];
+    cards.splice(Math.min(restIndex, cards.length), 0, restCard);
+    restored[restZone] = cards;
+  }
+  return { ...ran, players: { ...ran.players, [ownerId]: restored } };
+}
+
+/**
+ * 相打ちで、side のユニットが相手を撃破したことによる「これがバトルで撃破したとき」（R-BTL-02「互いに相手を撃破したことになる」・
+ * faq-card-3 RS-178 Q1・Q2）。撃破した側をバトルの時点の並びに置いた形で、片方だけが撃破されたときと同じ処理を行う。
+ * 攻撃側: RK-271・RK-324・XG4 系・XG3-045・SX-005 等・RS-211・RS-212・RS-226・RS-126・本文の「撃破したとき、相手に N 点」。
+ * 守り側: 片方だけが撃破されたときに守り側で解決する効果（RK-324・XG4 系・XG3-045・本文の N 点）。
+ * XG1-003・XG1-095 はバトルの解決の後の続き（xg1aAfterBattle）で両方の向きを解決している。
+ */
+function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: MutualDestructionContext, side: "attacker" | "defender"): GameState {
+  if (post.winner) return post;
+  if (ctx.attackerPlayerId === ctx.defenderOwner) return post;
+  const attackerCard = [...pre.players[ctx.attackerPlayerId].battle, ...pre.players[ctx.attackerPlayerId].rush].find((c) => c.instanceId === ctx.attackerInstanceId);
+  if (!attackerCard) return post;
+  const phasePlayerId = ctx.attackerIntent.phasePlayerId ?? turnPlayerOf(pre);
+  // 「勝っても撃破される」で自壊したユニットは、バトル相手に撃破されたことにならない（R-BTL-03・atwiki/page-1974）。
+  if (side === "attacker" && ctx.attackerDestroyedDefenderInBattle === false) return post;
+  if (side === "defender" && ctx.defenderDestroyedAttackerInBattle === false) return post;
+  if (side === "attacker") {
+    const winnerId = ctx.attackerPlayerId;
+    const winnerInstanceId = ctx.attackerInstanceId;
+    const defeatedOwner = ctx.defenderOwner;
+    const defeated = ctx.defenderCard;
+    const defeatedBp = ctx.defenderBpAtBattle;
+    if (defeatedBp === undefined) return post;
+    return withMutualGhost(pre, post, winnerId, winnerInstanceId, (s0) => {
+      let s = s0;
+      s = rk13OnBattleDestroy(s, winnerId, winnerInstanceId, defeated.instanceId, defeatedBp);
+      s = rk16OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, defeatedBp);
+      s = xg4OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, defeatedBp, ctx.defenderSpAtBattle);
+      s = applyXg3OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, ctx.defenderSpBlankAtBattle);
+      s = promoOnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, defeated.cardId);
+      s = openInazumaTonfaChoice(s, winnerId, winnerInstanceId);
+      // RS-212【爆烈ミラージュナックル】: 撃破したユニットは捨札に移ったあと（段階 4）なので、待ち行列に積まずに今開く。
+      s = openMirageKnuckleChoice(s, winnerId, winnerInstanceId, phasePlayerId);
+      s = openDeathStingerChoice(s, winnerId, winnerInstanceId, defeatedBp, phasePlayerId);
+      s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, defeated, phasePlayerId);
+      if (s.activePlayer === winnerId) {
+        const red = openRedBoot(s, winnerId, attackerCard);
+        s = red.logs.length > 0 ? { ...red.state, log: [...red.state.log, ...red.logs] } : red.state;
+      }
+      const dd = resolveDestroyerDamageByText(s, winnerId, attackerCard.cardId, defeated.cardId);
+      return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
+    });
+  }
+  const winnerId = ctx.defenderOwner;
+  const winnerInstanceId = ctx.defenderCard.instanceId;
+  const defeatedOwner = ctx.attackerPlayerId;
+  const defeatedBp = ctx.attackerBpAtBattle;
+  if (defeatedBp === undefined) return post;
+  return withMutualGhost(pre, post, winnerId, winnerInstanceId, (s0) => {
+    let s = s0;
+    s = rk16OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp);
+    s = xg4OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp, ctx.attackerSpAtBattle);
+    s = applyXg3OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, ctx.attackerSpBlankAtBattle);
+    s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, attackerCard, phasePlayerId);
+    const dd = resolveDestroyerDamageByText(s, winnerId, ctx.defenderCard.cardId, attackerCard.cardId);
+    return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
+  });
 }
 
 /**
@@ -1793,6 +1934,14 @@ function resolveBattlePendingCoreImpl(
       attackerIntent: attackerLeaveIntent,
       focusedBreakthroughQualifies,
       defenderSpBlankAtBattle,
+      attackerBpAtBattle: attackerBp,
+      defenderBpAtBattle: defenderBp,
+      // BP の比べ合いで相手を撃破したか（「勝っても撃破される」等の自壊・効果の撃破は含まない。R-BTL-03）。
+      attackerDestroyedDefenderInBattle: destroyDefender,
+      defenderDestroyedAttackerInBattle: destroyAttacker,
+      attackerSpAtBattle,
+      defenderSpAtBattle,
+      attackerSpBlankAtBattle,
     };
     const chooser = pending.phasePlayerId;
     if (mutualDestructionOrderMatters(nextState, ctx)) {

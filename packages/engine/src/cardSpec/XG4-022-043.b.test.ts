@@ -129,7 +129,8 @@ const E_ATK = sUnit("SPEC-E-ATK", { bp: 20000, sp: 1 });
 const MA_FEAT = sUnit("SPEC-MA-FEAT", { category: "MA", bp: 1000, features: ["忍者"] });
 const MA_NOFEAT = sUnit("SPEC-MA-NOFEAT", { category: "MA", bp: 1000 });
 const ET_FEAT = sUnit("SPEC-ET-FEAT", { category: "ET", bp: 1000, features: ["メカ"] });
-const EXTRA = [OWN_S, OWN_S2, E_WEAK, E_DA, E_DA_M, E_STRONG, E_STRONG_M, OWN_M, OWN_L, OWN_SS, E_ATK, MA_FEAT, MA_NOFEAT, ET_FEAT];
+const E_DA_4000 = sUnit("SPEC-E-DA-4000", { category: "DA", bp: 4000, sp: undefined });
+const EXTRA = [E_DA_4000, OWN_S, OWN_S2, E_WEAK, E_DA, E_DA_M, E_STRONG, E_STRONG_M, OWN_M, OWN_L, OWN_SS, E_ATK, MA_FEAT, MA_NOFEAT, ET_FEAT];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => rushBoard(p1, p2, EXTRA);
 const battle = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
@@ -221,6 +222,15 @@ describe("XG4-032 ゴーオンゴールド（XG4）", () => {
     expectChoiceFrom(s, "player1", "XG4-032");
     expect(choiceIds(s)).toEqual(["TST-OP-DA:da1", "TST-OP-DA:da2"]);
     expect(canSkip(s)).toBe(true);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG4-032: NC — 同じ BP（4000）の DA と相打ちになっても、DA のオモテ向きの敵軍パワーを選べる（出典: atwiki/page-2042・R-BTL-02）", () => {
+    const s = settle(attack(ncEnter("XG4-032:gg", 3, {}, { battle: [inst("SPEC-E-DA-4000", "t")], power: POWER() }, EXTRA), "XG4-032:gg", "SPEC-E-DA-4000:t"));
+    expect(zoneOf(s, "player1", "XG4-032:gg")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E-DA-4000:t")).toBe("discard");
+    expectChoiceFrom(s, "player1", "XG4-032");
+    expect(choiceIds(s)).toEqual(["TST-OP-DA:da1", "TST-OP-DA:da2"]);
   });
 
   it("XG4-032: NC — 選んだ敵軍パワーは捨札になる（出典: atwiki/page-2042「捨札にしてもよい」）", () => {

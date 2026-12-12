@@ -461,6 +461,19 @@ export type MutualDestructionMeta = {
   focusedBreakthroughQualifies: boolean;
   /** 守り側がバトルの時点で「SPが空欄」だったか（RK-005 超電子ダイナモ。場を離れる前に測る）。古い状態にはない。 */
   defenderSpBlankAtBattle?: boolean;
+  /**
+   * 相打ちでも「これがバトルで撃破したとき」を解決するための、バトルの時点の値（場を離れる前に測る。R-BTL-02「互いに相手を撃破したことになる」）。
+   * 古い状態にはない。
+   */
+  attackerBpAtBattle?: number;
+  defenderBpAtBattle?: number;
+  attackerSpAtBattle?: number;
+  defenderSpAtBattle?: number;
+  attackerSpBlankAtBattle?: boolean;
+  /** BP の比べ合いで攻撃側が守り側を撃破したか（自壊・効果の撃破は含まない）。 */
+  attackerDestroyedDefenderInBattle?: boolean;
+  /** BP の比べ合いで守り側が攻撃側を撃破したか。 */
+  defenderDestroyedAttackerInBattle?: boolean;
 };
 
 /** ゲーム続行前にプレイヤーが対象/オプションを選ぶ必要がある。 */

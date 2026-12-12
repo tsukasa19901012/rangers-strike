@@ -532,17 +532,18 @@ describe("RS-126 アカレンジャー", () => {
     "【レッドビュート】「SP1」自軍ターン中、これがバトルで敵軍ユニットを撃破したとき、敵軍ラッシュエリアからBP2000以下のユニットを1体選んで撃破する。";
   const E2 = sUnit("SPEC-E2", { bp: 2000 });
   const E3 = sUnit("SPEC-E3", { bp: 3000 });
+  const E4 = sUnit("SPEC-E4", { bp: 4000 });
 
-  function fifth(n = 4): GameState {
+  function fifth(n = 4, defender = "TST-UNIT-0"): GameState {
     let s = st(
       {
         player1: { battle: fillers(n), rush: [inst("RS-126", "aka")] },
         player2: {
-          battle: [inst("TST-UNIT-0", "def")],
+          battle: [inst(defender, "def")],
           rush: [inst("SPEC-E2", "r2"), inst("SPEC-E3", "r3")],
         },
       },
-      [E2, E3],
+      [E2, E3, E4],
     );
     s = enter(s, "RS-126:aka");
     return s;
@@ -586,6 +587,16 @@ describe("RS-126 アカレンジャー", () => {
     const s = settle(attack(fifth(), "RS-126:aka", "TST-UNIT-0:def"));
     expect(s.pendingEffectChoice?.effectId).toBe("red_boot");
     expect(canSkip(s)).toBe(false);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RS-126: 同じ BP（4000）の敵軍ユニットと相打ちになっても【レッドビュート】が発動する（出典: atwiki/page-25「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
+    let s = settle(attack(fifth(4, "SPEC-E4"), "RS-126:aka", "SPEC-E4:def"));
+    expect(zoneOf(s, "player1", "RS-126:aka")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E4:def")).toBe("discard");
+    expect(choiceIds(s)).toEqual(["SPEC-E2:r2"]);
+    s = settle(pick(s, "SPEC-E2:r2"));
+    expect(zoneOf(s, "player2", "SPEC-E2:r2")).toBe("discard");
   });
 
   it("RS-126: NC 不成立（5番目以外）なら撃破しても【レッドビュート】は発動しない（出典: atwiki/page-25「CN：5」・R-CN-02）", () => {

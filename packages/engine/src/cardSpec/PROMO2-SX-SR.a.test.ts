@@ -67,13 +67,14 @@ const PLAIN = sUnit("SPEC-PLAIN", { category: "OT", bp: 2000, sp: 1, features: [
 const E5000 = sUnit("SPEC-E5000", { bp: 5000 });
 const E1000 = sUnit("SPEC-E1000", { bp: 1000 });
 const E9000 = sUnit("SPEC-E9000", { bp: 9000, sp: 1 });
+const E7000 = sUnit("SPEC-E7000", { bp: 7000 });
 const BEAST = sUnit("SPEC-BEAST", { category: "DA", bp: 1000, features: ["獣"] });
 const DINO = sUnit("SPEC-DINO", { category: "DA", bp: 1000, features: ["恐竜"] });
 const RIDER = sUnit("SPEC-RIDER", { bp: 1000, comboNumber: "RC" });
 const VEH_L = { ...PLAIN_VEHICLE, id: "SPEC-VEH-L", name: "SPEC-VEH-L", size: "L" } as unknown as CardDefinition;
 /** 特徴「車両」だけを持つ効果なしの S ビークル（RK-030 トライチェイサーは自身の出たときの効果を持つので、ライドオフの確認にはこちらを使う）。 */
 const CAR = { ...PLAIN_VEHICLE, id: "SPEC-CAR", name: "SPEC-CAR", features: ["車両"] } as unknown as CardDefinition;
-const EXTRA: CardDefinition[] = [PLAIN_VEHICLE, KAMEN, PLAIN, E5000, E1000, E9000, BEAST, DINO, RIDER, VEH_L, CAR];
+const EXTRA: CardDefinition[] = [PLAIN_VEHICLE, KAMEN, PLAIN, E5000, E1000, E9000, E7000, BEAST, DINO, RIDER, VEH_L, CAR];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => battleBoard(EXTRA, p1, p2);
 const enemyTurn = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => enemyBattle(EXTRA, p1, p2);
@@ -389,6 +390,16 @@ describe("SX-005 仮面ライダーW・CJX", () => {
     s = resolveAll(s, ["SPEC-E5000:e"]);
     expect(zoneOf(s, "player2", "SPEC-E5000:e")).toBe("power");
     expect(cardIn(s, "player2", "SPEC-E5000:e")?.faceDown).toBe(true);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("SX-005: MA があれば、同じ BP（7000）の敵軍ユニットと相打ちになっても、撃破したユニットを持ち主のパワーゾーンにダメージとして置ける（出典: atwiki/page-2267「これが敵軍ユニットをバトルで撃破したとき」・R-BTL-02）", () => {
+    let s = attack(board({ battle: [inst("SX-005", "x")], command: [...releasedCat("MA", 1), ...releasedCat("ET", 1)] }, { battle: [inst("SPEC-E7000", "e")] }), "SX-005:x", "SPEC-E7000:e");
+    s = settle(s);
+    expect(zoneOf(s, "player1", "SX-005:x")).toBe("discard");
+    expectChoiceFrom(s, "player1", "SX-005");
+    s = resolveAll(s, ["SPEC-E7000:e"]);
+    expect(zoneOf(s, "player2", "SPEC-E7000:e")).toBe("power");
   });
 
   it("SX-005: マルチカテゴリのコマンド1枚（ET と DA を持つ XG2-043）で ET と DA の両方の能力を得る（出典: atwiki/page-2267「自軍コマンドゾーンにあるカードのカテゴリごとに」）", () => {
