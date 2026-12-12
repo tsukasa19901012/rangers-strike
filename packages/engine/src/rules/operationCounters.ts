@@ -1739,7 +1739,8 @@ function resolveBattlePendingCoreImpl(
       !defenderCausesWinnerDestruction &&
       !reflectBarrierAttacker &&
       !venomAttacker &&
-      attackerZone === "battle" &&
+      // R-KW-RESIST-02: ラッシュエリアでバトルして撃破された場合もレジストできる。
+      (attackerZone === "battle" || attackerZone === "rush") &&
       // RK-267【怪魔稲妻剣】: これとバトルして撃破された敵軍ユニットはレジストを発動できない（rules/rk/rk13Fields.ts）。
       !rk13BlocksResist(refreshedDefenderFound.card.cardId),
     battleOpponentInstanceId: defenderInstanceId,
@@ -1766,7 +1767,7 @@ function resolveBattlePendingCoreImpl(
       !winButDefenderSelfDestruct &&
       !reflectBarrierDefender &&
       !venomDefender &&
-      defenderZone === "battle" &&
+      (defenderZone === "battle" || defenderZone === "rush") &&
       // RK-267【怪魔稲妻剣】（rules/rk/rk13Fields.ts）。
       !rk13BlocksResist(refreshedAttackerFound.card.cardId) &&
       // XG7-032【ライダーダブルキック】（rules/xg7/xg7Fields.ts）。

@@ -227,14 +227,17 @@ export function scrumBlocksAttack(
     return false;
   }
 
-  const defenderCn = numericComboNumber(state.definitions, defender.cardId);
-  if (defenderCn === null) return false;
+  // ルール: R-KW-SCRUM-01 — 比べる CN はクロス（R-KW-CROSS-01）で減ったあとの数字（atwiki/page-2393 A3）。
+  const printedDefenderCn = numericComboNumber(state.definitions, defender.cardId);
+  if (printedDefenderCn === null) return false;
+  const defenderCn = crossReducedNumber(printedDefenderCn, crossReductionFor(player.battle, defender.instanceId));
 
   const right = player.battle[defenderIndex + 1];
   if (!right) return false;
 
-  const rightCn = numericComboNumber(state.definitions, right.cardId);
-  if (rightCn === null) return false;
+  const printedRightCn = numericComboNumber(state.definitions, right.cardId);
+  if (printedRightCn === null) return false;
+  const rightCn = crossReducedNumber(printedRightCn, crossReductionFor(player.battle, right.instanceId));
 
   return rightCn === defenderCn + 1;
 }

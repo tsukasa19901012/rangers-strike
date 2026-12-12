@@ -274,7 +274,7 @@ export const WIKI_RULE_COMPLETE_SPECS: WikiRuleCompleteSpec[] = [
     ruleRef: "R-KW-SCRUM-01",
     title: "右隣CNが自CN+1の間アタックされない",
     assertions: [
-      "scrumBlocksAttack: 右隣 comboNumber === 自CN + 1",
+      "scrumBlocksAttack: 右隣 comboNumber === 自CN + 1（どちらもクロスで減ったあとの CN）",
     ],
   },
   {

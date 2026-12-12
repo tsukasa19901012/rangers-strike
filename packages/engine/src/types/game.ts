@@ -1339,7 +1339,8 @@ export type PendingCommandPayment = {
 export type PendingRegister = {
   ownerPlayerId: PlayerId;
   instanceId: string;
-  fromZone: "battle";
+  /** バトルエリア、またはラッシュエリアでバトルして撃破された場合はラッシュエリア（R-KW-RESIST-02）。 */
+  fromZone: "battle" | "rush";
   leavingCardId: string;
   phasePlayerId: PlayerId;
   followUpAttackerLeave?: PendingLeave["followUpAttackerLeave"];
