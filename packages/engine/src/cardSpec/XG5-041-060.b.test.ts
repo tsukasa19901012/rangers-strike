@@ -324,6 +324,30 @@ describe("XG5-052 仮面ライダー電王CF", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
     expect(damageOf(s, "player2")).toBe(0);
   });
+
+  // X の不具合報告（2026-12-12）「電王CF 同士の相打ちで【俺達の必殺技】が発動しない」: 相打ちも「互いに相手を撃破した」ことになる（R-BTL-02）。
+  it("XG5-052:【俺達の必殺技】— 相打ちでも、自軍ターン中に撃破した敵軍ユニットをパワーゾーンに送れる（これが場を離れていても）（出典: atwiki/page-2226「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
+    const mutual = settle(attack(enter(battle({ rush: [inst("XG5-052", "dn")] }, { battle: [inst("XG5-052", "e")] }), "XG5-052:dn"), "XG5-052:dn", "XG5-052:e"));
+    expect(zoneOf(mutual, "player1", "XG5-052:dn")).toBe("discard");
+    expectChoiceFrom(mutual, "player1", "XG5-052");
+    const s = resolveAll(mutual);
+    expect(zoneOf(s, "player2", "XG5-052:e")).toBe("power");
+    expect(damageOf(s, "player2")).toBe(1);
+  });
+
+  // X の不具合報告（2026-12-12）「電王CF でマジフェニックスを撃破してパワーゾーンに送ったのに、マジレッドが出た」:
+  // 捨札にするかわりに送ったカードは捨札になっていないので、「撃破されて捨札になったとき」は発動しない。
+  const wonPhoenix = () => settle(attack(enter(battle({ rush: [inst("XG5-052", "dn")] }, { battle: [inst("RS-576", "mp")], discard: [inst("RS-057", "red")] }), "XG5-052:dn"), "XG5-052:dn", "RS-576:mp"));
+  it("XG5-052:【俺達の必殺技】— パワーゾーンに送った RS-576 マジフェニックスの「撃破されて捨札になったとき」は発動しない（出典: atwiki/page-2226「捨札にするかわりに」・atwiki/page-1193「これが撃破されて捨札になったとき」）", () => {
+    const s = resolveAll(wonPhoenix());
+    expect(zoneOf(s, "player2", "RS-576:mp")).toBe("power");
+    expect(zoneOf(s, "player2", "RS-057:red")).toBe("discard");
+  });
+  it("XG5-052:【俺達の必殺技】— 送らなければ RS-576 マジフェニックスは捨札になり、マジレッドが出る（出典: atwiki/page-1193「これが撃破されて捨札になったとき」）", () => {
+    const s = resolveAll(skipFrom(wonPhoenix(), "XG5-052"));
+    expect(zoneOf(s, "player2", "RS-576:mp")).toBe("discard");
+    expect(zoneOf(s, "player2", "RS-057:red")).toBe("rush");
+  });
 });
 
 // ===========================================================================

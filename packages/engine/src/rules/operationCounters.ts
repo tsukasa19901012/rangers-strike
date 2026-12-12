@@ -1,7 +1,7 @@
 import { collectCallLeadFieldUnits } from "./callLead";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
-import { applyXg5AttackWin, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
+import { applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
 import { xg5BattleUsesPrintedBp } from "./xg5/xg5Fields";
 import { rm2AfterBattle } from "./rm/rm2Effects";
 import { xg1aAfterBattle } from "./xg1/xg1aEffects";
@@ -1334,7 +1334,9 @@ export function processMutualDestruction(
   const r2 = tryLeaveField(r1.state, second);
   if (r2.deferred) return r2;
   const afterBoth = restoreHungerGodMutualPartner(r2.state, first, second);
-  const afterSniper = applySagasSniperOnMutualDestruction(afterBoth, ctx);
+  // XG5-052 電王CF【俺達の必殺技】等（相打ちでも敵軍ユニットを撃破したことになる。rules/xg5/xg5Core.ts MUTUAL_DESTROY_HOOKS）。
+  const afterXg5 = applyXg5MutualDestroy(afterBoth, ctx.attackerPlayerId, ctx.attackerCardId, ctx.attackerInstanceId, ctx.defenderCard.instanceId);
+  const afterSniper = applySagasSniperOnMutualDestruction(afterXg5, ctx);
   // RS-450 地帝忍オヨブー【皇帝への忠義】（お互いに撃破されて捨札になったとき。rules/legend1/set7NamedEffectsA.ts）。
   return { state: openLoyaltyToEmperor(afterSniper, ctx), deferred: false };
 }

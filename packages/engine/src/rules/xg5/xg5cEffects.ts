@@ -38,6 +38,7 @@ import {
   AFTER_ACTION_HOOKS,
   ATTACK_WIN_HOOKS,
   ATTACKED_HOOKS,
+  MUTUAL_DESTROY_HOOKS,
   CHOICE_CONFIRMERS,
   CHOICE_RESOLVERS,
   CHOICE_SKIPPERS,
@@ -344,15 +345,23 @@ CHOICE_SKIPPERS[TEN_NO_MICHI] = simpleSkip();
 // 送ったカードはオモテ向き（ダメージではない）。
 
 const ORETACHI = "xg5_052_oretachi";
-ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId) => {
-  if (phasePlayerId !== attackerId || !defenderInstanceId) return state;
-  const self = findField(state, attackerId, attackerInstanceId);
-  if (!self || !isSameCardIdentity(self.cardId, "XG5-052")) return state;
+function openOretachi(state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId, defenderInstanceId: string): GameState {
   if (!state.players[opp(attackerId)].discard.some((c) => c.instanceId === defenderInstanceId)) return state;
   return openAfter(state, {
     ...selectOne({ playerId: attackerId, phasePlayerId, sourceInstanceId: attackerInstanceId }, "XG5-052", ORETACHI, [defenderInstanceId], true),
     xg5Meta: { target: defenderInstanceId },
   });
+}
+ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId) => {
+  if (phasePlayerId !== attackerId || !defenderInstanceId) return state;
+  const self = findField(state, attackerId, attackerInstanceId);
+  if (!self || !isSameCardIdentity(self.cardId, "XG5-052")) return state;
+  return openOretachi(state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId);
+});
+// 相打ちでも「これがバトルで敵軍ユニットを撃破した」ことになる（R-BTL-02・05-qa-errata。X 報告 2026-12-12: 電王CF 同士の相打ちで発動しなかった）。
+MUTUAL_DESTROY_HOOKS.push((state, attackerId, attackerCardId, attackerInstanceId, defenderInstanceId) => {
+  if (xg5TurnPlayer(state) !== attackerId || !isSameCardIdentity(attackerCardId, "XG5-052")) return state;
+  return openOretachi(state, attackerId, attackerInstanceId, attackerId, defenderInstanceId);
 });
 CHOICE_SKIPPERS[ORETACHI] = simpleSkip();
 CHOICE_RESOLVERS[ORETACHI] = (state, playerId) => {
@@ -363,6 +372,10 @@ CHOICE_RESOLVERS[ORETACHI] = (state, playerId) => {
   const card = next.players[enemyId].discard.find((c) => c.instanceId === id);
   if (!card) return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-052", `${ORETACHI}:gone`) };
   next = patchPlayer(next, enemyId, (p) => ({ ...p, discard: p.discard.filter((c) => c.instanceId !== id), power: [...p.power, { ...stripForZone(card), faceDown: false }] }));
+  // 「捨札にするかわりに」送ったので、そのカードは捨札になっていない — 「撃破されて捨札になったとき」（RS-576 マジフェニックス等）は発動しない
+  // （X 報告 2026-12-12）。「撃破されたとき」（destroyed_fact）はそのまま。
+  const frames = next.deferredDestroyTriggers?.filter((f) => !(f.kind === "after_discard" && f.ctx.instanceId === id));
+  if (frames && frames.length !== next.deferredDestroyTriggers!.length) next = { ...next, deferredDestroyTriggers: frames.length > 0 ? frames : undefined };
   next = applyDamageToPlayer(next, enemyId, 1, { kind: "none", activePlayer: pending.phasePlayerId });
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-052", `${ORETACHI}:to_power`) };
 };
