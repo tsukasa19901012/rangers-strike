@@ -1,0 +1,75 @@
+{
+  "id": "shared-DVnEdxvL",
+  "name": "神",
+  "source": "共有デッキ /?d=DVnEdxvL",
+  "entries": [
+    {
+      "cardId": "PR-027",
+      "count": 3
+    },
+    {
+      "cardId": "RK-248",
+      "count": 1
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 3
+    },
+    {
+      "cardId": "RS-411",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-414",
+      "count": 2
+    },
+    {
+      "cardId": "RS-415",
+      "count": 2
+    },
+    {
+      "cardId": "RS-417",
+      "count": 2
+    },
+    {
+      "cardId": "RS-418",
+      "count": 2
+    },
+    {
+      "cardId": "RS-504",
+      "count": 3
+    },
+    {
+      "cardId": "RS-580",
+      "count": 1
+    },
+    {
+      "cardId": "RS-622",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-015",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    }
+  ]
+}
