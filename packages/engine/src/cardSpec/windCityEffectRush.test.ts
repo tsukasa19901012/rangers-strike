@@ -52,4 +52,30 @@ describe("XG7-044【風都の護り手】× 撃破されて戻ってくるユニ
     const red = s.players.player1.command.find((c) => c.instanceId === "RS-062:red");
     expect(red?.commandHeld).toBe(true);
   });
+
+  // 2026-12-12 X の報告（#レンストアプリ改善）: RS-333 レジェンドマジレッドが撃破されて戻ってきたマジレッドに W アクセルが発動しない
+  // （自軍ターン・敵軍ターンとも）。12/11 の修正（効果でラッシュエリアに出たユニットにも発動）で直っていることを、報告の盤面のカードで確かめる。
+  for (const turn of ["player1", "player2"] as const) {
+    it(`RS-333 レジェンドマジレッドが撃破されて捨札のマジレッドが出たとき、相手の【風都の護り手】が発動できる（${turn === "player1" ? "自軍" : "敵軍"}ターン）（出典: atwiki/page-2440・2026-12-12 X の報告）`, () => {
+      const E12 = sUnit("SPEC-E12", { bp: 12000 });
+      const s0 = st(
+        {
+          activePlayer: turn,
+          player1: { battle: [inst("SPEC-E12", turn === "player1" ? "atk" : "def")], command: [released("XG7-044", "wa")], deck: deckCards(5) },
+          player2: { battle: [inst("RS-333", "lr")], discard: [inst("RS-057", "red")], deck: deckCards(5, "e") },
+        },
+        [E12],
+      );
+      let s = turn === "player1" ? settle(attack(s0, "SPEC-E12:atk", "RS-333:lr", "player1")) : settle(attack(s0, "RS-333:lr", "SPEC-E12:def", "player2"));
+      for (let i = 0; i < 8 && s.pendingEffectChoice?.effectId !== WIND_CITY; i++) {
+        const before = s;
+        s = settle(drain(s, "player2", ["RS-057:red"]));
+        if (s.pendingEffectChoice?.effectId === WIND_CITY) break;
+        s = settle(drain(s, "player1"));
+        if (s === before) break;
+      }
+      expect(s.players.player2.rush.map((c) => c.instanceId)).toContain("RS-057:red");
+      expect(s.pendingEffectChoice).toMatchObject({ effectId: WIND_CITY, playerId: "player1" });
+    });
+  }
 });

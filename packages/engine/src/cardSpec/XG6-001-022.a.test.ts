@@ -52,6 +52,8 @@ import {
   withDamage,
   zoneOf,
   type Cat,
+  legal,
+  act,
 } from "./XG6-001-022.helpers";
 
 const WB_S = sUnit("SPEC-WB-S", { category: "WB", bp: 1000 });
@@ -431,6 +433,57 @@ describe("XG6-005 セイントカイザー", () => {
     const s = showTime(inst("SPEC-NOMAG", "m"));
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG6-005");
     expect(zoneOf(s, "player1", "XG6-005:sk")).toBe("hand");
+  });
+
+  // 2026-12-12 X の報告（#レンストアプリ改善）: 置き換えで出たセイントカイザーへの「ラッシュされたとき」の窓（疾風流超忍法）が
+  // バトルのあとに開き、敵軍のマジフェニックスが撃破されたときの選択の下に残った。疾風流超忍法の支払いを取り消すと同じ窓が出続け、
+  // 支払うと手札から出ただけで敵軍のマジレッドへは使えなかった。置き換えたユニットはラッシュされたユニットなので、その窓はバトルの前に開く
+  // （atwiki XG6-005 Q1「ラッシュしたときの効果で1枚ドローしてから」・atwiki/page-198 Q1「はい、できます」）。
+  const showTimeShippu = () =>
+    accept(
+      enemyAttacks(
+        enemyTurn(
+          { hand: [inst("XG6-005", "sk"), inst("RS-026", "sh")], command: releasedCat("MA", 2), power: powerCards(3), battle: [inst("RS-576", "m")], deck: [inst("TST-OP", "top"), ...deckCards(3)] },
+          { battle: [inst("RS-576", "atk")], discard: [inst("RS-057", "red")] },
+        ),
+        "RS-576:atk",
+        "RS-576:m",
+      ),
+    );
+
+  it(`XG6-005: 置き換えて出たこれへの「ラッシュされたとき」の窓（RS-026 疾風流超忍法）は、バトルの前に開く。まだバトルしていない（出典: ${PAGE} Q1・atwiki/page-198 Q1「はい、できます」・2026-12-12 X の報告）`, () => {
+    const s = showTimeShippu();
+    expect(s.pendingRush?.rushedInstanceId).toBe("XG6-005:sk");
+    expect(s.pendingRush?.reactorPlayerId).toBe("player1");
+    expect(s.activePlayer).toBe("player1");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player2", "RS-576:atk")).toBe("battle");
+    expect(legal(s).every((a) => a.playerId === "player1")).toBe(true);
+    expect(legal(s).some((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RS-026:sh")).toBe(true);
+  });
+
+  it(`XG6-005: 窓を見送るとバトルし、撃破されたマジフェニックスの「マジレッド」を出す選択のあと、出たマジレッドへの疾風流超忍法の窓が開く（使うとマジレッドは持ち主の山札の上へ）（出典: ${PAGE}・atwiki RS-576「自軍捨札から「マジレッド」のカードを1枚選び、自軍ラッシュエリアに出す」・RS-026「BP8000以下のユニットがラッシュされたとき…持ち主の山札の上に戻す」・2026-12-12 X の報告）`, () => {
+    let s = act(showTimeShippu(), { type: "pass_rush_reaction", playerId: "player1" });
+    expect(zoneOf(s, "player2", "RS-576:atk")).toBe("discard");
+    expect(s.pendingRush).toBeUndefined();
+    expectChoiceFrom(s, "player2", "RS-576");
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "RS-057:red" });
+    expect(zoneOf(s, "player2", "RS-057:red")).toBe("rush");
+    expect(s.pendingRush?.rushedInstanceId).toBe("RS-057:red");
+    const use = legal(s).find((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RS-026:sh");
+    expect(use).toBeDefined();
+    s = act(s, use!);
+    expect(s.players.player2.deck[0]?.instanceId).toBe("RS-057:red");
+    expect(zoneOf(s, "player1", "RS-026:sh")).toBe("discard");
+  });
+
+  it(`XG6-005: 窓で疾風流超忍法をこれに使うと、これは山札の上に戻り、バトルは行わない（アタックしたユニットは撃破されない）（出典: ${PAGE}・RS-026「そのユニットを持ち主の山札の上に戻す」・2026-12-12 X の報告）`, () => {
+    let s = showTimeShippu();
+    s = act(s, legal(s).find((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RS-026:sh")!);
+    expect(s.players.player1.deck[0]?.instanceId).toBe("XG6-005:sk");
+    expect(zoneOf(s, "player2", "RS-576:atk")).toBe("battle");
+    expect(s.pendingRush).toBeUndefined();
+    expect(s.pendingEffectChoice).toBeUndefined();
   });
 });
 

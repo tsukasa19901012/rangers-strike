@@ -363,6 +363,19 @@ describe("XG6-062 戦闘ワンセブン", () => {
       expect(zoneOf(s, "player1", "XG6-062:s")).toBe("discard");
     },
   );
+
+  // 2026-12-12 X の報告（#レンストアプリ改善）: グラビトン攻撃で戦闘ワンセブンが捨札になっても、要塞ワンセブンがラッシュエリアに戻らなかった。
+  it(
+    `XG6-062: 【グラビトン攻撃】でこれが捨札になったときも「ユニットでなくなったとき」で、自軍捨札の「要塞ワンセブン」を自軍ラッシュエリアに出す（出典: ${PAGE}「これがユニットでなくなったとき、自軍捨札から「要塞ワンセブン」のカードを１枚選び、自軍ラッシュエリアに出す」「そうしたとき、このユニットを捨札にする」・2026-12-12 X の報告）`,
+    () => {
+      let s = toTurnEnd(p1Battle({ battle: [inst("XG6-062", "s")], discard: [inst("XG6-064", "y")] }, { rush: [inst("SPEC-E8K", "m")] }, EXTRA), "XG6-062");
+      expectChoiceFrom(s, "player1", "XG6-062");
+      s = resolveAll(pick(s, "SPEC-E8K:m"));
+      expect(zoneOf(s, "player2", "SPEC-E8K:m")).toBe("discard");
+      expect(zoneOf(s, "player1", "XG6-062:s")).toBe("discard");
+      expect(zoneOf(s, "player1", "XG6-064:y")).toBe("rush");
+    },
+  );
 });
 
 // ===========================================================================

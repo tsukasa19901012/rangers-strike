@@ -902,6 +902,12 @@ function continueDeferredAttack(state: GameState): GameState {
   if (state.pendingEffectChoice || state.pendingDamagePayment || state.pendingLeave || state.pendingRegister) {
     return state;
   }
+  // 「アタックされたとき」の置き換え（XG6-005【マジカルショータイム】等）で出たユニットの「ラッシュされたとき」の窓
+  // （モーフ・カウンター。疾風流超忍法等）が開いている間は、窓を閉じてからバトルを続ける。以前はバトルを先に進めてしまい、
+  // 窓が撃破時の選択の下に残って、カウンターの支払いを取り消すと同じ窓が出続けた（2026-12-12 X の報告）。
+  if (state.pendingRush || state.pendingMorph || state.pendingCommandPayment || state.pendingEffectRush) {
+    return state;
+  }
   const cleared: GameState = {
     ...state,
     deferredAttack: undefined,
