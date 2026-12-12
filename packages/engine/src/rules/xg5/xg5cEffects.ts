@@ -372,7 +372,7 @@ CHOICE_RESOLVERS[ORETACHI] = (state, playerId) => {
   const card = next.players[enemyId].discard.find((c) => c.instanceId === id);
   if (!card) return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-052", `${ORETACHI}:gone`) };
   next = patchPlayer(next, enemyId, (p) => ({ ...p, discard: p.discard.filter((c) => c.instanceId !== id), power: [...p.power, { ...stripForZone(card), faceDown: false }] }));
-  // 「捨札にするかわりに」送ったので、そのカードは捨札になっていない — 「撃破されて捨札になったとき」（RS-576 マジフェニックス等）は発動しない
+  // 「捨札にするかわりに」送ったので、そのカードは捨札になっていない — 「撃破されて捨札になったとき」（マジフェニックス等）は発動しない
   // （X 報告 2026-12-12）。「撃破されたとき」（destroyed_fact）はそのまま。
   const frames = next.deferredDestroyTriggers?.filter((f) => !(f.kind === "after_discard" && f.ctx.instanceId === id));
   if (frames && frames.length !== next.deferredDestroyTriggers!.length) next = { ...next, deferredDestroyTriggers: frames.length > 0 ? frames : undefined };
