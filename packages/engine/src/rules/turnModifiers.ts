@@ -78,6 +78,14 @@ const UNIT_TURN_MARKS: ReadonlySet<string> = new Set([
   "xg5_no_strike_this_turn",
   "xg2_no_strike_this_turn",
   "xg5_attack_and_strike_once",
+  // そのユニット・ビークル自身に付いた「このターン」の目印（場を離れて出し直したものは別のカード — R-ZONE-04）。
+  // XG5-064 コンファインベントの「効果名を持つテキストは無効」（rules/xg5/xg5Core.ts XG5_CONFINE_RESTRICTION）、
+  // 【ゼニボム】の「新しくラッシュエリアに出た」目印（rules/rushAreaEntries.ts）、直接バトルエリアにラッシュした目印
+  // （rules/restrictions.ts DIRECT_BATTLE_RUSH_RESTRICTION）、ライドしないでバトルできるビークルの目印（rules/bkOperationTurnRules.ts）。
+  "xg5_064_named_text_negated",
+  "zenibomb_new_rush_entry",
+  "direct_battle_rush",
+  "vehicle_battle_without_ride",
 ]);
 
 /**
