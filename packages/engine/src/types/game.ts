@@ -1219,6 +1219,11 @@ export type EnterBattleResume = {
   rideOff?: boolean;
   battleBeforeEnterInstanceIds: string[];
   from: EnterBattleResumeFrom;
+  /**
+   * ライドオフするかを選んだ後に遅らせた NC の判定だけを再開する（「出たとき」の残りの効果は進入時に処理済み）。
+   * ルール: R-BA-01「並び順はライドオフするかしないかを選んだ後で確定する」・grnrngr/faq-rider-1 RK-017 Q3。
+   */
+  ncOnly?: boolean;
 };
 
 export type PendingBattleEntry = {
@@ -1229,6 +1234,8 @@ export type PendingBattleEntry = {
   resumeEnterBattle?: EnterBattleResume;
   /** RS-451: 可能ならこのユニットへアタックする。 */
   requiredDefenderInstanceId?: string;
+  /** ライドオフするかしないかを選び終えた（並び順が確定した）。もう一度ライドオフの選択を開かない。 */
+  rideOffDecided?: boolean;
 };
 
 /** ライドしたままバトル進入後、RC 発動のためのライドオフ選択。 */

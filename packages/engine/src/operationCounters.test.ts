@@ -101,7 +101,8 @@ describe("operation counters", () => {
 
     expect(state.players.player1.rush).toHaveLength(0);
     expect(state.players.player1.deck[0]?.instanceId).toBe(unit.instanceId);
-    expect(state.players.player1.deck[0]?.faceDown).toBe(true);
+    // 山札のカードは場での状態を持たない（以前は faceDown: true を付けて戻し、ドローしたとき手札でウラ向きに見えた）。
+    expect(state.players.player1.deck[0]?.faceDown).toBeUndefined();
   });
 
   it("RS-016 prevents unit from leaving battle when same name in discard", () => {

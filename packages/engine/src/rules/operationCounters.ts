@@ -1211,7 +1211,9 @@ export function applyShippuNinjaCounter(
   const nextOwner = {
     ...owner,
     [zone]: rest.map(unmount),
-    deck: [{ ...found.card, faceDown: true }, ...owner.deck],
+    // 山札に戻したカードは、場での状態（ウラ向き・BP 修正等）を持たない新しいカードになる。以前は faceDown: true を付けて戻していたため、
+    // ドローしたカードが手札でウラ向きのまま表示された（X #レンストアプリ改善 の報告 2026-12-12）。
+    deck: [{ instanceId: found.card.instanceId, cardId: found.card.cardId }, ...owner.deck],
   };
 
   return {

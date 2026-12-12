@@ -110,7 +110,8 @@ import {
 import { rushAdditionalConditionApplies } from "../rules/bkOperationTurnRules";
 import { applyDeusGeneOnRush } from "../rules/rs4NcEffects";
 import type { GameAction } from "../types/actions";
-import type { GameState, PendingBattle, PendingStrike, PlayerId, PlayerState, CardInstance } from "../types/game";
+import type { GameState, PendingBattle, PendingBattleEntry, PendingStrike, PlayerId, PlayerState, CardInstance } from "../types/game";
+import { logicalBattlePosition } from "../rules/battleLine";
 import { hasTurnRuleModifier, TURN_RULE_IDS } from "./scopedModifiers";
 import { clearRegisterHoldOffField } from "../rules/resist";
 import { operationFizzles } from "../rules/operationFizzle";
@@ -208,6 +209,7 @@ import {
   battlePositionAfterMove,
   canStrikeUnit,
   strikeDamageFor,
+  resolveDeferredNcAfterRideOffChoice,
 } from "../rules/combo";
 import { addRushPhaseRuleModifier, addTurnRestrictionModifier } from "./scopedModifiers";
 import { emitBattleDeclaredAndResolve } from "../events/emitBattleDeclared";
@@ -4234,6 +4236,8 @@ function applyActionCore(
       let nextPlayer = { ...player };
       // RS-506【バスオンミサイル】: このターン、ライドオフできない（rules/legend1/set7NamedEffectsD.ts）。
       if (action.rideOff && rideOffBlockedBySet7D(state, playerId)) return fail("ride_off_blocked");
+      // ライドオフで RC（「ライドオフしたときナンバーに関係なく発動する」NC を含む）を発動したか。
+      let rideOffRcFired = false;
 
       if (action.rideOff) {
         const idx = nextPlayer.battle.findIndex(
@@ -4251,6 +4255,7 @@ function applyActionCore(
         }
         nextState = { ...nextState, ...updatePlayer(nextState, playerId, nextPlayer) };
         const rc = resolveRidingComboOnRideOff(nextState, playerId, unmounted);
+        rideOffRcFired = rc.logs.length > 0;
         nextState = {
           ...rc.state,
           log: [...nextState.log, ...rc.logs],
@@ -4275,9 +4280,48 @@ function applyActionCore(
       if (!action.rideOff) nextState = rm2CyberianOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
       // RM-045 ガンギブソン ※: これからコンビネーションする「メカ」の S ユニットは、ライドしたまま進んでも RC の効果を発動する（rules/rm/rm3Effects.ts）。
       if (!action.rideOff) nextState = rm3GunGibsonOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
+      // 並び順が確定したので、進入時に遅らせた NC を判定する（ナンバーに数字を持つユニット。rules/combo.ts
+      // resolveDeferredNcAfterRideOffChoice）。ライドオフで RC を発動したときは、ナンバーの欄の効果を重ねて発動しない。
+      let decidedEntry: PendingBattleEntry = { ...pending.battleEntry, rideOffDecided: true };
+      const decidedUnit = nextState.players[playerId].battle.find((c) => c.instanceId === pending.instanceId);
+      if (
+        decidedUnit &&
+        typeof getDefinition(nextState.definitions, decidedUnit.cardId)?.comboNumber === "number" &&
+        !(action.rideOff && rideOffRcFired)
+      ) {
+        if (nextState.pendingEffectChoice) {
+          // 先に開いた選択の後で判定する（並び順は今の時点で確定しているので、ここで記録しておく）。
+          const battle = nextState.players[playerId].battle;
+          const index = battle.findIndex((c) => c.instanceId === pending.instanceId);
+          const before = decidedUnit.mountedOnInstanceId ? battle.slice(0, Math.max(0, index - 1)) : battle.slice(0, index);
+          decidedEntry = {
+            ...decidedEntry,
+            resumeEnterBattle: {
+              battlePosition: logicalBattlePosition(battle, pending.instanceId) ?? before.length + 1,
+              battleBeforeEnterInstanceIds: before.map((c) => c.instanceId),
+              from: "nc",
+              ncOnly: true,
+            },
+          };
+        } else {
+          const nc = resolveDeferredNcAfterRideOffChoice(nextState, playerId, pending.instanceId);
+          nextState = { ...nc.state, log: [...nc.state.log, ...nc.logs] };
+          if (nextState.pendingEffectChoice && nc.enterResumeFrom) {
+            decidedEntry = {
+              ...decidedEntry,
+              resumeEnterBattle: {
+                battlePosition: nc.battlePosition,
+                battleBeforeEnterInstanceIds: nc.battleBeforeEnterInstanceIds,
+                from: nc.enterResumeFrom,
+                ncOnly: true,
+              },
+            };
+          }
+        }
+      }
       const opened = action.rideOff
-        ? openBattleEntryOrRideOffChoice(nextState, pending.battleEntry)
-        : afterEnterBattle(nextState, pending.battleEntry);
+        ? openBattleEntryOrRideOffChoice(nextState, decidedEntry)
+        : afterEnterBattle(nextState, decidedEntry);
       const detail = action.rideOff ? "ride_off" : "stay_mounted";
       return ok(opened, buildSimpleLogEntry(playerId, "resolve_ride_off_choice", detail));
     }

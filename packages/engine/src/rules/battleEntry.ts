@@ -24,6 +24,8 @@ export function shouldPromptRideOffChoice(
     (c) => c.instanceId === entry.instanceId,
   );
   if (!unit?.mountedOnInstanceId) return false;
+  // ライドしたまま進むことを選んだ後は、もう選ばない（NC 等の効果の選択の後で出直さない。grnrngr/faq-rider-1 RK-017 Q3）。
+  if (entry.rideOffDecided) return false;
   // XG7-017【マッハ全開！】: このターン、これはライドオフできない（rules/xg7/xg7aEffects.ts）。
   if (unit.xg7Turn?.noRideOff) return false;
   // RS-506【バスオンミサイル】: 次の相手ターン、敵軍ユニットはライドオフできない（ライドしたまま進む）。
@@ -138,6 +140,7 @@ export function promoteDeferredBattleEntry(state: GameState): GameState {
           ...entry.resumeEnterBattle,
           from: continued.enterResumeFrom,
         },
+        rideOffDecided: entry.rideOffDecided,
       });
     }
   }
@@ -149,6 +152,7 @@ export function promoteDeferredBattleEntry(state: GameState): GameState {
     // 中断していた進入処理は上で再開済み（最後の任意効果の選択が開いていても、もう一度再開しない）。
     resumeEnterBattle: undefined,
     requiredDefenderInstanceId: entry.requiredDefenderInstanceId,
+    rideOffDecided: entry.rideOffDecided,
   });
 }
 

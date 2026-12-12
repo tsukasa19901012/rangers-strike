@@ -975,7 +975,7 @@ CHOICE_RESOLVERS[RED_DORAS_RUSH_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const taken = takeUnitOff(close(state, pending), enemyId, instanceId);
   if (!taken) return { error: "invalid_target" };
-  const next = patchPlayer(taken.state, enemyId, (p) => ({ ...p, deck: [...p.deck, taken.card] }));
+  const next = patchPlayer(taken.state, enemyId, (p) => ({ ...p, deck: [...p.deck, { instanceId: taken.card.instanceId, cardId: taken.card.cardId }] }));
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-185", `${RED_DORAS_RUSH_EFFECT_ID}:${taken.card.cardId}`) };
 };
 

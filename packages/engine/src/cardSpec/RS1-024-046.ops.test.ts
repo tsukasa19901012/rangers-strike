@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { effectiveBp } from "../core/catalog";
+import { performDeckDraws } from "../core/helpers";
 import {
   CMD,
   act,
@@ -271,6 +272,18 @@ describe("RS-026 疾風流超忍法", () => {
     next = payAndUse(next, "player2", ctr.instanceId);
     expect(next.players.player1.deck[0]?.instanceId).toBe(unit.instanceId);
     expect(zoneOf(next, "player1", unit.instanceId)).toBe("deck");
+  });
+
+  // X #レンストアプリ改善 の報告（2026-12-12）: 山札の上に戻したユニットを次にドローすると、手札でウラ向きのまま表示された。
+  it("RS-026: 山札の上に戻したユニットは場での状態を持たないカードとして戻り、次にドローしたとき手札でウラ向きにならない（出典: atwiki/page-424「持ち主の山札の上に戻す」）", () => {
+    const { unit, ctr, state } = setup("SPEC-S-8000");
+    let next = payAndUse(rush(state, "player1", unit.instanceId), "player2", ctr.instanceId);
+    expect(next.players.player1.deck[0]).toEqual({ instanceId: unit.instanceId, cardId: unit.cardId });
+    // 持ち主（player1）が山札の上から1枚ドローする。
+    const drawn = performDeckDraws(next.players.player1, 1, "top");
+    const inHand = drawn.hand.find((c) => c.instanceId === unit.instanceId);
+    expect(inHand).toBeDefined();
+    expect(inHand?.faceDown).toBeUndefined();
   });
 
   it("RS-026: BP9000のユニットのラッシュには使用できない（出典: atwiki/page-424「BP8000以下」）", () => {

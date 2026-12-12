@@ -219,6 +219,17 @@ describe("BK-018 デンオウベルト", () => {
     s = resolveAll(pick(board(), "RK-062:res"));
     expect(zoneOf(s, "player1", "RK-062:res")).toBe("rush");
   });
+
+  // X #レンストアプリ改善 の報告（2026-12-12）: 常駐オペレーションに重ねたオモテ向きのカードを選べなかった（BK-011 と同じ形）。
+  it("BK-018: RK-022 ライダーパスに重ねたオモテ向きの「DEN-O」のユニットカードも選べ、選ぶと重ねた所からラッシュエリアに出る（出典: atwiki/page-724「自軍常駐置き場でオモテ向きになっているカードの中から」）", () => {
+    const pass = { ...inst("RK-022", "pass"), stackedCards: [inst("RK-072", "s1"), inst("RK-029", "s2")] };
+    let s = used("BK-018", "OT", 4, { deck: deckCards(3), hand: [], operation: [pass] });
+    expectChoiceFrom(s, "player1", "BK-018");
+    expect(choiceIds(s)).toEqual(["RK-072:s1"]);
+    s = resolveAll(pick(s, "RK-072:s1"));
+    expect(zoneOf(s, "player1", "RK-072:s1")).toBe("rush");
+    expect((s.players.player1.operation.find((c) => c.instanceId === "RK-022:pass")?.stackedCards ?? []).map((c) => c.instanceId)).toEqual(["RK-029:s2"]);
+  });
 });
 
 // ===========================================================================
