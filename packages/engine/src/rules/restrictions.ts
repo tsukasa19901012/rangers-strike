@@ -525,9 +525,9 @@ export function cannotAttackOrStrikeThisTurn(
   if (unit.activatedNcEffects?.includes("optional_battle_no_attack")) return true;
   // RK-231 オロチ【潜水】: ホールド状態のときアタックもストライクもできない（ルール: R-ERR-RK231）。
   if (isDivingOrochi(unit)) return true;
-  // ルール: R-HOLD-03 — ホールド中のユニットがアタック・ストライクできるかは [未確定]。
-  // 確定するまでレジストでホールド中のユニットは従来どおりアタック・ストライク不可とする。
-  if (unit.registerHeld) return true;
+  // ルール: R-HOLD-03 — ホールド状態でもユニットとしての働きに制限はないので、レジストでホールド中のユニットも
+  // アタック・ストライクできる。できないのは、カード文に書かれたもの（RK-231 オロチ【潜水】・XG1-028 のストライク等）だけ。
+  // 以前は「未確定」としてレジストでホールド中のユニットを一律にアタック・ストライク不可にしていた（2026-12-12 X の報告「響鬼がアタックもストライクもできない」）。
   return (
     noAttackOrStrikeTurnRushed(unit.cardId) &&
     wasRushedThisTurn(player, unit.instanceId)

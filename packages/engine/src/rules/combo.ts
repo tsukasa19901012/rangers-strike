@@ -960,8 +960,7 @@ export function canStrikeUnit(
   playerId?: PlayerId,
 ): boolean {
   if (isVehicle(getDefinition(definitions, instance.cardId))) return false;
-  // ルール: R-HOLD-03 — ホールド中のストライク可否は [未確定]。従来どおり不可。
-  if (instance.registerHeld) return false;
+  // ルール: R-HOLD-03 — レジストでホールド中のユニットもストライクできる（制限はカード文にあるものだけ。rules/restrictions.ts）。
   // XG1-028 アバレンオージ: ※これはホールド状態のときストライクできない（出典: atwiki/page-1665）。
   if (instance.cardId === "XG1-028" && instance.commandHeld) return false;
   if (state && playerId) {
