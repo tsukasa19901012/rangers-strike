@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-044〜XG4-063 のカード固有の効果（選択・誘発）。継続効果（BP・SP・アタックの制限）は rules/xg4/xg4Fields.ts。
  * 入口は rules/xg4/xg4Effects.ts。
  */
+import { allCategorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, effectiveCommandCategories, getDefinition } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
@@ -236,8 +237,9 @@ function straightFinish(state: GameState, pending: PendingEffectChoice, playerId
   let next = close(state, pending);
   const exiled = next.players[playerId].discard.filter((c) => selected.includes(c.instanceId));
   next = patchPlayer(next, playerId, (p) => ({ ...p, discard: p.discard.filter((c) => !selected.includes(c.instanceId)), exile: [...(p.exile ?? []), ...exiled.map(stripForZone)] }));
-  const keys = new Set(exiled.map((c) => categoryKey(next, c.cardId)));
-  if (keys.size === 1 && pending.sourceInstanceId) next = addTurnRecord(next, playerId, XG4_STRAIGHT_RULE, "XG4-054", { instanceId: pending.sourceInstanceId });
+  // カテゴリがすべて同じ: どの2枚も一方が他方をすべて含む（R-CAT-04、2026-12-12 確定）。
+  const sets = exiled.map((c) => categoryKey(next, c.cardId).split("+").filter((x) => x.length > 0));
+  if (exiled.length > 0 && allCategorySetsMatch(sets) && pending.sourceInstanceId) next = addTurnRecord(next, playerId, XG4_STRAIGHT_RULE, "XG4-054", { instanceId: pending.sourceInstanceId });
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {

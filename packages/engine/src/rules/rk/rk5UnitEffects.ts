@@ -28,6 +28,7 @@ import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { autoHoldForBattleEntry, canMoveUnitToBattle, clearEffectBattleEntryWindows } from "../restrictions";
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { startEffectRush } from "../effectRush";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { rk1IsSmallNow } from "./rk1Features";
@@ -266,6 +267,8 @@ export function openRk5GuardVent(state: GameState, defenderId: PlayerId, battle:
 //   （atwiki/page-666 コメント欄）。
 // - その後、出さなかったときも、敵軍バトルエリアのユニットを並べ替える（atwiki/page-666 コメント欄）。先に選んだユニットから順に並べ、
 //   ライドしているユニットのビークルはそのユニットの前に置く。
+// - 出たユニットの「バトルエリアに出たとき」の効果は、効果の制約（「自軍ターン中、」等）に引っかからなければ、この処理の後で出た順に
+//   発動する（2026-12-12 利用者決定）。
 
 export const ZECTMIZER_CONFIRM_EFFECT_ID = "rk087_zectmizer";
 export const ZECTMIZER_ENTER_EFFECT_ID = "rk087_zectmizer_enter";
@@ -296,7 +299,8 @@ function putEnemyRushIntoBattle(state: GameState, ownerId: PlayerId, instanceId:
     rush: ready.rush.filter((c) => c.instanceId !== instanceId),
     battle: [...ready.battle, card],
   });
-  return { ...prepared, ...updatePlayer(prepared, ownerId, moved) };
+  // 出たユニットの「バトルエリアに出たとき」の効果は、ゼクトマイザーの処理の後で出た順に発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+  return queueEffectEnteredBattle(state, { ...prepared, ...updatePlayer(prepared, ownerId, moved) }, ownerId, instanceId);
 }
 
 function zectOrderTargets(state: GameState, enemyId: PlayerId): string[] {

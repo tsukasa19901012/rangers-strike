@@ -443,24 +443,19 @@ export function applyHoldForWing(
   return { ...state, ...updatePlayer(state, playerId, nextPlayer) };
 }
 
-/** アタック前のウイングホールドを取り消し（リリース相当）。 */
+/**
+ * アタック前のウイングホールドを取り消し（リリース相当）。
+ * ルール: R-KW-WING-04（2026-12-12 確定、TSU YA）— ウイングのためのホールドは取り消せない。常に false。
+ */
 export function canCancelWingHold(
   state: GameState,
   playerId: PlayerId,
   instanceId: string,
 ): boolean {
-  if (state.phase !== "battle") return false;
-  const player = state.players[playerId];
-  const found = findInZone(player, "rush", instanceId);
-  if (!found) return false;
-  if (!found.card.commandHeld || found.card.battleActed) return false;
-  if (!wingTurnBlocksStrike(player, instanceId)) return false;
-  return (
-    cardHasKeyword(state.definitions, found.card.cardId, "wing", {
-      state,
-      playerId,
-    }) || stackedEquipmentGrantsWing(found.card) || xg4RiddenVehicleGrantsWing(state, playerId, found.card)
-  );
+  void state;
+  void playerId;
+  void instanceId;
+  return false;
 }
 
 export function applyCancelWingHold(

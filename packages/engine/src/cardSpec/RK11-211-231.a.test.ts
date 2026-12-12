@@ -66,7 +66,12 @@ const WB1 = sUnit("SPEC-WB1", { category: "WB", bp: 1000, powerCost: 1 });
 const WB1M = sUnit("SPEC-WB1M", { category: "WB", bp: 1000, powerCost: 1, size: "M" });
 /** 特徴「仮面ライダー」を持つ自軍の S ユニット（BP3000）。 */
 const KAMEN = sUnit("SPEC-KAMEN", { category: "WB", bp: 3000, features: ["仮面ライダー"] });
-const EXTRA = [PLAIN_VEHICLE, C1, C2, C3, C3SP2, C3NOSP, M2, MA1, WB1, WB1M, KAMEN];
+// 分数 SP・マルチカテゴリの確認用（2026-12-12 確定、TSU YA）。
+const C3HALF = sUnit("SPEC-C3HALF", { bp: 1000, powerCost: 3, sp: "1/2" as never });
+const WBET1 = sUnit("SPEC-WBET1", { category: ["WB", "ET"] as never, bp: 1000, powerCost: 1 });
+const ETDA1 = sUnit("SPEC-ETDA1", { category: ["ET", "DA"] as never, bp: 1000, powerCost: 1 });
+const DAMA1 = sUnit("SPEC-DAMA1", { category: ["DA", "MA"] as never, bp: 1000, powerCost: 1 });
+const EXTRA = [PLAIN_VEHICLE, C1, C2, C3, C3SP2, C3NOSP, M2, MA1, WB1, WB1M, KAMEN, C3HALF, WBET1, ETDA1, DAMA1];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
 const rushPhase = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) =>
@@ -155,12 +160,24 @@ describe("RK-211 仮面ライダーブレイドJF", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-211");
   });
 
-  it.todo(
-    "RK-211: 本来の SP が分数（1/2 など）のユニットを撃破したときのダメージ（出典: atwiki/page-1078「本来のSPが1以上なら、そのSPと同じ数だけ」）— 分数 SP を「SP」として何点と数えるかの出典がない",
-  );
-  it.todo(
-    "RK-211: 見せたカードにマルチカテゴリのカードがあるときの「カテゴリがすべて同じ」の判定（出典: atwiki/page-1078）— 出典に記述がない",
-  );
+  it("RK-211: 本来の SP が分数（1/2）のユニットを撃破しても、SP を1と数えずダメージを与えない（利用者の決定 2026-12-12「分数SPは手札で1になることはないので、1と解釈しない」）", () => {
+    const s0 = entered({}, { ...enemy, battle: [...enemy.battle, inst("SPEC-C3HALF", "hf")] });
+    const s = resolveAll(pick(shown(s0, "TST-OP:h1", "TST-OP:h2"), "SPEC-C3HALF:hf"));
+    expect(zoneOf(s, "player2", "SPEC-C3HALF:hf")).toBe("discard");
+    expect(damageOf(s, "player2")).toBe(0);
+  });
+
+  it("RK-211: 見せたカードにマルチカテゴリがあるとき、一方が他方のカテゴリをすべて含めば「すべて同じ」（WB と WB+ET は同じ）（利用者の決定 2026-12-12・R-CAT-04）", () => {
+    const s = shown(entered({ hand: [inst("TST-OP", "h1"), inst("TST-OP-WB-ET", "h2"), inst("TST-OP-MA", "h3")] }), "TST-OP:h1", "TST-OP-WB-ET:h2");
+    expectChoiceFrom(s, "player1", "RK-211");
+    expect(choiceIds(s)).toEqual(["SPEC-C3NOSP:r", "SPEC-C3SP2:a", "TST-UNIT-7:l"]);
+  });
+
+  it("RK-211: どちらも他方を含まなければ違う（MA と WB+ET は違う → 撃破しない）（利用者の決定 2026-12-12・R-CAT-04）", () => {
+    const s = resolveAll(shown(entered({ hand: [inst("TST-OP", "h1"), inst("TST-OP-WB-ET", "h2"), inst("TST-OP-MA", "h3")] }), "TST-OP-MA:h3", "TST-OP-WB-ET:h2"));
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-211");
+    expect(zoneOf(s, "player2", "SPEC-C3SP2:a")).toBe("battle");
+  });
 });
 
 // ===========================================================================
@@ -211,7 +228,21 @@ describe("RK-212 仮面ライダーラルク", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-212");
   });
 
-  it.todo("RK-212: マルチカテゴリのユニットを選んだときの「カテゴリが違う」の判定（出典: atwiki/page-930）— 出典に記述がない");
+  // マルチカテゴリ（利用者の決定 2026-12-12・R-CAT-04: 一方が他方をすべて含めば同じカテゴリ）。
+  const multi = { battle: [heldUnit("SPEC-WB1", "w"), heldUnit("SPEC-WBET1", "we"), heldUnit("SPEC-ETDA1", "ed"), heldUnit("SPEC-DAMA1", "dm")] };
+
+  it("RK-212: WB と WB+ET は同じカテゴリなので撃破しない（利用者の決定 2026-12-12 例1）", () => {
+    const s = resolveAll(pick(pick(nc(multi), "SPEC-WB1:w"), "SPEC-WBET1:we"));
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-212");
+    expect(zoneOf(s, "player2", "SPEC-WB1:w")).toBe("battle");
+    expect(zoneOf(s, "player2", "SPEC-WBET1:we")).toBe("battle");
+  });
+
+  it("RK-212: ET+DA と DA+MA は違うカテゴリなので、相手がどちらか1体を選んで撃破する（利用者の決定 2026-12-12 例3）", () => {
+    const s = pick(pick(nc(multi), "SPEC-ETDA1:ed"), "SPEC-DAMA1:dm");
+    expectChoiceFrom(s, "player2", "RK-212");
+    expect(choiceIds(s)).toEqual(["SPEC-DAMA1:dm", "SPEC-ETDA1:ed"]);
+  });
 });
 
 // ===========================================================================

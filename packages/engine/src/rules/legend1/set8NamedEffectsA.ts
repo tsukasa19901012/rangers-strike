@@ -21,6 +21,7 @@ import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice, requestDrawFromDeck, type ChoiceOutcome } from "../pendingChoices";
 import { applyDamageToPlayer } from "../damagePayment";
 import { patchPlayer } from "../playerPatches";
+import { registerChoiceRefresher } from "../choiceRefreshers";
 import { findCardInField } from "../fieldLookup";
 import { unitFeatures } from "../addedFeatures";
 import { markBattleNcEffect } from "../namedUnitEffects";
@@ -844,10 +845,21 @@ function openSentaiSoul(state: GameState, playerId: PlayerId, entered: CardInsta
       number: typeof number === "number" ? number : -1,
     });
     if (!entry) continue;
-    choice = { ...entry, optional: true, ...(choice ? { resumeChoice: choice } : {}) };
+    // 2枚目以降の【スーパー戦隊魂】は1枚目の太字部分（ホールド）の後に開くので、開くときの盤面で候補を作り直す。
+    choice = { ...entry, optional: true, refreshOnOpen: { key: SENTAI_SOUL_ENTRY_REFRESH }, ...(choice ? { resumeChoice: choice } : {}) };
   }
   return choice ? openEffectChoice(state, choice) : state;
 }
+
+const SENTAI_SOUL_ENTRY_REFRESH = "rs521_sentai_soul_entry";
+registerChoiceRefresher(SENTAI_SOUL_ENTRY_REFRESH, (state, choice) => {
+  const meta = choice.tagMeta;
+  const op = meta ? state.players[choice.playerId].operation.find((c) => c.instanceId === meta.hostOpId) : undefined;
+  if (!meta || !op) return null;
+  const entry = tagEntryChoice(state, choice.playerId, op, { hostCardId: meta.hostCardId, hostOpId: meta.hostOpId, number: meta.number });
+  if (!entry) return null;
+  return { ...entry, optional: true, resumeChoice: choice.resumeChoice };
+});
 
 /** 【スーパー戦隊魂】の太字部分を実行した後（そうしたとき）: 手札からナンバーが出たユニットの数字以下の S ユニットを出してもよい。 */
 function afterSentaiBold(state: GameState, playerId: PlayerId, pending: PendingEffectChoice, log?: string): ChoiceOutcome {

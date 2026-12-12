@@ -14,6 +14,7 @@
  *   - `xg1ForcedAttackFilter`: XG1-053 の「可能なら追加でアタックする」（core/legalActions.ts getLegalActions）。
  * 継続効果（XG1-043 のアタック先・XG1-044 のコマンドゾーンから出す・XG1-045 の特徴・XG1-058 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { allCategorySetsMatch } from "../categoryMatch";
 import { collectXg1eTurnEndQueue, openXg1eTurnEndEntry } from "./xg1eEffects";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -712,10 +713,10 @@ function sameCategory(state: GameState, ids: string[], playerId: PlayerId): bool
   const sets = ids.map((id) => {
     const card = hand.find((c) => c.instanceId === id);
     const d = card ? getDefinition(state.definitions, card.cardId) : undefined;
-    return new Set(d ? (cardCategories(d) as string[]) : []);
+    return d ? (cardCategories(d) as string[]) : [];
   });
-  if (sets.length === 0) return false;
-  return [...sets[0]!].some((cat) => sets.every((s) => s.has(cat)));
+  // どの2枚も一方が他方をすべて含めば同じ（R-CAT-04、2026-12-12 確定）。
+  return allCategorySetsMatch(sets);
 }
 
 function rsfDestroyStep(state: GameState, pending: PendingEffectChoice, shown: string[]): GameState {

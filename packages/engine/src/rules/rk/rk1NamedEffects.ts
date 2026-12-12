@@ -7,6 +7,7 @@
  *   それぞれの処理の場所（operationCounters・restrictions・addedFeatures・fieldAuras・leaveEffects 等）から呼ぶ。
  * 構成は rules/legend1/set9NamedEffectsD.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { unitFeatures } from "../addedFeatures";
 import type { Category } from "@rangers-strike/cards";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -718,7 +719,8 @@ export function rk1FieldBpBonus(state: GameState, playerId: PlayerId, instance: 
   if (!findField(state, playerId, instance.instanceId)) return 0;
   if (!isUnitCard(state, instance.cardId) || !rk1IsSmallNow(state, instance)) return 0;
   const topCats = categoriesOf(state, top.cardId);
-  return categoriesOf(state, instance.cardId).some((c) => topCats.includes(c)) ? 1000 : 0;
+  // 同じカテゴリ: 一方が他方をすべて含む（R-CAT-04、2026-12-12 確定）。
+  return categorySetsMatch(categoriesOf(state, instance.cardId), topCats) ? 1000 : 0;
 }
 
 /** 操作の後: オモテにしたカードが山札の上から動いていたら手札に加え、山札以外にあれば印を消す。 */

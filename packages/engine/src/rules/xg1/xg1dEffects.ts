@@ -8,6 +8,7 @@
  *   - `openXg1dBeforeFlip`: XG1-071 の【アタックライド】（rules/damagePayment.ts flipPowerForDamage。「ウラ返すとき」）。
  * 継続効果（XG1-068 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { allCategorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity, fusionMaterialAliasNames } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -115,14 +116,13 @@ function handCards(state: GameState, playerId: PlayerId, ids: string[]): CardIns
   return state.players[playerId].hand.filter((c) => ids.includes(c.instanceId));
 }
 
-/** 見せたカード（手札）のカテゴリがすべて同じか（共通のカテゴリが1つ以上ある）。 */
+/** 見せたカード（手札）のカテゴリがすべて同じか（どの2枚も一方が他方をすべて含む。R-CAT-04、2026-12-12 確定）。 */
 function shareCategory(state: GameState, cards: CardInstance[]): boolean {
   const sets = cards.map((c) => {
     const d = getDefinition(state.definitions, c.cardId);
-    return new Set(d ? (cardCategories(d) as string[]) : []);
+    return d ? (cardCategories(d) as string[]) : [];
   });
-  if (sets.length === 0) return false;
-  return [...sets[0]!].some((cat) => sets.every((s) => s.has(cat)));
+  return allCategorySetsMatch(sets);
 }
 
 // ---------------------------------------------------------------------------

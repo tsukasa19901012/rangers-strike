@@ -15,6 +15,7 @@
  * - `rk10EffectiveSp`: RK-191【ガライソード】の SP1（rules/legend3/fieldEffects.ts）。
  * 継続効果の判定（RK-194・RK-196・RK-197・RK-199・RK-206・RK-209）は rules/rk/rk10Fields.ts。構成は rules/rk/rk9UnitEffects.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -284,8 +285,9 @@ function applyFogMother(state: GameState, ctx: GrantKeywordContext): GrantKeywor
   return { state: openOrQueue(state, confirmChoice(ctxBase(ctx), "RK-190", FOG_MOTHER_EFFECT_ID)), detail: FOG_MOTHER_EFFECT_ID };
 }
 
+/** カテゴリが同じか（一方が他方をすべて含めば同じ。R-CAT-04、2026-12-12 確定）。 */
 function sameCategories(a: string[], b: string[]): boolean {
-  return a.length > 0 && a.length === b.length && a.every((c) => b.includes(c));
+  return categorySetsMatch(a, b);
 }
 
 function reshuffleDeck(state: GameState, playerId: PlayerId): GameState {

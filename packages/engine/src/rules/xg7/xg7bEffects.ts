@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -502,13 +503,18 @@ CHOICE_SKIPPERS[REVENGE_EFFECT_ID] = simpleSkip();
 CHOICE_RESOLVERS[REVENGE_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
-  const next = patchPlayer(close(state, pending), enemyId, (p) => {
+  const beforeMove = close(state, pending);
+  let next = patchPlayer(beforeMove, enemyId, (p) => {
     const card = p.rush.find((c) => c.instanceId === instanceId);
     if (!card) return p;
     const riders = p.rush.filter((c) => c.mountedOnInstanceId === instanceId);
     const moving = new Set([instanceId, ...riders.map((c) => c.instanceId)]);
     return { ...p, rush: p.rush.filter((c) => !moving.has(c.instanceId)), battle: [...p.battle, card, ...riders] };
   });
+  // 「バトルエリアに出たとき」は効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+  for (const c of next.players[enemyId].battle) {
+    if (beforeMove.players[enemyId].rush.some((r) => r.instanceId === c.instanceId) && isUnitCard(next, c.cardId)) next = queueEffectEnteredBattle(beforeMove, next, enemyId, c.instanceId);
+  }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG7-033", `${REVENGE_TARGET_EFFECT_ID}:${instanceId}`) };
 };
 

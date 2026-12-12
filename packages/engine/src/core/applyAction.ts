@@ -236,6 +236,7 @@ import { emitStrikeDeclared } from "../events/emitStrikeDeclared";
 import { openBunshinIfReady, queueBunshinOnAction } from "../rules/legend1/set7NamedEffectsC";
 import { emitTurnEndingAndResolve } from "../events/emitTurnEnding";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
+import { drainEffectEnteredBattle } from "../rules/effectEnteredBattle";
 import {
   drainEffectRushTriggers,
   emitUnitRushedAndFinalize,
@@ -1436,6 +1437,8 @@ function applyActionWithRng(
     const n0 = applyXg4aAfterAction(state, next);
     next = gatedAfterAction(state, n0, "XG4", () => applyXg4AfterActionRest(state, n0));
   }
+  // 効果でバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」（rules/effectEnteredBattle.ts）。
+  if (applyActionDepth === 0 && next.effectEnteredBattleQueue) next = drainEffectEnteredBattle(next, (s) => hasBlockingInteraction(s) || !!s.rk10DeferredChoices);
   // プロモーションカードの、前後の状態を比べて発動する効果（XP-013【キョウリュウマル】等。rules/promo）。
   if (applyActionDepth === 0) next = applyPromoAfterAction(state, next);
   // RM-026 グランドバース【収容】: チェイス等の選択の後で、選んだビークルをパワーゾーンに送る（rules/rm/rm2Effects.ts）。

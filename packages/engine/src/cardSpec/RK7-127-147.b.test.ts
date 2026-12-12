@@ -420,6 +420,14 @@ describe("RK-139 仮面ライダーゼロノスAF", () => {
     expect(zoneOf(s, "player2", "SPEC-E1:r1")).toBe("rush");
   });
 
+  it("RK-139: RC — 出たユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダーの※で、RK-139 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12「効果の制約に引っかからないカード（自軍ターン等）なら発動される」）", () => {
+    let s = rc({ rush: [inst("RM-034", "tg"), inst("SPEC-E1", "r1")] });
+    s = pick(s, "RM-034:tg");
+    expect(zoneOf(s, "player2", "RM-034:tg")).toBe("battle");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RM-034");
+    expect(s.pendingEffectChoice?.playerId).toBe("player1");
+  });
+
   it("RK-139: RC — バトルエリアに出られないユニット（ホースオルフェノク格闘態・パワー6枚未満）も選べ、選ばれたらラッシュエリアに残る（出典: atwiki/page-670「可能なら」・カード評価「キャッスルドランのようなバトルエリアに出るのに制限のあるユニットが相手の場にいると効果がうまく機能しなくなる」）", () => {
     let s = rc({ rush: [inst("RK-122", "ho"), inst("SPEC-E1", "r1")], power: powerCards(2, "ep") });
     expect(choiceIds(s)).toEqual(["RK-122:ho", "SPEC-E1:r1"]);

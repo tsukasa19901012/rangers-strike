@@ -202,5 +202,12 @@ describe("R-KW-WING-04 バトルエリアからの戻りとの組み合わせ", 
   });
 
   // 「そうしたターン、これはバトルエリアに出られない」
-  it.todo("R-KW-WING-04: [未確定] 「そうしたターン」はホールドだけで成立するか、アタックまで要るか（ホールド取り消しの可否、04-#19）");
+  // 2026-12-12 確定（TSU YA）: ウイングのためのホールドは取り消せない。ホールドした時点で「そうしたターン」になる。
+  it("R-KW-WING-04: ウイングでホールドしたら、アタックする前でも取り消せず、そのターンはバトルエリアに出られない（出典: ユーザー決定 2026-12-12「5は取り消せないようにする」）", () => {
+    let s = battlePhase();
+    s = act(s, { type: "hold_for_wing", playerId: "player1", instanceId: w.instanceId });
+    expect(hasLegal(s, (a) => a.type === "cancel_wing_hold")).toBe(false);
+    expect(card(s, "player1", w.instanceId)?.commandHeld).toBe(true);
+    expect(canEnter(s)).toBe(false);
+  });
 });

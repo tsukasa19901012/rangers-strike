@@ -271,9 +271,23 @@ describe("RK-087 ゼクトマイザー", () => {
     expect(zoneOf(s, "player2", "SPEC-E1:a")).toBe("battle");
   });
 
-  it.todo(
-    "RK-087: 出した敵軍ユニットの「バトルエリアに出たとき」の効果が発動するか（出典: atwiki/page-666 カード評価「バトルエリアに出た時に効果が発動する能力を持ったカードには注意」）— 出典はカード評価の注意書きだけで、相手のターンに効果で出たユニットの進入時の効果をどう扱うかの公式の出典がないため（エンジンは発動させない）",
-  );
+  it("RK-087: 出した敵軍ユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する — RM-034 暴魂トップガンダーの※で、相手（ゼクトマイザーを使った側）が1枚ドローするかを選ぶ（利用者の決定 2026-12-12「効果の制約に引っかからないカード（自軍ターン等）なら発動される」・atwiki/page-666 カード評価）", () => {
+    const s = resolveAll(confirm(zecto({ rush: [inst("RM-034", "tg")] })));
+    expect(zoneOf(s, "player2", "RM-034:tg")).toBe("battle");
+    expectChoiceFrom(s, "player1", "RM-034");
+  });
+
+  it("RK-087: 「これはバトルエリアに出たとき撃破される」イマジン（RK-157 バットイマジン）を出すと撃破される（利用者の決定 2026-12-12）", () => {
+    const s = resolveAll(confirm(zecto({ rush: [inst("RK-157", "bi"), inst("SPEC-E1", "a")] })));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E1:a")).toBe("battle");
+  });
+
+  it("RK-087: 「自軍ターン中、」の制約がある「出たとき」の効果（RK-211 ブレイドJF）は、相手のターンに出されたので発動しない（利用者の決定 2026-12-12）", () => {
+    const s = resolveAll(confirm(zecto({ rush: [inst("RK-211", "jf")], hand: [inst("TST-OP", "h1"), inst("TST-OP", "h2")] })));
+    expect(zoneOf(s, "player2", "RK-211:jf")).toBe("battle");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-211");
+  });
 });
 
 // ===========================================================================

@@ -1656,6 +1656,11 @@ export type GameState = {
   /** クロスギャザー XG5 の継続中の効果・まだ開いていない発動（rules/xg5/xg5Types.ts）。 */
   xg5?: import("../rules/xg5/xg5Types").Xg5State;
   /** プロモーションカードの、まだ開いていない発動（XP-013【キョウリュウマル】等。rules/promo/promoAfterAction.ts）。 */
+  /**
+   * 効果でラッシュエリアからバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」の効果を、
+   * その効果の処理を終えてから、出た順に発動させる待ち行列（rules/effectEnteredBattle.ts。2026-12-12 利用者決定）。
+   */
+  effectEnteredBattleQueue?: Array<{ playerId: PlayerId; instanceId: string; battleBeforeEnterInstanceIds: string[]; resumeFrom?: EnterBattleResumeFrom }>;
   promoPendingTriggers?: Array<{ kind: string; playerId: PlayerId; sourceInstanceId: string; phasePlayerId: PlayerId; data?: Readonly<Record<string, unknown>> }>;
   /** RK-153【車両強奪】で選ばれたユニット（次の相手のスタートフェイズに戻せない。rules/rk/rk8UnitEffects.ts）。 */
   rk8Seized?: Array<{ playerId: PlayerId; instanceId: string }>;
