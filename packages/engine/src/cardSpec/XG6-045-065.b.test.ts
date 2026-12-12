@@ -343,4 +343,23 @@ describe("XG6-058 仮面ライダーオーズ・タカキリバ", () => {
       expect(s.players.player2.exile.map((c) => c.instanceId)).toEqual(["TST-OP-MA:emc"]);
     },
   );
+
+  it(`XG6-058: 捨札にしたコマンドが WB／ET なら、WB（含まれる）と WB／ET／MA（含む）の敵軍コマンドは選べ、WB／MA は選べない（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）`, () => {
+    const C_WBET = sUnit("SPEC-C-WBET", { category: ["WB", "ET"] as never, bp: 1000 });
+    const C_WB = sUnit("SPEC-C-WB", { category: "WB", bp: 1000 });
+    const C_WBETMA = sUnit("SPEC-C-WBETMA", { category: ["WB", "ET", "MA"] as never, bp: 1000 });
+    const C_WBMA = sUnit("SPEC-C-WBMA", { category: ["WB", "MA"] as never, bp: 1000 });
+    let s = mountAndRideOff(
+      p1Battle(
+        { rush: [inst("XG6-058", "tk"), inst("SPEC-VEH", "v")], command: [released("SPEC-C-WBET", "mc")] },
+        { command: [released("SPEC-C-WB", "a"), released("SPEC-C-WBETMA", "b"), released("SPEC-C-WBMA", "c")] },
+        [...EXTRA, C_WBET, C_WB, C_WBETMA, C_WBMA],
+      ),
+      "XG6-058:tk",
+      "SPEC-VEH:v",
+    );
+    s = pick(s, "SPEC-C-WBET:mc");
+    expectChoiceFrom(s, "player1", "XG6-058");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-C-WB:a", "SPEC-C-WBETMA:b"]);
+  });
 });

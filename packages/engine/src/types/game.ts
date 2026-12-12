@@ -1219,6 +1219,11 @@ export type EnterBattleResume = {
   rideOff?: boolean;
   battleBeforeEnterInstanceIds: string[];
   from: EnterBattleResumeFrom;
+  /**
+   * ライドオフするかを選んだ後に遅らせた NC の判定だけを再開する（「出たとき」の残りの効果は進入時に処理済み）。
+   * ルール: R-BA-01「並び順はライドオフするかしないかを選んだ後で確定する」・grnrngr/faq-rider-1 RK-017 Q3。
+   */
+  ncOnly?: boolean;
 };
 
 export type PendingBattleEntry = {
@@ -1229,6 +1234,8 @@ export type PendingBattleEntry = {
   resumeEnterBattle?: EnterBattleResume;
   /** RS-451: 可能ならこのユニットへアタックする。 */
   requiredDefenderInstanceId?: string;
+  /** ライドオフするかしないかを選び終えた（並び順が確定した）。もう一度ライドオフの選択を開かない。 */
+  rideOffDecided?: boolean;
 };
 
 /** ライドしたままバトル進入後、RC 発動のためのライドオフ選択。 */
@@ -1332,7 +1339,8 @@ export type PendingCommandPayment = {
 export type PendingRegister = {
   ownerPlayerId: PlayerId;
   instanceId: string;
-  fromZone: "battle";
+  /** バトルエリア、またはラッシュエリアでバトルして撃破された場合はラッシュエリア（R-KW-RESIST-02）。 */
+  fromZone: "battle" | "rush";
   leavingCardId: string;
   phasePlayerId: PlayerId;
   followUpAttackerLeave?: PendingLeave["followUpAttackerLeave"];
@@ -1648,6 +1656,11 @@ export type GameState = {
   /** クロスギャザー XG5 の継続中の効果・まだ開いていない発動（rules/xg5/xg5Types.ts）。 */
   xg5?: import("../rules/xg5/xg5Types").Xg5State;
   /** プロモーションカードの、まだ開いていない発動（XP-013【キョウリュウマル】等。rules/promo/promoAfterAction.ts）。 */
+  /**
+   * 効果でラッシュエリアからバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」の効果を、
+   * その効果の処理を終えてから、出た順に発動させる待ち行列（rules/effectEnteredBattle.ts。2026-12-12 利用者決定）。
+   */
+  effectEnteredBattleQueue?: Array<{ playerId: PlayerId; instanceId: string; battleBeforeEnterInstanceIds: string[]; resumeFrom?: EnterBattleResumeFrom }>;
   promoPendingTriggers?: Array<{ kind: string; playerId: PlayerId; sourceInstanceId: string; phasePlayerId: PlayerId; data?: Readonly<Record<string, unknown>> }>;
   /** RK-153【車両強奪】で選ばれたユニット（次の相手のスタートフェイズに戻せない。rules/rk/rk8UnitEffects.ts）。 */
   rk8Seized?: Array<{ playerId: PlayerId; instanceId: string }>;

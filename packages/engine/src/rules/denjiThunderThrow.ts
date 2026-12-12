@@ -6,6 +6,7 @@
  * 選んだときは、ほかの S ユニットを捨札にできるなら1体捨札にして出す。できなければラッシュエリアに留まる
  * （faq-card-4 RS-242 Q2）。
  */
+import { queueEffectEnteredBattle } from "./effectEnteredBattle";
 import { getDefinition, unitOnlySize, unitSizeOf } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import type { GameState, PlayerId } from "../types/game";
@@ -61,7 +62,8 @@ function putIntoBattle(state: GameState, ownerId: PlayerId, instanceId: string):
     rush,
     battle: [...ready.battle, { ...found.card, battleActed: false }],
   });
-  return { ...readyState, ...updatePlayer(readyState, ownerId, nextOwner) };
+  // 「バトルエリアに出たとき」は効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+  return queueEffectEnteredBattle(state, { ...readyState, ...updatePlayer(readyState, ownerId, nextOwner) }, ownerId, instanceId);
 }
 
 /**
@@ -120,5 +122,5 @@ export function resolveDenjiThunderThrowDiscard(state: GameState, instanceId: st
     rush: rest,
     battle: [...ready.battle, { ...entering.card, battleActed: false }],
   });
-  return { ...discarded, ...updatePlayer(discarded, ownerId, nextOwner) };
+  return queueEffectEnteredBattle(discarded, { ...discarded, ...updatePlayer(discarded, ownerId, nextOwner) }, ownerId, enteringId);
 }

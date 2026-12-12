@@ -254,6 +254,26 @@ describe("RM-017 オメデトロフィー", () => {
     expect(choiceIds(s)).toEqual(["deck_bottom", "deck_top"]);
   });
 
+  /** カテゴリ unitCat のユニットを出し、山札の上にカテゴリ topCat のユニットカードを置く。 */
+  const enteredCats = (unitCat: string[], topCat: string[]) => {
+    const U = sUnit("SPEC-CATU", { category: unitCat as never, bp: 1000 });
+    const T = sUnit("SPEC-CATT", { category: topCat as never, bp: 1000 });
+    return enter(st({ player1: { operation: [residentOp("RM-017", "tr")], rush: [inst("SPEC-CATU", "u")], deck: [inst("SPEC-CATT", "top"), ...deckCards(3)] }, player2: { deck: deckCards(5, "e") } }, [...EXTRA, U, T]), "SPEC-CATU:u");
+  };
+  const RCAT04 = "（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04。10/20 の U-28 を置き換え）";
+
+  it(`RM-017: 「同じ」は一方が他方をすべて含めばよい — ET／WB のユニットに対し、山札の上が WB だけなら置ける${RCAT04}`, () => {
+    expect(choiceIds(enteredCats(["ET", "WB"], ["WB"]))).toEqual(["deck_bottom", "deck_top", "to_command"]);
+  });
+
+  it(`RM-017: WB のユニットに対し、山札の上が WB／ET（WB をすべて含む）なら置ける${RCAT04}`, () => {
+    expect(choiceIds(enteredCats(["WB"], ["WB", "ET"]))).toEqual(["deck_bottom", "deck_top", "to_command"]);
+  });
+
+  it(`RM-017: WB を共有していても、どちらも他方を含まない（ET／WB と WB／MA）なら置けない${RCAT04}`, () => {
+    expect(choiceIds(enteredCats(["ET", "WB"], ["WB", "MA"]))).toEqual(["deck_bottom", "deck_top"]);
+  });
+
   // atwiki/page-885 Q1/A1「はい、発動します。」
   it("RM-017: 公式Q&A — ラッシュエリアから1体バトルエリアに出るたびに発動する（出典: atwiki/page-885 Q1）", () => {
     let s = resolveAll(pick(entered([inst("TST-OP-ET", "t1"), inst("TST-OP-OT", "t2"), ...deckCards(3)]), "to_command"));

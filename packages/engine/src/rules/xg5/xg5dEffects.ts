@@ -2,6 +2,7 @@
  * クロスギャザー XG5 XG5-061〜XG5-080（バッファローアンデッド〜マシンディケイダー）のカード固有の効果（cardSpec XG5-061-080 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { effectiveBp } from "../../core/catalog";
@@ -135,7 +136,12 @@ CHOICE_RESOLVERS[MAGNET] = (state, playerId, instanceId) => {
   const enemyId = opp(playerId);
   let next = close(state, pending);
   const card = next.players[enemyId].rush.find((c) => c.instanceId === instanceId);
-  if (card) next = patch(next, enemyId, (p) => ({ ...p, rush: p.rush.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, card] }));
+  if (card) {
+    const beforeMove = next;
+    next = patch(next, enemyId, (p) => ({ ...p, rush: p.rush.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, card] }));
+    // 「バトルエリアに出たとき」は効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+    next = queueEffectEnteredBattle(beforeMove, next, enemyId, instanceId);
+  }
   const log = logFor(state, playerId, "XG5-061", `${MAGNET}:${instanceId}`);
   const rest = magnetTargets(next, playerId);
   if (rest.length === 0) return { state: proceed(next, pending), log };

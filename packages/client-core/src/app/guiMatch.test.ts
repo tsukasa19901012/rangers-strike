@@ -1865,7 +1865,8 @@ describe("ウイングのホールドの後、バトルエリアに出たとき�
     expect(gui.popup!.title).toBe("ジェットラスがウイングでアタック");
     const rows = gui.popup!.rows.map((r) => r.text);
     expect(rows[0]).toBe("アタック（相手を選ぶ）");
-    expect(rows[rows.length - 1]).toBe("ウイングのホールドをやめる");
+    // ウイングのホールドは取り消せない（R-KW-WING-04、2026-12-12 利用者決定）。
+    expect(rows).not.toContain("ウイングのホールドをやめる");
     const e2 = tileAt(gui, "E2");
     app.dispatch(input.focusTile(e2.row, e2.slot, true));
     expect(app.session!.state.log.some((l) => l.startsWith("player1|battle|RS-666|"))).toBe(true);
@@ -1889,7 +1890,9 @@ describe("ウイングのホールドの後、バトルエリアに出たとき�
     expect(app.view().gui!.popup).toBeUndefined();
     const w = tileAt(app.view().gui!, "W1");
     app.dispatch(input.focusTile(w.row, w.slot, true));
-    expect(app.view().gui!.popup!.rows.map((r) => r.text)).toContain("ウイングのホールドをやめる");
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    expect(rows).toContain("アタック");
+    expect(rows).not.toContain("ウイングのホールドをやめる");
   });
 
   it("敵のカードへドラッグしたときはポップアップを開かずにホールドからアタックまで進む", () => {

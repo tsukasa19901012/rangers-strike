@@ -14,6 +14,7 @@
  * 継続効果の判定（RM-011・RM-013・RM-014・RM-019・RM-020 の※）は rules/rm/rm1Fields.ts。
  * 選択の組み立ては rules/rk/rk16UnitEffects.ts と同じ。共通の部品（openAfter・proceed・moveFieldUnit 等）は rules/rm/rm2Effects.ts（RM-022〜RM-042）からも使う。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
@@ -1085,7 +1086,7 @@ CHOICE_SKIPPERS[STAR_PIECE_EFFECT_ID] = simpleSkip((s, pending) => shuffleDeck(s
 // 「自軍ユニットがバトルエリアに出たとき、自軍山札の上から1枚を見る。そのカードのカテゴリが、バトルエリアに出たユニットのカテゴリと同じなら、そのカードを
 //  自軍コマンドゾーンにホールド状態で置いてもよい（コマンドゾーンに置けるカードは通常5枚まで）。そうしないとき、そのカードを山札の上に戻すか下に戻すかを
 //  選択する。」（atwiki/page-885）
-// 1体出るたびに発動する（Q1）。ターンを問わない（敵軍ターン中に出たときも。カード評価）。「同じ」はカテゴリを1つでも共有すること。
+// 1体出るたびに発動する（Q1）。ターンを問わない（敵軍ターン中に出たときも。カード評価）。「同じ」は一方のカテゴリをもう一方がすべて持つこと（R-CAT-04、2026-12-12 利用者決定。10/20 の U-28 を置き換え）。
 // 出たかどうかは applyAction の前後でバトルエリアの自軍ユニットを比べる（どの経路で出ても数える。ビークル・ビークルとして扱うものは数えない）。
 // 選択は deck_top・deck_bottom・to_command（置けるとき）。
 
@@ -1098,7 +1099,7 @@ function trophyChoice(state: GameState, playerId: PlayerId, phasePlayerId: Playe
   const top = state.players[playerId].deck[0];
   if (!top) return null;
   const unitCats = categoriesOf(state, unitCardId);
-  const same = categoriesOf(state, top.cardId).some((c) => unitCats.includes(c));
+  const same = categorySetsMatch(categoriesOf(state, top.cardId), unitCats);
   const canPlace = same && state.players[playerId].command.length < COMMAND_ZONE_MAX;
   return {
     ...base({ playerId, phasePlayerId, sourceInstanceId: opInstanceId }, "RM-017"),

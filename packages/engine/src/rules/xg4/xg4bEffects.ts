@@ -3,6 +3,7 @@
  * 入口は rules/xg4/xg4Effects.ts。継続効果（XG4-027 のライド・XG4-034 のアタックされない・XG4-039 の合体の素材）は rules/xg4/xg4Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { unitOnlySize, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, isSmallUnit, unitSizeOf } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
@@ -580,7 +581,7 @@ export function xg4bOnBattleDestroy(state: GameState, winnerId: PlayerId, winner
     .filter((c) => {
       if (c.faceDown) return false;
       const d = getDefinition(state.definitions, c.cardId);
-      return !!d && (cardCategories(d) as string[]).some((x) => cats.includes(x));
+      return !!d && categorySetsMatch(cardCategories(d) as string[], cats); // R-CAT-04（2026-12-12）
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;

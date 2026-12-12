@@ -191,8 +191,13 @@ function applyResolvedDamage(
     flipSet.has(c.instanceId) && !c.faceDown ? { ...c, faceDown: true } : { ...c },
   );
   let deck = [...player.deck];
+  // ルール: R-WIN-05（2026-12-12 確定、TSU YA）— 山札からダメージを置くべきときに山札が0枚で置けなければ、そのプレイヤーの負け。
+  let deckedOut = false;
   for (let i = 0; i < deckDraws; i += 1) {
-    if (deck.length === 0) break;
+    if (deck.length === 0) {
+      deckedOut = true;
+      break;
+    }
     const [drawn, rest] = removeAt(deck, 0);
     deck = rest;
     power.push({ ...drawn, faceDown: true });
@@ -201,6 +206,7 @@ function applyResolvedDamage(
     ...player,
     power,
     deck,
+    ...(deckedOut ? { deckedOut: true } : {}),
     // ルール: R-DMG-01 ダメージはパワーゾーンのウラ向き枚数（独立カウンタとの乖離を防ぐ）
     damage: Math.max(player.damage + totalDamage, power.filter((c) => c.faceDown).length),
     ...(damagedOnEnemyTurn ? { damagedOnEnemyTurn: true } : {}),

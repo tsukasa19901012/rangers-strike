@@ -704,7 +704,9 @@ describe("R-ZONE-09 送るときの向き・状態", () => {
     const rushed = unwrap(payAndRush(s, "player1", "SPEC-S-WB:u", ["TST-OP:c"]));
     const r = unwrap(payAndRush(rushed, "player2", "RS-026:ctr", ["TST-OP-MA:m"]));
     expect(r.players.player1.deck[0]?.instanceId).toBe("SPEC-S-WB:u");
-    expect(r.players.player1.deck[0]?.faceDown).toBe(true);
+    // 山札のカードはすべてウラ向き。ほかの山札のカードと同じ素のカードとして置き、
+    // 引いたあとや山札から出したあとにウラ向きの印が残らないようにする
+    expect(r.players.player1.deck[0]).toEqual({ instanceId: "SPEC-S-WB:u", cardId: "SPEC-S-WB" });
   });
 });
 

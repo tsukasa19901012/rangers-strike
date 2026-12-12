@@ -399,7 +399,9 @@ function guardianApostleSource(state: GameState, ownerId: PlayerId, card: CardIn
 
 /** 【守護獣の使徒】でレジストを得ているか（rules/resist.ts canOfferRegister から呼ぶ）。 */
 export function set8BGrantsResist(state: GameState, ownerId: PlayerId, instanceId: string): boolean {
-  const card = state.players[ownerId].battle.find((c) => c.instanceId === instanceId);
+  // R-KW-RESIST-02: ラッシュエリアでバトルして撃破された M ユニットにも効く。
+  const p = state.players[ownerId];
+  const card = p.battle.find((c) => c.instanceId === instanceId) ?? p.rush.find((c) => c.instanceId === instanceId);
   return !!card && !!guardianApostleSource(state, ownerId, card, false);
 }
 

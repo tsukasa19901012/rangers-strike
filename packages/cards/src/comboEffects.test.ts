@@ -20,9 +20,16 @@ describe("partnerCategoryMatches", () => {
   });
 
   // grnrngr/faq-card-3 RS-166 Q1: DA と MA を持つガインガインは MA のトータスハンマーと同カテゴリとしてコンビネーションする
-  it("matches when a category is shared (official FAQ RS-166 Q1)", () => {
+  // R-CAT-04（2026-12-12 利用者決定）: 一方が他方のカテゴリをすべて持てば同じカテゴリ。
+  it("matches when one set contains the other (official FAQ RS-166 Q1, R-CAT-04)", () => {
     expect(partnerCategoryMatches(["WB", "ET"], "WB")).toBe(true);
     expect(partnerCategoryMatches("MA", ["DA", "MA"])).toBe(true);
+    expect(partnerCategoryMatches(["ET", "WB"], ["ET", "WB", "DA"])).toBe(true);
+  });
+
+  it("does not match when a category is shared but neither set contains the other (R-CAT-04)", () => {
+    expect(partnerCategoryMatches(["ET", "DA"], ["DA", "MA"])).toBe(false);
+    expect(partnerCategoryMatches(["WB", "ET"], ["WB", "MA"])).toBe(false);
   });
 
   it("does not match when no category is shared", () => {

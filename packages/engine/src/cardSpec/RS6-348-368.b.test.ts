@@ -231,6 +231,13 @@ describe("RS-358 デンジピンク", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:a")).toBe("rush");
   });
 
+  it("RS-358: 【デンジサンダー投げ】出た敵軍ユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダーの※で、RS-358 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12）", () => {
+    const s = pick(enterAt("RS-358", 0, { rush: [inst("TST-UNIT-0", "a"), inst("RM-034", "tg")] }), "RM-034:tg");
+    expect(zoneOf(s, "player2", "RM-034:tg")).toBe("battle");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RM-034");
+    expect(s.pendingEffectChoice?.playerId).toBe("player1");
+  });
+
   it("RS-358: 相手のラッシュエリアに S ユニットがなければ何も起きない（出典: atwiki/page-546「可能なら」）", () => {
     const s = enterAt("RS-358", 0, { rush: [inst("TST-UNIT-2", "m")] });
     expect(s.pendingEffectChoice).toBeUndefined();

@@ -203,11 +203,16 @@ export function canRiderMountVehicle(
   playerId: PlayerId,
   rider: CardInstance,
   vehicleInstanceId: string,
+  /** チェイスの乗り換え先: バトルエリアにあるライドされていないビークルも候補にする（R-KW-CHASE-02・atwiki/page-156）。 */
+  options: { allowBattleVehicle?: boolean } = {},
 ): boolean {
   const player = state.players[playerId];
-  const vehicle = findInZone(player, "rush", vehicleInstanceId);
+  const vehicle =
+    findInZone(player, "rush", vehicleInstanceId) ??
+    (options.allowBattleVehicle ? findInZone(player, "battle", vehicleInstanceId) : null);
   if (!vehicle) return false;
   if (vehicleAlreadyRidden(player.rush, vehicleInstanceId)) return false;
+  if (options.allowBattleVehicle && vehicleAlreadyRidden(player.battle, vehicleInstanceId)) return false;
 
   const riderDef = getDefinition(state.definitions, rider.cardId);
   if (!riderDef || !isUnit(riderDef)) return false;

@@ -15,6 +15,7 @@
  * - `rk9EffectiveSp`: RK-181 の「SP1/5」（rules/legend3/fieldEffects.ts）。
  * 継続効果の判定（RK-171・RK-173・RK-175・RK-177・RK-182）は rules/rk/rk9Fields.ts。構成は rules/rk/rk8UnitEffects.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
@@ -741,7 +742,8 @@ CHOICE_RESOLVERS[JUNGLER_EFFECT_ID] = (state, playerId, instanceId) => {
   const zone = state.players[enemyId].battle.some((c) => c.instanceId === rider.instanceId) ? "battle" : "rush";
   const unitCats = unitEffectiveCategories(state, enemyId, rider, zone);
   const vehicleCats = categoriesOfCard(state, vehicle.cardId);
-  if (unitCats.some((c) => vehicleCats.includes(c))) return { state: proceed(next, pending), log };
+  // カテゴリが違う: どちらも他方をすべて含まない（R-CAT-04、2026-12-12 確定）。
+  if (categorySetsMatch(unitCats, vehicleCats)) return { state: proceed(next, pending), log };
   // ビークルを捨札にした後で、選んだユニットを撃破する。
   next = patchPlayer(next, enemyId, (p) => {
     const unmount = (c: CardInstance): CardInstance => {
@@ -975,7 +977,7 @@ CHOICE_RESOLVERS[RED_DORAS_RUSH_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const taken = takeUnitOff(close(state, pending), enemyId, instanceId);
   if (!taken) return { error: "invalid_target" };
-  const next = patchPlayer(taken.state, enemyId, (p) => ({ ...p, deck: [...p.deck, taken.card] }));
+  const next = patchPlayer(taken.state, enemyId, (p) => ({ ...p, deck: [...p.deck, { instanceId: taken.card.instanceId, cardId: taken.card.cardId }] }));
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-185", `${RED_DORAS_RUSH_EFFECT_ID}:${taken.card.cardId}`) };
 };
 

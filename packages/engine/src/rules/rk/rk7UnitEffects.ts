@@ -11,6 +11,7 @@
  * - `rk7RiderKickEnabled`: RK-134【ライダーキック】は RC を発動したターンだけ有効（rules/namedUnitEffects.ts・rules/legend2/battleEffects.ts から呼ぶ）。
  * 構成は rules/rk/rk6UnitEffects.ts と同じ。
  */
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId, PlayerState } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
@@ -852,6 +853,7 @@ CHOICE_RESOLVERS[ZERONOS_AF_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!unit) return { error: "invalid_target" };
   let next = close(state, pending);
   if (canMoveUnitToBattle(next, playerId, unit)) {
+    const beforeMove = next;
     const group = new Set([unit.instanceId, ...(unit.mountedOnInstanceId ? [unit.mountedOnInstanceId] : [])]);
     next = patchPlayer(next, playerId, (p) => {
       const moving = p.rush.filter((c) => group.has(c.instanceId));
@@ -859,6 +861,8 @@ CHOICE_RESOLVERS[ZERONOS_AF_EFFECT_ID] = (state, playerId, instanceId) => {
       moving.sort((a, b) => (a.instanceId === unit.instanceId ? 1 : 0) - (b.instanceId === unit.instanceId ? 1 : 0));
       return { ...p, rush: p.rush.filter((c) => !group.has(c.instanceId)), battle: [...p.battle, ...moving] };
     });
+    // 「バトルエリアに出たとき」の効果は、効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+    next = queueEffectEnteredBattle(beforeMove, next, playerId, unit.instanceId);
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-139", `${ZERONOS_AF_EFFECT_ID}:${cardName(state.definitions, unit.cardId)}`) };
 };

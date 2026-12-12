@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-084〜XG4-102 のカード固有の効果（選択・誘発・起動）。継続効果（BP・SP・アタックの制限・レジスト）は
  * rules/xg4/xg4Fields.ts。入口は rules/xg4/xg4Effects.ts。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
@@ -301,7 +302,7 @@ XG4_RESOLVERS[VIDEO_EFFECT_ID] = (state, playerId, instanceId) => {
   const next = patchPlayer(close(state, pending), enemyId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === instanceId ? { ...c, commandHeld: false } : c)) }));
   const log = logFor(state, playerId, "XG4-094", `${VIDEO_EFFECT_ID}:${instanceId}`);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && printedCats(next, c.cardId).some((x) => cats.includes(x)) && selectableEnemy(next, playerId, "XG4-094", c))
+    .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && categorySetsMatch(printedCats(next, c.cardId), cats) && selectableEnemy(next, playerId, "XG4-094", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, genericPick(pendingBase(pending), "XG4-094", VIDEO_DESTROY_EFFECT_ID, ids, false, "discard")), log };

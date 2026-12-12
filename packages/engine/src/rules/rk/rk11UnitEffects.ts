@@ -10,6 +10,7 @@
  * - `collectRk11TurnEndQueue` / `openRk11TurnEndEntry`: RK-216・RK-218・RK-221・RK-222 で得た「ターンを終えるとき」（rules/turnEndingEffects.ts）。
  * 継続効果の判定（RK-215 の BP・SP1・RK-217・RK-220・RK-224・RK-225・RK-217／218 の※）は rules/rk/rk11Fields.ts。構成は rules/rk/rk10UnitEffects.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -205,8 +206,9 @@ function costNumber(state: Pick<GameState, "definitions">, cardId: string): numb
   return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
 }
 
+/** カテゴリが同じか（一方が他方をすべて含めば同じ。R-CAT-04、2026-12-12 確定）。 */
 function sameCategories(a: string[], b: string[]): boolean {
-  return a.length > 0 && a.length === b.length && a.every((c) => b.includes(c));
+  return categorySetsMatch(a, b);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {

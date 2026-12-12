@@ -632,6 +632,32 @@ describe("RS-521 スーパー戦隊魂", () => {
     // 減少後の2ではなく本来の5で見るので、CN4 の S ユニットを選べる。
     expect(choiceIds(s)).toEqual(["SPEC-CN4:h4"]);
   });
+
+  it("RS-521: 2枚配置でレッドが1体だけのとき、1枚目でホールドしたら2枚目は選ぶものがないので開かない（ホールド済みのユニットを選ばせて止まらない）", () => {
+    let s = st(
+      {
+        player1: {
+          operation: [inst("RS-521", "tm1"), inst("RS-521", "tm2")],
+          rush: [inst(RED3, "r0")],
+          hand: [inst("SPEC-CN3", "h3")],
+          deck: deckCards(3),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      EXTRA,
+    );
+    s = enter(s, `${RED3}:r0`);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-521");
+    // どちらの常駐の太字部分を実行するか（自分の太字部分か、もう1枚の太字部分）。
+    expect(choiceIds(s).sort()).toEqual(["RS-521:tm1", "RS-521:tm2"]);
+    s = pick(s, s.pendingEffectChoice!.sourceInstanceId!);
+    s = pick(s, `${RED3}:r0`);
+    expect(cardIn(s, "player1", `${RED3}:r0`)?.commandHeld).toBe(true);
+    s = pick(s, "SPEC-CN3:h3");
+    // 2枚目の【スーパー戦隊魂】: ホールドしていないレッドがいないので、選択は開かない。
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "SPEC-CN3:h3")).toBe("rush");
+  });
 });
 
 // ===========================================================================

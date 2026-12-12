@@ -308,7 +308,7 @@ describe("wing keyword", () => {
     expect(canHoldForWing(state, "player1", player.rush[0]!)).toBe(true);
   });
 
-  it("cancels wing hold before attack and clears commandHeld", () => {
+  it("R-KW-WING-04: ウイングのホールドはアタック前でも取り消せない（2026-12-12 確定、TSU YA）", () => {
     const wingUnit = inst("TST-WING", "w1");
     let state = createTestState({
       phase: "battle",
@@ -317,13 +317,9 @@ describe("wing keyword", () => {
     state.definitions["TST-WING"] = WING_DEF;
 
     state = applyHoldForWing(state, "player1", wingUnit.instanceId)!;
-    expect(canCancelWingHold(state, "player1", wingUnit.instanceId)).toBe(true);
-
-    state = applyCancelWingHold(state, "player1", wingUnit.instanceId)!;
-    const unit = state.players.player1.rush[0]!;
-    expect(unit.commandHeld).toBe(false);
-    expect(canHoldForWing(state, "player1", unit)).toBe(true);
     expect(canCancelWingHold(state, "player1", wingUnit.instanceId)).toBe(false);
+    expect(applyCancelWingHold(state, "player1", wingUnit.instanceId)).toBeNull();
+    expect(state.players.player1.rush[0]!.commandHeld).toBe(true);
   });
 
   it("blocks battle entry for the turn after wing hold", () => {

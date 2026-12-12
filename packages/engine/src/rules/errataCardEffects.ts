@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { allCategorySetsMatch } from "./categoryMatch";
 import { fieldUnitsNow } from "./unitNow";
 import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
@@ -141,9 +142,8 @@ function resolveBlayRouzer(
       const card = hand.find((c) => c.instanceId === id);
       return card ? cardCategories(getDefinition(state.definitions, card.cardId)) : [];
     });
-    const sameCategories =
-      categorySets.every((cats) => cats.length > 0) &&
-      categorySets[0]!.some((cat) => categorySets.every((cats) => cats.includes(cat)));
+    // 2026-12-12 確定（TSU YA）: どの2枚も一方が他方をすべて含めば同じ（R-CAT-04。「赤青マルチ、赤、赤」は同じ、「赤青、赤緑」は違う）。
+    const sameCategories = allCategorySetsMatch(categorySets as string[][]);
     const holdTargets = enemySUnitsToHold(state, playerId);
     const shownLog = logFor(
       state,

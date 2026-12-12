@@ -139,6 +139,57 @@ describe("R-KW-CHASE-02 乗り換え先", () => {
     expect(where(after, "player2", c)).toBe("discard");
   });
 
-  // 「バトルエリアにあるビークルにライドできることもある」
-  it.todo("R-KW-CHASE-02: [未確定] チェイスでバトルエリアにあるビークルに乗り換えられるか、その場合の並び順（page-156「対象として適切ならば…ライドできることもある」）");
+  // 「この場合は対象として適切ならばバトルエリアにあるビークルにライドできることもある」（page-156）
+  describe("バトルエリアにあるビークルへの乗り換え", () => {
+    const v3 = inst(V.id, "v3");
+    const u = inst(WEAK.id, "u");
+    /** player2 バトルエリア: [v3（ライドされていない）, u, v1+チェイス持ち]。ラッシュエリアにビークルはない。 */
+    function destroyWithBattleVehicle(battleVehicles: GameState["players"]["player2"]["battle"] = [v3]): { s: GameState; c: string } {
+      const c = { ...inst(CHASER.id, "c"), mountedOnInstanceId: v1.instanceId };
+      let s = state([V, STRONG, WEAK, CHASER], {
+        phase: "battle",
+        player1: { rush: [inst(STRONG.id, "a")] },
+        player2: { battle: [...battleVehicles, u, v1, c] },
+      });
+      s = act(s, { type: "move_to_battle", playerId: "player1", instanceId: `${STRONG.id}:a` });
+      s = act(s, { type: "battle", playerId: "player1", attackerInstanceId: `${STRONG.id}:a`, defenderInstanceId: c.instanceId });
+      return { s, c: c.instanceId };
+    }
+
+    it("R-KW-CHASE-02: バトルエリアにあるライドされていない自軍ビークルにも乗り換えられる（出典: atwiki/page-156 本文「バトルエリアにあるビークルにライドできることもある」・page-1292 規定文「ライドされていない自軍ビークル」）", () => {
+      let { s, c } = destroyWithBattleVehicle();
+      expect(hasLegal(s, (a) => a.type === "resolve_chase" && a.newVehicleInstanceId === v3.instanceId)).toBe(true);
+      s = act(s, { type: "resolve_chase", playerId: "player2", newVehicleInstanceId: v3.instanceId });
+      expect(where(s, "player2", v1.instanceId)).toBe("discard");
+      expect(where(s, "player2", c)).toBe("battle");
+      expect(card(s, "player2", c)?.mountedOnInstanceId).toBe(v3.instanceId);
+    });
+
+    it("R-KW-CHASE-02: ビークルは動かず、乗り換えたユニットはそのビークルの並び（1番目）に入る。乗っていたビークルの並びはなくなる（出典: atwiki/page-156「ビークルにライドする」・page-141「バトルエリアにあるビークルは並び順の数に入る」）", () => {
+      let { s, c } = destroyWithBattleVehicle();
+      s = act(s, { type: "resolve_chase", playerId: "player2", newVehicleInstanceId: v3.instanceId });
+      expect(s.players.player2.battle.map((x) => x.instanceId)).toEqual([v3.instanceId, c, u.instanceId]);
+    });
+
+    it("R-KW-CHASE-02: ラッシュエリアでライド中に撃破されたチェイス持ちも、バトルエリアのビークルに乗り換えられ、そのビークルの並びに入る（出典: atwiki/page-156 本文・page-1292 規定文）", () => {
+      const c = { ...inst(CHASER.id, "rc"), mountedOnInstanceId: v1.instanceId };
+      const k = { ...inst("XG1-043", "k"), commandHeld: true }; // 【砲撃】ホールド状態なら敵軍ラッシュエリアにアタックできる（BP3000）
+      let s = state([V, WEAK, CHASER, realDef("XG1-043")], {
+        phase: "battle",
+        player1: { battle: [k] },
+        player2: { battle: [v3, u], rush: [v1, c] },
+      });
+      s = act(s, { type: "battle", playerId: "player1", attackerInstanceId: k.instanceId, defenderInstanceId: c.instanceId });
+      s = act(s, { type: "resolve_chase", playerId: "player2", newVehicleInstanceId: v3.instanceId });
+      expect(where(s, "player2", v1.instanceId)).toBe("discard");
+      expect(s.players.player2.battle.map((x) => x.instanceId)).toEqual([v3.instanceId, c.instanceId, u.instanceId]);
+      expect(card(s, "player2", c.instanceId)?.mountedOnInstanceId).toBe(v3.instanceId);
+    });
+
+    it("R-KW-CHASE-02: ほかのユニットがライドしているバトルエリアのビークルには乗り換えられない（出典: atwiki/page-156「1体のビークルにライドできるユニットは1体まで」）", () => {
+      const other = { ...inst(WEAK.id, "o"), mountedOnInstanceId: v3.instanceId };
+      const { s } = destroyWithBattleVehicle([v3, other]);
+      expect(chaseOffered(s)).toBe(false);
+    });
+  });
 });

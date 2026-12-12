@@ -227,14 +227,17 @@ export function scrumBlocksAttack(
     return false;
   }
 
-  const defenderCn = numericComboNumber(state.definitions, defender.cardId);
-  if (defenderCn === null) return false;
+  // ルール: R-KW-SCRUM-01 — 比べる CN はクロス（R-KW-CROSS-01）で減ったあとの数字（atwiki/page-2393 A3）。
+  const printedDefenderCn = numericComboNumber(state.definitions, defender.cardId);
+  if (printedDefenderCn === null) return false;
+  const defenderCn = crossReducedNumber(printedDefenderCn, crossReductionFor(player.battle, defender.instanceId));
 
   const right = player.battle[defenderIndex + 1];
   if (!right) return false;
 
-  const rightCn = numericComboNumber(state.definitions, right.cardId);
-  if (rightCn === null) return false;
+  const printedRightCn = numericComboNumber(state.definitions, right.cardId);
+  if (printedRightCn === null) return false;
+  const rightCn = crossReducedNumber(printedRightCn, crossReductionFor(player.battle, right.instanceId));
 
   return rightCn === defenderCn + 1;
 }
@@ -440,24 +443,19 @@ export function applyHoldForWing(
   return { ...state, ...updatePlayer(state, playerId, nextPlayer) };
 }
 
-/** アタック前のウイングホールドを取り消し（リリース相当）。 */
+/**
+ * アタック前のウイングホールドを取り消し（リリース相当）。
+ * ルール: R-KW-WING-04（2026-12-12 確定、TSU YA）— ウイングのためのホールドは取り消せない。常に false。
+ */
 export function canCancelWingHold(
   state: GameState,
   playerId: PlayerId,
   instanceId: string,
 ): boolean {
-  if (state.phase !== "battle") return false;
-  const player = state.players[playerId];
-  const found = findInZone(player, "rush", instanceId);
-  if (!found) return false;
-  if (!found.card.commandHeld || found.card.battleActed) return false;
-  if (!wingTurnBlocksStrike(player, instanceId)) return false;
-  return (
-    cardHasKeyword(state.definitions, found.card.cardId, "wing", {
-      state,
-      playerId,
-    }) || stackedEquipmentGrantsWing(found.card) || xg4RiddenVehicleGrantsWing(state, playerId, found.card)
-  );
+  void state;
+  void playerId;
+  void instanceId;
+  return false;
 }
 
 export function applyCancelWingHold(

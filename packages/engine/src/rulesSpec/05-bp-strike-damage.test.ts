@@ -531,7 +531,16 @@ describe("R-DMG-02 ダメージの受け方", () => {
     expect(s.players.player2.damage).toBe(2);
   });
 
-  it.todo("R-DMG-02: [未確定] 山札が空でダメージを山札から置けない場合の処理（R-WIN-05・資料に記載なし）");
+  it("R-DMG-02: 2点のダメージでオモテ向きが1枚、山札が0枚なら、1枚を裏返したうえで残り1点を置けずに負ける（出典: ユーザー決定 2026-12-12 R-WIN-05）", () => {
+    let s = battleState({
+      player1: { battle: [inst("TST-UNIT-2", "sp2")] },
+      player2: { power: powerCards(1, "up"), deck: [] },
+    });
+    s = settle(strike(s, "TST-UNIT-2:sp2"));
+    expect(s.players.player2.power.find((c) => c.instanceId === "TST-P:up0")?.faceDown).toBe(true);
+    expect(s.players.player2.deckedOut).toBe(true);
+    expect(s.winner).toBe("player1");
+  });
 });
 
 /** RS-019 超力: アタック時に開くホールド数の選択（0〜リリース数）で n を選ぶ。 */

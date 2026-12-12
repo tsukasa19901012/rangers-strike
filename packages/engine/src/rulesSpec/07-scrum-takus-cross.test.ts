@@ -69,8 +69,36 @@ describe("R-KW-SCRUM-01 規定文", () => {
     expect(s.pendingEffectChoice?.validInstanceIds).toContain(sc.instanceId);
   });
 
-  // 「CN の数字を減らす」（クロス A3）との関係
-  it.todo("R-KW-SCRUM-01: [未確定] 比較する CN はクロスで減った後の数字か（スクラムを名指ししたクロスの裁定なし。04-#9）");
+  // 「CN の数字を減らす」（クロス A3）との関係: 比べるのはクロスで減ったあとの CN
+  describe("クロスで CN が減っているとき", () => {
+    const CROSS1 = realDef("SX-010"); // ※クロス1、S、CN2
+    const SCRUM_CN4 = unitDef("RSPEC-SCRUM-CN4", { comboNumber: 4, bp: 2000, text: KW.scrum });
+    const c1 = inst("SX-010", "c1");
+    const c2 = inst("SX-010", "c2");
+    function crossPhase(defBattle: CardInstance[]): GameState {
+      const s = state([SCRUM3, SCRUM_CN4, CN4, CN5, CROSS1, ATK], {
+        phase: "battle",
+        player1: { rush: [a] },
+        player2: { battle: defBattle },
+      });
+      return act(s, { type: "move_to_battle", playerId: "player1", instanceId: a.instanceId });
+    }
+
+    it("R-KW-SCRUM-01: 左にクロス1が2体並ぶと、スクラム持ちの CN3 は2（下限）、右隣の CN5 は3になり、1多いのでアタックされない（出典: atwiki/page-1290 規定文・page-2393 A3「クロスは「ＣＮ」…の数字を減らす効果」）", () => {
+      const s = crossPhase([c1, c2, sc, inst(CN5.id, "n")]);
+      expect(canAttack(s, a.instanceId, sc.instanceId)).toBe(false);
+    });
+
+    it("R-KW-SCRUM-01: 左にクロス1が2体並ぶと、スクラム持ちの CN3 と右隣の CN4 はどちらも2（下限）になり、1多くないのでアタックされる（出典: atwiki/page-2393 規定文「2より少なくならない」・A3）", () => {
+      const s = crossPhase([c1, c2, sc, inst(CN4.id, "n")]);
+      expect(canAttack(s, a.instanceId, sc.instanceId)).toBe(true);
+    });
+
+    it("R-KW-SCRUM-01: 左にクロス1が1体なら、CN4→3 のスクラム持ちと CN5→4 の右隣は1差のまま、アタックされない（出典: atwiki/page-2393 規定文・A3）", () => {
+      const s = crossPhase([c1, inst(SCRUM_CN4.id, "s4"), inst(CN5.id, "n")]);
+      expect(canAttack(s, a.instanceId, "RSPEC-SCRUM-CN4:s4")).toBe(false);
+    });
+  });
 });
 
 describe("R-KW-TAKUS-01 規定文", () => {

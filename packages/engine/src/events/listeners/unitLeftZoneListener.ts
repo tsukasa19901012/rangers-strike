@@ -40,11 +40,13 @@ export const unitLeftZoneListener: EventListener = (event, state) => {
     nextState = applyRk14OnUnitLeft(nextState, leaveEvent);
     // RK-302【ワームの頂点に立つ男】の後半・RK-303【擬態の解除】（rules/rk/rk15UnitEffects.ts）。
     nextState = applyRk15OnUnitLeft(nextState, leaveEvent);
-    // XG6-001 火の山、吠える（※常駐。rules/xg6/xg6Hooks.ts）。
-    nextState = applyXg6OnUnitLeft(nextState, leaveEvent);
     // XG2-026【激流一刀】・XG2-029【災魔ツリー】（rules/xg2/xg2bEffects.ts）。
     nextState = applyXg2OnUnitLeftZone(nextState, leaveEvent);
   }
+  // XG6-001 火の山、吠える（※常駐。撃破されて捨札になったときだけ。条件は中で見る）・XG6-062 戦闘ワンセブンの※（「ユニットでなくなったとき」:
+  // 撃破に限らず、【グラビトン攻撃】で捨札にしたときや手札・山札に戻ったときも）。以前は撃破のときしか呼ばず、グラビトン攻撃で捨札になっても
+  // 要塞ワンセブンが戻らなかった（2026-12-12 X の報告。rules/xg6/xg6Hooks.ts）。
+  nextState = applyXg6OnUnitLeft(nextState, leaveEvent);
   return {
     state: nextState,
     logs: result.logs.length > 0 ? result.logs : undefined,

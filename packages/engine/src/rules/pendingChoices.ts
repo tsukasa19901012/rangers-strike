@@ -2827,7 +2827,8 @@ export function applyUnitLeave(
     const nextOwner = {
       ...owner,
       [located.zone]: zoneCards,
-      deck: [found.card, ...owner.deck],
+      // 場での状態（ホールド・ライド・BP 修正等）は山札に持ち込まない。
+      deck: [{ instanceId: found.card.instanceId, cardId: found.card.cardId }, ...owner.deck],
     };
     // 効果の結果のログ: 動かしたその場で記録する（log/effectScope.ts）。
     recordCardMove(
@@ -5139,7 +5140,8 @@ export function applyEffectChoiceSelect(
         nextPlayer = {
           ...player,
           command,
-          deck: [found.card, ...player.deck],
+          // コマンドゾーンでの状態（ホールド等）は山札に持ち込まない。
+          deck: [{ instanceId: found.card.instanceId, cardId: found.card.cardId }, ...player.deck],
         };
       } else if (pending.commandAction === "rush" || pending.commandAction === "rush_silent") {
         const [, command] = removeAt(player.command, found.index);

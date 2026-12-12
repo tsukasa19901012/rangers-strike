@@ -236,6 +236,17 @@ describe("XG4-032 ゴーオンゴールド（XG4）", () => {
     expectChoiceFrom(s, "player1", "XG4-032");
     expect(choiceIds(s)).toEqual(["TST-OP-DA:da1", "TST-OP-DA:da2"]);
   });
+
+  it("XG4-032: 撃破したユニットが DA／WB なら、DA（含まれる）と DA／WB／MA（含む）のパワーは選べ、DA／MA は選べない（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）", () => {
+    const T = sUnit("SPEC-T-DAWB", { category: ["DA", "WB"] as never, bp: 1000, sp: undefined });
+    const P_DA = sUnit("SPEC-P-DA", { category: "DA", bp: 1000 });
+    const P_DAWBMA = sUnit("SPEC-P-DAWBMA", { category: ["DA", "WB", "MA"] as never, bp: 1000 });
+    const P_DAMA = sUnit("SPEC-P-DAMA", { category: ["DA", "MA"] as never, bp: 1000 });
+    const enemy = { battle: [inst("SPEC-T-DAWB", "t")], power: [faceUp("SPEC-P-DA", "a"), faceUp("SPEC-P-DAWBMA", "b"), faceUp("SPEC-P-DAMA", "c")] };
+    const s = settle(attack(ncEnter("XG4-032:gg", 3, {}, enemy, [...EXTRA, T, P_DA, P_DAWBMA, P_DAMA]), "XG4-032:gg", "SPEC-T-DAWB:t"));
+    expectChoiceFrom(s, "player1", "XG4-032");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-P-DA:a", "SPEC-P-DAWBMA:b"]);
+  });
 });
 
 // ===========================================================================
