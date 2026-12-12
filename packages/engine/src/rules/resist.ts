@@ -3,9 +3,6 @@ import { rm3GrantsResist } from "./rm/rm3Fields";
 import { xg6GrantsRegister } from "./xg6/xg6Fields";
 import { unitFeatures } from "./addedFeatures";
 import { rk14GrantsRegister } from "./rk/rk14Fields";
-import type { CardDefinition } from "@rangers-strike/cards";
-import { hasResist } from "@rangers-strike/cards";
-import { cardHasKeyword } from "../keywords/cardKeywords";
 import { cardHasRegisterKeyword } from "../keywords/registerReaction";
 import type {
   CardInstance,
@@ -152,28 +149,6 @@ export function finalizeRegisterDiscard(
     ...finalizeLeavePending(state, leaveIntent, false),
     pendingRegister: undefined,
   };
-}
-
-export function isRegisterHeldUnit(
-  definitions: Record<string, CardDefinition>,
-  cardId: string,
-  instance?: { registerHeld?: boolean },
-): boolean {
-  return !!instance?.registerHeld && (
-    cardHasKeyword(definitions, cardId, "register") || hasResist(definitions, cardId)
-  );
-}
-
-/**
- * レジストホールド中のアタック／ストライク可否。
- * ルール: R-HOLD-03 — ホールド中のアタック・ストライクの可否は [未確定]。従来どおり不可のまま。
- */
-export function registerBlocksBattleAction(
-  definitions: Record<string, CardDefinition>,
-  cardId: string,
-  instance?: { registerHeld?: boolean },
-): boolean {
-  return isRegisterHeldUnit(definitions, cardId, instance);
 }
 
 export function clearRegisterHeldOnRelease(
