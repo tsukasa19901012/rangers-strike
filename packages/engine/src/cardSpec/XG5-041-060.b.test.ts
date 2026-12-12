@@ -299,6 +299,13 @@ describe("XG5-052 仮面ライダー電王CF", () => {
     expect(morphCandidates(s)).toEqual(["RK-061:rf"]);
   });
 
+  // X 報告（2026-12-12）の横展開: ビークルのラッシュにもモーフの選択が開いていた。
+  it("XG5-052: ※モーフ — 敵軍ビークル（RK-028 バトルホッパー）がラッシュされても置き換えられない（ビークルはユニットではない）（出典: atwiki/page-2226「敵軍ユニットが通常の手段でラッシュされたとき」・R-CARD-04）", () => {
+    const s = enemyRushes({ rush: [inst("XG5-052", "dn")], power: [faceUp("RK-061", "rf"), faceUp("RK-056", "z")] }, "RK-028:v", [], { command: releasedCat("MA", 1), power: powerCards(3, "e2") });
+    expect(zoneOf(s, "player2", "RK-028:v")).toBe("rush");
+    expect(morphCandidates(s)).toEqual([]);
+  });
+
   it("XG5-052: ※ — 自軍バトルフェイズにラッシュエリアにあり出られるなら、出ずにフェイズを終えられない（出典: atwiki/page-2226「これは毎ターン可能ならバトルエリアに出る」）", () => {
     const s = battle({ rush: [inst("XG5-052", "dn")] });
     expect(legal(s).some((a) => a.type === "end_phase")).toBe(false);

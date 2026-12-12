@@ -1,6 +1,7 @@
 import type { EffectRushTrigger, GameState, PlayerId } from "../types/game";
 import { findInZone, updatePlayer } from "../core/helpers";
-import { effectiveBp } from "../core/catalog";
+import { effectiveBp, getDefinition } from "../core/catalog";
+import { findCardOwner } from "../rules/fieldLookup";
 import type { RushEffectOutcome } from "../rules/rushEffects";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
 import { openRushCounterWindow } from "../rules/rushEffects";
@@ -77,12 +78,23 @@ export function emitUnitRushedAndFinalize(
 }
 
 /** 「ラッシュされたとき」の窓（モーフ → カウンター）を開く。 */
+function isVehicleOnField(state: GameState, instanceId: string): boolean {
+  const located = findCardOwner(state, instanceId);
+  if (!located) return false;
+  const card = findInZone(state.players[located.playerId], located.zone, instanceId)?.card;
+  return !!card && getDefinition(state.definitions, card.cardId)?.type === "vehicle";
+}
+
 function openRushReactionWindows(
   state: GameState,
   rusherPlayerId: PlayerId,
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): { state: GameState; counterPending: boolean } {
+  // ここで開くのは、ほかのカードの「ユニットがラッシュされたとき」「ユニットをラッシュしたとき」（モーフ・疾風流超忍法等のカウンター・
+  // ガタックバルカン等）だけ。ビークルはユニットではないので、ビークルのラッシュには反応しない（R-CARD-04。
+  // X 報告 2026-12-12: ビークルのラッシュに疾風流超忍法を使えた）。ビークル自身の「これをラッシュしたとき」は別の経路。
+  if (isVehicleOnField(state, rushedInstanceId)) return { state, counterPending: false };
   // ルール: R-TIME-01 — 「ラッシュしたとき」の効果（選択を含む）をすべて解決したあとの「ラッシュされたとき」。
   // RS-318 ドギー・クルーガー【出動指令】の選択が開けば、それを解決してからモーフ・カウンターの窓を開く
   // （deferredRushReaction → core/applyAction.ts の後処理 openDeferredRushReaction）。

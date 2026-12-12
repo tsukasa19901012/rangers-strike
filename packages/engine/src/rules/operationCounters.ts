@@ -813,6 +813,8 @@ function rushCounterConditionMet(
 ): boolean {
   const rushed = findRushedUnit(state, rushedInstanceId, rusherId);
   if (!rushed) return false;
+  // 3枚とも「ユニットがラッシュされたとき」。ビークルはユニットではない（R-CARD-04。X 報告 2026-12-12: ビークルのラッシュに疾風流超忍法を使えた）。
+  if (getDefinition(state.definitions, rushed.card.cardId)?.type === "vehicle") return false;
   const bp = rushed.onField
     ? effectiveBp(state, rushed.ownerId, rushed.card)
     : parseInt(String(getDefinition(state.definitions, rushed.card.cardId)?.bp ?? 0), 10);
