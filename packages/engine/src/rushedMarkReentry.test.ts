@@ -98,6 +98,12 @@ describe("場を離れたカードの「このターン」の印（R-ZONE-04）"
       RESTRICTION_IDS.BAKI_BAKI_EXTRA_ATTACK,
       RESTRICTION_IDS.WING_TURN_NO_STRIKE,
       RESTRICTION_IDS.NO_STRIKE_AFTER_RIDEOFF,
+      // そのユニット自身の「このターン、…できない」（2026-12-12 X 報告: RS-326 猫だましで出したユニットを出し直してもアタック・ストライクできなかった）。
+      "neko_damashi_no_attack_strike",
+      "no_attack_this_turn",
+      "xg5_no_strike_this_turn",
+      "xg2_no_strike_this_turn",
+      "xg5_attack_and_strike_once",
     ];
     const otherRule = { kind: "rule" as const, ruleId: "some_turn_rule", scope: "turn" as const, sourceCardId: "TST-OP" };
     const s0 = st(

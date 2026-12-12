@@ -70,6 +70,14 @@ const UNIT_TURN_MARKS: ReadonlySet<string> = new Set([
   RESTRICTION_IDS.BAKI_BAKI_EXTRA_ATTACK,
   RESTRICTION_IDS.WING_TURN_NO_STRIKE,
   RESTRICTION_IDS.NO_STRIKE_AFTER_RIDEOFF,
+  // 「このターン、そのユニット（これ）は…できない」等、そのユニット自身に付いた制限・許可（場を離れれば新しいユニット — R-ZONE-04）。
+  // RS-326【猫だまし】・RK-205・XG3-099（アタックもストライクもできない）、RK-048・XG2-009（アタックできない）、
+  // XG5-091（ストライクできない）、XG2-009・XG2-033・XG2-055（ストライクできない）、XG5-063（アタックとストライクを1度ずつ）。
+  "neko_damashi_no_attack_strike",
+  "no_attack_this_turn",
+  "xg5_no_strike_this_turn",
+  "xg2_no_strike_this_turn",
+  "xg5_attack_and_strike_once",
 ]);
 
 /**
