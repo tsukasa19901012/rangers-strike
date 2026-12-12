@@ -11,6 +11,7 @@
  *   core/legalActions.ts・core/applyAction.ts の activate_field_unit_ability）。
  * 継続効果（XG6-004 のブラスト・XG6-012・XG6-013・XG6-020・XG6-021 の能力）は rules/xg6/xg6Fields.ts。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
 import { openDeckLook } from "../deckLook";
 import { openXg5BattleEntryEffects } from "../xg5/xg5aEffects";
@@ -279,7 +280,7 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
     .filter((c) => {
       const d = def(next, c.cardId);
       if (d?.type !== "unit" || d.size === "S") return false;
-      if (!printedCats(next, c.cardId).some((cat) => cats.includes(cat))) return false;
+      if (!categorySetsMatch(printedCats(next, c.cardId), cats)) return false; // R-CAT-04（2026-12-12）
       if (costNumber(next, c.cardId) - dmg > power) return false;
       return planEffectRush(next, playerId, c, true, true) !== null;
     })

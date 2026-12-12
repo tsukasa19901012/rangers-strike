@@ -1,4 +1,5 @@
 import { fieldUnitsNow } from "../unitNow";
+import { categorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
  * 第5弾「五龍の逆鱗」（legend1）のカード固有の名前付き効果（RS-306〜RS-347 の一部）。
@@ -90,7 +91,7 @@ export function kibaGakureBlocksAttack(
     for (const cmd of state.players[pid].command) {
       if (cmd.commandHeld) continue;
       if (!getDefinition(state.definitions, cmd.cardId)) continue;
-      if (commandCategoriesNow(state, cmd).some((c) => attackerCats.includes(c))) return true;
+      if (categorySetsMatch(commandCategoriesNow(state, cmd) as string[], attackerCats)) return true; // R-CAT-04（2026-12-12）
     }
   }
   return false;

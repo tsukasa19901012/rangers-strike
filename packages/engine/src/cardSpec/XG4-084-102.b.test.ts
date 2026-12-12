@@ -204,6 +204,30 @@ describe("XG4-094 宇宙刑事シャイダー（XG4）", () => {
   });
 });
 
+describe("XG4-094 宇宙刑事シャイダー（XG4）— 「同じカテゴリ」の判定（R-CAT-04）", () => {
+  const RCAT04 = "（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）";
+  const CMD_WBET = sUnit("SPEC-CMD-WBET", { category: ["WB", "ET"] as never, bp: 1000 });
+  const U_WB = sUnit("SPEC-U-WB", { category: "WB", bp: 1000, sp: undefined });
+  const U_WBETMA = sUnit("SPEC-U-WBETMA", { category: ["WB", "ET", "MA"] as never, bp: 1000, sp: undefined });
+  const U_WBMA = sUnit("SPEC-U-WBMA", { category: ["WB", "MA"] as never, bp: 1000, sp: undefined });
+  it(`XG4-094: リリースしたカードが WB／ET なら、WB（含まれる）と WB／ET／MA（含む）の敵軍 S ユニットは選べ、WB／MA は選べない${RCAT04}`, () => {
+    let s = settle(
+      rcRideOff(
+        p1Battle(
+          { rush: [inst("XG4-094", "sh"), inst("SPEC-BIKE", "bk")] },
+          { command: [{ ...inst("SPEC-CMD-WBET", "hc"), commandHeld: true }], battle: [inst("SPEC-U-WB", "a"), inst("SPEC-U-WBETMA", "b"), inst("SPEC-U-WBMA", "c")], deck: deckCards(3, "e") },
+          [...EXTRA, CMD_WBET, U_WB, U_WBETMA, U_WBMA],
+        ),
+        "XG4-094:sh",
+        "SPEC-BIKE:bk",
+      ),
+    );
+    s = pick(s, "SPEC-CMD-WBET:hc");
+    expectChoiceFrom(s, "player1", "XG4-094");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-U-WB:a", "SPEC-U-WBETMA:b"]);
+  });
+});
+
 // ===========================================================================
 describe("XG4-095 バビロスSF", () => {
   const TEXT =

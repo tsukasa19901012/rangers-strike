@@ -116,6 +116,24 @@ describe("XG6-001 火の山、吠える", () => {
   );
 
   it(
+    `XG6-001: 撃破されたユニットが WB／ET なら、WB（含まれる）と WB／ET／MA（含む）のカードは選べ、WB／MA は選べない（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）`,
+    () => {
+      const V = sUnit("SPEC-V-WBET", { category: ["WB", "ET"] as never, bp: 1000, sp: undefined });
+      const M1 = sUnit("SPEC-M-WB", { category: "WB", size: "M", bp: 3000, powerCost: 5 });
+      const M2 = sUnit("SPEC-M-WBETMA", { category: ["WB", "ET", "MA"] as never, size: "M", bp: 3000, powerCost: 5 });
+      const M3 = sUnit("SPEC-M-WBMA", { category: ["WB", "MA"] as never, size: "M", bp: 3000, powerCost: 5 });
+      const s = destroyedInEnemyBattle(
+        inst("SPEC-V-WBET", "v"),
+        { operation: [faceUpResident("XG6-001", "op")], ...withDamage(3, powerCards(1)), deck: [inst("SPEC-M-WB", "a"), inst("SPEC-M-WBETMA", "b"), inst("SPEC-M-WBMA", "c"), ...deckCards(3)] },
+        {},
+        [...EXTRA, V, M1, M2, M3],
+      );
+      expectChoiceFrom(s, "player1", "XG6-001");
+      const t = s.pendingEffectChoice?.validInstanceIds.includes("SPEC-M-WB:a") ? s : accept(s);
+      expect(choiceIds(t).sort()).toEqual(["SPEC-M-WB:a", "SPEC-M-WBETMA:b"]);
+    },
+  );
+  it(
     `XG6-001: 選んだカードは自軍ラッシュエリアに出て、残りのオモテにしたカードは山札の下に戻る（出典: ${PAGE}「自軍ラッシュエリアに出す」「残りのカードを山札の下に好きな順番で戻す」）`,
     () => {
       let s = fireMountain([inst("SPEC-WB-M5", "m"), inst("TST-OP", "op2")]);

@@ -177,6 +177,24 @@ describe("XG7-041 仮面ライダーW・CJGX", () => {
     expect(zoneOf(s, "player2", "SPEC-E-WB:w")).toBe("rush");
   });
 
+  it("XG7-041: 【黄金の希望】捨札にしたコマンドが ET／WB なら、WB（含まれる）と ET／WB／MA（含む）の敵軍 S ユニットは撃破し、WB／MA は残る（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）", () => {
+    const C = sUnit("SPEC-C-ETWB", { category: ["ET", "WB"] as never, bp: 1000 });
+    const U1 = sUnit("SPEC-U-WB1", { category: "WB", bp: 1000, sp: undefined });
+    const U2 = sUnit("SPEC-U-ETWBMA", { category: ["ET", "WB", "MA"] as never, bp: 1000, sp: undefined });
+    const U3 = sUnit("SPEC-U-WBMA", { category: ["WB", "MA"] as never, bp: 1000, sp: undefined });
+    const board = rushPhaseOf(
+      { hand: [inst("XG7-041", "gx")], rush: [inst("XG2-043", "cj")], command: [released("SPEC-C-ETWB", "c")], power: powerCards(6) },
+      { rush: [inst("SPEC-U-WB1", "a"), inst("SPEC-U-ETWBMA", "b"), inst("SPEC-U-WBMA", "c")] },
+      [...EXTRA, C, U1, U2, U3],
+    );
+    const r = rushFromHand(board, "player1", "XG7-041:gx");
+    expect(r.ok, r.error).toBe(true);
+    const s = resolveAll(r.state);
+    expect(zoneOf(s, "player2", "SPEC-U-WB1:a")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-U-ETWBMA:b")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-U-WBMA:c")).toBe("rush");
+  });
+
   it("XG7-041: 【黄金の希望】その後、自軍捨札（コマンド2枚＋XG2-043 で3枚）が敵軍捨札（撃破した1枚）より多ければ SP2 になる（出典: atwiki/page-2443「自軍捨札が敵軍捨札より多ければ、これはSP2になる」）", () => {
     const s = resolveAll(rushFromHand(gold(), "player1", "XG7-041:gx").state);
     expect(spOf(s, "player1", "XG7-041:gx")).toBe(2);

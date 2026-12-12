@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { lookCtx, openDeckLook } from "../deckLook";
@@ -705,7 +706,7 @@ registerMultiPick(
     const cards = state.players[playerId].hand.filter((c) => selected.includes(c.instanceId));
     next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG7-038", effectLabel: "ライトニングブラスト&バーニングスマッシュ", from: "hand", cards: revealedCards(cards, "stay") });
     const [a, b] = cards.map((c) => categoriesOf(state, c.cardId));
-    const same = !!a && !!b && a.some((cat) => b.includes(cat));
+    const same = !!a && !!b && categorySetsMatch(a, b); // R-CAT-04（2026-12-12。10/20 の U-28 を置き換え）
     const ids = enemySmall(next, playerId);
     if (ids.length === 0) return proceed(next, pending);
     return openNext(next, pending, selectOne(pendingBase(pending), "XG7-038", BLAST_HOLD_EFFECT_ID, ids, false, { xg7Meta: { tags: same ? ["same"] : [] } }));
@@ -868,12 +869,13 @@ function applyGoldenHope(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const commands = state.players[ctx.playerId].command;
   if (!self || commands.length === 0) return { state, detail: "xg7041:no_commands" };
   let next = patchPlayer(state, ctx.playerId, (p) => ({ ...p, command: [], discard: [...p.discard, ...p.command.map(stripForZone)] }));
-  const cats = new Set(commands.flatMap((c) => commandCategoriesOf(state, ctx.playerId, c)));
+  // 「捨札にしたコマンドと同じカテゴリを持つ」: 捨札にしたコマンドのどれか1枚とカテゴリが同じ（R-CAT-04、2026-12-12）。
+  const cmdCats = commands.map((c) => commandCategoriesOf(state, ctx.playerId, c) as string[]);
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
       const zone = zoneOfField(next, enemyId, c.instanceId) ?? "battle";
-      return rk1IsSmallNow(next, c) && unitEffectiveCategories(next, enemyId, c, zone).some((cat) => cats.has(cat));
+      return rk1IsSmallNow(next, c) && cmdCats.some((cats) => categorySetsMatch([...unitEffectiveCategories(next, enemyId, c, zone)], cats));
     })
     .map((c) => c.instanceId);
   next = destroyAll(next, ctxBase(ctx), "XG7-041", "xg7041_golden_hope_destroy", ids);
