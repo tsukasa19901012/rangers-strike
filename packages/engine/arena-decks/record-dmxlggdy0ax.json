@@ -1,0 +1,107 @@
+{
+  "id": "record-dmxlggdy0ax",
+  "name": "対戦記録のデッキ（仮面ライダーキバDGBKF・バイオハンター・シルバ・デンオウベルト）",
+  "source": "本番の対戦記録 custom:dmxlggdy0ax",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
+      "cardId": "RK-066",
+      "count": 1
+    },
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RK-188",
+      "count": 1
+    },
+    {
+      "cardId": "RK-221",
+      "count": 2
+    },
+    {
+      "cardId": "RK-237",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-261",
+      "count": 2
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RK-323",
+      "count": 2
+    },
+    {
+      "cardId": "RS-008",
+      "count": 1
+    },
+    {
+      "cardId": "RS-079",
+      "count": 3
+    },
+    {
+      "cardId": "RS-185",
+      "count": 1
+    },
+    {
+      "cardId": "RS-348",
+      "count": 2
+    },
+    {
+      "cardId": "RS-405",
+      "count": 2
+    },
+    {
+      "cardId": "RS-406",
+      "count": 2
+    },
+    {
+      "cardId": "RS-509",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 1
+    },
+    {
+      "cardId": "XP-008",
+      "count": 1
+    }
+  ]
+}

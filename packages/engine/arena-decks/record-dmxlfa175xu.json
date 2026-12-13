@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxlfa175xu",
+  "name": "対戦記録のデッキ（キングストーン（太陽の石）・サンライザー・ハイブリッドエネルギー）",
+  "source": "本番の対戦記録 custom:dmxlfa175xu",
+  "entries": [
+    {
+      "cardId": "BK-009",
+      "count": 3
+    },
+    {
+      "cardId": "BK-010",
+      "count": 3
+    },
+    {
+      "cardId": "RK-010",
+      "count": 3
+    },
+    {
+      "cardId": "RK-015",
+      "count": 3
+    },
+    {
+      "cardId": "RK-027",
+      "count": 3
+    },
+    {
+      "cardId": "RK-028",
+      "count": 3
+    },
+    {
+      "cardId": "RK-238",
+      "count": 2
+    },
+    {
+      "cardId": "RK-261",
+      "count": 3
+    },
+    {
+      "cardId": "RK-262",
+      "count": 3
+    },
+    {
+      "cardId": "RK-263",
+      "count": 3
+    },
+    {
+      "cardId": "RK-264",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-035",
+      "count": 2
+    }
+  ]
+}

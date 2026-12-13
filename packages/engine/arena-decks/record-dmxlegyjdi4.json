@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxlegyjdi4",
+  "name": "対戦記録のデッキ（オメデトロフィー・ボウケンシルバー・ボウケンレッド）",
+  "source": "本番の対戦記録 custom:dmxlegyjdi4",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-172",
+      "count": 2
+    },
+    {
+      "cardId": "RS-241",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 1
+    },
+    {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
+      "cardId": "RS-440",
+      "count": 1
+    },
+    {
+      "cardId": "RS-448",
+      "count": 1
+    },
+    {
+      "cardId": "RS-472",
+      "count": 1
+    },
+    {
+      "cardId": "RS-520",
+      "count": 2
+    },
+    {
+      "cardId": "RS-584",
+      "count": 1
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-021",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-023",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-025",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-019",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-066",
+      "count": 3
+    }
+  ]
+}

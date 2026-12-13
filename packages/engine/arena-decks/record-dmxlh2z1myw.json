@@ -1,0 +1,103 @@
+{
+  "id": "record-dmxlh2z1myw",
+  "name": "対戦記録のデッキ（ガードチェイサー・仮面ライダーアクセル・仮面ライダーG3-X）",
+  "source": "本番の対戦記録 custom:dmxlh2z1myw",
+  "entries": [
+    {
+      "cardId": "RK-111",
+      "count": 3
+    },
+    {
+      "cardId": "RK-194",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RM-019",
+      "count": 2
+    },
+    {
+      "cardId": "RM-020",
+      "count": 2
+    },
+    {
+      "cardId": "RS-106",
+      "count": 2
+    },
+    {
+      "cardId": "RS-251",
+      "count": 2
+    },
+    {
+      "cardId": "RS-280",
+      "count": 1
+    },
+    {
+      "cardId": "RS-318",
+      "count": 1
+    },
+    {
+      "cardId": "RS-345",
+      "count": 2
+    },
+    {
+      "cardId": "RS-405",
+      "count": 2
+    },
+    {
+      "cardId": "RS-445",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-572",
+      "count": 1
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "RS-685",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XP-026",
+      "count": 3
+    }
+  ]
+}
