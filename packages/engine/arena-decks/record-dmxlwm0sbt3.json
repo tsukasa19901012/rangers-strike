@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxlwm0sbt3",
+  "name": "対戦記録のデッキ（レッドファルコン・白熱する実況・スピードル）",
+  "source": "本番の対戦記録 custom:dmxlwm0sbt3",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
+      "cardId": "RK-066",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-437",
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 3
+    },
+    {
+      "cardId": "RS-506",
+      "count": 3
+    },
+    {
+      "cardId": "RS-507",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-515",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    }
+  ]
+}

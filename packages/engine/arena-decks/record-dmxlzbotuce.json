@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxlzbotuce",
+  "name": "対戦記録のデッキ（隠流忍術・ゴーグリーン・冥府神ゴーゴン）",
+  "source": "本番の対戦記録 custom:dmxlzbotuce",
+  "entries": [
+    {
+      "cardId": "RS-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-435",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 2
+    },
+    {
+      "cardId": "RS-449",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "RS-485",
+      "count": 3
+    },
+    {
+      "cardId": "RS-489",
+      "count": 2
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 3
+    },
+    {
+      "cardId": "RS-531",
+      "count": 3
+    },
+    {
+      "cardId": "RS-532",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 2
+    }
+  ]
+}

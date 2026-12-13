@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxlpkwbkao",
+  "name": "対戦記録のデッキ（スーパー戦隊アドレスブック・ゴーオンブラック・仮面ライダーカブトMF）",
+  "source": "本番の対戦記録 custom:dmxlpkwbkao",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "RS-624",
+      "count": 1
+    },
+    {
+      "cardId": "RS-625",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-043",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}
