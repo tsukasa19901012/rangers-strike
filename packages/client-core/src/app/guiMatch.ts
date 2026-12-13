@@ -2288,9 +2288,9 @@ export function popupCardInfo(def: GameState["definitions"][string] | undefined)
   if (!def) return [];
   const categories = ([] as string[]).concat(def.category ?? []);
   const stats = [
+    cardKindLabel(def),
     def.powerCost !== undefined && def.powerCost !== null ? `必要パワー${def.powerCost}` : "",
     def.bp !== undefined && def.bp !== null ? `BP${def.bp}` : "",
-    def.size ? String(def.size) : "",
     categories.join("/"),
   ].filter(Boolean);
   const effect = effectParagraphs(def.text ?? "").split("\n")[0]?.trim() ?? "";

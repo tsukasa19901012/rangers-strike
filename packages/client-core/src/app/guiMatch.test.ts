@@ -1671,10 +1671,10 @@ describe("GuiMatch: phase ended for the human because nothing else was legal", (
 describe("popupCardInfo", () => {
   it("joins the stats a card has and keeps only the first effect line", () => {
     expect(popupCardInfo({ id: "X", name: "x", type: "unit", powerCost: 0, bp: 1000, size: "S", category: ["WB"], text: "※これが撃破されたとき、1点ダメージを受ける。 【二撃目】ほか" } as never)).toEqual([
-      "必要パワー0 ・ BP1000 ・ S ・ WB",
+      "Sユニット ・ 必要パワー0 ・ BP1000 ・ WB",
       "※これが撃破されたとき、1点ダメージを受ける。",
     ]);
-    expect(popupCardInfo({ id: "Y", name: "y", type: "operation", powerCost: 2 } as never)).toEqual(["必要パワー2"]);
+    expect(popupCardInfo({ id: "Y", name: "y", type: "operation", powerCost: 2 } as never)).toEqual(["オペレーション ・ 必要パワー2"]);
     expect(popupCardInfo(undefined)).toEqual([]);
   });
 });
