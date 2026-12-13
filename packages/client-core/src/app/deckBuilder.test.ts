@@ -198,7 +198,13 @@ describe("DeckBuilder", () => {
     const phone = open({ width: 390, height: 844 });
     expect(phone.detailLines.some((l) => l.text.startsWith("カテゴリ："))).toBe(false);
     expect(phone.detailLines.at(-1)!.text).toMatch(/▼ タップで(詳細|全文)/);
-    expect(phone.detailFull!.fields[0]).toMatch(/^カテゴリ：/);
+    expect(phone.detailFull!.fields[0]).toMatch(/^種類：/);
+    expect(phone.detailFull!.fields[1]).toMatch(/^カテゴリ：/);
+    // The kind shows once: beside the image on a PC (not again among the attributes), in the stats line on a phone.
+    const kind = phone.detailFull!.fields[0]!.slice("種類：".length);
+    expect(lines.filter((t) => t === kind)).toHaveLength(1);
+    expect(lines.some((t) => t.startsWith("種類："))).toBe(false);
+    expect(phone.detailLines.some((l) => l.text.split(" ").includes(kind))).toBe(true);
     expect(pc.detailButtons).toEqual([]);
     expect(phone.detailButtons.map((b) => [b.id, b.enabled])).toEqual([["add", true], ["remove", false]]);
   });

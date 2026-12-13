@@ -16,7 +16,7 @@ import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
 import type { ActionOption, GameSession, StepResult } from "../session/session";
 import { ACTION_LABELS, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
-import { cardFieldLines, effectParagraphs } from "../view/cardFields";
+import { TYPE_LABELS, cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
 import { assistMove, DEFAULT_ASSIST, endTurnMove, type AssistSettings } from "./assist";
@@ -241,12 +241,9 @@ export function dropOnCard(action: GameAction, to: { instanceId?: string }, from
 export function dropOnZone(action: GameAction, zone: string | undefined): boolean {
   return !!DROP_ZONES[zone ?? ""]?.(action);
 }
-export const TYPE_LABELS: Record<string, string> = {
-  unit: "ユニット",
-  operation: "オペレーション",
-  vehicle: "ビークル",
-  commander: "コマンダー",
-};
+export { TYPE_LABELS };
+/** The 種類 line of `cardFieldLines`, left out under the card image that already shows the kind beside it. */
+export const KIND_FIELD = "種類：";
 const TARGET_PROMPTS: Record<string, string> = {
   battle: "アタックする相手を選ぶ",
   play_operation: "オペレーションの対象を選ぶ",
@@ -1778,11 +1775,11 @@ export class GuiMatch {
     if (!cardId) return empty;
     const def = this.state().definitions[cardId];
     if (!def) return { ...empty, name: cardId };
+    // The kind as printed (Sユニット, Mビークル, オペレーション) carries the size.
     const stats = [
-      TYPE_LABELS[def.type] ?? def.type,
+      cardKindLabel(def),
       def.powerCost !== undefined ? `P${def.powerCost}` : "",
       def.bp !== undefined ? `BP${def.bp}` : "",
-      def.size ? `${def.size}` : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -2065,8 +2062,9 @@ export class GuiMatch {
           if (stats) pushDetail("dim", wrapText(stats, { ...wrapSide, maxLines: 1 }));
           if (text) pushDetail("body", wrapText(text, wrapSide));
         } else {
-          // Beside the image: number, type and size; under it the name, the wiki-style attributes and the text.
-          const tokens = def ? [def.id, TYPE_LABELS[def.type] ?? def.type, def.size ? `サイズ：${def.size}` : ""].filter(Boolean) : stats ? stats.split(" ") : [];
+          // Beside the image: number and kind (Sユニット, Mビークル, オペレーション); under it the name, the other
+          // wiki-style attributes and the text.
+          const tokens = def ? [def.id, cardKindLabel(def)] : stats ? stats.split(" ") : [];
           tokens.slice(0, Math.floor(rect.h / g.lineHeight)).forEach((token, i) => {
             detailLines.push({
               text: fitLine(token, { fontPx: g.fontPx, maxWidthPx: sideW }),
@@ -2076,7 +2074,7 @@ export class GuiMatch {
           });
           lineY = rect.y + rect.h + 3;
           if (name) pushDetail("head", wrapText(name, { ...wrapDetail, maxLines: 2 }));
-          for (const field of fields) pushDetail("dim", wrapText(field, wrapDetail));
+          for (const field of fields) if (!(def && field.startsWith(KIND_FIELD))) pushDetail("dim", wrapText(field, wrapDetail));
           if (text) pushDetail("body", wrapText(text, wrapDetail));
         }
       } else {
