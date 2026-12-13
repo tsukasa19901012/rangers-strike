@@ -1,0 +1,71 @@
+{
+  "id": "shared-JaRFR3A3",
+  "name": "赤黄黒オペ無し速攻",
+  "source": "共有デッキ /?d=JaRFR3A3",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-186",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RS-497",
+      "count": 2
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-014",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-070",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-077",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-057",
+      "count": 3
+    }
+  ]
+}

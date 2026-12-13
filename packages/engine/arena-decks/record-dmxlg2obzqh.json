@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxlg2obzqh",
+  "name": "対戦記録のデッキ（宇宙刑事ギャバン・デカピンク・ドギー・クルーガー）",
+  "source": "本番の対戦記録 custom:dmxlg2obzqh",
+  "entries": [
+    {
+      "cardId": "RM-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-109",
+      "count": 1
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-318",
+      "count": 3
+    },
+    {
+      "cardId": "RS-320",
+      "count": 2
+    },
+    {
+      "cardId": "RS-339",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    },
+    {
+      "cardId": "RS-403",
+      "count": 2
+    },
+    {
+      "cardId": "RS-405",
+      "count": 3
+    },
+    {
+      "cardId": "RS-406",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-572",
+      "count": 3
+    },
+    {
+      "cardId": "SM-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-015",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 2
+    }
+  ]
+}
