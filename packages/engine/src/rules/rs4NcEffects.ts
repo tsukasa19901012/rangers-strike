@@ -27,6 +27,7 @@ import {
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { bounceToHand } from "./bounce";
+import { isUnitNow } from "./unitNow";
 import { applyUnitLeave } from "./pendingChoices";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
 import { addTurnFeatureModifier, DEUS_GENE_RULE_ID, KIRIGAKURE_RULE_ID, unitFeatures } from "./addedFeatures";
@@ -59,10 +60,11 @@ function shuffle<T>(cards: T[]): T[] {
 
 function fieldUnits(state: GameState, playerId: PlayerId): Array<{ card: CardInstance; zone: "rush" | "battle" }> {
   const p = state.players[playerId];
+  // ビークルとビークルとして扱っているユニットを除く（rules/unitNow.ts。2026-12-10 報告）。
   return [
     ...p.battle.map((card) => ({ card, zone: "battle" as const })),
     ...p.rush.map((card) => ({ card, zone: "rush" as const })),
-  ];
+  ].filter((u) => isUnitNow(state, playerId, u.card));
 }
 
 function countS(state: GameState, playerId: PlayerId): number {
@@ -111,7 +113,8 @@ export function openHolography(
 export function falconBreakTriggers(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   if (!isSameCardIdentity(card.cardId, "RS-204")) return false;
   const enemyId = opponent(playerId);
-  const enemies = fieldUnits(state, enemyId);
+  // ビークルはユニットではない（「敵軍ユニット」に数えない。rules/unitNow.ts）。
+  const enemies = fieldUnits(state, enemyId).filter((u) => isUnitNow(state, enemyId, u.card));
   if (enemies.length === 0) return false;
   const own = effectiveBp(state, playerId, card);
   return enemies.every((u) => own <= effectiveBp(state, enemyId, u.card));
@@ -134,7 +137,7 @@ function daEnemySUnitIds(state: GameState, playerId: PlayerId): string[] {
 
 function releasedMaCommandIds(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].command
-    .filter((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c.cardId).includes("MA"))
+    .filter((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c).includes("MA"))
     .map((c) => c.instanceId);
 }
 

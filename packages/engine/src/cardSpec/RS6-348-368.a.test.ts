@@ -491,6 +491,23 @@ describe("RS-352 ダイデンジン", () => {
     expect(zoneOf(t, "player2", "RS-361:c5")).toBe("battle");
   });
 
+  it("RS-352: 【ダイデンジンブーメラン】自軍エリアに2体いれば、パワーゾーンのカード1枚が離れるごとに2回発動する（出典: atwiki/page-550・docs/rules/06-effects-timing.md R-TIME-05）", () => {
+    let s = rushPhase(
+      { hand: [inst("RS-128", "bj")], rush: [inst("RS-352", "dd1"), inst("RS-352", "dd2"), ...fillers(2)], command: releasedCat("OT", 1), power: [inst("RS-354", "pc"), ...powerCards(4)] },
+      { battle: [inst("TST-UNIT-2", "c2"), inst("TST-UNIT-0", "c0"), inst("RS-361", "c5")] },
+    );
+    const r = rushFromHand(s, "player1", "RS-128:bj");
+    expect(r.ok).toBe(true);
+    s = r.state;
+    if (s.pendingEffectChoice?.validInstanceIds.includes("RS-354:pc")) s = pick(s, "RS-354:pc");
+    expect(zoneOf(s, "player1", "RS-354:pc")).toBe("discard");
+    // 2026-12-11 までは1回だけで、相手は1体しか撃破しなかった。
+    s = resolveAll(s, ["TST-UNIT-2:c2", "TST-UNIT-0:c0"]);
+    expect(zoneOf(s, "player2", "TST-UNIT-2:c2")).toBe("discard");
+    expect(zoneOf(s, "player2", "TST-UNIT-0:c0")).toBe("discard");
+    expect(zoneOf(s, "player2", "RS-361:c5")).toBe("battle");
+  });
+
   it("RS-352: 【ダイデンジンブーメラン】ダイデンジンが自軍エリアになければ何も撃破されない（出典: atwiki/page-550「これが自軍エリアにある間」）", () => {
     const s = resolveAll(boomerang({ daidenjin: false }));
     expect(s.players.player2.discard).toHaveLength(0);

@@ -321,6 +321,12 @@ describe("RS-645 ビクトリーマーズ", () => {
     expect(spOf(s, "player1", "RS-645:vm")).toBe(1);
   });
 
+  it("RS-645: ※ 敵軍の常駐に重ねたカード（ウラ向きも）も敵軍常駐置き場のカードとして数える（常駐1＋重ね2 → SP4）（出典: atwiki/page-1492・XG2-questions Q6）", () => {
+    const k = { ...inst("RS-256", "k"), stackedCards: [{ ...inst("TST-UNIT-0", "x1"), faceDown: true }, { ...inst("TST-UNIT-0", "x2"), faceDown: true }] };
+    const s = p1Battle({ battle: [inst("RS-645", "vm")] }, { operation: [k] });
+    expect(spOf(s, "player1", "RS-645:vm")).toBe(4);
+  });
+
   const flare = (p2: Partial<GameState["players"]["player2"]>) =>
     act(p1Battle({ rush: [inst("RS-645", "vm")] }, p2), { type: "move_to_battle", playerId: "player1", instanceId: "RS-645:vm" });
 
@@ -333,6 +339,23 @@ describe("RS-645 ビクトリーマーズ", () => {
     expect(zoneOf(s, "player2", "RS-253:o2")).toBe("command");
     expect(cardIn(s, "player2", "RS-253:o2")?.commandHeld).toBe(true);
     expect(zoneOf(s, "player2", "RS-253:o1")).toBe("operation");
+  });
+
+  it("RS-645: 【マーズフレア】常駐に重ねたカードも選べる（ウラ向きのまま）。選んだ重ねたカードだけがコマンドゾーンに移り、常駐は残る（出典: atwiki/page-1492「ウラ向きのカードはウラ向きのまま選ぶ」）", () => {
+    const k = { ...inst("RS-256", "k"), stackedCards: [{ ...inst("TST-UNIT-0", "x1"), faceDown: true }] };
+    let s = flare({ operation: [k], command: releasedCat("WB", 1, "ec") });
+    expect(choiceIds(s).sort()).toEqual(["RS-256:k", "TST-UNIT-0:x1"]);
+    s = resolveAll(pick(s, "TST-UNIT-0:x1"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:x1")).toBe("command");
+    expect(zoneOf(s, "player2", "RS-256:k")).toBe("operation");
+    expect(s.players.player2.operation[0]?.stackedCards ?? []).toHaveLength(0);
+  });
+
+  it("RS-645: 【マーズフレア】重ねたカードのある常駐を選べば、重ねたカードは捨札になる（出典: atwiki/page-1492・RS-256「常駐置き場を離れるとき、重ねたカードはすべて捨札になる」）", () => {
+    const k = { ...inst("RS-256", "k"), stackedCards: [{ ...inst("TST-UNIT-0", "x1"), faceDown: true }] };
+    const s = resolveAll(pick(flare({ operation: [k], command: releasedCat("WB", 1, "ec") }), "RS-256:k"));
+    expect(zoneOf(s, "player2", "RS-256:k")).toBe("command");
+    expect(zoneOf(s, "player2", "TST-UNIT-0:x1")).toBe("discard");
   });
 
   it("RS-645: 【マーズフレア】コマンドゾーンが5枚で置けなければ捨札にする（出典: atwiki/page-1492「置けなければ捨札にする」・R-ZONE-08）", () => {

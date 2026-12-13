@@ -54,6 +54,7 @@ import {
   wingTests,
   zoneOf,
 } from "./XG3-043-062.helpers";
+import { enterBattleByEffect } from "../testing/battleEntry";
 
 const TAKESHI = sUnit("SPEC-TK", { category: "MA", bp: 1000, features: ["猛士"] });
 const PLAIN = sUnit("SPEC-PLAIN", { category: "MA", bp: 1000, features: ["メカ"] });
@@ -342,7 +343,14 @@ describe("XG3-062 仮面ライダーガタックRF", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("battle");
   });
 
-  it.todo("XG3-062:【ライダーキック】— 敵軍ターン中にバトルエリアに出されたときは発動しない（出典: atwiki/page-2002「自軍ターン中、」）— 敵軍ターン中にこれをバトルエリアに出す手順を用意できない（相手の効果で出させようとしても、※「アタックされる以外では相手に選ばれない」でこれを選べない）");
+  it("XG3-062:【ライダーキック】— 敵軍ターン中に効果でバトルエリアに出されたときは発動しない（自軍ターン中に効果で出たときは発動する）（出典: atwiki/page-2002「自軍ターン中、」）", () => {
+    const board = battle({ rush: [inst("XG3-062", "rf")], power: power123() }, { battle: [inst("TST-UNIT-0", "e"), inst("TST-UNIT-2", "m")] });
+    expect(enterBattleByEffect(board, "player1", "XG3-062:rf").pendingEffectChoice?.sourceCardId).toBe("XG3-062");
+    const enemyTurn = resolveAll(enterBattleByEffect({ ...board, activePlayer: "player2" }, "player1", "XG3-062:rf"));
+    expect(zoneOf(enemyTurn, "player1", "XG3-062:rf")).toBe("battle");
+    expect(enemyTurn.pendingEffectChoice?.sourceCardId).not.toBe("XG3-062");
+    expect(zoneOf(enemyTurn, "player2", "TST-UNIT-0:e")).toBe("battle");
+  });
 });
 
 void legal;

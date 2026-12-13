@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxbv3j63xf",
+  "name": "対戦記録のデッキ（仮面ライダーガイ・仮面ライダーカリス・仮面ライダー蛮鬼）",
+  "source": "本番の対戦記録 custom:dmxbv3j63xf",
+  "entries": [
+    {
+      "cardId": "PR-017",
+      "count": 2
+    },
+    {
+      "cardId": "RK-038",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-212",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-549",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    }
+  ]
+}

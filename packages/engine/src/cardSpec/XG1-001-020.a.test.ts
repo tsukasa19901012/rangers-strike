@@ -59,7 +59,8 @@ const E500_ALT = sUnit("SPEC-E500-ALT", { name: "SPEC-E500", category: "ET", bp:
 const OT_S = sUnit("SPEC-OT-S", { category: "OT", bp: 1000 });
 const OT_M = sUnit("SPEC-OT-M", { category: "OT", bp: 3000, size: "M" });
 const ET_S = sUnit("SPEC-ET-S", { category: "ET", bp: 1000 });
-const EXTRA = [C0, C1, C2, C3, M1, E500, E500_ALT, OT_S, OT_M, ET_S];
+const E3000 = sUnit("SPEC-E3000", { category: "ET", bp: 3000, sp: undefined });
+const EXTRA = [C0, C1, C2, C3, M1, E500, E500_ALT, OT_S, OT_M, ET_S, E3000];
 
 // ===========================================================================
 describe("XG1-001 バトルジャパン", () => {
@@ -202,6 +203,16 @@ describe("XG1-003 バルイーグル", () => {
     const s = resolveAll(wingAttack(s0, "XG1-003:w", "SPEC-E500:a"));
     expect(zoneOf(s, "player2", "SPEC-E500:a")).toBe("discard");
     expect(zoneOf(s, "player2", "SPEC-E500:b")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-C2:other")).toBe("battle");
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG1-003: NC — 同じ BP（3000）の敵軍ユニットと相打ちになっても【新飛羽返し】が発動し、同じカード名の敵軍ユニットをすべて撃破する（出典: atwiki/page-1594「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
+    const mutualEnemy = { battle: [inst("SPEC-E3000", "a"), inst("SPEC-C2", "other")], rush: [inst("SPEC-E3000", "b")] };
+    const s = resolveAll(attackSettled(ncAt("XG1-003:be", 5, {}, mutualEnemy, EXTRA), "XG1-003:be", "SPEC-E3000:a"));
+    expect(zoneOf(s, "player1", "XG1-003:be")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E3000:a")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E3000:b")).toBe("discard");
     expect(zoneOf(s, "player2", "SPEC-C2:other")).toBe("battle");
   });
 

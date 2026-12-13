@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxg4b5hfnr",
+  "name": "対戦記録のデッキ（サイクロード・メンテナンス・人類の進化）",
+  "source": "本番の対戦記録 custom:dmxg4b5hfnr",
+  "entries": [
+    {
+      "cardId": "BK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-015",
+      "count": 3
+    },
+    {
+      "cardId": "RK-098",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-045",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-068",
+      "count": 3
+    }
+  ]
+}

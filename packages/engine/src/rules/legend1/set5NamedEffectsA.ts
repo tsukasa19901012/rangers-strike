@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP/SP 補正、バトル進入・アタック・支払いの制限）。
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
+import { unitFeatures } from "../addedFeatures";
 import { magiTicketCounterCandidates } from "./set5NamedEffects";
 import { placeDarkArmorAsDamage } from "./set6NamedEffects348";
 import { lookCtx, openDeckLook } from "../deckLook";
@@ -39,6 +40,7 @@ import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEf
 import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { optionalApplyWithSwaps, swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -187,7 +189,7 @@ export function operationPaymentCategories(
   if (!player.rush.some((c) => c.cardId === "RS-292")) return categories;
   const present = new Set<Category>();
   for (const cmd of player.command) {
-    for (const cat of effectiveCommandCategories(player, state.definitions, cmd.cardId)) present.add(cat);
+    for (const cat of effectiveCommandCategories(player, state.definitions, cmd)) present.add(cat);
   }
   return present.size > 0 ? [...present] : categories;
 }
@@ -537,8 +539,9 @@ function resolveDaikaen(state: GameState, playerId: PlayerId, instanceId: string
 
 export const ROAR_CONFIRM_EFFECT_ID = "daihoukou_reveal";
 
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
 registerOptionalEffect(ROAR_CONFIRM_EFFECT_ID, {
-  apply: (state, pending) => {
+  apply: optionalApplyWithSwaps("rs293_roar_swaps", 3, (_s, p) => opponent(p.playerId), (state, pending) => {
     const enemyId = opponent(pending.playerId);
     const revealed = state.players[enemyId].deck.slice(0, 3);
     if (revealed.length === 0) return promoteDeferredBattleEntry(state);
@@ -570,7 +573,7 @@ registerOptionalEffect(ROAR_CONFIRM_EFFECT_ID, {
       "top",
     );
     return order ? openEffectChoice(next, order) : promoteDeferredBattleEntry(next);
-  },
+  }),
 });
 
 // ---------------------------------------------------------------------------
@@ -886,6 +889,8 @@ const CHOICE_RESOLVERS: Record<string, ChoiceResolver> = {
   [DARK_LAW_STACK_EFFECT_ID]: resolveDarkLawStack,
   [CITY_GUARDIANS_EFFECT_ID]: resolveCityGuardians,
 };
+// SR-006【超忍法・分身魔球】: RS-257【予告ホームラン】でオモテにする敵軍山札の上を、持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, HOMERUN_REVEAL_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 /** 「好きな数」選んで確定できる選択（confirm_effect_choice を出す）。 */
 export function isSet5AConfirmableChoice(pending: PendingEffectChoice): boolean {
@@ -1248,8 +1253,12 @@ export function openGiantBombWindow(before: GameState, after: GameState): GameSt
   const prevField = fieldUnits(before, ownerId);
   const fresh = giantBombAvailable(after, ownerId) && turnPlayer !== ownerId
     ? owner.discard
-        .filter((c) => hasFeature(after, c.cardId, "怪人"))
-        .filter((c) => prevField.some((p) => p.instanceId === c.instanceId))
+        .filter((c) => {
+          // 撃破される前（場にいたとき）の特徴で見る。RS-461【忍法花夢幻】などで「怪人」を追加されたユニットも当たる
+          // （atwiki/page-824 コメント「条件を満たしているので、使用することができます。」）。
+          const prev = prevField.find((p) => p.instanceId === c.instanceId);
+          return !!prev && (hasFeature(after, c.cardId, "怪人") || unitFeatures(before, ownerId, prev).includes("怪人"));
+        })
         .map((c) => c.instanceId)
     : [];
   const deferred = after.deferredGiantBomb;

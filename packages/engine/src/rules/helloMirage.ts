@@ -1,6 +1,7 @@
 import type { Category } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getDefinition, isSmallUnit, unitEffectiveCategories } from "../core/catalog";
+import { logicalBattlePosition } from "./battleLine";
 
 const HELLO_MIRAGE_CARD_ID = "RS-407";
 
@@ -40,10 +41,9 @@ export function canStrikeWithHelloMirage(
   const unique = new Set(requiredPositions);
   if (unique.size !== 1) return false;
 
-  const battleIndex = state.players[playerId].battle.findIndex(
-    (card) => card.instanceId === instance.instanceId,
-  );
-  if (battleIndex < 0) return true;
+  // 並び順はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  const position = logicalBattlePosition(state.players[playerId].battle, instance.instanceId);
+  if (position === null) return true;
 
-  return battleIndex + 1 === requiredPositions[0];
+  return position === requiredPositions[0];
 }

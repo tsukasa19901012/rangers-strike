@@ -130,6 +130,27 @@ describe("RS-582 魔導神官メーミィ", () => {
     expect(zoneOf(s, "player1", "RS-247:k1")).toBe("hand");
   });
 
+  it("RS-582: 【メー・メガロ】自軍エリアに2体いれば、それぞれ発動して1枚ずつ（計2枚）手札に加えられる（出典: atwiki/page-1196・docs/rules/06-effects-timing.md R-TIME-05）", () => {
+    let s = useCard(enemyRush({ rush: [inst("RS-582", "m1"), inst("RS-582", "m2")] }), "player1", "RS-247:c");
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-582:m1");
+    s = pick(s, "RS-247:k1");
+    // 2体目の選択が続き、1体目で加えたカードはもう選べない（2026-12-11 までは1回で終わっていた）。
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-582:m2");
+    expect(choiceIds(s)).toEqual(["RS-247:k2"]);
+    s = resolveAll(pick(s, "RS-247:k2"));
+    expect(zoneOf(s, "player1", "RS-247:k1")).toBe("hand");
+    expect(zoneOf(s, "player1", "RS-247:k2")).toBe("hand");
+  });
+
+  it("RS-582: 【メー・メガロ】2体いても、1体目で加えなかったときも2体目は発動できる（出典: atwiki/page-1196「手札に加えてもよい」）", () => {
+    let s = useCard(enemyRush({ rush: [inst("RS-582", "m1"), inst("RS-582", "m2")] }), "player1", "RS-247:c");
+    s = skip(s);
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-582:m2");
+    s = resolveAll(pick(s, "RS-247:k1"));
+    expect(zoneOf(s, "player1", "RS-247:k1")).toBe("hand");
+    expect(zoneOf(s, "player1", "RS-247:k2")).toBe("deck");
+  });
+
   it("RS-582: 【メー・メガロ】メーミィが自軍エリアになければ、カウンターが捨札になっても手札に加えない（出典: atwiki/page-1196「これが自軍エリアにある間」）", () => {
     const s = resolveAll(useCard(enemyRush({ rush: [], discard: [inst("RS-582", "m")] }), "player1", "RS-247:c"));
     expect(zoneOf(s, "player1", "RS-247:c")).toBe("discard");

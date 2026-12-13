@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxcpr560pk",
+  "name": "対戦記録のデッキ（世界忍者戦・タイガーレンジャー・スーパー戦隊アドレスブック）",
+  "source": "本番の対戦記録 custom:dmxcpr560pk",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RM-007",
+      "count": 3
+    },
+    {
+      "cardId": "RS-041",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "RS-488",
+      "count": 3
+    },
+    {
+      "cardId": "RS-489",
+      "count": 3
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "SX-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-013",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 3
+    }
+  ]
+}

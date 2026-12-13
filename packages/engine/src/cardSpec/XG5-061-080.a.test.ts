@@ -96,6 +96,15 @@ describe("XG5-061 バッファローアンデッド", () => {
     expect(zoneOf(s, "player2", "SPEC-MECHA-M:m")).toBe("rush");
     expect(zoneOf(s, "player2", "TST-UNIT-0:o")).toBe("rush");
   });
+
+  it("XG5-061:【スペード8－マグネット】— 出した敵軍ユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダー［メカ］の※で、XG5-061 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12）", () => {
+    let s = rushedInstead(rushBoard({ hand: [inst("XG5-061", "x")], power: powerCards(4), command: releasedCat("DA", 1) }, { rush: [inst("RM-034", "tg")] }, EXTRA), "XG5-061:x");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XG5-061");
+    s = pick(s, "RM-034:tg");
+    expect(zoneOf(s, "player2", "RM-034:tg")).toBe("battle");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RM-034");
+    expect(s.pendingEffectChoice?.playerId).toBe("player1");
+  });
 });
 
 // ===========================================================================

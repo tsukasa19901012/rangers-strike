@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxk4oj79nx",
+  "name": "対戦記録のデッキ（カブトゼクター・クロックアップ・タイムグリーン）",
+  "source": "本番の対戦記録 custom:dmxk4oj79nx",
+  "entries": [
+    {
+      "cardId": "BK-017",
+      "count": 3
+    },
+    {
+      "cardId": "PR-020",
+      "count": 2
+    },
+    {
+      "cardId": "RK-021",
+      "count": 3
+    },
+    {
+      "cardId": "RK-054",
+      "count": 2
+    },
+    {
+      "cardId": "RK-055",
+      "count": 2
+    },
+    {
+      "cardId": "RK-065",
+      "count": 2
+    },
+    {
+      "cardId": "RK-071",
+      "count": 2
+    },
+    {
+      "cardId": "RK-135",
+      "count": 2
+    },
+    {
+      "cardId": "RK-136",
+      "count": 2
+    },
+    {
+      "cardId": "RK-233",
+      "count": 2
+    },
+    {
+      "cardId": "RS-024",
+      "count": 2
+    },
+    {
+      "cardId": "RS-219",
+      "count": 2
+    },
+    {
+      "cardId": "RS-220",
+      "count": 3
+    },
+    {
+      "cardId": "RS-221",
+      "count": 2
+    },
+    {
+      "cardId": "RS-222",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-065",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-061",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-043",
+      "count": 3
+    }
+  ]
+}

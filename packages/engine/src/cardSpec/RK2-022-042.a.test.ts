@@ -213,6 +213,13 @@ describe("RK-022 ライダーパス", () => {
     expect(opened.pendingEffectChoice?.optional).toBe(true);
   });
 
+  // 2026-12-09 共有盤面（uDCPUMBY）: ユニットを選んだときのログの行が1文字ずつに分かれてログに入っていた（文字列をスプレッドしていた）。
+  it("RK-022: ユニットを選んだときのログは1行で入る（1文字ずつに分かれない）", () => {
+    const s = swap(passBoard([inst("SPEC-DENO", "u")], [inst("SPEC-DENO2", "s")]), "SPEC-DENO2:s", "SPEC-DENO:u");
+    expect(s.log.some((l) => l.includes("rider_pass_unit:SPEC-DENO->SPEC-DENO2"))).toBe(true);
+    expect(s.log.filter((l) => l.length <= 1)).toEqual([]);
+  });
+
   // 公式 Q2「文字通り置き換えるだけですので、ライド状態を維持したまま、重ねているユニットカードだけを置き換えます。」
   it("RK-022: 公式Q&A — ビークルにライドしているユニットと置き換えても、ライド状態のまま（出典: grnrngr/faq-rider-1 RK-022 Q2・atwiki/page-128 Q2）", () => {
     const s = swap(passBoard(ridingPair("SPEC-DENO-RC", "u", "RK-058", "v"), [inst("SPEC-DENO2", "s")]), "SPEC-DENO2:s", "SPEC-DENO-RC:u");

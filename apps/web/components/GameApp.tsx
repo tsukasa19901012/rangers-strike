@@ -1608,7 +1608,8 @@ export function GameApp() {
     const vehicles: Array<{ instanceId: string; card: CardDefinition }> = [];
     for (const action of legalActions) {
       if (action.type !== "resolve_chase") continue;
-      const vehicle = state.players[HUMAN_PLAYER].rush.find(
+      // バトルエリアにあるライドされていないビークルも乗り換え先になる（R-KW-CHASE-02）。
+      const vehicle = [...state.players[HUMAN_PLAYER].rush, ...state.players[HUMAN_PLAYER].battle].find(
         (c) => c.instanceId === action.newVehicleInstanceId,
       );
       if (!vehicle) continue;

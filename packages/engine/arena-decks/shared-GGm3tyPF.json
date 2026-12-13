@@ -1,0 +1,143 @@
+{
+  "id": "shared-GGm3tyPF",
+  "name": "ショウワライダーデッキ",
+  "source": "共有デッキ /?d=GGm3tyPF",
+  "entries": [
+    {
+      "cardId": "BK-001",
+      "count": 1
+    },
+    {
+      "cardId": "BK-002",
+      "count": 1
+    },
+    {
+      "cardId": "RK-001",
+      "count": 1
+    },
+    {
+      "cardId": "RK-003",
+      "count": 1
+    },
+    {
+      "cardId": "RK-007",
+      "count": 1
+    },
+    {
+      "cardId": "RK-008",
+      "count": 1
+    },
+    {
+      "cardId": "RK-011",
+      "count": 1
+    },
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RK-020",
+      "count": 1
+    },
+    {
+      "cardId": "RK-023",
+      "count": 1
+    },
+    {
+      "cardId": "RK-024",
+      "count": 1
+    },
+    {
+      "cardId": "RK-026",
+      "count": 3
+    },
+    {
+      "cardId": "RK-073",
+      "count": 1
+    },
+    {
+      "cardId": "RK-074",
+      "count": 1
+    },
+    {
+      "cardId": "RK-095",
+      "count": 1
+    },
+    {
+      "cardId": "RK-097",
+      "count": 1
+    },
+    {
+      "cardId": "RK-098",
+      "count": 1
+    },
+    {
+      "cardId": "RK-100",
+      "count": 1
+    },
+    {
+      "cardId": "RK-134",
+      "count": 1
+    },
+    {
+      "cardId": "RK-159",
+      "count": 1
+    },
+    {
+      "cardId": "RK-164",
+      "count": 1
+    },
+    {
+      "cardId": "RK-175",
+      "count": 1
+    },
+    {
+      "cardId": "RK-176",
+      "count": 1
+    },
+    {
+      "cardId": "RK-254",
+      "count": 1
+    },
+    {
+      "cardId": "RK-274",
+      "count": 2
+    },
+    {
+      "cardId": "SK-002",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-049",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-051",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-045",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-031",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-032",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-033",
+      "count": 1
+    }
+  ]
+}

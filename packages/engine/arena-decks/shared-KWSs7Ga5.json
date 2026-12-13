@@ -1,0 +1,67 @@
+{
+  "id": "shared-KWSs7Ga5",
+  "name": "アドベンチャー",
+  "source": "共有デッキ /?d=KWSs7Ga5",
+  "entries": [
+    {
+      "cardId": "RK-012",
+      "count": 2
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RS-030",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-139",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "RS-611",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-051",
+      "count": 3
+    },
+    {
+      "cardId": "XP-023",
+      "count": 2
+    }
+  ]
+}

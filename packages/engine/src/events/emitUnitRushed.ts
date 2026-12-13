@@ -1,6 +1,7 @@
 import type { EffectRushTrigger, GameState, PlayerId } from "../types/game";
 import { findInZone, updatePlayer } from "../core/helpers";
-import { effectiveBp } from "../core/catalog";
+import { effectiveBp, getDefinition } from "../core/catalog";
+import { findCardOwner } from "../rules/fieldLookup";
 import type { RushEffectOutcome } from "../rules/rushEffects";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
 import { openRushCounterWindow } from "../rules/rushEffects";
@@ -10,6 +11,7 @@ import { buildUnitRushedEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 import { resolveUntilBlocked } from "./EventResolver";
+import { openKeyHolderWishDraw, takeKeyHolderWishSources } from "../rules/legend1/set8NamedEffectsB";
 
 /**
  * ラッシュ配置後に `UnitRushed` を発火し、効果解決後にカウンター窓を開く。
@@ -33,6 +35,9 @@ export function emitUnitRushedAndFinalize(
     ...state,
     rushedBpSnapshot: { instanceId: rushedInstanceId, bp: effectiveBp(state, rusherPlayerId, found.card) },
   };
+  // RS-558【鍵の持ち主の願い】: 追加条件を実行して満たしたときに場にあったガンマジン（「ラッシュしたとき」の処理で場を離れても発動する）。
+  const wish = takeKeyHolderWishSources(state, rusherPlayerId, rushedInstanceId);
+  state = wish.state;
   const queue = new EventQueue();
   queue.enqueue(
     buildUnitRushedEvent({
@@ -46,7 +51,13 @@ export function emitUnitRushedAndFinalize(
     }),
   );
 
-  const resolved = resolveUntilBlocked(state, queue, getEngineEventDispatcher());
+  const resolvedRaw = resolveUntilBlocked(state, queue, getEngineEventDispatcher());
+  // RS-558【鍵の持ち主の願い】: 追加条件を実行して満たしたラッシュのドロー。ラッシュしたときの処理なので、モーフ・カウンター
+  // （「ラッシュされたとき」）の窓より前に開く（相手のモーフの順番の窓が先に開くと、ドローの選択が操作できずに消えていた）。
+  const resolved = {
+    ...resolvedRaw,
+    state: openKeyHolderWishDraw(resolvedRaw.state, rusherPlayerId, wish.sources, phasePlayerId),
+  };
   if (hasPendingPromptBlockingEffectRush(resolved.state)) {
     // ルール: R-RUSH-30 — 「ラッシュされたとき」の窓は、ラッシュしたユニットの「ラッシュしたとき」の
     // 効果とそれに誘発する処理をすべて終えてから開く。選択待ちが解けたら窓を開く（applyAction の後処理）。
@@ -67,12 +78,23 @@ export function emitUnitRushedAndFinalize(
 }
 
 /** 「ラッシュされたとき」の窓（モーフ → カウンター）を開く。 */
+function isVehicleOnField(state: GameState, instanceId: string): boolean {
+  const located = findCardOwner(state, instanceId);
+  if (!located) return false;
+  const card = findInZone(state.players[located.playerId], located.zone, instanceId)?.card;
+  return !!card && getDefinition(state.definitions, card.cardId)?.type === "vehicle";
+}
+
 function openRushReactionWindows(
   state: GameState,
   rusherPlayerId: PlayerId,
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): { state: GameState; counterPending: boolean } {
+  // ここで開くのは、ほかのカードの「ユニットがラッシュされたとき」「ユニットをラッシュしたとき」（モーフ・疾風流超忍法等のカウンター・
+  // ガタックバルカン等）だけ。ビークルはユニットではないので、ビークルのラッシュには反応しない（R-CARD-04。
+  // X 報告 2026-12-12: ビークルのラッシュに疾風流超忍法を使えた）。ビークル自身の「これをラッシュしたとき」は別の経路。
+  if (isVehicleOnField(state, rushedInstanceId)) return { state, counterPending: false };
   // ルール: R-TIME-01 — 「ラッシュしたとき」の効果（選択を含む）をすべて解決したあとの「ラッシュされたとき」。
   // RS-318 ドギー・クルーガー【出動指令】の選択が開けば、それを解決してからモーフ・カウンターの窓を開く
   // （deferredRushReaction → core/applyAction.ts の後処理 openDeferredRushReaction）。
@@ -222,7 +244,29 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       ...nextState,
       effectRushTriggerQueue: rest.length > 0 ? rest : undefined,
     };
-    if (!findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) continue;
+    if (head.battleEntry) {
+      // 効果で直接バトルエリアに出たユニット: 「ラッシュされたとき」の窓（敵軍のモーフ、続いてカウンター）を開く
+      // （誘発は settleEffectRushes で処理済み）。直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01/02）なので、
+      // 疾風流超忍法・宏のオルゴール時計も使える（grnrngr/faq-card-1 RS-009 Q2、atwiki XG6-005 Q【マジカルショータイム】×RS-026。
+      // 2026-12-11 報告: 敵軍ターン中に XG4-059【自律変形】で出した自軍オートバジンBMに RK-012 が使えなかった）。
+      // ラッシュされたユニットが先に場を離れていても（XG2-063【鬼幻術・鬼火】等）、モーフの窓は開く（R-KW-MORPH-03）。カウンターの窓は場にあるときだけ。
+      const onField = !!findInZone(nextState.players[head.rusherPlayerId], "battle", head.instanceId);
+      const withMorph = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId, "effect", {
+        directBattleEntry: true,
+      });
+      nextState =
+        withMorph.pendingMorph || withMorph.pendingEffectChoice !== nextState.pendingEffectChoice || !onField
+          ? withMorph
+          : openRushCounterWindow(withMorph, head.rusherPlayerId, head.instanceId, head.phasePlayerId);
+      continue;
+    }
+    if (!findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) {
+      // 「ラッシュしたとき」の選択の間にラッシュされたユニットが場を離れた: モーフの窓だけ開く（R-KW-MORPH-03）。
+      if (head.windowOnly) {
+        nextState = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId);
+      }
+      continue;
+    }
     if (head.windowOnly) {
       nextState = openRushReactionWindows(
         nextState,
@@ -271,8 +315,12 @@ export function openDeferredRushReaction(state: GameState): GameState {
   const deferred = state.deferredRushReaction;
   if (!deferred || hasPendingPromptBlockingEffectRush(state)) return state;
   const cleared: GameState = { ...state, deferredRushReaction: undefined };
-  const rushed = findInZone(cleared.players[deferred.rusherPlayerId], "rush", deferred.rushedInstanceId);
-  if (!rushed) return { ...cleared, activePlayer: deferred.phasePlayerId };
+  const rusher = cleared.players[deferred.rusherPlayerId];
+  const onField = !!(
+    findInZone(rusher, "rush", deferred.rushedInstanceId) || findInZone(rusher, "battle", deferred.rushedInstanceId)
+  );
+  // 先に解決した「ラッシュされたとき」（XG2-063【鬼幻術・鬼火】・RK-160【ナノロボット散布実験】等）でラッシュされたユニットが
+  // 場を離れても、モーフは発動できる（R-KW-MORPH-03・atwiki/page-1294 A6）。カウンターの窓は場にあるときだけ。
   const withMorph = openMorphReactionWindow(
     { ...cleared, activePlayer: deferred.phasePlayerId },
     deferred.rusherPlayerId,
@@ -280,6 +328,7 @@ export function openDeferredRushReaction(state: GameState): GameState {
     deferred.phasePlayerId,
   );
   if (withMorph.pendingMorph || withMorph.pendingEffectChoice) return withMorph;
+  if (!onField) return withMorph;
   return openRushCounterWindow(
     withMorph,
     deferred.rusherPlayerId,

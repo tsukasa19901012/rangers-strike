@@ -529,6 +529,24 @@ describe("RS-311 ゴウライスタッグ", () => {
     expect(attackTargets(s, "TST-UNIT-0:w", "player2")).toContain("RS-311:st");
   });
 
+  it("RS-311: リリース状態のカードが MA／ET なら、MA（含まれる）と MA／ET／WB（含む）の敵軍ユニットにはアタックされず、MA／WB にはアタックされる（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）", () => {
+    const C = sUnit("SPEC-C-MAET", { category: ["MA", "ET"] as never, bp: 1000 });
+    const A1 = sUnit("SPEC-A-MA", { category: "MA", bp: 9000, sp: undefined });
+    const A2 = sUnit("SPEC-A-MAETWB", { category: ["MA", "ET", "WB"] as never, bp: 9000, sp: undefined });
+    const A3 = sUnit("SPEC-A-MAWB", { category: ["MA", "WB"] as never, bp: 9000, sp: undefined });
+    const s = st(
+      {
+        activePlayer: "player2",
+        player1: { battle: [inst("RS-311", "st"), inst("TST-UNIT-0", "x")], command: [released("SPEC-C-MAET", "c")] },
+        player2: { battle: [inst("SPEC-A-MA", "a1"), inst("SPEC-A-MAETWB", "a2"), inst("SPEC-A-MAWB", "a3")], deck: deckCards(3, "e") },
+      },
+      [...SPECS, C, A1, A2, A3],
+    );
+    expect(attackTargets(s, "SPEC-A-MA:a1", "player2")).not.toContain("RS-311:st");
+    expect(attackTargets(s, "SPEC-A-MAETWB:a2", "player2")).not.toContain("RS-311:st");
+    expect(attackTargets(s, "SPEC-A-MAWB:a3", "player2")).toContain("RS-311:st");
+  });
+
   it("RS-311: MA のカードがホールド状態（リリース状態でない）なら MA の敵軍ユニットにもアタックされる（出典: atwiki/page-481「リリース状態のカード」）", () => {
     const s = stagDefends([held("TST-OP-MA", "c")]);
     expect(attackTargets(s, "SPEC-MA-S:a", "player2")).toContain("RS-311:st");

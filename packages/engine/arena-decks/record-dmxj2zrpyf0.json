@@ -1,0 +1,99 @@
+{
+  "id": "record-dmxj2zrpyf0",
+  "name": "対戦記録のデッキ（メガヘラクレス・ビートルーダー・バイクル）",
+  "source": "本番の対戦記録 custom:dmxj2zrpyf0",
+  "entries": [
+    {
+      "cardId": "RK-250",
+      "count": 1
+    },
+    {
+      "cardId": "RM-010",
+      "count": 1
+    },
+    {
+      "cardId": "RM-051",
+      "count": 3
+    },
+    {
+      "cardId": "RM-052",
+      "count": 3
+    },
+    {
+      "cardId": "RM-053",
+      "count": 2
+    },
+    {
+      "cardId": "RM-054",
+      "count": 1
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RM-056",
+      "count": 1
+    },
+    {
+      "cardId": "RM-057",
+      "count": 1
+    },
+    {
+      "cardId": "RS-195",
+      "count": 2
+    },
+    {
+      "cardId": "RS-196",
+      "count": 2
+    },
+    {
+      "cardId": "RS-361",
+      "count": 2
+    },
+    {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-092",
+      "count": 1
+    }
+  ]
+}

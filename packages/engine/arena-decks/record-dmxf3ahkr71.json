@@ -1,0 +1,111 @@
+{
+  "id": "record-dmxf3ahkr71",
+  "name": "対戦記録のデッキ（クルマジックパワー・圧縮冷凍・守護獣ティラノザウルス）",
+  "source": "本番の対戦記録 custom:dmxf3ahkr71",
+  "entries": [
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-024",
+      "count": 3
+    },
+    {
+      "cardId": "RS-035",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-043",
+      "count": 3
+    },
+    {
+      "cardId": "RS-046",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 3
+    },
+    {
+      "cardId": "RS-051",
+      "count": 3
+    },
+    {
+      "cardId": "RS-052",
+      "count": 3
+    },
+    {
+      "cardId": "RS-053",
+      "count": 3
+    },
+    {
+      "cardId": "RS-087",
+      "count": 3
+    },
+    {
+      "cardId": "RS-089",
+      "count": 3
+    },
+    {
+      "cardId": "RS-106",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-124",
+      "count": 3
+    },
+    {
+      "cardId": "RS-218",
+      "count": 3
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "RS-245",
+      "count": 3
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-301",
+      "count": 2
+    },
+    {
+      "cardId": "RS-302",
+      "count": 3
+    },
+    {
+      "cardId": "RS-303",
+      "count": 3
+    },
+    {
+      "cardId": "RS-340",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    }
+  ]
+}

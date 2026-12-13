@@ -836,5 +836,17 @@ describe("R-WIN-05 ダメージを置く山札がない場合", () => {
     expect(placed?.faceDown).toBe(true);
   });
 
-  it.todo("R-WIN-05: [未確定] オモテ向きパワーも山札も無いときにダメージを受けた場合の処理（R-WIN-03 適用の可否）（01-D14, 03-D8）");
+  // 2026-12-12 確定（TSU YA）: 「山札が0枚で、山札からパワーゾーンにダメージで置く際に置けない場合は負けとする」
+  it("R-WIN-05: オモテ向きパワーも山札も無いときにダメージを受けると、ダメージを置けないので負ける（出典: ユーザー決定 2026-12-12）", () => {
+    const next = strikeForOne({ power: [], deck: [] });
+    expect(next.players.player2.deckedOut).toBe(true);
+    expect(next.winner).toBe("player1");
+  });
+
+  it("R-WIN-05: 山札が0枚でも、裏返すオモテ向きのパワーがあれば負けない（山札から置く必要がない）（出典: ユーザー決定 2026-12-12・R-DMG-02）", () => {
+    const next = strikeForOne({ power: [inst("TST-OP", "up")], deck: [] });
+    expect(next.players.player2.deckedOut).toBeFalsy();
+    expect(next.winner).toBeNull();
+    expect(next.players.player2.damage).toBe(1);
+  });
 });

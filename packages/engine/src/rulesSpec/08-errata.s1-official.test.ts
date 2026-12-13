@@ -379,12 +379,21 @@ describe("R-ERR-RS003 バトルダンス", () => {
     return { s, u1, u2, u3, m };
   }
 
+  /** バトルダンスを発動し、ホールドするコマンドを選ぶ窓（リリース状態が3つ以上のとき）が開いたら先頭から2つ選ぶ。 */
+  function dance(s0: ReturnType<typeof danceState>["s"], action: Parameters<typeof act>[1]) {
+    let s = act(s0, action);
+    while (s.pendingEffectChoice?.effectId === "rs003_battle_dance_hold") s = act(s, legalOfType(s, "resolve_effect_choice")[0]!);
+    return s;
+  }
+
   it("R-ERR-RS003: 1回の発動はコマンド2つホールドで自軍Sユニット1体だけを戻す（出典: grnrngr/errata RS-003）", () => {
     const { s: s0 } = danceState(4);
     const first = legalOfType(s0, "battle_dance_retreat")[0];
     expect(first).toBeDefined();
-    expect(first!.commandInstanceIds).toHaveLength(2);
-    const s = act(s0, first!);
+    const opened = act(s0, first!);
+    // リリース状態のコマンドが3つ以上なら、ホールドする2つをチェック式の窓で選ぶ（2026-12-11 ユーザー要望）。
+    expect(opened.pendingEffectChoice).toMatchObject({ effectId: "rs003_battle_dance_hold", kind: "select_command", selectCount: 2 });
+    const s = dance(s0, first!);
     expect(s.players.player1.command.filter((c) => c.commandHeld).length).toBe(2);
     expect(s.players.player1.rush).toHaveLength(1);
     expect(s.players.player1.battle).toHaveLength(3);
@@ -400,10 +409,10 @@ describe("R-ERR-RS003 バトルダンス", () => {
   // card_1.html RS-003:「コマンドをホールドできる限り、繰り返し発動できます」
   it("R-ERR-RS003: 公式Q&A — リリース状態コマンド4つなら2体まで戻せる（繰り返し発動）（出典: grnrngr/faq-card-1 RS-003）", () => {
     let { s } = danceState(4);
-    s = act(s, legalOfType(s, "battle_dance_retreat")[0]!);
+    s = dance(s, legalOfType(s, "battle_dance_retreat")[0]!);
     const second = legalOfType(s, "battle_dance_retreat")[0];
     expect(second).toBeDefined();
-    s = act(s, second!);
+    s = dance(s, second!);
     expect(s.players.player1.rush).toHaveLength(2);
     expect(s.players.player1.command.every((c) => c.commandHeld)).toBe(true);
     expect(legalOfType(s, "battle_dance_retreat")).toHaveLength(0);
@@ -411,7 +420,8 @@ describe("R-ERR-RS003 バトルダンス", () => {
 
   it("R-ERR-RS003: リリース状態コマンドが3つなら1体しか戻せない（出典: grnrngr/errata RS-003）", () => {
     let { s } = danceState(3);
-    s = act(s, legalOfType(s, "battle_dance_retreat")[0]!);
+    s = dance(s, legalOfType(s, "battle_dance_retreat")[0]!);
+    expect(s.players.player1.rush).toHaveLength(1);
     expect(legalOfType(s, "battle_dance_retreat")).toHaveLength(0);
   });
 

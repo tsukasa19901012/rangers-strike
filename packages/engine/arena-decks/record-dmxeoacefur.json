@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxeoacefur",
+  "name": "対戦記録のデッキ（守護獣プテラノドン・レスキューファイター・Vコマンダー）",
+  "source": "本番の対戦記録 custom:dmxeoacefur",
+  "entries": [
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-089",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 2
+    },
+    {
+      "cardId": "RS-167",
+      "count": 2
+    },
+    {
+      "cardId": "RS-223",
+      "count": 2
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-266",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 1
+    },
+    {
+      "cardId": "RS-548",
+      "count": 1
+    },
+    {
+      "cardId": "RS-670",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-027",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-015",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-009",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 2
+    }
+  ]
+}

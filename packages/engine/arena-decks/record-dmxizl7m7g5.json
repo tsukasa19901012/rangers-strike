@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxizl7m7g5",
+  "name": "対戦記録のデッキ（テンマレンジャー・ホウオウレンジャー・気伝武人龍星王）",
+  "source": "本番の対戦記録 custom:dmxizl7m7g5",
+  "entries": [
+    {
+      "cardId": "RS-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-205",
+      "count": 2
+    },
+    {
+      "cardId": "RS-206",
+      "count": 2
+    },
+    {
+      "cardId": "RS-207",
+      "count": 3
+    },
+    {
+      "cardId": "RS-208",
+      "count": 2
+    },
+    {
+      "cardId": "RS-209",
+      "count": 3
+    },
+    {
+      "cardId": "RS-246",
+      "count": 1
+    },
+    {
+      "cardId": "RS-290",
+      "count": 3
+    },
+    {
+      "cardId": "RS-291",
+      "count": 3
+    },
+    {
+      "cardId": "RS-293",
+      "count": 3
+    },
+    {
+      "cardId": "RS-294",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-011",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-012",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-013",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-015",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-017",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 3
+    }
+  ]
+}

@@ -416,9 +416,10 @@ export function cardHasComboNumber(cardId: string): boolean {
 }
 
 /**
- * ジョイントコンビネーションの「同カテゴリ」: 双方が共通のカテゴリを持てば同カテゴリ。
+ * ジョイントコンビネーションの「同カテゴリ」: 一方のカテゴリをもう一方がすべて持てば同カテゴリ
+ * （R-CAT-04、2026-12-12 利用者決定。(WB) と (ET+WB) は同じ、(ET+DA) と (DA+MA) は違う）。
  * 公式 Q&A（grnrngr/faq-card-3 RS-166 Q1）: バトルエリアで DA と MA を持つ「RS-166 ガインガイン」は、MA の
- * 「RS-224 トータスハンマー」からコンビネーションさせると「SP1」になる（全カテゴリの一致は求めない）。
+ * 「RS-224 トータスハンマー」からコンビネーションさせると「SP1」になる（MA は DA+MA に含まれる）。
  */
 export function partnerCategoryMatches(
   unitCategory: Category | Category[],
@@ -428,5 +429,6 @@ export function partnerCategoryMatches(
   const partnerCats = Array.isArray(partnerCategory)
     ? partnerCategory
     : [partnerCategory];
-  return unitCats.some((c) => partnerCats.includes(c));
+  if (unitCats.length === 0 || partnerCats.length === 0) return false;
+  return unitCats.every((c) => partnerCats.includes(c)) || partnerCats.every((c) => unitCats.includes(c));
 }

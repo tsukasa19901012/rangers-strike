@@ -14,13 +14,14 @@
  * 継続効果の判定（RM-011・RM-013・RM-014・RM-019・RM-020 の※）は rules/rm/rm1Fields.ts。
  * 選択の組み立ては rules/rk/rk16UnitEffects.ts と同じ。共通の部品（openAfter・proceed・moveFieldUnit 等）は rules/rm/rm2Effects.ts（RM-022〜RM-042）からも使う。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sameCardName, sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -28,6 +29,7 @@ import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyConfirmEffectChoice, openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { patchPlayer } from "../playerPatches";
 import { KIRIGAKURE_RULE_ID, addTurnFeatureModifier, unitFeatures } from "../addedFeatures";
@@ -39,6 +41,7 @@ import { rk1LeaveCounterConditionMet, rk1OngekiMarked } from "../rk/rk1NamedEffe
 import { rk11KyosukeTreatsAsWritten } from "../rk/rk11Fields";
 import { rk14ActsAsVehicle } from "../rk/rk14Fields";
 import { MULTI_PACK_CARD_ID, TURBO_UNIT_CARD_ID, hasRm1MultiPack, rm1CostNumber, rm1ResidentActive, rm1ResidentCount } from "./rm1Fields";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -419,7 +422,7 @@ CHOICE_RESOLVERS[BELT_UNIT_EFFECT_ID] = (state, playerId, instanceId) => {
 
 const KYOJU_EFFECT_ID = "rm004_kyoju_tokuso";
 
-function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function applyKyojuReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const pid = ctx.playerId;
   const enemyId = opponent(pid);
   const damage = state.players[pid].power.filter((c) => c.faceDown).length;
@@ -435,7 +438,7 @@ function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
       phasePlayerId: ctx.phasePlayerId,
       effectId: `${KYOJU_EFFECT_ID}_beast`,
       sourceCardId: "RM-004",
-      sourceInstanceId: ctx.operationInstanceId,
+      sourceInstanceId: ctx.sourceInstanceId,
       fromZone: "deck",
       candidates: beasts.map((c) => c.instanceId),
       maxCount: beasts.length,
@@ -466,12 +469,14 @@ function applyKyoju(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
     })
     .map((c) => c.instanceId);
   // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
-  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(next, pid), lookCtx(ctx), "RM-004"), detail: log };
+  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(next, pid), { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "RM-004"), detail: log };
   return {
-    state: openAfter(next, { ...base(ctxBase(ctx), "RM-004"), effectId: KYOJU_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
+    state: openAfter(next, { ...base({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "RM-004"), effectId: KYOJU_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
     detail: log,
   };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyKyoju = keywordRevealWithSwaps("rm004_kyoju_swaps", "RM-004", (s, c) => s.players[c.playerId].power.filter((x) => x.faceDown).length, applyKyojuReveal, undefined, (c) => opponent(c.playerId));
 
 CHOICE_RESOLVERS[KYOJU_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -1031,8 +1036,7 @@ CHOICE_RESOLVERS[INPUT_GUN_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const unit = findField(state, enemyId, instanceId);
   if (!unit) return { error: "invalid_target" };
-  const name = getDefinition(state.definitions, unit.cardId)?.name;
-  const matched = state.players[enemyId].discard.some((c) => isUnitCard(state, c.cardId) && sameCardName(getDefinition(state.definitions, c.cardId)?.name, name));
+  const matched = state.players[enemyId].discard.some((c) => isUnitCard(state, c.cardId) && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, unit.cardId)));
   let next = destroyAll(close(state, pending), pendingBase(pending), "RM-015", `${INPUT_GUN_EFFECT_ID}_destroy`, [instanceId]);
   if (matched) next = openAfter(next, { ...confirmChoice(pendingBase(pending), "RM-015", INPUT_GUN_RETURN_EFFECT_ID), resumeChoice: pending.resumeChoice });
   else next = proceed(next, pending);
@@ -1082,7 +1086,7 @@ CHOICE_SKIPPERS[STAR_PIECE_EFFECT_ID] = simpleSkip((s, pending) => shuffleDeck(s
 // 「自軍ユニットがバトルエリアに出たとき、自軍山札の上から1枚を見る。そのカードのカテゴリが、バトルエリアに出たユニットのカテゴリと同じなら、そのカードを
 //  自軍コマンドゾーンにホールド状態で置いてもよい（コマンドゾーンに置けるカードは通常5枚まで）。そうしないとき、そのカードを山札の上に戻すか下に戻すかを
 //  選択する。」（atwiki/page-885）
-// 1体出るたびに発動する（Q1）。ターンを問わない（敵軍ターン中に出たときも。カード評価）。「同じ」はカテゴリを1つでも共有すること。
+// 1体出るたびに発動する（Q1）。ターンを問わない（敵軍ターン中に出たときも。カード評価）。「同じ」は一方のカテゴリをもう一方がすべて持つこと（R-CAT-04、2026-12-12 利用者決定。10/20 の U-28 を置き換え）。
 // 出たかどうかは applyAction の前後でバトルエリアの自軍ユニットを比べる（どの経路で出ても数える。ビークル・ビークルとして扱うものは数えない）。
 // 選択は deck_top・deck_bottom・to_command（置けるとき）。
 
@@ -1095,7 +1099,7 @@ function trophyChoice(state: GameState, playerId: PlayerId, phasePlayerId: Playe
   const top = state.players[playerId].deck[0];
   if (!top) return null;
   const unitCats = categoriesOf(state, unitCardId);
-  const same = categoriesOf(state, top.cardId).some((c) => unitCats.includes(c));
+  const same = categorySetsMatch(categoriesOf(state, top.cardId), unitCats);
   const canPlace = same && state.players[playerId].command.length < COMMAND_ZONE_MAX;
   return {
     ...base({ playerId, phasePlayerId, sourceInstanceId: opInstanceId }, "RM-017"),
@@ -1173,7 +1177,7 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
     const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
     const choice = trophyChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId, trigger.unitCardId);
     if (!choice) continue;
-    next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: existing }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
+    next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
     break;
   }
   return { ...next, rm1PendingTriggers: queue.length > 0 ? queue : undefined };

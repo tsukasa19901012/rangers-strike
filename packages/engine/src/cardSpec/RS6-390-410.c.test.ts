@@ -111,6 +111,16 @@ describe("RS-404 マーフィーK9", () => {
     expect(zoneOf(s, "player1", "TST-UNIT-0:dx")).toBe("deck");
   });
 
+  // X の不具合報告（2026-12-09）「マーフィーK9 でマジレッドを選んでもマジフェニックスを持ってこられない」:
+  // 「〜としてつかえる」の別名を見ていなかった。別名はどの効果でも有効（atwiki/page-1668 Q1・page-1739）。
+  it("RS-404: 選んだユニットが別名（「マジフェニックス」としてつかえる マジレッド）を持つとき、その別名のカードも山札から選べる（出典: atwiki/page-561、atwiki/page-1668 Q1）", () => {
+    let s = rushMurphy({ rush: [inst("RS-057", "mr")], deck: [inst("RS-576", "mf"), inst("RS-577", "mr2"), inst("TST-UNIT-0", "dx")] });
+    s = pick(s, "RS-057:mr");
+    expect(choiceIds(s).sort()).toEqual(["RS-576:mf", "RS-577:mr2"]);
+    s = pick(s, "RS-576:mf");
+    expect(zoneOf(s, "player1", "RS-576:mf")).toBe("hand");
+  });
+
   it("RS-404: 「次の効果を発動できる」— 発動しないことを選べる（出典: atwiki/page-561「発動できる」）", () => {
     let s = rushMurphy({ rush: [inst("RS-405", "own")] });
     expect(canSkip(s)).toBe(true);
@@ -525,6 +535,21 @@ describe("RS-409 冥府神スレイプニル", () => {
     expect(spOf(s, "player1", "RS-409:s")).toBe(0);
   });
 
+  // 2026-12-08 報告「闇の戒律に重なったカードを計算していない」。常駐に重ねたカードも常駐置き場のカード（XG2-questions Q6・atwiki/page-688）。
+  it("RS-409: 常駐（RS-256 闇の戒律）にウラ向きに重ねたカードも常駐置き場のカードとして数える（闇の戒律＋重ね2枚 → BP7000・SP1）（出典: atwiki/page-598・XG2-questions Q6）", () => {
+    const kairitsu = { ...inst("RS-256", "k"), stackedCards: [{ ...inst("TST-UNIT-0", "x1"), faceDown: true }, { ...inst("TST-UNIT-0", "x2"), faceDown: true }] };
+    const s = st({ player1: { battle: [inst("RS-409", "s")], operation: [kairitsu], deck: deckCards(3) }, player2: { deck: deckCards(3, "e") } });
+    expect(bpOf(s, "player1", "RS-409:s")).toBe(7000);
+    expect(spOf(s, "player1", "RS-409:s")).toBe(1);
+  });
+
+  it("RS-409: 敵軍の常駐に重ねたカードも数える（敵軍の闇の戒律＋重ね1枚・自軍0 → BP6000・SP1）（出典: atwiki/page-598「自軍と敵軍の常駐置き場」）", () => {
+    const kairitsu = { ...inst("RS-256", "k"), stackedCards: [{ ...inst("TST-UNIT-0", "x1"), faceDown: true }] };
+    const s = st({ player1: { battle: [inst("RS-409", "s")], deck: deckCards(3) }, player2: { operation: [kairitsu], deck: deckCards(3, "e") } });
+    expect(bpOf(s, "player1", "RS-409:s")).toBe(6000);
+    expect(spOf(s, "player1", "RS-409:s")).toBe(1);
+  });
+
   it("RS-409: 追加条件 — 自軍コマンドを1つ捨札にしてラッシュできる（出典: atwiki/page-598「自軍コマンドを1つ捨札にする」）", () => {
     const s = st({ phase: "rush", player1: { hand: [inst("RS-409", "s")], command: [released("TST-OP-DA", "c"), released("TST-OP-DA", "c2")], power: powerCards(3), deck: deckCards(3) } });
     const r = rushVia(s, "player1", "RS-409:s", (a) => (a.zordMaterialInstanceIds as string[] | undefined)?.[0] === "TST-OP-DA:c2");
@@ -605,6 +630,24 @@ describe("RS-410 冥府神ドレイク", () => {
     const s = enter(st({ player1: { rush: [inst("RS-410", "d")], deck: deckCards(3) }, player2: { deck: deckCards(3, "e") } }), "RS-410:d");
     expect(spOf(s, "player1", "RS-410:d")).toBe(1);
     expect(canStrike(s, "RS-410:d")).toBe(true);
+  });
+
+  // 2026-12-08 報告「相手エリアにビークルしかない盤面で SP1 にならない」。ビークルはユニットではない（PR #122 と同じ）。
+  it("RS-410: 敵軍エリアにビークルしかなければ「SP1」になる（出典: atwiki/page-607「敵軍ユニットが1体もなければ」— ビークルはユニットではない）", () => {
+    const s = enter(
+      st({ player1: { rush: [inst("RS-410", "d")], deck: deckCards(3) }, player2: { rush: [inst("XG4-056", "v")], battle: [inst("RK-325", "v2")], deck: deckCards(3, "e") } }),
+      "RS-410:d",
+    );
+    expect(spOf(s, "player1", "RS-410:d")).toBe(1);
+    expect(canStrike(s, "RS-410:d")).toBe(true);
+  });
+
+  it("RS-410: ホールド状態で S ビークルとして扱う RK-280 だけなら「SP1」（出典: atwiki/page-607・RK-280「ホールド状態かライドされている間、Sビークルとして扱う」）", () => {
+    const s = enter(
+      st({ player1: { rush: [inst("RS-410", "d")], deck: deckCards(3) }, player2: { rush: [{ ...inst("RK-280", "v"), commandHeld: true }], deck: deckCards(3, "e") } }),
+      "RS-410:d",
+    );
+    expect(spOf(s, "player1", "RS-410:d")).toBe(1);
   });
 
   it("RS-410: 敵軍ラッシュエリアにユニットが1体でもいれば SP！のまま（出典: atwiki/page-607「1体もなければ」）", () => {

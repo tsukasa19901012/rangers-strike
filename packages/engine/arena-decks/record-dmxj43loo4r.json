@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxj43loo4r",
+  "name": "対戦記録のデッキ（疾風流超忍法・マジブルー・マーフィーK9）",
+  "source": "本番の対戦記録 custom:dmxj43loo4r",
+  "entries": [
+    {
+      "cardId": "RK-135",
+      "count": 1
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 1
+    },
+    {
+      "cardId": "RS-576",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-074",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-041",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-068",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

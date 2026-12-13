@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxjyr1f0co",
+  "name": "対戦記録のデッキ（ミラーワールド・デネブ・ダークレイダー）",
+  "source": "本番の対戦記録 custom:dmxjyr1f0co",
+  "entries": [
+    {
+      "cardId": "RK-016",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-280",
+      "count": 3
+    },
+    {
+      "cardId": "RM-057",
+      "count": 3
+    },
+    {
+      "cardId": "RM-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-080",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 1
+    }
+  ]
+}

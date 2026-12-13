@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxevvv9t88",
+  "name": "対戦記録のデッキ（マジブルー・天空大聖者マジエル・バトルシャーク）",
+  "source": "本番の対戦記録 custom:dmxevvv9t88",
+  "entries": [
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "RS-516",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-537",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    }
+  ]
+}

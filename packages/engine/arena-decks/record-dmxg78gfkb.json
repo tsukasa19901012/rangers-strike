@@ -1,0 +1,111 @@
+{
+  "id": "record-dmxg78gfkb",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・クルマジックパワー・守護獣プテラノドン）",
+  "source": "本番の対戦記録 custom:dmxg78gfkb",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-437",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-668",
+      "count": 3
+    },
+    {
+      "cardId": "RS-686",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-081",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 1
+    }
+  ]
+}

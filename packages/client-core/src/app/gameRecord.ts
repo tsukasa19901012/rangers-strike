@@ -35,6 +35,8 @@ export type GameRecord = {
   cpuDeckName?: string;
   /** The player's anonymous id (platform/settings.ts playerId), to count players. Not in the public repository either. */
   player?: string;
+  /** Who took the first turn (records before 2026-12 have none: player1, the human, went first). */
+  firstPlayer?: PlayerId;
   winner: PlayerId | null;
   turns: number;
   actions: GameAction[];
@@ -57,6 +59,7 @@ export function buildGameRecord(session: GameSession, at: number, player?: strin
     ...(o.humanCards && deckName(o.humanDeckName) ? { humanDeckName: deckName(o.humanDeckName) } : {}),
     ...(o.cpuCards && deckName(o.cpuDeckName) ? { cpuDeckName: deckName(o.cpuDeckName) } : {}),
     ...(player ? { player } : {}),
+    firstPlayer: session.state.firstPlayer,
     winner: session.winner,
     turns: session.state.turn,
     actions: session.actions,

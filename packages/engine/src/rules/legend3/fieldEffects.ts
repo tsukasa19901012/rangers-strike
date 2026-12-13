@@ -35,7 +35,7 @@ import { opponent } from "../../core/helpers";
 import { memoizePerCardInSearch } from "../../core/searchCache";
 import { promotedKeywordSpFloor } from "../../dsl/promotedKeywordBridge";
 import { legend2EffectiveSp } from "../legend2/fieldEffects";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { set5AEffectiveSp } from "../legend1/set5NamedEffectsA";
 import { set6BEffectiveSp, turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { set7AEffectiveSp } from "../legend1/set7NamedEffectsA";
@@ -51,6 +51,8 @@ import {
   sr003SpFloor,
   srBigBatonSpFloor,
 } from "../srEffects";
+import { alignedFractionSpIn, resolveInstanceSpValue } from "../fractionalSp";
+import { logicalBattlePosition } from "../battleLine";
 
 export function legend3FieldBpBonus(
   state: GameState,
@@ -103,6 +105,8 @@ export function legend3FieldBpBonus(
       bonus +=
         4000 *
         (countJointLGrant(instance, "oni_neck_last") + countJointLGrant(instance, "maximum_penetration"));
+      // XG4-088 仮面ライダーW・CC【旋風の右半身】「自軍ターン中、BP+3000され」（atwiki/page-2039）。
+      bonus += 3000 * countJointLGrant(instance, "kaze_no");
     }
   }
 
@@ -159,9 +163,8 @@ export function scorchingRoarBypassesHold(
   const def = getDefinition(state.definitions, cardId);
   if (def?.category !== "WB" || !isMediumUnit(state.definitions, cardId)) return false;
   if (!hasScorchingRoarOnField(state, playerId)) return false;
-  const unitName = def.name;
   return state.players[playerId].discard.some(
-    (c) => sameCardName(getDefinition(state.definitions, c.cardId)?.name, unitName),
+    (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
   );
 }
 
@@ -230,6 +233,17 @@ export function earthConquestDeclarationActive(
   return getDefinition(state.definitions, instance.cardId)?.features?.includes("メカ") ?? false;
 }
 
+/**
+ * 場のユニットの「SPが空欄」（atwiki/page-104）: カードの SP 欄が空欄で、いま SP を得ていない（SP0）。
+ * ※タクス・「SP1」になる効果などで SP を得ている間は空欄の対象ではない。分数 SP・「！」は SP 欄に記載があるので空欄ではない。
+ * 「本来のSPが空欄」はカードの SP 欄だけを見る（この関数は使わない）。
+ */
+export function fieldUnitSpBlank(state: GameState, ownerId: PlayerId, instance: CardInstance): boolean {
+  const printed = resolveInstanceSpValue(getDefinition(state.definitions, instance.cardId), instance);
+  if (printed !== undefined && printed !== null && (printed as unknown) !== "") return false;
+  return legend3EffectiveSp(state, ownerId, instance) <= 0;
+}
+
 /** RS-157 oni_neck_last: BP20000+ で自ターンにSP2付与。 */
 export function legend3EffectiveSp(
   state: GameState,
@@ -255,6 +269,14 @@ function legend3EffectiveSpUncached(
   if (instance.cardId === "RS-310" && effectiveBp(state, playerId, instance) >= 8000) sp = Math.max(sp, 1);
   // RS-364 ヘルサターン総統【黒き太陽神への忠誠】: 効果を得た S ユニットは BP8000以上のとき「SP1」になる（faq-card-6 RS-364 Q1）。
   if (hellSaturnGrantCount(state, playerId, instance) > 0 && effectiveBp(state, playerId, instance) >= 8000) {
+    sp = Math.max(sp, 1);
+  }
+  // XG4-088 仮面ライダーW・CC【旋風の右半身】: 能力を得た S ユニットは自軍ターン中、BP8000以上のとき「SP1」になる（atwiki/page-2039）。
+  if (
+    state.activePlayer === playerId &&
+    countJointLGrant(instance, "kaze_no") > 0 &&
+    effectiveBp(state, playerId, instance) >= 8000
+  ) {
     sp = Math.max(sp, 1);
   }
   sp = set5AEffectiveSp(state, playerId, instance, sp);
@@ -294,7 +316,7 @@ function legend3EffectiveSpUncached(
   // RM-051 メガヘラクレス【メガビートフォーメーション】（自軍エリアに「ビートルーダー」があれば「SP1」。rules/rm/rm3Fields.ts）。
   sp = rm3EffectiveSp(state, playerId, instance, sp);
   // XG5-051 仮面ライダーカブトHF ※・XG5-054【歩く完全ライダー図鑑】の「SP1」（rules/xg5/xg5Fields.ts）。
-  sp = xg5EffectiveSp(state, playerId, instance, sp);
+  sp = xg5EffectiveSp(state, playerId, instance, sp, alignedFractionSpIn);
   // XG7-007【龍撃剣＆獣奏剣】（BP8000以上のとき SP1。rules/xg7/xg7Fields.ts）。
   sp = xg7EffectiveSp(state, playerId, instance, sp);
   // XG1-011・XG1-012・XG1-020 の「SP1」になる継続効果（rules/xg1/xg1Fields.ts）。
@@ -347,8 +369,9 @@ function legend3EffectiveSpUncached(
   // XG7-008: SP1 when in battle position 2 or 3 and own MA command present
   if (instance.cardId === "XG7-008") {
     const player = state.players[playerId];
-    const battleIndex = player.battle.findIndex((c) => c.instanceId === instance.instanceId);
-    if (battleIndex === 1 || battleIndex === 2) {
+    // 2番目か3番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+    const position = logicalBattlePosition(player.battle, instance.instanceId);
+    if (position === 2 || position === 3) {
       const hasMACommand = player.command.some((c) => {
         const d = getDefinition(state.definitions, c.cardId);
         const cats = Array.isArray(d?.category) ? d.category : d?.category ? [d.category] : [];

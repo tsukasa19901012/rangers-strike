@@ -11,8 +11,10 @@
  *   core/legalActions.ts・core/applyAction.ts の activate_field_unit_ability）。
  * 継続効果（XG6-004 のブラスト・XG6-012・XG6-013・XG6-020・XG6-021 の能力）は rules/xg6/xg6Fields.ts。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
 import { openDeckLook } from "../deckLook";
+import { openXg5BattleEntryEffects } from "../xg5/xg5aEffects";
 import { isSameCardIdentity, matchesJointLPartnerById, matchesJointRPartnerById } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId, ZoneName } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
@@ -23,6 +25,7 @@ import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKey
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { openEffectChoice } from "../pendingChoices";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { planEffectRush, startEffectRush } from "../effectRush";
@@ -72,6 +75,7 @@ import {
 } from "./xg6Common";
 import { XG6_BLAST_RULE_ID, addXg6Mark, hasXg6Mark, xg6Marks, xg6MultiCategoryDiscardCount } from "./xg6Fields";
 import { loseDamageThreshold } from "../../core/createGame";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx, swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -276,7 +280,7 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
     .filter((c) => {
       const d = def(next, c.cardId);
       if (d?.type !== "unit" || d.size === "S") return false;
-      if (!printedCats(next, c.cardId).some((cat) => cats.includes(cat))) return false;
+      if (!categorySetsMatch(printedCats(next, c.cardId), cats)) return false; // R-CAT-04（2026-12-12）
       if (costNumber(next, c.cardId) - dmg > power) return false;
       return planEffectRush(next, playerId, c, true, true) !== null;
     })
@@ -291,6 +295,8 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
     log,
   };
 };
+// SR-006【超忍法・分身魔球】: 自軍ダメージの数だけオモテにする前に、手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, FIRE_MOUNTAIN_CONFIRM, (s, p) => Math.min(Math.max(0, s.players[p.playerId].damage), s.players[p.playerId].deck.length));
 
 /** 残りのカード（keep 以外）を山札の下に戻す（2枚以上なら順を選ぶ）。 */
 function fireMountainRest(state: GameState, pending: PendingEffectChoice, keep?: string): GameState {
@@ -576,6 +582,8 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
     logAction: "on_rush",
   });
   next = fx.logs.length > 0 ? { ...fx.state, log: [...fx.state.log, ...fx.logs] } : fx.state;
+  // バトルエリアに出たとき（魔法剣キングカリバー等）は、バトルの前に開く（バトルで撃破されても出たことは変わらない）。
+  next = openXg5BattleEntryEffects(next, playerId, [kaiserId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-005", `${SHOWTIME}:swap`) };
 };
 
@@ -618,12 +626,17 @@ CHOICE_CONFIRMERS[TRUMP_STRIKE] = (state, playerId) => {
 const BOUKEN_COMMAND = "xg6006_bouken_command";
 const BOUKEN_TARGET = "xg6006_bouken_target";
 
+function boukenCommandIds(state: GameState, playerId: PlayerId): string[] {
+  return state.players[playerId].command.filter((c) => isUnitDef(state, c.cardId) && isLR(state, c.cardId)).map((c) => c.instanceId);
+}
 function applyBoukenFlash(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (turnPlayer(state) !== ctx.playerId) return { state, detail: "xg6006:not_own_turn" };
-  const ids = state.players[ctx.playerId].command.filter((c) => isUnitDef(state, c.cardId) && isLR(state, c.cardId)).map((c) => c.instanceId);
+  const ids = boukenCommandIds(state, ctx.playerId);
   if (ids.length === 0) return { state, detail: "xg6006:no_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-006", BOUKEN_COMMAND, "select_command", ids, true)), detail: BOUKEN_COMMAND };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-006", BOUKEN_COMMAND, "select_command", ids, true), refreshOnOpen: { key: BOUKEN_COMMAND } }), detail: BOUKEN_COMMAND };
 }
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(BOUKEN_COMMAND, (state, c) => boukenCommandIds(state, c.playerId));
 
 CHOICE_RESOLVERS[BOUKEN_COMMAND] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -757,8 +770,20 @@ function runSword(state: GameState, ctx: BaseCtx): GameState {
   return orders.reduce((s, order) => openAfter(s, order), next);
 }
 
+// シュリケンジャーFM【超忍法・分身魔球】: お互いの山札の上2枚を、オモテにする前に持ち主の手札と差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+const SWORD_SWAPS_ENEMY = "xg6008_sword_swaps_enemy";
+type SwordStepCtx = DeckRevealStepCtx;
+const swordFromStep = (s: GameState, c: SwordStepCtx) => runSword(s, { playerId: c.playerId, phasePlayerId: c.phasePlayerId, sourceInstanceId: c.sourceInstanceId });
+const swordEnemySwaps = (s: GameState, c: SwordStepCtx) => revealWithSwaps(s, opponent(c.playerId), c, 2, SWORD_SWAPS_ENEMY, swordFromStep);
+registerDeckRevealStep("xg6008_sword_swaps_own", swordEnemySwaps);
+registerDeckRevealStep(SWORD_SWAPS_ENEMY, swordFromStep);
+function swordWithSwaps(state: GameState, ctx: BaseCtx): GameState {
+  const c: SwordStepCtx = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceCardId: "XG6-008", sourceInstanceId: ctx.sourceInstanceId };
+  return revealWithSwaps(state, ctx.playerId, c, 2, "xg6008_sword_swaps_own", swordEnemySwaps);
+}
+
 function applySword(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  return { state: runSword(state, ctxBase(ctx)), detail: "xg6008_sword" };
+  return { state: swordWithSwaps(state, ctxBase(ctx)), detail: "xg6008_sword" };
 }
 
 /** XG6-008 の（）内: OT を持つ自軍 L ユニットがバトルエリアに出たとき、コマンドゾーンのリリース状態のこれをホールドしてもよい。 */
@@ -778,7 +803,7 @@ CHOICE_CONFIRMERS[SWORD_COMMAND] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const cmd = state.players[playerId].command.find((c) => c.instanceId === pending.sourceInstanceId);
   if (!cmd || cmd.commandHeld) return finish(state, pending, "not_released");
-  return finish(state, pending, "hold", (s) => runSword(setHeld(s, playerId, cmd.instanceId, true), pendingBase(pending)));
+  return finish(state, pending, "hold", (s) => swordWithSwaps(setHeld(s, playerId, cmd.instanceId, true), pendingBase(pending)));
 };
 
 // ---------------------------------------------------------------------------
@@ -820,16 +845,21 @@ function hasTitanName(state: GameState, cardId: string): boolean {
   return (def(state, cardId)?.name ?? "").includes("タイタン") || TITAN_RUBY.some((id) => isCard(cardId, id));
 }
 
-function applyTitanNova(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  if (turnPlayer(state) !== ctx.playerId) return { state, detail: "xg6010:not_own_turn" };
-  const p = state.players[ctx.playerId];
-  const ids = [
+function titanNovaIds(state: GameState, playerId: PlayerId): string[] {
+  const p = state.players[playerId];
+  return [
     ...p.command.filter((c) => hasTitanName(state, c.cardId)),
     ...p.power.filter((c) => !c.faceDown && !!def(state, c.cardId)?.rushAdditionalCondition),
   ].map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: "xg6010:no_cost" };
-  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-010", TITAN_NOVA, "select_power", ids, true), xg6Meta: { limit: 2 } }), detail: TITAN_NOVA };
 }
+function applyTitanNova(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  if (turnPlayer(state) !== ctx.playerId) return { state, detail: "xg6010:not_own_turn" };
+  const ids = titanNovaIds(state, ctx.playerId);
+  if (ids.length === 0) return { state, detail: "xg6010:no_cost" };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-010", TITAN_NOVA, "select_power", ids, true), xg6Meta: { limit: 2 }, refreshOnOpen: { key: TITAN_NOVA } }), detail: TITAN_NOVA };
+}
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(TITAN_NOVA, (state, c) => titanNovaIds(state, c.playerId));
 
 function finishTitanNova(state: GameState, pending: PendingEffectChoice, ids: string[]): ChoiceOutcome2 {
   const playerId = pending.playerId;
@@ -1099,12 +1129,17 @@ CHOICE_CONFIRMERS[TORNADO] = (state, playerId) => {
 
 const PHONE = "xg6017_phone";
 
-function applyPhone(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const p = state.players[ctx.playerId];
-  const ids = [...p.command, ...p.power.filter((c) => !c.faceDown)].map((c) => c.instanceId);
-  if (ids.length === 0 || !ctx.triggerSourceInstanceId) return { state, detail: "xg6017:no_target" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-017", PHONE, "select_command", ids, true)), detail: PHONE };
+function phoneIds(state: GameState, playerId: PlayerId): string[] {
+  const p = state.players[playerId];
+  return [...p.command, ...p.power.filter((c) => !c.faceDown)].map((c) => c.instanceId);
 }
+function applyPhone(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  const ids = phoneIds(state, ctx.playerId);
+  if (ids.length === 0 || !ctx.triggerSourceInstanceId) return { state, detail: "xg6017:no_target" };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-017", PHONE, "select_command", ids, true), refreshOnOpen: { key: PHONE } }), detail: PHONE };
+}
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(PHONE, (state, c) => phoneIds(state, c.playerId));
 
 CHOICE_RESOLVERS[PHONE] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

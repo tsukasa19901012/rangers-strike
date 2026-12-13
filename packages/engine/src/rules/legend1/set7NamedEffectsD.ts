@@ -27,6 +27,7 @@ import { shuffleCards } from "../errataCardEffects";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { turnPlayerOf } from "./set6NamedEffectsB";
 import { set8DNamedTextNegated } from "./set8NamedEffectsD";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -972,6 +973,11 @@ CHOICE_RESOLVERS[GO_ON_SWORD_EFFECT_ID] = (state, playerId, instanceId) => {
   const done = pending.resumeChoice ? openEffectChoice(next, pending.resumeChoice) : promoteDeferredBattleEntry(next);
   return { state: done, log };
 };
+
+// SR-006【超忍法・分身魔球】: お互いの山札の上2枚を、オモテにする前に持ち主の手札と差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+// 後から包んだほうが先に開く。
+swapsBeforeResolve(CHOICE_RESOLVERS, GO_ON_SWORD_EFFECT_ID, 2, (_s, p) => opponent(p.playerId));
+swapsBeforeResolve(CHOICE_RESOLVERS, GO_ON_SWORD_EFFECT_ID, 2);
 
 export const GO_ON_SWORD_ORDER_EFFECT_ID = "rs515_go_on_sword_order";
 

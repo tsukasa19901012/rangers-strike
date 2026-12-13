@@ -10,6 +10,8 @@
  * - `collectRk11TurnEndQueue` / `openRk11TurnEndEntry`: RK-216・RK-218・RK-221・RK-222 で得た「ターンを終えるとき」（rules/turnEndingEffects.ts）。
  * 継続効果の判定（RK-215 の BP・SP1・RK-217・RK-220・RK-224・RK-225・RK-217／218 の※）は rules/rk/rk11Fields.ts。構成は rules/rk/rk10UnitEffects.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories } from "../../core/catalog";
@@ -41,6 +43,7 @@ import {
   RK11_SP1_RULE,
   rk11TurnPayloads,
 } from "./rk11Fields";
+import { swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -203,8 +206,9 @@ function costNumber(state: Pick<GameState, "definitions">, cardId: string): numb
   return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
 }
 
+/** カテゴリが同じか（一方が他方をすべて含めば同じ。R-CAT-04、2026-12-12 確定）。 */
 function sameCategories(a: string[], b: string[]): boolean {
-  return a.length > 0 && a.length === b.length && a.every((c) => b.includes(c));
+  return categorySetsMatch(a, b);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {
@@ -309,6 +313,13 @@ function applyLightningSlash(state: GameState, ctx: GrantKeywordContext): GrantK
     detail: LIGHTNING_EFFECT_ID,
   };
 }
+
+// ほかの選択（RM-059 異次元調達屋カブトで手札に加える等）の後ろで待ったあとに開くときは、そのときの手札から選ぶ（2枚未満なら開かない）。
+registerWaitingChoiceRefresher(LIGHTNING_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const hand = state.players[choice.playerId].hand;
+  return hand.length >= 2 ? { ...choice, validInstanceIds: hand.map((c) => c.instanceId) } : null;
+});
 
 function printedSp(state: Pick<GameState, "definitions">, cardId: string): number {
   const sp = getDefinition(state.definitions, cardId)?.sp;
@@ -428,7 +439,7 @@ CHOICE_RESOLVERS[RAY_BULLET_ANSWER_EFFECT_ID] = (state, playerId, instanceId) =>
 function applyGravitySlash(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const enemy = state.players[enemyId];
-  const kinds = new Set(enemy.command.flatMap((c) => effectiveCommandCategories(enemy, state.definitions, c.cardId)));
+  const kinds = new Set(enemy.command.flatMap((c) => effectiveCommandCategories(enemy, state.definitions, c)));
   const ids = enemy.battle
     .filter((c) => {
       const n = costNumber(state, c.cardId);
@@ -661,7 +672,7 @@ export const SHAKUNETSU_EFFECT_ID = "rk222_shakunetsu";
 
 function releasedMaCommands(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c.cardId).includes("MA")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c).includes("MA")).map((c) => c.instanceId);
 }
 
 function applyShakunetsu(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -732,6 +743,10 @@ CHOICE_CONFIRMERS[SHIPPU_EFFECT_ID] = (state, playerId) => {
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-223", `${SHIPPU_EFFECT_ID}:${names.join(",")}`) };
 };
+
+// SR-006【超忍法・分身魔球】: お互いの山札の上3枚を、オモテにする前に持ち主が手札のカードと差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, SHIPPU_EFFECT_ID, (s, p) => Math.min(3, s.players[opponent(p.playerId)].deck.length), (_s, p) => opponent(p.playerId));
+swapsBeforeConfirm(CHOICE_CONFIRMERS, SHIPPU_EFFECT_ID, (s, p) => Math.min(3, s.players[p.playerId].deck.length));
 
 /** ライドせずに出た威吹鬼の直前が特徴「猛士」を持つユニットなら RC の効果を発動する（rules/battleEntry.ts から呼ぶ）。対象外なら null。 */
 export function rk11IbukiOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {

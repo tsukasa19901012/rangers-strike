@@ -10,8 +10,9 @@ import { cardName, getDefinition } from "../core/catalog";
 import { updatePlayer, removeAt } from "../core/helpers";
 import { resolveLegend2OnDestroy } from "./legend2/destroyEffects";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
-import { startSelectUnitChoice, startSelectCommandChoice } from "./pendingChoices";
+import { startSelectUnitChoice } from "./pendingChoices";
 import { applyReanimate } from "./reanimate";
+import { openNamedReanimateChoice } from "./namedReanimateChoice";
 import { startSuperGekiRedChoice } from "./legend1/set6AuditFixes";
 import { buildLogEntry } from "../log/formatLog";
 import { resolveZordFusionPartnerIds } from "../dsl/zordBridge";
@@ -23,7 +24,10 @@ import { GRAND_LINER_RUSH, gekidoSourcesForDestroyed, openGekidoZan, openGrandLi
 import { createResultCutter } from "../log/effectResult";
 
 
-/** Finds a named unit in the player's command OR discard zone and rushes it. */
+/**
+ * 自軍コマンドゾーンか自軍捨札の「targetName」を 1 枚ラッシュエリアに出す（XG3-099 ロボタックSM・XG7-063 シャークラーSM）。
+ * 候補が 1 枚ならそれを出し、2 枚以上ならコマンドゾーンと捨札の両方から選ぶ（rules/namedReanimateChoice.ts）。
+ */
 function reanimateNamedToRush(
   state: GameState,
   ctx: UnitLeftZoneContext,
@@ -40,70 +44,33 @@ function reanimateNamedToRush(
   const total = inCommand.length + inDiscard.length;
   if (total === 0) return { state, log: null };
 
-  if (inDiscard.length >= 1 && inCommand.length === 0) {
-    if (inDiscard.length === 1) {
-      const ns = applyReanimate(state, {
-        playerId: ctx.ownerPlayerId,
-        instanceId: inDiscard[0]!.instanceId,
-        from: "discard",
-        to: "rush",
-      });
-      return { state: ns, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, ns.definitions, effectId) };
-    }
-    const withChoice = startSelectUnitChoice(state, {
-      playerId: ctx.ownerPlayerId,
-      effectId,
-      sourceCardId: ctx.cardId,
-      phasePlayerId: ctx.phasePlayerId,
-      validInstanceIds: inDiscard.map((c) => c.instanceId),
-      unitDestination: "rush_from_discard",
-      optional: false,
-    });
-    if (withChoice) {
-      return { state: withChoice, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, withChoice.definitions, `${effectId}_choice`) };
-    }
-    return { state, log: null };
+  if (total > 1) {
+    const ids = [...inCommand, ...inDiscard].map((c) => c.instanceId);
+    const withChoice = openNamedReanimateChoice(state, { ownerPlayerId: ctx.ownerPlayerId, phasePlayerId: ctx.phasePlayerId, cardId: ctx.cardId, instanceId: ctx.instanceId }, ids);
+    return { state: withChoice, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, withChoice.definitions, `${effectId}_choice`) };
   }
 
-  if (inCommand.length >= 1 && inDiscard.length === 0) {
-    if (inCommand.length === 1) {
-      const target = inCommand[0]!;
-      const idx = player.command.findIndex((c) => c.instanceId === target.instanceId);
-      const [, newCommand] = removeAt(player.command, idx);
-      const ns = {
-        ...state,
-        ...updatePlayer(state, ctx.ownerPlayerId, {
-          ...player,
-          command: newCommand,
-          rush: [...player.rush, target],
-        }),
-      };
-      return { state: ns, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, ns.definitions, effectId) };
-    }
-    const withChoice = startSelectCommandChoice(state, {
+  if (inDiscard.length === 1) {
+    const ns = applyReanimate(state, {
       playerId: ctx.ownerPlayerId,
-      effectId,
-      sourceCardId: ctx.cardId,
-      phasePlayerId: ctx.phasePlayerId,
-      commandFilter: "any",
-      commandAction: "rush",
-      validInstanceIds: inCommand.map((c) => c.instanceId),
-      optional: false,
+      instanceId: inDiscard[0]!.instanceId,
+      from: "discard",
+      to: "rush",
     });
-    if (withChoice) {
-      return { state: withChoice, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, withChoice.definitions, `${effectId}_choice`) };
-    }
-    return { state, log: null };
+    return { state: ns, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, ns.definitions, effectId) };
   }
 
-  // Mixed: auto-take first from discard (command copy stays)
-  const target = inDiscard[0]!;
-  const ns = applyReanimate(state, {
-    playerId: ctx.ownerPlayerId,
-    instanceId: target.instanceId,
-    from: "discard",
-    to: "rush",
-  });
+  const target = inCommand[0]!;
+  const idx = player.command.findIndex((c) => c.instanceId === target.instanceId);
+  const [, newCommand] = removeAt(player.command, idx);
+  const ns = {
+    ...state,
+    ...updatePlayer(state, ctx.ownerPlayerId, {
+      ...player,
+      command: newCommand,
+      rush: [...player.rush, target],
+    }),
+  };
   return { state: ns, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, ns.definitions, effectId) };
 }
 
@@ -343,13 +310,8 @@ export function resolveAfterDiscardDestroyEffects(
     }
   }
 
-  // XG2-099: destroyed → bring カメロック from command or discard to rush
-  if (ctx.cardId === "XG2-099") {
-    const result = reanimateNamedToRush(nextState, ctx, "カメロック", "camerock_reanimate");
-    nextState = result.state;
-    nextState = cut(nextState);
-    if (result.log) logs.push(result.log);
-  }
+  // XG2-099 カメロックSM の同じ効果は rules/xg2/xg2eEffects.ts（DSL の XG2-099::kamerock_return）で解決する。
+  // ここでも出すと 2 枚出る・その選択の候補が古くなって止まる（2026-12-11 全カードの撃破時の効果の掃き出しで発見）。
 
   // XG3-099: destroyed → bring ロボタック from command or discard to rush
   if (ctx.cardId === "XG3-099") {

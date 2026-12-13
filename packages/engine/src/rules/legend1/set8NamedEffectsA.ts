@@ -13,6 +13,7 @@ import { COMMAND_ZONE_MAX } from "../../types/game";
 import { commandCategoriesOf, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { opponent, turnPlayerOf as turnPlayerOfState } from "../../core/helpers";
+import { isUnitNow } from "../unitNow";
 import { sameCardName } from "../../core/cardNames";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
@@ -20,6 +21,7 @@ import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice, requestDrawFromDeck, type ChoiceOutcome } from "../pendingChoices";
 import { applyDamageToPlayer } from "../damagePayment";
 import { patchPlayer } from "../playerPatches";
+import { registerChoiceRefresher } from "../choiceRefreshers";
 import { findCardInField } from "../fieldLookup";
 import { unitFeatures } from "../addedFeatures";
 import { markBattleNcEffect } from "../namedUnitEffects";
@@ -422,7 +424,8 @@ export const DRAGON_ATTACK_EFFECT_ID = "rs535_dragon_attack";
 
 function openDragonAttack(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
   const me = state.players[playerId];
-  const count = [...me.battle, ...me.rush].filter((c) => unitFeatures(state, playerId, c).includes("ドラゴン")).length;
+  // ビークル（RK-325 パワードイクサー・XG4-056 ドラグランザー（バイク形態）等の「ドラゴン」）はユニットではないので数えない。
+  const count = [...me.battle, ...me.rush].filter((c) => isUnitNow(state, playerId, c) && unitFeatures(state, playerId, c).includes("ドラゴン")).length;
   if (count < 1) return state;
   const enemy = state.players[opponent(playerId)];
   const ids = [...enemy.battle, ...enemy.rush]
@@ -590,7 +593,7 @@ register(
 // 「これにライドしているユニットは「Lユニット」になり、OTを持つ敵軍コマンド1つにつき、「BP+1000」される。
 //  また、これにライドしているユニットは、「バイオハンター・シルバ」なら「SP1」になる。」（atwiki/page-1156）
 
-function ridingVehicleCardId(state: GameState, playerId: PlayerId, instance: CardInstance): string | undefined {
+export function ridingVehicleCardId(state: Pick<GameState, "players">, playerId: PlayerId, instance: CardInstance): string | undefined {
   const p = state.players[playerId];
   const self = [...p.battle, ...p.rush].find((c) => c.instanceId === instance.instanceId);
   const vehicleId = self?.mountedOnInstanceId;
@@ -601,7 +604,7 @@ function ridingVehicleCardId(state: GameState, playerId: PlayerId, instance: Car
 /** BP の継続効果（rules/fieldAuras.ts から呼ぶ）。 */
 export function set8AFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   if (ridingVehicleCardId(state, playerId, instance) !== "RS-527") return 0;
-  const otCommands = state.players[opponent(playerId)].command.filter((c) => commandCategoriesOf(state, opponent(playerId), c.cardId).includes("OT")).length;
+  const otCommands = state.players[opponent(playerId)].command.filter((c) => commandCategoriesOf(state, opponent(playerId), c).includes("OT")).length;
   return 1000 * otCommands;
 }
 
@@ -623,7 +626,7 @@ export function applyThunderboltSword(state: GameState, playerId: PlayerId, sour
   if (sourceCardId !== "RS-529") return state;
   const numbers: number[] = [];
   for (const c of state.players[playerId].command) {
-    if (!commandCategoriesOf(state, playerId, c.cardId).includes("MA")) continue;
+    if (!commandCategoriesOf(state, playerId, c).includes("MA")) continue;
     const n = powerCostNumber(state, c.cardId);
     if (!numbers.includes(n)) numbers.push(n);
   }
@@ -842,10 +845,21 @@ function openSentaiSoul(state: GameState, playerId: PlayerId, entered: CardInsta
       number: typeof number === "number" ? number : -1,
     });
     if (!entry) continue;
-    choice = { ...entry, optional: true, ...(choice ? { resumeChoice: choice } : {}) };
+    // 2枚目以降の【スーパー戦隊魂】は1枚目の太字部分（ホールド）の後に開くので、開くときの盤面で候補を作り直す。
+    choice = { ...entry, optional: true, refreshOnOpen: { key: SENTAI_SOUL_ENTRY_REFRESH }, ...(choice ? { resumeChoice: choice } : {}) };
   }
   return choice ? openEffectChoice(state, choice) : state;
 }
+
+const SENTAI_SOUL_ENTRY_REFRESH = "rs521_sentai_soul_entry";
+registerChoiceRefresher(SENTAI_SOUL_ENTRY_REFRESH, (state, choice) => {
+  const meta = choice.tagMeta;
+  const op = meta ? state.players[choice.playerId].operation.find((c) => c.instanceId === meta.hostOpId) : undefined;
+  if (!meta || !op) return null;
+  const entry = tagEntryChoice(state, choice.playerId, op, { hostCardId: meta.hostCardId, hostOpId: meta.hostOpId, number: meta.number });
+  if (!entry) return null;
+  return { ...entry, optional: true, resumeChoice: choice.resumeChoice };
+});
 
 /** 【スーパー戦隊魂】の太字部分を実行した後（そうしたとき）: 手札からナンバーが出たユニットの数字以下の S ユニットを出してもよい。 */
 function afterSentaiBold(state: GameState, playerId: PlayerId, pending: PendingEffectChoice, log?: string): ChoiceOutcome {
@@ -1142,7 +1156,7 @@ function redHoldCandidates(state: GameState, playerId: PlayerId): string[] {
 function releasedWbCommands(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return player.command
-    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("WB"))
+    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("WB"))
     .map((c) => c.instanceId);
 }
 
@@ -1212,7 +1226,7 @@ const LENDING_BOLDS: Record<string, { effectId: string; kind: PendingEffectChoic
     candidates: (state, playerId) => {
       const player = state.players[playerId];
       return player.command
-        .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("MA"))
+        .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("MA"))
         .map((c) => c.instanceId);
     },
   },

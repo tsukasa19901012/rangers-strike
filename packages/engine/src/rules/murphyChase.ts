@@ -2,6 +2,7 @@ import { canonicalCardName } from "@rangers-strike/cards";
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { cardName, getDefinition, unitSizeOf } from "../core/catalog";
 import { findInZone } from "../core/helpers";
+import { namesWithAliases } from "../core/cardNames";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import { findCardOwner } from "./fieldLookup";
 import { openEffectChoice } from "./pendingChoices";
@@ -35,14 +36,19 @@ export function collectMurphyChaseDeckTargets(
   const found = findInZone(owner, located.zone, referenceInstanceId);
   if (!found) return { validInstanceIds: [], viewedInstanceIds: [] };
 
-  const targetName = canonicalCardName(cardName(state.definitions, found.card.cardId));
+  // 「※これは「X」としてつかえる」の別名は山札でも有効（atwiki/page-1668 Q1・page-1739）: 選んだユニットと
+  // 別名を含めて同じ名前を持つカードを探せる（例: マジレッドを選んで RS-576 マジフェニックス）。
+  const targetNames = new Set(
+    namesWithAliases(getDefinition(state.definitions, found.card.cardId) ?? { name: cardName(state.definitions, found.card.cardId), text: "" })
+      .map((n) => canonicalCardName(n)),
+  );
   const player = state.players[playerId];
   const viewedInstanceIds = player.deck.map((c) => c.instanceId);
   const validInstanceIds = player.deck
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit") return false;
-      return canonicalCardName(cardName(state.definitions, c.cardId)) === targetName;
+      return namesWithAliases(def).some((n) => targetNames.has(canonicalCardName(n)));
     })
     .map((c) => c.instanceId);
 

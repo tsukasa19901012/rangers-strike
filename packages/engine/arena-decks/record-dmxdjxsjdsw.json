@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxdjxsjdsw",
+  "name": "対戦記録のデッキ（オメデトロフィー・メガヘラクレス・ビーファイターカブト）",
+  "source": "本番の対戦記録 custom:dmxdjxsjdsw",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RM-051",
+      "count": 3
+    },
+    {
+      "cardId": "RM-052",
+      "count": 2
+    },
+    {
+      "cardId": "RM-053",
+      "count": 2
+    },
+    {
+      "cardId": "RM-054",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-094",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-092",
+      "count": 3
+    }
+  ]
+}

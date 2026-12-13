@@ -1,8 +1,8 @@
 // Top-level client state machine: title (deck select) -> match -> result.
 // Consumes logical input, schedules CPU moves on frame ticks and produces a
 // renderer-agnostic ScreenView. A shell only maps input and draws the view.
-import type { CpuLevel, DeckApi, DeckEntry, EngineApi } from "../engineApi";
-import { HUMAN } from "../engineApi";
+import type { CpuLevel, DeckApi, DeckEntry, EngineApi, PlayerId } from "../engineApi";
+import { CPU, HUMAN } from "../engineApi";
 import { ListCursor, type LogicalInput } from "../input/actions";
 import type { Platform } from "../platform/interfaces";
 import { SettingsStore, type AutoplayRequest, type CustomDeck, type Settings } from "../platform/settings";
@@ -19,7 +19,7 @@ import { DEFAULT_ASSIST, startOrder, type AssistSettings } from "./assist";
 import { DeckBuilder, type DeckBuilderView, type DeckGeometry, type DeckShellRequest } from "./deckBuilder";
 import { sameDeckEntries } from "./deckShare";
 import type { GuiGeometry } from "../view/gui";
-import { CUSTOM_DECK_PREFIX } from "../platform/settings";
+import { CUSTOM_DECK_PREFIX, FIRST_PLAYER_SETTINGS } from "../platform/settings";
 import { buildSharePayload, type SharePayload } from "./share";
 import { buildGameRecord } from "./gameRecord";
 
@@ -150,6 +150,7 @@ export class AppController {
       ...(options.defaults?.autoAssist !== undefined ? { autoAssist: options.defaults.autoAssist } : {}),
       ...(options.defaults?.autoStart !== undefined ? { autoStart: options.defaults.autoStart } : {}),
       ...(options.defaults?.startOrder ? { startOrder: options.defaults.startOrder } : {}),
+      ...(options.defaults?.firstPlayer ? { firstPlayer: options.defaults.firstPlayer } : {}),
     });
     // Deck list comes from the engine; the title screen loads it eagerly.
     const loaded = this.platform.assets.loadMatchData({ decks: [] });
@@ -368,6 +369,7 @@ export class AppController {
     if (patch.cpuLevel !== undefined) this.settings.cpuLevel = Math.max(1, Math.min(CPU_LEVEL_MAX, Math.round(patch.cpuLevel)));
     if (patch.autoAssist !== undefined) this.settings.autoAssist = patch.autoAssist;
     if (patch.autoStart !== undefined) this.settings.autoStart = patch.autoStart;
+    if (patch.firstPlayer !== undefined && FIRST_PLAYER_SETTINGS.includes(patch.firstPlayer)) this.settings.firstPlayer = patch.firstPlayer;
     if (patch.startOrder !== undefined) this.settings.startOrder = [...startOrder(patch.startOrder)];
     if (this.gui) this.gui.assist = assistSettings(this.settings);
     this.settingsStore.save(this.settings);
@@ -578,6 +580,14 @@ export class AppController {
     return this.session instanceof RemoteSession ? this.session : null;
   }
 
+  /** Who goes first in a new CPU match, from the 先攻・後攻 setting (default: a coin toss). */
+  private firstPlayer(): PlayerId {
+    const setting = this.settings.firstPlayer ?? "random";
+    if (setting === "human") return HUMAN;
+    if (setting === "cpu") return CPU;
+    return (this.platform.random?.() ?? Math.random()) < 0.5 ? HUMAN : CPU;
+  }
+
   startMatch(shared?: SharePayload): void {
     // A shared board brings its own cards: the session is created from starter decks and then replaced.
     const starters = this.engine?.ALL_STARTER_DECK_IDS ?? [];
@@ -604,6 +614,8 @@ export class AppController {
         ...(human.name ? { humanDeckName: human.name } : {}),
         ...(cpu.name ? { cpuDeckName: cpu.name } : {}),
         seed: this.seed(),
+        // Autoplay (measurement) keeps the human side first, as the measurements so far were taken.
+        ...(shared || this.autoplay ? {} : { firstPlayer: this.firstPlayer() }),
         cpuLevel: (shared?.cpuLevel ?? this.autoplay?.cpuLevel ?? this.settings.cpuLevel) as CpuLevel,
         humanLevel: this.autoplay && !shared ? ((this.autoplay.humanLevel ?? 2) as CpuLevel) : undefined,
         clock: this.platform.clock,

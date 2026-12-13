@@ -21,6 +21,7 @@ import {
   act,
   attackUntilRegister,
   boardOf,
+  legal,
   canEnter,
   canSkip,
   canStartRush,
@@ -160,6 +161,47 @@ describe("RK-190 フォッグマザー", () => {
     expect(zoneOf(s, "player1", chosen)).toBe("rush");
     expect(s.players.player1.deck).toHaveLength(3);
     for (const id of shown) expect(zoneOf(s, "player1", id)).toBe("deck");
+  });
+
+  // ユーザー報告（2026-12-11）「フォッグマザーの効果で、シュリケンジャーFMの手札と入れ替える効果が発動しない」
+  const withShuriken = (deck: ReturnType<typeof inst>[], hand: ReturnType<typeof inst>[]) => {
+    const s = afterRush(deck);
+    const p1 = s.players.player1;
+    return { ...s, players: { ...s.players, player1: { ...p1, rush: [...p1.rush, inst("SR-006", "fm6")], hand: [...p1.hand, ...hand] } } };
+  };
+
+  it("RK-190: SR-006 シュリケンジャーFMがいれば、オモテにした1枚目・2枚目それぞれを使う前に手札のカードと入れ替えられる（出典: atwiki/page-811「自軍山札の上のカードが1枚オモテになるたび、オモテにしたカードを効果の対象にする前に」・atwiki/page-911 カード評価「シュリケンジャーFMで手札のカードとオモテにしたカードを入れ替えれば、狙ったユニットを出しやすくなる」）", () => {
+    const deck = [inst("SPEC-DA3", "d0"), inst("SPEC-DA3", "d1"), inst("SPEC-DA3", "d2"), inst("SPEC-WB3", "w0"), inst("SPEC-WB3", "w1")];
+    let s = accept(withShuriken(deck, [inst("SPEC-WB3", "h")]));
+    // 1枚目: オモテにしたカードを手札に加え、手札の WB を1枚目のかわりにする。
+    expect(s.pendingEffectChoice?.effectId).toBe("sr006_bunshin_makyu_each");
+    const first = s.players.player1.deck[0]!.instanceId;
+    expect(s.pendingEffectChoice?.viewedInstanceIds).toEqual([first]);
+    expect(choiceIds(s)).toContain("SPEC-WB3:h");
+    s = pick(s, "SPEC-WB3:h");
+    expect(zoneOf(s, "player1", first)).toBe("hand");
+    expect(s.players.player1.deck[0]!.instanceId).toBe("SPEC-WB3:h");
+    // 2枚目: 入れ替えずに使う。
+    expect(s.pendingEffectChoice?.effectId).toBe("sr006_bunshin_makyu_each");
+    const second = s.players.player1.deck[1]!.instanceId;
+    expect(s.pendingEffectChoice?.viewedInstanceIds).toEqual([second]);
+    s = skip(s);
+    expectChoiceFrom(s, "player1", "RK-190");
+    expect(revealed(s)).toEqual(["SPEC-WB3:h", second]);
+    // カテゴリは入れ替えた WB、必要パワーの数字は2枚目（3）。
+    expect(choiceIds(s).sort()).toEqual(["SPEC-WB3:w0", "SPEC-WB3:w1"].filter((id) => id !== second));
+    expect(choiceIds(s).length).toBeGreaterThan(0);
+  });
+
+  it("RK-190: シュリケンジャーFMを使わなければ、オモテにした2枚のまま処理する（出典: atwiki/page-811「次の効果を発動できる」）", () => {
+    const deck = [inst("SPEC-DA3", "d0"), inst("SPEC-DA3", "d1"), inst("SPEC-DA3", "d2"), inst("SPEC-DA3", "d3")];
+    let s = accept(withShuriken(deck, [inst("SPEC-WB3", "h")]));
+    const top2 = s.players.player1.deck.slice(0, 2).map((c) => c.instanceId);
+    s = skip(skip(s));
+    expectChoiceFrom(s, "player1", "RK-190");
+    expect(revealed(s)).toEqual(top2);
+    expect(choiceIds(s)).toHaveLength(2);
+    expect(zoneOf(s, "player1", "SPEC-WB3:h")).toBe("hand");
   });
 
   it("RK-190: オペレーションのカードは選べない（出典: atwiki/page-911「ユニットカードを1枚選び」）", () => {
@@ -370,6 +412,14 @@ describe("RK-194 仮面ライダーG3-X", () => {
   it("RK-194: ※ G3-X がなければ SP が空欄のユニットも選ばれる（出典: atwiki/page-999「これが自軍エリアにある間」）", () => {
     const s = gingaioh({ rush: [inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")] });
     expect(choiceIds(s)).toEqual(["SPEC-NOSP:n", "TST-UNIT-0:u"]);
+  });
+
+  it("RK-194: ※ 守られた SP 空欄のユニットは、敵軍ラッシュエリアにアタックできるユニット（RS-479）のアタックの対象にも選ばれない（出典: atwiki/page-999「相手に選ばれない」・コメント「実はアタックすらされない「相手に選ばれない」テキストはこれが初出」）", () => {
+    const board = (rush: ReturnType<typeof inst>[], battle: ReturnType<typeof inst>[]) =>
+      boardOf("battle", "player2", { battle, rush }, { battle: [inst("RS-479", "h")] }, EXTRA);
+    const targets = (s: GameState) => legal(s).filter((a) => a.type === "battle" && a.attackerInstanceId === "RS-479:h").map((a) => (a as { defenderInstanceId: string }).defenderInstanceId);
+    expect(targets(board([inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")], [inst("RK-194", "g3")]))).toEqual(["TST-UNIT-0:u"]);
+    expect(targets(board([inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")], [])).sort()).toEqual(["SPEC-NOSP:n", "TST-UNIT-0:u"]);
   });
 
   const enemy = { battle: [inst("SPEC-C1", "a"), inst("SPEC-C3", "b"), inst("SPEC-M1", "m")], rush: [inst("SPEC-C1", "r")] };

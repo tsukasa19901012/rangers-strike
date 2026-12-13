@@ -26,6 +26,7 @@ import { canBeDeployedToBattleByEffect } from "../restrictions";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
 import type { ComboOutcome } from "../comboTypes";
 import { recordReveal } from "../revealNotice";
+import { deckRevealSwapsFirst, registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 function ncLog(
   playerId: PlayerId,
@@ -42,7 +43,33 @@ function powerCostNumber(definitions: GameState["definitions"], cardId: string):
   return typeof cost === "number" ? cost : parsePowerCost(cost ?? 0);
 }
 
+// お互いの山札の上をオモテにする前に、それぞれシュリケンジャーFM【超忍法・分身魔球】を挟める（自軍、敵軍の順）。
+const COMPETITION_SWAPS_OWN = "nc_competition_swaps_own";
+const COMPETITION_SWAPS_ENEMY = "nc_competition_swaps_enemy";
+const competitionFromStep = (s: GameState, c: DeckRevealStepCtx) => {
+  const r = competitionReveal(s, c.playerId, { instanceId: c.sourceInstanceId ?? "", cardId: c.sourceCardId } as CardInstance);
+  return { ...r.state, log: [...r.state.log, ...(r.logs ?? [])] };
+};
+const competitionEnemySwaps = (s: GameState, c: DeckRevealStepCtx) => revealWithSwaps(s, opponent(c.playerId), c, 1, COMPETITION_SWAPS_ENEMY, competitionFromStep);
+registerDeckRevealStep(COMPETITION_SWAPS_OWN, competitionEnemySwaps);
+registerDeckRevealStep(COMPETITION_SWAPS_ENEMY, competitionFromStep);
+
 function applyCompetition(
+  state: GameState,
+  playerId: PlayerId,
+  card: CardInstance,
+): ComboOutcome {
+  const enemyId = opponent(playerId);
+  if (state.players[playerId].deck.length === 0 || state.players[enemyId].deck.length === 0) {
+    return { state, logs: [ncLog(playerId, card.cardId, state.definitions, "competition:none")] };
+  }
+  const ctx: DeckRevealStepCtx = { playerId, phasePlayerId: state.activePlayer, sourceCardId: card.cardId, sourceInstanceId: card.instanceId };
+  const swapped = deckRevealSwapsFirst(state, playerId, ctx, 1, COMPETITION_SWAPS_OWN) ?? deckRevealSwapsFirst(state, enemyId, ctx, 1, COMPETITION_SWAPS_ENEMY);
+  if (swapped) return { state: swapped, logs: [ncLog(playerId, card.cardId, state.definitions, "competition:shuriken")] };
+  return competitionReveal(state, playerId, card);
+}
+
+function competitionReveal(
   state: GameState,
   playerId: PlayerId,
   card: CardInstance,

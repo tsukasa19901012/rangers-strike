@@ -1,0 +1,51 @@
+{
+  "id": "record-dmxfau1ifci",
+  "name": "対戦記録のデッキ（ウガッツバイク・ナナシ連中・紐男爵）",
+  "source": "本番の対戦記録 custom:dmxfau1ifci",
+  "entries": [
+    {
+      "cardId": "RK-028",
+      "count": 2
+    },
+    {
+      "cardId": "RK-265",
+      "count": 1
+    },
+    {
+      "cardId": "RS-141",
+      "count": 3
+    },
+    {
+      "cardId": "RS-488",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-033",
+      "count": 6
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-048",
+      "count": 12
+    },
+    {
+      "cardId": "XG5-036",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

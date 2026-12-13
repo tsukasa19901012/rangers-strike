@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { activate, onlyActivateOrSkip } from "./revealGate.helpers";
 import {
   act,
+  cardIn,
   attack,
   attackUntilRegister,
   bpOf,
@@ -48,6 +49,7 @@ import {
   zoneOf,
 } from "./XP-017-032.helpers";
 import type { GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const ENEMY0 = sUnit("SPEC-ENEMY0", { category: "WB", powerCost: 0, bp: 1000 });
 const E55 = sUnit("SPEC-E55", { bp: 5500 });
@@ -205,7 +207,30 @@ describe("XP-028 ワンダーゴセイグレート", () => {
     expect(summonOffered(afterEnemyOp("TST-OP", [released("SPEC-MA-OT", "mo")]))).toBe(false);
   });
 
-  it.todo("XP-028: 【サモン・ワンダーパワー】そうしたとき、敵軍捨札からオペレーションを1枚選び、持ち主のパワーゾーンにダメージにして置いてもよい（出典: atwiki/page-2369）— 発動そのものが合法手に出ない（既知の不具合 CARD-XP-028）ため、その後の手順を組めない");
+  const summon = () => {
+    let s = afterEnemyOp("TST-OP");
+    s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-OP-MA:cMA0" });
+    return act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-OP:cWB0" });
+  };
+
+  it("XP-028: 【サモン・ワンダーパワー】そうしたとき、敵軍捨札からオペレーションを1枚選び、持ち主のパワーゾーンにダメージにして置ける（コマンドは2つともホールド、これはラッシュエリアへ）（出典: atwiki/page-2369）", () => {
+    let s = summon();
+    expect(s.pendingEffectChoice?.effectId).toBe("xp028_summon_wonder_power_damage");
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual(["TST-OP:op"]);
+    s = settle(act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-OP:op" }));
+    expect(zoneOf(s, "player1", "XP-028:wg")).toBe("rush");
+    expect(s.players.player1.command.every((c) => c.commandHeld)).toBe(true);
+    expect(zoneOf(s, "player2", "TST-OP:op")).toBe("power");
+    expect(cardIn(s, "player2", "TST-OP:op")?.faceDown).toBe(true);
+  });
+
+  it("XP-028: 【サモン・ワンダーパワー】敵軍捨札のオペレーションは置かなくてもよい（出典: atwiki/page-2369「置いてもよい」）", () => {
+    let s = summon();
+    expect(s.pendingEffectChoice?.optional).toBe(true);
+    s = settle(act(s, { type: "skip_effect_choice", playerId: "player1" }));
+    expect(zoneOf(s, "player1", "XP-028:wg")).toBe("rush");
+    expect(zoneOf(s, "player2", "TST-OP:op")).toBe("discard");
+  });
 });
 
 // ===========================================================================
@@ -410,7 +435,16 @@ describe("XP-031 仮面ライダーオーズ・タトバコンボ×仮面ライ�
     expect(s.players.player1.deck.slice(-2).map((c) => c.instanceId)).toEqual(["TST-UNIT-0:d3", "TST-OP:d2"]);
   });
 
-  it.todo("XP-031: 【メダルと切符と40周年】自軍ラッシュフェイズごとに1度だけ（出典: atwiki/page-2446）— 起動が合法手に出ない（既知の不具合 CARD-XP-031）ため、2度目を確かめる手順を組めない");
+  it("XP-031: 【メダルと切符と40周年】自軍ラッシュフェイズごとに1度だけ — 使い終えると、捨札に対象が残っていても同じラッシュフェイズにはもう起動できない（出典: atwiki/page-2446「自軍ラッシュフェイズごとに1度だけ」）", () => {
+    let s = rushPhase({ rush: [inst("XP-031", "tt")], discard: [inst("XP-026", "ac"), inst("XP-026", "ac2")], deck: [inst("TST-UNIT-7", "d1"), inst("TST-OP", "d2"), inst("TST-UNIT-0", "d3"), ...deckCards(3)] });
+    const a = legal(s).find((x) => x.playerId === "player1" && JSON.stringify(x).includes("XP-031:tt"))!;
+    s = pick(act(s, a), "XP-026:ac");
+    s = settle(pick(s, "TST-UNIT-7:d1"));
+    if (s.pendingEffectChoice?.effectId === "deck_bottom_order") s = settle(pick(pick(s, "TST-UNIT-0:d3"), "order_done"));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player1.discard.map((c) => c.instanceId)).toContain("XP-026:ac2");
+    expect(canActivateUnit(s, "XP-031:tt")).toBe(false);
+  });
 });
 
 // ===========================================================================
@@ -491,5 +525,5 @@ describe("XP-032 ゴーカイオー", () => {
     expect(s.players.player1.deck.map((c) => c.instanceId)).toEqual(deck.map((c) => c.instanceId));
   });
 
-  it.todo("XP-032: 【レジェンドを求めて】敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-2444「自軍ターン中、」）— 敵軍ターン中に L ユニットをバトルエリアに出す手順を公開 API で組めない");
+  enemyTurnEntryTests("XP-032", "【レジェンドを求めて】", "atwiki/page-2444");
 });

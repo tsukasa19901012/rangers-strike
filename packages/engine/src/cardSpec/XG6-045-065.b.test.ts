@@ -79,6 +79,12 @@ describe("XG6-052 仮面ライダーコーカサス", () => {
     expect(choiceIds(s)).not.toContain("XG6-052:c");
   });
 
+  it(`XG6-052: ※ 相手のアタックの対象にも選ばれない（敵軍ユニットはコーカサスにアタックできない）（出典: ${PAGE}「これは相手に選ばれない」・atwiki/page-999 RK-194 Q1）`, () => {
+    const s = p1Battle({ battle: [inst("TST-UNIT-0", "atk")] }, { battle: [inst("XG6-052", "c"), inst("TST-UNIT-0", "o")] }, EXTRA);
+    expect(attackTargets(s, "TST-UNIT-0:atk")).toContain("TST-UNIT-0:o");
+    expect(attackTargets(s, "TST-UNIT-0:atk")).not.toContain("XG6-052:c");
+  });
+
   it(
     `XG6-052: 【ハイパークロックアップ】自軍ターン中、敵軍バトルエリアの S ユニットの効果名を持たないテキスト（XG6-059「※これはBP3000以上のユニットにアタックされない」）は無効になり、BP5000 のこれでアタックできる（出典: ${PAGE}「効果名を持たないテキストは無効になり」・カード評価「効果名を持たない効果を無効」）`,
     () => {
@@ -343,4 +349,23 @@ describe("XG6-058 仮面ライダーオーズ・タカキリバ", () => {
       expect(s.players.player2.exile.map((c) => c.instanceId)).toEqual(["TST-OP-MA:emc"]);
     },
   );
+
+  it(`XG6-058: 捨札にしたコマンドが WB／ET なら、WB（含まれる）と WB／ET／MA（含む）の敵軍コマンドは選べ、WB／MA は選べない（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）`, () => {
+    const C_WBET = sUnit("SPEC-C-WBET", { category: ["WB", "ET"] as never, bp: 1000 });
+    const C_WB = sUnit("SPEC-C-WB", { category: "WB", bp: 1000 });
+    const C_WBETMA = sUnit("SPEC-C-WBETMA", { category: ["WB", "ET", "MA"] as never, bp: 1000 });
+    const C_WBMA = sUnit("SPEC-C-WBMA", { category: ["WB", "MA"] as never, bp: 1000 });
+    let s = mountAndRideOff(
+      p1Battle(
+        { rush: [inst("XG6-058", "tk"), inst("SPEC-VEH", "v")], command: [released("SPEC-C-WBET", "mc")] },
+        { command: [released("SPEC-C-WB", "a"), released("SPEC-C-WBETMA", "b"), released("SPEC-C-WBMA", "c")] },
+        [...EXTRA, C_WBET, C_WB, C_WBETMA, C_WBMA],
+      ),
+      "XG6-058:tk",
+      "SPEC-VEH:v",
+    );
+    s = pick(s, "SPEC-C-WBET:mc");
+    expectChoiceFrom(s, "player1", "XG6-058");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-C-WB:a", "SPEC-C-WBETMA:b"]);
+  });
 });

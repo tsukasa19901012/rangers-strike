@@ -1,0 +1,155 @@
+{
+  "id": "record-dmxhmwedrla",
+  "name": "対戦記録のデッキ（メガヘラクレス・科学アカデミアの科学力・ボウケンレッド）",
+  "source": "本番の対戦記録 custom:dmxhmwedrla",
+  "entries": [
+    {
+      "cardId": "RM-051",
+      "count": 3
+    },
+    {
+      "cardId": "RM-052",
+      "count": 2
+    },
+    {
+      "cardId": "RM-053",
+      "count": 2
+    },
+    {
+      "cardId": "RM-054",
+      "count": 2
+    },
+    {
+      "cardId": "RS-012",
+      "count": 3
+    },
+    {
+      "cardId": "RS-025",
+      "count": 2
+    },
+    {
+      "cardId": "RS-041",
+      "count": 2
+    },
+    {
+      "cardId": "RS-062",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-076",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 2
+    },
+    {
+      "cardId": "RS-204",
+      "count": 2
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-243",
+      "count": 2
+    },
+    {
+      "cardId": "RS-252",
+      "count": 2
+    },
+    {
+      "cardId": "RS-288",
+      "count": 1
+    },
+    {
+      "cardId": "RS-289",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-002",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-004",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-048",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-085",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-081",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-092",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 3
+    }
+  ]
+}

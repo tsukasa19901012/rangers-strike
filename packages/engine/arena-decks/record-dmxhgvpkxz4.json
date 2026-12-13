@@ -1,0 +1,99 @@
+{
+  "id": "record-dmxhgvpkxz4",
+  "name": "対戦記録のデッキ（ファイブレッド・ファイブロボ・スカイアルファー）",
+  "source": "本番の対戦記録 custom:dmxhgvpkxz4",
+  "entries": [
+    {
+      "cardId": "RM-048",
+      "count": 1
+    },
+    {
+      "cardId": "RS-009",
+      "count": 1
+    },
+    {
+      "cardId": "RS-172",
+      "count": 2
+    },
+    {
+      "cardId": "RS-253",
+      "count": 2
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-373",
+      "count": 2
+    },
+    {
+      "cardId": "RS-386",
+      "count": 1
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-002",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-003",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-085",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-013",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

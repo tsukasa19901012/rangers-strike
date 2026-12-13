@@ -23,7 +23,7 @@ export function skipThen(after?: (state: GameState, pending: PendingEffectChoice
 export function releasedCommandIds(state: GameState, playerId: PlayerId, category?: string): string[] {
   const p = state.players[playerId];
   return p.command
-    .filter((c) => !c.commandHeld && (!category || (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes(category)))
+    .filter((c) => !c.commandHeld && (!category || (effectiveCommandCategories(p, state.definitions, c) as string[]).includes(category)))
     .map((c) => c.instanceId);
 }
 

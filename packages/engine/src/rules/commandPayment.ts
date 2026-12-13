@@ -67,7 +67,7 @@ import {
   getDslOperationEffect,
   shouldUseDslOperation,
 } from "../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../dsl/targetSelectors";
 import { operationFizzles } from "./operationFizzle";
 import { canCompleteRushAfterCommandPayment, rushPowerBudget } from "./rushDeclaration";
 import {
@@ -196,7 +196,7 @@ function unheldPaymentSourcesMatchingCategory(
 ): CardInstance[] {
   const fromCommand = player.command.filter((cmd) => {
     if (cmd.commandHeld) return false;
-    const cmdCats = effectiveCommandCategories(player, definitions, cmd.cardId);
+    const cmdCats = effectiveCommandCategories(player, definitions, cmd);
     return categories.some((cat) => cmdCats.includes(cat));
   });
   // ルール: R-KW-CALL-01 — コールのユニットはビークルのラッシュには使えない。
@@ -379,7 +379,16 @@ export function buildCategoryPayment(
     callLeadKind,
     continuation.type === "rush" ? sourceCardId : undefined,
   ).map((c) => c.instanceId);
-  const validInstanceIds = usePrism || useShifu
+  // ラッシュの宣言で先に決めた追加分（「追加で自軍コマンドをNつホールドする」・【母艦】のホールド）は、
+  // カテゴリの支払いには選べない（同じコマンドを2回ホールドすることになる）。候補に残すと、
+  // 支払いの合法判定（previewPaymentResolve は候補の先頭から選ぶ）が追加分を選んで失敗し、
+  // リリース状態のコマンドが1つでコールで支払うとき、ラッシュの手が出なかった（XG7-014 マジレッド＋XG7-019, 2026-12-08）。
+  const reserved = new Set(
+    continuation.type === "rush"
+      ? [...(continuation.zordExtraCommandHoldInstanceIds ?? []), ...(continuation.zordMothershipHoldInstanceIds ?? [])]
+      : [],
+  );
+  const validInstanceIds = (usePrism || useShifu
     ? player.command.filter((c) => !c.commandHeld).map((c) => c.instanceId)
     : [
         ...matchingIds,
@@ -391,7 +400,8 @@ export function buildCategoryPayment(
         ...(continuation.type === "rush"
           ? driverCommandRushIds(state, playerId, sourceCardId).filter((id) => !matchingIds.includes(id))
           : []),
-      ];
+      ]
+  ).filter((id) => !reserved.has(id));
 
   if (validInstanceIds.length < selectCount) return null;
 
@@ -399,7 +409,7 @@ export function buildCategoryPayment(
   // （追加分はカテゴリを問わないリリース状態の自軍コマンド。rules/rm/rm1Fields.ts）。
   const sonicExtra = continuation.type === "rush" && !usePrism && !useShifu ? rm1SonicFlapExtraHolds(state, playerId, sourceCardId) : 0;
   if (sonicExtra > 0) {
-    const extras = player.command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
+    const extras = player.command.filter((c) => !c.commandHeld && !reserved.has(c.instanceId)).map((c) => c.instanceId);
     const all = [...new Set([...validInstanceIds, ...extras])];
     if (all.length < selectCount + sonicExtra) return null;
     return {
@@ -477,7 +487,7 @@ function validateShifuEffectHold(
   const player = state.players[pending.playerId];
   const hasCategory = (id: string | undefined, category: Category) => {
     const cmd = player.command.find((c) => c.instanceId === id);
-    return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd.cardId).includes(category);
+    return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd).includes(category);
   };
   if (commandInstanceIds.length === 1) return hasCategory(commandInstanceIds[0], "MA") ? null : "invalid_command";
   if (commandInstanceIds.length === 2) return commandInstanceIds.some((id) => hasCategory(id, "WB")) ? null : "invalid_command";
@@ -564,7 +574,7 @@ export function validatePaymentSelection(
       // RS-429: 選んだ2つのうち1つは WB のコマンド（もう1つは追加のコマンド。カテゴリは問わない）。
       const hasWb = commandInstanceIds.some((id) => {
         const cmd = player.command.find((c) => c.instanceId === id);
-        return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd.cardId).includes("WB");
+        return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd).includes("WB");
       });
       return hasWb ? null : "invalid_command";
     }
@@ -1257,7 +1267,7 @@ export function buildPaymentFromInitiateAction(
         // DSL の choose で解決時に対象を選ぶものは、対象なしで支払いを始めてよい。
         if (
           !dslChoose &&
-          !operationFizzles(state, playerId, handFound.card.instanceId, handFound.card.cardId)
+          !operationFizzles(state, playerId, handFound.card.instanceId, handFound.card.cardId, categories.length)
         ) {
           return null;
         }
@@ -1321,10 +1331,10 @@ function isPlayOperationContinuationLegal(
 
   if (dslChoose && dslEffect.effects[0]?.type === "choose") {
     const choose = dslEffect.effects[0];
-    const targets = collectTargetInstanceIds(
+    const targets = collectChooseTargetIds(
       state,
       playerId,
-      choose.valid,
+      choose,
       sourceInstanceId,
       found.cardId,
     );

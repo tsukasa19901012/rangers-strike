@@ -45,6 +45,8 @@ import {
   wingTests,
   zoneOf,
 } from "./XG4-044-063.helpers";
+import { canCounter, useCounter } from "./RM1-001-021.helpers";
+import { getLegalActions } from "../index";
 
 const OWN_S = sUnit("SPEC-OWN-S", { category: "ET", bp: 1000, sp: undefined });
 const OWN_M = sUnit("SPEC-OWN-M", { category: "ET", bp: 1000, size: "M", sp: undefined });
@@ -122,6 +124,35 @@ describe("XG4-059 オートバジンVM（XG4）", () => {
     s = resolveAll(s);
     expect(zoneOf(s, "player1", "XG4-059:vm")).toBe("rush");
     expect(zoneOf(s, "player1", "XG4-058:bm")).toBe("command");
+  });
+
+  // 2026-12-11 報告: 敵軍ターン中に【自律変形】で出したオートバジンBMに RK-012 宏のオルゴール時計が反応しなかった。
+  // 直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01/02）なので、「ラッシュされたとき」のカウンターを使える。
+  /** 【自律変形】で BM をバトルエリアに出したところ（手札・コマンドは hand・extraCommand）。 */
+  const autoBm = (hand: ReturnType<typeof inst>[], extraCommand: ReturnType<typeof inst>[]) => {
+    let s = settle(nextPhase(enemyBoard({ rush: [inst("XG4-059", "vm")], battle: [inst("SPEC-OWN-S", "b")], command: [released("XG4-058", "bm"), ...extraCommand], hand, power: powerCards(4) }, {}, EXTRA, "rush")));
+    expectChoiceFrom(s, "player1", "XG4-059");
+    s = settle(confirm(s));
+    // settle はカウンターの窓をパスしてしまうので、BM を選んだところで止める。
+    s = pick(s, "XG4-058:bm");
+    expect(zoneOf(s, "player1", "XG4-058:bm")).toBe("battle");
+    return s;
+  };
+
+  it("XG4-059:【自律変形】で出したオートバジンBM（BP4000以上のSユニット）に、敵軍ターン中の RK-012 宏のオルゴール時計を使え、敵軍バトルフェイズが終わる（出典: atwiki/page-146「エリア以外の場所にあったカードがエリアに出た時は全て「ラッシュされた」として扱う」・grnrngr/faq-card-1 RS-009 Q2・atwiki/page-198 Q4）", () => {
+    let s = autoBm([inst("RK-012", "mb")], releasedCat("ET", 1));
+    expect(canCounter(s, "RK-012:mb")).toBe(true);
+    s = settle(useCounter(s, "RK-012:mb"));
+    expect(zoneOf(s, "player1", "RK-012:mb")).toBe("discard");
+    expect(getLegalActions(s, "player2").map((a) => a.type)).toEqual(["end_phase"]);
+  });
+
+  it("XG4-059:【自律変形】で出したオートバジンBMは、疾風流超忍法で持ち主の山札の上に戻せる（バトルエリアから）（出典: grnrngr/faq-card-1 RS-009 Q2・atwiki XG6-005 Q「【マジカルショータイム】の効果でラッシュしたとき…「RS-026 疾風流超忍法」…山札の上に戻ります」）", () => {
+    let s = autoBm([inst("RS-247", "sp")], releasedCat("MA", 1));
+    expect(canCounter(s, "RS-247:sp")).toBe(true);
+    s = settle(useCounter(s, "RS-247:sp"));
+    expect(s.players.player1.deck[0]?.instanceId).toBe("XG4-058:bm");
+    expect(s.players.player1.battle.map((c) => c.instanceId)).not.toContain("XG4-058:bm");
   });
 });
 

@@ -111,8 +111,39 @@ describe("R-KW-RESIST-02 「バトル」の意味", () => {
 
   // 「隠流忍術やゴーオンレッドなどの効果で」
   it.todo("R-KW-RESIST-02: [未確定] アタックを経ない効果バトル（ゴーオンレッド等）で撃破されたときにレジストできるか（page-592 は可、A2 の字面とずれる）");
-  // 「バトルで撃破されたとき」（ラッシュエリア）
-  it.todo("R-KW-RESIST-02: [未確定] ラッシュエリアにいてバトルで撃破された場合にレジストできるか（03-D5）");
+  // 「これがバトルで撃破されたとき、捨札にするかわりにこれをホールドしてその場に留めてもよい」（エリアの限定なし）
+  describe("ラッシュエリアにいてバトルで撃破されたとき", () => {
+    const SMALL_RES = unitDef("RSPEC-RES-SMALL", { bp: 1000, text: KW.resist });
+    const kame = realDef("XG1-043");
+    const k = { ...inst("XG1-043", "k"), commandHeld: true };
+    const r = inst(SMALL_RES.id, "r");
+    const base = () =>
+      state([SMALL_RES, kame], { phase: "battle", player1: { battle: [k] }, player2: { rush: [r] } });
+    const attack = (s: GameState) =>
+      act(s, { type: "battle", playerId: "player1", attackerInstanceId: k.instanceId, defenderInstanceId: r.instanceId });
+
+    it("R-KW-RESIST-02: XG1-043【砲撃】でラッシュエリアのユニットがバトルで撃破されたとき、レジストを使える（出典: atwiki/page-1289 規定文「バトルで撃破されたとき」）", () => {
+      expect(offered(attack(base()))).toBe(true);
+    });
+
+    it("R-KW-RESIST-02: レジストを選ぶとホールドしてその場（ラッシュエリア）に留まる（出典: atwiki/page-1289「その場に留めてもよい」）", () => {
+      const s = act(attack(base()), { type: "use_register", playerId: "player2" });
+      expect(where(s, "player2", r.instanceId)).toBe("rush");
+      expect(card(s, "player2", r.instanceId)?.commandHeld).toBe(true);
+    });
+
+    it("R-KW-RESIST-02: 使わなければ捨札になる（出典: atwiki/page-1289「捨札にするかわりに」）", () => {
+      const s = act(attack(base()), { type: "pass_register", playerId: "player2" });
+      expect(where(s, "player2", r.instanceId)).toBe("discard");
+    });
+
+    it("R-KW-RESIST-04: ラッシュエリアでもホールド状態のユニットはレジストできない（出典: atwiki/page-1289 Q4・R-KW-RESIST-04）", () => {
+      const held = { ...r, commandHeld: true };
+      const s = attack(state([SMALL_RES, kame], { phase: "battle", player1: { battle: [k] }, player2: { rush: [held] } }));
+      expect(offered(s)).toBe(false);
+      expect(where(s, "player2", r.instanceId)).toBe("discard");
+    });
+  });
 });
 
 describe("R-KW-RESIST-03 「勝っても撃破」では不可", () => {

@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxfx23gnt5",
+  "name": "対戦記録のデッキ（ダブルタイフーン・V3ホッパー・メンテナンス）",
+  "source": "本番の対戦記録 custom:dmxfx23gnt5",
+  "entries": [
+    {
+      "cardId": "BK-002",
+      "count": 3
+    },
+    {
+      "cardId": "RK-002",
+      "count": 3
+    },
+    {
+      "cardId": "RK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-008",
+      "count": 3
+    },
+    {
+      "cardId": "RK-023",
+      "count": 1
+    },
+    {
+      "cardId": "RK-024",
+      "count": 3
+    },
+    {
+      "cardId": "RK-073",
+      "count": 1
+    },
+    {
+      "cardId": "RK-095",
+      "count": 2
+    },
+    {
+      "cardId": "RK-175",
+      "count": 3
+    },
+    {
+      "cardId": "RK-176",
+      "count": 3
+    },
+    {
+      "cardId": "SK-002",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-031",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-033",
+      "count": 3
+    },
+    {
+      "cardId": "XP-019",
+      "count": 1
+    },
+    {
+      "cardId": "XP-024",
+      "count": 2
+    }
+  ]
+}

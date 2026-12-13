@@ -20,7 +20,7 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Playe
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
@@ -61,6 +61,7 @@ import {
 } from "./rm1Effects";
 import { rm2ActsAsVehicle, rm2CostNumber } from "./rm2Fields";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -132,7 +133,7 @@ function holdCommands(state: GameState, playerId: PlayerId, ids: string[]): Game
 /** カテゴリ cat を持つリリース状態の自軍コマンド。 */
 function releasedCommandsOf(state: GameState, playerId: PlayerId, cat: string): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes(cat)).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes(cat)).map((c) => c.instanceId);
 }
 
 /** ホールドするコマンドを選ぶ選択とコマンドの支払いを開く（候補がちょうど n なら選ばずにホールドして続ける）。 */
@@ -441,7 +442,7 @@ CHOICE_CONFIRMERS[MOTO_EFFECT_ID] = (state, playerId) => {
 //  持ち主のパワーゾーンに送ってから、相手に1点ダメージを与える。」（atwiki/page-896）
 // WB のユニットカードは持ち主の効果のラッシュで出す（必要パワー・追加条件は問わない）。パワーゾーンにはオモテ向きで置く。※は rules/rm/rm2Fields.ts。
 
-function applyCosmicHarley(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function applyCosmicHarleyReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const top = state.players[enemyId].deck[0];
   if (!top) return { state, detail: "rm029:empty_deck" };
@@ -462,7 +463,7 @@ function applyCosmicHarley(state: GameState, ctx: GrantKeywordContext): GrantKey
       phasePlayerId: ctx.phasePlayerId,
       effectId: "rm029_cosmic_harley_rush",
       sourceCardId: "RM-029",
-      sourceInstanceId: ctx.triggerSourceInstanceId,
+      sourceInstanceId: ctx.sourceInstanceId,
       fromZone: "deck",
       candidates: [top.instanceId],
       maxCount: 1,
@@ -476,6 +477,8 @@ function applyCosmicHarley(state: GameState, ctx: GrantKeywordContext): GrantKey
   next = applyDamageToPlayer(next, enemyId, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   return { state: next, detail: "rm029:power_and_damage" };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyCosmicHarley = keywordRevealWithSwaps("rm029_cosmic_harley_swaps", "RM-029", 1, applyCosmicHarleyReveal, undefined, (c) => opponent(c.playerId));
 
 // ---------------------------------------------------------------------------
 // RM-030 超惑星戦闘母艦ダイレオン【ダイレオンレーザー】・RM-033 メタルダー ※（バトルの BP）
@@ -827,10 +830,9 @@ CHOICE_RESOLVERS[JUMONJI_DISCARD_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const card = state.players[enemyId].discard.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
-  const name = getDefinition(state.definitions, card.cardId)?.name;
   const next = close(state, pending);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => sameCardName(getDefinition(next.definitions, c.cardId)?.name, name) && selectableEnemy(next, playerId, "RM-039", c))
+    .filter((c) => sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, card.cardId)) && selectableEnemy(next, playerId, "RM-039", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RM-039", `${JUMONJI_DISCARD_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
@@ -906,8 +908,7 @@ CHOICE_RESOLVERS[FUKUROU_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const unit = findField(state, enemyId, instanceId);
   if (!unit) return { error: "invalid_target" };
-  const name = getDefinition(state.definitions, unit.cardId)?.name;
-  const dup = fieldUnits(state, enemyId).some((c) => c.instanceId !== instanceId && sameCardName(getDefinition(state.definitions, c.cardId)?.name, name));
+  const dup = fieldUnits(state, enemyId).some((c) => c.instanceId !== instanceId && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, unit.cardId)));
   let next = close(state, pending);
   if (dup) next = moveFieldUnit(next, enemyId, instanceId, pending.phasePlayerId, "power_damage");
   return { state: proceed(next, pending), log: logFor(state, playerId, "RM-041", `${FUKUROU_EFFECT_ID}:${instanceId}:${dup ? "damage" : "no_duplicate"}`) };

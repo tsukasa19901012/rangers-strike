@@ -5,6 +5,8 @@ export type Settings = {
   humanDeck: string;
   cpuDeck: string;
   cpuLevel: number;
+  /** Who goes first in a CPU match: the player, the CPU, or a coin toss each match (default "random"). */
+  firstPlayer?: FirstPlayerSetting;
   /** The match makes moves with only one answer for the player (app/assist.ts). Default on. */
   autoAssist?: boolean;
   /** The start phase (release, return, draw) runs on its own (app/assist.ts autoStart). Default on. */
@@ -12,6 +14,9 @@ export type Settings = {
   /** Order of the automatic start-phase steps (action types; app/assist.ts START_ORDERS). */
   startOrder?: string[];
 };
+
+export type FirstPlayerSetting = "human" | "cpu" | "random";
+export const FIRST_PLAYER_SETTINGS: readonly FirstPlayerSetting[] = ["human", "cpu", "random"];
 
 export type MatchRecord = {
   humanDeck: string;
@@ -95,6 +100,11 @@ export class SettingsStore {
         humanDeck: typeof parsed.humanDeck === "string" ? parsed.humanDeck : defaults.humanDeck,
         cpuDeck: typeof parsed.cpuDeck === "string" ? parsed.cpuDeck : defaults.cpuDeck,
         cpuLevel: typeof parsed.cpuLevel === "number" ? parsed.cpuLevel : defaults.cpuLevel,
+        ...(FIRST_PLAYER_SETTINGS.includes(parsed.firstPlayer as FirstPlayerSetting)
+          ? { firstPlayer: parsed.firstPlayer }
+          : defaults.firstPlayer
+            ? { firstPlayer: defaults.firstPlayer }
+            : {}),
         ...(typeof parsed.autoAssist === "boolean" ? { autoAssist: parsed.autoAssist } : defaults.autoAssist !== undefined ? { autoAssist: defaults.autoAssist } : {}),
         ...(typeof parsed.autoStart === "boolean" ? { autoStart: parsed.autoStart } : defaults.autoStart !== undefined ? { autoStart: defaults.autoStart } : {}),
         ...(Array.isArray(parsed.startOrder) ? { startOrder: parsed.startOrder.map(String) } : defaults.startOrder ? { startOrder: defaults.startOrder } : {}),

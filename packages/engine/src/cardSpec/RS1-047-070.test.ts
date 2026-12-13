@@ -2052,6 +2052,39 @@ describe("RS-067 プラズマエネルギー", () => {
     expect(s.players.player1.damage).toBe(1);
   });
 
+  // X の不具合報告（2026-12-09）「プラズマエネルギーを使っても場に残り続ける」: 撃破したユニットに「かわりに」の置換
+  // （RS-303 タイムファイヤー等）があって選択待ちになると、プラズマエネルギーが捨札にならずオペレーションゾーンに残っていた。
+  function struckByTimeFire() {
+    let s = st({
+      activePlayer: "player2",
+      player1: { operation: [inst("RS-067", "pl")], power: powerCards(3), deck: deckCards(3) },
+      player2: {
+        battle: [inst("RS-303", "tf"), inst("RK-090", "c0"), inst("RK-090", "c1"), inst("RK-090", "c2"), inst("RK-090", "c3")],
+        deck: deckCards(3, "e"),
+      },
+    });
+    s = strike(s, "RS-303:tf", "player2");
+    return act(s, { type: "use_plasma_energy", playerId: "player1" });
+  }
+
+  it("RS-067: 撃破したユニットが置換（RS-303「かわりに捨札にしてもよい」）を使わなかったときも、これは捨札になる（出典: atwiki/page-271、R-DESTROY-02）", () => {
+    let s = settle(struckByTimeFire());
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-303:tf");
+    s = settle(act(s, { type: "skip_effect_choice", playerId: "player2" }));
+    expect(zoneOf(s, "player2", "RS-303:tf")).toBe("discard");
+    expect(zoneOf(s, "player1", "RS-067:pl")).toBe("discard");
+  });
+
+  it("RS-067: 撃破したユニットが置換で場に残ったときも、撃破した事実は残るので、これは捨札になる（出典: atwiki/page-271、R-DESTROY-02・R-KW-RESIST-05）", () => {
+    let s = settle(struckByTimeFire());
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-303:tf");
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "RK-090:c0" });
+    s = settle(act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "RK-090:c1" }));
+    expect(zoneOf(s, "player2", "RS-303:tf")).toBe("battle");
+    expect(s.players.player2.discard.filter((c) => c.cardId === "RK-090")).toHaveLength(2);
+    expect(zoneOf(s, "player1", "RS-067:pl")).toBe("discard");
+  });
+
   it("RS-067: アタックされたときには発動できない（「ストライクされたとき」）（出典: atwiki/page-271）", () => {
     let s = st({
       activePlayer: "player2",

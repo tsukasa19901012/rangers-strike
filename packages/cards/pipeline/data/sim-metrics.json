@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T11:54:47.367Z",
+  "generatedAt": "2026-12-10T15:55:43.180Z",
   "suite": "simulateFullPromoted",
   "games": 50,
   "unresolvedCount": 0,
-  "effectLogCount": 1098,
+  "effectLogCount": 1099,
   "unresolvedRate": 0,
   "warnThreshold": 0.25,
   "topUnresolvedByEffectId": [],

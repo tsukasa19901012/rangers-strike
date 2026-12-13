@@ -5,7 +5,7 @@ import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
 import { getDefinition } from "../core/catalog";
 import { findInZone, opponent } from "../core/helpers";
 import { cardHasKeyword, playerHasChaseUnitInField } from "./cardKeywords";
-import { buildPendingChaseFromIntent } from "./chase";
+import { battleChaseVehicleIds, buildPendingChaseFromIntent } from "./chase";
 import { findRiddenVehicleInField } from "./ride";
 
 export type { PendingChase, WingBattleRule, CommanderZoneRule } from "../types/keywords";
@@ -107,7 +107,8 @@ export function canInitiateChase(
       rmChaseVehicleCandidate(state, ownerPlayerId, c, (id) => cardHasKeyword(state.definitions, id, "chase")) &&
       c.instanceId !== leavingCard.mountedOnInstanceId,
   );
-  return unmounted.length > 0;
+  // R-KW-CHASE-02: バトルエリアにあるライドされていない自軍ビークルも乗り換え先になる（keywords/chase.ts）。
+  return unmounted.length > 0 || battleChaseVehicleIds(state, ownerPlayerId, rider.card).length > 0;
 }
 
 /** @deprecated Use buildPendingChaseFromIntent */

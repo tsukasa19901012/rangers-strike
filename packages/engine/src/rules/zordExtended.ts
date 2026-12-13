@@ -10,7 +10,7 @@ import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/ga
 
 type StateGateContext = Pick<GameState, "players" | "definitions">;
 import { COMMAND_ZONE_MAX } from "../types/game";
-import { namesWithAliases } from "../core/cardNames";
+import { namesWithAliases, partnerNameMatches } from "../core/cardNames";
 import { xg1HoldSubstituteAvailable } from "./xg1/xg1Fields";
 import {
   cardName,
@@ -26,6 +26,7 @@ import {
   collectZordMaterials,
   findZordMaterial,
   isValidZordUpMaterial,
+  namedUnitPartnerNames,
 } from "./zord";
 
 export type ExtendedZordZone =
@@ -44,7 +45,7 @@ function normalizeName(value: string): string {
 
 function matchesPartnerName(def: CardDefinition | undefined, partnerName: string): boolean {
   // 「※これは「X」としてつかえる」（XG1-065 ディケイド 龍騎 等）も X として扱う（atwiki/page-1668 Q1。core/cardNames.ts namesWithAliases）。
-  return namesWithAliases(def).some((n) => normalizeName(n).includes(normalizeName(partnerName)));
+  return namesWithAliases(def).some((n) => partnerNameMatches(n, partnerName));
 }
 
 /**
@@ -413,7 +414,8 @@ export function isValidExtendedZordMaterial(
       if (zone !== "rush" && zone !== "battle") return false;
       const each = eachNamedPartners(condition);
       if (each) return each.some((name) => normalizeName(def.name) === normalizeName(name));
-      return !!condition.partnerName && matchesPartnerName(def, condition.partnerName);
+      // 「自軍「バビロス」または「バビロスBF」を手札に戻す」（XG4-095 atwiki/page-2121）は並べた名前のどれか（それぞれ完全一致）。
+      return !!condition.partnerName && namedUnitPartnerNames(condition).some((name) => matchesPartnerName(def, name));
     }
     default:
       return false;

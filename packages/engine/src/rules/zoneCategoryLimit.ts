@@ -10,7 +10,7 @@ export function countDistinctCategoriesInCommandZone(
 ): number {
   const cats = new Set<Category>();
   for (const cmd of player.command) {
-    for (const cat of effectiveCommandCategories(player, definitions, cmd.cardId)) {
+    for (const cat of effectiveCommandCategories(player, definitions, cmd)) {
       cats.add(cat);
     }
   }
@@ -24,8 +24,8 @@ export function sortCommandZoneForCategoryReduction(
   cards: CardInstance[],
 ): CardInstance[] {
   return [...cards].sort((a, b) => {
-    const aCount = effectiveCommandCategories(player, definitions, a.cardId).length;
-    const bCount = effectiveCommandCategories(player, definitions, b.cardId).length;
+    const aCount = effectiveCommandCategories(player, definitions, a).length;
+    const bCount = effectiveCommandCategories(player, definitions, b).length;
     return bCount - aCount;
   });
 }
@@ -38,7 +38,7 @@ export function categoriesAfterRemovingCommandCards(
   const cats = new Set<Category>();
   for (const cmd of player.command) {
     if (removeInstanceIds.has(cmd.instanceId)) continue;
-    for (const cat of effectiveCommandCategories(player, definitions, cmd.cardId)) {
+    for (const cat of effectiveCommandCategories(player, definitions, cmd)) {
       cats.add(cat);
     }
   }
@@ -65,11 +65,11 @@ export function mustDiscardMultiCategoryFirst(
   const candidateCats = effectiveCommandCategories(
     player,
     definitions,
-    player.command.find((c) => c.instanceId === candidateId)!.cardId,
+    player.command.find((c) => c.instanceId === candidateId)!,
   ).length;
   const hasMandatoryMulti = remaining.some((c) => {
     if (c.instanceId === candidateId || alreadySelected.has(c.instanceId)) return false;
-    const count = effectiveCommandCategories(player, definitions, c.cardId).length;
+    const count = effectiveCommandCategories(player, definitions, c).length;
     return count > 1;
   });
   if (!hasMandatoryMulti) return true;

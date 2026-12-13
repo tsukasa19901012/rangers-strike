@@ -4,6 +4,8 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { allCategorySetsMatch } from "./categoryMatch";
+import { fieldUnitsNow } from "./unitNow";
 import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
@@ -40,6 +42,7 @@ import { collectZordMaterials } from "./zord";
 import { applyMultipleZordDownMaterials, collectZordDownMaterials } from "./zordDown";
 import { applyExtendedZordPayment, applyMultipleFieldZordMaterials, applyOpponentDrawCost, collectExtendedZordMaterials } from "./zordExtended";
 import { COMMAND_ZONE_MAX } from "../types/game";
+import { swapsBeforeResolve } from "./promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -99,8 +102,7 @@ function beginBlayRouzer(state: GameState, ctx: GrantKeywordContext): GameState 
 }
 
 function enemySUnitsToHold(state: GameState, playerId: PlayerId): string[] {
-  const enemy = state.players[opponent(playerId)];
-  return fieldUnits(enemy)
+  return fieldUnitsNow(state, opponent(playerId))
     .filter((c) => !c.commandHeld && isSmallUnit(state.definitions, c))
     .map((c) => c.instanceId);
 }
@@ -140,9 +142,8 @@ function resolveBlayRouzer(
       const card = hand.find((c) => c.instanceId === id);
       return card ? cardCategories(getDefinition(state.definitions, card.cardId)) : [];
     });
-    const sameCategories =
-      categorySets.every((cats) => cats.length > 0) &&
-      categorySets[0]!.some((cat) => categorySets.every((cats) => cats.includes(cat)));
+    // 2026-12-12 確定（TSU YA）: どの2枚も一方が他方をすべて含めば同じ（R-CAT-04。「赤青マルチ、赤、赤」は同じ、「赤青、赤緑」は違う）。
+    const sameCategories = allCategorySetsMatch(categorySets as string[][]);
     const holdTargets = enemySUnitsToHold(state, playerId);
     const shownLog = logFor(
       state,
@@ -357,7 +358,7 @@ function resolveImaginPower(
       break;
     case "ウラタロス": {
       // 特徴「女」を持つ敵軍ユニットを1体選び、持ち主のパワーゾーンに送る。
-      const targets = fieldUnits(next.players[opponent(playerId)])
+      const targets = fieldUnitsNow(next, opponent(playerId))
         .filter((c) => (getDefinition(next.definitions, c.cardId)?.features ?? []).includes("女"))
         .map((c) => c.instanceId);
       if (targets.length > 0) {
@@ -379,7 +380,7 @@ function resolveImaginPower(
     case "リュウタロス": {
       // 自軍捨札の特徴「獣」を持つユニットカードの枚数以下の必要パワーを持つ敵軍ユニットを1体撃破。
       const limit = countDiscardFeatureUnits(next, playerId, "獣");
-      const targets = fieldUnits(next.players[opponent(playerId)])
+      const targets = fieldUnitsNow(next, opponent(playerId))
         .filter((c) => {
           const def = getDefinition(next.definitions, c.cardId);
           return def?.type === "unit" && parsePowerCost(def.powerCost) <= limit;
@@ -436,9 +437,8 @@ const ELECTRO_BEAM_PICK = "ereki_hikari_pick";
  * あるとき、選んだユニットと隣り合っているユニットは、そのターンを終えるとき撃破される。
  */
 function beginElectroBeam(state: GameState, ctx: GrantKeywordContext): GameState | null {
-  const enemy = state.players[opponent(ctx.playerId)];
-  // 「相手に選ばれない」ユニット（XG1-074 等）は選べない。
-  const targets = fieldUnits(enemy)
+  // 「相手に選ばれない」ユニット（XG1-074 等）は選べない。ビークルはユニットではない（rules/unitNow.ts）。
+  const targets = fieldUnitsNow(state, opponent(ctx.playerId))
     .filter((c) => isSmallUnit(state.definitions, c) && isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId, ctx.playerId))
     .map((c) => c.instanceId);
   if (targets.length === 0) return null;
@@ -1090,7 +1090,7 @@ function resolveKiryoku(state: GameState, playerId: PlayerId, instanceId: string
       },
     };
   }
-  const targets = fieldUnits(held.players[opponent(playerId)])
+  const targets = fieldUnitsNow(held, opponent(playerId))
     .filter((c) => isSmallUnit(held.definitions, c))
     .map((c) => c.instanceId);
   const cleared = clearPending(held, pending.phasePlayerId);
@@ -1396,9 +1396,16 @@ const DRAGON_HARLEY = "dragon_harley";
  * 出典: atwiki/page-99 — これが自軍ラッシュエリアにある間、自分がターンを終えるとき、BP3000のユニットがあれば
  * 1体選び撃破する（どちらの軍のユニットでもよい。選択は必須）。
  */
-export function applyDragonHarleyTurnEnd(state: GameState, endingPlayerId: PlayerId): GameState {
+export function applyDragonHarleyTurnEnd(
+  state: GameState,
+  endingPlayerId: PlayerId,
+  doneInstanceIds: readonly string[] = [],
+): GameState {
   if (state.pendingEffectChoice) return state;
-  const source = state.players[endingPlayerId].rush.find((c) => c.cardId === "RS-288");
+  // 同じカードが2枚あればそれぞれ発動する（docs/rules/06-effects-timing.md）。処理済みのコピーは飛ばす。
+  const source = state.players[endingPlayerId].rush.find(
+    (c) => c.cardId === "RS-288" && !doneInstanceIds.includes(c.instanceId),
+  );
   if (!source) return state;
   const canHold = state.players[endingPlayerId].command.some((c) => !c.commandHeld);
   const targets = (["player1", "player2"] as const).flatMap((pid) =>
@@ -1904,7 +1911,7 @@ function performSwap(state: GameState, playerId: PlayerId, op: CardInstance, uni
     [RESTRICTION_IDS.RUSHED_THIS_TURN],
   );
   const next = { ...state, ...updatePlayer(state, playerId, swapped) };
-  return { ...next, log: [...next.log, ...logFor(state, playerId, op.cardId, `${RIDER_PASS_UNIT}:${replaced.cardId}->${passCard.cardId}`)] };
+  return { ...next, log: [...next.log, logFor(state, playerId, op.cardId, `${RIDER_PASS_UNIT}:${replaced.cardId}->${passCard.cardId}`)] };
 }
 
 function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: string): ChoiceOutcome {
@@ -1978,6 +1985,8 @@ const CHOICE_RESOLVERS: Record<string, ChoiceResolver> = {
   [IMAGIN_URATAROS_SEND]: resolveImaginSubChoice,
   [IMAGIN_RYUTAROS_DESTROY]: resolveImaginSubChoice,
 };
+// XG6-044【カウンターストライク】: SR-006【超忍法・分身魔球】で、オモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+swapsBeforeResolve(CHOICE_RESOLVERS, COUNTER_STRIKE, 1);
 
 /** このモジュールが開いた選択なら解決する。 */
 export function tryResolveErrataChoice(

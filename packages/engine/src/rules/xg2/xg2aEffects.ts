@@ -7,7 +7,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { openEffectChoice } from "../pendingChoices";
@@ -42,19 +42,8 @@ import {
   XG2_VEHICLE_UNIT_SUFFIX,
   xg2IsVehicleUnitAlias,
 } from "./xg2Fields";
-import {
-  type ChoiceOutcome,
-  costNumber,
-  metaOf,
-  ownTurn,
-  ownerZoneOptions,
-  placeInOwnersZone,
-  registerXg2Choice,
-  registerXg2Keyword,
-  returnFieldUnitToDeck,
-  simpleSkipXg2,
-  xg2Hook,
-} from "./xg2Core";
+import { type ChoiceOutcome, costNumber, metaOf, ownTurn, ownerZoneOptions, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, returnFieldUnitToDeck, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -350,7 +339,7 @@ registerXg2Choice(TIGER_EFFECT_ID, {
     let next = close(state, pending);
     const top = next.players[enemyId].deck[0];
     if (!top) return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-011", `${TIGER_EFFECT_ID}:no_deck`) };
-    const hit = sameCardName(cardName(next.definitions, top.cardId), declared);
+    const hit = sameCardName(cardName(next.definitions, top.cardId), declared) || hasNameOrAlias(getDefinition(next.definitions, top.cardId), declared);
     if (hit) {
       next = patchPlayer(next, enemyId, (p) => ({ ...p, deck: p.deck.slice(1), power: [...p.power, { instanceId: top.instanceId, cardId: top.cardId, faceDown: true }], damage: p.damage + 1 }));
     }
@@ -366,6 +355,9 @@ registerXg2Choice(TIGER_EFFECT_ID, {
   },
   skip: simpleSkipXg2(),
 });
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(xg2ChoiceResolvers(), TIGER_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG2-012 牙大王【飛翔剣・木端微塵】・XG2-017 大連王【大王剣・疾風怒濤】（自軍ターン中、バトルエリアに出たとき）

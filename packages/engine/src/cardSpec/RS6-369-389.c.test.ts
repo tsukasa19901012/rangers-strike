@@ -655,6 +655,24 @@ describe("RS-388 ゴーレッド（2nd）", () => {
     const s = afterRescue(false);
     expect(spOf(s, "player1", "RS-388:x")).toBe(0);
   });
+
+  // X の不具合報告（2026-12-09）「ゴーレッドの人命救助で拾ってもブイランサーの SP が付かない」: 効果の種類によっては
+  // 捨札→手札の回収が「このターン捨札から S ユニットを手札に加えた」として数えられていなかった。
+  it("RS-388: 【ブイランサー】ゴーレッド（RS-091【人命救助】）で捨札から S ユニットを手札に加えたターンは、6番目でも SP1（出典: atwiki/page-537「ナンバーに関係なく発動する」）", () => {
+    const board = () =>
+      st({ player1: { battle: fillers(4), rush: [inst("RS-091", "gr"), inst("RS-388", "x")], discard: [inst("RS-223", "t0")], deck: deckCards(3) } });
+    let s = act(board(), { type: "move_to_battle", playerId: "player1", instanceId: "RS-091:gr" });
+    s = pick(s, "RS-223:t0");
+    expect(zoneOf(s, "player1", "RS-223:t0")).toBe("hand");
+    s = act(settle(passEntry(settle(s))), { type: "move_to_battle", playerId: "player1", instanceId: "RS-388:x" });
+    expect(spOf(s, "player1", "RS-388:x")).toBe(1);
+
+    // 人命救助で手札に加えなかったときは、6番目の RS-388 に SP はない。
+    let n = act(board(), { type: "move_to_battle", playerId: "player1", instanceId: "RS-091:gr" });
+    n = act(n, { type: "skip_effect_choice", playerId: "player1" });
+    n = act(settle(passEntry(settle(n))), { type: "move_to_battle", playerId: "player1", instanceId: "RS-388:x" });
+    expect(spOf(n, "player1", "RS-388:x")).toBe(0);
+  });
 });
 
 // ===========================================================================

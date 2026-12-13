@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-084〜XG4-102 のカード固有の効果（選択・誘発・起動）。継続効果（BP・SP・アタックの制限・レジスト）は
  * rules/xg4/xg4Fields.ts。入口は rules/xg4/xg4Effects.ts。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
@@ -175,9 +176,14 @@ XG4_KEYWORDS["XG4-086::ixa"] = (state, ctx) => {
 // 「これがSユニットからコンビネーションするとき、次の効果を発動できる⇒コンビネーションしたユニットよりもBPの低い敵軍ユニットを1体選び、撃破する。
 //  また、自軍バトルエリアに「仮面ライダーW・CC」があれば、これは「SP1」になる。」（atwiki/page-2101）。
 // DSL の joint_combo_r（rules/jointComboProcedure.ts）。コンビネーションしたユニットは左隣。BP はいまの BP。敵軍ユニットはエリア・サイズを問わない。
-// 撃破を選んだとき（発動したとき）、W・CC があればこのターン SP1（バトルエリアにいる間）。
+// 「また、」以降の SP1 は、撃破の効果を発動するかどうかに関わらず、JC が成立したとき自軍バトルエリアに W・CC があればこのターン SP1
+// （ユーザー裁定 2026-12-08「JJは効果の発動を選択しなくても、W・CC があれば SP1」）。撃破は任意で、選べる敵軍ユニットがいるときだけ尋ねる。
 
 const KIRIFUDA_EFFECT_ID = "xg4089_kirifuda";
+
+function hasWcc(state: GameState, playerId: PlayerId): boolean {
+  return state.players[playerId].battle.some((c) => isCard(c.cardId, "XG4-088"));
+}
 
 XG4_KEYWORDS["XG4-089::kirifuda"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
@@ -186,26 +192,25 @@ XG4_KEYWORDS["XG4-089::kirifuda"] = (state, ctx) => {
   const idx = battle.findIndex((c) => c.instanceId === id);
   const partner = idx > 0 ? battle[idx - 1] : undefined;
   if (!partner || !rk1IsSmallNow(state, partner)) return { state, detail: "xg4089:no_partner" };
-  const limit = effectiveBp(state, ctx.playerId, partner);
+  let next = state;
+  if (hasWcc(next, ctx.playerId)) next = patchPlayer(next, ctx.playerId, (p) => grantSp1OnPlayer(p, id, next.definitions));
+  const limit = effectiveBp(next, ctx.playerId, partner);
   const enemyId = opponent(ctx.playerId);
-  const ids = fieldUnits(state, enemyId)
-    .filter((c) => isUnit(state, c.cardId) && effectiveBp(state, enemyId, c) < limit && selectableEnemy(state, ctx.playerId, "XG4-089", c))
+  const ids = fieldUnits(next, enemyId)
+    .filter((c) => isUnit(next, c.cardId) && effectiveBp(next, enemyId, c) < limit && selectableEnemy(next, ctx.playerId, "XG4-089", c))
     .map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: "xg4089:no_targets" };
-  return { state: openAfter(state, { ...base(ctxBase(ctx), "XG4-089"), effectId: KIRIFUDA_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }), detail: KIRIFUDA_EFFECT_ID };
+  if (ids.length === 0) return { state: next, detail: "xg4089:no_targets" };
+  return { state: openAfter(next, { ...base(ctxBase(ctx), "XG4-089"), effectId: KIRIFUDA_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }), detail: KIRIFUDA_EFFECT_ID };
 };
 
 XG4_RESOLVERS[KIRIFUDA_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   let next = close(state, pending);
-  const selfId = pending.sourceInstanceId;
-  if (selfId && next.players[playerId].battle.some((c) => isCard(c.cardId, "XG4-088"))) {
-    next = patchPlayer(next, playerId, (p) => grantSp1OnPlayer(p, selfId, next.definitions));
-  }
   next = destroyAll(next, pendingBase(pending), "XG4-089", `${KIRIFUDA_EFFECT_ID}_destroy`, [instanceId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-089", `${KIRIFUDA_EFFECT_ID}:${instanceId}`) };
 };
 XG4_SKIPPERS[KIRIFUDA_EFFECT_ID] = simpleSkip();
+
 
 // ---------------------------------------------------------------------------
 // XG4-091 ガンギブソン【スピンドルキャノン】（起動。rules/fieldActivatedAbilities.ts）
@@ -297,7 +302,7 @@ XG4_RESOLVERS[VIDEO_EFFECT_ID] = (state, playerId, instanceId) => {
   const next = patchPlayer(close(state, pending), enemyId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === instanceId ? { ...c, commandHeld: false } : c)) }));
   const log = logFor(state, playerId, "XG4-094", `${VIDEO_EFFECT_ID}:${instanceId}`);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && printedCats(next, c.cardId).some((x) => cats.includes(x)) && selectableEnemy(next, playerId, "XG4-094", c))
+    .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && categorySetsMatch(printedCats(next, c.cardId), cats) && selectableEnemy(next, playerId, "XG4-094", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, genericPick(pendingBase(pending), "XG4-094", VIDEO_DESTROY_EFFECT_ID, ids, false, "discard")), log };

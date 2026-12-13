@@ -2,8 +2,9 @@
  * クロスギャザー XG5 XG5-061〜XG5-080（バッファローアンデッド〜マシンディケイダー）のカード固有の効果（cardSpec XG5-061-080 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { effectiveBp } from "../../core/catalog";
 import { countAvailablePower } from "../../core/power";
 import { consumeRideShooterRushRule, isRideShooterRushTarget } from "../fieldActivatedAbilities";
@@ -11,7 +12,7 @@ import { addTurnRestrictionModifier, addTurnRuleModifier, TURN_RULE_IDS } from "
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
-import { finalizeEffectRush } from "../../events/emitUnitRushed";
+import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { patchPlayer } from "../playerPatches";
 import {
   type BaseCtx,
@@ -53,6 +54,7 @@ import { opponentInfiniteChainBlocks } from "../turnModifiers";
 import { printedCostNumber, xg5CostNumber, xg5Flags, xg5TurnPlayer } from "./xg5Fields";
 import { addFlag, defOf, newBattleUnits, opp, patchXg5, printedCategories, printedFeatures, selectOne, setFieldHeld, sizeOf, xg5Busy } from "./xg5Shared";
 import { deckOrderChoice } from "../deckOrder";
+import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 const PLAYERS: PlayerId[] = ["player1", "player2"];
 
@@ -134,7 +136,12 @@ CHOICE_RESOLVERS[MAGNET] = (state, playerId, instanceId) => {
   const enemyId = opp(playerId);
   let next = close(state, pending);
   const card = next.players[enemyId].rush.find((c) => c.instanceId === instanceId);
-  if (card) next = patch(next, enemyId, (p) => ({ ...p, rush: p.rush.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, card] }));
+  if (card) {
+    const beforeMove = next;
+    next = patch(next, enemyId, (p) => ({ ...p, rush: p.rush.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, card] }));
+    // 「バトルエリアに出たとき」は効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+    next = queueEffectEnteredBattle(beforeMove, next, enemyId, instanceId);
+  }
   const log = logFor(state, playerId, "XG5-061", `${MAGNET}:${instanceId}`);
   const rest = magnetTargets(next, playerId);
   if (rest.length === 0) return { state: proceed(next, pending), log };
@@ -401,16 +408,28 @@ XG5_KEYWORDS["XG5-072::ibuki"] = (state, ctx) => {
   const source = ctx.sourceCardId === "XG5-079" ? "XG5-079" : "XG5-072";
   return { state: openAfter(state, selectOne(ctxBase(ctx), source, IBUKI, ["shuffle"], true)), detail: IBUKI };
 };
+type IbukiCtx = DeckRevealStepCtx & { pending: PendingEffectChoice };
+// SR-006【超忍法・分身魔球】: シャッフルした後、敵軍山札の上3枚をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const IBUKI_SWAPS = "xg5_072_ibuki_swaps";
+function ibukiReveal(state: GameState, c: IbukiCtx): GameState {
+  const { pending, playerId } = c;
+  const enemyId = opp(playerId);
+  let next = state;
+  const top = next.players[enemyId].deck.slice(0, 3);
+  if (top.some((x) => printedCategories(next, x.cardId).includes("DA")) && pending.sourceInstanceId) next = setFieldHeld(next, playerId, pending.sourceInstanceId, false);
+  if (top.length <= 1) return proceed(next, pending);
+  const order = deckOrderChoice(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: pending.sourceCardId, sourceInstanceId: pending.sourceInstanceId }, top.map((x) => x.instanceId), "top")!;
+  return openNext(next, pending, order);
+}
+registerDeckRevealStep(IBUKI_SWAPS, ibukiReveal);
 CHOICE_RESOLVERS[IBUKI] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opp(playerId);
-  let next = shuffleDeck(close(state, pending), enemyId);
-  const top = next.players[enemyId].deck.slice(0, 3);
-  if (top.some((c) => printedCategories(next, c.cardId).includes("DA")) && pending.sourceInstanceId) next = setFieldHeld(next, playerId, pending.sourceInstanceId, false);
+  const next = shuffleDeck(close(state, pending), enemyId);
   const log = logFor(state, playerId, pending.sourceCardId, `${IBUKI}:shuffle`);
-  if (top.length <= 1) return { state: proceed(next, pending), log };
-  const order = deckOrderChoice(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: pending.sourceCardId, sourceInstanceId: pending.sourceInstanceId }, top.map((c) => c.instanceId), "top")!;
-  return { state: openNext(next, pending, order), log };
+  const c: IbukiCtx = { playerId, phasePlayerId: pending.phasePlayerId, sourceCardId: pending.sourceCardId, sourceInstanceId: pending.sourceInstanceId, pending };
+  const swapped = deckRevealSwapsFirst(next, enemyId, c, Math.min(3, next.players[enemyId].deck.length), IBUKI_SWAPS);
+  return { state: swapped ?? ibukiReveal(next, c), log };
 };
 CHOICE_SKIPPERS[IBUKI] = simpleSkip();
 
@@ -600,7 +619,17 @@ CHOICE_RESOLVERS[FFR_UNIT] = (state, playerId, instanceId) => {
 };
 CHOICE_RESOLVERS[FFR_CARD] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const next = swapFieldWith(close(state, pending), playerId, pending.xg5Meta?.target ?? "", instanceId);
+  const swapped = swapFieldWith(close(state, pending), playerId, pending.xg5Meta?.target ?? "", instanceId);
+  // 「このとき、出したユニットの効果は発動しない」。印を付けずに置くと行動の後処理（core/applyAction.ts settleEffectRushes）が普通の
+  // ラッシュとして拾い、出したユニットの「ラッシュしたとき」が発動していた。ラッシュエリアなら効果のラッシュとして自身の効果だけを止め
+  // （silent）。バトルエリアに出た場合は後処理が開くのは敵軍のモーフ・カウンターの窓だけで、出したユニットの効果は発動しないので、
+  // そのまま渡す（印を付けるとモーフの窓まで開かなくなる）。
+  const inRush = swapped.players[playerId].rush.some((c) => c.instanceId === instanceId);
+  let next = swapped;
+  if (inRush) {
+    const placed = finalizeEffectRush(markFieldEntryHandled(swapped, [instanceId]), playerId, [instanceId], pending.phasePlayerId, { silent: true });
+    next = { ...placed.state, log: [...placed.state.log, ...placed.logs] };
+  }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-078", `${FFR_CARD}:${instanceId}`) };
 };
 

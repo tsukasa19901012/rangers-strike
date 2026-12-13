@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxib2fjpk7",
+  "name": "対戦記録のデッキ（超電子ダイナモ・メンテナンス・宏のオルゴール時計）",
+  "source": "本番の対戦記録 custom:dmxib2fjpk7",
+  "entries": [
+    {
+      "cardId": "RK-005",
+      "count": 3
+    },
+    {
+      "cardId": "RK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RK-023",
+      "count": 3
+    },
+    {
+      "cardId": "RK-024",
+      "count": 3
+    },
+    {
+      "cardId": "RK-097",
+      "count": 3
+    },
+    {
+      "cardId": "RK-164",
+      "count": 3
+    },
+    {
+      "cardId": "RK-183",
+      "count": 3
+    },
+    {
+      "cardId": "RK-203",
+      "count": 3
+    },
+    {
+      "cardId": "RK-254",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-045",
+      "count": 3
+    },
+    {
+      "cardId": "XP-024",
+      "count": 3
+    }
+  ]
+}

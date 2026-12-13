@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxfze0z5on",
+  "name": "対戦記録のデッキ（デンジマシーン・超電子レーダー・タイムレッド）",
+  "source": "本番の対戦記録 custom:dmxfze0z5on",
+  "entries": [
+    {
+      "cardId": "PR-022",
+      "count": 1
+    },
+    {
+      "cardId": "RK-334",
+      "count": 1
+    },
+    {
+      "cardId": "RM-057",
+      "count": 1
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "RS-124",
+      "count": 3
+    },
+    {
+      "cardId": "RS-218",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    },
+    {
+      "cardId": "RS-421",
+      "count": 2
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "SX-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-034",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 2
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import {
   isSameCardIdentity,
 } from "@rangers-strike/cards";
 import { rk3SpFloor } from "../rk/rk3UnitEffects";
+import { legend3EffectiveSp } from "../legend3/fieldEffects";
 import { activeNamedEffect } from "../ncGatedEffects";
 import type { Category } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
@@ -190,7 +191,8 @@ export function karakuriLionChainHoldCount(
 
   const def = getDefinition(state.definitions, unit.cardId);
   const hasBang = def?.sp === "special" || def?.features?.includes("!");
-  const effectiveSp = legend2EffectiveSp(state, defenderId, unit);
+  // いまの SP（分数 SP・※タクス・各カードの「SP1」になる効果を含む。rules/legend3/fieldEffects.ts）。
+  const effectiveSp = legend3EffectiveSp(state, defenderId, unit);
   return effectiveSp >= 1 || hasBang ? chains : 0;
 }
 

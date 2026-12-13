@@ -63,7 +63,7 @@ import { tryStartOpponentDrawOnEnter } from "./legend2/destroyEffects";
 import { tryMereChameleonOnAllyEnterBattle } from "./batch04FieldEffects";
 import { tryPowerFaceupRaidaOnAllyEnter } from "./riderKickEffects";
 import { applyBeastSwordHoldOnEnter } from "./errataCardEffects";
-import { countLogicalBattleSlots } from "./battleLine";
+import { countLogicalBattleSlots, logicalBattlePosition } from "./battleLine";
 import { applyBaseAttackOnEnter } from "./legend3/enterBattleEffects";
 import { applyVCommanderHoldOnEnter, cannotAttackOrStrikeThisTurn, countHeldCommands } from "./restrictions";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
@@ -214,6 +214,8 @@ export function resolveEnterBattleEffectsImpl(
     battleBeforeEnter?: CardInstance[];
     rideOff?: boolean;
     resumeFrom?: EnterBattleResumeFrom;
+    /** NC の判定（"nc" の区切り）だけを行う。ライドオフするかを選んだ後に遅らせた NC 用（resolveDeferredNcAfterRideOffChoice）。 */
+    ncOnly?: boolean;
   },
 ): ComboOutcome {
   const definition = getDefinition(state.definitions, card.cardId);
@@ -225,6 +227,16 @@ export function resolveEnterBattleEffectsImpl(
   const battleBeforeEnter =
     options?.battleBeforeEnter ??
     state.players[playerId].battle.filter((c) => c.instanceId !== card.instanceId);
+
+  // ライドして出て、このあとライドオフするかを選ぶナンバーに数字を持つユニットは、並び順が確定する選択の後で NC を判定する
+  // （ルール: R-BA-01「並び順はライドオフするかしないかを選んだ後で確定する」・R-CN「並び順が確定したとき」・
+  //  grnrngr/faq-rider-1 RK-017 Q3「RCの効果やNCの効果は、バトルエリアでのユニットの並び順が確定してから発動します」）。
+  // 以前は進入時のライドしたままの並び（ビークルと1枠）とナンバーで判定していたため、ライドオフして CN の位置に並んでも NC が出なかった。
+  const deferNcToRideOffChoice =
+    !options?.ncOnly &&
+    !options?.rideOff &&
+    typeof definition?.comboNumber === "number" &&
+    rideOffChoiceAheadFor(state, playerId, card.instanceId);
 
   let battleCard = card;
   if (!resumeFrom && card.jointComboGrantsKept) {
@@ -287,7 +299,7 @@ export function resolveEnterBattleEffectsImpl(
       case 0: {
         // NC の成立（ナンバーの欄の効果の有効化）は、出たときの並び順で先に判定しておく。ナンバーの欄の効果のうち
         // 出たときに処理する効果（RS-141【紐拳】等）も、成立していなければ発動しない（R-CN-02 / R-CN-04）。
-        if (isOwnBattlePhase(nextState, playerId) && definition) {
+        if (isOwnBattlePhase(nextState, playerId) && definition && !deferNcToRideOffChoice) {
           nextState = markOnAttackNcEffectOnEnter(
             nextState,
             playerId,
@@ -701,7 +713,7 @@ export function resolveEnterBattleEffectsImpl(
     }
   }
 
-  if (shouldRunEnterStep(resumeFrom, "nc")) {
+  if (shouldRunEnterStep(resumeFrom, "nc") && !deferNcToRideOffChoice) {
     // ルール: R-CN-04 — コンビネーションは自軍バトルフェイズにバトルエリアへ出たときだけ（ラッシュフェイズに
     // 置かれたレッドレーサー等は並び順が CN と一致しても NC を発動しない）。
     if (isOwnBattlePhase(nextState, playerId) && definition) {
@@ -784,14 +796,10 @@ export function resolveEnterBattleEffectsImpl(
     }
   }
 
-  if (shouldRunEnterStep(resumeFrom, "tail")) {
+  if (shouldRunEnterStep(resumeFrom, "tail") && !options?.ncOnly) {
     // ライドして出て、このあとライドオフするかを選ぶときは、並び順が決まる選択の後（resolve_ride_off_choice で
     // ライドしたまま進んだとき）に JC を判定する。ルール: R-BA（並び順はライドオフするかしないかを選んだ後で確定する）。
-    const entered = nextState.players[playerId].battle.find((c) => c.instanceId === card.instanceId);
-    const rideOffChoiceAhead =
-      !!entered?.mountedOnInstanceId &&
-      !entered.xg7Turn?.noRideOff &&
-      !rideOffBlockedBySet7D(nextState, playerId);
+    const rideOffChoiceAhead = rideOffChoiceAheadFor(nextState, playerId, card.instanceId);
     const jointResult = rideOffChoiceAhead
       ? { state: nextState, logs: [] as string[] }
       : resolveJointCombosOnEnter(nextState, playerId, card.instanceId);
@@ -851,6 +859,56 @@ export function resolveEnterBattleEffectsImpl(
 
 registerEnterBattleEffectsImpl(resolveEnterBattleEffectsImpl);
 
+/** ライドしたまま出たユニットが、このあとライドオフするかを選ぶか（rules/battleEntry.ts shouldPromptRideOffChoice と同じ条件）。 */
+function rideOffChoiceAheadFor(state: GameState, playerId: PlayerId, instanceId: string): boolean {
+  const entered = state.players[playerId].battle.find((c) => c.instanceId === instanceId);
+  return (
+    !!entered?.mountedOnInstanceId &&
+    !entered.xg7Turn?.noRideOff &&
+    !rideOffBlockedBySet7D(state, playerId)
+  );
+}
+
+/**
+ * ライドオフするかしないかを選んだ後（並び順が確定した後）に、進入時に遅らせた NC を判定して発動する。
+ * ライドオフしたユニットはビークルの次に並び、ビークルからコンビネーションする（R-KW-RIDE-05）。ライドしたまま進んだユニットは
+ * ビークルと合わせた1つの並びで判定する（R-BA-01）。enterResumeFrom は NC の判定の途中で開いた選択の後に再開する位置（"nc"）。
+ */
+export function resolveDeferredNcAfterRideOffChoice(
+  state: GameState,
+  playerId: PlayerId,
+  instanceId: string,
+  resume?: { battlePosition: number; battleBeforeEnterInstanceIds: string[]; from?: EnterBattleResumeFrom },
+): ComboOutcome & { battlePosition: number; battleBeforeEnterInstanceIds: string[] } {
+  const battle = state.players[playerId].battle;
+  const index = battle.findIndex((c) => c.instanceId === instanceId);
+  const card = battle[index];
+  if (!card) return { state, logs: [], battlePosition: 0, battleBeforeEnterInstanceIds: [] };
+  let battlePosition = resume?.battlePosition;
+  let beforeIds = resume?.battleBeforeEnterInstanceIds;
+  if (battlePosition === undefined || beforeIds === undefined) {
+    // ライドしたままなら直前のビークルはこのユニットと同じ並びなので、「前にあるユニット」に含めない（進入時の判定と同じ）。
+    const before = card.mountedOnInstanceId ? battle.slice(0, Math.max(0, index - 1)) : battle.slice(0, index);
+    battlePosition = logicalBattlePosition(battle, instanceId) ?? countLogicalBattleSlots(before) + 1;
+    beforeIds = before.map((c) => c.instanceId);
+  }
+  const battleBeforeEnter = beforeIds
+    .map((id) => battle.find((c) => c.instanceId === id))
+    .filter((c): c is CardInstance => !!c);
+  const outcome = resolveEnterBattleEffectsImpl(state, playerId, card, battlePosition, {
+    battleBeforeEnter,
+    resumeFrom: "nc",
+    ncOnly: true,
+  });
+  return {
+    ...outcome,
+    // NC の効果の選択の後は、残りの「出たとき」の効果（進入時に処理済み）を再開しない。
+    enterResumeFrom: outcome.enterResumeFrom === "nc" ? "nc" : undefined,
+    battlePosition,
+    battleBeforeEnterInstanceIds: beforeIds,
+  };
+}
+
 /** `UnitEnteredBattle` イベント経由で進入効果を解決する（後方互換 API）。 */
 export function resolveEnterBattleEffects(
   state: GameState,
@@ -872,6 +930,9 @@ export function continueEnterBattleEffects(
   entry: PendingBattleEntry,
 ): ComboOutcome {
   if (!entry.resumeEnterBattle) return { state, logs: [] };
+  if (entry.resumeEnterBattle.ncOnly) {
+    return resolveDeferredNcAfterRideOffChoice(state, entry.playerId, entry.instanceId, entry.resumeEnterBattle);
+  }
 
   const player = state.players[entry.playerId];
   const card = player.battle.find((c) => c.instanceId === entry.instanceId);
@@ -899,8 +960,7 @@ export function canStrikeUnit(
   playerId?: PlayerId,
 ): boolean {
   if (isVehicle(getDefinition(definitions, instance.cardId))) return false;
-  // ルール: R-HOLD-03 — ホールド中のストライク可否は [未確定]。従来どおり不可。
-  if (instance.registerHeld) return false;
+  // ルール: R-HOLD-03 — レジストでホールド中のユニットもストライクできる（制限はカード文にあるものだけ。rules/restrictions.ts）。
   // XG1-028 アバレンオージ: ※これはホールド状態のときストライクできない（出典: atwiki/page-1665）。
   if (instance.cardId === "XG1-028" && instance.commandHeld) return false;
   if (state && playerId) {

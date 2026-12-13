@@ -73,7 +73,7 @@ export function applyOpponentHoldOtEtOnCommandRelease(
   let changed = false;
   const command = player.command.map((card) => {
     if (card.commandHeld) return card;
-    const cats = commandCategoriesOf(state, playerId, card.cardId);
+    const cats = commandCategoriesOf(state, playerId, card);
     if (!cats.includes("OT") && !cats.includes("ET")) return card;
     changed = true;
     return { ...card, commandHeld: true, mothershipHold: false };

@@ -43,27 +43,10 @@ export function resolveLegend3OnBattleWin(
   const logs: string[] = [];
   let skipMarkAttackerActed = false;
 
-  const redBoot = getConditionalNamedEffect(attacker.card.cardId);
-  // 【レッドビュート】はナンバーの欄の効果。NC が成立していなければ発動しない（R-CN-02）。
-  if (ownTurn && redBoot?.effectId === "red_boot" && namedEffectActive(attacker.card, "red_boot")) {
-    const targets = collectFieldUnitIds(nextState, opponent(attackerId), 2000, ["rush"]);
-    if (targets.length > 0) {
-      const withChoice = startSelectUnitChoice(nextState, {
-        playerId: attackerId,
-        effectId: "red_boot",
-        sourceCardId: attacker.card.cardId,
-        sourceInstanceId: attacker.card.instanceId,
-        phasePlayerId: attackerId,
-        validInstanceIds: targets,
-        unitDestination: "discard",
-        // 「1体選んで撃破する」— 対象がいれば強制（atwiki/page-25）。
-        optional: false,
-      });
-      if (withChoice) nextState = withChoice;
-      logs.push(
-        buildLogEntry(attackerId, "named_effect", attacker.card.cardId, state.definitions, "red_boot"),
-      );
-    }
+  if (ownTurn) {
+    const red = openRedBoot(nextState, attackerId, attacker.card);
+    nextState = red.state;
+    logs.push(...red.logs);
   }
 
   const sagas = getConditionalNamedEffect(attacker.card.cardId);
@@ -178,4 +161,31 @@ export function hasBakiBakiExtraAttackOnly(
   instanceId: string,
 ): boolean {
   return hasBakiBakiExtraAttack(state.players[playerId], instanceId);
+}
+
+/**
+ * RS-126 アカレンジャー【レッドビュート】「「SP1」自軍ターン中、これがバトルで敵軍ユニットを撃破したとき、敵軍ラッシュエリアから
+ * BP2000以下のユニットを1体選んで撃破する。」（atwiki/page-25）。attacker はバトルのときのカード（相打ちで場を離れていても NC の印を読む）。
+ */
+export function openRedBoot(state: GameState, attackerId: PlayerId, attacker: CardInstance): { state: GameState; logs: string[] } {
+  const redBoot = getConditionalNamedEffect(attacker.cardId);
+  // 【レッドビュート】はナンバーの欄の効果。NC が成立していなければ発動しない（R-CN-02）。
+  if (redBoot?.effectId !== "red_boot" || !namedEffectActive(attacker, "red_boot")) return { state, logs: [] };
+  const targets = collectFieldUnitIds(state, opponent(attackerId), 2000, ["rush"]);
+  if (targets.length === 0) return { state, logs: [] };
+  const withChoice = startSelectUnitChoice(state, {
+    playerId: attackerId,
+    effectId: "red_boot",
+    sourceCardId: attacker.cardId,
+    sourceInstanceId: attacker.instanceId,
+    phasePlayerId: attackerId,
+    validInstanceIds: targets,
+    unitDestination: "discard",
+    // 「1体選んで撃破する」— 対象がいれば強制（atwiki/page-25）。
+    optional: false,
+  });
+  return {
+    state: withChoice ?? state,
+    logs: [buildLogEntry(attackerId, "named_effect", attacker.cardId, state.definitions, "red_boot")],
+  };
 }

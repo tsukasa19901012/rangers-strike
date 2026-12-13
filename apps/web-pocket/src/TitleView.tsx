@@ -3,12 +3,19 @@
 // desktop pointer gives hover (focus) and click (onPress) to every button.
 import { createSignal, For, Index, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { fitLine, START_STEP_LABELS, startOrder, type AppController, type DeckChoice, type ScreenView, type Settings } from "@rangers-strike/client-core";
+import { fitLine, START_STEP_LABELS, startOrder, type AppController, type DeckChoice, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import type { Lobby } from "./lobby";
 import { OnlineView } from "./OnlineView";
 
 const PICKER_PAGE = 12;
+
+/** CPU戦の先攻・後攻（設定に保存。初期値はランダム）。 */
+const FIRST_PLAYER_CHOICES: [FirstPlayerSetting, string][] = [
+  ["human", "自分が先攻"],
+  ["cpu", "CPUが先攻"],
+  ["random", "ランダム"],
+];
 
 type Props = {
   controller: AppController;
@@ -101,6 +108,30 @@ export function TitleView(props: Props) {
                   style={{ width: Math.floor((panelW() - 40 - 5 * 8) / 6) }}
                 >
                   <Text class={settings().cpuLevel === level() ? "text-sm text-white font-bold" : "text-sm text-slate-300"}>{`Lv${level()}`}</Text>
+                </View>
+              )}
+            </Index>
+          </View>
+        </View>
+        <View class="flex-col gap-1">
+          <Text class="text-xs text-slate-400">先攻・後攻</Text>
+          <View class="flex-row gap-2">
+            <Index each={FIRST_PLAYER_CHOICES}>
+              {(choice) => (
+                <View
+                  focusable
+                  onPress={() => {
+                    c.updateSettings({ firstPlayer: choice()[0] });
+                    props.refresh();
+                  }}
+                  class={
+                    (settings().firstPlayer ?? "random") === choice()[0]
+                      ? "flex-row items-center justify-center h-[40] rounded-[10] bg-gradient-to-b from-sky-500 to-blue-700 border border-sky-300"
+                      : "flex-row items-center justify-center h-[40] rounded-[10] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
+                  }
+                  style={{ width: Math.floor((panelW() - 40 - 2 * 8) / 3) }}
+                >
+                  <Text class={(settings().firstPlayer ?? "random") === choice()[0] ? "text-sm text-white font-bold" : "text-sm text-slate-300"}>{choice()[1]}</Text>
                 </View>
               )}
             </Index>

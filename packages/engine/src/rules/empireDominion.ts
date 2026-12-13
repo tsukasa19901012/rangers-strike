@@ -1,5 +1,6 @@
 import type { GameState, PlayerId } from "../types/game";
 import { cardName, getDefinition } from "../core/catalog";
+import { sharesCardName } from "../core/cardNames";
 import { opponent, updatePlayer } from "../core/helpers";
 import { tryLeaveField } from "./operationCounters";
 import { recordReveal, revealedCards } from "./revealNotice";
@@ -28,7 +29,8 @@ export function applyEmpireDominionEnterBattle(
     const enemy = next.players[enemyId];
     for (const card of [...enemy[zone]]) {
       const name = cardName(next.definitions, card.cardId);
-      if (!handNames.has(name)) continue;
+      // 別名（「としてつかえる」）も同じカード名として扱う（atwiki/page-1668 Q1）。
+      if (!handNames.has(name) && !player.hand.some((h) => sharesCardName(getDefinition(next.definitions, h.cardId), getDefinition(next.definitions, card.cardId)))) continue;
       const def = getDefinition(next.definitions, card.cardId);
       if (def?.type !== "unit") continue;
       const leave = tryLeaveField(next, {

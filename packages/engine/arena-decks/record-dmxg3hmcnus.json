@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxg3hmcnus",
+  "name": "対戦記録のデッキ（仮面ライダー電王LF・モモタロス・デネブ）",
+  "source": "本番の対戦記録 custom:dmxg3hmcnus",
+  "entries": [
+    {
+      "cardId": "RK-140",
+      "count": 3
+    },
+    {
+      "cardId": "RK-142",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-147",
+      "count": 3
+    },
+    {
+      "cardId": "RK-156",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 2
+    },
+    {
+      "cardId": "RS-597",
+      "count": 2
+    },
+    {
+      "cardId": "RS-599",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-070",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-002",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-036",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-034",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-036",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-073",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-017",
+      "count": 2
+    }
+  ]
+}

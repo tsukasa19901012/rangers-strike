@@ -30,6 +30,8 @@ export type SessionOptions = {
   cpuDeck: string;
   seed: number;
   cpuLevel: CpuLevel;
+  /** Who takes the first turn (default player1, the human side). */
+  firstPlayer?: PlayerId;
   /** Autoplay (measurement): the human side is played by the CPU at this level. */
   humanLevel?: CpuLevel;
   /** Card lists of custom decks; when set they replace the starter ids above. */
@@ -98,6 +100,7 @@ export class GameSession {
         player1Deck: options.humanCards,
         player2Deck: options.cpuCards,
         seed: options.seed,
+        ...(options.firstPlayer ? { firstPlayer: options.firstPlayer } : {}),
       });
     this.syncLog();
     this.sampleMemory();

@@ -7,7 +7,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
 import type { CardDefinition, RushAdditionalCondition } from "@rangers-strike/cards";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
-import { cardName, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { cardName, currentCommandCategories, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { hasAllRequiredFusionMaterials } from "../zord";
 
 /** XG2-009【行動予測】で「ストライク」を宣言したユニットの、そのターンの制限（rules/keywordGapRuntime.ts battleActBlocked）。 */
@@ -36,9 +36,9 @@ function printedCategories(state: Board, cardId: string): string[] {
   return cat === undefined ? [] : Array.isArray(cat) ? cat : [cat];
 }
 
-/** カテゴリを2つ以上持つ自軍コマンド（ホールド・リリースを問わない。印刷されたカテゴリ）の数。 */
+/** カテゴリを2つ以上持つ自軍コマンド（ホールド・リリースを問わない。効果で追加・変更されたカテゴリを含む今のカテゴリ）の数。 */
 export function xg2MultiCategoryCommands(state: Board, playerId: PlayerId): number {
-  return state.players[playerId].command.filter((c) => printedCategories(state, c.cardId).length >= 2).length;
+  return state.players[playerId].command.filter((c) => currentCommandCategories(state, playerId, c).length >= 2).length;
 }
 
 /** XG2-004 ファイブロボ【超次元ソード】「カテゴリを2つ以上持つ自軍コマンドが2つ以上あれば「SP2」になる」（atwiki/page-1693）。 */

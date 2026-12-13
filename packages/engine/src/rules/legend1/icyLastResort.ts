@@ -8,7 +8,7 @@
  * - ラッシュエリアから捨札にするのと同じユニットのカードを山札から選んでも、足りないユニットは補えない（同 Q2）。
  * - 効果でラッシュするとき（RS-249 Vコマンダー等）は rules/effectRush.ts で扱う。
  *
- * 実装: 追加条件（「自軍「X」1体を捨札にする」・合体ユニットを捨札にする）を満たす手続きの間だけ、山札の候補のカードを
+ * 実装: 追加条件（「自軍「X」1体を捨札にする」・合体ユニットを捨札にする・「特徴「X」を持つ自軍Lユニット1体を捨札にする」）を満たす手続きの間だけ、山札の候補のカードを
  * ラッシュエリアに置いた状態（icyPhantomDeckIndex 付き）で通常の追加条件の手続き（素材の選択・支払い・ラッシュ）を行う。
  * 手続きが終わったら（settleIcyPhantoms）、素材として捨札になった候補1枚につきアイシーを1体捨札にして山札をシャッフルし、
  * 選ばれなかった候補は山札の元の位置に戻す。
@@ -20,10 +20,12 @@ import { cardCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { updatePlayer } from "../../core/helpers";
 import { buildLogEntry } from "../../log/formatLog";
 import { shuffleCards } from "../errataCardEffects";
+import { withEffectiveRushConditionDefinitions } from "../rushAdditionalCondition";
+import { withZordFeatureContext } from "../zordFeatureContext";
 import { hasAllRequiredFusionMaterials, isValidZordUpMaterial, requiresAllFusionPartners } from "../zord";
 
 const ICY_CARD_ID = "RS-359";
-const ICY_CONDITIONS = new Set(["discard_named_unit", "discard_fusion_unit"]);
+const ICY_CONDITIONS = new Set(["discard_named_unit", "discard_fusion_unit", "discard_feature_unit"]);
 
 function isPhantom(card: CardInstance): boolean {
   return card.icyPhantomDeckIndex !== undefined;
@@ -34,12 +36,12 @@ function icyIds(player: PlayerState): string[] {
 }
 
 /** 手札のこのカードのラッシュに【最後の手段】を使えるか（OT の L ユニットで、追加条件が「捨札にする」ユニット）。 */
-function icyRushApplies(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
+function icyRushCondition(state: GameState, playerId: PlayerId, card: CardInstance): string | null {
   const def = getDefinition(state.definitions, card.cardId);
-  if (!def || def.type !== "unit" || unitSizeOf(state.definitions, card) !== "L" || !cardCategories(def).includes("OT")) return false;
+  if (!def || def.type !== "unit" || unitSizeOf(state.definitions, card) !== "L" || !cardCategories(def).includes("OT")) return null;
   const conditionId = resolveRushAdditionalCondition(card.cardId, def)?.conditionId ?? getZordCondition(card.cardId);
-  if (!conditionId || !ICY_CONDITIONS.has(conditionId)) return false;
-  return icyIds(state.players[playerId]).length > 0;
+  if (!conditionId || !ICY_CONDITIONS.has(conditionId)) return null;
+  return icyIds(state.players[playerId]).length > 0 ? conditionId : null;
 }
 
 function withPhantoms(player: PlayerState, deckIndexes: number[]): PlayerState {
@@ -74,24 +76,29 @@ function combinations(items: number[], k: number, limit = 200): number[][] {
 export function withIcyPhantoms(state: GameState, playerId: PlayerId, zordInstanceId: string): GameState | null {
   const player = state.players[playerId];
   const card = player.hand.find((c) => c.instanceId === zordInstanceId);
-  if (!card || !icyRushApplies(state, playerId, card)) return null;
+  // 「※このカードの追加条件は、…のとき、次のように変更される」（RS-663 炎神大将軍 等）は変更後の追加条件で判定する
+  // （applyAction の入口では元の定義の state で呼ばれるため、ここで変更を反映する）。
+  const view = withEffectiveRushConditionDefinitions(state);
+  const conditionId = card ? icyRushCondition(view, playerId, card) : null;
+  if (!card || !conditionId) return null;
   if (player.rush.some(isPhantom)) return null;
   const seen = new Set<string>();
   const candidates: number[] = [];
   player.deck.forEach((c, i) => {
     if (seen.has(c.cardId)) return;
-    if (!isValidZordUpMaterial(state.definitions, card.cardId, card.instanceId, c)) return;
+    if (!isValidZordUpMaterial(view.definitions, card.cardId, card.instanceId, c)) return;
     seen.add(c.cardId);
     candidates.push(i);
   });
   if (candidates.length === 0) return null;
   const icyCount = icyIds(player).length;
   let chosen: number[] | null = null;
-  if (requiresAllFusionPartners(card.cardId)) {
+  // 変更後の追加条件が合体ユニット以外なら、合体の素材はそろえなくてよい（候補のカードを1枚選ぶ）。
+  if (conditionId === "discard_fusion_unit" && requiresAllFusionPartners(card.cardId)) {
     for (let k = 1; k <= Math.min(icyCount, candidates.length) && !chosen; k += 1) {
       for (const combo of combinations(candidates, k)) {
         const virtual = withPhantoms(player, combo);
-        if (hasAllRequiredFusionMaterials(virtual, state.definitions, card.cardId, card.instanceId)) {
+        if (hasAllRequiredFusionMaterials(virtual, view.definitions, card.cardId, card.instanceId)) {
           chosen = combo;
           break;
         }
@@ -126,7 +133,10 @@ export function icyStateForAction(
   const target = rushStartTarget(action);
   if (!target) return null;
   const virtual = withIcyPhantoms(state, action.playerId, target);
-  if (!virtual || !isLegal(virtual, action)) return null;
+  if (!virtual) return null;
+  // 変更後の追加条件（RS-663 等）を反映した定義・素材の判定の状態で合法か調べる（applyAction の本体と同じ）。
+  const view = withEffectiveRushConditionDefinitions(virtual);
+  if (!withZordFeatureContext(view, () => isLegal(view, action))) return null;
   if (action.type !== "begin_zord_setup" && isLegal(state, action)) return null;
   return virtual;
 }

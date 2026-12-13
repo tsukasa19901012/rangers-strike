@@ -50,6 +50,7 @@ import {
 } from "./XP-017-032.helpers";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const E_M = sUnit("SPEC-E-M", { size: "M", bp: 4000 } as never);
 const E4 = sUnit("SPEC-E4", { bp: 4000 });
@@ -281,6 +282,16 @@ describe("XP-024 仮面ライダー2号", () => {
     expect(attackTargets(s, "XP-024:n2")).toEqual([]);
   });
 
+  it("XP-024: 【力の2号】同じカードがもう1体バトルエリアにいても、発動したユニットでバトルし、アタックできなくなるのもそのユニットだけ（出典: atwiki/page-2255「このユニットと」）", () => {
+    let s = rcBoard("XP-024:n2", { battle: [inst("XP-024", "n1")] }, { battle: [inst("SPEC-E4", "a"), inst("SPEC-E35", "b")] }, EXTRA);
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("XP-024:n2");
+    s = settle(pick(s, "SPEC-E4:a"));
+    expect(zoneOf(s, "player2", "SPEC-E4:a")).toBe("discard");
+    // 2026-12-11 までは先にいた n1 がバトルし、n1 がアタックできなくなっていた。
+    expect(attackTargets(s, "XP-024:n2")).toEqual([]);
+    expect(attackTargets(s, "XP-024:n1")).toContain("SPEC-E35:b");
+  });
+
   it("XP-024: 【力の2号】を使わなければ、そのターンにアタックできる（出典: atwiki/page-2255「そうしたとき、」）", () => {
     let s = rcBoard("XP-024:n2", {}, { battle: [inst("SPEC-E4", "a"), inst("SPEC-E35", "b")] }, EXTRA);
     s = settle(act(s, { type: "skip_effect_choice", playerId: "player1" }));
@@ -353,7 +364,7 @@ describe("XP-025 ダイカイシンケンオー", () => {
     expect(choiceIds(s)).toContain("TST-UNIT-7:r");
   });
 
-  it.todo("XP-025: 【二天一流乱れ斬り】敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-2256「自軍ターン中、」）— 敵軍ターン中に L ユニットをバトルエリアに出す手順を公開 API で組めない");
+  enemyTurnEntryTests("XP-025", "【二天一流乱れ斬り】", "atwiki/page-2256");
 });
 
 // ===========================================================================

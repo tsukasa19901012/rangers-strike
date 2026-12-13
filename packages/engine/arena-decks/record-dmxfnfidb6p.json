@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxfnfidb6p",
+  "name": "対戦記録のデッキ（ミラーワールド・ソニックフラップ・アールジーコ）",
+  "source": "本番の対戦記録 custom:dmxfnfidb6p",
+  "entries": [
+    {
+      "cardId": "RK-016",
+      "count": 3
+    },
+    {
+      "cardId": "RM-012",
+      "count": 2
+    },
+    {
+      "cardId": "RM-014",
+      "count": 3
+    },
+    {
+      "cardId": "RM-044",
+      "count": 2
+    },
+    {
+      "cardId": "RM-046",
+      "count": 3
+    },
+    {
+      "cardId": "RM-048",
+      "count": 2
+    },
+    {
+      "cardId": "RM-049",
+      "count": 1
+    },
+    {
+      "cardId": "RM-050",
+      "count": 1
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RM-056",
+      "count": 1
+    },
+    {
+      "cardId": "RM-057",
+      "count": 1
+    },
+    {
+      "cardId": "RM-058",
+      "count": 3
+    },
+    {
+      "cardId": "RM-059",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-085",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-091",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-092",
+      "count": 1
+    }
+  ]
+}

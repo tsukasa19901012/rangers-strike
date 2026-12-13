@@ -1,7 +1,7 @@
 import { collectCallLeadFieldUnits } from "./callLead";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
-import { applyXg5AttackWin, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
+import { applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
 import { xg5BattleUsesPrintedBp } from "./xg5/xg5Fields";
 import { rm2AfterBattle } from "./rm/rm2Effects";
 import { xg1aAfterBattle } from "./xg1/xg1aEffects";
@@ -32,6 +32,7 @@ import { openLiveCommentaryStay, openLoyaltyToEmperor } from "./legend1/set7Name
 import { openKuugaStayOnLeave } from "./legend1/otherLinesNamedEffects";
 import {
   openDeathStingerChoice,
+  openMirageKnuckleChoice,
   reflectBarrierDestroysWinner,
 } from "./legend1/set4NamedEffects";
 import { applyProminenceShower, openDaiganganKen } from "./legend1/set6NamedEffectsB";
@@ -104,12 +105,12 @@ import {
 } from "./namedUnitEffects";
 import { findCardOwner } from "./fieldLookup";
 import { canOfferRegister, toPendingRegister } from "./resist";
-import { canStrikeUnit } from "./combo";
+import { strikeDamageFor } from "./combo";
 import { effectiveRushAdditionalCondition } from "./rushAdditionalCondition";
 import { opponentInfiniteChainBlocks } from "./turnModifiers";
 import { shouldBattleDestroyToPower } from "./turnModifierBridge";
 import { returnFusionPartnersFromDiscard } from "./fusionReturn";
-import { resolveLegend3OnBattleWin } from "./legend3/destroyEffects";
+import { openRedBoot, resolveLegend3OnBattleWin } from "./legend3/destroyEffects";
 import { shouldMedicalRescueToPower } from "./legend2/fieldEffects";
 import {
   shouldOfferToPowerOnDestroy,
@@ -125,6 +126,7 @@ import {
 } from "../keywords";
 import { findFieldInstanceByKeyword } from "../dsl/fieldKeywords";
 import { openCityGuardiansSubstitute } from "./legend1/set5NamedEffectsA";
+import { sharesCardName } from "../core/cardNames";
 
 function findUnitInRushOrBattle(
   player: PlayerState,
@@ -156,6 +158,7 @@ import { openBatLeeChoice } from "./legend1/set7NamedEffectsD";
 import { applySet8BAfterUnitLeft } from "./legend1/set8NamedEffectsB";
 import { registerBattlePendingResolver } from "../events/listeners/battleDeclaredListener";
 import { promoOnBattleDestroy, promoStayOnLeave } from "./promo/promoRegistry";
+import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 
 function isEnemyTurn(state: GameState, counterPlayerId: PlayerId): boolean {
   return state.activePlayer !== counterPlayerId;
@@ -198,7 +201,9 @@ function winDestroyOpponentQualifies(
   if (/※これは敵軍ターン中、ウイングを持つユニットとバトルしたとき/.test(text)) {
     return cardHasKeyword(state.definitions, opponentCard.cardId, "wing", { state, playerId: opponentOwner });
   }
-  return canStrikeUnit(state.definitions, opponentCard, state, opponentOwner);
+  // 「SP1以上のユニット」は SP の数字だけで決める（ストライクできるかどうかではない）。分数 SP・※タクスは並びが成立している間 SP1
+  // （rules/fractionalSp.ts）。ストライクできない制限（RS-370・RM-018 等）があっても SP1 以上なら当てはまる。
+  return strikeDamageFor(state.definitions, opponentCard, state, opponentOwner) >= 1;
 }
 
 export function findSuperShieldSubstitute(
@@ -809,6 +814,8 @@ function rushCounterConditionMet(
 ): boolean {
   const rushed = findRushedUnit(state, rushedInstanceId, rusherId);
   if (!rushed) return false;
+  // 3枚とも「ユニットがラッシュされたとき」。ビークルはユニットではない（R-CARD-04。X 報告 2026-12-12: ビークルのラッシュに疾風流超忍法を使えた）。
+  if (getDefinition(state.definitions, rushed.card.cardId)?.type === "vehicle") return false;
   const bp = rushed.onField
     ? effectiveBp(state, rushed.ownerId, rushed.card)
     : parseInt(String(getDefinition(state.definitions, rushed.card.cardId)?.bp ?? 0), 10);
@@ -898,7 +905,8 @@ export function hasPlayableDinoChronicleCounter(
 
   const owner = state.players[ownerId];
   const sameNameInDiscard = owner.discard.some(
-    (c) => cardName(state.definitions, c.cardId) === cardName(state.definitions, leavingCardId),
+    // 別名（「としてつかえる」）も同じ名前として数える（atwiki/page-1668 Q1）。
+    (c) => sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, leavingCardId)),
   );
   if (!sameNameInDiscard) return false;
 
@@ -1177,7 +1185,9 @@ export function applyShippuNinjaCounter(
   const located = findCardOwner(discarded.state, pending.rushedInstanceId);
   const ownerId = located?.playerId ?? pending.rusherPlayerId;
   const owner = discarded.state.players[ownerId];
-  const found = findInZone(owner, "rush", pending.rushedInstanceId);
+  // 効果で直接バトルエリアに出たユニット（R-RUSH-02）はバトルエリアから戻す。
+  const zone = findInZone(owner, "rush", pending.rushedInstanceId) ? "rush" : "battle";
+  const found = findInZone(owner, zone, pending.rushedInstanceId);
   if (!found) {
     return {
       state: discarded.state,
@@ -1199,11 +1209,14 @@ export function applyShippuNinjaCounter(
     }
   }
 
-  const [, rush] = removeAt(owner.rush, found.index);
+  const [, rest] = removeAt(owner[zone], found.index);
+  const unmount = (c: CardInstance) => (c.mountedOnInstanceId === pending.rushedInstanceId ? { ...c, mountedOnInstanceId: undefined } : c);
   const nextOwner = {
     ...owner,
-    rush,
-    deck: [{ ...found.card, faceDown: true }, ...owner.deck],
+    [zone]: rest.map(unmount),
+    // 山札に戻したカードは、場での状態（ウラ向き・BP 修正等）を持たない新しいカードになる。以前は faceDown: true を付けて戻していたため、
+    // ドローしたカードが手札でウラ向きのまま表示された（X #レンストアプリ改善 の報告 2026-12-12）。
+    deck: [{ instanceId: found.card.instanceId, cardId: found.card.cardId }, ...owner.deck],
   };
 
   return {
@@ -1300,7 +1313,7 @@ export function processMutualDestruction(
     }
     {
       // RK-005 超電子ダイナモの能力（相打ちでも撃破した事実は残る。R-BTL-02）。
-      const dynamo = applyRk1DestroyerDamage(next, ctx.attackerPlayerId, ctx.attackerInstanceId, ctx.defenderCard.cardId);
+      const dynamo = applyRk1DestroyerDamage(next, ctx.attackerPlayerId, ctx.attackerInstanceId, ctx.defenderCard.cardId, ctx.defenderSpBlankAtBattle);
       next = { ...dynamo.state, log: [...dynamo.state.log, ...dynamo.logs] };
     }
     if (ctx.attackerCardId === "RS-685") {
@@ -1320,13 +1333,155 @@ export function processMutualDestruction(
   // 攻撃側がまだ並びにある時点で処理順に関係なく解決する。
   const withDestroyFx = applyDefenderDestroyedEffects(state);
   const r1 = tryLeaveField(withDestroyFx, { ...first, followUpAttackerLeave: second });
-  if (r1.deferred) return r1;
-  const r2 = tryLeaveField(r1.state, second);
-  if (r2.deferred) return r2;
-  const afterBoth = restoreHungerGodMutualPartner(r2.state, first, second);
-  const afterSniper = applySagasSniperOnMutualDestruction(afterBoth, ctx);
+  // 離場の応答・置き換えの選択などで先のユニットがまだ場に残っているときは、その解決後に後のユニットを続ける（followUpAttackerLeave）。
+  // 先のユニットが場を離れ終え、そのあとの「撃破したとき」等の選択が開いただけ（XG2-026【激流一刀】のドロー等）なら、
+  // 後のユニットもここで離場させる（そうしないと後のユニットが場に残ってしまう。R-BTL-02）。
+  if (r1.deferred && !mutualLeaverHasLeft(r1.state, first)) return r1;
+  // 後に処理するユニットを撃破したのは、先に場を離れたユニット。撃破した側がバトルの時点の並びにいる形で離場させ、
+  // 離場のときに撃破した側を見る効果（XG7-008 の除外・XG2-026【激流一刀】等）が相打ちでも働くようにする（R-BTL-02）。
+  // 同じ持ち主どうしのバトル（RS-018 隠流忍術で自軍ユニットと相撃ち等）は、敵軍ユニットを撃破したことにならないので戻さない。
+  let secondDeferred = false;
+  const leaveSecond = (s: GameState) => {
+    const r = tryLeaveField(s, second);
+    secondDeferred = r.deferred;
+    return r.state;
+  };
+  const r2State =
+    first.ownerPlayerId !== second.ownerPlayerId
+      ? withMutualGhost(withDestroyFx, r1.state, first.ownerPlayerId, first.instanceId, leaveSecond)
+      : leaveSecond(r1.state);
+  if (secondDeferred && !mutualLeaverHasLeft(r2State, second)) return { state: r2State, deferred: true };
+  const afterBoth = restoreHungerGodMutualPartner(r2State, first, second);
+  // 「これがバトルで撃破したとき」— 相打ちでも互いに相手を撃破したことになる（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。
+  // ターンプレイヤー（攻撃側）の効果から。
+  const afterAttackerFx = applyMutualBattleDestroyFx(withDestroyFx, afterBoth, ctx, "attacker");
+  const afterDefenderFx = applyMutualBattleDestroyFx(withDestroyFx, afterAttackerFx, ctx, "defender");
+  // XG5-052 電王CF【俺達の必殺技】等（相打ちでも敵軍ユニットを撃破したことになる。rules/xg5/xg5Core.ts MUTUAL_DESTROY_HOOKS）。
+  const afterXg5 = applyXg5MutualDestroy(afterDefenderFx, ctx.attackerPlayerId, ctx.attackerCardId, ctx.attackerInstanceId, ctx.defenderCard.instanceId);
+  const afterSniper = applySagasSniperOnMutualDestruction(afterXg5, ctx);
   // RS-450 地帝忍オヨブー【皇帝への忠義】（お互いに撃破されて捨札になったとき。rules/legend1/set7NamedEffectsA.ts）。
-  return { state: openLoyaltyToEmperor(afterSniper, ctx), deferred: false };
+  const done = openLoyaltyToEmperor(afterSniper, ctx);
+  // 選択が開いたまま（先・後の離場のあとの「撃破したとき」等）なら、呼び出し側は選択の解決を待つ。
+  return { state: done, deferred: r1.deferred || secondDeferred };
+}
+
+/** 相打ちで離場するユニットが、離場元（バトル／ラッシュエリア）からいなくなったか。 */
+function mutualLeaverHasLeft(state: GameState, intent: LeaveIntent): boolean {
+  return !findInZone(state.players[intent.ownerPlayerId], intent.fromZone, intent.instanceId);
+}
+
+const GHOST_FIELD_ZONES = ["battle", "rush"] as const;
+const GHOST_OTHER_ZONES = ["discard", "power", "command", "hand", "deck", "operation", "exile"] as const;
+
+/**
+ * 相打ちで場を離れたユニット（instanceId）を、バトルの時点（pre）の並びの位置に置いた形で run を行い、そのあと離場後の置き場に戻す。
+ * 撃破した側が場にいることを前提にした「撃破したとき」の判定を、相打ちでもバトルの時点の状態で行うため（R-BTL-02）。
+ * pre の並びにいない、または post で場にいる（離場が止まった）ときは、そのまま run する。
+ */
+function withMutualGhost(pre: GameState, post: GameState, ownerId: PlayerId, instanceId: string, run: (s: GameState) => GameState): GameState {
+  const prePlayer = pre.players[ownerId];
+  let fieldZone: (typeof GHOST_FIELD_ZONES)[number] | undefined;
+  let fieldIndex = -1;
+  for (const z of GHOST_FIELD_ZONES) {
+    const i = prePlayer[z].findIndex((c) => c.instanceId === instanceId);
+    if (i >= 0) {
+      fieldZone = z;
+      fieldIndex = i;
+      break;
+    }
+  }
+  const postPlayer = post.players[ownerId];
+  if (!fieldZone || GHOST_FIELD_ZONES.some((z) => postPlayer[z].some((c) => c.instanceId === instanceId))) return run(post);
+  const ghost = prePlayer[fieldZone][fieldIndex];
+  if (!ghost) return run(post);
+  let restZone: (typeof GHOST_OTHER_ZONES)[number] | undefined;
+  let restIndex = -1;
+  let restCard: CardInstance | undefined;
+  for (const z of GHOST_OTHER_ZONES) {
+    const cards = postPlayer[z] ?? [];
+    const i = cards.findIndex((c) => c.instanceId === instanceId);
+    if (i >= 0) {
+      restZone = z;
+      restIndex = i;
+      restCard = cards[i];
+      break;
+    }
+  }
+  const field = [...postPlayer[fieldZone]];
+  field.splice(Math.min(fieldIndex, field.length), 0, ghost);
+  const withGhostPlayer = { ...postPlayer, [fieldZone]: field };
+  if (restZone) withGhostPlayer[restZone] = (postPlayer[restZone] ?? []).filter((c) => c.instanceId !== instanceId);
+  const ran = run({ ...post, players: { ...post.players, [ownerId]: withGhostPlayer } });
+  const after = ran.players[ownerId];
+  const ghostZone = GHOST_FIELD_ZONES.find((z) => after[z].some((c) => c.instanceId === instanceId));
+  // run の中で場を離れた（効果で動かした）ときは、その置き場のまま。
+  if (!ghostZone) return ran;
+  const restored = { ...after, [ghostZone]: after[ghostZone].filter((c) => c.instanceId !== instanceId) };
+  if (restZone && restCard) {
+    const cards = [...(restored[restZone] ?? [])];
+    cards.splice(Math.min(restIndex, cards.length), 0, restCard);
+    restored[restZone] = cards;
+  }
+  return { ...ran, players: { ...ran.players, [ownerId]: restored } };
+}
+
+/**
+ * 相打ちで、side のユニットが相手を撃破したことによる「これがバトルで撃破したとき」（R-BTL-02「互いに相手を撃破したことになる」・
+ * faq-card-3 RS-178 Q1・Q2）。撃破した側をバトルの時点の並びに置いた形で、片方だけが撃破されたときと同じ処理を行う。
+ * 攻撃側: RK-271・RK-324・XG4 系・XG3-045・SX-005 等・RS-211・RS-212・RS-226・RS-126・本文の「撃破したとき、相手に N 点」。
+ * 守り側: 片方だけが撃破されたときに守り側で解決する効果（RK-324・XG4 系・XG3-045・本文の N 点）。
+ * XG1-003・XG1-095 はバトルの解決の後の続き（xg1aAfterBattle）で両方の向きを解決している。
+ */
+function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: MutualDestructionContext, side: "attacker" | "defender"): GameState {
+  if (post.winner) return post;
+  if (ctx.attackerPlayerId === ctx.defenderOwner) return post;
+  const attackerCard = [...pre.players[ctx.attackerPlayerId].battle, ...pre.players[ctx.attackerPlayerId].rush].find((c) => c.instanceId === ctx.attackerInstanceId);
+  if (!attackerCard) return post;
+  const phasePlayerId = ctx.attackerIntent.phasePlayerId ?? turnPlayerOf(pre);
+  // 「勝っても撃破される」で自壊したユニットは、バトル相手に撃破されたことにならない（R-BTL-03・atwiki/page-1974）。
+  if (side === "attacker" && ctx.attackerDestroyedDefenderInBattle === false) return post;
+  if (side === "defender" && ctx.defenderDestroyedAttackerInBattle === false) return post;
+  if (side === "attacker") {
+    const winnerId = ctx.attackerPlayerId;
+    const winnerInstanceId = ctx.attackerInstanceId;
+    const defeatedOwner = ctx.defenderOwner;
+    const defeated = ctx.defenderCard;
+    const defeatedBp = ctx.defenderBpAtBattle;
+    if (defeatedBp === undefined) return post;
+    return withMutualGhost(pre, post, winnerId, winnerInstanceId, (s0) => {
+      let s = s0;
+      s = rk13OnBattleDestroy(s, winnerId, winnerInstanceId, defeated.instanceId, defeatedBp);
+      s = rk16OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, defeatedBp);
+      s = xg4OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, defeatedBp, ctx.defenderSpAtBattle);
+      s = applyXg3OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, ctx.defenderSpBlankAtBattle);
+      s = promoOnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, defeated.instanceId, defeated.cardId);
+      s = openInazumaTonfaChoice(s, winnerId, winnerInstanceId);
+      // RS-212【爆烈ミラージュナックル】: 撃破したユニットは捨札に移ったあと（段階 4）なので、待ち行列に積まずに今開く。
+      s = openMirageKnuckleChoice(s, winnerId, winnerInstanceId, phasePlayerId);
+      s = openDeathStingerChoice(s, winnerId, winnerInstanceId, defeatedBp, phasePlayerId);
+      s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, defeated, phasePlayerId);
+      if (s.activePlayer === winnerId) {
+        const red = openRedBoot(s, winnerId, attackerCard);
+        s = red.logs.length > 0 ? { ...red.state, log: [...red.state.log, ...red.logs] } : red.state;
+      }
+      const dd = resolveDestroyerDamageByText(s, winnerId, attackerCard.cardId, defeated.cardId);
+      return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
+    });
+  }
+  const winnerId = ctx.defenderOwner;
+  const winnerInstanceId = ctx.defenderCard.instanceId;
+  const defeatedOwner = ctx.attackerPlayerId;
+  const defeatedBp = ctx.attackerBpAtBattle;
+  if (defeatedBp === undefined) return post;
+  return withMutualGhost(pre, post, winnerId, winnerInstanceId, (s0) => {
+    let s = s0;
+    s = rk16OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp);
+    s = xg4OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp, ctx.attackerSpAtBattle);
+    s = applyXg3OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, ctx.attackerSpBlankAtBattle);
+    s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, attackerCard, phasePlayerId);
+    const dd = resolveDestroyerDamageByText(s, winnerId, ctx.defenderCard.cardId, attackerCard.cardId);
+    return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
+  });
 }
 
 /**
@@ -1570,6 +1725,12 @@ function resolveBattlePendingCoreImpl(
   const rk3Values = rk3BattleValues(battleState, pending) ?? pending.xg3Values ?? null;
   const attackerBp = rk3Values ? rk3Values.attacker : battleAttackerBpBonus(battleState, pending);
   const defenderBp = rk3Values ? rk3Values.defender : battleDefenderBp(battleState, pending);
+  // 「撃破したユニットのSPが1以上だったなら」（XG4-046）: 場を離れる前、バトルの時点の SP（分数 SP・※タクス込み）。
+  const attackerSpAtBattle = strikeDamageFor(battleState.definitions, refreshedAttackerFound.card, battleState, attackerId);
+  const defenderSpAtBattle = strikeDamageFor(battleState.definitions, refreshedDefenderFound.card, battleState, defenderOwner);
+  // 「SPが空欄ではないユニットを（バトルで）撃破したとき」（RK-005・XG3-045）: タクス等で SP を得ていれば空欄ではない（atwiki/page-104）。
+  const attackerSpBlankAtBattle = fieldUnitSpBlank(battleState, attackerId, refreshedAttackerFound.card);
+  const defenderSpBlankAtBattle = fieldUnitSpBlank(battleState, defenderOwner, refreshedDefenderFound.card);
 
   // RK-268 デスガロン【分析能力】: バトルの勝ち負けは本来の BP で決める（BP の変動そのものは無効にしない。atwiki/page-1349 Q2。rules/rk/rk13Fields.ts）。
   // XG5-088 カバドス【力まかせ】（これがバトルするとき。rules/xg5/xg5Fields.ts）。
@@ -1723,7 +1884,8 @@ function resolveBattlePendingCoreImpl(
       !defenderCausesWinnerDestruction &&
       !reflectBarrierAttacker &&
       !venomAttacker &&
-      attackerZone === "battle" &&
+      // R-KW-RESIST-02: ラッシュエリアでバトルして撃破された場合もレジストできる。
+      (attackerZone === "battle" || attackerZone === "rush") &&
       // RK-267【怪魔稲妻剣】: これとバトルして撃破された敵軍ユニットはレジストを発動できない（rules/rk/rk13Fields.ts）。
       !rk13BlocksResist(refreshedDefenderFound.card.cardId),
     battleOpponentInstanceId: defenderInstanceId,
@@ -1750,7 +1912,7 @@ function resolveBattlePendingCoreImpl(
       !winButDefenderSelfDestruct &&
       !reflectBarrierDefender &&
       !venomDefender &&
-      defenderZone === "battle" &&
+      (defenderZone === "battle" || defenderZone === "rush") &&
       // RK-267【怪魔稲妻剣】（rules/rk/rk13Fields.ts）。
       !rk13BlocksResist(refreshedAttackerFound.card.cardId) &&
       // XG7-032【ライダーダブルキック】（rules/xg7/xg7Fields.ts）。
@@ -1771,6 +1933,15 @@ function resolveBattlePendingCoreImpl(
       defenderIntent: defenderLeaveIntent,
       attackerIntent: attackerLeaveIntent,
       focusedBreakthroughQualifies,
+      defenderSpBlankAtBattle,
+      attackerBpAtBattle: attackerBp,
+      defenderBpAtBattle: defenderBp,
+      // BP の比べ合いで相手を撃破したか（「勝っても撃破される」等の自壊・効果の撃破は含まない。R-BTL-03）。
+      attackerDestroyedDefenderInBattle: destroyDefender,
+      defenderDestroyedAttackerInBattle: destroyAttacker,
+      attackerSpAtBattle,
+      defenderSpAtBattle,
+      attackerSpBlankAtBattle,
     };
     const chooser = pending.phasePlayerId;
     if (mutualDestructionOrderMatters(nextState, ctx)) {
@@ -1825,9 +1996,9 @@ function resolveBattlePendingCoreImpl(
         withAttacker = rk13OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderInstanceId, defenderBp);
         // RK-324【凄いのが来るぜ！】（rules/rk/rk16UnitEffects.ts）。
         withAttacker = rk16OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
-        withAttacker = xg4OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
+        withAttacker = xg4OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, defenderSpAtBattle);
         // XG3-045【超電稲妻キック】等（rules/xg3/xg3Effects.ts）。
-        withAttacker = applyXg3OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId);
+        withAttacker = applyXg3OnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderSpBlankAtBattle);
         // PM-001【真っ向両断】等（rules/promo）。
         withAttacker = promoOnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, refreshedDefenderFound.card.cardId);
       }
@@ -1874,9 +2045,9 @@ function resolveBattlePendingCoreImpl(
     // RK-324【凄いのが来るぜ！】: ライドしているユニットが BP4000 以上の敵軍 S ユニットをバトルで撃破して捨札にしたとき（rules/rk/rk16UnitEffects.ts）。
     if (!finalDestroyAttacker) nextState = rk16OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
     // クロスギャザー ザ・ジェットアクセル XG4-010・XG4-017 等（rules/xg4/xg4Effects.ts）。
-    if (!finalDestroyAttacker) nextState = xg4OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
+    if (!finalDestroyAttacker) nextState = xg4OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, defenderSpAtBattle);
     // XG3-045【超電稲妻キック】等（rules/xg3/xg3Effects.ts）。
-    if (!finalDestroyAttacker) nextState = applyXg3OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId);
+    if (!finalDestroyAttacker) nextState = applyXg3OnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderSpBlankAtBattle);
     // PM-001【真っ向両断】等（rules/promo）。
     if (!finalDestroyAttacker) nextState = promoOnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, refreshedDefenderFound.card.cardId);
 
@@ -1924,7 +2095,7 @@ function resolveBattlePendingCoreImpl(
       nextState = dd.state;
       extraLogs = [...extraLogs, ...dd.logs];
       // RK-005 超電子ダイナモの能力（SP が空欄ではないユニットを撃破したとき、相手に1点ダメージ。rules/rk/rk1NamedEffects.ts）。
-      const dynamo = applyRk1DestroyerDamage(nextState, attackerId, pending.attackerInstanceId, refreshedDefenderFound.card.cardId);
+      const dynamo = applyRk1DestroyerDamage(nextState, attackerId, pending.attackerInstanceId, refreshedDefenderFound.card.cardId, defenderSpBlankAtBattle);
       nextState = dynamo.state;
       extraLogs = [...extraLogs, ...dynamo.logs];
     }
@@ -1950,8 +2121,8 @@ function resolveBattlePendingCoreImpl(
     if (!finalDestroyDefender) {
       // RK-324【凄いのが来るぜ！】（アタックしてきたユニットを、ライドしているユニットがバトルで撃破したとき）。
       nextState = rk16OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp);
-      nextState = xg4OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp);
-      nextState = applyXg3OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId);
+      nextState = xg4OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerBp, attackerSpAtBattle);
+      nextState = applyXg3OnBattleDestroy(nextState, defenderOwner, defenderInstanceId, attackerId, pending.attackerInstanceId, attackerSpBlankAtBattle);
       nextState = openRaigekiZanChoice(
         nextState,
         defenderOwner,
@@ -2135,11 +2306,14 @@ export function finalizeLeavePending(
   let toDeckInstead = false;
 
   if (pending.toZone === "deck_top") {
-    // ルール: R-MOVE-01 — 山札に戻すのも「場を離れる」移動（ウラ向きで山札の上へ）。
+    // ルール: R-MOVE-01 — 山札に戻すのも「場を離れる」移動（ウラ向きで山札の上へ）。下に重ねていたカードは捨札になる（山札の下と同じ。
+    // 2026-12-11: 山札の上に戻したユニットの下のカードがどこにも残らず消えていた）。
+    const stacked = (found.card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }));
     nextOwner = {
       ...owner,
       [pending.fromZone]: fromCards,
       deck: [{ instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }, ...owner.deck],
+      discard: [...owner.discard, ...stacked],
     };
   } else if (pending.toZone === "deck_bottom") {
     // ルール: R-MOVE-01 — 山札の下に戻すのも「場を離れる」移動（ウラ向きで山札の下へ）。下に重ねていたカードは捨札になり、
@@ -2156,6 +2330,23 @@ export function finalizeLeavePending(
       rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
       battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
       deck: [...owner.deck, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
+      discard: [...owner.discard, ...stacked],
+    };
+  } else if (pending.toZone === "hand") {
+    // 持ち主の手札に戻す（rules/bounce.ts。「ユニットでなくなるとき」その場に留まる効果を見送ったとき等）。手札に戻すのも「場を離れる」移動
+    // （R-MOVE-01）。下に重ねていたカードは捨札になり、これに乗っていたユニットはライドしていない状態になる（deck_bottom と同じ）。
+    const unmount = (cards: typeof fromCards) =>
+      cards.map((c) => {
+        if (c.mountedOnInstanceId !== leavingCard.instanceId) return c;
+        const { mountedOnInstanceId: _m, ...rest } = c;
+        return rest as typeof c;
+      });
+    const stacked = (found.card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }));
+    nextOwner = {
+      ...owner,
+      rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
+      battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
+      hand: [...owner.hand, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
       discard: [...owner.discard, ...stacked],
     };
   } else if (pending.toZone === "command") {
@@ -2395,6 +2586,24 @@ export function finalizeLeaveReaction(
   }
 
   return nextState;
+}
+
+/**
+ * 手札に戻す（rules/bounce.ts）ときの「ユニットでなくなるとき」その場に留まる効果。手札に戻すのもユニットでなくなる移動（R-MOVE-01）なので、
+ * 撃破・山札に戻すときと同じ留まる効果を通す（2026-12-11: RK-250 サバイブ・RK-277 ン・ダグバ・ゼバ等が手札に戻るときに留まらなかった）。
+ * 留まる効果があれば選択を開いた state（解決すると finalizeLeavePending の hand で手札に戻すか、留まる）、なければ null。
+ */
+export function openUnitStayOnHandReturn(state: GameState, intent: LeaveIntent): GameState | null {
+  return (
+    openXg6StayOnLeave(state, intent) ??
+    openKuugaStayOnLeave(state, intent) ??
+    openRk12SurviveStay(state, intent) ??
+    openXg7LeaveStay(state, intent) ??
+    promoStayOnLeave(state, intent) ??
+    openLiveCommentaryStay(state, intent) ??
+    openXg2LeaveStay(state, intent) ??
+    null
+  );
 }
 
 export function tryLeaveField(

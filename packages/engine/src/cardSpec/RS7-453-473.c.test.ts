@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { cardHasKeyword } from "../keywords/cardKeywords";
 import { getCardDslDocument } from "../dsl/effectLookup";
+import { addTurnRuleModifier } from "../core/scopedModifiers";
+import { MUSIC_BOX_SKIP_BATTLE_RULE } from "../rules/operationCounters";
 import {
   act,
   attack,
@@ -334,7 +336,33 @@ describe("RS-470 ギンガット", () => {
     expect(nextPhase(catState(false)).phase).toBe("battle");
   });
 
-  it.todo("RS-470: atwiki Q — スカラベアンデット等でバトルフェイズを行えないターンでも、「かわりに」チャージフェイズを行える（出典: atwiki/page-768 コメント「〜のかわりに、のテキストは〜ができなくても、後半のテキストが実行できる」・R-REPL-03）— 【花の星獣】が未実装");
+  /** catState に「このターン、バトルフェイズは行われない」（XG2-060【スペード10―タイム】・RK-012 と同じ記録）を付ける。 */
+  const skippedBattle = (riding: boolean): GameState => {
+    const s = catState(riding);
+    return { ...s, players: { ...s.players, player1: addTurnRuleModifier(s.players.player1, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG2-060" }) } };
+  };
+  const endRush = (s: GameState) => act(s, legal(s).find((a) => a.type === "end_phase")!);
+
+  it("RS-470: atwiki Q — スカラベアンデット等でバトルフェイズを行えないターンでも、「かわりに」チャージフェイズを行える（チャージフェイズの次はエンドフェイズ）（出典: atwiki/page-768 コメント「〜のかわりに、のテキストは〜ができなくても、後半のテキストが実行できる」・R-REPL-03）", () => {
+    let s = endRush(skippedBattle(true));
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-470");
+    s = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+    expect(s.phase).toBe("charge");
+    expect(legal(s).some((a) => a.type === "charge_power")).toBe(true);
+    s = act(s, legal(s).find((a) => a.type === "end_phase")!);
+    expect(s.activePlayer).toBe("player2");
+  });
+
+  it("RS-470: バトルフェイズを行えないターン — 行わないこともでき、そのときはそのままターンを終える（ライドしていなければ確認しない）（出典: atwiki/page-768「行ってもよい」「これにライドしたユニットがある間」）", () => {
+    let s = endRush(skippedBattle(true));
+    s = act(s, { type: "skip_effect_choice", playerId: "player1" });
+    s = endRush(s);
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.activePlayer).toBe("player2");
+    const t = endRush(skippedBattle(false));
+    expect(t.pendingEffectChoice).toBeUndefined();
+    expect(t.activePlayer).toBe("player2");
+  });
 });
 
 // ===========================================================================

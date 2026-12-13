@@ -3,7 +3,7 @@ import { filthyAirActive } from "../rules/legend1/otherLinesNamedEffects";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingMorph, PlayerId, PlayerState } from "../types/game";
 import { getDefinition } from "../core/catalog";
-import { findInZone, updatePlayer } from "../core/helpers";
+import { updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
 import { openEffectChoice } from "../rules/pendingChoices";
@@ -245,10 +245,14 @@ export function openMorphReactionWindow(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
   rushMethod: RushMethod = "normal",
+  options: { directBattleEntry?: boolean } = {},
 ): GameState {
   const defenderId = rusherPlayerId === "player1" ? "player2" : "player1";
-  const rushed = findInZone(state.players[rusherPlayerId], "rush", rushedInstanceId);
-  if (!rushed) return state;
+  // 効果で直接バトルエリアに出たユニット（RK-061【一本釣り】等）もラッシュされたユニット（R-RUSH-22。atwiki/page-166 カード評価
+  // 「バトルフェイズ中に敵軍ユニットをラッシュできるので、自軍ターン中にモーフを発動する鍵にもなる」）。
+  // モーフはラッシュされたユニットを対象にしない。同時に誘発した自軍の「ラッシュされたとき」（XG2-063【鬼幻術・鬼火】・RK-160・XG1-055 等）で
+  // ラッシュされたユニットが先に場を離れても、ラッシュされた事実は残るのでモーフは発動できる（R-KW-MORPH-03・atwiki/page-1294 A6。
+  // カウンターも同じ扱い: rules/operationCounters.ts findRushedUnit、atwiki/page-424 Q12）。
 
   const reactors = listMorphReactors(state, defenderId, rushMethod);
   if (reactors.length === 0) return state;
@@ -261,11 +265,12 @@ export function openMorphReactionWindow(
     morphUnitInstanceIds: reactors.map((r) => r.instanceId),
     // ルール: R-TIME-03 — モーフの解決に入った後は、この時点で発動できたカウンターしか使えない（atwiki/page-1828）。
     counterInstanceIdsAtOpen: listUsableRushCounters(
-      { ...state, activePlayer: phasePlayerId },
-      defenderId,
-      rushedInstanceId,
-      rusherPlayerId,
-    ),
+          { ...state, activePlayer: phasePlayerId },
+          defenderId,
+          rushedInstanceId,
+          rusherPlayerId,
+        ),
+    ...(options.directBattleEntry ? { directBattleEntry: true } : {}),
   };
 
   if (reactors.length === 1) {
@@ -338,14 +343,9 @@ export function continueMorphAfterReplacement(
   const remaining = pending.morphUnitInstanceIds.filter(
     (id) => id !== usedMorphUnitInstanceId,
   );
-  const rushed = findInZone(
-    state.players[pending.rusherPlayerId],
-    "rush",
-    pending.rushedInstanceId,
-  );
-  if (!rushed) {
-    return finalizeMorphAndContinue({ ...state, pendingMorph: undefined }, pending);
-  }
+  // ルール: R-KW-MORPH-03 — 同時に発動した残りのモーフは、ラッシュされた敵軍ユニットがその後エリアを離れても順に実行する
+  // （atwiki/page-1294 A6「同時に発動したＢとＣのモーフをそれぞれ順番に実行する」。モーフはラッシュされたユニットを対象にしない）。
+  // 2026-12-11 報告: 1体目のモーフで出た XG6-057【トラクロー】がラッシュされた敵を除外すると、2体目のモーフを選ぶ前に終わっていた。
 
   const stillValid = remaining.filter((id) => {
     const defender = state.players[pending.defenderPlayerId];

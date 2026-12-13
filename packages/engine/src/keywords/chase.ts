@@ -21,12 +21,13 @@ export function listValidChaseVehicleIds(
   pending: PendingChase,
 ): string[] {
   const player = state.players[pending.chaserPlayerId];
+  const allowBattleVehicle = pending.mode !== "vehicle_destroyed";
   return pending.validVehicleInstanceIds.filter((instanceId) => {
-    if (!findInZone(player, "rush", instanceId)) return false;
+    if (!findInZone(player, "rush", instanceId) && !(allowBattleVehicle && findInZone(player, "battle", instanceId))) return false;
     const chaser = findInZone(player, pending.leaveIntent.fromZone, pending.chaserInstanceId);
     if (!chaser) return false;
     if (instanceId === chaser.card.mountedOnInstanceId) return false;
-    return canRiderMountVehicle(state, pending.chaserPlayerId, chaser.card, instanceId);
+    return canRiderMountVehicle(state, pending.chaserPlayerId, chaser.card, instanceId, { allowBattleVehicle });
   });
 }
 
@@ -50,10 +51,41 @@ export function applyResolveChase(
     pending.targetInstanceId,
   );
   const newVehicle = findInZone(player, "rush", newVehicleInstanceId);
+  const newBattleVehicle = newVehicle ? null : findInZone(player, "battle", newVehicleInstanceId);
 
-  if (!chaserFound || !oldVehicleLocated || !newVehicle) {
+  if (!chaserFound || !oldVehicleLocated || (!newVehicle && !newBattleVehicle)) {
     return { state, log: "" };
   }
+
+  if (newBattleVehicle) {
+    // ルール: R-KW-CHASE-02 — バトルエリアにあるライドされていないビークルにも乗り換えられる（atwiki/page-156
+    // 「対象として適切ならばバトルエリアにあるビークルにライドできることもある」）。ビークルは動かず、
+    // 乗り換えたユニットはそのビークルの並び（ビークルのすぐ後ろ）に入る。バトルエリアに「出た」扱いにはしない。
+    const remounted = { ...chaserFound.card, mountedOnInstanceId: newVehicleInstanceId };
+    const without = (zone: CardInstance[]) =>
+      zone.filter((c) => c.instanceId !== pending.chaserInstanceId && c.instanceId !== pending.targetInstanceId);
+    const battleWithout = without(player.battle);
+    const vehicleIndex = battleWithout.findIndex((c) => c.instanceId === newVehicleInstanceId);
+    const battle = [...battleWithout.slice(0, vehicleIndex + 1), remounted, ...battleWithout.slice(vehicleIndex + 1)];
+    const nextPlayer = {
+      ...player,
+      battle,
+      rush: without(player.rush),
+      discard: [...player.discard, oldVehicleLocated.card],
+    };
+    const log = buildSimpleLogEntry(playerId, "resolve_chase", pending.chaserInstanceId);
+    return {
+      state: {
+        ...state,
+        pendingChase: undefined,
+        activePlayer: pending.phasePlayerId,
+        ...updatePlayer(state, playerId, nextPlayer),
+        log: [...state.log, log],
+      },
+      log,
+    };
+  }
+  if (!newVehicle) return { state, log: "" };
 
   const rushAfterVehicleRemoval = player.rush.filter(
     (c) => c.instanceId !== pending.targetInstanceId,
@@ -266,6 +298,25 @@ function applyPassVehicleChase(state: GameState, pending: PendingChase): GameSta
   };
 }
 
+/**
+ * チェイスの乗り換え先になる、バトルエリアにあるライドされていない自軍ビークル。
+ * ルール: R-KW-CHASE-02（atwiki/page-156「対象として適切ならばバトルエリアにあるビークルにライドできることもある」）。
+ * ライドできないビークルは入れない（使えないチェイスの選択を出さない）。
+ */
+export function battleChaseVehicleIds(state: GameState, playerId: PlayerId, rider: CardInstance): string[] {
+  const owner = state.players[playerId];
+  return owner.battle
+    .filter(
+      (c) =>
+        c.instanceId !== rider.mountedOnInstanceId &&
+        !c.mountedOnInstanceId &&
+        getDefinition(state.definitions, c.cardId)?.type === "vehicle" &&
+        !owner.battle.some((r) => r.mountedOnInstanceId === c.instanceId) &&
+        canRiderMountVehicle(state, playerId, rider, c.instanceId, { allowBattleVehicle: true }),
+    )
+    .map((c) => c.instanceId);
+}
+
 export function buildPendingChaseFromIntent(
   state: GameState,
   intent: LeaveIntent,
@@ -283,6 +334,7 @@ export function buildPendingChaseFromIntent(
         c.instanceId !== found.card.mountedOnInstanceId,
     )
     .map((c) => c.instanceId);
+  validVehicleInstanceIds.push(...battleChaseVehicleIds(state, intent.ownerPlayerId, found.card));
 
   if (validVehicleInstanceIds.length === 0) return null;
 

@@ -6,6 +6,7 @@ import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeck
 import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
+import { zoneSendTitle } from "../text/zoneSend";
 
 export type ZoneLine = { label: string; text: string };
 
@@ -223,6 +224,17 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       title: `モーフの順番: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。先にモーフする${who(morph.defenderPlayerId)}のユニットを選ぶ（${morph.morphUnitInstanceIds.length}体が反応）`,
     };
   }
+  // 「ゾーンに送る／置く」の送り先（パワーゾーンかコマンドゾーン。text/zoneSend.ts）。
+  const zoneSend = zoneSendTitle(state, index);
+  if (zoneSend) {
+    const actorId = choice?.playerId ?? state.pendingZordSetup?.playerId;
+    return {
+      actor: actorId ? who(actorId) : "",
+      title: zoneSend.title,
+      source: choice ? cardName(state, choice.sourceCardId) : state.pendingZordSetup ? instanceName(state, state.pendingZordSetup.zordInstanceId, index) : undefined,
+      detail: zoneSend.detail ?? (choice ? sourceText(choice.sourceCardId) : undefined),
+    };
+  }
   // 止められないループ（engine rules/loopPriority.ts）: ターンプレイヤーが優先する効果を選ぶ。
   if (choice?.kind === "simultaneous_order" && choice.effectId === "loop_priority") {
     return {
@@ -292,7 +304,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       choice.effectId === "rider_pass_pay_mode"
         ? `「${incoming}」の追加条件を使うか選ぶ（必要パワーは満たしている）`
         : choice.effectId === "rider_pass_destination"
-          ? `「${incoming}」の追加条件: 素材の送り先を選ぶ`
+          ? `「${incoming}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）`
           : `「${incoming}」の追加条件の素材を選ぶ（あと${rest}枚）`;
     return {
       actor: who(choice.playerId),
@@ -358,7 +370,8 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   if (zord) {
     return {
       actor: who(zord.playerId),
-      title: "ゾードラッシュの素材を選択",
+      // 送り先を聞く手順も、窓では素材を先に選ぶ（app/guiMatch.ts unitFirstPicks）。
+      title: zord.step === "destination" ? `「${instanceName(state, zord.zordInstanceId, index)}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）` : "ゾードラッシュの素材を選択",
       source: instanceName(state, zord.zordInstanceId, index),
     };
   }

@@ -135,6 +135,42 @@ describe("viewFor", () => {
     }
   });
 
+  it("効果でウラ向きのパワーを選ぶときも、ウラ向きのまま選ぶ（XG5-068 ナイトサバイブ、2026-12-08）", () => {
+    const state = game();
+    const [down, up] = state.players.player1.hand;
+    const choosing: GameState = {
+      ...state,
+      activePlayer: "player1",
+      players: {
+        ...state.players,
+        player1: { ...state.players.player1, hand: state.players.player1.hand.slice(2), power: [{ ...down!, faceDown: true }, up!] },
+      },
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        sourceCardId: "XG5-068",
+        effectId: "xg5_068_survive_power",
+        kind: "select_unit",
+        validInstanceIds: [down!.instanceId, up!.instanceId],
+        selectCount: 1,
+        optional: false,
+      } as never,
+    };
+    const aliases = createIdAliasTable();
+    const view = viewFor(choosing, "player1", { aliases, newAliasBody: counter() });
+    const [shownDown, shownUp] = view.state.players.player1.power;
+    // 選べる（別 ID はある）けれど、カード番号は見えない。
+    expect(shownDown).toEqual({ instanceId: expect.stringMatching(/^~/), cardId: HIDDEN_CARD_ID, faceDown: true });
+    expect(shownUp!.cardId).toBe(up!.cardId);
+    expect(view.state.pendingEffectChoice!.validInstanceIds).toEqual([shownDown!.instanceId, shownUp!.instanceId]);
+    if (down!.cardId !== up!.cardId) expect(view.state.definitions[down!.cardId]).toBeUndefined();
+    expect(JSON.stringify(view)).not.toContain(down!.instanceId);
+    // 選んだ別 ID は本物の ID に戻せる。
+    const pick = view.legalActions.find((a) => JSON.stringify(a).includes(shownDown!.instanceId));
+    expect(pick).toBeDefined();
+    expect(JSON.stringify(resolveViewAction(pick, aliases))).toContain(down!.instanceId);
+  });
+
   it("「山札を見て」の中身は選ぶ本人にだけ、カード番号順で見え、山札の並びは見えない", () => {
     const state = game();
     const choice = deckLookChoice(state, { playerId: "player1", phasePlayerId: "player1" }, "XG1-076")!;

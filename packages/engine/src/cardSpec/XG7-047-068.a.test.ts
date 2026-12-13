@@ -173,7 +173,23 @@ describe("XG7-050 仮面ライダーオーズ・タトバコンボ×仮面ライ
   extraHoldTests("XG7-050", ["WB", "ET"], "4+", "atwiki/page-2392");
   leadTests("XG7-050", "ET", "atwiki/page-2392");
 
-  it.todo("XG7-050: 【行けますって、俺達が力を合わせれば】これとコンビネーションする ET の R ユニット（RS-172 ゴーゴーショベル等）の JC の効果は、これが L でなくても発動できる — 本物の L ユニット RS-171 ゴーゴードリルの次に RS-172 を出しても JC の効果の選択が開かず（JC の効果が未接続）、比べる組み合わせを作れない（出典: atwiki/page-2392）");
+  // RS-172 ゴーゴーショベル【ショベルディフェンス】は「同カテゴリのLユニットからコンビネーションするとき」（L は大きさ。ナンバー L・大きさ M の
+  // RS-171 ゴーゴードリルからでは発動しない）。RS-171【マキシマムペネトレーション】は「このユニットからコンビネーションする同カテゴリのLユニットは、
+  // 次の能力を得る⇒自軍ターン中、BP+4000」（atwiki/page-353）。
+  const lineUp = (left: string, entering: string) => enter(p1Battle({ battle: [inst(left, "l")], rush: [inst(entering, "e")] }), `${entering}:e`);
+
+  it("XG7-050:【行けますって、俺達が力を合わせれば】— これの次に出た R の ET ユニット（RS-172）の JC の効果は、これが L ユニットでなくても発動できる（出典: atwiki/page-2392「これがJCの対象外でも発動できる」）", () => {
+    expect(lineUp("XG7-050", "RS-172").pendingEffectChoice?.effectId).toBe("shovel_defense");
+  });
+
+  it("XG7-050:【行けますって、俺達が力を合わせれば】— L の ET ユニット（RS-171）の次にこれが出ると、RS-171 の JC でこれが BP+4000（出典: atwiki/page-2392・atwiki/page-353）", () => {
+    const s = resolveAll(lineUp("RS-171", "XG7-050"));
+    expect(bpOf(s, "player1", "XG7-050:e")).toBe(8000);
+  });
+
+  it("XG7-050: 対照 — これでない S ユニット（TST-UNIT-0）の次に RS-172 が出ても、【ショベルディフェンス】は発動しない（出典: atwiki/page-354「同カテゴリのLユニットからコンビネーションするとき」）", () => {
+    expect(lineUp("TST-UNIT-0", "RS-172").pendingEffectChoice).toBeUndefined();
+  });
 });
 
 // ===========================================================================

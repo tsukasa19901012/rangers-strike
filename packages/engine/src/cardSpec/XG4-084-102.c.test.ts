@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState } from "../types/game";
 import {
+  act,
   activate,
   attackUntilRegister,
   bpOf,
@@ -25,6 +26,7 @@ import {
   expectUnit,
   expectVehicle,
   inst,
+  legal,
   mount,
   p1Battle,
   pick,
@@ -37,6 +39,7 @@ import {
   st,
   sUnit,
   taxTests,
+  targetsOf,
   zoneOf,
 } from "./XG4-084-102.helpers";
 
@@ -141,7 +144,43 @@ describe("XG4-100 バイクロッサー・ケン", () => {
 
   taxTests("XG4-100", "OT", "atwiki/page-2109");
 
-  it.todo("XG4-100: RC【隠烈剛】— ライドオフした次の敵軍ターン中、ライドしている自軍 S ユニットは敵軍ユニットにアタックされない（出典: atwiki/page-2109）（未対応の理由: ライドオフした自軍ターンから次の敵軍バトルフェイズまで、ライドしたままのユニットを残してアタックさせる手順を公開 API で組めない）");
+  /** 自軍バトルフェイズ、RM-045 ガンギブソンの次に、これが XG4-102 ケンローダーにライドして出て、ライドしたまま RC を発動する。 */
+  const rcRiding = () =>
+    resolveAll(rideOff(mount(battle({ battle: [inst("RM-045", "gg")], rush: [inst("XG4-100", "kn"), inst("XG4-102", "kl")] }, { deck: deckCards(5, "e") }), "XG4-100:kn", "XG4-102:kl"), false));
+
+  /** 次の敵軍ターンのバトルフェイズ（敵軍バトルエリアに TST-UNIT-7）。 */
+  const nextEnemyBattle = (s: GameState): GameState => {
+    let e = s;
+    for (let i = 0; i < 5; i++) {
+      const pass = legal(e).find((a) => a.type === "pass_battle_entry");
+      if (!pass) break;
+      e = act(e, pass);
+    }
+    e = endTurnKeep(e);
+    expect(e.activePlayer).toBe("player2");
+    return { ...e, phase: "battle", players: { ...e.players, player2: { ...e.players.player2, battle: [inst("TST-UNIT-7", "atk")] } } };
+  };
+
+  it("XG4-100: RC【隠烈剛】— RC を発動した次の敵軍ターン中、これが自軍エリアにあれば、ライドしている自軍 S ユニット（これ自身）は敵軍ユニットにアタックされない（ライドしていないガンギブソンはアタックされる）（出典: atwiki/page-2109「次の敵軍ターン中、ライドしている自軍Sユニットは敵軍ユニットにアタックされない」）", () => {
+    const s1 = rcRiding();
+    expect(cardIn(s1, "player1", "XG4-100:kn")?.mountedOnInstanceId).toBe("XG4-102:kl");
+    const targets = targetsOf(nextEnemyBattle(s1), "TST-UNIT-7:atk", "player2");
+    expect(targets).toContain("RM-045:gg");
+    expect(targets).not.toContain("XG4-100:kn");
+  });
+
+  it("XG4-100: RC【隠烈剛】— RC を発動していなければ、ライドしているこれもアタックされる（出典: atwiki/page-2109 RC の効果）", () => {
+    const s = st({ activePlayer: "player2", player1: { battle: [inst("RM-045", "gg"), ...ridingPair("XG4-100", "kn", "XG4-102", "kl")], deck: deckCards(3) }, player2: { battle: [inst("TST-UNIT-7", "atk")], deck: deckCards(3, "e") } }, EXTRA);
+    expect(targetsOf(s, "TST-UNIT-7:atk", "player2")).toContain("XG4-100:kn");
+  });
+
+  it("XG4-100: RC【隠烈剛】— 次の敵軍ターンまでにこれが自軍エリアを離れていれば守らない（出典: atwiki/page-2109「これが自軍エリアにある間」）", () => {
+    const s1 = nextEnemyBattle(rcRiding());
+    const gone: GameState = { ...s1, players: { ...s1.players, player1: { ...s1.players.player1, battle: s1.players.player1.battle.filter((c) => c.instanceId !== "XG4-100:kn"), discard: [...s1.players.player1.discard, inst("XG4-100", "kn")] } } };
+    const rider = { ...inst("SPEC-PLAIN", "r"), mountedOnInstanceId: "XG4-102:kl" };
+    const withRider: GameState = { ...gone, players: { ...gone.players, player1: { ...gone.players.player1, battle: [...gone.players.player1.battle, rider] } } };
+    expect(targetsOf(withRider, "TST-UNIT-7:atk", "player2")).toContain("SPEC-PLAIN:r");
+  });
 });
 
 // ===========================================================================

@@ -52,6 +52,7 @@ import {
   useCounter,
   zoneOf,
 } from "./XG4-001-021.helpers";
+import { enterBattleByEffect } from "../testing/battleEntry";
 
 const SP1 = sUnit("SPEC-SP1", { category: "DA", bp: 1000, sp: 1 });
 const NOSP = sUnit("SPEC-NOSP", { category: "DA", bp: 1000, sp: undefined });
@@ -78,7 +79,8 @@ const E_ADD = sUnit("SPEC-E-ADD", { bp: 1000, rushAdditionalCondition: { conditi
 const E_PLAIN = sUnit("SPEC-E-PLAIN", { bp: 1000 });
 const E_S = sUnit("SPEC-E-S", { bp: 9000, sp: undefined });
 const E_M = sUnit("SPEC-E-M", { bp: 9000, size: "M", sp: undefined });
-const EXTRA = [SP1, NOSP, PLAIN_M, C3, C7, C8, L_OWN, L_OWN5, OP4, OP2, BEAST, WB_S, ET_S, E_C0, E_C2, E_C3, E_C2M, MA_L, WB_L, MA_M, MA_S, E_ADD, E_PLAIN, E_S, E_M];
+const E_C2_3000 = sUnit("SPEC-E-C2-3000", { bp: 3000, powerCost: 2 });
+const EXTRA = [E_C2_3000, SP1, NOSP, PLAIN_M, C3, C7, C8, L_OWN, L_OWN5, OP4, OP2, BEAST, WB_S, ET_S, E_C0, E_C2, E_C3, E_C2M, MA_L, WB_L, MA_M, MA_S, E_ADD, E_PLAIN, E_S, E_M];
 
 const battle = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
 const enter1 = (s: GameState, id: string) => act(s, { type: "move_to_battle", playerId: "player1", instanceId: id });
@@ -170,9 +172,15 @@ describe("XG4-016 タイムファイヤー（XG4）", () => {
     expect(choiceIds(s)).toEqual(["SPEC-C3:c3"]);
   });
 
-  it.todo(
-    "XG4-016:【DVディフェンダー】— 敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-2141「自軍ターン中、」）— 敵軍ターン中に自軍のこのユニットをバトルエリアに出す手段（割り込み等）が本範囲のカードだけでは作れないため",
-  );
+  it("XG4-016:【DVディフェンダー】— 敵軍ターン中に効果でバトルエリアに出されたときは発動しない（自軍ターン中に効果で出たときは発動する）（出典: atwiki/page-2141「自軍ターン中、」）", () => {
+    const board = battle({ rush: [inst("XG4-016", "tf"), inst("SPEC-L-OWN", "l7"), inst("SPEC-L-OWN5", "l5")] }, { ...ENEMY, power: [] });
+    expect(enterBattleByEffect(board, "player1", "XG4-016:tf").pendingEffectChoice?.sourceCardId).toBe("XG4-016");
+    const enemyTurn = resolveAll(enterBattleByEffect({ ...board, activePlayer: "player2" }, "player1", "XG4-016:tf"));
+    expect(zoneOf(enemyTurn, "player1", "XG4-016:tf")).toBe("battle");
+    expect(enemyTurn.pendingEffectChoice?.sourceCardId).not.toBe("XG4-016");
+    expect(zoneOf(enemyTurn, "player2", "SPEC-C3:c3")).toBe("battle");
+    expect(zoneOf(enemyTurn, "player2", "SPEC-C7:c7")).toBe("battle");
+  });
 });
 
 // ===========================================================================
@@ -204,6 +212,18 @@ describe("XG4-017 ガオシルバー（XG4）", () => {
     const s = resolveAll(pick(ncAttack(), "SPEC-OP2:c2"));
     expect(zoneOf(s, "player2", "SPEC-OP2:c2")).toBe("discard");
     expect(zoneOf(s, "player2", "TST-OP-DA:c1")).toBe("command");
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG4-017: NC — 同じ BP（3000）の敵軍ユニットと相打ちになっても、撃破したユニットの必要パワー以下の敵軍コマンドを選べる（出典: atwiki/page-2133・R-BTL-02）", () => {
+    const enemy = { ...ENEMY(), battle: [inst("SPEC-E-C2-3000", "t")] };
+    let s = ncEnter("XG4-017:gs", 2, {}, enemy, EXTRA);
+    for (let i = 0; i < 4 && s.pendingEffectChoice; i++) s = skip(s);
+    s = settle(attack(s, "XG4-017:gs", "SPEC-E-C2-3000:t"));
+    expect(zoneOf(s, "player1", "XG4-017:gs")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E-C2-3000:t")).toBe("discard");
+    expectChoiceFrom(s, "player1", "XG4-017");
+    expect(choiceIds(s)).toEqual(["SPEC-OP2:c2", "TST-OP-DA:c1"]);
   });
 
   it("XG4-017: NC 不成立（2番目）なら、撃破しても発動しない（出典: atwiki/page-2133「CN：3」・R-CN-02）", () => {

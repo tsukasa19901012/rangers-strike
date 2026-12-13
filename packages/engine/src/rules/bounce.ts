@@ -1,8 +1,11 @@
 import type { BounceSourceZone, CardDefinition } from "@rangers-strike/cards";
 import { BOUNCE_SOURCE_ZONES } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/game";
 import { getDefinition } from "../core/catalog";
-import { findInZone, removeAt, updatePlayer } from "../core/helpers";
+import { findInZone, removeAt, turnPlayerOf, updatePlayer } from "../core/helpers";
+import { openUnitStayOnHandReturn } from "./operationCounters";
+import { isStackedUnderUnitOperation } from "./rk/rk1Features";
+import { DRAGON_ARMOR_CARD_ID } from "./xg4/xg4Fields";
 
 export type BounceRequest = {
   /** 手札に戻す持ち主。 */
@@ -16,7 +19,28 @@ export type BounceRequest = {
 export type BounceOutcome = {
   state: GameState;
   bounced: CardInstance | null;
+  /** 「ユニットでなくなるとき」その場に留まる効果の選択を開いた（解決で留まるか手札に戻る）。bounced は null。 */
+  deferred?: boolean;
 };
+
+/**
+ * 場（ラッシュ・バトルエリア）から手札に戻すユニットの下に重ねたカード: 手札には持ち込まず捨札にする（ユニットでなくなるので重ねたカードは残らない。
+ * 山札に戻すときと同じ。rules/operationCounters.ts finalizeLeavePending）。2026-12-11: 手札に戻したユニットの下に XP-027 ダイノミッションや
+ * RK-277 のウラ向きのカードが残ったままになり、どこにも見えなくなっていた。
+ * 重ねたユニットがユニットでなくなったときの行き先をカードが決めているもの（J パワー等は捨札、XG4-006 ドラゴンアーマーは手札）は、
+ * これまでどおり後処理（rules/rk/rk1NamedEffects.ts・rules/xg4/xg4aEffects.ts）に任せる。
+ */
+function splitStackedOnHandReturn(card: CardInstance): { card: CardInstance; toDiscard: CardInstance[] } {
+  const stacked = card.stackedCards ?? [];
+  if (stacked.length === 0) return { card, toDiscard: [] };
+  const keep = stacked.filter((c) => isStackedUnderUnitOperation(c.cardId) || c.cardId === DRAGON_ARMOR_CARD_ID);
+  const toDiscard = stacked
+    .filter((c) => !keep.includes(c))
+    .map((c) => ({ instanceId: c.instanceId, cardId: c.cardId, ...(c.faceDown ? { faceDown: true } : {}) }));
+  if (keep.length > 0) return { card: { ...card, stackedCards: keep }, toDiscard };
+  const { stackedCards: _s, ...without } = card;
+  return { card: without as CardInstance, toDiscard };
+}
 
 function sanitizeBouncedCard(
   card: CardInstance,
@@ -84,8 +108,27 @@ export function bounceToHand(
 
   const player = state.players[request.playerId];
   const found = findInZone(player, request.fromZone, request.instanceId)!;
+  const fromField = request.fromZone === "rush" || request.fromZone === "battle";
+  if (fromField && getDefinition(state.definitions, found.card.cardId)?.type === "unit") {
+    // 手札に戻すのもユニットでなくなる移動: 「ユニットでなくなるとき」その場に留まる効果（RK-250 サバイブ等）があれば、離場の処理
+    // （rules/operationCounters.ts tryLeaveField、toZone: hand）を通す。今の選択の解決が終わってから続ける（rules/fieldLeaveQueue.ts）。
+    const intent: PendingLeave = {
+      ownerPlayerId: request.playerId,
+      instanceId: request.instanceId,
+      fromZone: request.fromZone as "rush" | "battle",
+      toZone: "hand",
+      leavingCardId: found.card.cardId,
+      phasePlayerId: turnPlayerOf(state),
+      notDestruction: true,
+      skipRegister: true,
+    };
+    if (openUnitStayOnHandReturn({ ...state, pendingEffectChoice: undefined }, intent)) {
+      return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), intent] }, bounced: null, deferred: true };
+    }
+  }
   const [, rest] = removeAt(player[request.fromZone], found.index);
-  const card = sanitizeBouncedCard(found.card, request.fromZone);
+  const split = fromField ? splitStackedOnHandReturn(found.card) : { card: found.card, toDiscard: [] };
+  const card = sanitizeBouncedCard(split.card, request.fromZone);
 
   return {
     state: {
@@ -94,6 +137,7 @@ export function bounceToHand(
         ...player,
         [request.fromZone]: rest,
         hand: [...player.hand, card],
+        ...(split.toDiscard.length > 0 ? { discard: [...player.discard, ...split.toDiscard] } : {}),
       }),
     },
     bounced: card,
@@ -129,7 +173,10 @@ export function bounceAllFromZone(
 
   const bounceIds = new Set(toBounce.map((c) => c.instanceId));
   const remaining = player[fromZone].filter((c) => !bounceIds.has(c.instanceId));
-  const bouncedCards = toBounce.map((c) => sanitizeBouncedCard(c, fromZone));
+  const fromField = fromZone === "rush" || fromZone === "battle";
+  const splits = toBounce.map((c) => (fromField ? splitStackedOnHandReturn(c) : { card: c, toDiscard: [] as CardInstance[] }));
+  const bouncedCards = splits.map((x) => sanitizeBouncedCard(x.card, fromZone));
+  const stackedToDiscard = splits.flatMap((x) => x.toDiscard);
 
   return {
     state: {
@@ -138,6 +185,7 @@ export function bounceAllFromZone(
         ...player,
         [fromZone]: remaining,
         hand: [...player.hand, ...bouncedCards],
+        ...(stackedToDiscard.length > 0 ? { discard: [...player.discard, ...stackedToDiscard] } : {}),
       }),
     },
     bounced: bouncedCards[0] ?? null,

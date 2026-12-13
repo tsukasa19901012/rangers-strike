@@ -28,6 +28,17 @@ export function alignedFractionSp(
   return battlePosition === crossReducedNumber(fractionDenominator(sp), crossReduction) ? 1 : 0;
 }
 
+/** バトルエリアの instanceId が分数 SP `sp` の分母の位置にいれば 1（ライド中の組は1つ、左側のクロスで分母が減る）。いなければ 0。 */
+export function alignedFractionSpIn(
+  battle: CardInstance[],
+  instanceId: string,
+  sp: SpFraction,
+): number {
+  const position = logicalBattlePosition(battle, instanceId);
+  if (position === null) return 0;
+  return alignedFractionSp(sp, position, crossReductionFor(battle, instanceId));
+}
+
 export function battlePositionOneBased(
   battle: CardInstance[],
   instanceId: string,

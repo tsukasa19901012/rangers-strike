@@ -52,6 +52,7 @@ const EFFECT_TARGET_SUFFIX: Record<string, string> = {
   justice_flasher: "をパワーコストに",
   radial_hammer: "を山札に残す",
   pit_in_dive: "のバトル進入順を決定",
+  rs658_raid: "をバトルエリアへ",
   juu_kun_do: "を撃破",
   rescue_activity: "を手札へ回収",
   ruin_excavation: "をラッシュへ",
@@ -79,6 +80,7 @@ export const RESOLVE_EFFECT_TARGET_NOTICE_IDS = new Set([
   "moss_breaker",
   "radial_hammer",
   "pit_in_dive",
+  "rs658_raid",
   "juu_kun_do",
   "rescue_activity",
   "ruin_excavation",
@@ -183,11 +185,15 @@ export function declaredCategoryNotice(
  * XG6-060 タカカン（rules/xg6/xg6cEffects.ts）:
  * `xg6060_pick_command:コマンド:持ち主` → 「あなたのコマンド「X」を選択」、
  * `xg6060_category:コマンド:カテゴリ:持ち主` → 「あなたのコマンド「X」にカテゴリ「WB」を追加（このターン）」。
+ * 後ろに `:power+1` があれば「。マルチカテゴリになり、相手のパワー+1（このターン）」を足す。
  */
 function candroidNotice(detail: string, definitions: Record<string, CardDefinition>, labels: Readonly<Record<string, string>>): string | null {
   const parts = detail.split(":");
   const effectId = parts.shift();
   if (effectId !== "xg6060_pick_command" && effectId !== "xg6060_category") return null;
+  // 最後の「power+N」は、マルチカテゴリになって相手のパワーが増えた数（2026-12-09。前の版のログにはない）。
+  const powerGain = /^power\+(\d+)$/.exec(parts[parts.length - 1] ?? "")?.[1];
+  if (powerGain) parts.pop();
   // 持ち主は後ろ（player1/player2。前の版のログにはない）。コマンドの instanceId はテストでは「TST-OP:e」のように「:」を含む。
   const owner = /^player[12]$/.test(parts[parts.length - 1] ?? "") ? parts.pop() : undefined;
   const category = effectId === "xg6060_category" ? parts.pop() : undefined;
@@ -195,7 +201,10 @@ function candroidNotice(detail: string, definitions: Record<string, CardDefiniti
   const id = parts.join(":");
   const whose = owner && labels[owner] ? `${labels[owner]}の` : "";
   const command = `${whose}コマンド「${id ? targetName(id, definitions) : "?"}」`;
-  return category ? `${command}にカテゴリ「${category}」を追加（このターン）` : `${command}を選択`;
+  if (!category) return `${command}を選択`;
+  const beneficiary = owner === "player1" ? "player2" : owner === "player2" ? "player1" : undefined;
+  const gain = powerGain && beneficiary && labels[beneficiary] ? `。マルチカテゴリになり、${labels[beneficiary]}のパワー+${powerGain}（このターン）` : "";
+  return `${command}にカテゴリ「${category}」を追加（このターン）${gain}`;
 }
 
 /** 選択の行の最後の印のうち、「選ばなかった」と同じ意味のもの（効果ごとの書き方の違い）。 */

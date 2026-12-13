@@ -101,6 +101,7 @@ import { getBattleEntryPowerDiscardCount } from "./batch07FieldEffects";
 import { damageGateBlocksEntry } from "./keywordGapRuntime";
 import { rk6BlocksBattleEntry } from "./rk/rk6Fields";
 import { rk14NeedsEntryHold } from "./rk/rk14Fields";
+import { isUnitNow } from "./unitNow";
 import { rk15BlocksAttackStrike, rk15RequiresBattleEntry } from "./rk/rk15Fields";
 import { xg5RequiresBattleEntry } from "./xg5/xg5Fields";
 import { rk8BlocksBattleEntry } from "./rk/rk8UnitEffects";
@@ -114,6 +115,7 @@ import {
   rs579BlocksAttackStrikeOnRushTurn,
   rs603BlocksVehicle,
 } from "./rs/rsCatchallField";
+import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 
 
 /** 「可能ならバトルエリアに置く」で直接バトルエリアにラッシュしたユニットに付ける（このターン有効）。 */
@@ -386,7 +388,10 @@ function canMoveUnitToBattleUncached(
   if (!def || !canEnterBattleFromRush(def)) return false;
   const player = state.players[playerId];
 
-  if (isVehicle(def)) {
+  // ユニットのカードでもビークルとして扱っている間（RK-280・RK-281 のホールド状態、XG2-082、RM-020・RM-023。rules/unitNow.ts）は
+  // ビークルの決まりで判定する（ライドされていなければ、ひとりでは出られない）。2026-12-09 X の不具合報告:
+  // ホールドした RK-280 ダークレイダーが、ライドされずにひとりでバトルエリアに出て攻撃していた。
+  if (isVehicle(def) || (def.type === "unit" && !isUnitNow(state, playerId, unit))) {
     if (!canVehicleEnterBattleFromRush(state, playerId, unit)) return false;
   }
 
@@ -410,12 +415,12 @@ function canMoveUnitToBattleUncached(
   // RK-247 仮面ライダーネガ電王の※（自軍ユニットがホールドされたターンにしか出られない。rules/rk/rk12Fields.ts）。
   if (def.type === "unit" && rk12BlocksBattleEntry(state, playerId, unit)) return false;
   // RM-029 ジャスピオン ※（SP が空欄ではない自軍 S ユニットがあれば出られない。rules/rm/rm2Fields.ts）。
-  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit)) return false;
+  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c))) return false;
   // XG6-029【大反転スカイキック】の「このターン、これはバトルエリアに出られない」（rules/xg6/xg6Fields.ts）。
   if (xg6BlocksBattleEntry(state, playerId, unit)) return false;
   // クロスギャザー ザ・ジェットアクセル XG4-007 の※等（rules/xg4/xg4Fields.ts）。
   if (def.type === "unit" && xg4BlocksBattleEntry(state, playerId, unit)) return false;
-  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
+  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c)) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
   // RS-289 / XP-023「※これはダメージを受けた敵軍ターンの次の自軍ターンにしかバトルエリアに出られない」（atwiki/page-416）。
   if (damageGateBlocksEntry(state, playerId, unit.cardId)) return false;
 
@@ -520,9 +525,9 @@ export function cannotAttackOrStrikeThisTurn(
   if (unit.activatedNcEffects?.includes("optional_battle_no_attack")) return true;
   // RK-231 オロチ【潜水】: ホールド状態のときアタックもストライクもできない（ルール: R-ERR-RK231）。
   if (isDivingOrochi(unit)) return true;
-  // ルール: R-HOLD-03 — ホールド中のユニットがアタック・ストライクできるかは [未確定]。
-  // 確定するまでレジストでホールド中のユニットは従来どおりアタック・ストライク不可とする。
-  if (unit.registerHeld) return true;
+  // ルール: R-HOLD-03 — ホールド状態でもユニットとしての働きに制限はないので、レジストでホールド中のユニットも
+  // アタック・ストライクできる。できないのは、カード文に書かれたもの（RK-231 オロチ【潜水】・XG1-028 のストライク等）だけ。
+  // 以前は「未確定」としてレジストでホールド中のユニットを一律にアタック・ストライク不可にしていた（2026-12-12 X の報告「響鬼がアタックもストライクもできない」）。
   return (
     noAttackOrStrikeTurnRushed(unit.cardId) &&
     wasRushedThisTurn(player, unit.instanceId)
@@ -562,12 +567,12 @@ export function canMoveUnitToBattleExceptHoldRequirements(
   if (def.type === "unit" && rk10BlocksBattleEntry(state, playerId, unit)) return false;
   if (def.type === "unit" && rk12BlocksBattleEntry(state, playerId, unit)) return false;
   // RM-029 ジャスピオン ※（SP が空欄ではない自軍 S ユニットがあれば出られない。rules/rm/rm2Fields.ts）。
-  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit)) return false;
+  if (def.type === "unit" && rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c))) return false;
   // XG6-029【大反転スカイキック】の「このターン、これはバトルエリアに出られない」（rules/xg6/xg6Fields.ts）。
   if (xg6BlocksBattleEntry(state, playerId, unit)) return false;
   // クロスギャザー ザ・ジェットアクセル XG4-007 の※等（rules/xg4/xg4Fields.ts）。
   if (def.type === "unit" && xg4BlocksBattleEntry(state, playerId, unit)) return false;
-  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
+  if (def.type === "unit" && (rm2BlocksBattleEntry(state, playerId, unit, (c) => fieldUnitSpBlank(state, playerId, c)) || xg2BlocksBattleEntry(state, playerId, unit))) return false;
   if (damageGateBlocksEntry(state, playerId, unit.cardId)) return false;
 
   if (def.type === "unit" && needsAllySInBattle(unit.cardId)) {

@@ -332,6 +332,9 @@ describe("RS-003 バトルダンス", () => {
     const u2 = inst("CS-S1", "u2");
     let s = danceState({ battle: [u1, u2], released: 4 });
     s = actLegal(s, (a) => a.type === "battle_dance_retreat" && a.battleInstanceId === u1.instanceId);
+    // リリース状態のコマンドが3つ以上なら、ホールドする2つをチェック式の窓で選ぶ。
+    s = actLegal(s, (a) => a.type === "resolve_effect_choice");
+    s = actLegal(s, (a) => a.type === "resolve_effect_choice");
     s = actLegal(s, (a) => a.type === "battle_dance_retreat" && a.battleInstanceId === u2.instanceId);
     expect(zoneIds(s, "player1", "rush")).toEqual(expect.arrayContaining([u1.instanceId, u2.instanceId]));
     expect(legalOfType(s, "battle_dance_retreat")).toHaveLength(0);

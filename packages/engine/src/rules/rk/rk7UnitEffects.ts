@@ -11,6 +11,7 @@
  * - `rk7RiderKickEnabled`: RK-134【ライダーキック】は RC を発動したターンだけ有効（rules/namedUnitEffects.ts・rules/legend2/battleEffects.ts から呼ぶ）。
  * 構成は rules/rk/rk6UnitEffects.ts と同じ。
  */
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId, PlayerState } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
@@ -23,6 +24,7 @@ import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { deferredForInterrupt } from "../choiceRefreshers";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { markRushedThisTurn } from "../turnModifiers";
@@ -32,6 +34,8 @@ import { emitUnitRushedAndFinalize } from "../../events/emitUnitRushed";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { isUnitNow } from "../unitNow";
+import { registerDeckRevealContinuation, startDeckTopSwaps, swapsBeforeConfirm } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -499,7 +503,7 @@ export function applyRk7AfterAction(before: GameState, after: GameState, shuffle
     if (!choice) continue;
     const existing = next.pendingEffectChoice;
     next = existing
-      ? { ...next, pendingEffectChoice: { ...choice, phasePlayerId: existing.phasePlayerId, resumeChoice: existing }, activePlayer: choice.playerId }
+      ? { ...next, pendingEffectChoice: { ...choice, phasePlayerId: existing.phasePlayerId, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId }
       : openEffectChoice(next, choice);
     break;
   }
@@ -676,6 +680,8 @@ CHOICE_CONFIRMERS[GOUKI_REVEAL_EFFECT_ID] = (state, playerId) => {
   if (count >= GOUKI_MAX || count >= deck.length) return { state: reveal(finishGouki(state, pending, count)), log };
   return { state: reveal({ ...state, pendingEffectChoice: { ...pending, rk7Meta: { ...pending.rk7Meta, count } } }), log };
 };
+// SR-006【超忍法・分身魔球】: 1枚オモテにするたび、その前に手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, GOUKI_REVEAL_EFFECT_ID, 1, undefined, (_s, p) => p.rk7Meta?.count ?? 0);
 CHOICE_SKIPPERS[GOUKI_REVEAL_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   return { state: finishGouki(state, pending, pending.rk7Meta?.count ?? 0), log: skipLog(state, playerId, "RK-131", GOUKI_REVEAL_EFFECT_ID) };
@@ -825,7 +831,8 @@ export const ZERONOS_AF_EFFECT_ID = "rk139_zeronos_af";
 
 function applyZeronosAf(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
-  const ids = state.players[enemyId].rush.filter((c) => isUnitCard(state, c.cardId)).map((c) => c.instanceId);
+  // ビークルとして扱っているユニットのカード（ホールドした RK-280 等。rules/unitNow.ts）はユニットではないので選べない。
+  const ids = state.players[enemyId].rush.filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk139:no_targets" };
   return {
     state: openOrQueue(state, {
@@ -846,6 +853,7 @@ CHOICE_RESOLVERS[ZERONOS_AF_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!unit) return { error: "invalid_target" };
   let next = close(state, pending);
   if (canMoveUnitToBattle(next, playerId, unit)) {
+    const beforeMove = next;
     const group = new Set([unit.instanceId, ...(unit.mountedOnInstanceId ? [unit.mountedOnInstanceId] : [])]);
     next = patchPlayer(next, playerId, (p) => {
       const moving = p.rush.filter((c) => group.has(c.instanceId));
@@ -853,6 +861,8 @@ CHOICE_RESOLVERS[ZERONOS_AF_EFFECT_ID] = (state, playerId, instanceId) => {
       moving.sort((a, b) => (a.instanceId === unit.instanceId ? 1 : 0) - (b.instanceId === unit.instanceId ? 1 : 0));
       return { ...p, rush: p.rush.filter((c) => !group.has(c.instanceId)), battle: [...p.battle, ...moving] };
     });
+    // 「バトルエリアに出たとき」の効果は、効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+    next = queueEffectEnteredBattle(beforeMove, next, playerId, unit.instanceId);
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-139", `${ZERONOS_AF_EFFECT_ID}:${cardName(state.definitions, unit.cardId)}`) };
 };
@@ -931,6 +941,12 @@ function continueDenebic(state: GameState, pending: PendingEffectChoice, meta: N
   const enemyId = opponent(owner);
   let next = state;
   while ((m.remaining ?? 0) > 0) {
+    // SR-006【超忍法・分身魔球】: 相手がオモテにする前に、相手が手札のカードと差し替えられる（1回ごと。rules/promo/promo2Effects.ts）。
+    if ((pending.promoMeta as { denebicSwapAt?: number } | undefined)?.denebicSwapAt !== m.remaining) {
+      const orig: PendingEffectChoice = { ...pending, playerId: enemyId, rk7Meta: m, promoMeta: { ...(pending.promoMeta ?? {}), denebicSwapAt: m.remaining } };
+      const opened = startDeckTopSwaps({ ...next, pendingEffectChoice: undefined }, orig, 1, DENEBIC_ENEMY_SWAPS);
+      if (opened) return opened;
+    }
     m = { ...m, remaining: (m.remaining ?? 0) - 1 };
     const r = denebicReveal(next, enemyId, pending, m);
     next = r.state;
@@ -938,6 +954,9 @@ function continueDenebic(state: GameState, pending: PendingEffectChoice, meta: N
   }
   return proceed(next, pending);
 }
+
+const DENEBIC_ENEMY_SWAPS = "rk141_denebic_enemy_swaps";
+registerDeckRevealContinuation(DENEBIC_ENEMY_SWAPS, (state, orig) => ({ state: continueDenebic(state, orig, orig.rk7Meta ?? {}) }));
 
 CHOICE_RESOLVERS[DENEBIC_STEP_EFFECT_ID] = () => ({ error: "invalid_target" });
 CHOICE_CONFIRMERS[DENEBIC_STEP_EFFECT_ID] = (state, playerId) => {
@@ -949,6 +968,8 @@ CHOICE_CONFIRMERS[DENEBIC_STEP_EFFECT_ID] = (state, playerId) => {
   if (r.choice) return { state: openEffectChoice(r.state, r.choice), log };
   return { state: continueDenebic(r.state, pending, meta), log };
 };
+// SR-006【超忍法・分身魔球】: 自分がオモテにする前に手札のカードと差し替えられる（1回ごと。rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(CHOICE_CONFIRMERS, DENEBIC_STEP_EFFECT_ID, 1);
 CHOICE_SKIPPERS[DENEBIC_STEP_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const meta = { ...(pending.rk7Meta ?? {}), remaining: pending.rk7Meta?.done ?? 0 };

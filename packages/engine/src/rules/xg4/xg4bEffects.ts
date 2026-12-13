@@ -3,6 +3,7 @@
  * 入口は rules/xg4/xg4Effects.ts。継続効果（XG4-027 のライド・XG4-034 のアタックされない・XG4-039 の合体の素材）は rules/xg4/xg4Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { unitOnlySize, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, isSmallUnit, unitSizeOf } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
@@ -40,6 +41,7 @@ import { unitFeatures } from "../addedFeatures";
 import { XG4_CONFIRMERS, XG4_KEYWORDS, XG4_RESOLVERS, XG4_SKIPPERS, addTurnRecord, hasTurnRecordFor, isCard, noop } from "./xg4Common";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { returnToDeckInOrder } from "../deckOrder";
+import { registerDeckRevealStep, revealWithSwaps, swapsBeforeResolve, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 function costNumber(state: GameState, cardId: string): number {
   return rm1CostNumber(state, cardId);
@@ -396,7 +398,7 @@ export const XG4_DECK_BOTTOM = "deck_bottom";
 
 function releasedEt(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("ET")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("ET")).map((c) => c.instanceId);
 }
 
 export function isXg4bFieldAbilityCard(cardId: string): boolean {
@@ -421,13 +423,17 @@ function programReveal(state: GameState, ctx: BaseCtx, resume?: PendingEffectCho
   return next;
 }
 
+const PROGRAM_SWAPS = "xg4035_program_swaps";
+registerDeckRevealStep<DeckRevealStepCtx>(PROGRAM_SWAPS, (s, c) => programReveal(s, c));
+
 export function activateXg4bFieldAbility(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
   const ctx: BaseCtx = { playerId, phasePlayerId: playerId, sourceInstanceId: card.instanceId };
   const ids = releasedEt(state, playerId);
   if (ids.length === 0) return state;
   if (ids.length === 1) {
     const held = patchPlayer(state, playerId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === ids[0] ? { ...c, commandHeld: true } : c)) }));
-    return programReveal(held, ctx);
+    // オモテにする前にシュリケンジャーFM【超忍法・分身魔球】を挟める。
+    return revealWithSwaps(held, playerId, { ...ctx, sourceCardId: card.cardId }, 1, PROGRAM_SWAPS, (s, c) => programReveal(s, c));
   }
   return openEffectChoice(state, { ...base(ctx, "XG4-035"), effectId: PROGRAM_HOLD_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: false });
 }
@@ -438,6 +444,8 @@ XG4_RESOLVERS[PROGRAM_HOLD_EFFECT_ID] = (state, playerId, instanceId) => {
   next = programReveal(next, pendingBase(pending), pending);
   return { state: next.pendingEffectChoice ? next : proceed(next, pending), log: logFor(state, playerId, "XG4-035", `${PROGRAM_HOLD_EFFECT_ID}:${instanceId}`) };
 };
+
+swapsBeforeResolve(XG4_RESOLVERS, PROGRAM_HOLD_EFFECT_ID, 1);
 
 XG4_RESOLVERS[PROGRAM_PLACE_EFFECT_ID] = (state, playerId, mode) => {
   const pending = state.pendingEffectChoice!;
@@ -573,7 +581,7 @@ export function xg4bOnBattleDestroy(state: GameState, winnerId: PlayerId, winner
     .filter((c) => {
       if (c.faceDown) return false;
       const d = getDefinition(state.definitions, c.cardId);
-      return !!d && (cardCategories(d) as string[]).some((x) => cats.includes(x));
+      return !!d && categorySetsMatch(cardCategories(d) as string[], cats); // R-CAT-04（2026-12-12）
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;

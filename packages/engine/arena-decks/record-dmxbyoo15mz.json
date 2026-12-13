@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxbyoo15mz",
+  "name": "対戦記録のデッキ（バトルホッパー・仮面ライダー電王RF・仮面ライダードレイクMF）",
+  "source": "本番の対戦記録 custom:dmxbyoo15mz",
+  "entries": [
+    {
+      "cardId": "RK-028",
+      "count": 3
+    },
+    {
+      "cardId": "RK-061",
+      "count": 3
+    },
+    {
+      "cardId": "RK-135",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 2
+    },
+    {
+      "cardId": "RM-032",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "SR-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-054",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-062",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-069",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-071",
+      "count": 3
+    }
+  ]
+}

@@ -104,7 +104,8 @@ describe("チェイスの窓とライドオフの選択が同時に開いたと�
     expect(s.pendingChase).toMatchObject({ chaserPlayerId: "player2", chaserInstanceId: "XG1-083-46", mode: "rider_leave" });
     expect(s.pendingRideOffChoice).toMatchObject({ playerId: "player1", vehicleInstanceId: "RK-264-35" });
     expect(getActionPlayerId(s)).toBe("player2");
-    expect(getLegalActions(s).map((a) => a.type).sort()).toEqual(["pass_chase", "resolve_chase"]);
+    // 乗り換え先の候補ごとに resolve_chase が並ぶ（RM-020 電子星獣ドルはチェイスを持つユニットがいる間 L ビークル。RK-300 と並んで候補になる）。
+    expect([...new Set(getLegalActions(s).map((a) => a.type))].sort()).toEqual(["pass_chase", "resolve_chase"]);
     // ライドオフの選択は、チェイスを解決するまで受け付けない（合法手と同じ）。
     expect(applyAction(s, { type: "resolve_ride_off_choice", playerId: "player1", rideOff: true }).ok).toBe(false);
   }, 120_000);

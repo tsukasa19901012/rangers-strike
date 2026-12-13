@@ -1,11 +1,12 @@
 import { getCardEffect } from "@rangers-strike/cards";
+import { mirrorWorldTargetAffordable } from "./mirrorWorldSelection";
 import { collectOperationTargets, needsOperationTarget } from "../effects/resolveOperation";
 import {
   dslOperationOpensChoose,
   getDslOperationEffect,
   shouldUseDslOperation,
 } from "../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../dsl/targetSelectors";
 import type { GameState, PlayerId } from "../types/game";
 
 /**
@@ -19,7 +20,11 @@ export function operationFizzles(
   playerId: PlayerId,
   operationInstanceId: string,
   operationCardId: string,
+  /** これからカテゴリの支払いでホールドするコマンドの数（支払いの前に判定するとき。RK-016 ミラーワールドの支払いに残る数）。 */
+  mirrorReserve = 0,
 ): boolean {
+  // RK-016 ミラーワールド: ホールドを払えない相手のユニットは適正な対象ではない（rules/mirrorWorldSelection.ts）。
+  const choosable = (ids: string[]) => ids.filter((id) => mirrorWorldTargetAffordable(state, playerId, id, mirrorReserve));
   const player = state.players[playerId];
   const effect = getCardEffect(operationCardId);
   if (effect?.effectId === "denji_machine") return player.deck.length < 3;
@@ -34,21 +39,21 @@ export function operationFizzles(
     dslOperationOpensChoose(dslEffect);
   if (dslChoose && dslEffect.effects[0]?.type === "choose") {
     const choose = dslEffect.effects[0];
-    const targets = collectTargetInstanceIds(
+    const targets = collectChooseTargetIds(
       state,
       playerId,
-      choose.valid,
+      choose,
       operationInstanceId,
       operationCardId,
     );
     if (choose.kind === "optional_deck_draw") {
       return player.deck.length === 0 && targets.length === 0;
     }
-    return targets.length === 0;
+    return choosable(targets).length === 0;
   }
 
   if (needsOperationTarget(operationCardId) && !dslChoose) {
-    return collectOperationTargets(state, playerId, operationCardId).length === 0;
+    return choosable(collectOperationTargets(state, playerId, operationCardId)).length === 0;
   }
   return false;
 }

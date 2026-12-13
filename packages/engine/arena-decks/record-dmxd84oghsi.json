@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxd84oghsi",
+  "name": "対戦記録のデッキ（オメデトロフィー・マジブルー・ボウケンシルバー）",
+  "source": "本番の対戦記録 custom:dmxd84oghsi",
+  "entries": [
+    {
+      "cardId": "RK-023",
+      "count": 2
+    },
+    {
+      "cardId": "RK-030",
+      "count": 2
+    },
+    {
+      "cardId": "RK-098",
+      "count": 2
+    },
+    {
+      "cardId": "RK-189",
+      "count": 2
+    },
+    {
+      "cardId": "RK-261",
+      "count": 1
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-091",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-032",
+      "count": 1
+    },
+    {
+      "cardId": "XP-024",
+      "count": 2
+    }
+  ]
+}

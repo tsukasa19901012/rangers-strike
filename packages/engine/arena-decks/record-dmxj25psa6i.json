@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxj25psa6i",
+  "name": "対戦記録のデッキ（アドベンチャー・マジグリーン・ボウケンブルー）",
+  "source": "本番の対戦記録 custom:dmxj25psa6i",
+  "entries": [
+    {
+      "cardId": "RS-030",
+      "count": 3
+    },
+    {
+      "cardId": "RS-061",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 3
+    },
+    {
+      "cardId": "RS-139",
+      "count": 3
+    },
+    {
+      "cardId": "RS-211",
+      "count": 3
+    },
+    {
+      "cardId": "RS-258",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-036",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-019",
+      "count": 3
+    }
+  ]
+}

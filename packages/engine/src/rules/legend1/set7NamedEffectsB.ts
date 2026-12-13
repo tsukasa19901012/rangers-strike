@@ -10,7 +10,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { sameCardName, sharesCardName } from "../../core/cardNames";
 import { addNextTurnRuleModifier, addTurnRuleModifier, getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
@@ -31,6 +31,7 @@ import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { registerOptionalEffect, openOptionalEffectConfirm } from "../optionalEffects";
 import type { ComboOutcome } from "../comboTypes";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
+import { optionalApplyWithSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -286,6 +287,47 @@ registerOptionalEffect(FLOWER_BEAST_EFFECT_ID, {
     };
   },
   // CPU はバトルフェイズを行う（アタック・ストライクを優先）。
+  cpuAccepts: () => false,
+});
+
+/**
+ * バトルフェイズを行えないターン（RK-012 宏のオルゴール時計・XG2-060【スペード10―タイム】等。ラッシュフェイズの次がエンドフェイズ）でも、
+ * 「かわりに」チャージフェイズを行える（atwiki/page-768 コメント「〜のかわりに、のテキストは〜ができなくても、後半のテキストが実行できる」・
+ * R-REPL-03）。ラッシュフェイズを終えるとき（core/applyAction.ts end_phase）に、行うかを1回だけ確認する。
+ */
+const FLOWER_BEAST_SKIPPED_EFFECT_ID = "rs470_charge_instead_of_skipped_battle";
+const FLOWER_BEAST_SKIPPED_OFFERED_RULE = "rs470_offered_on_skipped_battle";
+
+export function openChargeInsteadOfSkippedBattle(state: GameState, playerId: PlayerId): GameState | null {
+  if (state.phase !== "rush" || state.activePlayer !== playerId || state.pendingEffectChoice) return null;
+  const player = state.players[playerId];
+  if (!hasTurnRuleModifier(player, "skip_battle_phase_this_turn") || hasTurnRuleModifier(player, FLOWER_BEAST_SKIPPED_OFFERED_RULE)) return null;
+  const sources = riddenVehiclesMatching(state, playerId, RIDDEN_CHARGE_INSTEAD_RE);
+  if (sources.length === 0) return null;
+  const marked = patchPlayer(state, playerId, (p) => addTurnRuleModifier(p, FLOWER_BEAST_SKIPPED_OFFERED_RULE, { sourceCardId: sources[0]!.vehicle.cardId }));
+  return openOptionalEffectConfirm(marked, {
+    playerId,
+    effectId: FLOWER_BEAST_SKIPPED_EFFECT_ID,
+    sourceCardId: sources[0]!.vehicle.cardId,
+    sourceInstanceId: sources[0]!.vehicle.instanceId,
+    phasePlayerId: playerId,
+  });
+}
+
+registerOptionalEffect(FLOWER_BEAST_SKIPPED_EFFECT_ID, {
+  apply: (state, pending) => {
+    const playerId = pending.playerId;
+    const next = patchPlayer(state, playerId, (p) => ({
+      ...addTurnRuleModifier(p, CHARGE_INSTEAD_OF_BATTLE_RULE, { sourceCardId: pending.sourceCardId }),
+      hasChargedThisTurn: false,
+    }));
+    return {
+      ...next,
+      phase: "charge",
+      activePlayer: playerId,
+      log: [...next.log, `phase:rush->charge`, buildLogEntry(playerId, "named_effect", pending.sourceCardId, state.definitions, FLOWER_BEAST_EFFECT_ID)],
+    };
+  },
   cpuAccepts: () => false,
 });
 
@@ -552,8 +594,9 @@ NC_HANDLERS["RS-457"] = {
   },
 };
 
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
 registerOptionalEffect(KAEN_REVEAL, {
-  apply: (state, pending) => {
+  apply: optionalApplyWithSwaps("rs457_kaen_swaps", (s, p) => enemyUnitCount(s, opponent(p.playerId)), (_s, p) => opponent(p.playerId), (state, pending) => {
     const playerId = pending.playerId;
     const enemyId = opponent(playerId);
     const count = enemyUnitCount(state, enemyId);
@@ -561,8 +604,9 @@ registerOptionalEffect(KAEN_REVEAL, {
     if (count === 0 || deck.length < count) return state;
     const revealed = deck.slice(0, count);
     const names = revealed.map((c) => cardName(state.definitions, c.cardId));
+    const revealedDefs = revealed.map((c) => getDefinition(state.definitions, c.cardId));
     const targets = fieldUnits(state, enemyId).filter(
-      (c) => isUnitCard(state, c.cardId) && names.some((n) => sameCardName(n, cardName(state.definitions, c.cardId))),
+      (c) => isUnitCard(state, c.cardId) && revealedDefs.some((d) => sharesCardName(d, getDefinition(state.definitions, c.cardId))),
     );
     const hadHold = !!state.destroyTriggerHold;
     let next = beginDestroyTriggerHold({
@@ -610,7 +654,7 @@ registerOptionalEffect(KAEN_REVEAL, {
       });
     }
     return releaseDestroyTriggerHold(next, hadHold);
-  },
+  }),
 });
 
 function finishKaenPick(state: GameState, playerId: PlayerId): ChoiceOutcome {

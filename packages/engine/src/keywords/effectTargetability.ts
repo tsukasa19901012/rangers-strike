@@ -1,4 +1,4 @@
-import type { GameState, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getDefinition } from "../core/catalog";
 import { opponent } from "../core/helpers";
 import { findCardInField } from "../rules/fieldLookup";
@@ -16,6 +16,7 @@ import { xg7CycloneBlocksSelection, xg7NotSelectable } from "../rules/xg7/xg7Fie
 import { unitFeatures } from "../rules/addedFeatures";
 import { xg5NotSelectable } from "../rules/xg5/xg5Fields";
 import { xg2CommandZoneProtected } from "../rules/xg2/xg2Fields";
+import { fieldUnitSpBlank } from "../rules/legend3/fieldEffects";
 
 /**
  * 場以外（コマンドゾーン等）にあるカードが「相手に選ばれない」能力（not_selectable／アタックされる以外では
@@ -86,12 +87,30 @@ export function isSelectableByOpponentEffect(
   // RK-124 スネークオルフェノク【人を守る決意】（rules/rk/rk6Fields.ts）。
   if (rk6SnakeBlocksSelection(state, selectorPlayerId, found.playerId, found.card, unitFeatures)) return false;
   // RK-194 仮面ライダーG3-X ※（自軍ラッシュエリアの SP が空欄のユニットは相手に選ばれない。rules/rk/rk10Fields.ts）。
-  if (rk10G3xProtects(state, found.playerId, found.card)) return false;
+  if (rk10G3xProtects(state, found.playerId, found.card, (c) => fieldUnitSpBlank(state, found.playerId, c))) return false;
   // XG5-041 ゴセイイエロー【兄妹の絆】（手札が1枚以下のとき。rules/xg5/xg5Fields.ts）。
   if (xg5NotSelectable(state, found.playerId, targetInstanceId)) return false;
   // XG7-009【受け継いだもの】等（rules/xg7/xg7Fields.ts）。
   if (xg7NotSelectable(state, selectorPlayerId, found.playerId, found.card)) return false;
   return true;
+}
+
+/**
+ * 「相手に選ばれない」（「アタックされる以外では」が付かないもの）で、相手のアタックの対象にも選ばれないか
+ * （rules/legend3/restrictions.ts canAttackDefender）。
+ * - XG5-051 仮面ライダーカブトHF・XG6-052 仮面ライダーコーカサス「※これは相手に選ばれない。」
+ * - RS-627 メガシップ【シールドシステム】・RK-194 仮面ライダーG3-X ※（自軍ラッシュエリアのユニット）
+ * - RS-464 花忍者ユリ【斬撃の回避】「次の相手ターン、相手はこのユニットを選べない。」
+ * 出典: atwiki/page-999 RK-194 Q1（アタックしなければならない効果でも G3-X に守られたユニットは選べない）・
+ *       atwiki/page-2258 XG5-051「アタックだろうと能力だろうと問答無用で「相手に選ばれない」」・atwiki/page-826 RS-464。
+ * 「アタックされる以外では相手に選ばれない」（RF 等・XG5-041・XG7-009）とブレイカー（効果だけ）はアタックを防がない。
+ */
+export function notSelectableByOpponentAttack(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
+  if (cardHasPlainNotSelectable(card.cardId)) return true;
+  if (rs627NotSelectable(state, ownerId, card.instanceId)) return true;
+  if (set7BNotSelectable(state, ownerId, card.instanceId)) return true;
+  if (rk10G3xProtects(state, ownerId, card, (c) => fieldUnitSpBlank(state, ownerId, c))) return true;
+  return false;
 }
 
 /**

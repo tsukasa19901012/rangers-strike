@@ -1,0 +1,87 @@
+{
+  "id": "record-dmxiwyywuiq",
+  "name": "対戦記録のデッキ（仮面ライダーイクサBM・スカイエース・仮面ライダーZX）",
+  "source": "本番の対戦記録 custom:dmxiwyywuiq",
+  "entries": [
+    {
+      "cardId": "RK-256",
+      "count": 1
+    },
+    {
+      "cardId": "RK-319",
+      "count": 3
+    },
+    {
+      "cardId": "RK-320",
+      "count": 2
+    },
+    {
+      "cardId": "RK-325",
+      "count": 2
+    },
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "RS-612",
+      "count": 3
+    },
+    {
+      "cardId": "RS-664",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}

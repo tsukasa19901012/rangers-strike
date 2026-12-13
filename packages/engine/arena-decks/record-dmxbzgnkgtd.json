@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxbzgnkgtd",
+  "name": "対戦記録のデッキ（タイガーロイド・仮面ライダーキバ・マジブルー）",
+  "source": "本番の対戦記録 custom:dmxbzgnkgtd",
+  "entries": [
+    {
+      "cardId": "BK-019",
+      "count": 2
+    },
+    {
+      "cardId": "PK-010",
+      "count": 2
+    },
+    {
+      "cardId": "RK-086",
+      "count": 2
+    },
+    {
+      "cardId": "RK-101",
+      "count": 3
+    },
+    {
+      "cardId": "RK-237",
+      "count": 2
+    },
+    {
+      "cardId": "RK-245",
+      "count": 3
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-251",
+      "count": 1
+    },
+    {
+      "cardId": "RK-313",
+      "count": 2
+    },
+    {
+      "cardId": "RK-321",
+      "count": 1
+    },
+    {
+      "cardId": "RS-026",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-145",
+      "count": 2
+    },
+    {
+      "cardId": "RS-324",
+      "count": 2
+    },
+    {
+      "cardId": "RS-348",
+      "count": 2
+    },
+    {
+      "cardId": "RS-622",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-014",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-053",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

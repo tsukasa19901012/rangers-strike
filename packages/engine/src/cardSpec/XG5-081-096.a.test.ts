@@ -133,6 +133,16 @@ describe("XG5-082 バットショット", () => {
     expect(cardIn(s, "player1", "XG5-082:op")?.commandHeld).toBe(true);
   });
 
+  it("XG5-082: 「このとき、出したユニットの効果は発動しない」— 出した RK-198 の「これをラッシュしたとき、相手は1枚ドローしてもよい」は発動しない（出典: atwiki/page-2218「このとき、出したユニットの効果は発動しない」）", () => {
+    const s0 = beltUsed("XG5-082", "ET", 3, {}, { command: [released("RK-198", "ip")] }, EXTRA);
+    const hand = s0.players.player1.hand.length;
+    let s = pick(s0, "RK-198:ip");
+    expect(zoneOf(s, "player2", "RK-198:ip")).toBe("rush");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-198");
+    s = resolveAll(s);
+    expect(s.players.player1.hand.length).toBe(hand);
+  });
+
   it("XG5-082: 自軍コマンドゾーンが5枚で置けなければ捨札になる（出典: atwiki/page-2218「置けなければ捨札にする」）", () => {
     const s = resolveAll(pick(used({ command: releasedCat("WB", 4) }), "TST-UNIT-0:c0"));
     expect(zoneOf(s, "player1", "XG5-082:op")).toBe("discard");

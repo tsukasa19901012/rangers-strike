@@ -48,6 +48,7 @@ import {
   zoneOf,
 } from "./RS4-222-242.helpers";
 import type { GameState } from "../types/game";
+import { enemyTurnEntryTests } from "./enemyTurnEntry.helpers";
 
 const MA_L = sUnit("SPEC-MA-L", { size: "L", category: "MA", bp: 13000, sp: 1, powerCost: "6+" });
 const WB_L = sUnit("SPEC-WB-L", { size: "L", category: "WB", bp: 13000, sp: 1, powerCost: "6+" });
@@ -248,6 +249,24 @@ describe("RS-223 タック", () => {
     expect(zoneOf(r.state, "player1", "SPEC-WB-M:m")).toBe("rush");
     expect(r.state.players.player1.command[0]?.commandHeld).toBe(true);
     expect(r.state.players.player2.command[0]?.commandHeld).toBe(true);
+  });
+
+  // 2026-12-11 見直し: 支払いの選び方を「同じカード（cardId）」でまとめていたため、自軍のコマンドと敵軍のコマンドが同じカードだと
+  // 敵軍コマンドをリリースする選び方が出なかった（自軍をホールドするのと敵軍をリリースするのは別の手）。
+  it("RS-223: 自軍コマンドと敵軍コマンドが同じカードでも、自軍をホールドする選び方と敵軍をリリースする選び方の両方を選べる（出典: atwiki/page-406「リリースしてもよい」）", () => {
+    const s = tuckRush([released("TST-OP", "own")], 1);
+    const r = tryAct(s, { type: "initiate_command_payment", playerId: "player1", kind: "category_use", sourceInstanceId: "SPEC-WB-M:m" });
+    expect(r.ok).toBe(true);
+    expect([...(r.state.pendingCommandPayment?.validInstanceIds ?? [])].sort()).toEqual(["TST-OP:eh0", "TST-OP:own"]);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("TST-OP:own");
+    expect(offered).toContain("TST-OP:eh0");
+    const viaEnemy = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["TST-OP:eh0"] });
+    expect(viaEnemy.ok).toBe(true);
+    expect(viaEnemy.state.players.player2.command[0]?.commandHeld).toBe(false);
+    expect(viaEnemy.state.players.player1.command[0]?.commandHeld).toBeFalsy();
   });
 
   it("RS-223: S ユニットのラッシュには使えない（自軍コマンドがなければラッシュできない）（出典: atwiki/page-406「Mユニットをラッシュするとき」）", () => {
@@ -569,7 +588,8 @@ describe("RS-226 キラーオー", () => {
   const E5 = sUnit("SPEC-E5", { bp: 5000 });
   const E4 = sUnit("SPEC-E4", { bp: 4000 });
   const E3 = sUnit("SPEC-E3", { bp: 3000 });
-  const KS = [E5, E4, E3];
+  const E8 = sUnit("SPEC-E8", { bp: 8000 });
+  const KS = [E5, E4, E3, E8];
 
   function killerAttack(p2: Partial<GameState["players"]["player2"]>, target = "SPEC-E5:t", extra: ReturnType<typeof sUnit>[] = []) {
     let s = st({ player1: { battle: [inst("RS-226", "k")] }, player2: p2 }, [...KS, ...extra]);
@@ -590,6 +610,17 @@ describe("RS-226 キラーオー", () => {
     s = settle(pick(s, "SPEC-E3:r3"));
     expect(zoneOf(s, "player2", "SPEC-E3:r3")).toBe("discard");
     expect(zoneOf(s, "player2", "SPEC-E4:b4")).toBe("battle");
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RS-226: 同じ BP（8000）のユニットと相打ちになっても【爆竜必殺デススティンガー】が発動する（出典: atwiki/page-376「これがバトルでユニットを撃破したとき」・R-BTL-02）", () => {
+    let s = killerAttack({ battle: [inst("SPEC-E8", "t")], rush: [inst("SPEC-E3", "r3")] }, "SPEC-E8:t");
+    expect(zoneOf(s, "player1", "RS-226:k")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E8:t")).toBe("discard");
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toEqual(["SPEC-E3:r3"]);
+    s = settle(pick(s, "SPEC-E3:r3"));
+    expect(zoneOf(s, "player2", "SPEC-E3:r3")).toBe("discard");
   });
 
   it("RS-226: BP の低いユニットがいなければ何も撃破しない（出典: atwiki/page-376）", () => {
@@ -831,9 +862,7 @@ describe("RS-227 爆竜トップゲイラー", () => {
     expect(heldEnemy(s)).toHaveLength(3);
   });
 
-  it.todo(
-    "RS-227: 敵軍ターン中にバトルエリアに出たときは発動しない（出典: atwiki/page-96「自軍ターン中」）— 敵軍ターン中に M ユニットのトップゲイラーをバトルエリアに出す効果（デンジピンク等は S ユニットのみ）を公開 API で用意できない",
-  );
+  enemyTurnEntryTests("RS-227", "【トップウインド】", "atwiki/page-96");
 });
 
 // ===========================================================================

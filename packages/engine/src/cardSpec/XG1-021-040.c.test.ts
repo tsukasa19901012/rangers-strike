@@ -161,6 +161,16 @@ describe("XG1-036 舵木折神", () => {
     expect(isHeldCard(s, "player1", "RS-680:hm")).toBe(true);
   });
 
+  // X の不具合報告（2026-12-09）関連の横展開: 古い処理がコマンドゾーンのホールド状態の S ユニットのカードまでリリースしていた。
+  it("XG1-036: ※ リリースするのは場のユニットだけで、コマンドゾーンにホールドされた S ユニットのカードはそのまま（出典: atwiki/page-1592「ホールド状態のSユニットをすべてリリースする」）", () => {
+    const s0 = rushPhaseBoard({ hand: [inst("XG1-036", "kj")], rush: [inst("RS-675", "blue"), heldUnit("TST-UNIT-0", "h")], command: [...releasedCat("MA", 1), heldUnit("TST-UNIT-0", "cs")], power: powerCards(5) }, {}, EXTRA);
+    const r = rushFromHand(s0, "player1", "XG1-036:kj");
+    expect(r.ok).toBe(true);
+    const s = resolveAll(r.state);
+    expect(isHeldCard(s, "player1", "TST-UNIT-0:h")).toBe(false);
+    expect(isHeldCard(s, "player1", "TST-UNIT-0:cs")).toBe(true);
+  });
+
   samuraiArmorTests("XG1-036", "atwiki/page-1592");
 
   it("XG1-036: 【侍武装】を重ねたユニットが自軍ターンにバトルエリアに出たとき、ホールドしてもよく、そうしたとき敵軍コマンドを1つ選び持ち主のパワーゾーンにダメージとして置く（既知の不具合: CARD-XG1-036 付与された能力がなく何も起きない）（出典: atwiki/page-1592「自軍ターン中、これがバトルエリアに出たとき、これをホールドしてもよい。そうしたとき、敵軍コマンドを1つ選び、持ち主のパワーゾーンにダメージにして置く」）", () => {
@@ -391,7 +401,7 @@ describe("XG1-040 虎折神", () => {
 
   const rushed = () => {
     const s0 = rushPhaseBoard(
-      { hand: [inst("XG1-040", "tr")], rush: [inst("RS-674", "red")], command: [...releasedCat("MA", 1), heldUnit("TST-OP", "w"), heldUnit("TST-OP-MA", "m")], power: powerCards(4) },
+      { hand: [inst("XG1-040", "tr")], rush: [inst("RS-674", "red")], command: [...releasedCat("MA", 1), heldUnit("TST-OP", "w"), heldUnit("TST-OP-MA", "m"), heldUnit("RS-675", "ms")], power: powerCards(4) },
       { command: [heldUnit("TST-OP", "ew"), heldUnit("TST-OP-MA", "em")] },
       EXTRA,
     );
@@ -404,6 +414,12 @@ describe("XG1-040 虎折神", () => {
     const s = rushed();
     expect(isHeldCard(s, "player1", "TST-OP:w")).toBe(false);
     expect(isHeldCard(s, "player1", "TST-OP-MA:m")).toBe(true);
+  });
+
+  // X の不具合報告（2026-12-09）関連の横展開: 古い処理が「ホールド状態の S ユニットのカード」をコマンドゾーンでもリリースしていた。
+  it("XG1-040: ※ MA を持つ S ユニットのカードがコマンドとしてホールドされていても、リリースされない（出典: atwiki/page-1593「MAを持たないコマンドをすべてリリースする」）", () => {
+    const s = rushed();
+    expect(isHeldCard(s, "player1", "RS-675:ms")).toBe(true);
   });
 
   it("XG1-040: ※ 敵軍の MA を持たないコマンドもリリースされる（「コマンドをすべて」）（既知の不具合: CARD-XG1-040 自軍のコマンドしかリリースされない）（出典: atwiki/page-1593「MAを持たないコマンドをすべてリリースする」）", () => {

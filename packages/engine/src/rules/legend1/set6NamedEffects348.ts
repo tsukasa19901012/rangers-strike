@@ -28,7 +28,7 @@ import { transformationHindranceNegates } from "./set7NamedEffectsD";
 import { afterEnterBattle, promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice, type ChoiceOutcome } from "../pendingChoices";
 import { registerOptionalEffect } from "../optionalEffects";
-import { afterCommandCardsLeft, commandLeaveRefillWouldOpen } from "../commandLeaveRefill";
+import { afterCommandCardsLeft, commandLeaveRefillWouldOpen, registerCommandLeaveRefillSelfHandled } from "../commandLeaveRefill";
 import { rk16NamedTextNegated } from "../rk/rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 
@@ -297,21 +297,23 @@ function applyHammerPunch(state: GameState, ctx: GrantKeywordContext): GameState
 
 export const DAIDENJIN_BOOMERANG_EFFECT_ID = "rs352_daidenjin_boomerang";
 
-function hasDaidenjin(state: GameState, playerId: PlayerId): boolean {
-  return fieldUnits(state, playerId).some((c) => c.cardId === "RS-352");
+/** 自軍エリアのダイデンジンの数。2体いれば1枚離れるごとに2回発動する（docs/rules/06-effects-timing.md R-TIME-05）。 */
+function daidenjinCount(state: GameState, playerId: PlayerId): number {
+  return fieldUnits(state, playerId).filter((c) => c.cardId === "RS-352").length;
 }
 
 /** applyAction の後処理: ダイデンジンの持ち主のパワーゾーンを離れたカードを待ち行列に積む。 */
 export function queueDaidenjinBoomerang(before: GameState, after: GameState): GameState {
   let queue = after.boomerangQueue ?? [];
   for (const pid of ["player1", "player2"] as const) {
-    if (!hasDaidenjin(before, pid)) continue;
+    const copies = daidenjinCount(before, pid);
+    if (copies === 0) continue;
     const now = new Set(after.players[pid].power.map((c) => c.instanceId));
     for (const card of before.players[pid].power) {
       if (now.has(card.instanceId)) continue;
       const def = getDefinition(before.definitions, card.cardId);
       const cost = parsePowerCost(def?.powerCost ?? 0) + redRacerPowerCostBonus(before, pid, card.cardId);
-      queue = [...queue, { ownerId: pid, cost, cardId: card.cardId }];
+      for (let i = 0; i < copies; i++) queue = [...queue, { ownerId: pid, cost, cardId: card.cardId }];
     }
   }
   return queue === (after.boomerangQueue ?? []) ? after : { ...after, boomerangQueue: queue };
@@ -423,6 +425,9 @@ export function openPantherClawIfReady(state: GameState, phasePlayerId: PlayerId
 function pantherClawLoopedRule(instanceId: string): string {
   return `${PANTHER_CLAW_RULE}_looped:${instanceId}`;
 }
+
+// 【パンサークロー】の解決は【プロジェットカノン】を自分で扱う（優先を選んだら発動しない）。core/applyAction.ts の補いに拾わせない。
+registerCommandLeaveRefillSelfHandled(PANTHER_CLAW_EFFECT_ID);
 
 CHOICE_RESOLVERS[PANTHER_CLAW_EFFECT_ID] = (state, playerId, picked) => {
   const pending = state.pendingEffectChoice!;

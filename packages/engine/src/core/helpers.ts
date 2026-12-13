@@ -96,7 +96,9 @@ export function performDeckDraws(
     const index = from === "top" ? 0 : next.deck.length - 1;
     const [drawn, deck] = removeAt(next.deck, index);
     // 超電子頭脳の2枚目もいったん手札に入れ、どちらを残すかは呼び出し側の選択（super_brain_keep）で決める。
-    next = { ...next, deck, hand: [...next.hand, drawn] };
+    // 手札に加えるカードは山札のカードそのもの（場での状態の持ち越し、ウラ向き等は持たない）。山札に戻すときに状態を落とし忘れた
+    // カードがあっても、手札でウラ向きに見えたりしないようにする（X #レンストアプリ改善 の報告 2026-12-12・疾風流超忍法）。
+    next = { ...next, deck, hand: [...next.hand, { instanceId: drawn.instanceId, cardId: drawn.cardId }] };
   }
   return next;
 }

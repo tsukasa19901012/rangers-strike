@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxhq0gkvj6",
+  "name": "対戦記録のデッキ（蒸着・サイバリアン・宇宙刑事シャリバン）",
+  "source": "本番の対戦記録 custom:dmxhq0gkvj6",
+  "entries": [
+    {
+      "cardId": "RM-001",
+      "count": 3
+    },
+    {
+      "cardId": "RM-002",
+      "count": 2
+    },
+    {
+      "cardId": "RM-003",
+      "count": 2
+    },
+    {
+      "cardId": "RM-018",
+      "count": 1
+    },
+    {
+      "cardId": "RM-019",
+      "count": 2
+    },
+    {
+      "cardId": "RM-022",
+      "count": 3
+    },
+    {
+      "cardId": "RM-025",
+      "count": 3
+    },
+    {
+      "cardId": "RM-028",
+      "count": 2
+    },
+    {
+      "cardId": "SM-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-015",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-082",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-082",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-094",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-095",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 3
+    }
+  ]
+}

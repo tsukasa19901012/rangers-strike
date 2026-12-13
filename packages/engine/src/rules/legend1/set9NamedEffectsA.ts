@@ -7,6 +7,7 @@
  *   applyAction の後処理（RS-607 の続き・RS-613 のホールド待ち・RS-623 の重ねたカード）。
  * 構成は rules/legend1/set8NamedEffectsC.ts と同じ。
  */
+import { fieldUnitsNow } from "../unitNow";
 import { lookCtx, openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -31,6 +32,7 @@ import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { getNumberComboEffect, isSameCardIdentity } from "@rangers-strike/cards";
 import { applyNumberComboEffect } from "../numberComboEffects";
 import { zordMaterialFeatures } from "../zordFeatureContext";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -394,8 +396,29 @@ function setFalcon(state: GameState, falcon: NonNullable<GameState["set9aState"]
   return { ...state, set9aState: { ...(state.set9aState ?? {}), falcon } };
 }
 
-/** 1回実行する（山札の上をオモテにする）。 */
+// SR-006【超忍法・分身魔球】: 1回ごとに、山札の上をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+const FALCON_SWAPS = "rs607_falcon_swaps";
+registerDeckRevealContinuation(FALCON_SWAPS, (state) => ({ state: continueFalcon(runFalconOnceNow(state)) }));
+
+/** 1回実行する（分身魔球を挟めるなら先に挟む）。 */
 function runFalconOnce(state: GameState): GameState {
+  const falcon = state.set9aState?.falcon;
+  if (!falcon || falcon.remaining <= 0 || state.players[falcon.playerId].deck.length === 0) return runFalconOnceNow(state);
+  const orig: PendingEffectChoice = {
+    playerId: falcon.playerId,
+    phasePlayerId: falcon.phasePlayerId,
+    sourceCardId: "RS-607",
+    sourceInstanceId: falcon.sourceInstanceId,
+    effectId: FALCON_SWAPS,
+    kind: "confirm",
+    validInstanceIds: [],
+    selectedInstanceIds: [],
+  };
+  return startDeckTopSwaps({ ...state, activePlayer: falcon.phasePlayerId }, orig, 1, FALCON_SWAPS) ?? runFalconOnceNow(state);
+}
+
+/** 1回実行する（山札の上をオモテにする）。 */
+function runFalconOnceNow(state: GameState): GameState {
   const falcon = state.set9aState?.falcon;
   if (!falcon) return state;
   const pid = falcon.playerId;
@@ -540,7 +563,7 @@ const GOSHOKU_FEATURES = ["レッド", "イエロー", "ブルー", "ブラッ�
 function releasedWbCommands(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return player.command
-    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c.cardId).includes("WB"))
+    .filter((c) => !c.commandHeld && effectiveCommandCategories(player, state.definitions, c).includes("WB"))
     .map((c) => c.instanceId);
 }
 
@@ -1260,7 +1283,8 @@ const BLIZZARD_BUDGET = 8000;
 
 function blizzardCandidates(state: GameState, playerId: PlayerId, selected: string[]): string[] {
   const enemyId = opponent(playerId);
-  const all = fieldUnits(state, enemyId);
+  // ビークルはユニットではない（rules/unitNow.ts。2026-12-10 報告）。
+  const all = fieldUnitsNow(state, enemyId);
   const used = selected.reduce((sum, id) => sum + printedBp(state, all.find((c) => c.instanceId === id)?.cardId ?? ""), 0);
   return all
     .filter((c) => !selected.includes(c.instanceId) && used + printedBp(state, c.cardId) <= BLIZZARD_BUDGET)

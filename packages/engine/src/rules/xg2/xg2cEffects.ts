@@ -5,7 +5,8 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition } from "../../core/catalog";
+import { effectiveBp, getDefinition } from "../../core/catalog";
+import { sharesCardName } from "../../core/cardNames";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addNextTurnRuleModifier, addTurnRestrictionModifier, addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -14,7 +15,7 @@ import { FEATURE_KEYWORDS } from "../../dsl/featureKeywords";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { buildLogEntry } from "../../log/formatLog";
 import { getDslOperationEffect } from "../../dsl/dslCatalog";
-import { collectTargetInstanceIds } from "../../dsl/targetSelectors";
+import { collectChooseTargetIds } from "../../dsl/targetSelectors";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import { openEffectChoice } from "../pendingChoices";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
@@ -49,19 +50,9 @@ import {
   zoneOfField,
 } from "../rm/rm1Effects";
 import { XG2_FAR_KEY, XG2_HENSHIN_KEY, XG2_NO_STRIKE_RESTRICTION, XG2_RYOKU_KEY, type Xg2TurnEntry } from "./xg2Fields";
-import {
-  type ChoiceOutcome,
-  XG2_ZONE_COMMAND,
-  costNumber,
-  metaOf,
-  ownTurn,
-  placeInOwnersZone,
-  registerXg2Choice,
-  registerXg2Keyword,
-  simpleSkipXg2,
-  xg2Hook,
-} from "./xg2Core";
+import { type ChoiceOutcome, XG2_ZONE_COMMAND, costNumber, metaOf, ownTurn, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook, xg2ChoiceConfirmers } from "./xg2Core";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeConfirm, keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -413,6 +404,10 @@ registerXg2Choice(RADAR_EFFECT_ID, {
   },
 });
 
+// SR-006【超忍法・分身魔球】: お互いの山札の上を、オモテにする前に持ち主が手札のカードと差し替えられる（自軍、敵軍の順。rules/promo/promo2Effects.ts）。
+swapsBeforeConfirm(xg2ChoiceConfirmers(), RADAR_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
+swapsBeforeConfirm(xg2ChoiceConfirmers(), RADAR_EFFECT_ID, 1);
+
 registerXg2Choice(RADAR_PLACE_EFFECT_ID, {
   resolve: (state, playerId, where) => {
     const pending = state.pendingEffectChoice!;
@@ -432,7 +427,7 @@ registerXg2Choice(RADAR_PLACE_EFFECT_ID, {
 
 const FANG_EFFECT_ID = "xg2_049_demons_fang";
 
-function applyFang(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+function applyFangReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const top = state.players[enemyId].deck[0];
   if (!top) return { state, detail: "xg2_049:no_deck" };
@@ -441,8 +436,10 @@ function applyFang(state: GameState, ctx: GrantKeywordContext): GrantKeywordResu
   // オモテにしたカードは公開情報（S ユニットなら、出すかをこの後で選ぶ）。
   const shown = recordReveal(state, { playerId: ctx.playerId, ownerId: enemyId, sourceCardId: "XG2-049", effectLabel: "デモンズファングクラッシャー", from: "deck_top", matched: sUnit, cards: revealedCards([top], sUnit ? "stay" : "deck_top") });
   if (!sUnit) return { state: shown, detail: `xg2_049:revealed:${top.cardId}` };
-  return { state: openAfter(shown, selectOne(ctxBase(ctx), "XG2-049", FANG_EFFECT_ID, [top.instanceId], true)), detail: FANG_EFFECT_ID };
+  return { state: openAfter(shown, selectOne({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId }, "XG2-049", FANG_EFFECT_ID, [top.instanceId], true)), detail: FANG_EFFECT_ID };
 }
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+const applyFang = keywordRevealWithSwaps("xg2049_fang_swaps", "XG2-049", 1, applyFangReveal, undefined, (c) => opponent(c.playerId));
 
 registerXg2Choice(FANG_EFFECT_ID, {
   resolve: (state, playerId, instanceId) => {
@@ -545,9 +542,8 @@ registerXg2Choice(DUST_EFFECT_ID, {
     const chosen = state.players[enemyId].discard.find((c) => c.instanceId === instanceId);
     let next = close(state, pending);
     if (chosen) {
-      const name = cardName(state.definitions, chosen.cardId);
       const ids = fieldUnits(next, enemyId)
-        .filter((c) => cardName(next.definitions, c.cardId) === name && selectableEnemy(next, playerId, "XG2-051", c))
+        .filter((c) => sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, chosen.cardId)) && selectableEnemy(next, playerId, "XG2-051", c))
         .map((c) => c.instanceId);
       if (ids.length > 0) next = destroyAll(next, pendingBase(pending), "XG2-051", `${DUST_EFFECT_ID}_destroy`, ids);
     }
@@ -568,7 +564,7 @@ export function xg2RejectsOperationTarget(state: GameState, playerId: PlayerId, 
   if (!targetInstanceId || !isSameCardIdentity(operationCard.cardId, "XG2-052")) return false;
   const first = getDslOperationEffect(operationCard.cardId, "rush")?.effects[0];
   if (first?.type !== "choose") return false;
-  return !collectTargetInstanceIds(state, playerId, first.valid, operationCard.instanceId, operationCard.cardId).includes(targetInstanceId);
+  return !collectChooseTargetIds(state, playerId, first, operationCard.instanceId, operationCard.cardId).includes(targetInstanceId);
 }
 
 // ユナイトベントが（RK-321【スネーキングデスブレイク】等で）先に下から離れていても、ウラ向きのカードはターゲットの下に残り、

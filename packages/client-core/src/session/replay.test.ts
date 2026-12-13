@@ -89,6 +89,28 @@ describe("replayEvents: 相手の操作を1手ずつ", () => {
     expect(cancelled[0]).toMatchObject({ damage: 0, detail: expect.stringContaining("無効") });
   });
 
+  it("同じカードのユニットが2体いても、アタック・ストライク・ラッシュしたほうのユニットを指す（2026-12-11 までは新しいほうを指していた）", () => {
+    const { session } = runs[0]!;
+    const base = session.state;
+    const cardId = Object.keys(base.definitions).find((id) => base.definitions[id]?.type === "unit" && base.definitions[id]?.size === "S")!;
+    const copy = (suffix: string) => ({ instanceId: `${cardId}:${suffix}`, cardId });
+    const withP2 = (patch: Partial<GameState["players"]["player2"]>) =>
+      ({ ...base, pendingStrike: undefined, players: { ...base.players, player2: { ...base.players.player2, rush: [], battle: [], ...patch } } }) as GameState;
+    const name = base.definitions[cardId]!.name;
+    // 1体目（古いほう）がストライクした。
+    const before = withP2({ battle: [copy("a"), copy("b")] });
+    const struck = withP2({ battle: [copy("a"), copy("b")], unitActionsThisTurn: { [`${cardId}:a`]: { struck: true } } });
+    expect(replayEvents(testEngine, before, struck, [`player2|strike|${cardId}|${name}|1`], LABELS)[0]).toMatchObject({ kind: "strike", instanceId: `${cardId}:a` });
+    // 1体目がアタックした。
+    const attacked = withP2({ battle: [copy("a"), copy("b")], unitActionsThisTurn: { [`${cardId}:a`]: { attacked: true } } });
+    const attack = replayEvents(testEngine, before, attacked, [`player2|battle|${cardId}|${name}|x:vs`], LABELS).find((e) => e.kind === "attack");
+    expect(attack?.instanceId).toBe(`${cardId}:a`);
+    // もう1体いるところに、新しく1体ラッシュした。
+    const rushBefore = withP2({ rush: [copy("b")] });
+    const rushAfter = withP2({ rush: [copy("a"), copy("b")] });
+    expect(replayEvents(testEngine, rushBefore, rushAfter, [`player2|rush|${cardId}|${name}|x`], LABELS).find((e) => e.kind === "rush")?.instanceId).toBe(`${cardId}:a`);
+  });
+
   it("ストライクは、ダメージで裏返すパワーを選ぶ前に見せる（あとで重ねて出さない）", () => {
     const ids = engine.ALL_STARTER_DECK_IDS as readonly string[];
     let t = 0;

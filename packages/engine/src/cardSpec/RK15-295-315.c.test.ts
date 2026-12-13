@@ -353,6 +353,29 @@ describe("RK-313 仮面ライダーキバDGBKF", () => {
     expect(zoneOf(t, "player1", "RK-312:df")).toBe("discard");
   });
 
+  // X の不具合報告（2026-12-09）「キバDGBKF がキバGF・キバDF を捨札にして出せてしまう」: ゾードダウンの相手を
+  // 「名前に含む」で判定していた。カード名は完全一致（別名「としてつかえる」は可）で判定する。
+  it("RK-313: 追加条件で捨札にできるのは名前が「仮面ライダーキバ」のユニット（別名を含む）だけで、キバGF・キバDF は選べない（出典: atwiki/page-1247 コメント欄「それは無理です」、atwiki/page-1668 Q1）", () => {
+    const s = st({
+      phase: "rush",
+      player1: {
+        hand: [inst("RK-313", "dg")],
+        rush: [inst("RK-245", "kb"), inst("RK-246", "gf"), inst("RK-312", "df"), inst("XG1-072", "dk")],
+        command: releasedCat("MA", 1),
+        power: [],
+        deck: deckCards(3),
+      },
+    });
+    const mats = (legal(s) as unknown as Record<string, unknown>[])
+      .filter((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RK-313:dg")
+      .map((a) => a.zordMaterialInstanceId)
+      .filter((m): m is string => typeof m === "string");
+    expect(mats).toContain("RK-245:kb");
+    expect(mats).toContain("XG1-072:dk");
+    expect(mats).not.toContain("RK-246:gf");
+    expect(mats).not.toContain("RK-312:df");
+  });
+
   it("RK-313: ※レジスト — バトルで撃破されたとき、ホールドしてその場に留めるかを選べる（出典: atwiki/page-1247・R-KW-RESIST）", () => {
     expect(registerOffered(attackUntilRegister({ battle: [inst("RK-313", "dg")] }, "RK-313:dg"))).toBe(true);
   });

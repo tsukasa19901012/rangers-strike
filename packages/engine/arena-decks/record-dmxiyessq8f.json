@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxiyessq8f",
+  "name": "対戦記録のデッキ（Jパワー・疾風流超忍法・ゲキウルフ）",
+  "source": "本番の対戦記録 custom:dmxiyessq8f",
+  "entries": [
+    {
+      "cardId": "PR-012",
+      "count": 2
+    },
+    {
+      "cardId": "RK-013",
+      "count": 3
+    },
+    {
+      "cardId": "RS-184",
+      "count": 2
+    },
+    {
+      "cardId": "RS-247",
+      "count": 3
+    },
+    {
+      "cardId": "RS-498",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-039",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-030",
+      "count": 2
+    }
+  ]
+}

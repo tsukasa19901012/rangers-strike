@@ -1,0 +1,99 @@
+{
+  "id": "shared-AfcQh3e7",
+  "name": "ダイデンジンデッキ",
+  "source": "共有デッキ /?d=AfcQh3e7",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-352",
+      "count": 2
+    },
+    {
+      "cardId": "RS-353",
+      "count": 2
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-398",
+      "count": 3
+    },
+    {
+      "cardId": "RS-419",
+      "count": 1
+    },
+    {
+      "cardId": "RS-447",
+      "count": 1
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-457",
+      "count": 3
+    },
+    {
+      "cardId": "RS-458",
+      "count": 1
+    },
+    {
+      "cardId": "RS-473",
+      "count": 1
+    },
+    {
+      "cardId": "RS-474",
+      "count": 2
+    },
+    {
+      "cardId": "RS-488",
+      "count": 1
+    },
+    {
+      "cardId": "RS-556",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-013",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-054",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-016",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-078",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 2
+    }
+  ]
+}

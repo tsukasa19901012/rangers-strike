@@ -1,0 +1,103 @@
+{
+  "id": "record-dmxd1jd7eoc",
+  "name": "対戦記録のデッキ（デンジマシーン・仮面ライダーカブトMF・仮面ライダードレイクMF）",
+  "source": "本番の対戦記録 custom:dmxd1jd7eoc",
+  "entries": [
+    {
+      "cardId": "RK-078",
+      "count": 2
+    },
+    {
+      "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "RS-043",
+      "count": 2
+    },
+    {
+      "cardId": "RS-085",
+      "count": 2
+    },
+    {
+      "cardId": "RS-185",
+      "count": 1
+    },
+    {
+      "cardId": "RS-409",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "RS-572",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-071",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-065",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-069",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-046",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-059",
+      "count": 2
+    }
+  ]
+}

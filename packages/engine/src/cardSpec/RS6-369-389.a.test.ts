@@ -294,9 +294,20 @@ describe("RS-371 ピンクマスク", () => {
     expect(offeredTo(s, "player2", "TST-UNIT-2:e2")).toBe(false);
   });
 
-  it.todo(
-    "RS-371: 【マスキーリボン】ターン終了時に出したユニットの「ラッシュしたとき」の効果は発動しない（出典: atwiki/page-567「このとき、出したユニットの効果は発動しない」）— ターン終了時に相手が出す処理自体がエンジンになく、駆動できない",
-  );
+  it("RS-371: 【マスキーリボン】ターン終了時に出したユニットの「ラッシュしたとき」の効果は発動しない（RK-198「これをラッシュしたとき、相手は1枚ドローしてもよい」が誘発しない）（出典: atwiki/page-567「このとき、出したユニットの効果は発動しない」）", () => {
+    let s = ncEnter("RS-371", 2, { power: damageCards(1) }, { battle: [inst("RK-198", "ip")], power: powerCards(3) });
+    s = resolveAll(pick(s, "RK-198:ip"));
+    s = toEndOfTurn(s);
+    expect(offeredTo(s, "player2", "RK-198:ip")).toBe(true);
+    const hand = s.players.player1.hand.length;
+    s = pick(s, "RK-198:ip");
+    expect(zoneOf(s, "player2", "RK-198:ip")).toBe("rush");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-198");
+    expect(s.players.player1.hand.length).toBe(hand);
+    s = resolveAll(s);
+    expect(s.effectRushTriggerQueue ?? []).toHaveLength(0);
+    expect(s.players.player1.hand.length).toBe(hand);
+  });
 });
 
 // ===========================================================================

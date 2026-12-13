@@ -129,7 +129,8 @@ const E_ATK = sUnit("SPEC-E-ATK", { bp: 20000, sp: 1 });
 const MA_FEAT = sUnit("SPEC-MA-FEAT", { category: "MA", bp: 1000, features: ["忍者"] });
 const MA_NOFEAT = sUnit("SPEC-MA-NOFEAT", { category: "MA", bp: 1000 });
 const ET_FEAT = sUnit("SPEC-ET-FEAT", { category: "ET", bp: 1000, features: ["メカ"] });
-const EXTRA = [OWN_S, OWN_S2, E_WEAK, E_DA, E_DA_M, E_STRONG, E_STRONG_M, OWN_M, OWN_L, OWN_SS, E_ATK, MA_FEAT, MA_NOFEAT, ET_FEAT];
+const E_DA_4000 = sUnit("SPEC-E-DA-4000", { category: "DA", bp: 4000, sp: undefined });
+const EXTRA = [E_DA_4000, OWN_S, OWN_S2, E_WEAK, E_DA, E_DA_M, E_STRONG, E_STRONG_M, OWN_M, OWN_L, OWN_SS, E_ATK, MA_FEAT, MA_NOFEAT, ET_FEAT];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => rushBoard(p1, p2, EXTRA);
 const battle = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
@@ -223,6 +224,15 @@ describe("XG4-032 ゴーオンゴールド（XG4）", () => {
     expect(canSkip(s)).toBe(true);
   });
 
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG4-032: NC — 同じ BP（4000）の DA と相打ちになっても、DA のオモテ向きの敵軍パワーを選べる（出典: atwiki/page-2042・R-BTL-02）", () => {
+    const s = settle(attack(ncEnter("XG4-032:gg", 3, {}, { battle: [inst("SPEC-E-DA-4000", "t")], power: POWER() }, EXTRA), "XG4-032:gg", "SPEC-E-DA-4000:t"));
+    expect(zoneOf(s, "player1", "XG4-032:gg")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E-DA-4000:t")).toBe("discard");
+    expectChoiceFrom(s, "player1", "XG4-032");
+    expect(choiceIds(s)).toEqual(["TST-OP-DA:da1", "TST-OP-DA:da2"]);
+  });
+
   it("XG4-032: NC — 選んだ敵軍パワーは捨札になる（出典: atwiki/page-2042「捨札にしてもよい」）", () => {
     const s = resolveAll(pick(settle(attack(ncEnter("XG4-032:gg", 3, {}, ENEMY(), EXTRA), "XG4-032:gg", "SPEC-E-DA:t")), "TST-OP-DA:da1"));
     expect(zoneOf(s, "player2", "TST-OP-DA:da1")).toBe("discard");
@@ -235,6 +245,17 @@ describe("XG4-032 ゴーオンゴールド（XG4）", () => {
     s = settle(attack(s, "XG4-032:gg", "SPEC-E-DA:t"));
     expectChoiceFrom(s, "player1", "XG4-032");
     expect(choiceIds(s)).toEqual(["TST-OP-DA:da1", "TST-OP-DA:da2"]);
+  });
+
+  it("XG4-032: 撃破したユニットが DA／WB なら、DA（含まれる）と DA／WB／MA（含む）のパワーは選べ、DA／MA は選べない（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）", () => {
+    const T = sUnit("SPEC-T-DAWB", { category: ["DA", "WB"] as never, bp: 1000, sp: undefined });
+    const P_DA = sUnit("SPEC-P-DA", { category: "DA", bp: 1000 });
+    const P_DAWBMA = sUnit("SPEC-P-DAWBMA", { category: ["DA", "WB", "MA"] as never, bp: 1000 });
+    const P_DAMA = sUnit("SPEC-P-DAMA", { category: ["DA", "MA"] as never, bp: 1000 });
+    const enemy = { battle: [inst("SPEC-T-DAWB", "t")], power: [faceUp("SPEC-P-DA", "a"), faceUp("SPEC-P-DAWBMA", "b"), faceUp("SPEC-P-DAMA", "c")] };
+    const s = settle(attack(ncEnter("XG4-032:gg", 3, {}, enemy, [...EXTRA, T, P_DA, P_DAWBMA, P_DAMA]), "XG4-032:gg", "SPEC-T-DAWB:t"));
+    expectChoiceFrom(s, "player1", "XG4-032");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-P-DA:a", "SPEC-P-DAWBMA:b"]);
   });
 });
 

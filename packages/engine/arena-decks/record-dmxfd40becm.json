@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxfd40becm",
+  "name": "対戦記録のデッキ（炎神ソウル・異次元からの翼・ギャラクシーメガ）",
+  "source": "本番の対戦記録 custom:dmxfd40becm",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-626",
+      "count": 3
+    },
+    {
+      "cardId": "RS-627",
+      "count": 3
+    },
+    {
+      "cardId": "RS-628",
+      "count": 3
+    },
+    {
+      "cardId": "RS-629",
+      "count": 3
+    },
+    {
+      "cardId": "RS-630",
+      "count": 3
+    },
+    {
+      "cardId": "RS-632",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-071",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-087",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 2
+    }
+  ]
+}

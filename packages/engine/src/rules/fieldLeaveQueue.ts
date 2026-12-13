@@ -24,7 +24,7 @@ export function fieldMoveIntent(
   ownerId: PlayerId,
   instanceId: string,
   phasePlayerId: PlayerId,
-  toZone: "command" | "discard",
+  toZone: "command" | "discard" | "hand",
 ): PendingLeave | undefined {
   const fromZone = fieldZoneOf(state, ownerId, instanceId);
   if (!fromZone) return undefined;
@@ -58,7 +58,7 @@ export function drainQueuedFieldLeaves(state: GameState): GameState {
     if (leaveBlocked(next)) return next;
     const [head, ...rest] = queue;
     next = { ...next, queuedFieldLeaves: rest.length > 0 ? rest : undefined };
-    const intent = fieldMoveIntent(next, head!.ownerPlayerId, head!.instanceId, head!.phasePlayerId, head!.toZone as "command" | "discard");
+    const intent = fieldMoveIntent(next, head!.ownerPlayerId, head!.instanceId, head!.phasePlayerId, head!.toZone as "command" | "discard" | "hand");
     if (!intent) continue;
     next = tryLeaveField(next, { ...head!, fromZone: intent.fromZone, leavingCardId: intent.leavingCardId }).state;
   }

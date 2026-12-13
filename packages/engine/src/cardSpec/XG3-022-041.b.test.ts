@@ -171,6 +171,13 @@ describe("XG3-030 ウルケンタウロス", () => {
     const s = battle({ battle: [inst("XG3-030", "k")] }, { battle: [inst("TST-UNIT-0", "sp1"), inst("TST-UNIT-2", "sp2")] });
     expect(targetsOf(s, "XG3-030:k").sort()).toEqual(["TST-UNIT-0:sp1", "TST-UNIT-2:sp2"]);
   });
+
+  it("XG3-030: ※ 分数 SP（RK-127「SP1/2」）は並びが成立している2番目なら SP1 なのでアタックでき、1番目（SP なし扱い）ならアタックできない（出典: atwiki/page-1903・rules/fractionalSp.ts「分母位置なら SP1」。2026-12-08 ユーザー報告の横展開）", () => {
+    const aligned = battle({ battle: [inst("XG3-030", "k")] }, { battle: [inst("SPEC-NOSP", "n"), inst("RK-127", "ch")] });
+    expect(targetsOf(aligned, "XG3-030:k")).toEqual(["RK-127:ch"]);
+    const unaligned = battle({ battle: [inst("XG3-030", "k")] }, { battle: [inst("RK-127", "ch"), inst("SPEC-NOSP", "n")] });
+    expect(targetsOf(unaligned, "XG3-030:k")).toEqual([]);
+  });
 });
 
 // ===========================================================================

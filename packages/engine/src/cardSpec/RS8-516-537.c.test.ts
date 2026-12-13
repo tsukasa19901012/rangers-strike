@@ -238,6 +238,11 @@ describe("RS-535 チェンジドラゴン", () => {
     expect(choiceIds(s)).toEqual(["SPEC-COST2:b2"]);
   });
 
+  it("RS-535: 【ドラゴンアタック】特徴「ドラゴン」の自軍ビークル（RK-325 パワードイクサー）はユニットではないので数えない（数は1のまま）（出典: atwiki/page-1222「特徴「ドラゴン」を持つ自軍ユニット」）", () => {
+    const s = ncAt("RS-535", 3, enemy(), { battle: [inst("RK-325", "veh"), ...fill(1)] }, EXTRA);
+    expect(choiceIds(s)).toEqual(["SPEC-COST1-M:r1m", "SPEC-COST1:b1"]);
+  });
+
   it("RS-535: 【ドラゴンアタック】「置いてもよい」— 見送れる（出典: atwiki/page-1222）", () => {
     const s0 = ncAt("RS-535", 3, enemy(), {}, EXTRA);
     expect(canSkip(s0)).toBe(true);

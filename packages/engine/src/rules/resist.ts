@@ -3,9 +3,6 @@ import { rm3GrantsResist } from "./rm/rm3Fields";
 import { xg6GrantsRegister } from "./xg6/xg6Fields";
 import { unitFeatures } from "./addedFeatures";
 import { rk14GrantsRegister } from "./rk/rk14Fields";
-import type { CardDefinition } from "@rangers-strike/cards";
-import { hasResist } from "@rangers-strike/cards";
-import { cardHasKeyword } from "../keywords/cardKeywords";
 import { cardHasRegisterKeyword } from "../keywords/registerReaction";
 import type {
   CardInstance,
@@ -38,10 +35,12 @@ export function canOfferRegister(
   if (pending.registerEligible !== true) return false;
   // RK-175 新1号【ライダーキック】: このターン、敵軍ユニットのレジストは無効（rules/rk/rk9Fields.ts）。
   if (pending.ownerPlayerId && rk9EnemyKeywordsNullified(state, pending.ownerPlayerId)) return false;
-  if (pending.toZone !== "discard" || pending.fromZone !== "battle") return false;
+  // ルール: R-KW-RESIST-02 — 「バトルで撃破されたとき」はエリアを問わない。ラッシュエリアでバトルして撃破されても使える。
+  if (pending.toZone !== "discard" || (pending.fromZone !== "battle" && pending.fromZone !== "rush")) return false;
+  const zone = pending.fromZone;
   // ルール: R-KW-RESIST-04 — リリース状態でなければ使えない（レジストでホールド中のユニットは再レジスト不可）。
   if (pending.ownerPlayerId && pending.instanceId) {
-    const card = state.players[pending.ownerPlayerId].battle.find(
+    const card = state.players[pending.ownerPlayerId][zone].find(
       (c) => c.instanceId === pending.instanceId,
     );
     if (card?.commandHeld) return false;
@@ -70,7 +69,7 @@ export function canOfferRegister(
   // XG4-099 ホバリアン【バリア】: ライドしている「メカ」のユニットはレジストを得る（rules/xg4/xg4Fields.ts）。
   if (xg4GrantsResist(state, pending.ownerPlayerId, pending.instanceId)) return true;
   // RS-647 ピヨちゃん【ソウルバード】「このカードに重ねたユニットは、次の能力を得る⇒※レジスト」（rules/stackOntoLargeUnit.ts）。
-  const host = state.players[pending.ownerPlayerId].battle.find((c) => c.instanceId === pending.instanceId);
+  const host = state.players[pending.ownerPlayerId][zone].find((c) => c.instanceId === pending.instanceId);
   return !!host && stackOntoLargeGrantsKeyword(host, "register");
 }
 
@@ -78,7 +77,7 @@ export function toPendingRegister(intent: LeaveIntent): PendingRegister {
   return {
     ownerPlayerId: intent.ownerPlayerId,
     instanceId: intent.instanceId,
-    fromZone: "battle",
+    fromZone: intent.fromZone === "rush" ? "rush" : "battle",
     leavingCardId: intent.leavingCardId,
     phasePlayerId: intent.phasePlayerId,
     followUpAttackerLeave: intent.followUpAttackerLeave,
@@ -152,28 +151,6 @@ export function finalizeRegisterDiscard(
     ...finalizeLeavePending(state, leaveIntent, false),
     pendingRegister: undefined,
   };
-}
-
-export function isRegisterHeldUnit(
-  definitions: Record<string, CardDefinition>,
-  cardId: string,
-  instance?: { registerHeld?: boolean },
-): boolean {
-  return !!instance?.registerHeld && (
-    cardHasKeyword(definitions, cardId, "register") || hasResist(definitions, cardId)
-  );
-}
-
-/**
- * レジストホールド中のアタック／ストライク可否。
- * ルール: R-HOLD-03 — ホールド中のアタック・ストライクの可否は [未確定]。従来どおり不可のまま。
- */
-export function registerBlocksBattleAction(
-  definitions: Record<string, CardDefinition>,
-  cardId: string,
-  instance?: { registerHeld?: boolean },
-): boolean {
-  return isRegisterHeldUnit(definitions, cardId, instance);
 }
 
 export function clearRegisterHeldOnRelease(

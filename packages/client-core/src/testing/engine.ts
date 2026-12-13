@@ -23,6 +23,8 @@ export function testPlatform(lines: string[] = []): Platform {
     log: (line) => lines.push(line),
     memory: stateSizeMemoryProbe,
     storage: new MemoryKeyValueStore(),
+    // 先攻「ランダム」 lands on the human side, so tests that play from the human's first turn stay put.
+    random: () => 0,
     assets: {
       loadMatchData: () => testEngine,
       chunks: () => buildDeckChunks(Object.values(starterDecks)),

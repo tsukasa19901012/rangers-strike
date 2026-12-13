@@ -5,6 +5,7 @@ import { buildLogEntry } from "../../log/formatLog";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 export type OperationOutcome = {
   state: GameState;
@@ -52,6 +53,20 @@ export function resolveHidoraEgg(
       ? `rush:${cardName(state.definitions, top.cardId)}`
       : `bottom:${cardName(state.definitions, top.cardId)}`,
   };
+}
+
+// SR-006【超忍法・分身魔球】: 山札の上をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+const HIDORA_SWAPS = "rs071_hidora_swaps";
+registerDeckRevealContinuation(HIDORA_SWAPS, (state, orig) => ({ state: resolveHidoraEgg(state, orig.playerId).state }));
+/** RS-071 を発動する。分身魔球を挟んだら（そこで止まる）その状態、挟まなければ null。 */
+export function hidoraEggSwapsFirst(state: GameState, playerId: PlayerId): GameState | null {
+  if (state.players[playerId].deck.length === 0) return null;
+  return startDeckTopSwaps(
+    state,
+    { playerId, phasePlayerId: playerId, sourceCardId: "RS-071", effectId: HIDORA_SWAPS, kind: "confirm", validInstanceIds: [], selectedInstanceIds: [] },
+    1,
+    HIDORA_SWAPS,
+  );
 }
 
 /** RS-072: このターン相手の常駐とカウンターを無効化。 */

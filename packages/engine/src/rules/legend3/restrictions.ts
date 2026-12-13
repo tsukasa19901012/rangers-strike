@@ -23,7 +23,7 @@ import {
   hasUnnamedRule,
   needsBattleEntryHandDiscard,
 } from "@rangers-strike/cards";
-import { elephantShieldMustTarget } from "./fieldEffects";
+import { elephantShieldMustTarget, legend3EffectiveSp } from "./fieldEffects";
 import { activeNamedEffect } from "../ncGatedEffects";
 import { unitFeatures } from "../addedFeatures";
 import type { CardDefinition } from "@rangers-strike/cards";
@@ -45,6 +45,7 @@ import {
 import { scrumBlocksAttack } from "../../keywords";
 import { canWingAttackFromRush } from "../../keywords/battleKeywords";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
+import { notSelectableByOpponentAttack } from "../../keywords/effectTargetability";
 import { countAvailablePower, effectivePowerCost } from "../../core/power";
 import { findInZone, opponent } from "../../core/helpers";
 import { countReleasedCommands } from "../restrictions";
@@ -63,6 +64,7 @@ import { rk16DefenderBlocksAttack } from "../rk/rk16Fields";
 import { xg7DefenderBlocksAttack } from "../xg7/xg7Fields";
 import { xg1AttackerCanAttackRush, xg1DefenderBlocksAttack } from "../xg1/xg1Fields";
 import { xg4DefenderBlocksAttack } from "../xg4/xg4Fields";
+import { isInLastBattleSlot } from "../battleLine";
 
 export function hasDarkDealInRush(state: GameState, playerId: PlayerId): boolean {
   return state.players[playerId].rush.some(
@@ -418,10 +420,10 @@ function noteOtherNcAttackRestriction(
     if (attackerCard.commandHeld) return true;
   }
 
-  // XG3-030: can only attack SP1+ units (sp is defined and not 0)
+  // XG3-030「※これは「SP1」以上のユニットにしかアタックできない。」: いまの SP で判定する
+  // （分数 SP は並びが成立している間だけ SP1、タクス・「SP1」付与も含む。rules/fractionalSp.ts）。
   if (atkId === "XG3-030") {
-    const sp = defDef?.sp;
-    if (sp === undefined || sp === 0) return true;
+    if (legend3EffectiveSp(state, defenderPlayerId, defenderCard) < 1) return true;
   }
 
   // RS-419 (聖剣ズバーン): cannot attack at all
@@ -436,7 +438,8 @@ function timeJetRearGuardBlocksAttack(
   defenderInstanceId: string,
 ): boolean {
   const battle = state.players[defenderPlayerId].battle;
-  if (battle.at(-1)?.cardId !== "RS-401") return false;
+  // 「最後に並んでいる」はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  if (!battle.some((c) => c.cardId === "RS-401" && isInLastBattleSlot(battle, c.instanceId))) return false;
   const defender = battle.find((c) => c.instanceId === defenderInstanceId);
   if (!defender) return false;
   return unitFeatures(state, defenderPlayerId, defender).includes("航空機");
@@ -495,6 +498,8 @@ export function canAttackDefender(
 
   // RS-311【カラクリ忍法・牙がくれ】（rules/legend1/set5NamedEffects.ts）。
   const defenderCard = (inBattle ?? inRush)?.card;
+  // 「相手に選ばれない」はアタックの対象にも選ばれない（XG5-051・XG6-052・RS-627・RK-194・RS-464。keywords/effectTargetability.ts）。
+  if (defenderCard && attackerPlayerId !== defenderPlayerId && notSelectableByOpponentAttack(state, defenderPlayerId, defenderCard)) return false;
   if (defenderCard && kibaGakureBlocksAttack(state, attackerPlayerId, attackerInstanceId, defenderCard)) return false;
   // RS-350 暗黒の鎧（「SP1」以上のユニット以外にはアタックされない）・RS-385 グリーンホバーの※（rules/legend1/set6NamedEffects348.ts）。
   if (defenderCard && set6LowDefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderCard)) return false;

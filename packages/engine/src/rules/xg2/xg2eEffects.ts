@@ -4,10 +4,12 @@
  * XG2-088 の BP と SP・XG2-093 の選ばれない・XG2-099 のリリースできない・XG2-100・XG2-102 のアタックできない）は rules/xg2/xg2Fields.ts。
  */
 import { openDeckLook } from "../deckLook";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { unitOnlySize, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { unitOnlySize, cardName, currentCommandCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -42,19 +44,10 @@ import {
 import { XG2_NIHONTO_KEY, XG2_ZENTOAKU_KEY, XG2_ZOOKA_KEY, xg2ActsAsVehicle } from "./xg2Fields";
 import { xg2PutInOwnersZone } from "./xg2aEffects";
 import { registerXg2FieldAbility, registerXg2MountedVehicleEnter } from "./xg2dEffects";
-import {
-  XG2_ZONE_COMMAND,
-  costNumber,
-  metaOf,
-  ownTurn,
-  placeInOwnersZone,
-  registerXg2Choice,
-  registerXg2Keyword,
-  simpleSkipXg2,
-  xg2Hook,
-} from "./xg2Core";
+import { XG2_ZONE_COMMAND, costNumber, metaOf, ownTurn, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -229,8 +222,7 @@ registerXg2Choice(LASER_EFFECT_ID, {
     const enemyId = opponent(playerId);
     const top = state.players[enemyId].deck[0];
     if (!top || top.instanceId !== instanceId) return { error: "invalid_target" };
-    const name = cardName(state.definitions, top.cardId);
-    const ids = sortedIds(fieldUnits(state, enemyId).filter((c) => !xg2ActsAsVehicle(state.players[enemyId], c) && cardName(state.definitions, c.cardId) === name));
+    const ids = sortedIds(fieldUnits(state, enemyId).filter((c) => !xg2ActsAsVehicle(state.players[enemyId], c) && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, top.cardId))));
     let next = destroyAll(close(state, pending), pendingBase(pending), "XG2-084", `${LASER_EFFECT_ID}_destroy`, ids);
     next = patchPlayer(next, enemyId, (p) => {
       const card = p.deck.find((c) => c.instanceId === instanceId);
@@ -240,6 +232,9 @@ registerXg2Choice(LASER_EFFECT_ID, {
   },
   skip: simpleSkipXg2(),
 });
+
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(xg2ChoiceResolvers(), LASER_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG2-085 隊員コード153 ショウ【日本刀】（NC）「このターン、OTまたはDAを持つすべての敵軍SユニットはBP-1000される。（BP0以下になったユニットは
@@ -447,18 +442,28 @@ registerXg2Choice(STINGER_EFFECT_ID, {
 const CANNON_RETURN_EFFECT_ID = "xg2_097_lightning_cannon";
 const CANNON_DESTROY_EFFECT_ID = "xg2_097_lightning_cannon_destroy";
 
-function applyCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const ids = state.players[ctx.playerId].command.filter((c) => printedCategories(state, c.cardId).length >= 2).map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: "xg2_097:no_commands" };
-  return { state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG2-097", CANNON_RETURN_EFFECT_ID, ids, true), kind: "select_command" }), detail: CANNON_RETURN_EFFECT_ID };
+function cannonIds(state: GameState, playerId: PlayerId): string[] {
+  // 効果で追加されたカテゴリ（タカカン・ドーパント等）を含む今のカテゴリで数える（core/catalog.ts currentCommandCategories）。
+  return state.players[playerId].command.filter((c) => currentCommandCategories(state, playerId, c).length >= 2).map((c) => c.instanceId);
 }
+function applyCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  const ids = cannonIds(state, ctx.playerId);
+  if (ids.length === 0) return { state, detail: "xg2_097:no_commands" };
+  return {
+    state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG2-097", CANNON_RETURN_EFFECT_ID, ids, true), kind: "select_command", refreshOnOpen: { key: CANNON_RETURN_EFFECT_ID } }),
+    detail: CANNON_RETURN_EFFECT_ID,
+  };
+}
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(CANNON_RETURN_EFFECT_ID, (state, c) => cannonIds(state, c.playerId));
 
 registerXg2Choice(CANNON_RETURN_EFFECT_ID, {
   resolve: (state, playerId, instanceId) => {
     const pending = state.pendingEffectChoice!;
     const card = state.players[playerId].command.find((c) => c.instanceId === instanceId);
     if (!card) return { error: "invalid_target" };
-    const cats = printedCategories(state, card.cardId);
+    // 「戻したカードの持つカテゴリ」は、コマンドゾーンにあったときの今のカテゴリ（効果で追加されたものを含む）。
+    const cats: string[] = currentCommandCategories(state, playerId, card);
     const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId), hand: [...p.hand, stripForZone(card)] }));
     const enemyId = opponent(playerId);
     const ids = sortedIds(enemyUnits(next, playerId, "XG2-097", (c) => rk1IsSmallNow(next, c) && categoriesNow(next, enemyId, c).some((cat) => cats.includes(cat))));

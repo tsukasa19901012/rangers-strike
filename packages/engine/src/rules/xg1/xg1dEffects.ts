@@ -8,6 +8,7 @@
  *   - `openXg1dBeforeFlip`: XG1-071 の【アタックライド】（rules/damagePayment.ts flipPowerForDamage。「ウラ返すとき」）。
  * 継続効果（XG1-068 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { allCategorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity, fusionMaterialAliasNames } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -51,6 +52,7 @@ import { XG1_CONFIRMERS, XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from 
 import { addTurnMark, costNumber, enemySUnits, hasTurnMark, holdCommands, isUnitDef, printedFeatures, releasedCommands, unitCatsNow } from "./xg1Shared";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { gateReveal } from "../revealGate";
+import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 function pickOne(ctx: BaseCtx, sourceCardId: string, effectId: string, ids: string[], optional: boolean, extra: Partial<PendingEffectChoice> = {}): PendingEffectChoice {
   return { ...base(ctx, sourceCardId), effectId, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional, ...extra };
@@ -114,14 +116,13 @@ function handCards(state: GameState, playerId: PlayerId, ids: string[]): CardIns
   return state.players[playerId].hand.filter((c) => ids.includes(c.instanceId));
 }
 
-/** 見せたカード（手札）のカテゴリがすべて同じか（共通のカテゴリが1つ以上ある）。 */
+/** 見せたカード（手札）のカテゴリがすべて同じか（どの2枚も一方が他方をすべて含む。R-CAT-04、2026-12-12 確定）。 */
 function shareCategory(state: GameState, cards: CardInstance[]): boolean {
   const sets = cards.map((c) => {
     const d = getDefinition(state.definitions, c.cardId);
-    return new Set(d ? (cardCategories(d) as string[]) : []);
+    return d ? (cardCategories(d) as string[]) : [];
   });
-  if (sets.length === 0) return false;
-  return [...sets[0]!].some((cat) => sets.every((s) => s.has(cat)));
+  return allCategorySetsMatch(sets);
 }
 
 // ---------------------------------------------------------------------------
@@ -521,14 +522,17 @@ XG1_SKIPPERS[DECADRIVER_POWER_EFFECT_ID] = simpleSkip((s, pending) => shuffleDec
 
 const RIDE_BOOKER_EFFECT_ID = "xg1_077_ride_booker";
 
-XG1_KEYWORDS["XG1-077::ride_booker"] = (state, ctx) => {
+function rideBookerReveal(state: GameState, ctx: DeckRevealStepCtx): { state: GameState; detail: string } {
   const top = state.players[ctx.playerId].deck.slice(0, 3);
   if (top.length === 0) return { state, detail: "xg1_077:empty_deck" };
   const ids = top.filter((c) => isUnitDef(state, c.cardId) && printedFeatures(state, c.cardId).includes("仮面ライダー")).map((c) => c.instanceId);
   const meta = { xg1Meta: { steps: top.map((c) => c.instanceId) } };
-  const choice = ids.length > 0 ? pickOne(ctxBase(ctx), "XG1-077", RIDE_BOOKER_EFFECT_ID, ids, true, meta) : confirmOptions(ctxBase(ctx), "XG1-077", RIDE_BOOKER_EFFECT_ID, ["accept"], true, meta);
+  const b = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.sourceInstanceId };
+  const choice = ids.length > 0 ? pickOne(b, "XG1-077", RIDE_BOOKER_EFFECT_ID, ids, true, meta) : confirmOptions(b, "XG1-077", RIDE_BOOKER_EFFECT_ID, ["accept"], true, meta);
   return { state: openAfter(state, gateReveal(choice)), detail: RIDE_BOOKER_EFFECT_ID };
-};
+}
+// SR-006【超忍法・分身魔球】: 山札の上3枚の候補を決める前に、手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+XG1_KEYWORDS["XG1-077::ride_booker"] = keywordRevealWithSwaps("xg1077_ride_booker_swaps", "XG1-077", 3, rideBookerReveal);
 
 XG1_RESOLVERS[RIDE_BOOKER_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

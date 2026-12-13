@@ -109,6 +109,13 @@ describe("RM-029 ジャスピオン", () => {
     expect(canMount(s, "RM-029:j", "SPEC-VEHICLE:v")).toBe(false);
   });
 
+  it("RM-029: ※ — カードの SP が空欄でも、※タクスで「SP1」を得ている自軍 S ユニット（2番目の RS-458 の次に並ぶ MA の PR-023）は「空欄ではない」ので出られない。並びが崩れて SP を得ていなければ出られる（出典: atwiki/page-104「タクスやモモタロスなどでＳＰを得ている間はＳＰ空欄の対象ではなくなる」。2026-12-08 横展開）", () => {
+    const aligned = battleBoard({ rush: [inst("RM-029", "j")], battle: [inst("RK-104", "f"), inst("RS-458", "tx"), inst("PR-023", "n")] });
+    expect(canEnter(aligned, "RM-029:j")).toBe(false);
+    const broken = battleBoard({ rush: [inst("RM-029", "j")], battle: [inst("RS-458", "tx"), inst("PR-023", "n"), inst("RK-104", "f")] });
+    expect(canEnter(broken, "RM-029:j")).toBe(true);
+  });
+
   it("RM-029: ※ — SP が「！」の自軍 S ユニットも「空欄ではない」（出典: atwiki/page-896「SPが空欄ではない」）", () => {
     expect(canEnter(battleBoard({ rush: [inst("RM-029", "j"), inst("SPEC-SPX", "x")] }), "RM-029:j")).toBe(false);
   });

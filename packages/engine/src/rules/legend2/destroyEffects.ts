@@ -108,18 +108,19 @@ export function checkReturnToHandAt6Damage(
     if (opponent(ownerId) !== damagedPlayerId) continue;
     const player = nextState.players[ownerId];
     for (const zone of ["rush", "battle"] as const) {
-      const zord = player[zone].find((c) => c.cardId === "RS-112");
-      if (!zord) continue;
-      const bounced = bounceToHand(nextState, {
-        playerId: ownerId,
-        instanceId: zord.instanceId,
-        fromZone: zone,
-      });
-      if (!bounced.bounced) continue;
-      nextState = bounced.state;
-      logs.push(
-        buildLogEntry(ownerId, "named_effect", "RS-112", state.definitions, "return_hand"),
-      );
+      // ※は1体ごと: 同じエリアに2体いれば2体とも戻す（2026-12-11 までは1体目だけだった）。
+      for (const zord of player[zone].filter((c) => c.cardId === "RS-112")) {
+        const bounced = bounceToHand(nextState, {
+          playerId: ownerId,
+          instanceId: zord.instanceId,
+          fromZone: zone,
+        });
+        if (!bounced.bounced) continue;
+        nextState = bounced.state;
+        logs.push(
+          buildLogEntry(ownerId, "named_effect", "RS-112", state.definitions, "return_hand"),
+        );
+      }
     }
   }
 

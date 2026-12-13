@@ -13,18 +13,22 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, effectiveBp, effectiveCommandCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { countAvailablePower } from "../../core/power";
+import { countAvailablePower, countOpponentMultiCategoryCommands } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { openEffectChoice } from "../pendingChoices";
+import { commandLeaveRefillChoice } from "../commandLeaveRefill";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
@@ -196,6 +200,17 @@ function gekijoubanCandidates(state: GameState, playerId: PlayerId, shownIds: st
 export function openXg6OnHandRush(state: GameState, playerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
   const self = findField(state, playerId, instanceId);
   if (!self || !isCard(self.cardId, "XG6-046")) return state;
+  if (state.players[playerId].deck.length === 0) return state;
+  // オモテにする前に シュリケンジャーFM【超忍法・分身魔球】を挟める（オモテにする8枚それぞれ）。
+  const c: DeckRevealStepCtx = { playerId, phasePlayerId, sourceCardId: "XG6-046", sourceInstanceId: instanceId };
+  return revealWithSwaps(state, playerId, c, Math.min(8, state.players[playerId].deck.length), GEKIJOUBAN_SWAPS, gekijoubanReveal);
+}
+
+const GEKIJOUBAN_SWAPS = "xg6046_gekijouban_swaps";
+registerDeckRevealStep(GEKIJOUBAN_SWAPS, gekijoubanReveal);
+function gekijoubanReveal(state: GameState, ctx: DeckRevealStepCtx): GameState {
+  const { playerId, phasePlayerId } = ctx;
+  const instanceId = ctx.sourceInstanceId!;
   const shown = state.players[playerId].deck.slice(0, 8);
   if (shown.length === 0) return state;
   let next = recordReveal(state, { playerId, ownerId: playerId, sourceCardId: "XG6-046", effectLabel: "ゲキジョウバン", from: "deck_top", cards: revealedCards(shown, "stay") });
@@ -683,18 +698,20 @@ const VOID_ENEMY = "xg6058_void_enemy";
 function applyVoidScythe(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].command.map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6058:no_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-058", VOID_OWN, "select_command", ids, true)), detail: VOID_OWN };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-058", VOID_OWN, "select_command", ids, true), refreshOnOpen: { key: VOID_OWN } }), detail: VOID_OWN };
 }
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(VOID_OWN, (state, c) => state.players[c.playerId].command.map((x) => x.instanceId));
 
 CHOICE_RESOLVERS[VOID_OWN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const player = state.players[playerId];
   const cmd = player.command.find((c) => c.instanceId === instanceId)!;
-  const own = effectiveCommandCategories(player, state.definitions, cmd.cardId) as string[];
+  const own = effectiveCommandCategories(player, state.definitions, cmd) as string[];
   const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId), discard: [...p.discard, stripForZone(cmd)] }));
   const enemyId = opponent(playerId);
   const enemy = next.players[enemyId];
-  const ids = enemy.command.filter((c) => (effectiveCommandCategories(enemy, next.definitions, c.cardId) as string[]).some((cat) => own.includes(cat))).map((c) => c.instanceId);
+  const ids = enemy.command.filter((c) => categorySetsMatch(effectiveCommandCategories(enemy, next.definitions, c) as string[], own)).map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG6-058", `${VOID_OWN}:${instanceId}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, choice(pendingBase(pending), "XG6-058", VOID_ENEMY, "select_command", ids, false)), log };
@@ -716,7 +733,7 @@ CHOICE_RESOLVERS[VOID_ENEMY] = (state, playerId, instanceId) => {
 // ◎「コマンドを１つ選び、カテゴリを１つ宣言する。そうしたとき、このターン、宣言したカテゴリを選んだコマンドに追加する。」（atwiki/page-2291）
 // 両軍のコマンドから選ぶ。追加したカテゴリはコマンドの持ち主のこのターンの記録（rules/xg6/xg6Fields.ts xg6TurnCommandCategories）。
 
-const CANDROID_HAND = "xg6060_to_hand";
+export const CANDROID_HAND = "xg6060_to_hand";
 const CANDROID_PICK = "xg6060_pick_command";
 const CANDROID_CATEGORY = "xg6060_category";
 const CATEGORIES = ["WB", "MA", "OT", "ET", "DA"];
@@ -727,16 +744,39 @@ export function openXg6OnCharged(state: GameState, playerId: PlayerId, instanceI
   return openAfter(state, confirmChoice({ playerId, phasePlayerId: turnPlayer(state), sourceInstanceId: instanceId }, "XG6-060", CANDROID_HAND));
 }
 
+/**
+ * XG6-060 タカカン「※これが自軍コマンドゾーンに置かれたとき、これを手札に加えてもよい。」はチャージ以外で置かれたときも発動する
+ * （XG6-061 ライドベンダーで山札から置く等、効果で置く。atwiki/page-2301 カード評価「ライドベンダーからサーチすると、
+ * そのまま手札に回収できる」）。チャージは core/applyAction.ts の charge_command が openXg6OnCharged を呼ぶので、それ以外の
+ * 行動の前後を比べて、新しく自軍コマンドゾーンに置かれたタカカンについて確認を開く（core/applyAction.ts の後処理）。
+ */
+export function openXg6CommandArrivals(prev: GameState, next: GameState): GameState {
+  let out = next;
+  for (const pid of ["player1", "player2"] as const) {
+    const before = new Set(prev.players[pid].command.map((c) => c.instanceId));
+    for (const c of next.players[pid].command) {
+      if (before.has(c.instanceId) || !isCard(c.cardId, "XG6-060")) continue;
+      out = openXg6OnCharged(out, pid, c.instanceId);
+    }
+  }
+  return out;
+}
+
 CHOICE_RESOLVERS[CANDROID_HAND] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[CANDROID_HAND] = simpleSkip();
 CHOICE_CONFIRMERS[CANDROID_HAND] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  return finish(state, pending, "hand", (s) =>
-    patchPlayer(s, playerId, (p) => {
-      const card = p.command.find((c) => c.instanceId === pending.sourceInstanceId);
-      return card ? { ...p, command: p.command.filter((c) => c !== card), hand: [...p.hand, stripForZone(card)] } : p;
-    }),
-  );
+  // 手札に加えるのは「自軍コマンドゾーンのカードがコマンドゾーンを離れた」ことになる。敵軍ターン中ならゴーゴーファイヤー
+  // 【プロジェットカノン】で捨札から置ける（faq-card-4 の Q2「手札に戻る」でも発動。rules/commandLeaveRefill.ts）。続きの選択の後に開く。
+  let refill: PendingEffectChoice | null = null;
+  const out = finish(state, pending, "hand", (s) => {
+    const card = s.players[playerId].command.find((c) => c.instanceId === pending.sourceInstanceId);
+    if (!card) return s;
+    const moved = patchPlayer(s, playerId, (p) => ({ ...p, command: p.command.filter((c) => c !== card), hand: [...p.hand, stripForZone(card)] }));
+    refill = commandLeaveRefillChoice(moved, playerId, 1);
+    return moved;
+  });
+  return refill ? { ...out, state: openAfter(out.state, refill) } : out;
 };
 
 function applyCandroid(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -760,14 +800,18 @@ CHOICE_RESOLVERS[CANDROID_CATEGORY] = (state, playerId, category) => {
   const owner = pending.xg6Meta?.targetPlayerId ?? playerId;
   const cmdId = pending.xg6Meta?.ids?.[0];
   const cmd = state.players[owner].command.find((c) => c.instanceId === cmdId);
-  return finish(state, pending, `${cmdId}:${category}:${owner}`, (s) =>
+  const addCategory = (s: GameState): GameState =>
     cmd
       ? patchPlayer(s, owner, (p) => ({
           ...p,
           modifiers: [...(p.modifiers ?? []), { kind: "rule", ruleId: XG6_CANDROID_RULE_ID, scope: "turn", sourceCardId: "XG6-060", payload: { cardId: cmd.cardId, instanceId: cmd.instanceId, category } }],
         }))
-      : s,
-  );
+      : s;
+  // カテゴリが追加されてマルチカテゴリになったコマンドは、持ち主の相手のパワーを1増やす（atwiki/page-1581 ヨゴシュタイン Q1。core/power.ts）。
+  // 増えたパワーは公開の情報なので、ログの印に残す（`:power+N`。log/effectChoiceNotice.ts candroidNotice）。
+  const beneficiary = opponent(owner);
+  const gained = countOpponentMultiCategoryCommands(addCategory(state), beneficiary) - countOpponentMultiCategoryCommands(state, beneficiary);
+  return finish(state, pending, `${cmdId}:${category}:${owner}${gained > 0 ? `:power+${gained}` : ""}`, addCategory);
 };
 
 // ---------------------------------------------------------------------------

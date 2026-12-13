@@ -563,13 +563,43 @@ function PressRing(props: { press: PressView }) {
   );
 }
 
-/** Where the enlarged cards of a pile zone go (also used to hit-test a card in it). */
-export function peekLayout(g: GuiGeometry, peek: PilePeek) {
+/**
+ * Where the enlarged cards of a pile zone go (also used to hit-test a card in it).
+ * `avoid`: the zone's menu (its popup) when one is open: the cards are laid out beside it, never under it,
+ * so every card of the zone can still be seen (a phone's menu used to cover the right-hand cards).
+ */
+export function peekLayout(g: GuiGeometry, peek: PilePeek, avoid?: Box | null) {
+  const portrait = isPortrait(g);
+  const top = portrait ? g.board.y + 8 : g.board.y;
+  const bottom = g.board.y + g.board.h;
+  const full = placePeek(g, peek, top, g.board.h - 8, bottom);
+  if (!avoid || !overlaps(full.panel, avoid)) return full;
+  // The larger free band above or below the menu.
+  const above = { top, bottom: avoid.y - 6 };
+  const below = { top: avoid.y + avoid.h + 6, bottom };
+  const band = above.bottom - above.top >= below.bottom - below.top ? above : below;
+  return placePeek(g, peek, band.top, band.bottom - band.top, band.bottom);
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/**
+ * Where a phone's zone menu goes when a tap opens one over the enlarged cards: just under them, not over them.
+ * The anchor is the cards' panel itself: it starts at the top of the board, and client-core puts a popup
+ * under an anchor that starts in the upper half (kept above the footer; peekLayout then fits the cards above it).
+ */
+export function peekMenuAnchor(g: GuiGeometry, peek: PilePeek): Box {
+  return isPortrait(g) ? peekLayout(g, peek).panel : peek.anchor;
+}
+
+/** The enlarged cards from `top`, at most `maxH` tall and ending by `bottom` (as many columns as it takes for all of them to fit). */
+function placePeek(g: GuiGeometry, peek: PilePeek, top: number, maxH: number, bottom: number) {
   const n = peek.cards.length;
   const portrait = isPortrait(g);
   const pile = webPileRect(g, HUMAN);
   const captionH = peek.cards.some((c) => c.caption) ? 18 : 0;
-  const maxH = g.board.h - 8;
   const narrowW = portrait ? g.board.w - 16 : 420;
   const wideW = portrait ? g.board.w - 16 : Math.max(narrowW, pile.x - g.board.x - 20);
   // The title (「自分のパワー 3（パワーゾーン2枚＋相手のマルチカテゴリ1）」) widens the panel up to narrowW,
@@ -586,6 +616,12 @@ export function peekLayout(g: GuiGeometry, peek: PilePeek) {
   };
   let best = fit(narrowW, Math.min(n, portrait ? 3 : 4));
   for (let cols = best.cols + 1; !best.fits && cols <= n; cols++) best = fit(cols > 4 ? wideW : narrowW, cols);
+  // Still too tall (one or two cards beside a long menu on a small phone): smaller cards, by height.
+  if (!best.fits) {
+    const rows = Math.ceil(n / best.cols);
+    const cardW = Math.max(16, Math.floor(((maxH - headH - 4) / rows - captionH - best.gap) / CARD_RATIO));
+    if (cardW < best.cardW) best = { ...best, cardW, rowH: Math.round(cardW * CARD_RATIO) + captionH + best.gap };
+  }
   const { cols, gap, cardW, rowH } = best;
   const cardH = Math.round(cardW * CARD_RATIO);
   const rows = Math.ceil(n / cols);
@@ -594,7 +630,7 @@ export function peekLayout(g: GuiGeometry, peek: PilePeek) {
   const w = Math.max(cardsW, Math.min(narrowW, Math.ceil(titleW)));
   const h = headH + rows * rowH + 4;
   const x = portrait ? Math.round((g.width - w) / 2) : pile.x - w - 12;
-  const y = portrait ? g.board.y + 8 : Math.max(g.board.y, Math.min(peek.anchor.y - 40, g.board.y + g.board.h - h));
+  const y = portrait ? top : Math.max(top, Math.min(peek.anchor.y - 40, bottom - h));
   const left = x + Math.round((w - cardsW) / 2) + 8;
   const cards = peek.cards.map((card, i) => ({
     ...card,
@@ -609,8 +645,8 @@ const PEEK_TITLE_PX = 14;
 const PEEK_TITLE_LINE_H = 18;
 
 /** A zone's cards enlarged in a row (wrapping): beside the pile column, or over the board on a phone. */
-function PeekPanel(props: { g: GuiGeometry; peek: PilePeek }) {
-  const layout = () => peekLayout(props.g, props.peek);
+function PeekPanel(props: { g: GuiGeometry; peek: PilePeek; avoid?: Box | null }) {
+  const layout = () => peekLayout(props.g, props.peek, props.avoid);
   return (
     <>
       <View class="absolute rounded-[12] bg-[#0b1220f5] border-[2] border-amber-300 shadow-lg" style={at(layout().panel)} />
@@ -1057,7 +1093,7 @@ export function MatchView(props: {
       </Show>
 
       {/* a pile zone enlarged: hovered, or tapped on a phone */}
-      <Show when={props.peek}>{(peek) => <PeekPanel g={g()} peek={peek()} />}</Show>
+      <Show when={props.peek}>{(peek) => <PeekPanel g={g()} peek={peek()} avoid={v().popup?.rect} />}</Show>
       <Show when={props.fullText && v().detailFull}>{(full) => <FullTextPanel area={g().board} full={full()} />}</Show>
 
       {/* the other side's moves, one by one */}

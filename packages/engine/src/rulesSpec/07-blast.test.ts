@@ -136,8 +136,29 @@ describe("R-KW-BLAST-01 RS-348 メディテーションとの関係", () => {
 });
 
 describe("R-KW-BLAST-03 L ユニットの範囲", () => {
+  // 2026-12-12 確定（TSU YA）: 「6はXLユニットとゾーンのカードは数えない」
+  const XL_UNIT = unitDef("RSPEC-XL", { size: "XL", bp: 20000 });
+
   // 「Ｓ、Ｍ、Ｌ、ＸＬ、ＳＣの5種がある」
-  it.todo("R-KW-BLAST-03: [未確定] XL ユニットが「自軍 L ユニット」に含まれるか（資料に定義なし。字面上は含まれない）");
+  it("R-KW-BLAST-03: 自軍エリアに XL ユニットがいても「自軍 L ユニット」には数えず、ダメージ6点なら追加条件を無視できる（出典: ユーザー決定 2026-12-12・atwiki/page-583）", () => {
+    const s = rushPhase({ damage: 6, rush: [inst(XL_UNIT.id, "xl")], extra: [XL_UNIT] });
+    expect(canRush(s, b.instanceId)).toBe(true);
+  });
+
   // 「自軍Ｌユニットが１体もなければ」
-  it.todo("R-KW-BLAST-03: [未確定] パワーゾーン・コマンドゾーンの L ユニットカードを「自軍 L ユニット」として数えるか（一般定義からはエリアのみ）");
+  it("R-KW-BLAST-03: パワーゾーン・コマンドゾーンにある L ユニットのカードは「自軍 L ユニット」に数えない（出典: ユーザー決定 2026-12-12・R-ZONE のユニットの定義）", () => {
+    const s = rushPhase({ damage: 6 });
+    const withZoneL: typeof s = {
+      ...s,
+      players: {
+        ...s.players,
+        player1: {
+          ...s.players.player1,
+          power: [...s.players.player1.power, inst(L_UNIT.id, "lp")],
+          command: [...s.players.player1.command, inst(L_UNIT.id, "lc")],
+        },
+      },
+    };
+    expect(canRush(withZoneL, b.instanceId)).toBe(true);
+  });
 });

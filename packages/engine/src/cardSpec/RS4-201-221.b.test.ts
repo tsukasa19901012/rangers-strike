@@ -39,6 +39,7 @@ import {
   releasedN,
   rushFromHand,
   settle,
+  sUnit,
   st,
   strike,
   substitutes,
@@ -48,6 +49,8 @@ import {
   zoneOf,
 } from "./RS4-201-221.helpers";
 import type { GameState } from "../types/game";
+
+const E3000 = sUnit("SPEC-E3000", { bp: 3000 });
 
 // ===========================================================================
 describe("RS-208 キリンレンジャー", () => {
@@ -531,14 +534,24 @@ describe("RS-211 オーブルー", () => {
     });
   });
 
-  function ohBlueAttack(position: number): GameState {
+  function ohBlueAttack(position: number, defender = "TST-UNIT-0"): GameState {
     let s = st({
       player1: { battle: fillers(position - 1), rush: [inst("RS-211", "b")] },
-      player2: { battle: [inst("TST-UNIT-0", "e")], command: [inst("TST-OP-DA", "c1"), held("TST-OP-MA", "c2")], power: powerCards(2, "e") },
-    });
+      player2: { battle: [inst(defender, "e")], command: [inst("TST-OP-DA", "c1"), held("TST-OP-MA", "c2")], power: powerCards(2, "e") },
+    }, [E3000]);
     s = enter(s, "RS-211:b");
-    return attack(s, "RS-211:b", "TST-UNIT-0:e");
+    return attack(s, "RS-211:b", `${defender}:e`);
   }
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RS-211: 同じ BP（3000）のユニットと相打ちになっても【稲妻超力トンファ】が発動する（出典: atwiki/page-112「これがバトルでユニットを撃破したとき」・R-BTL-02）", () => {
+    let s = ohBlueAttack(3, "SPEC-E3000");
+    expect(zoneOf(s, "player1", "RS-211:b")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E3000:e")).toBe("discard");
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    s = pick(s, "player2", "TST-OP-MA:c2");
+    expect(s.players.player2.damage).toBe(1);
+  });
 
   // 「これがバトルでユニットを撃破したとき、相手は自分自身のコマンドゾーンからカードを1枚選び、自分自身のパワーゾーンにダメージにして置く」
   it("RS-211: NC（3番目）でバトルに勝つと、相手が自分のコマンドを1枚選び自分のパワーゾーンにダメージ（ウラ向き）として置く（出典: atwiki/page-112）", () => {
@@ -622,14 +635,24 @@ describe("RS-212 オーグリーン", () => {
     });
   });
 
-  function ohGreenAttack(position: number): GameState {
+  function ohGreenAttack(position: number, defender = "TST-UNIT-0"): GameState {
     let s = st({
       player1: { battle: fillers(position - 1), rush: [inst("RS-212", "g")] },
-      player2: { battle: [inst("TST-UNIT-0", "e")], discard: [inst("TST-OP-DA", "x1")], power: powerCards(2, "e") },
-    });
+      player2: { battle: [inst(defender, "e")], discard: [inst("TST-OP-DA", "x1")], power: powerCards(2, "e") },
+    }, [E3000]);
     s = enter(s, "RS-212:g");
-    return attack(s, "RS-212:g", "TST-UNIT-0:e");
+    return attack(s, "RS-212:g", `${defender}:e`);
   }
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RS-212: 同じ BP（3000）のユニットと相打ちになっても【爆烈ミラージュナックル】が発動し、撃破したユニットを敵軍のダメージにできる（出典: atwiki/page-113「これがバトルでユニットを撃破したとき」・R-BTL-02）", () => {
+    let s = settle(ohGreenAttack(3, "SPEC-E3000"));
+    expect(zoneOf(s, "player1", "RS-212:g")).toBe("discard");
+    expect(s.pendingEffectChoice?.playerId).toBe("player1");
+    expect([...choiceIds(s)].sort()).toEqual(["SPEC-E3000:e", "TST-OP-DA:x1"]);
+    s = pick(s, "player1", "SPEC-E3000:e");
+    expect(s.players.player2.damage).toBe(1);
+  });
 
   // 「敵軍捨札からカードを1枚選び、敵軍パワーゾーンにダメージにして置く。（…これが撃破したユニットが捨札になるなら捨札にしたあとで選ぶ）」
   it("RS-212: NC（3番目）でバトルに勝つと、撃破したユニットを含む敵軍捨札から1枚選び敵軍のダメージにする（出典: atwiki/page-113）", () => {

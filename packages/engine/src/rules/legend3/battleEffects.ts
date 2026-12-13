@@ -1,8 +1,9 @@
+import { fieldUnitsNow } from "../unitNow";
 import { canonicalCardName, getJointLNamedEffect } from "@rangers-strike/cards";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEffects";
 import { activeOnAttackNamedEffect } from "../ncGatedEffects";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
-import { cardCategories, commandCategoriesOf, getDefinition, isSmallUnit, parsePowerCost } from "../../core/catalog";
+import { cardCategories, currentCommandCategories, getDefinition, isSmallUnit, parsePowerCost } from "../../core/catalog";
 import { getCostWindowMetadata } from "../../core/costWindow";
 import { hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { findBattleAttacker, findInZone, opponent, updatePlayer } from "../../core/helpers";
@@ -174,10 +175,8 @@ export function resolveLegend3EnterBattle(
     }
     case "steel_horn": {
       const maxBp = state.players[enemyId].power.filter((c) => c.faceDown).length;
-      const targets = [
-        ...state.players[enemyId].battle,
-        ...state.players[enemyId].rush,
-      ]
+      // ビークルはユニットではない（rules/unitNow.ts。2026-12-10 報告）。
+      const targets = fieldUnitsNow(state, enemyId)
         .filter((c) => {
           const cost = getDefinition(state.definitions, c.cardId)?.powerCost ?? 99;
           const n = typeof cost === "number" ? cost : parsePowerCost(cost);
@@ -310,8 +309,9 @@ export function isLegend3EnterBattleEffect(effectId: string): boolean {
 export function commandCategoriesNow(state: GameState, card: CardInstance): string[] {
   const owner = (["player1", "player2"] as const).find((pid) => state.players[pid].command.some((c) => c.instanceId === card.instanceId));
   const def = getDefinition(state.definitions, card.cardId);
-  // XG7-055〜XG7-059 の※など、コマンドゾーンで増えたカテゴリを含む（core/catalog.ts commandCategoriesOf）。
-  const printed: string[] = owner ? commandCategoriesOf(state, owner, card.cardId) : def ? cardCategories(def) : [];
+  // XG7-055〜XG7-059 の※など、コマンドゾーンで増えたカテゴリ・RS-270【プリズムブーツ】の変更を含む（core/catalog.ts currentCommandCategories）。
+  if (owner) return currentCommandCategories(state, owner, card);
+  const printed: string[] = def ? cardCategories(def) : [];
   if (!card.commandHeld) return printed;
   for (const pid of ["player1", "player2"] as const) {
     for (const category of ["OT", "ET", "MA", "WB", "DA"]) {

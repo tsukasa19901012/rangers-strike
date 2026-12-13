@@ -23,6 +23,30 @@ function refillSources(state: GameState, ownerId: PlayerId) {
   return state.players[ownerId].rush.filter((c) => cardHasGrantKeyword(c.cardId, KEYWORD));
 }
 
+function refillChoice(
+  state: GameState,
+  ownerId: PlayerId,
+  remaining: number,
+  sourceCardId: string,
+  sourceInstanceId: string,
+  phasePlayerId: PlayerId,
+): PendingEffectChoice | null {
+  const owner = state.players[ownerId];
+  if (remaining <= 0 || owner.discard.length === 0 || owner.command.length >= COMMAND_ZONE_MAX) return null;
+  return {
+    playerId: ownerId,
+    effectId: COMMAND_LEAVE_REFILL_EFFECT_ID,
+    sourceCardId,
+    sourceInstanceId,
+    phasePlayerId,
+    kind: "select_unit",
+    validInstanceIds: owner.discard.map((c) => c.instanceId),
+    selectedInstanceIds: [],
+    selectCount: remaining,
+    optional: true,
+  };
+}
+
 function openRefill(
   state: GameState,
   ownerId: PlayerId,
@@ -31,26 +55,20 @@ function openRefill(
   sourceInstanceId: string,
   phasePlayerId: PlayerId,
 ): GameState {
-  const owner = state.players[ownerId];
-  if (remaining <= 0 || owner.discard.length === 0 || owner.command.length >= COMMAND_ZONE_MAX) {
-    return state;
-  }
-  return {
-    ...state,
-    pendingEffectChoice: {
-      playerId: ownerId,
-      effectId: COMMAND_LEAVE_REFILL_EFFECT_ID,
-      sourceCardId,
-      sourceInstanceId,
-      phasePlayerId,
-      kind: "select_unit",
-      validInstanceIds: owner.discard.map((c) => c.instanceId),
-      selectedInstanceIds: [],
-      selectCount: remaining,
-      optional: true,
-    },
-    activePlayer: ownerId,
-  };
+  const choice = refillChoice(state, ownerId, remaining, sourceCardId, sourceInstanceId, phasePlayerId);
+  return choice ? { ...state, pendingEffectChoice: choice, activePlayer: ownerId } : state;
+}
+
+/**
+ * afterCommandCardsLeft と同じ条件で、開く選択だけを返す（ほかの選択の途中で離れたときに、その後へつなげる用）。
+ * 例: XG6-060 タカカン※で自軍コマンドゾーンから手札に加えたとき（rules/xg6/xg6cEffects.ts）。
+ */
+export function commandLeaveRefillChoice(state: GameState, ownerId: PlayerId, count: number): PendingEffectChoice | null {
+  if (count <= 0) return null;
+  const sources = refillSources(state, ownerId);
+  const source = sources[0];
+  if (!source) return null;
+  return refillChoice(state, ownerId, count * sources.length, source.cardId, source.instanceId, turnPlayerOf(state));
 }
 
 /**
@@ -127,5 +145,61 @@ export function resolveCommandLeaveRefill(
     pending.sourceInstanceId ?? "",
     pending.phasePlayerId,
   );
+  // 続きの選択（resumeChoice）は次の【プロジェットカノン】に引き継ぐ。開かなければ呼び出し側（rules/pendingChoices.ts）が開く。
+  if (next.pendingEffectChoice && pending.resumeChoice) {
+    return { state: { ...next, pendingEffectChoice: { ...next.pendingEffectChoice, resumeChoice: pending.resumeChoice } }, log };
+  }
   return { state: next, log };
+}
+
+/**
+ * 解決するときに【プロジェットカノン】を自分で扱う（開くか、開かないかを決める）選択の effectId。
+ * 例: RS-363【パンサークロー】は、ループでターンプレイヤーが【パンサークロー】を優先したら【プロジェットカノン】を発動させない（faq-card-6 RS-363 Q2）。
+ */
+const SELF_HANDLED_EFFECT_IDS = new Set<string>();
+export function registerCommandLeaveRefillSelfHandled(effectId: string): void {
+  SELF_HANDLED_EFFECT_IDS.add(effectId);
+}
+
+/** 選択の連なり（resumeChoice）にある ownerId の【プロジェットカノン】の、まだ置ける枚数の合計。 */
+function refillCredit(choice: PendingEffectChoice | undefined, ownerId: PlayerId): number {
+  let n = 0;
+  for (let c = choice; c; c = c.resumeChoice) {
+    if (c.effectId === COMMAND_LEAVE_REFILL_EFFECT_ID && c.playerId === ownerId) n += c.selectCount ?? 1;
+  }
+  return n;
+}
+
+/**
+ * 1つのアクションの前後を比べて、自軍コマンドゾーンから離れたカードがあれば【プロジェットカノン】の選択を返す
+ * （afterCommandCardsLeft を呼んでいない離れ方の漏れを補う。2026-12-11 報告: XG7-067 シンクレッダーの※で捨札にしたとき）。
+ * - 離れたときのターン（アクションの前のターンプレイヤー）が敵軍ターンであること。ターンを終えるアクションで自軍のコマンドが離れても、
+ *   それは自軍ターン中（R-END-01）。
+ * - そのアクションの中で、離れ方の側（afterCommandCardsLeft 等）がすでに開いた分は差し引く（二重に開かない）。開いた分は、選択の連なりにある
+ *   【プロジェットカノン】の置ける枚数の増え方で数える（そのアクションで解決した・選ばなかった分を引いてから比べる）。
+ * 返した選択は呼び出し側（core/applyAction.ts）が、ほかの選択があればその後に開く。
+ */
+export function commandLeaveRefillChoicesAfterAction(prev: GameState, next: GameState, actionType?: string): PendingEffectChoice[] {
+  const out: PendingEffectChoice[] = [];
+  const resolving = prev.pendingEffectChoice?.effectId;
+  if (resolving && SELF_HANDLED_EFFECT_IDS.has(resolving)) return out;
+  const turnPlayer = turnPlayerOf(prev);
+  for (const ownerId of ["player1", "player2"] as const) {
+    if (turnPlayer === ownerId) continue;
+    const sources = next.players[ownerId].rush.filter((c) => cardHasGrantKeyword(c.cardId, KEYWORD));
+    const first = sources[0];
+    if (!first) continue;
+    const kept = new Set(next.players[ownerId].command.map((c) => c.instanceId));
+    const left = prev.players[ownerId].command.filter((c) => !kept.has(c.instanceId)).length;
+    if (left === 0) continue;
+    const head = prev.pendingEffectChoice;
+    const headIsOwnRefill = head?.effectId === COMMAND_LEAVE_REFILL_EFFECT_ID && head.playerId === ownerId;
+    const consumed = !headIsOwnRefill ? 0 : actionType === "skip_effect_choice" ? (head.selectCount ?? 1) : actionType === "resolve_effect_choice" ? 1 : 0;
+    const opened = Math.max(0, refillCredit(next.pendingEffectChoice, ownerId) - (refillCredit(prev.pendingEffectChoice, ownerId) - consumed));
+    const missing = left * sources.length - opened;
+    if (missing <= 0) continue;
+    const choice = refillChoice(next, ownerId, missing, first.cardId, first.instanceId, turnPlayerOf(next));
+    if (choice) out.push(choice);
+  }
+  return out;
 }

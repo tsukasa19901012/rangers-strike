@@ -49,6 +49,7 @@ import {
   passEntry,
   endTurn,
   toPhase,
+  tryAct,
 } from "./RS8-516-537.helpers";
 import type { GameState } from "../types/game";
 
@@ -143,6 +144,137 @@ describe("RS-516 アースフォース", () => {
 
   it("RS-516: 敵軍のチェンジマーメイドをホールドして自軍の ET ユニットをラッシュすることはできない（出典: atwiki/page-1149 コメント「後者については不可能です」・R-KW-CALL-01「このユニットは」）", () => {
     expect(canStartRush(rushState(MERMAID, { p1: true }, "player2"), "player1", "SPEC-ET-S:e")).toBe(false);
+  });
+
+  // 2026-12-11 報告: このターンにラッシュしたユニットが2体以上あると、コールの支払いで1体目しか選べなかった
+  // （ラッシュした記録だけで同じカードとみなしていた）。盤面はユーザー報告（マジブルー・ニンジャブラック）を写したもの。
+  const rushedThisTurn = (...ids: string[]) =>
+    ids.map((instanceId) => ({ kind: "restriction", instanceId, restriction: "rushed_this_turn", scope: "turn" })) as never;
+
+  it("RS-516: このターンにラッシュしたマジブルーとニンジャブラックの両方を、コールET の支払いに選べる（出典: atwiki/page-1149・2026-12-11 報告）", () => {
+    const s = st(
+      {
+        phase: "rush",
+        turn: 3,
+        player1: {
+          hand: [inst("SPEC-ET-S", "e")],
+          command: releasedCat("WB", 1),
+          operation: [inst("RS-516", "ef")],
+          rush: [inst("RS-059", "mb"), inst("RS-455", "nb")],
+          modifiers: rushedThisTurn("RS-059:mb", "RS-455:nb"),
+          deck: deckCards(3),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      [ET_S],
+    );
+    const r = tryAct(s, { type: "initiate_command_payment", playerId: "player1", kind: "category_use", sourceInstanceId: "SPEC-ET-S:e" });
+    expect(r.ok).toBe(true);
+    expect([...(r.state.pendingCommandPayment?.validInstanceIds ?? [])].sort()).toEqual(["RS-059:mb", "RS-455:nb"]);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("RS-059:mb");
+    expect(offered).toContain("RS-455:nb");
+    const paid = rushFromHand(s, "player1", "SPEC-ET-S:e");
+    expect(paid.ok).toBe(true);
+    const viaNinja = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["RS-455:nb"] });
+    expect(viaNinja.ok).toBe(true);
+    expect(cardIn(viaNinja.state, "player1", "RS-455:nb")?.commandHeld).toBe(true);
+    expect(cardIn(viaNinja.state, "player1", "RS-059:mb")?.commandHeld).toBeFalsy();
+  });
+
+  // 2026-12-11 見直し: 同じカードのユニットが2体いるときや、同じカードがコマンドとユニットの両方にあるときも、
+  // どれをホールドするかで盤面が変わるので、それぞれ別の選び方として出す。
+  it("RS-516: 同じカードのユニット（ニンジャブラック）が2体いても、どちらをコールET の支払いに選ぶかを選べる（出典: atwiki/page-1149・R-KW-CALL-01「このユニットは」）", () => {
+    const s = st(
+      {
+        phase: "rush",
+        turn: 3,
+        player1: {
+          hand: [inst("SPEC-ET-S", "e")],
+          command: releasedCat("WB", 1),
+          operation: [inst("RS-516", "ef")],
+          rush: [inst("RS-455", "nb1"), inst("RS-455", "nb2")],
+          modifiers: rushedThisTurn("RS-455:nb1"),
+          deck: deckCards(3),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      [ET_S],
+    );
+    const r = tryAct(s, { type: "initiate_command_payment", playerId: "player1", kind: "category_use", sourceInstanceId: "SPEC-ET-S:e" });
+    expect(r.ok).toBe(true);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("RS-455:nb1");
+    expect(offered).toContain("RS-455:nb2");
+    const viaSecond = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["RS-455:nb2"] });
+    expect(viaSecond.ok).toBe(true);
+    expect(cardIn(viaSecond.state, "player1", "RS-455:nb2")?.commandHeld).toBe(true);
+    expect(cardIn(viaSecond.state, "player1", "RS-455:nb1")?.commandHeld).toBeFalsy();
+  });
+
+  it("RS-516: 同じカードがコマンドゾーンとラッシュエリアの両方にあっても、コマンドで払うかコールET のユニットで払うかを選べる（出典: atwiki/page-1149・R-KW-CALL-01）", () => {
+    const MA_ET = sUnit("SPEC-MAET-S", { category: ["MA", "ET"] as never, sp: undefined });
+    const s = st(
+      {
+        phase: "rush",
+        turn: 3,
+        player1: {
+          hand: [inst("SPEC-ET-S", "e")],
+          command: [released("SPEC-MAET-S", "cmd")],
+          operation: [inst("RS-516", "ef")],
+          rush: [inst("SPEC-MAET-S", "unit")],
+          deck: deckCards(3),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      [ET_S, MA_ET],
+    );
+    const r = tryAct(s, { type: "initiate_command_payment", playerId: "player1", kind: "category_use", sourceInstanceId: "SPEC-ET-S:e" });
+    expect(r.ok).toBe(true);
+    expect([...(r.state.pendingCommandPayment?.validInstanceIds ?? [])].sort()).toEqual(["SPEC-MAET-S:cmd", "SPEC-MAET-S:unit"]);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("SPEC-MAET-S:cmd");
+    expect(offered).toContain("SPEC-MAET-S:unit");
+    const viaUnit = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["SPEC-MAET-S:unit"] });
+    expect(viaUnit.ok).toBe(true);
+    expect(cardIn(viaUnit.state, "player1", "SPEC-MAET-S:unit")?.commandHeld).toBe(true);
+    expect(viaUnit.state.players.player1.command[0]?.commandHeld).toBeFalsy();
+  });
+
+  it("RS-516: ヘリチェンジャー2（ET の M ユニット）を、追加条件でマジブルーを送ったあと、ニンジャブラックのコールET で支払ってラッシュできる（出典: atwiki/page-1149・atwiki/page-1158・2026-12-11 報告）", () => {
+    const s = st({
+      phase: "rush",
+      turn: 3,
+      player1: {
+        hand: [inst("RS-531", "heli")],
+        command: releasedCat("WB", 1),
+        operation: [inst("RS-516", "ef")],
+        rush: [inst("RS-059", "mb"), inst("RS-455", "nb"), inst("TST-UNIT-0", "s0")],
+        modifiers: rushedThisTurn("RS-059:mb", "RS-455:nb"),
+        power: powerCards(6),
+        deck: deckCards(3),
+      },
+      player2: { deck: deckCards(3, "e") },
+    });
+    let r = tryAct(s, { type: "begin_zord_setup", playerId: "player1", zordInstanceId: "RS-531:heli" });
+    expect(r.ok).toBe(true);
+    r = tryAct(r.state, { type: "resolve_zord_setup", playerId: "player1", destination: "command" });
+    r = tryAct(r.state, { type: "resolve_zord_setup", playerId: "player1", materialInstanceId: "RS-059:mb" });
+    r = tryAct(r.state, { type: "resolve_zord_setup", playerId: "player1", materialInstanceId: "TST-UNIT-0:s0" });
+    expect(r.ok).toBe(true);
+    const offered = legal(r.state)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("RS-455:nb");
+    const paid = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: ["RS-455:nb"] });
+    expect(paid.ok).toBe(true);
+    expect(cardIn(paid.state, "player1", "RS-455:nb")?.commandHeld).toBe(true);
   });
 });
 
@@ -500,6 +632,32 @@ describe("RS-521 スーパー戦隊魂", () => {
     // 減少後の2ではなく本来の5で見るので、CN4 の S ユニットを選べる。
     expect(choiceIds(s)).toEqual(["SPEC-CN4:h4"]);
   });
+
+  it("RS-521: 2枚配置でレッドが1体だけのとき、1枚目でホールドしたら2枚目は選ぶものがないので開かない（ホールド済みのユニットを選ばせて止まらない）", () => {
+    let s = st(
+      {
+        player1: {
+          operation: [inst("RS-521", "tm1"), inst("RS-521", "tm2")],
+          rush: [inst(RED3, "r0")],
+          hand: [inst("SPEC-CN3", "h3")],
+          deck: deckCards(3),
+        },
+        player2: { deck: deckCards(3, "e") },
+      },
+      EXTRA,
+    );
+    s = enter(s, `${RED3}:r0`);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-521");
+    // どちらの常駐の太字部分を実行するか（自分の太字部分か、もう1枚の太字部分）。
+    expect(choiceIds(s).sort()).toEqual(["RS-521:tm1", "RS-521:tm2"]);
+    s = pick(s, s.pendingEffectChoice!.sourceInstanceId!);
+    s = pick(s, `${RED3}:r0`);
+    expect(cardIn(s, "player1", `${RED3}:r0`)?.commandHeld).toBe(true);
+    s = pick(s, "SPEC-CN3:h3");
+    // 2枚目の【スーパー戦隊魂】: ホールドしていないレッドがいないので、選択は開かない。
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "SPEC-CN3:h3")).toBe("rush");
+  });
 });
 
 // ===========================================================================
@@ -622,9 +780,23 @@ describe("RS-523 臨気", () => {
     expect(canStrike(s, "SPEC-WB-SP1:w")).toBe(true);
   });
 
-  it.todo(
-    "RS-523: 「本来の」はSPだけにかかり、効果で DA が追加された（本来は DA でない）ユニットも選べる（出典: grnrngr/faq-card-8 RS-523 Q「「本来の」が指すのは「SP」だけです」）— 対象選択自体が未実装（上の it.fails）で、カテゴリ追加（呉越同舟等）も未実装のため組み立てられない",
-  );
+  it("RS-523: 「本来の」はSPだけにかかり、効果で DA が追加された（本来は DA でない）ユニットも選べる — RS-339 闇のヤイバ【闇への誘い】で DA が追加された特徴「男」の WB ユニット（出典: grnrngr/faq-card-8 RS-523 Q「「本来の」が指すのは「SP」だけです」・atwiki/page-1150）", () => {
+    const man = sUnit("SPEC-WB-MAN", { category: "WB", sp: 1, features: ["男"] });
+    const board = (withYaiba: boolean) =>
+      useOpInRush(
+        {
+          hand: [inst("RS-523", "rk")],
+          command: releasedCat("DA", 1),
+          power: powerCards(4),
+          rush: [inst("SPEC-WB-MAN", "man"), ...(withYaiba ? [inst("RS-339", "y")] : [inst("SPEC-DA-SP1", "u")])],
+        },
+        "RS-523:rk",
+        {},
+        [...EXTRA, man],
+      );
+    expect(choiceIds(board(true).state)).toContain("SPEC-WB-MAN:man");
+    expect(choiceIds(board(false).state)).not.toContain("SPEC-WB-MAN:man");
+  });
 });
 
 // ===========================================================================

@@ -2,6 +2,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import {
   addTurnRestrictionModifier,
   clearRushPhaseScopedModifiers,
+  getPlayerModifiers,
   hasRushPhaseRuleModifier,
   hasScopedRestriction,
   hasTurnRuleModifier,
@@ -55,6 +56,72 @@ export function markRushedThisTurn(player: PlayerState, instanceId: string): Pla
     instanceId,
     RESTRICTION_IDS.RUSHED_THIS_TURN,
   );
+}
+
+/**
+ * 場のユニット1体に付く「このターン」の印（restriction）。カードが場（ラッシュ・バトルエリア）を離れたら消す。
+ * ルール: R-ZONE-04 — 場を離れて再び出たカードは別のユニット。印が残っていると、同じターンに出し直したユニットが
+ * 「ラッシュ済み」と見なされ、「ラッシュしたとき」（RS-433 ネコマル等）が発動しなかった（2026-12-09、XG4-077 の
+ * ゾーンからのラッシュを繰り返すループで2回目以降に止まった）。
+ */
+const UNIT_TURN_MARKS: ReadonlySet<string> = new Set([
+  RESTRICTION_IDS.RUSHED_THIS_TURN,
+  RESTRICTION_IDS.CANNOT_ENTER_BATTLE,
+  RESTRICTION_IDS.BAKI_BAKI_EXTRA_ATTACK,
+  RESTRICTION_IDS.WING_TURN_NO_STRIKE,
+  RESTRICTION_IDS.NO_STRIKE_AFTER_RIDEOFF,
+  // 「このターン、そのユニット（これ）は…できない」等、そのユニット自身に付いた制限・許可（場を離れれば新しいユニット — R-ZONE-04）。
+  // RS-326【猫だまし】・RK-205・XG3-099（アタックもストライクもできない）、RK-048・XG2-009（アタックできない）、
+  // XG5-091（ストライクできない）、XG2-009・XG2-033・XG2-055（ストライクできない）、XG5-063（アタックとストライクを1度ずつ）。
+  "neko_damashi_no_attack_strike",
+  "no_attack_this_turn",
+  "xg5_no_strike_this_turn",
+  "xg2_no_strike_this_turn",
+  "xg5_attack_and_strike_once",
+  // そのユニット・ビークル自身に付いた「このターン」の目印（場を離れて出し直したものは別のカード — R-ZONE-04）。
+  // XG5-064 コンファインベントの「効果名を持つテキストは無効」（rules/xg5/xg5Core.ts XG5_CONFINE_RESTRICTION）、
+  // 【ゼニボム】の「新しくラッシュエリアに出た」目印（rules/rushAreaEntries.ts）、直接バトルエリアにラッシュした目印
+  // （rules/restrictions.ts DIRECT_BATTLE_RUSH_RESTRICTION）、ライドしないでバトルできるビークルの目印（rules/bkOperationTurnRules.ts）。
+  "xg5_064_named_text_negated",
+  "zenibomb_new_rush_entry",
+  "direct_battle_rush",
+  "vehicle_battle_without_ride",
+]);
+
+/**
+ * 場にいないカードに残った UNIT_TURN_MARKS と、ユニットごとの「ラッシュフェイズに1度」の使用記録
+ * （fieldAbilityUsedThisRush。XG3-069 カメンライド等）を消す（core/applyAction.ts の前後処理で毎回呼ぶ）。
+ * 変化がなければ同じ state を返す。
+ */
+export function dropUnitTurnMarksOffField(state: GameState): GameState {
+  let next = state;
+  for (const pid of ["player1", "player2"] as const) {
+    const player = next.players[pid];
+    const modifiers = getPlayerModifiers(player);
+    const used = player.fieldAbilityUsedThisRush;
+    if (modifiers.length === 0 && !used?.length) continue;
+    let onField: Set<string> | undefined;
+    const offField = (instanceId: string): boolean => {
+      onField ??= new Set([...player.rush, ...player.battle].map((c) => c.instanceId));
+      return !onField.has(instanceId);
+    };
+    const isStale = (m: (typeof modifiers)[number]): boolean =>
+      m.kind === "restriction" && m.scope === "turn" && UNIT_TURN_MARKS.has(m.restriction) && offField(m.instanceId);
+    const staleMarks = modifiers.some(isStale);
+    const staleUsed = !!used?.some(offField);
+    if (!staleMarks && !staleUsed) continue;
+    let patched: PlayerState = player;
+    if (staleMarks) {
+      const remaining = modifiers.filter((m) => !isStale(m));
+      patched = { ...patched, modifiers: remaining.length > 0 ? remaining : undefined };
+    }
+    if (staleUsed) {
+      const kept = used!.filter((id) => !offField(id));
+      patched = { ...patched, fieldAbilityUsedThisRush: kept.length > 0 ? kept : undefined };
+    }
+    next = { ...next, players: { ...next.players, [pid]: patched } };
+  }
+  return next;
 }
 
 export function wasRushedThisTurn(player: PlayerState, instanceId: string): boolean {

@@ -1,0 +1,91 @@
+{
+  "id": "shared-7RYMsFB8",
+  "name": "スペーススワット",
+  "source": "共有デッキ /?d=7RYMsFB8",
+  "entries": [
+    {
+      "cardId": "RM-001",
+      "count": 1
+    },
+    {
+      "cardId": "RM-002",
+      "count": 1
+    },
+    {
+      "cardId": "RM-003",
+      "count": 1
+    },
+    {
+      "cardId": "RM-018",
+      "count": 1
+    },
+    {
+      "cardId": "RM-019",
+      "count": 3
+    },
+    {
+      "cardId": "RM-020",
+      "count": 3
+    },
+    {
+      "cardId": "RM-025",
+      "count": 2
+    },
+    {
+      "cardId": "RS-046",
+      "count": 2
+    },
+    {
+      "cardId": "RS-108",
+      "count": 1
+    },
+    {
+      "cardId": "RS-109",
+      "count": 1
+    },
+    {
+      "cardId": "RS-110",
+      "count": 2
+    },
+    {
+      "cardId": "RS-318",
+      "count": 3
+    },
+    {
+      "cardId": "RS-405",
+      "count": 3
+    },
+    {
+      "cardId": "RS-406",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-015",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-085",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-002",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-013",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 3
+    }
+  ]
+}

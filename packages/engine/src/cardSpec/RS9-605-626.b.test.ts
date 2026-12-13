@@ -140,7 +140,37 @@ describe("RS-613 ダイヤジャック", () => {
     expect(zoneOf(s, "player2", "SPEC-BP4000:e7")).toBe("discard");
   });
 
-  it.todo("RS-613: 【ダイヤソード】任意（撃破しなくてもよい）・「このターン」の次の1回だけ（出典: atwiki/page-1452「撃破してもよい」「次に」）— 発動タイミング自体が誤っており（NC 成立時に即発動）、正しい状況を公開 API で観測できないため");
+  const holdRei = (s0: GameState, id: string) => {
+    let s = enter(s0, id);
+    for (let i = 0; i < 3 && s.pendingEffectChoice?.sourceCardId === "RK-322"; i++) s = pick(s, id);
+    return s;
+  };
+
+  it("RS-613: 【ダイヤソード】任意 — 撃破しないことも選べ、選ばなければ敵軍ユニットは残る（出典: atwiki/page-1452「撃破してもよい」）", () => {
+    let s = holdRei(passEntry(enter(swordBoard(), "RS-613:dj")), "RK-322:rei");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-613");
+    expect(canSkip(s)).toBe(true);
+    s = resolveAll(skip(s));
+    expect(s.players.player2.battle).toHaveLength(3);
+  });
+
+  it("RS-613: 【ダイヤソード】「次に」— 一度ホールドで発動した後、同じターンに別のユニットがホールド状態になっても再び発動しない（出典: atwiki/page-1452「次に」）", () => {
+    const board = st(
+      {
+        player1: { rush: [inst("RS-613", "dj"), inst("RK-322", "rei"), inst("RK-322", "rei2")], deck: deckCards(3) },
+        player2: { battle: [inst("SPEC-BP7000", "e7"), inst("SPEC-BP7500", "e75"), inst("TST-UNIT-0", "e1")], deck: deckCards(3, "e") },
+      },
+      [BP7000, BP7500],
+    );
+    let s = holdRei(passEntry(enter(board, "RS-613:dj")), "RK-322:rei");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-613");
+    s = resolveAll(pick(s, "TST-UNIT-0:e1"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e1")).toBe("discard");
+    s = holdRei(passEntry(s), "RK-322:rei2");
+    expect(cardIn(s, "player1", "RK-322:rei2")?.commandHeld).toBe(true);
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-613");
+    expect(resolveAll(s).players.player2.battle).toHaveLength(2);
+  });
 });
 
 // ===========================================================================

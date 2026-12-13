@@ -352,6 +352,14 @@ describe("XG2-074 クウガゴウラム", () => {
     expect(zoneOf(s, "player1", "XG2-073:ku")).toBe("hand");
   });
 
+  it("XG2-074: 追加条件 — 「仮面ライダークウガ」としてつかえる XG7-042 を手札に戻してもラッシュできる（出典: atwiki/page-1775「自軍「仮面ライダークウガ」1体を手札に戻す」・atwiki/page-2439「※これは「仮面ライダーディケイド」または「仮面ライダークウガ」としてつかえる」）", () => {
+    const r = rushVia(board([inst("XG7-042", "kd")]), "player1", "XG2-074:kg", (a) => JSON.stringify(a).includes("XG7-042:kd"));
+    expect(r.ok, r.error).toBe(true);
+    const s = resolveAll(r.state);
+    expect(zoneOf(s, "player1", "XG2-074:kg")).toBe("rush");
+    expect(zoneOf(s, "player1", "XG7-042:kd")).toBe("hand");
+  });
+
   it("XG2-074: 追加条件 — 「仮面ライダークウガ」がいなければ、パワーが足りてもラッシュできない（出典: atwiki/page-1775）", () => {
     expect(canStartRush(board([inst("TST-UNIT-0", "u")]), "player1", "XG2-074:kg")).toBe(false);
   });

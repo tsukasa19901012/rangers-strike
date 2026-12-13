@@ -12,6 +12,8 @@
 import { describe, expect, it } from "vitest";
 import {
   accept,
+  act,
+  isHeld,
   beltUsed,
   bpOf,
   canSkip,
@@ -150,9 +152,27 @@ describe("XG6-024 ゴセイナイト", () => {
     },
   );
 
-  it.todo(
-    "XG6-024: 【ナイトダイナミック】その後、自分の手札が1枚以下ならこれをリリースする — ホールド状態のこれがバトルエリアに出て NC が成立する手順を、公開 API の通常の手順で用意できない",
-  );
+  /** ホールド状態のまま自軍ラッシュエリアから3番目に出る（NC 成立）。 */
+  const heldNc = (hand: ReturnType<typeof inst>[]) => {
+    const s = p1Battle(
+      { battle: [inst("TST-UNIT-0", "f1"), inst("TST-UNIT-0", "f2")], rush: [{ ...inst("XG6-024", "k"), commandHeld: true }], hand },
+      { battle: [inst("SPEC-OT-S", "o")] },
+      EXTRA,
+    );
+    return act(s, { type: "move_to_battle", playerId: "player1", instanceId: "XG6-024:k" });
+  };
+
+  it(`XG6-024: 【ナイトダイナミック】その後、自分の手札が1枚以下なら、ホールド状態のこれをリリースする（出典: ${PAGE}「その後、自分の手札が1枚以下なら、これをリリースする」）`, () => {
+    const s = resolveAll(heldNc([inst("TST-OP", "h0")]), ["SPEC-OT-S:o"]);
+    expect(zoneOf(s, "player2", "SPEC-OT-S:o")).toBe("discard");
+    expect(isHeld(s, "player1", "XG6-024:k")).toBe(false);
+  });
+
+  it(`XG6-024: 【ナイトダイナミック】手札が2枚以上ならリリースしない（出典: ${PAGE}「自分の手札が1枚以下なら」）`, () => {
+    const s = resolveAll(heldNc([inst("TST-OP", "h0"), inst("TST-OP", "h1")]), ["SPEC-OT-S:o"]);
+    expect(zoneOf(s, "player2", "SPEC-OT-S:o")).toBe("discard");
+    expect(isHeld(s, "player1", "XG6-024:k")).toBe(true);
+  });
 });
 
 // ===========================================================================

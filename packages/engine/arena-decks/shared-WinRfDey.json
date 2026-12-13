@@ -1,0 +1,83 @@
+{
+  "id": "shared-WinRfDey",
+  "name": "ロボカブ奮闘記",
+  "source": "共有デッキ /?d=WinRfDey",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-058",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-064",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-062",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

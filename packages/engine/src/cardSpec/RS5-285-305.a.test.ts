@@ -396,6 +396,30 @@ describe("RS-288 守護獣ドラゴンシーザー", () => {
     expect(zoneOf(s, "player1", "SPEC-S3:own")).toBe("battle");
   });
 
+  it("RS-288: 【ドラゴンハーレー】自軍ラッシュエリアに2枚あれば、それぞれ1体ずつ選んで撃破する（出典: atwiki/page-99・docs/rules/06-effects-timing.md 同名カードはそれぞれ発動）", () => {
+    let s = harleyEnd(
+      { rush: [inst("RS-288", "d1"), inst("RS-288", "d2")] },
+      { battle: [inst("SPEC-S3", "a"), inst("SPEC-S3", "b")] },
+    );
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-288:d1");
+    s = pick(s, "SPEC-S3:a");
+    // 2枚目のコピーの選択が続く（2026-12-11 までは1回で終わっていた）。
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("RS-288:d2");
+    expect(choiceIds(s)).toEqual(["SPEC-S3:b"]);
+    s = pick(s, "SPEC-S3:b");
+    expect(zoneOf(s, "player2", "SPEC-S3:a")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-S3:b")).toBe("discard");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.activePlayer).toBe("player2");
+  });
+
+  it("RS-288: 【ドラゴンハーレー】2枚あっても、1枚目で BP3000 がいなくなれば2枚目は何もしない（出典: atwiki/page-99「あれば」）", () => {
+    let s = harleyEnd({ rush: [inst("RS-288", "d1"), inst("RS-288", "d2")] }, { battle: [inst("SPEC-S3", "a")] });
+    s = pick(s, "SPEC-S3:a");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.activePlayer).toBe("player2");
+  });
+
   it("RS-288: 【ドラゴンハーレー】BP3000 のユニットがなければ何も起きない（出典: atwiki/page-99「あれば」）", () => {
     const s = harleyEnd({ rush: [inst("RS-288", "d")] }, { battle: [inst("SPEC-E4", "e4")] });
     expect(s.pendingEffectChoice).toBeUndefined();

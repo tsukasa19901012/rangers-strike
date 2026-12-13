@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxhdjjlj71",
+  "name": "対戦記録のデッキ（仮面ライダーアギトGF・仮面ライダーキバGF・アクロバッター）",
+  "source": "本番の対戦記録 custom:dmxhdjjlj71",
+  "entries": [
+    {
+      "cardId": "RK-027",
+      "count": 2
+    },
+    {
+      "cardId": "RK-028",
+      "count": 2
+    },
+    {
+      "cardId": "RK-108",
+      "count": 2
+    },
+    {
+      "cardId": "RK-162",
+      "count": 3
+    },
+    {
+      "cardId": "RK-191",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 3
+    },
+    {
+      "cardId": "RK-264",
+      "count": 3
+    },
+    {
+      "cardId": "RM-045",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-057",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-072",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-080",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-082",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-053",
+      "count": 3
+    }
+  ]
+}

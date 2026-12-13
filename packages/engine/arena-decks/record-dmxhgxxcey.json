@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxhgxxcey",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・ドラゴンレンジャー・ゲキブルー）",
+  "source": "本番の対戦記録 custom:dmxhgxxcey",
+  "entries": [
+    {
+      "cardId": "RK-038",
+      "count": 2
+    },
+    {
+      "cardId": "RK-043",
+      "count": 1
+    },
+    {
+      "cardId": "RK-112",
+      "count": 2
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-284",
+      "count": 2
+    },
+    {
+      "cardId": "RS-041",
+      "count": 1
+    },
+    {
+      "cardId": "RS-280",
+      "count": 2
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-380",
+      "count": 2
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "RS-685",
+      "count": 2
+    },
+    {
+      "cardId": "SR-008",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-023",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-017",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-006",
+      "count": 1
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}

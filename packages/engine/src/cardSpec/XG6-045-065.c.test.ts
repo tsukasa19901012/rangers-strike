@@ -32,6 +32,7 @@ import {
   expectUnit,
   inst,
   legal,
+  ncEnter,
   morphTest,
   mount,
   p1Battle,
@@ -51,6 +52,12 @@ import {
   deckCards,
 } from "./XG6-045-065.helpers";
 import { formatGameLog } from "../log/formatLog";
+import * as R4 from "./RS4-179-200.helpers";
+import * as X1 from "./XG1-021-040.helpers";
+import { afterCommandCardsLeft } from "../rules/commandLeaveRefill";
+import type { GameState, PlayerId } from "../types/game";
+import { countAvailablePower } from "../core/power";
+import { commandCategoriesOf } from "../core/catalog";
 import { redactNewLogLines } from "../view/viewFor";
 
 const ETL = sUnit("SPEC-ETL", { category: "ET", bp: 10000, size: "L" });
@@ -137,6 +144,128 @@ describe("XG6-060 タカカン", () => {
     expect(lines).toEqual([`相手の「タカカン」の効果 → あなたのコマンド「${name}」にカテゴリ「WB」を追加（このターン）`]);
     expect(redacted).toHaveLength(2);
   });
+
+  // 2026-12-09 報告「タカカンで相手コマンドをマルチカテゴリにしてもパワー増加なし」（share zw6HQXoX）。
+  // atwiki/page-1581 XG1-033 Q1「効果でカテゴリが追加されたコマンドも、相手のパワーとして扱われます」。
+  it("XG6-060: ◎ 敵軍コマンドにカテゴリを追加してマルチカテゴリにすると、このターン自分のパワーが1増え、ログにも出る", () => {
+    const s0 = beltUsed("XG6-060", "ET", 1, { command: [released("TST-OP-MA", "m")] }, { command: [released("TST-OP", "e")] }, EXTRA);
+    const before = countAvailablePower(s0, "player1");
+    const s = pick(pick(s0, "TST-OP:e"), "MA");
+    expect(countAvailablePower(s, "player1")).toBe(before + 1);
+    expect(countAvailablePower(s, "player2")).toBe(countAvailablePower(s0, "player2"));
+    const name = s.definitions["TST-OP"]!.name;
+    const mine = s.log.slice(s0.log.length).map((l) => formatGameLog(l, s.definitions, { player1: "あなた", player2: "相手" })).filter((l) => l.includes("カテゴリ「MA」"));
+    expect(mine).toEqual([`あなたの「タカカン」の効果 → 相手のコマンド「${name}」にカテゴリ「MA」を追加（このターン）。マルチカテゴリになり、あなたのパワー+1（このターン）`]);
+  });
+
+  // 2026-12-09 報告「タカカンで相手のコマンド1つをマルチにしたのに、自分のパワーが2増えた」（share HfURhrvp。敵軍コマンドに RS-049 が2枚）。
+  // 追加したカテゴリを cardId で記録していたので、同じカードのもう1枚もマルチカテゴリになっていた。選んだ1枚（instanceId）だけに足す。
+  it("XG6-060: ◎ 同じカードのコマンドが2枚あっても、カテゴリが追加されるのは選んだ1枚だけ（パワー+1、ログも+1）", () => {
+    const s0 = beltUsed("XG6-060", "ET", 1, { command: [released("TST-OP-MA", "m")] }, { command: [released("TST-OP", "e1"), released("TST-OP", "e2")] }, EXTRA);
+    const before = countAvailablePower(s0, "player1");
+    const s = pick(pick(s0, "TST-OP:e1"), "DA");
+    expect(countAvailablePower(s, "player1")).toBe(before + 1);
+    const lines = s.log.slice(s0.log.length).map((l) => formatGameLog(l, s.definitions, { player1: "あなた", player2: "相手" })).filter((l) => l.includes("カテゴリ「DA」"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("あなたのパワー+1（このターン）");
+    // 選んでいない方は DA を持たない（「DA を持つコマンド」を数える効果も1つだけ）。
+    const [e1, e2] = s.players.player2.command;
+    expect(commandCategoriesOf(s, "player2", e1!)).toEqual(["WB", "DA"]);
+    expect(commandCategoriesOf(s, "player2", e2!)).toEqual(["WB"]);
+  });
+});
+
+// ===========================================================================
+// タカカン※の横展開（2026-12-11 の報告: XG7-037 カイザファイズ【紅と金】でタカカンを置いて回収すると、2回目が出なかった）。
+// タカカンを効果で置くほかのカードとの組み合わせ。全カードの一括の確認は sweep/takakanArrivalAllCards.test.ts。
+describe("XG6-060 タカカン — ほかのカードで置かれたとき", () => {
+  const PAGE = "atwiki/page-2291";
+  const takakanChoice = (s: GameState, playerId: PlayerId, instanceId: string) =>
+    s.pendingEffectChoice?.effectId === "xg6060_to_hand" && s.pendingEffectChoice.playerId === playerId && s.pendingEffectChoice.sourceInstanceId === instanceId;
+
+  it(
+    `RS-238 → XG6-060: 敵軍ターン中に【プロジェットカノン】で捨札のタカカンを置き、※で手札に加えると、コマンドゾーンを離れたので【プロジェットカノン】でもう1枚置ける（出典: ${PAGE}・grnrngr/faq-card-4 RS-238 Q2「手札に戻る」でも発動）`,
+    () => {
+      let s = enemyTurn({ rush: [inst("RS-238", "gf")], discard: [inst("XG6-060", "tk"), inst("TST-OP", "x")], command: [released("TST-OP", "c1")] }, {}, EXTRA);
+      s = afterCommandCardsLeft(s, "player1", 1);
+      s = pick(s, "XG6-060:tk");
+      expect(takakanChoice(s, "player1", "XG6-060:tk")).toBe(true);
+      s = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+      expect(zoneOf(s, "player1", "XG6-060:tk")).toBe("hand");
+      expect(s.pendingEffectChoice?.effectId).toBe("command_leave_refill_from_discard");
+      expect(choiceIds(s)).toEqual(["TST-OP:x"]);
+      s = pick(s, "TST-OP:x");
+      expect(zoneOf(s, "player1", "TST-OP:x")).toBe("command");
+      expect(s.pendingEffectChoice).toBeUndefined();
+      expect(s.activePlayer).toBe("player2");
+    },
+  );
+
+  it("RS-238 → XG6-060: 自軍ターン中は【プロジェットカノン】は発動しない（タカカンを手札に加えても選択は開かない）", () => {
+    let s = rushBoard({ rush: [inst("RS-238", "gf"), inst("XG6-061", "rv")], discard: [inst("TST-OP", "x")], deck: [inst("XG6-060", "tk"), ...deckCards(2)] }, {}, EXTRA);
+    s = act(s, legal(s).find((x) => x.playerId === "player1" && JSON.stringify(x).includes("XG6-061:rv"))!);
+    s = pick(s, "XG6-060:tk");
+    s = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+    expect(zoneOf(s, "player1", "XG6-060:tk")).toBe("hand");
+    expect(s.pendingEffectChoice).toBeUndefined();
+  });
+
+  /** RS-193【フラワーカーニバル】を2番目で成立させて、自軍（player1）のターンを終えるところまで進める。 */
+  const flowerCarnivalEnd = (p2: Partial<GameState["players"]["player2"]>) => {
+    let s = st({ turn: 3, player1: { rush: [...R4.fillers(1), inst("RS-193", "p")], deck: deckCards(5) }, player2: { deck: deckCards(5, "e"), ...p2 } }, EXTRA);
+    s = R4.lineUp(s, R4.fillers(1).map((c) => c.instanceId));
+    s = R4.enter(s, "RS-193:p");
+    s = act(s, { type: "pass_battle_entry", playerId: "player1" });
+    return act(s, { type: "end_phase", playerId: "player1" });
+  };
+
+  it(
+    `RS-193 → XG6-060: 【フラワーカーニバル】で相手がタカカンをコマンドゾーンに置くと、ターンが渡る前に相手が※で手札に加えるかを選べ、その後に相手のターンになる（出典: ${PAGE}「これが自軍コマンドゾーンに置かれたとき、これを手札に加えてもよい」・atwiki/page-395）`,
+    () => {
+      let s = flowerCarnivalEnd({ command: [released("XG6-060", "tk"), released("TST-OP", "er")] });
+      expect(s.pendingEffectChoice?.effectId).toBe("furawakanibaru_hand_to_command");
+      s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "XG6-060:tk" });
+      s = R4.declineEffect(s, "player2");
+      expect(takakanChoice(s, "player2", "XG6-060:tk")).toBe(true);
+      expect(s.phase).toBe("end");
+      expect(s.turn).toBe(3);
+      s = act(s, { type: "confirm_effect_choice", playerId: "player2" });
+      expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("hand");
+      // ターンは相手（player2）に渡る（自軍が続けて動けない）。
+      expect(s.turn).toBe(4);
+      expect(legal(s).every((a) => a.playerId === "player2")).toBe(true);
+      expect(legal(s).length).toBeGreaterThan(0);
+    },
+  );
+
+  it("RS-193 → XG6-060: タカカンを置いてコマンドゾーンが5枚になっても、※の確認は消えない（手札に加えなければそのまま相手のターンになる）", () => {
+    let s = flowerCarnivalEnd({ command: [R4.held("TST-OP", "h1"), R4.held("TST-OP", "h2"), R4.held("TST-OP", "h3"), R4.held("TST-OP", "h4"), released("XG6-060", "tk")] });
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "XG6-060:tk" });
+    expect(s.players.player2.command).toHaveLength(5);
+    expect(takakanChoice(s, "player2", "XG6-060:tk")).toBe(true);
+    s = act(s, { type: "skip_effect_choice", playerId: "player2" });
+    expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("command");
+    expect(s.turn).toBe(4);
+    expect(legal(s).every((a) => a.playerId === "player2")).toBe(true);
+  });
+
+  it(`XG1-022 → XG6-060: 敵軍捨札のタカカンを持ち主（相手）のコマンドゾーンに置くと、※の確認は持ち主に開く（出典: ${PAGE}・atwiki/page-1575）`, () => {
+    let s = X1.ncAt("XG1-022:pt", 2, {}, { command: X1.fullCommand(3), discard: [inst("XG6-060", "tk")] }, EXTRA);
+    s = pick(s, "XG6-060:tk");
+    expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("command");
+    expect(takakanChoice(s, "player2", "XG6-060:tk")).toBe(true);
+    s = act(s, { type: "confirm_effect_choice", playerId: "player2" });
+    expect(zoneOf(s, "player2", "XG6-060:tk")).toBe("hand");
+    expect(s.activePlayer).toBe("player1");
+  });
+
+  it("XG6-049 → XG6-060: 【オルフェノクの帝王】で手札のタカカンを置くと、続きの敵軍ユニットの選択は置いたタカカンの必要パワー（1）で選び、その後に※の確認が開く", () => {
+    let s = ncEnter("XG6-049:o", 0, { hand: [inst("XG6-060", "tk")] }, { battle: [inst("TST-UNIT-0", "e0"), inst("TST-UNIT-7", "big")] }, EXTRA);
+    s = pick(s, "XG6-060:tk");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:e0"]);
+    s = resolveAll(s);
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e0")).toBe("command");
+  });
 });
 
 // ===========================================================================
@@ -171,6 +300,24 @@ describe("XG6-061 ライドベンダー", () => {
       const s = rushBoard({ rush: [inst("XG6-061", "rv")], deck: [inst("TST-UNIT-0", "u"), inst("XG6-060", "op"), ...deckCards(2)] }, {}, EXTRA);
       const a = legal(s).find((x) => x.playerId === "player1" && JSON.stringify(x).includes("XG6-061:rv"));
       expect(a).toBeDefined();
+    },
+  );
+
+  // X の不具合報告（2026-12-09）「タカカンをライドベンダーでコマンドに置いても手札に戻らない」: チャージ以外で置いたとき、
+  // XG6-060 タカカンの※（自軍コマンドゾーンに置かれたとき手札に加えてもよい）が開いていなかった。
+  it(
+    `XG6-061 → XG6-060: ライドベンダーで山札のタカカンをコマンドゾーンに置くと、タカカンの※で手札に加えるかを選べる（出典: ${PAGE}、atwiki/page-2301 カード評価「ライドベンダーからサーチすると、そのまま手札に回収できる」）`,
+    () => {
+      let s = rushBoard({ rush: [inst("XG6-061", "rv")], deck: [inst("TST-UNIT-0", "u"), inst("XG6-060", "op"), ...deckCards(2)] }, {}, EXTRA);
+      s = act(s, legal(s).find((x) => x.playerId === "player1" && JSON.stringify(x).includes("XG6-061:rv"))!);
+      s = pick(s, "XG6-060:op");
+      expect(zoneOf(s, "player1", "XG6-060:op")).toBe("command");
+      expectChoiceFrom(s, "player1", "XG6-060");
+      expect(canSkip(s)).toBe(true);
+      const added = act(s, { type: "confirm_effect_choice", playerId: "player1" });
+      expect(zoneOf(added, "player1", "XG6-060:op")).toBe("hand");
+      const kept = act(s, { type: "skip_effect_choice", playerId: "player1" });
+      expect(zoneOf(kept, "player1", "XG6-060:op")).toBe("command");
     },
   );
 });
@@ -214,6 +361,19 @@ describe("XG6-062 戦闘ワンセブン", () => {
       s = resolveAll(pick(s, "SPEC-E8K:m"));
       expect(zoneOf(s, "player2", "SPEC-E8K:m")).toBe("discard");
       expect(zoneOf(s, "player1", "XG6-062:s")).toBe("discard");
+    },
+  );
+
+  // 2026-12-12 X の報告（#レンストアプリ改善）: グラビトン攻撃で戦闘ワンセブンが捨札になっても、要塞ワンセブンがラッシュエリアに戻らなかった。
+  it(
+    `XG6-062: 【グラビトン攻撃】でこれが捨札になったときも「ユニットでなくなったとき」で、自軍捨札の「要塞ワンセブン」を自軍ラッシュエリアに出す（出典: ${PAGE}「これがユニットでなくなったとき、自軍捨札から「要塞ワンセブン」のカードを１枚選び、自軍ラッシュエリアに出す」「そうしたとき、このユニットを捨札にする」・2026-12-12 X の報告）`,
+    () => {
+      let s = toTurnEnd(p1Battle({ battle: [inst("XG6-062", "s")], discard: [inst("XG6-064", "y")] }, { rush: [inst("SPEC-E8K", "m")] }, EXTRA), "XG6-062");
+      expectChoiceFrom(s, "player1", "XG6-062");
+      s = resolveAll(pick(s, "SPEC-E8K:m"));
+      expect(zoneOf(s, "player2", "SPEC-E8K:m")).toBe("discard");
+      expect(zoneOf(s, "player1", "XG6-062:s")).toBe("discard");
+      expect(zoneOf(s, "player1", "XG6-064:y")).toBe("rush");
     },
   );
 });

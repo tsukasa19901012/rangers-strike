@@ -507,17 +507,49 @@ function originalFeatureUnit(state: Pick<GameState, "definitions">, cardId: stri
   return isUnitCard(state, cardId) && printedFeatures(state, cardId).includes(feature);
 }
 
+/**
+ * 常駐オペレーションに重ねてあるオモテ向きのカード（RK-080 超変身・RK-082 オルタフォース・RK-022 ライダーパス 等）の instanceId。
+ * 重ねたカードも「自軍常駐置き場でオモテ向きになっているカード」に含む（X #レンストアプリ改善 の報告 2026-12-12: 超変身に重ねた
+ * 「アマダム」のユニットカードをアークルで選べなかった）。
+ */
+function faceUpStackedOnResident(state: GameState, playerId: PlayerId, feature: string): string[] {
+  return state.players[playerId].operation.flatMap((op) =>
+    (op.stackedCards ?? []).filter((c) => !c.faceDown && originalFeatureUnit(state, c.cardId, feature)).map((c) => c.instanceId),
+  );
+}
+
+/** 常駐オペレーションに重ねたカード（ids）を、常駐置き場のカードとして取り出す（そこからの効果のラッシュとして出せるように）。 */
+function liftStackedFromResident(state: GameState, playerId: PlayerId, ids: readonly string[]): GameState {
+  if (ids.length === 0) return state;
+  const p = state.players[playerId];
+  const lifted: CardInstance[] = [];
+  const operation = p.operation.map((op) => {
+    const stacked = op.stackedCards ?? [];
+    const take = stacked.filter((c) => ids.includes(c.instanceId));
+    if (take.length === 0) return op;
+    lifted.push(...take);
+    return { ...op, stackedCards: stacked.filter((c) => !ids.includes(c.instanceId)) };
+  });
+  if (lifted.length === 0) return state;
+  return { ...state, players: { ...state.players, [playerId]: { ...p, operation: [...operation, ...lifted] } } };
+}
+
 function applyRecruit(cardId: string) {
   return (state: GameState, ctx: GrantKeywordContext): GrantKeywordResult => {
     const spec = RECRUITS[cardId]!;
     const p = state.players[ctx.playerId];
     const fromCards = spec.from === "hand" ? p.hand : p.deck;
     const main = filterEffectRushCandidates(state, ctx.playerId, spec.from, fromCards.filter((c) => originalFeatureUnit(state, c.cardId, spec.feature)).map((c) => c.instanceId), true, true);
+    const stackedIds = faceUpStackedOnResident(state, ctx.playerId, spec.feature);
     const resident = filterEffectRushCandidates(
-      state,
+      // 重ねたカードは、取り出したとみなして追加条件を確かめる。
+      liftStackedFromResident(state, ctx.playerId, stackedIds),
       ctx.playerId,
       "operation",
-      p.operation.filter((c) => !c.faceDown && originalFeatureUnit(state, c.cardId, spec.feature)).map((c) => c.instanceId),
+      [
+        ...p.operation.filter((c) => !c.faceDown && originalFeatureUnit(state, c.cardId, spec.feature)).map((c) => c.instanceId),
+        ...stackedIds,
+      ],
       true,
       true,
     );
@@ -550,8 +582,10 @@ CHOICE_RESOLVERS[RECRUIT_EFFECT_ID] = (state, playerId, instanceId) => {
     if (!fromMain) return s;
     return spec.from === "hand" ? draw(s, playerId, pending.phasePlayerId, spec.cardId, 1) : shuffleDeck(s, playerId);
   };
+  // 常駐オペレーションに重ねたカードを選んだときは、重ねた所から取り出して常駐置き場から出す。
+  const source = fromMain ? state : liftStackedFromResident(state, playerId, [instanceId]);
   return {
-    state: rushPicked(state, pending, instanceId, zone, { requireConditions: true, ignorePowerCost: true }, after),
+    state: rushPicked(source, pending, instanceId, zone, { requireConditions: true, ignorePowerCost: true }, after),
     log: logFor(state, playerId, spec.cardId, `${RECRUIT_EFFECT_ID}:${zone}`),
   };
 };

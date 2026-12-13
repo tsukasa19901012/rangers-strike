@@ -1,4 +1,6 @@
-import { activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { zordSendPart } from "../log/zordMaterialLog";
+import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
 import {
@@ -16,7 +18,7 @@ import {
   skipXg7Strike,
 } from "../rules/xg7/xg7Effects";
 import { OOO_COST_FLAG } from "../rules/xg7/xg7cEffects";
-import { payMirrorWorldSelection } from "../rules/mirrorWorldSelection";
+import { mirrorWorldBlocksAllChoices, payMirrorWorldSelection, payMirrorWorldTarget } from "../rules/mirrorWorldSelection";
 import { activeSearchCache, memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
 import { isInstancePlacedAnywhere } from "./helpers";
 import { rk6RecordSnakeSelected } from "../rules/rk/rk6Fields";
@@ -57,12 +59,13 @@ import { applySwordTornadoAfterShuffle, continueUltimaStorm } from "../rules/leg
 import {
   applySet7AStrikeCounter,
   applySet7AStrikeDamageTriggers,
+  afterUnitsReturnedToRush,
   openPowerUnitToHandAfterPlace,
   set7AStrikeCounterIds,
 } from "../rules/legend1/set7NamedEffectsA";
 import { keepWaitingChoices } from "../rules/waitingChoices";
 import { openLoopPriorityIfNeeded } from "../rules/loopPriority";
-import { activateSet8BHandEffect, openKeyHolderWishDraw, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
+import { activateSet8BHandEffect, clearZordConditionExecuted, markZordConditionExecuted, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
 import { openKibaShotIfReady, queueKibaShot } from "../rules/legend1/set6AuditFixes";
 import { icyStateForAction, isIcyPhantom, settleIcyPhantoms } from "../rules/legend1/icyLastResort";
 import { applySpecialExtinguisher, beginLionArmor, lionArmorAvailable, openDaidenjinBoomerangIfReady, openPantherClawIfReady, queueDaidenjinBoomerang, queuePantherClaw, settleDarkArmor } from "../rules/legend1/set6NamedEffects348";
@@ -80,7 +83,8 @@ import {
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
 import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
-import { openBlueMoonSlash, openChargeInsteadOfBattle } from "../rules/legend1/set7NamedEffectsB";
+import { syncConditionalSizes } from "../rules/sizeSync";
+import { openBlueMoonSlash, openChargeInsteadOfBattle, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
 import { applySet8AAfterAction, applyThunderboltSword, isSet8AResident } from "../rules/legend1/set8NamedEffectsA";
 import { applySet7DStrikeDamageTriggers, RIDE_OFF_RC_MARK, rideOffBlockedBySet7D } from "../rules/legend1/set7NamedEffectsD";
@@ -106,7 +110,8 @@ import {
 import { rushAdditionalConditionApplies } from "../rules/bkOperationTurnRules";
 import { applyDeusGeneOnRush } from "../rules/rs4NcEffects";
 import type { GameAction } from "../types/actions";
-import type { GameState, PendingBattle, PendingStrike, PlayerId, PlayerState, CardInstance } from "../types/game";
+import type { GameState, PendingBattle, PendingBattleEntry, PendingStrike, PlayerId, PlayerState, CardInstance } from "../types/game";
+import { logicalBattlePosition } from "../rules/battleLine";
 import { hasTurnRuleModifier, TURN_RULE_IDS } from "./scopedModifiers";
 import { clearRegisterHoldOffField } from "../rules/resist";
 import { operationFizzles } from "../rules/operationFizzle";
@@ -126,7 +131,7 @@ import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
 import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, openXg2OnBattlePhaseStart, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
 import { promoOperationCostReduction } from "../rules/promo/promoHooks";
 import { applyPromoAfterAction, isPromoAttackedChoice, openPromoAttacked, resolvePromoAttacked, skipPromoAttacked } from "../rules/promo";
-import { applyRm1AfterAction, applyRm1DolFire, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, isRm1LeaveCounterCard } from "../rules/rm/rm1Effects";
+import { applyRm1AfterAction, applyRm1DolFire, openAfter as openAfterRm1, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
 import {
   applyXg4aAfterAction,
   applyXg4AfterActionRest,
@@ -143,6 +148,7 @@ import {
 } from "../rules/xg4/xg4Effects";
 import { applyRm2AfterAction, rm2CyberianOnEntry } from "../rules/rm/rm2Effects";
 import { activateXg5HandEffect, applyXg5AfterAction, applyXg5StrikeResolved, openXg5Attacked } from "../rules/xg5/xg5Effects";
+import { openXg5BattleEntryEffects } from "../rules/xg5/xg5aEffects";
 import { openXg5ConfineVentWindow, playXg5ConfineVent } from "../rules/xg5/xg5dEffects";
 import { openXg1aStrikeReplacement } from "../rules/xg1/xg1aEffects";
 import { openXg1bSakanamaru, xg1bOnAttackDeclared } from "../rules/xg1/xg1bEffects";
@@ -153,6 +159,9 @@ import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
 import { rk16NoteStrike } from "../rules/rk/rk16Fields";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
+import { openXg7bOnEffectRushes } from "../rules/xg7/xg7bEffects";
+import { battleDanceUnits, openBattleDanceHoldChoice, performBattleDanceRetreat } from "../rules/battleDance";
+import { reuniteSplitRides } from "../rules/rideReunite";
 import {
   canPlayOperation,
   cardName,
@@ -175,7 +184,7 @@ import {
 import {
   hidoraEggLog,
   infiniteChainLog,
-  resolveHidoraEgg,
+  resolveHidoraEgg, hidoraEggSwapsFirst,
   resolveInfiniteChain,
 } from "../rules/legend2/operations";
 import {
@@ -200,10 +209,11 @@ import {
   battlePositionAfterMove,
   canStrikeUnit,
   strikeDamageFor,
+  resolveDeferredNcAfterRideOffChoice,
 } from "../rules/combo";
 import { addRushPhaseRuleModifier, addTurnRestrictionModifier } from "./scopedModifiers";
 import { emitBattleDeclaredAndResolve } from "../events/emitBattleDeclared";
-import { afterCommandCardsLeft } from "../rules/commandLeaveRefill";
+import { afterCommandCardsLeft, commandLeaveRefillChoicesAfterAction } from "../rules/commandLeaveRefill";
 import {
   ATTACK_HOLD_BONUS_EFFECT_ID,
   listAttackHoldSources,
@@ -226,6 +236,7 @@ import { emitStrikeDeclared } from "../events/emitStrikeDeclared";
 import { openBunshinIfReady, queueBunshinOnAction } from "../rules/legend1/set7NamedEffectsC";
 import { emitTurnEndingAndResolve } from "../events/emitTurnEnding";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
+import { drainEffectEnteredBattle } from "../rules/effectEnteredBattle";
 import {
   drainEffectRushTriggers,
   emitUnitRushedAndFinalize,
@@ -348,6 +359,7 @@ import {
   markBattleBlocked,
   markRushedThisTurn,
   wasRushedThisTurn,
+  dropUnitTurnMarksOffField,
 } from "../rules/turnModifiers";
 import { applyPassChase, applyResolveChase, listValidChaseVehicleIds } from "../keywords/chase";
 import {
@@ -402,6 +414,7 @@ import {
 import { applyLionDance, applyUseJuuKunDo, isLionDanceCard } from "../rules/juuKunDo";
 import { applyResolveRuinSurvey } from "../rules/ruinSurvey";
 import { applySeabedDrawPlacement, guardOpponentProtectedTargets, openEffectChoice, SUPER_BRAIN_KEEP_EFFECT_ID } from "../rules/pendingChoices";
+import { settleWaitingChoiceCandidates } from "../rules/waitingChoiceCandidates";
 import { applyConfirmDenjiReveal } from "../rules/denjiMachine";
 import {
   applyConfirmShironReveal,
@@ -432,6 +445,7 @@ import {
 } from "../rules/fieldActivatedAbilities";
 import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
+import { gateRevealSwaps } from "../rules/promo/promoRegistry";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effectStep";
@@ -472,6 +486,14 @@ function withStartPhaseAutoAdvance(
   const advanced = transitionStartToChargePhase(result.state, playerId);
   if (!advanced) return result;
   return { ok: true, state: advanced };
+}
+
+/**
+ * エンドフェイズの「ターンを終えるとき」の選択を終えたら、残りの効果へ進む（エンドフェイズのメニューを開き直し、なければターンを終える）。
+ * RS-192 / RS-193 のほか、RS-193【フラワーカーニバル】で置いた XG6-060 タカカン※（手札に加えてもよい）の確認も、その続きとして扱う。
+ */
+function resumesEndTurnEffects(effectId: string | undefined): boolean {
+  return isSet4EndTurnEffect(effectId) || effectId === XG6_CANDROID_HAND_EFFECT_ID;
 }
 
 function withEndPhaseAutoFinalize(
@@ -765,6 +787,14 @@ function finalizeTurnEnd(state: GameState): GameState {
     // ルール: R-START-06, R-TIME-06 — 「スタートフェイズ開始時」「ターン開始時」の効果は
     // 3行程（リリース・戻す・ドロー）より前に発動・解決する。ホールド中のコマンドの有無に依存しない。
     next = applyStartPhaseBeginEffects(next, next.activePlayer);
+    // XG6-042【ゼロのスタート】等でドローを済ませたことになったとき、リリース・戻すもなければスタートフェイズで行う手がない。
+    // ドローしたときと同じく、アースフォースの維持を確かめてからチャージフェイズへ進める
+    // （2026-12-09 X の不具合報告: ゼロノスAF の効果を使うと、次の CPU のターンで「CPU が行動できません」になって止まった）。
+    if (next.players[next.activePlayer].hasDrawnThisStart && !next.pendingEffectChoice) {
+      const active = next.activePlayer;
+      const advanced = withStartPhaseAutoAdvance({ ok: true, state: openEarthForceUpkeepChoiceIfNeeded(next, active) }, active);
+      if (advanced.ok) next = advanced.state;
+    }
   }
 
   return withWinner(next);
@@ -871,6 +901,12 @@ function continueDeferredAttack(state: GameState): GameState {
   const deferred = state.deferredAttack;
   if (!deferred || state.winner) return state;
   if (state.pendingEffectChoice || state.pendingDamagePayment || state.pendingLeave || state.pendingRegister) {
+    return state;
+  }
+  // 「アタックされたとき」の置き換え（XG6-005【マジカルショータイム】等）で出たユニットの「ラッシュされたとき」の窓
+  // （モーフ・カウンター。疾風流超忍法等）が開いている間は、窓を閉じてからバトルを続ける。以前はバトルを先に進めてしまい、
+  // 窓が撃破時の選択の下に残って、カウンターの支払いを取り消すと同じ窓が出続けた（2026-12-12 X の報告）。
+  if (state.pendingRush || state.pendingMorph || state.pendingCommandPayment || state.pendingEffectRush) {
     return state;
   }
   const cleared: GameState = {
@@ -1080,6 +1116,8 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
     }
     // RK-053【ガタックバルカン】も、直接バトルエリアに出された敵軍 S ユニットに発動する（rules/rk/rk3UnitEffects.ts）。
     next = openRk3OnEnemyRush(next, entry.pid, entry.instanceId, turnPlayer);
+    // 敵軍のモーフ（R-KW-MORPH-01）: 直接バトルエリアに出たユニットもラッシュされたユニット（RK-061【一本釣り】で出た敵軍ユニット等）。
+    triggers.push({ rusherPlayerId: entry.pid, instanceId: entry.instanceId, phasePlayerId: turnPlayer, battleEntry: true });
   }
   if (triggers.length > 0) {
     next = {
@@ -1155,7 +1193,9 @@ function applyActionUncached(
   );
   // 「自軍山札を見て…」の選択には、山札の全部を見るだけのカードとして足す（rules/deckLook.ts）。
   // 「相手に選ばれない」敵軍のカードは、どの効果の選択の候補にも入れない（rules/pendingChoices.ts guardOpponentProtectedTargets）。
-  const result = raw.ok && raw.state ? { ...raw, state: withDeckLookView(guardOpponentProtectedTargets(raw.state)) } : raw;
+  // ほかの選択の後ろで待っていた選択が開いたら、待っている間に場から消えた候補を外す（rules/waitingChoiceCandidates.ts）。
+  const settled = (s: GameState) => (applyActionDepth === 0 ? settleWaitingChoiceCandidates(s) : s);
+  const result = raw.ok && raw.state ? { ...raw, state: withDeckLookView(guardOpponentProtectedTargets(settled(raw.state))) } : raw;
   if (!result.ok || rngState === undefined) return result;
   const withRng = { ...result.state, rngState };
   sharePerCardCacheInSearch(result.state, withRng);
@@ -1174,6 +1214,8 @@ function applyActionWithRng(
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
+  // R-ZONE-04: 場にいないカードに残った「このターン」の印は始めにも消す（印が残ったまま保存・共有された盤面でも、出し直したユニットを新しいユニットとして扱う）。
+  state = dropUnitTurnMarksOffField(state);
   if (applyActionDepth === 0) {
     resetDestroyTracker();
     resetEffectScope();
@@ -1196,10 +1238,21 @@ function applyActionWithRng(
   }
   // ルール: R-ZONE-04, R-HOLD-02 — エリアを離れたカードの付加情報はどの経路で移動しても消える。
   let next = clearRegisterHoldOffField(result.state);
+  // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
+  next = dropUnitTurnMarksOffField(next);
   next = settleEffectRushes(state, next);
+  // XG7-044【風都の護り手】: 効果でラッシュエリアに出た（手札以外からラッシュされた）ユニットにも発動する（rules/xg7/xg7bEffects.ts）。
+  if (applyActionDepth === 0) {
+    next = openXg7bOnEffectRushes(state, next, action.type === "self_rush_from_zone" ? action.instanceId : undefined);
+  }
   // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
     next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
+  }
+  // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
+  // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。
+  if (next.deferredRushReaction && !hasPendingPromptBlockingEffectRush(next)) {
+    next = openDeferredRushReaction(next);
   }
   // バトル進入の効果（RS-572【ディーソード・ベガ】等）の選択のあとにダメージの支払いなどが挟まると、中断したバトル進入
   // （deferredBattleEntry）を再開する経路がなかった。操作待ちがすべて終わった時点でここから再開する（2026-11-12）。
@@ -1310,6 +1363,8 @@ function applyActionWithRng(
   if (next.pendingFieldAbilityAfterLeave) next = continueFieldAbilityAfterLeave(next);
   // ルール: R-KW-CHASE-01 — チェイス等の応答を待っていた、効果でコマンドゾーン等へ移す残りのカード（rules/fieldLeaveQueue.ts）。
   next = drainQueuedFieldLeaves(next);
+  // ライド中のユニットとビークルがバトルエリアとラッシュエリアに分かれたら、同じエリアにそろえる（rules/rideReunite.ts）。
+  if (applyActionDepth === 0) next = reuniteSplitRides(state, next);
   // RS-566【アルティマストーム】: 間に開いた【プロジェットカノン】・ダイノガッツ等が済んだら、残りを山札に戻す（rules/legend1/set8NamedEffectsC.ts）。
   if (next.ultimaStorm) next = continueUltimaStorm(next);
   next = continueDeferredPowerFlip(next);
@@ -1382,6 +1437,8 @@ function applyActionWithRng(
     const n0 = applyXg4aAfterAction(state, next);
     next = gatedAfterAction(state, n0, "XG4", () => applyXg4AfterActionRest(state, n0));
   }
+  // 効果でバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」（rules/effectEnteredBattle.ts）。
+  if (applyActionDepth === 0 && next.effectEnteredBattleQueue) next = drainEffectEnteredBattle(next, (s) => hasBlockingInteraction(s) || !!s.rk10DeferredChoices);
   // プロモーションカードの、前後の状態を比べて発動する効果（XP-013【キョウリュウマル】等。rules/promo）。
   if (applyActionDepth === 0) next = applyPromoAfterAction(state, next);
   // RM-026 グランドバース【収容】: チェイス等の選択の後で、選んだビークルをパワーゾーンに送る（rules/rm/rm2Effects.ts）。
@@ -1390,8 +1447,20 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = applyRm3AfterAction(state, next);
   // クロスギャザー XG5 の後処理（rules/xg5/xg5Effects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG5", () => applyXg5AfterAction(state, n0, applyAction)); }
+  // 条件で L/M ユニットになる継続効果（RS-558 ガンマジン等）のサイズを場のカードに合わせる
+  // （印刷サイズしか見ない判定でも S ユニットとして選ばれないように。rules/sizeSync.ts）。
+  if (applyActionDepth === 0) next = syncConditionalSizes(next);
   // XG6-042 の※（手札が0枚のとき撃破）・XG6-025【ここからは私のターンだ】のバトルフェイズの終了（rules/xg6/xg6bEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => applyXg6AfterAction(n0)); }
+  // RS-382・RS-388「このターン自軍捨札から S ユニットのカードを手札に加えた」の記録漏れを、前後の比較で補う（rules/turnRecoveryTracking.ts）。
+  if (applyActionDepth === 0) next = syncSUnitsRecoveredFromDiscard(state, next);
+  // XG6-060 タカカン ※（自軍コマンドゾーンに置かれたとき手札に加えてもよい）: チャージ以外の方法で置かれたとき（rules/xg6/xg6cEffects.ts）。
+  if (applyActionDepth === 0 && action.type !== "charge_command") { const n0 = next; next = gatedAfterAction(state, n0, "XG6", () => openXg6CommandArrivals(state, n0)); }
+  // RS-238 ゴーゴーファイヤー【プロジェットカノン】: 敵軍ターン中に自軍コマンドゾーンのカードが離れたのに、離れ方の側で選択を開いていない
+  // もの（XG7-067 シンクレッダーの※で捨札にした等）を、前後の比較で補う（rules/commandLeaveRefill.ts）。
+  if (applyActionDepth === 0 && !next.winner) {
+    for (const refill of commandLeaveRefillChoicesAfterAction(state, next, action.type)) next = openAfterRm1(next, refill);
+  }
   if (applyActionDepth === 0 && next.xg6?.endBattlePhase && !hasBlockingInteraction(next) && !next.winner) {
     const ending = takeXg6BattlePhaseEnd(next);
     if (ending) next = ending.playerId && ending.state.activePlayer === ending.playerId ? endXg6BattlePhase(ending.state, ending.playerId) : ending.state;
@@ -2234,6 +2303,13 @@ function applyActionCore(
         return fail("target_required");
       }
       if (xg2RejectsOperationTarget(state, playerId, found.card, action.targetInstanceId)) return fail("invalid_target");
+      // RK-016 ミラーワールド: 使うときに相手のユニットを対象に選んだら、選ぶ側のコマンドをホールドする（払えなければ選べない）。
+      // RK-251 ゴルゴムの仕業の窓の後の再開（rk12GorgomPassedOp）では払い済み。
+      if (action.targetInstanceId && state.rk12GorgomPassedOp !== action.instanceId) {
+        const paid = payMirrorWorldTarget(state, playerId, action.targetInstanceId);
+        if (!paid) return fail("invalid_target");
+        state = paid;
+      }
 
       if (
         !fizzle &&
@@ -2264,7 +2340,7 @@ function applyActionCore(
       }
 
       const [, hand] = removeAt(player.hand, found.index);
-      let nextPlayer = clearCostWindow({ ...player, hand }, "operation_category");
+      let nextPlayer = clearCostWindow({ ...state.players[playerId], hand }, "operation_category");
       let nextState: GameState = {
         ...state,
         ...updatePlayer(state, playerId, nextPlayer),
@@ -2510,6 +2586,11 @@ function applyActionCore(
             found.card.instanceId,
           );
           if (!afterZord) return fail("zord_material_required");
+          // パワーゾーンに送る合体（RS-569・XG6-010 等）も追加条件の実行（RS-558【鍵の持ち主の願い】。捨札にしたものは下で拾う）。
+          const fieldAfter = new Set([...afterZord.rush, ...afterZord.battle].map((c) => c.instanceId));
+          zordExecutedIds = [...nextPlayer.rush, ...nextPlayer.battle]
+            .map((c) => c.instanceId)
+            .filter((id) => id !== found.card.instanceId && !fieldAfter.has(id));
           nextPlayer = afterZord;
         } else if (needsZordExtendedMaterial(state.definitions, found.card.cardId)) {
           const extendedIds =
@@ -2635,6 +2716,14 @@ function applyActionCore(
           const { lastZordExecuted: _staleExecuted, ...rest } = nextPlayer;
           nextPlayer = rest as PlayerState;
         }
+        // RS-558【鍵の持ち主の願い】: 追加条件を実行して満たしたか（捨札にした・手札に戻した・ホールドした・相手にドローさせた）。
+        // RS-359【最後の手段】で山札のカードを「捨札にしたことにした」のは実行ではない（grnrngr/faq-card-8 RS-558 Q2）。
+        const usedIcy = nextPlayer.discard.some((c) => zordDiscarded.includes(c.instanceId) && c.icyPhantomDeckIndex !== undefined);
+        const executedCondition =
+          !usedIcy && (zordDiscarded.length > 0 || executed.length > 0 || needsOpponentDrawCost(state.definitions, found.card.cardId));
+        nextPlayer = executedCondition
+          ? markZordConditionExecuted(nextPlayer, found.card.instanceId)
+          : clearZordConditionExecuted(nextPlayer, found.card.instanceId);
       }
 
       let nextStateAfterRush = state;
@@ -2772,8 +2861,7 @@ function applyActionCore(
         ...rushFinal.state,
         log: [...rushFinal.state.log, ...rushFinal.logs],
       };
-      // RS-558【鍵の持ち主の願い】: 「＋」のユニットカードの追加条件を実行して満たしたとき、持ち主は1枚ドローしてもよい。
-      nextState = openKeyHolderWishDraw(nextState, playerId, handFound.card.instanceId, playerId);
+      // RS-558【鍵の持ち主の願い】のドローは「ラッシュしたとき」の処理の中で開く（events/emitUnitRushed.ts。モーフ・カウンターの窓より前）。
 
       if (found.card.cardId === "RS-397") {
         // RS-397【予期せぬ出現】: 敵軍バトルエリアを好きな順に並び替えてもよい（rules/legend1/set6NamedEffectsB.ts）。
@@ -2783,13 +2871,12 @@ function applyActionCore(
       // RK-301 ガタックエクステンダー【エクステンドライダー落とし】はバトルエリアに出たときのコンビネーション（rules/rk/rk15UnitEffects.ts）。
       // ラッシュでは発動しない。
 
-      const mainLog = buildLogEntry(
-        playerId,
-        "rush",
-        found.card.cardId,
-        state.definitions,
-        rushFinal.counterPending ? "counter_pending" : undefined,
-      );
+      // 追加条件で動かした素材の行き先（公開の情報。log/zordMaterialLog.ts）。
+      const zordSend = zordSendPart(player, nextPlayer, zordMaterialIds);
+      const mainLog = [
+        buildLogEntry(playerId, "rush", found.card.cardId, state.definitions, rushFinal.counterPending ? "counter_pending" : zordSend ? "-" : undefined),
+        ...(zordSend ? [zordSend] : []),
+      ].join("|");
 
       if (!rushFinal.counterPending) {
         nextState = applyAutoBattleEntryOnRush(nextState, playerId, handFound.card.instanceId);
@@ -3547,6 +3634,9 @@ function applyActionCore(
       }
       // 「山札の上から…をオモテにしてもよい」を発動する: 確認を外し、山札のカードを見せて同じ選択を続ける（rules/revealGate.ts）。
       {
+        // 発動してから山札の上をオモテにする効果は、オモテにする前に分身魔球（SR-006）を挟む（rules/promo/promoRegistry.ts）。
+        const swaps = gateRevealSwaps(state);
+        if (swaps) return ok(swaps, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
         const revealed = openRevealGate(state);
         if (revealed?.empty) {
           // 候補が無い: 発動して何も選ばなかったのと同じ（確認を外した選択の見送り。山札のシャッフル等の続きを行う）。
@@ -3569,7 +3659,7 @@ function applyActionCore(
       if (
         result.state.phase === "end" &&
         !result.state.pendingEffectChoice &&
-        isSet4EndTurnEffect(confirming?.effectId)
+        resumesEndTurnEffects(confirming?.effectId)
       ) {
         // RS-192【アタックボード】等、エンドフェイズの任意効果を行った — 残りの「ターンを終えるとき」へ進む。
         const reopened = tryOpenEndTurnEffectsMenu(result.state, confirming!.phasePlayerId) ?? result.state;
@@ -3624,6 +3714,14 @@ function applyActionCore(
       if (isRk9BerryChoice(pending)) {
         const picked = resolveRk9BerryPick(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
+        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。
+        const entry = openXg5BattleEntryEffects(picked.state, playerId, [picked.battle.defenderInstanceId]);
+        if (entry.pendingEffectChoice && entry !== picked.state) {
+          return ok(
+            { ...entry, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush }, activePlayer: entry.pendingEffectChoice.playerId },
+            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+          );
+        }
         return continueAttackAfterDeclaration(picked.state, picked.battle, picked.wingAttackFromRush);
       }
       if (isXg4BeforeBattleChoice(pending)) {
@@ -3735,7 +3833,7 @@ function applyActionCore(
       ) {
         nextState = tryOpenEndTurnEffectsMenu(nextState, playerId) ?? nextState;
       }
-      if (nextState.phase === "end" && !nextState.pendingEffectChoice && isSet4EndTurnEffect(pending?.effectId)) {
+      if (nextState.phase === "end" && !nextState.pendingEffectChoice && resumesEndTurnEffects(pending?.effectId)) {
         nextState = tryOpenEndTurnEffectsMenu(nextState, pending!.phasePlayerId) ?? nextState;
       }
       return withEndPhaseAutoFinalize(
@@ -3761,6 +3859,22 @@ function applyActionCore(
         }
       }
       const pending = state.pendingEffectChoice;
+      // RK-016 ミラーワールド: 強制の選択でも、候補がすべてホールドを払えず選べないなら選ばずに終える（legalActions は skip だけを出す）。
+      // 各効果の skip は強制の選択を not_optional で断るので、任意の選択として skip し、skip を持たない効果は選択を閉じて続きへ進む。
+      if (pending && pending.playerId === playerId && !pending.optional && pending.effectId !== "earth_force" && mirrorWorldBlocksAllChoices(state, pending)) {
+        const asOptional: GameState = { ...state, pendingEffectChoice: { ...pending, optional: true } };
+        const skipped = applyActionCore(asOptional, action, { trustLegality: true });
+        if (skipped.ok) return skipped;
+        const asOptionalPending = asOptional.pendingEffectChoice!;
+        const closed = proceedRm1(closeRm1(asOptional, asOptionalPending), asOptionalPending);
+        return withEndPhaseAutoFinalize(
+          withStartPhaseAutoAdvance(
+            ok(closed, buildLogEntry(playerId, "skip_effect_choice", pending.sourceCardId, state.definitions, `${pending.effectId}:mirror_world_unaffordable`)),
+            playerId,
+          ),
+          playerId,
+        );
+      }
       if (pending?.effectId === MOBIL_MISSILE_EFFECT_ID && pending.mobilMissileStrike && pending.playerId === playerId) {
         // 発動しない — ストライクは通常どおり（ほかのストライクへの応答があれば開く）。
         const strikePending = pending.mobilMissileStrike;
@@ -3873,7 +3987,7 @@ function applyActionCore(
         }
         afterSkip = tryOpenEndTurnEffectsMenu(afterSkip, playerId) ?? afterSkip;
       }
-      if (afterSkip.phase === "end" && !afterSkip.pendingEffectChoice && isSet4EndTurnEffect(pending?.effectId)) {
+      if (afterSkip.phase === "end" && !afterSkip.pendingEffectChoice && resumesEndTurnEffects(pending?.effectId)) {
         afterSkip = tryOpenEndTurnEffectsMenu(afterSkip, pending!.phasePlayerId) ?? afterSkip;
       }
       return withEndPhaseAutoFinalize(
@@ -4131,6 +4245,8 @@ function applyActionCore(
       let nextPlayer = { ...player };
       // RS-506【バスオンミサイル】: このターン、ライドオフできない（rules/legend1/set7NamedEffectsD.ts）。
       if (action.rideOff && rideOffBlockedBySet7D(state, playerId)) return fail("ride_off_blocked");
+      // ライドオフで RC（「ライドオフしたときナンバーに関係なく発動する」NC を含む）を発動したか。
+      let rideOffRcFired = false;
 
       if (action.rideOff) {
         const idx = nextPlayer.battle.findIndex(
@@ -4148,6 +4264,7 @@ function applyActionCore(
         }
         nextState = { ...nextState, ...updatePlayer(nextState, playerId, nextPlayer) };
         const rc = resolveRidingComboOnRideOff(nextState, playerId, unmounted);
+        rideOffRcFired = rc.logs.length > 0;
         nextState = {
           ...rc.state,
           log: [...nextState.log, ...rc.logs],
@@ -4172,9 +4289,48 @@ function applyActionCore(
       if (!action.rideOff) nextState = rm2CyberianOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
       // RM-045 ガンギブソン ※: これからコンビネーションする「メカ」の S ユニットは、ライドしたまま進んでも RC の効果を発動する（rules/rm/rm3Effects.ts）。
       if (!action.rideOff) nextState = rm3GunGibsonOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
+      // 並び順が確定したので、進入時に遅らせた NC を判定する（ナンバーに数字を持つユニット。rules/combo.ts
+      // resolveDeferredNcAfterRideOffChoice）。ライドオフで RC を発動したときは、ナンバーの欄の効果を重ねて発動しない。
+      let decidedEntry: PendingBattleEntry = { ...pending.battleEntry, rideOffDecided: true };
+      const decidedUnit = nextState.players[playerId].battle.find((c) => c.instanceId === pending.instanceId);
+      if (
+        decidedUnit &&
+        typeof getDefinition(nextState.definitions, decidedUnit.cardId)?.comboNumber === "number" &&
+        !(action.rideOff && rideOffRcFired)
+      ) {
+        if (nextState.pendingEffectChoice) {
+          // 先に開いた選択の後で判定する（並び順は今の時点で確定しているので、ここで記録しておく）。
+          const battle = nextState.players[playerId].battle;
+          const index = battle.findIndex((c) => c.instanceId === pending.instanceId);
+          const before = decidedUnit.mountedOnInstanceId ? battle.slice(0, Math.max(0, index - 1)) : battle.slice(0, index);
+          decidedEntry = {
+            ...decidedEntry,
+            resumeEnterBattle: {
+              battlePosition: logicalBattlePosition(battle, pending.instanceId) ?? before.length + 1,
+              battleBeforeEnterInstanceIds: before.map((c) => c.instanceId),
+              from: "nc",
+              ncOnly: true,
+            },
+          };
+        } else {
+          const nc = resolveDeferredNcAfterRideOffChoice(nextState, playerId, pending.instanceId);
+          nextState = { ...nc.state, log: [...nc.state.log, ...nc.logs] };
+          if (nextState.pendingEffectChoice && nc.enterResumeFrom) {
+            decidedEntry = {
+              ...decidedEntry,
+              resumeEnterBattle: {
+                battlePosition: nc.battlePosition,
+                battleBeforeEnterInstanceIds: nc.battleBeforeEnterInstanceIds,
+                from: nc.enterResumeFrom,
+                ncOnly: true,
+              },
+            };
+          }
+        }
+      }
       const opened = action.rideOff
-        ? openBattleEntryOrRideOffChoice(nextState, pending.battleEntry)
-        : afterEnterBattle(nextState, pending.battleEntry);
+        ? openBattleEntryOrRideOffChoice(nextState, decidedEntry)
+        : afterEnterBattle(nextState, decidedEntry);
       const detail = action.rideOff ? "ride_off" : "stay_mounted";
       return ok(opened, buildSimpleLogEntry(playerId, "resolve_ride_off_choice", detail));
     }
@@ -4306,52 +4462,16 @@ function applyActionCore(
     }
 
     case "battle_dance_retreat": {
+      // RS-003 バトルダンス（rules/battleDance.ts）。コマンドを指定しないときは、ホールドするコマンドを2つ選ぶ選択を開く。
       if (state.phase !== "battle") return fail("wrong_phase");
-      if (!hasOperationEffect(player, "battle_dance", state.definitions)) {
-        return fail("illegal_action");
+      if (!battleDanceUnits(state, playerId).some((c) => c.instanceId === action.battleInstanceId)) {
+        return fail(hasOperationEffect(player, "battle_dance", state.definitions) ? "invalid_target" : "illegal_action");
       }
-
-      const commandIds = action.commandInstanceIds;
-      if (!commandIds || commandIds.length !== 2) {
-        return fail("invalid_command_payment");
-      }
-      const uniqueCommandIds = new Set(commandIds);
-      if (uniqueCommandIds.size !== 2) return fail("invalid_command_payment");
-
-      let nextPlayer = player;
-      for (const commandInstanceId of commandIds) {
-        const cmdFound = findInZone(nextPlayer, "command", commandInstanceId);
-        if (!cmdFound || cmdFound.card.commandHeld) {
-          return fail("invalid_command_payment");
-        }
-        const command = nextPlayer.command.map((c) =>
-          c.instanceId === commandInstanceId
-            ? { ...c, commandHeld: true, mothershipHold: false }
-            : c,
-        );
-        nextPlayer = { ...nextPlayer, command };
-      }
-
-      const found = findInZone(nextPlayer, "battle", action.battleInstanceId);
-      if (!found || !isSmallUnit(state.definitions, found.card)) {
-        return fail("invalid_target");
-      }
-
-      const [, battle] = removeAt(nextPlayer.battle, found.index);
-      nextPlayer = markBattleBlocked(
-        { ...nextPlayer, battle, rush: [...nextPlayer.rush, found.card] },
-        found.card.instanceId,
-      );
-
-      let nextState: GameState = {
-        ...state,
-        ...updatePlayer(state, playerId, nextPlayer),
-      };
-      nextState = tryLegend3BattleToRush(nextState, playerId, found.card, playerId);
-      return ok(
-        nextState,
-        buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions),
-      );
+      const out = action.commandInstanceIds
+        ? performBattleDanceRetreat(state, playerId, action.battleInstanceId, action.commandInstanceIds)
+        : openBattleDanceHoldChoice(state, playerId, action.battleInstanceId);
+      if ("error" in out) return fail(out.error as Parameters<typeof fail>[0]);
+      return ok(out.state, out.log ?? buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions, "start"));
     }
 
     case "shiron_light": {
@@ -4375,14 +4495,12 @@ function applyActionCore(
       }
       if (isHidoraEggUsed(player)) return fail("already_used");
 
-      const result = resolveHidoraEgg(state, playerId);
-      const nextPlayer = addRushPhaseRuleModifier(result.state.players[playerId], RUSH_PHASE_RULE_IDS.HIDORA_EGG, {
-        sourceCardId: "RS-071",
-      });
-      return ok(
-        { ...result.state, ...updatePlayer(result.state, playerId, nextPlayer) },
-        hidoraEggLog(playerId, result.detail, state.definitions),
-      );
+      const marked = { ...state, ...updatePlayer(state, playerId, addRushPhaseRuleModifier(player, RUSH_PHASE_RULE_IDS.HIDORA_EGG, { sourceCardId: "RS-071" })) };
+      // SR-006【超忍法・分身魔球】を先に挟む（rules/legend2/operations.ts）。
+      const swaps = hidoraEggSwapsFirst(marked, playerId);
+      if (swaps) return ok(swaps, hidoraEggLog(playerId, "shuriken", state.definitions));
+      const result = resolveHidoraEgg(marked, playerId);
+      return ok(result.state, hidoraEggLog(playerId, result.detail, state.definitions));
     }
 
     case "activate_resident_operation": {
@@ -4479,6 +4597,9 @@ function applyActionCore(
       if (state.phase === "rush") {
         const hachi = openRk9HachiAtRushEnd(state, playerId);
         if (hachi) return ok(hachi, buildSimpleLogEntry(playerId, "rk177_hypnotic_wave"));
+        // RS-470 ギンガット【花の星獣】: バトルフェイズを行えないターンでも、かわりにチャージフェイズを行ってもよい（rules/legend1/set7NamedEffectsB.ts）。
+        const flower = openChargeInsteadOfSkippedBattle(state, playerId);
+        if (flower) return ok(flower, buildSimpleLogEntry(playerId, "rs470_charge_instead"));
       }
       let nextState: GameState = {
         ...advancePhase(state),

@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-044〜XG4-063 のカード固有の効果（選択・誘発）。継続効果（BP・SP・アタックの制限）は rules/xg4/xg4Fields.ts。
  * 入口は rules/xg4/xg4Effects.ts。
  */
+import { allCategorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, effectiveCommandCategories, getDefinition } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
@@ -89,14 +90,15 @@ XG4_SKIPPERS[SKYC_EFFECT_ID] = simpleSkip();
 // ---------------------------------------------------------------------------
 // XG4-046 腑破十臓【妖刀・裏正】
 // 「これが敵軍ユニットをバトルで撃破した時、撃破したユニットのSPが1以上だったなら、相手に1点ダメージを与える。」（atwiki/page-2149）。
-// SP は撃破したユニットの印刷の SP（数字）。※の2つは xg4Fields。
+// SP は撃破したユニットがバトルしていたときの SP（分数 SP・※タクス・「SP1」付与込み。rules/operationCounters.ts で場を離れる前に測る）。
+// 測った値がないとき（直接呼び出し）だけ印刷の SP（数字）。※の2つは xg4Fields。
 
-function yoto(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
+function yoto(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSp?: number): GameState {
   const winner = findField(state, winnerId, winnerInstanceId);
   if (!winner || !isCard(winner.cardId, "XG4-046") || winnerId === defeatedOwnerId) return state;
   const p = state.players[defeatedOwnerId];
   const defeated = [...p.discard, ...p.power, ...p.command, ...p.hand, ...p.deck, ...p.battle, ...p.rush].find((c) => c.instanceId === defeatedInstanceId);
-  const sp = defeated ? (getDefinition(state.definitions, defeated.cardId) as { sp?: unknown } | undefined)?.sp : undefined;
+  const sp = defeatedSp ?? (defeated ? (getDefinition(state.definitions, defeated.cardId) as { sp?: unknown } | undefined)?.sp : undefined);
   if (typeof sp !== "number" || sp < 1) return state;
   return applyDamageToPlayer(state, defeatedOwnerId, 1, { kind: "none", activePlayer: turnPlayerOf(state) });
 }
@@ -186,7 +188,7 @@ function agito(before: GameState, after: GameState): GameState {
     if (prevUnits.length === 0 || fieldUnits(after, pid).some((c) => isUnit(after, c.cardId))) continue;
     if (!prevUnits.some((c) => unitFeatures(before, pid, c).includes("仮面ライダー"))) continue;
     const ids = after.players[pid].command
-      .filter((c) => !c.commandHeld && (effectiveCommandCategories(after.players[pid], after.definitions, c.cardId) as string[]).includes("MA"))
+      .filter((c) => !c.commandHeld && (effectiveCommandCategories(after.players[pid], after.definitions, c) as string[]).includes("MA"))
       .map((c) => c.instanceId);
     if (ids.length === 0) continue;
     next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: card.instanceId }, "XG4-053"), effectId: AGITO_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: true });
@@ -235,8 +237,9 @@ function straightFinish(state: GameState, pending: PendingEffectChoice, playerId
   let next = close(state, pending);
   const exiled = next.players[playerId].discard.filter((c) => selected.includes(c.instanceId));
   next = patchPlayer(next, playerId, (p) => ({ ...p, discard: p.discard.filter((c) => !selected.includes(c.instanceId)), exile: [...(p.exile ?? []), ...exiled.map(stripForZone)] }));
-  const keys = new Set(exiled.map((c) => categoryKey(next, c.cardId)));
-  if (keys.size === 1 && pending.sourceInstanceId) next = addTurnRecord(next, playerId, XG4_STRAIGHT_RULE, "XG4-054", { instanceId: pending.sourceInstanceId });
+  // カテゴリがすべて同じ: どの2枚も一方が他方をすべて含む（R-CAT-04、2026-12-12 確定）。
+  const sets = exiled.map((c) => categoryKey(next, c.cardId).split("+").filter((x) => x.length > 0));
+  if (exiled.length > 0 && allCategorySetsMatch(sets) && pending.sourceInstanceId) next = addTurnRecord(next, playerId, XG4_STRAIGHT_RULE, "XG4-054", { instanceId: pending.sourceInstanceId });
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
@@ -444,6 +447,6 @@ export function applyXg4cAfterAction(before: GameState, after: GameState): GameS
   return agito(before, rearVulcan(before, after));
 }
 
-export function xg4cOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
-  return yoto(state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId);
+export function xg4cOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSp?: number): GameState {
+  return yoto(state, winnerId, winnerInstanceId, defeatedOwnerId, defeatedInstanceId, defeatedSp);
 }

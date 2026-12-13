@@ -1,4 +1,5 @@
 import { releasedCommandUnitIds, startEffectRush } from "../rules/effectRush";
+import { registerDeckRevealStep, revealWithSwaps } from "../rules/promo/promoRegistry";
 import { FEATURE_KEYWORDS } from "./featureKeywords";
 import {
   INAZUMA_HOLD_EFFECT_ID,
@@ -320,6 +321,8 @@ export type GrantKeywordContext = {
   sourceCardId: string;
   effectId: string;
   triggerSourceInstanceId?: string;
+  /** 効果を発動した場のカード（DSL の trigger から。choose の後も変わらない）。 */
+  sourceInstanceId?: string;
   operationInstanceId?: string;
   extraInstanceIds?: string[];
   leavingCardId?: string;
@@ -330,6 +333,10 @@ export type GrantKeywordResult = {
   state: GameState;
   detail?: string;
 };
+
+const JUDGMENT_REVEAL_KEY = "judgment_reveal_top";
+const judgmentReveal = (state: GameState, ctx: GrantKeywordContext): GameState => resolveJudgmentKeyword(state, ctx).state;
+registerDeckRevealStep(JUDGMENT_REVEAL_KEY, judgmentReveal);
 
 function resolveJudgmentKeyword(
   state: GameState,
@@ -683,8 +690,13 @@ export function applyGrantKeyword(
       );
       return { state: { ...state, ...updatePlayer(state, ctx.playerId, nextPlayer) }, detail: `aura_power:${name}` };
     }
-    case "reveal_top_destroy_if_same_size":
-      return resolveJudgmentKeyword(state, ctx);
+    case "reveal_top_destroy_if_same_size": {
+      // オモテにしたカードを使う前に SR-006【超忍法・分身魔球】で手札のカードと入れ替えられる（rules/promo/promo2Effects.ts）。
+      const target = ctx.triggerSourceInstanceId;
+      const enemy = state.players[opponent(ctx.playerId)];
+      if (!target || ![...enemy.battle, ...enemy.rush].some((c) => c.instanceId === target)) return resolveJudgmentKeyword(state, ctx);
+      return { state: revealWithSwaps(state, ctx.playerId, ctx, 1, JUDGMENT_REVEAL_KEY, judgmentReveal) };
+    }
     case "combo_number_delta_minus_1": {
       const player = state.players[ctx.playerId];
       return {
@@ -1435,7 +1447,10 @@ export function applyGrantKeyword(
         const defenderInstanceId = ctx.triggerSourceInstanceId;
         if (!defenderInstanceId) return { state };
         const player = state.players[ctx.playerId];
-        const attacker = player.battle.find((c) => c.cardId === ctx.sourceCardId);
+        // 同じカードが2体いても、発動したユニットでバトルする（2026-12-11 までは1体目を使っていた）。
+        const attacker =
+          player.battle.find((c) => c.instanceId === ctx.sourceInstanceId && c.cardId === ctx.sourceCardId) ??
+          (ctx.sourceInstanceId ? undefined : player.battle.find((c) => c.cardId === ctx.sourceCardId));
         if (!attacker) return { state };
         const enemyId = opponent(ctx.playerId);
         let nextState = state;

@@ -315,7 +315,7 @@ CHOICE_RESOLVERS[ACCEL_GRANZER_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const command = state.players[playerId].command.find((c) => c.instanceId === instanceId);
   if (!command) return { error: "invalid_target" };
-  const categories = commandCategoriesOf(state, playerId, command.cardId);
+  const categories = commandCategoriesOf(state, playerId, command);
   let next = close(state, pending);
   next = patchPlayer(next, playerId, (p) => ({
     ...p,

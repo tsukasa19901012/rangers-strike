@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxetj2ghkp",
+  "name": "対戦記録のデッキ（勇気の魔法・マジブルー・マジピンク）",
+  "source": "本番の対戦記録 custom:dmxetj2ghkp",
+  "entries": [
+    {
+      "cardId": "PR-012",
+      "count": 2
+    },
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RM-033",
+      "count": 2
+    },
+    {
+      "cardId": "RS-029",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-122",
+      "count": 3
+    },
+    {
+      "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-028",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 3
+    }
+  ]
+}

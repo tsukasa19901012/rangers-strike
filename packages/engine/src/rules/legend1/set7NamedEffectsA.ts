@@ -8,6 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { fieldUnitsNow } from "../unitNow";
 import { fieldCardMatchesPartner } from "../zord";
 import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
 import type {
@@ -302,7 +303,8 @@ function placeTopAsHeldCommand(state: GameState, pending: PendingEffectChoice): 
   }));
   const number = parsePowerCost(getDefinition(state.definitions, top.cardId)?.powerCost);
   const enemyId = opponent(playerId);
-  const ids = fieldUnits(placed, enemyId)
+  // ビークルはユニットではない（rules/unitNow.ts。2026-12-10 報告「ダイナイエローでも選べた」）。
+  const ids = fieldUnitsNow(placed, enemyId)
     .filter((c) => parsePowerCost(getDefinition(placed.definitions, c.cardId)?.powerCost) === number)
     .filter((c) => isSelectableByOpponentEffect(placed, playerId, c.instanceId, "RS-448"))
     .map((c) => c.instanceId);

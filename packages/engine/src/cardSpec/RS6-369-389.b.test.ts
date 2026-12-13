@@ -31,6 +31,7 @@ import {
   kibaShot,
   lastBattleBps,
   legal,
+  raw,
   passEntry,
   pick,
   released,
@@ -226,6 +227,41 @@ describe("RS-378 ギンガブルー", () => {
     );
     s = useHoldEffect(s, "player1", "RS-378:x", ["RS-376:wb2", "RS-369:ma3"]);
     expect(choiceIds(s)).toEqual(["RS-371:n2"]);
+  });
+});
+
+// 2026-12-11 見直し: 支払いの選び方は「同じカードのコマンド」を同じ手としてまとめる。タカカン（XG6-060）で片方だけに
+// カテゴリを足した同じカードのコマンドは同じ手ではないので、カテゴリが違えば別の手として扱う（まとめで消さない確認）。
+describe("RS-429 マスター・シャーフー × 同じカードのコマンド", () => {
+  it("RS-378×RS-429: WB の同じカードのコマンドが2枚で、タカカンで片方だけに MA を足しているとき、その1枚だけをホールドして【流水の鼓動】を発動する選び方が出る（出典: atwiki/page-503・atwiki/page-2301 XG6-060「宣言したカテゴリを選んだコマンドに追加する」）", () => {
+    const candroid = {
+      kind: "rule",
+      ruleId: "xg6_060_candroid_category",
+      scope: "turn",
+      sourceCardId: "XG6-060",
+      payload: { cardId: "RS-376", instanceId: "RS-376:wb2", category: "MA" },
+    } as never;
+    let s = ncEnter(
+      "RS-378",
+      2,
+      {
+        rush: [inst("RS-378", "x"), inst("RS-429", "shf")],
+        command: [released("RS-376", "wb1"), released("RS-376", "wb2")],
+        modifiers: [candroid],
+      },
+      { battle: [inst("RS-371", "n2")] },
+    );
+    const start = (legal(s) as unknown as Record<string, unknown>[]).find(
+      (x) => x.type === "activate_field_unit_ability" && x.unitInstanceId === "RS-378:x",
+    );
+    expect(start).toBeDefined();
+    s = raw(s, start as never);
+    expect(s.pendingCommandPayment?.shifuSubstitute).toBe(true);
+    const offered = legal(s)
+      .filter((a) => a.type === "resolve_command_payment")
+      .map((a) => (a as { commandInstanceIds: string[] }).commandInstanceIds.join(","));
+    expect(offered).toContain("RS-376:wb2");
+    expect(offered).not.toContain("RS-376:wb1");
   });
 });
 

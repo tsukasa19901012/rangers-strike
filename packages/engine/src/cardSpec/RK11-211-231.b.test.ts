@@ -386,9 +386,13 @@ describe("RK-223 仮面ライダー威吹鬼", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-223");
   });
 
-  it.todo(
-    "RK-223: ユニットでないときに条件つきで SP1 になるカード（XG4 仮面ライダー龍騎サバイブ等）をオモテにしたとき（出典: atwiki/page-1087 カード評価「SP1になる条件を満たしていれば効果の対象になる」）— 本範囲外のカードの条件の判定が要り、山札の上のカードで条件を確かめる手段がない",
-  );
+  it("RK-223: 条件つきで SP1 になるカード（XG4-057 仮面ライダー龍騎サバイブ。記載の SP は 1/2）は、カードに記載の SP が1ではないので捨札にしない（山札に戻す）（利用者の決定 2026-12-12「カード記載のSPが1かで判断」）", () => {
+    const p1 = [inst("TST-UNIT-0", "s1"), inst("XG4-057", "ry"), inst("TST-OP", "o1"), inst("TST-UNIT-0", "rest")];
+    const s0 = rcRideOff(board({ rush: [inst("RK-223", "ib"), inst("SPEC-VEHICLE", "v")], deck: p1 }, { deck: decks.p2 }), "RK-223:ib", "SPEC-VEHICLE:v");
+    const s = resolveAll(confirm(s0));
+    expect(zoneOf(s, "player1", "TST-UNIT-0:s1")).toBe("discard");
+    expect(zoneOf(s, "player1", "XG4-057:ry")).toBe("deck");
+  });
 });
 
 // ===========================================================================

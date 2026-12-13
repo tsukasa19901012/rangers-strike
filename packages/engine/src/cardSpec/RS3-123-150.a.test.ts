@@ -128,8 +128,15 @@ describe("RS-124 超電子レーダー", () => {
   const S1 = sUnit("SPEC-S1", { powerCost: 0 });
   const M1 = sUnit("SPEC-M1", { powerCost: 0, size: "M" });
 
-  function radarRush(unitId: string, power = powerCards(2), opts: { radarOwner?: "player1" | "player2" } = {}) {
+  function radarRush(
+    unitId: string,
+    power = powerCards(2),
+    opts: { radarOwner?: "player1" | "player2" | "both" } = {},
+  ) {
     const radar = [inst("RS-124", "radar")];
+    const p1Radar = opts.radarOwner === "player2" ? [] : radar;
+    const p2Radar =
+      opts.radarOwner === "player2" ? radar : opts.radarOwner === "both" ? [inst("RS-124", "radar2")] : [];
     const s = st(
       {
         phase: "rush",
@@ -137,9 +144,9 @@ describe("RS-124 超電子レーダー", () => {
           hand: [inst(unitId, "u")],
           command: [released("TST-OP", "c")],
           power,
-          operation: opts.radarOwner === "player2" ? [] : radar,
+          operation: p1Radar,
         },
-        player2: { operation: opts.radarOwner === "player2" ? radar : [] },
+        player2: { operation: p2Radar },
       },
       [S1, M1],
     );
@@ -195,6 +202,34 @@ describe("RS-124 超電子レーダー", () => {
     const s = pick(r.state, "TST-P:pw1");
     expect(zoneOf(s, "player1", "TST-P:pw1")).toBe("hand");
     expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("power");
+  });
+
+  // ルール: R-TIME-05（同名カードはそれぞれ発動）。アドベンチャーの QA: 両プレイヤーが1枚ずつ置いていれば重複する。
+  it("RS-124: 両プレイヤーが1枚ずつ置いていれば2回発動し、パワーを2枚戻す（出典: R-TIME-05、アドベンチャーの QA）", () => {
+    const s = drain(radarRush("SPEC-S1", [...damageCards(1), ...powerCards(2)], { radarOwner: "both" }).state, "player1");
+    expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("hand");
+    expect(zoneOf(s, "player1", "TST-P:pw1")).toBe("hand");
+    expect(s.players.player1.power).toHaveLength(1);
+    expect(s.players.player1.power.every((c) => c.faceDown)).toBe(true);
+  });
+
+  it("RS-124: 2回発動するときは戻す2枚を持ち主が選ぶ（出典: R-TIME-05、atwiki/page-362「1枚選んで」）", () => {
+    const r = radarRush("SPEC-S1", powerCards(3), { radarOwner: "both" });
+    expect(r.state.pendingEffectChoice?.selectCount).toBe(2);
+    expect(choiceIds(r.state)).toEqual(["TST-P:pw0", "TST-P:pw1", "TST-P:pw2"]);
+    let s = pick(r.state, "TST-P:pw0");
+    s = pick(s, "TST-P:pw2");
+    expect(s.pendingEffectChoice).toBeFalsy();
+    expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("hand");
+    expect(zoneOf(s, "player1", "TST-P:pw2")).toBe("hand");
+    expect(zoneOf(s, "player1", "TST-P:pw1")).toBe("power");
+  });
+
+  it("RS-124: 2回発動でもダメージ以外のカードが1枚なら1枚だけ戻す（出典: atwiki/page-362「ダメージ以外のカードがあれば」）", () => {
+    const s = drain(radarRush("SPEC-S1", [...damageCards(1), ...powerCards(1)], { radarOwner: "both" }).state, "player1");
+    expect(zoneOf(s, "player1", "TST-P:pw0")).toBe("hand");
+    expect(s.players.player1.hand).toHaveLength(1);
+    expect(s.players.player1.power).toHaveLength(1);
   });
 
   // faq-card-3 RS-124 Q1「その合体ユニットであるＳユニットを捨札からバトルエリアに１体出すたび…はい、その通りです。」
@@ -497,17 +532,18 @@ describe("RS-126 アカレンジャー", () => {
     "【レッドビュート】「SP1」自軍ターン中、これがバトルで敵軍ユニットを撃破したとき、敵軍ラッシュエリアからBP2000以下のユニットを1体選んで撃破する。";
   const E2 = sUnit("SPEC-E2", { bp: 2000 });
   const E3 = sUnit("SPEC-E3", { bp: 3000 });
+  const E4 = sUnit("SPEC-E4", { bp: 4000 });
 
-  function fifth(n = 4): GameState {
+  function fifth(n = 4, defender = "TST-UNIT-0"): GameState {
     let s = st(
       {
         player1: { battle: fillers(n), rush: [inst("RS-126", "aka")] },
         player2: {
-          battle: [inst("TST-UNIT-0", "def")],
+          battle: [inst(defender, "def")],
           rush: [inst("SPEC-E2", "r2"), inst("SPEC-E3", "r3")],
         },
       },
-      [E2, E3],
+      [E2, E3, E4],
     );
     s = enter(s, "RS-126:aka");
     return s;
@@ -551,6 +587,16 @@ describe("RS-126 アカレンジャー", () => {
     const s = settle(attack(fifth(), "RS-126:aka", "TST-UNIT-0:def"));
     expect(s.pendingEffectChoice?.effectId).toBe("red_boot");
     expect(canSkip(s)).toBe(false);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RS-126: 同じ BP（4000）の敵軍ユニットと相打ちになっても【レッドビュート】が発動する（出典: atwiki/page-25「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
+    let s = settle(attack(fifth(4, "SPEC-E4"), "RS-126:aka", "SPEC-E4:def"));
+    expect(zoneOf(s, "player1", "RS-126:aka")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E4:def")).toBe("discard");
+    expect(choiceIds(s)).toEqual(["SPEC-E2:r2"]);
+    s = settle(pick(s, "SPEC-E2:r2"));
+    expect(zoneOf(s, "player2", "SPEC-E2:r2")).toBe("discard");
   });
 
   it("RS-126: NC 不成立（5番目以外）なら撃破しても【レッドビュート】は発動しない（出典: atwiki/page-25「CN：5」・R-CN-02）", () => {

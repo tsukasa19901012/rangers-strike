@@ -50,12 +50,19 @@ export function rm2ActsAsVehicle(
  * RM-029 ジャスピオン「※SPが空欄ではない自軍Sユニットがあれば、これはバトルエリアに出られない。」（atwiki/page-896）。
  * 自軍の場（ラッシュエリア・バトルエリア）の、これ以外の S ユニットの印刷の SP を見る（「！」も空欄ではない）。
  */
-export function rm2BlocksBattleEntry(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, unit: Pick<CardInstance, "cardId" | "instanceId">): boolean {
+export function rm2BlocksBattleEntry(
+  state: Pick<GameState, "players" | "definitions">,
+  playerId: PlayerId,
+  unit: Pick<CardInstance, "cardId" | "instanceId">,
+  /** 場のユニットの「SPが空欄」（タクス等で SP を得ていれば空欄ではない。rules/legend3/fieldEffects.ts fieldUnitSpBlank）。省略時はカードの SP 欄。 */
+  spBlank?: (card: CardInstance) => boolean,
+): boolean {
   if (!isSameCardIdentity(unit.cardId, JASPION_CARD_ID)) return false;
   return fieldCards(state, playerId).some((c) => {
     if (c.instanceId === unit.instanceId) return false;
     const d = state.definitions[c.cardId];
     if (d?.type !== "unit" || unitSizeOf(state.definitions, c) !== "S") return false;
+    if (spBlank) return !spBlank(c);
     return d.sp !== undefined && d.sp !== null;
   });
 }

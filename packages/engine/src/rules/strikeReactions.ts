@@ -98,9 +98,13 @@ export function applyPlasmaEnergyCounter(
     battlePhasePlayer: strikerPlayerId,
   };
   const destroyResult = destroyStrikerOrDeferLeave(state, pending, false);
+  // 「撃破する。そうしたとき、これを捨札にする」: 撃破を行ったらこれを捨札にする。撃破されたユニットが置換・カウンター
+  // （「かわりに」「その場に留まる」等）の選択待ちでも、撃破された事実は残る（R-DESTROY-02・R-KW-RESIST-05）ので、
+  // 選択を待たずにここで捨札にする（以前は選択待ちのとき捨札にしておらず、場に残っていた）。
+  const discarded = discardPlasmaEnergy(destroyResult.state, defenderId);
   if (destroyResult.deferred) {
     return {
-      state: { ...destroyResult.state, pendingStrike: pending },
+      state: { ...discarded, pendingStrike: pending },
       log: buildLogEntry(
         defenderId,
         "plasma_energy",
@@ -110,22 +114,7 @@ export function applyPlasmaEnergyCounter(
       ),
     };
   }
-
-  const defender = state.players[defenderId];
-  const opFound = defender.operation.find((c) => c.cardId === "RS-067");
-  let nextState = destroyResult.state;
-  if (opFound) {
-    const opIndex = defender.operation.findIndex((c) => c.instanceId === opFound.instanceId);
-    const [, operation] = removeAt(defender.operation, opIndex);
-    nextState = {
-      ...nextState,
-      ...updatePlayer(nextState, defenderId, {
-        ...nextState.players[defenderId],
-        operation,
-        discard: [...nextState.players[defenderId].discard, opFound],
-      }),
-    };
-  }
+  const nextState = discarded;
 
   return {
     state: nextState,
@@ -136,6 +125,18 @@ export function applyPlasmaEnergyCounter(
       state.definitions,
       cardName(state.definitions, strikerFound.card.cardId),
     ),
+  };
+}
+
+function discardPlasmaEnergy(state: GameState, defenderId: PlayerId): GameState {
+  const defender = state.players[defenderId];
+  const opIndex = defender.operation.findIndex((c) => c.cardId === "RS-067");
+  if (opIndex < 0) return state;
+  const opFound = defender.operation[opIndex]!;
+  const [, operation] = removeAt(defender.operation, opIndex);
+  return {
+    ...state,
+    ...updatePlayer(state, defenderId, { ...defender, operation, discard: [...defender.discard, opFound] }),
   };
 }
 

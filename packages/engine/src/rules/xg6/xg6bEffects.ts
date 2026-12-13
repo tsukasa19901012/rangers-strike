@@ -25,6 +25,7 @@ import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../o
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import { openEffectChoice } from "../pendingChoices";
+import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import {
   appendResume,
   type BaseCtx,
@@ -51,6 +52,7 @@ import {
 import { CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG6_DONE, XG6_KEYWORDS, costNumber, finish, isCard, noop, setHeld, skipped } from "./xg6Common";
 import { addXg6Mark } from "./xg6Fields";
 import { choice, currentCats, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEffects";
+import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 type Outcome = { state: GameState; log?: string };
 
@@ -137,13 +139,17 @@ CHOICE_CONFIRMERS[ZERO_START] = (state, playerId) => {
   });
 };
 
-/** XG6-042: 記録した次の相手のスタートフェイズ（スタートフェイズに入った直後）。ドローを済ませたことにする。 */
+/**
+ * XG6-042: 記録した次の相手のスタートフェイズ（スタートフェイズに入った直後）。ドローを済ませたことにし、追加ドローもできなくする
+ * （「スタートフェイズ中、相手は山札からカードをドローできない」。追加ドローもドロー — docs/rules/03-turn.md R-START-03。
+ * atwiki/page-2347「最終的に相手の追加ドローを防ぐ効果」）。リリース・戻すはそのまま行える。
+ */
 export function applyXg6StartPhaseBegin(state: GameState, playerId: PlayerId): GameState {
   const entries = state.xg6?.noStartDraw ?? [];
   const mine = entries.find((e) => e.playerId === playerId && e.turn < state.turn);
   if (!mine) return state;
   const rest = entries.filter((e) => e !== mine);
-  const next = patchPlayer(state, playerId, (p) => ({ ...p, hasDrawnThisStart: true }));
+  const next = patchPlayer(state, playerId, (p) => ({ ...p, hasDrawnThisStart: true, hasBonusDrawnThisStart: true }));
   return { ...next, xg6: { ...next.xg6, noStartDraw: rest.length > 0 ? rest : undefined } };
 }
 
@@ -188,8 +194,10 @@ const ERASER_ENEMY = "xg6026_eraser_enemy";
 function applyEraser(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].command.map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6026:no_command" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-026", ERASER_OWN, "select_command", ids, true)), detail: ERASER_OWN };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-026", ERASER_OWN, "select_command", ids, true), refreshOnOpen: { key: ERASER_OWN } }), detail: ERASER_OWN };
 }
+// 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
+registerZoneChoiceRefresher(ERASER_OWN, (state, c) => state.players[c.playerId].command.map((x) => x.instanceId));
 
 CHOICE_RESOLVERS[ERASER_OWN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -220,7 +228,11 @@ CHOICE_RESOLVERS[ERASER_ENEMY] = (state, playerId, instanceId) => {
 //  カードなら、手札に加える。それ以外なら、オモテにしたカードを山札に戻してシャッフルする。」（atwiki/page-2286・page-2285）
 
 function applyLion(from: "top" | "bottom", sourceCardId: string, label: string, excludedName: string) {
-  return (state: GameState, ctx: GrantKeywordContext): GrantKeywordResult => {
+  // 山札の上をオモテにするスカイオンは、その前に シュリケンジャーFM【超忍法・分身魔球】を挟める。
+  const swapsKey = `${sourceCardId}_lion_swaps`;
+  const step = (state: GameState, ctx: DeckRevealStepCtx): GameState => reveal(state, ctx).state;
+  if (from === "top") registerDeckRevealStep(swapsKey, step);
+  const reveal = (state: GameState, ctx: DeckRevealStepCtx): GrantKeywordResult => {
     const deck = state.players[ctx.playerId].deck;
     const shown = from === "top" ? deck[0] : deck[deck.length - 1];
     if (!shown) return { state, detail: `${sourceCardId}:empty_deck` };
@@ -241,6 +253,12 @@ function applyLion(from: "top" | "bottom", sourceCardId: string, label: string, 
       return { state: next, detail: `${sourceCardId}:to_hand:${shown.instanceId}` };
     }
     return { state: shuffleDeck(next, ctx.playerId), detail: `${sourceCardId}:shuffle` };
+  };
+  return (state: GameState, ctx: GrantKeywordContext): GrantKeywordResult => {
+    const c: DeckRevealStepCtx = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceCardId, sourceInstanceId: ctx.triggerSourceInstanceId ?? ctx.operationInstanceId };
+    if (from !== "top" || state.players[ctx.playerId].deck.length === 0) return reveal(state, c);
+    const swapped = deckRevealSwapsFirst(state, ctx.playerId, c, 1, swapsKey);
+    return swapped ? { state: swapped, detail: `${sourceCardId}:shuriken` } : reveal(state, c);
   };
 }
 

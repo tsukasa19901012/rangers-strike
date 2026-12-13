@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxdfxwhdi7",
+  "name": "対戦記録のデッキ（秘伝ディスク・シンケンレッド・シンケンブルー）",
+  "source": "本番の対戦記録 custom:dmxdfxwhdi7",
+  "entries": [
+    {
+      "cardId": "RS-610",
+      "count": 3
+    },
+    {
+      "cardId": "RS-674",
+      "count": 3
+    },
+    {
+      "cardId": "RS-675",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "RS-677",
+      "count": 3
+    },
+    {
+      "cardId": "RS-678",
+      "count": 3
+    },
+    {
+      "cardId": "RS-679",
+      "count": 2
+    },
+    {
+      "cardId": "RS-680",
+      "count": 2
+    },
+    {
+      "cardId": "RS-681",
+      "count": 2
+    },
+    {
+      "cardId": "RS-682",
+      "count": 2
+    },
+    {
+      "cardId": "RS-683",
+      "count": 2
+    },
+    {
+      "cardId": "RS-684",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-036",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-039",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-040",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-041",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 2
+    },
+    {
+      "cardId": "XP-006",
+      "count": 2
+    },
+    {
+      "cardId": "XP-013",
+      "count": 1
+    }
+  ]
+}

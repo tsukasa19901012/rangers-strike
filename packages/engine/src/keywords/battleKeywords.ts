@@ -20,6 +20,7 @@ import {
 } from "../core/scopedModifiers";
 import { cardHasGrantKeyword, listCardGrantKeywords, stackedEquipmentGrantsWing } from "../dsl/promotedKeywordBridge";
 import { battlePositionOneBased } from "../rules/fractionalSp";
+import { logicalBattlePosition } from "../rules/battleLine";
 import { srBigBatonTaxisCategory } from "../rules/srEffects";
 import { isBattleBlocked, markBattleBlocked } from "../rules/turnModifiers";
 import { RESTRICTION_IDS } from "../types/scopedModifiers";
@@ -116,21 +117,24 @@ export function taxisSpFloor(
   playerId: PlayerId,
   instance: CardInstance,
 ): number {
-  const player = state.players[playerId];
-  const index = player.battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index <= 0) return 0;
-
-  const left = player.battle[index - 1]!;
-  const taxisCategory =
-    parseTaxisCategory(left.cardId) ??
-    srBigBatonTaxisCategory(state, playerId, left.cardId) ??
-    // RS-610 秘伝ディスク: 特徴「侍」を持つユニットはタクスMA を得る（rules/legend1/set9NamedEffectsA.ts）。
-    set9ATaxisCategory(state, playerId, left) ??
-    // XP-018 ゴールド寿司「MAがあればタクスMAを得る」（rules/promo/xp2Effects.ts）。
-    (promoGrantsKeyword(state, playerId, left.instanceId, "taxis_MA") ? "MA" : null);
+  const battle = state.players[playerId].battle;
+  // 位置はバトルエリアの並び（ライド中のビークルとライダーは1つ）で数える（rules/battleLine.ts）。
+  const position = logicalBattlePosition(battle, instance.instanceId);
+  if (position === null || position <= 1) return 0;
+  const holderPosition = position - 1;
+  // 「これの次に並ぶ」: 1つ前の並びにいるユニット（ライド中ならビークルかライダー）がタクスを持つ。
+  const taxisCategory = battle
+    .filter((c) => logicalBattlePosition(battle, c.instanceId) === holderPosition)
+    .map((left) =>
+      parseTaxisCategory(left.cardId) ??
+      srBigBatonTaxisCategory(state, playerId, left.cardId) ??
+      // RS-610 秘伝ディスク: 特徴「侍」を持つユニットはタクスMA を得る（rules/legend1/set9NamedEffectsA.ts）。
+      set9ATaxisCategory(state, playerId, left) ??
+      // XP-018 ゴールド寿司「MAがあればタクスMAを得る」（rules/promo/xp2Effects.ts）。
+      (promoGrantsKeyword(state, playerId, left.instanceId, "taxis_MA") ? "MA" : null),
+    )
+    .find((c) => c !== null) ?? null;
   if (!taxisCategory) return 0;
-
-  const holderPosition = index;
   if (holderPosition !== TAXIS_POSITION[taxisCategory]) return 0;
 
   const def = getDefinition(state.definitions, instance.cardId);
@@ -145,8 +149,8 @@ const FEATURE_POSITION_SP_RE = /^battle_position_sp_(.+)_pos2_sp1$/;
 
 /** battle_position_sp_<特徴 slug>_pos2_sp1（any 以外）: 特徴を持つ S ユニットがバトルエリアの2番目なら SP1。 */
 function featurePositionSpFloor(state: GameState, playerId: PlayerId, instance: CardInstance): number {
-  const index = state.players[playerId].battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index !== 1) return 0;
+  // 2番目はバトルエリアの並び（ライド中のビークルとライダーは1つ）で数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(state.players[playerId].battle, instance.instanceId) !== 2) return 0;
   const def = getDefinition(state.definitions, instance.cardId);
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, instance) !== "S") return 0;
   const features = unitFeatures(state, playerId, instance);
@@ -180,9 +184,8 @@ export function fieldPositionSpFloor(
   );
   if (!hasSource) return 0;
 
-  const index = player.battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index < 0) return 0;
-  if (index + 1 !== 2) return 0;
+  // 2番目はバトルエリアの並び（ライド中のビークルとライダーは1つ）で数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(player.battle, instance.instanceId) !== 2) return 0;
 
   const def = getDefinition(state.definitions, instance.cardId);
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, instance) !== "S") return 0;
@@ -224,14 +227,17 @@ export function scrumBlocksAttack(
     return false;
   }
 
-  const defenderCn = numericComboNumber(state.definitions, defender.cardId);
-  if (defenderCn === null) return false;
+  // ルール: R-KW-SCRUM-01 — 比べる CN はクロス（R-KW-CROSS-01）で減ったあとの数字（atwiki/page-2393 A3）。
+  const printedDefenderCn = numericComboNumber(state.definitions, defender.cardId);
+  if (printedDefenderCn === null) return false;
+  const defenderCn = crossReducedNumber(printedDefenderCn, crossReductionFor(player.battle, defender.instanceId));
 
   const right = player.battle[defenderIndex + 1];
   if (!right) return false;
 
-  const rightCn = numericComboNumber(state.definitions, right.cardId);
-  if (rightCn === null) return false;
+  const printedRightCn = numericComboNumber(state.definitions, right.cardId);
+  if (printedRightCn === null) return false;
+  const rightCn = crossReducedNumber(printedRightCn, crossReductionFor(player.battle, right.instanceId));
 
   return rightCn === defenderCn + 1;
 }
@@ -373,6 +379,11 @@ export function canWingAttackFromRush(
   // 「追加でアタックできる」（RS-167 と同じ記録。XG4-060【フォトンブレイカー】等）を得ていれば、アタックしたあとでもラッシュエリアからアタックできる。
   if (unit.battleActed && !hasBakiBakiExtraAttack(state.players[playerId], unit.instanceId)) return false;
   if (!unit.commandHeld) return false;
+  // ルール: R-HOLD-02 — ユニットのホールドはスタートフェイズでも解けないので、前のターンにウイングでホールドしたユニットは
+  // ホールドのまま残る。アタックできるのは、このターンにウイングでホールドしたとき（その印 wing_turn_no_strike はターン限り）だけ。
+  // 以前は「ホールド状態」だけを見ていたので、一度ウイングを使ったユニットが次のターンからホールドし直さずに毎ターン
+  // ラッシュエリアからアタックできていた（2026-12-11 報告「前のターンでウイング使ったユニットがまたウイング使える」）。
+  if (!wingTurnBlocksStrike(state.players[playerId], unit.instanceId)) return false;
   // ルール: R-HOLD-03 — レジストのホールドはウイングのホールドの代わりにならない。
   if (unit.registerHeld) return false;
   const inRush = state.players[playerId].rush.some((c) => c.instanceId === unit.instanceId);
@@ -432,24 +443,19 @@ export function applyHoldForWing(
   return { ...state, ...updatePlayer(state, playerId, nextPlayer) };
 }
 
-/** アタック前のウイングホールドを取り消し（リリース相当）。 */
+/**
+ * アタック前のウイングホールドを取り消し（リリース相当）。
+ * ルール: R-KW-WING-04（2026-12-12 確定、TSU YA）— ウイングのためのホールドは取り消せない。常に false。
+ */
 export function canCancelWingHold(
   state: GameState,
   playerId: PlayerId,
   instanceId: string,
 ): boolean {
-  if (state.phase !== "battle") return false;
-  const player = state.players[playerId];
-  const found = findInZone(player, "rush", instanceId);
-  if (!found) return false;
-  if (!found.card.commandHeld || found.card.battleActed) return false;
-  if (!wingTurnBlocksStrike(player, instanceId)) return false;
-  return (
-    cardHasKeyword(state.definitions, found.card.cardId, "wing", {
-      state,
-      playerId,
-    }) || stackedEquipmentGrantsWing(found.card) || xg4RiddenVehicleGrantsWing(state, playerId, found.card)
-  );
+  void state;
+  void playerId;
+  void instanceId;
+  return false;
 }
 
 export function applyCancelWingHold(

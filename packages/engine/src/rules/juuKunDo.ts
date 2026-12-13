@@ -8,6 +8,7 @@ import { cannotAttackOrStrikeThisTurn, unitCannotInitiateAttack } from "./restri
 import { canAttackDefender } from "./legend3/restrictions";
 import { canAttackRushWithYellowThunder } from "./namedUnitEffects";
 import { openEffectChoice, startJuuKunDoChoice } from "./pendingChoices";
+import { logicalBattlePosition } from "./battleLine";
 
 /** ジュウクンドー同型（アタックの代わりに本来BP合計3000以下を撃破）: RS-106 / PR-006。 */
 const JUU_KUN_DO_CARD_IDS = new Set(["RS-106", "PR-006"]);
@@ -51,8 +52,9 @@ export function gomaPalaceForcesAttack(
   );
   if (!active) return false;
   const player = state.players[playerId];
-  const first = player.battle[0];
-  if (!first || first.instanceId !== attackerInstanceId) return false;
+  // 1番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(player.battle, attackerInstanceId) !== 1) return false;
+  const first = player.battle.find((c) => c.instanceId === attackerInstanceId)!;
   if (!isSmallUnit(state.definitions, first)) return false;
   if (first.battleActed) return false;
   if (cannotAttackOrStrikeThisTurn(player, first, state, playerId)) return false;

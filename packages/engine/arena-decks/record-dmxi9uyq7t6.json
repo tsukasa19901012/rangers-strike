@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxi9uyq7t6",
+  "name": "対戦記録のデッキ（アークル・仮面ライダークウガMF・超変身）",
+  "source": "本番の対戦記録 custom:dmxi9uyq7t6",
+  "entries": [
+    {
+      "cardId": "BK-011",
+      "count": 3
+    },
+    {
+      "cardId": "RK-029",
+      "count": 3
+    },
+    {
+      "cardId": "RK-080",
+      "count": 3
+    },
+    {
+      "cardId": "RK-102",
+      "count": 3
+    },
+    {
+      "cardId": "RK-103",
+      "count": 3
+    },
+    {
+      "cardId": "RK-104",
+      "count": 3
+    },
+    {
+      "cardId": "RK-264",
+      "count": 3
+    },
+    {
+      "cardId": "RK-271",
+      "count": 3
+    },
+    {
+      "cardId": "RK-272",
+      "count": 3
+    },
+    {
+      "cardId": "RK-273",
+      "count": 3
+    },
+    {
+      "cardId": "RK-330",
+      "count": 3
+    },
+    {
+      "cardId": "RK-331",
+      "count": 3
+    },
+    {
+      "cardId": "SK-004",
+      "count": 3
+    },
+    {
+      "cardId": "XP-016",
+      "count": 3
+    }
+  ]
+}

@@ -827,6 +827,29 @@ describe("RS-326 魔法猫スモーキー", () => {
     expect(zoneOf(s, "player1", "SPEC-L16K:l")).toBe("discard");
   });
 
+  // X 報告（2026-12-12 #レンストアプリ不具合報告）: 猫だましで出したチェンジロボを【コサックダンス】で手札に戻して出し直しても、
+  // アタックもストライクもできないままだった。場を離れたユニットは新しいユニットとして扱う（R-ZONE-04）。
+  it("RS-326: 猫だましで出したユニットが手札に戻ったあと、もう一度場に出たユニットはアタックもストライクもできる（出典: atwiki/page-487「この効果で出したユニットは」・docs/rules R-ZONE-04）", () => {
+    let s = smokey(3, [inst("SPEC-L16K", "l")]);
+    s = passEntry(settle(pick(s, "SPEC-L16K:l")));
+    expect(zoneOf(s, "player1", "SPEC-L16K:l")).toBe("rush");
+    // 効果（RS-441【コサックダンス】等）で手札に戻ったとする。
+    const p1 = s.players.player1;
+    const card = p1.rush.find((c) => c.instanceId === "SPEC-L16K:l")!;
+    s = { ...s, players: { ...s.players, player1: { ...p1, rush: p1.rush.filter((c) => c !== card), hand: [...p1.hand, { instanceId: card.instanceId, cardId: card.cardId }] } } };
+    // 次の操作の前後で、場にいないカードの「このターン」の制限は消える。
+    const next = legal(s).find((a) => a.playerId === "player1" && a.type === "strike");
+    expect(next).toBeDefined();
+    s = settle(act(s, next!));
+    expect((s.players.player1.modifiers ?? []).some((m) => "instanceId" in m && m.instanceId === "SPEC-L16K:l")).toBe(false);
+    // 【コサックダンス】等で同じカードがもう一度自軍ラッシュエリアに出たとする → バトルエリアに出ればアタックもストライクもできる。
+    const q = s.players.player1;
+    s = { ...s, players: { ...s.players, player1: { ...q, hand: q.hand.filter((c) => c.instanceId !== "SPEC-L16K:l"), rush: [...q.rush, { instanceId: "SPEC-L16K:l", cardId: "SPEC-L16K" }] } } };
+    s = enter(s, "SPEC-L16K:l");
+    expect(attackTargets(s, "SPEC-L16K:l")).toContain("TST-UNIT-0:eb");
+    expect(canStrike(s, "SPEC-L16K:l")).toBe(true);
+  });
+
   it("RS-326: 3番目以外で出たとき（NC 不成立）は発動しない（出典: atwiki/page-487「CN：3」・R-CN-02）", () => {
     const s = smokey(2, [inst("SPEC-L16K", "l")]);
     expect(s.pendingEffectChoice).toBeFalsy();

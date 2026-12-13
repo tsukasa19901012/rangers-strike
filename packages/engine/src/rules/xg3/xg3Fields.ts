@@ -59,7 +59,7 @@ export function xg3FieldBpBonus(state: View, playerId: PlayerId, instance: CardI
     // XG3-085 邪甲神クワガタイタン【タイタニックフレア】自軍ターン中、WB を持つ自軍コマンド1つにつき BP+1000（リリース・ホールドを問わない。atwiki/page-1940）。
     if (isSameCardIdentity(instance.cardId, "XG3-085") && state.activePlayer === playerId) {
       const p = state.players[playerId];
-      bonus += 1000 * p.command.filter((c) => (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("WB")).length;
+      bonus += 1000 * p.command.filter((c) => (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("WB")).length;
     }
     // XG3-094 カブタック【友情】これ以外の自軍バトルエリアの S ユニット1体につき BP+1000（atwiki/page-1947）。
     if (isSameCardIdentity(instance.cardId, "XG3-094")) {
@@ -219,7 +219,8 @@ function abareMaxBonus(state: View, playerId: PlayerId, instance: CardInstance):
 function gekiBlueApplies(state: View, playerId: PlayerId, instance: CardInstance): boolean {
   if (!(state.xg3?.gekiBlue ?? []).some((g) => g.ownerId === playerId && g.turn === state.turn)) return false;
   const battle = state.players[playerId].battle;
-  if (battle[1]?.instanceId !== instance.instanceId) return false;
+  // 2番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
+  if (logicalBattlePosition(battle, instance.instanceId) !== 2) return false;
   if (unitOnlySize(state.definitions, instance) !== "M") return false;
   return (getDefinition(state.definitions, instance.cardId)?.features ?? []).includes("激気") || xg3AddedFeatures(state, instance).includes("激気");
 }

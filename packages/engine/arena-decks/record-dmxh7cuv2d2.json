@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxh7cuv2d2",
+  "name": "対戦記録のデッキ（レッドファルコン・トライチェイサー・仮面ライダーライジングイクサ）",
+  "source": "本番の対戦記録 custom:dmxh7cuv2d2",
+  "entries": [
+    {
+      "cardId": "PR-019",
+      "count": 3
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-320",
+      "count": 3
+    },
+    {
+      "cardId": "RS-006",
+      "count": 3
+    },
+    {
+      "cardId": "RS-021",
+      "count": 3
+    },
+    {
+      "cardId": "RS-023",
+      "count": 2
+    },
+    {
+      "cardId": "RS-139",
+      "count": 3
+    },
+    {
+      "cardId": "RS-520",
+      "count": 3
+    },
+    {
+      "cardId": "RS-580",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-074",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    }
+  ]
+}

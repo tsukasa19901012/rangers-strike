@@ -281,6 +281,35 @@ describe("RS-529 チェンジロボ", () => {
     const s = resolveAll(attack(battle([released("TST-OP-ET", "et1")]), "RS-529:cr", "TST-UNIT-0:et"));
     expect(s.players.player2.command).toHaveLength(3);
   });
+
+  // 2026-12-11 の報告（敵軍コマンドではなく、敵軍ラッシュエリアのユニットを選ぶ選択が開いた）。
+  const withEnemyRush = (myCommand = [released("TST-OP-MA", "ma1")], enemyCommand = [released("TST-OP-ET", "c1a")]) =>
+    st(
+      {
+        player1: { battle: [inst("RS-529", "cr")], command: myCommand, deck: deckCards(3) },
+        player2: { battle: [inst("TST-UNIT-0", "et")], rush: [inst("TST-UNIT-0", "r1"), inst("TST-UNIT-0", "r2")], command: enemyCommand, deck: deckCards(3, "e") },
+      },
+      [MA3],
+    );
+
+  it("RS-529: 【電撃剣】ストライクしても、敵軍のユニットを選ぶ選択は開かず、ラッシュエリアのユニットはそのまま（出典: atwiki/page-1226「…敵軍コマンドがあれば、すべて…置く」）", () => {
+    const s = strike(withEnemyRush(), "RS-529:cr");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-529");
+    expect(zoneOf(s, "player2", "TST-OP-ET:c1a")).toBe("power");
+    for (const id of ["TST-UNIT-0:r1", "TST-UNIT-0:r2"]) expect(zoneOf(s, "player2", id)).toBe("rush");
+  });
+
+  it("RS-529: 【電撃剣】敵軍コマンドがなければ何も起きず、敵軍のユニットを選ぶ選択も開かない（出典: atwiki/page-1226）", () => {
+    const s = strike(withEnemyRush(undefined, []), "RS-529:cr");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-529");
+    for (const id of ["TST-UNIT-0:r1", "TST-UNIT-0:r2"]) expect(zoneOf(s, "player2", id)).toBe("rush");
+  });
+
+  it("RS-529: 【電撃剣】アタックしたときも、敵軍のユニットを選ぶ選択は開かない（出典: atwiki/page-1226）", () => {
+    const s = attack(withEnemyRush(), "RS-529:cr", "TST-UNIT-0:et");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-529");
+    for (const id of ["TST-UNIT-0:r1", "TST-UNIT-0:r2"]) expect(zoneOf(s, "player2", id)).toBe("rush");
+  });
 });
 
 // ===========================================================================

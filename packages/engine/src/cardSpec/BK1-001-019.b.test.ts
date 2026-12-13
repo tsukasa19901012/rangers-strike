@@ -206,7 +206,7 @@ describe("BK-010 サンライザー", () => {
 
 // ===========================================================================
 /** アークル・オルタリング（「自分の手札か、自軍常駐置き場でオモテ向きになっているカードの中から、本来の特徴に「X」を持つユニットカードを1枚選び…」）の共通テスト。 */
-function handResidentTests(opts: { id: string; name: string; page: string; text: string; feature: string; handOk: string[]; residentOk: string; handNg: string[]; ngWhy: string }) {
+function handResidentTests(opts: { id: string; name: string; page: string; text: string; feature: string; handOk: string[]; residentOk: string; handNg: string[]; ngWhy: string; stackOn: string }) {
   const { id, page } = opts;
   const board = (p1: Partial<GameState["players"]["player1"]> = {}) =>
     used(id, "MA", 3, {
@@ -235,6 +235,28 @@ function handResidentTests(opts: { id: string; name: string; page: string; text:
     expect(zoneOf(s, "player1", `${id}:op`)).toBe("discard");
   });
 
+  // X #レンストアプリ改善 の報告（2026-12-12）: 常駐オペレーションに重ねたオモテ向きのカードを選べなかった。
+  const stacked = (p1: Partial<GameState["players"]["player1"]> = {}) =>
+    used(id, "MA", 3, {
+      hand: [],
+      operation: [{ ...inst(opts.stackOn, "res"), stackedCards: [inst(opts.residentOk, "s1"), { ...inst(opts.residentOk, "s2"), faceDown: true }, inst(opts.handNg[0]!, "s3")] }],
+      ...p1,
+    });
+
+  it(`${id}: 常駐オペレーション（${opts.stackOn}）に重ねたオモテ向きのカードも「自軍常駐置き場でオモテ向きになっているカード」として選べる（ウラ向き・条件に合わないカードは選べない）（出典: ${page}「自軍常駐置き場でオモテ向きになっているカードの中から」）`, () => {
+    const s = stacked();
+    expectChoiceFrom(s, "player1", id);
+    expect(choiceIds(s)).toEqual([`${opts.residentOk}:s1`]);
+  });
+
+  it(`${id}: 重ねたカードを選ぶと、重ねた所から自軍ラッシュエリアに出て、ドローはしない（常駐オペレーションと残りの重ねたカードはそのまま）（出典: ${page}「手札から選んだ場合は1枚ドローする」）`, () => {
+    const s = resolveAll(pick(stacked({ deck: [inst("SPEC-PLAIN", "top"), ...deckCards(3)] }), `${opts.residentOk}:s1`));
+    expect(zoneOf(s, "player1", `${opts.residentOk}:s1`)).toBe("rush");
+    expect(zoneOf(s, "player1", "SPEC-PLAIN:top")).toBe("deck");
+    const op = s.players.player1.operation.find((c) => c.instanceId === `${opts.stackOn}:res`);
+    expect((op?.stackedCards ?? []).map((c) => c.instanceId)).toEqual([`${opts.residentOk}:s2`, `${opts.handNg[0]}:s3`]);
+  });
+
   it(`${id}: 常駐置き場から選んだカードは自軍ラッシュエリアに出て、ドローはしない（出典: ${page}「手札から選んだ場合は1枚ドローする」）`, () => {
     const s = resolveAll(pick(board({ deck: [inst("SPEC-PLAIN", "top"), ...deckCards(3)] }), `${opts.residentOk}:res`));
     expect(zoneOf(s, "player1", `${opts.residentOk}:res`)).toBe("rush");
@@ -254,6 +276,7 @@ describe("BK-011 アークル", () => {
     residentOk: "RK-102",
     handNg: ["RK-105", "SK-004"],
     ngWhy: "SK-004 クウガUF は追加条件（自軍常駐置き場のカードを4枚捨札にする）を満たせない",
+    stackOn: "RK-080",
   });
 
   it("BK-011: 追加条件を満たせるカード（SX-002 クウガRU: カード名に「クウガ」を含む自軍ユニット1体を捨札にする）は選べ、出すときに追加条件を実行する（出典: atwiki/page-727「ただし、追加条件は満たすこと」・R-RUSH-21）", () => {
@@ -283,6 +306,7 @@ describe("BK-012 オルタリング", () => {
     residentOk: "RK-162",
     handNg: ["XG3-077", "RK-029"],
     ngWhy: "XG3-077 アギトトルネイダーはビークルカードで「ユニットカード」ではない",
+    stackOn: "RK-082",
   });
 });
 

@@ -93,6 +93,26 @@ function findOnBoard(state: GameState, player: PlayerId, cardId: string, zones: 
   return undefined;
 }
 
+/**
+ * The copy of `cardId` this move used, when the board shows which one: for an attack or a strike the one whose
+ * `unitActionsThisTurn` flag turned on, otherwise (a rush) the one that is new on the board. Undefined when it
+ * can't tell (then the caller falls back to findOnBoard). Without this, two copies of the same unit showed the
+ * attack, strike or rush on the newest copy whichever one moved (2026-12-11).
+ */
+function movedCopy(prev: GameState, next: GameState, player: PlayerId, cardId: string, flag?: "attacked" | "struck"): string | undefined {
+  const copies = (state: GameState) =>
+    BOARD_ZONES.flatMap((zone) => zoneCards(state, player, zone)).filter((c) => c.cardId === cardId).map((c) => c.instanceId);
+  if (flag) {
+    const before = prev.players[player]?.unitActionsThisTurn ?? {};
+    const after = next.players[player]?.unitActionsThisTurn ?? {};
+    const hit = [...new Set([...copies(prev), ...copies(next)])].filter((id) => after[id]?.[flag] && !before[id]?.[flag]);
+    return hit.length === 1 ? hit[0] : undefined;
+  }
+  const old = new Set(copies(prev));
+  const fresh = copies(next).filter((id) => !old.has(id));
+  return fresh.length === 1 ? fresh[0] : undefined;
+}
+
 function cardOf(state: GameState, instanceId: string): string | undefined {
   for (const player of ["player1", "player2"] as const) {
     for (const zone of BOARD_ZONES) {
@@ -211,7 +231,7 @@ export function replayEvents(
           kind: "rush",
           actor,
           cardId,
-          instanceId: at(),
+          instanceId: movedCopy(prev, next, actor, cardId) ?? at(),
           title: `${name(cardId, parts[3])} をラッシュ`,
           detail: effect ? line(effect) : /ラッシュしたとき/.test(snippet) ? snippet : "",
         });
@@ -220,7 +240,7 @@ export function replayEvents(
       case "battle": {
         if (!detail || !detail.includes(":")) break;
         const defender = detail.split(":")[0]!;
-        const attacker = findOnBoard(prev, actor, cardId, ["battle"]) ?? at();
+        const attacker = movedCopy(prev, next, actor, cardId, "attacked") ?? findOnBoard(prev, actor, cardId, ["battle"]) ?? at();
         const targetId = findByName(prev, other(actor), defender) ?? findByName(next, other(actor), defender);
         events.push({
           kind: "attack",
@@ -246,7 +266,8 @@ export function replayEvents(
         const pending = prev.pendingStrike?.strikerPlayerId === actor ? prev.pendingStrike.strikerInstanceId : undefined;
         const known = defs[cardId] ? cardId : pending ? cardOf(prev, pending) : undefined;
         if (!known) break;
-        const striker = (defs[cardId] ? findOnBoard(prev, actor, cardId, ["battle"]) ?? at() : undefined) ?? pending;
+        const striker =
+          (defs[cardId] ? movedCopy(prev, next, actor, cardId, "struck") ?? findOnBoard(prev, actor, cardId, ["battle"]) ?? at() : undefined) ?? pending;
         events.push(strikeEvent(actor, known, striker, damage, parts[3]));
         break;
       }

@@ -224,7 +224,7 @@ describe("register (resist)", () => {
     expect(discarded).toBeDefined();
   });
 
-  it("R-HOLD-03: レジストでホールド中のユニットもバトルエリアに出られる（アタック・ストライクは未確定のため不可のまま）", () => {
+  it("R-HOLD-03: レジストでホールド中のユニットもバトルエリアに出られ、アタック・ストライクもできる（出典: atwiki/page-157「ホールド状態でも特にユニットとしての働きに制限はない」）", () => {
     const held = { ...inst("TST-RESIST", "d1"), registerHeld: true, commandHeld: true };
     const state = createTestState({
       phase: "battle",
@@ -233,8 +233,8 @@ describe("register (resist)", () => {
     });
     state.definitions["TST-RESIST"] = RESIST_UNIT;
     expect(canMoveUnitToBattle(state, "player2", held)).toBe(true);
-    expect(canStrikeUnit(state.definitions, held, state, "player2")).toBe(false);
-    expect(cannotAttackOrStrikeThisTurn(state.players.player2, held, state, "player2")).toBe(true);
+    expect(canStrikeUnit(state.definitions, held, state, "player2")).toBe(true);
+    expect(cannotAttackOrStrikeThisTurn(state.players.player2, held, state, "player2")).toBe(false);
   });
 
   it("R-HOLD-02: 場を離れたカードのホールドは解除される", () => {

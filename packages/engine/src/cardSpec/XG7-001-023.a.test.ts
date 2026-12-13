@@ -69,7 +69,8 @@ const MECHA_VEHICLE = vehicleCard("SPEC-MECHA-V", { features: ["メカ"] });
 const DINO = sUnit("SPEC-DINO", { category: "WB", bp: 1000, features: ["恐竜"] });
 const DINO_M = sUnit("SPEC-DINO-M", { category: "WB", bp: 5000, size: "M", features: ["恐竜"] });
 const PLAIN_M = sUnit("SPEC-PLAIN-M", { category: "WB", bp: 5000, size: "M" });
-const EXTRA = [RED_MALE, GREEN, SILVER, PLAIN_MALE, YELLOW_FEMALE, YELLOW_MALE, E_RED_MALE, E_RED, E_RED_MALE_M, BIG, ENEMY, BLACK, BEAST_VEHICLE, MECHA_VEHICLE, DINO, DINO_M, PLAIN_M];
+const E_7000 = sUnit("SPEC-E-7000", { category: "WB", bp: 7000, sp: undefined });
+const EXTRA = [E_7000, RED_MALE, GREEN, SILVER, PLAIN_MALE, YELLOW_FEMALE, YELLOW_MALE, E_RED_MALE, E_RED, E_RED_MALE_M, BIG, ENEMY, BLACK, BEAST_VEHICLE, MECHA_VEHICLE, DINO, DINO_M, PLAIN_M];
 
 const nc = (id: string, fillers: number, p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) =>
   ncBoard(id, fillers, p1, p2, EXTRA);
@@ -451,6 +452,15 @@ describe("XG7-008 黒騎士ヒュウガ×獣装光ギンガレッド", () => {
     const s = fight(2);
     expect(zoneOf(s, "player2", "SPEC-ENEMY:e")).toBe(null);
     expect(s.players.player2.exile.map((c) => c.instanceId)).toContain("SPEC-ENEMY:e");
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG7-008: 【アースの戦士】BP7000 で同じ BP（7000）の敵軍ユニットと相打ちになっても、撃破したユニットはゲームから除外する（出典: atwiki/page-2412・R-BTL-02）", () => {
+    let s = p1Battle({ rush: [inst("XG7-008", "g")], command: releasedCat("WB", 2) }, { battle: [inst("SPEC-E-7000", "e")] }, EXTRA);
+    s = enter(s, "XG7-008:g");
+    s = resolveAll(attack(s, "XG7-008:g", "SPEC-E-7000:e"));
+    expect(zoneOf(s, "player1", "XG7-008:g")).toBe("discard");
+    expect(s.players.player2.exile.map((c) => c.instanceId)).toContain("SPEC-E-7000:e");
   });
 
   it("XG7-008: 【アースの戦士】BP7000未満なら撃破したユニットは捨札になる（出典: atwiki/page-2412）", () => {

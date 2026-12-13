@@ -60,6 +60,43 @@ describe("報告カードの能動効果ランタイム", () => {
     );
   });
 
+  // ユーザー報告 2026-12-08（share TcyzHF9c）: 敵軍バトルエリア2番目の RK-127 カリス（SP1/2）を選べなかった。
+  // 分数 SP・※タクスで SP1 になったユニットは、その並びを保っている間「SP1」を持つ。
+  function riderSlashTargets(enemy: { battle?: ReturnType<typeof inst>[]; rush?: ReturnType<typeof inst>[] }): string[] {
+    const self = inst("XG3-066", "self");
+    const state = baseState({ battle: [self] });
+    state.players.player2 = { ...state.players.player2, battle: enemy.battle ?? [], rush: enemy.rush ?? [] };
+    const { state: opened } = applyGrantKeyword(
+      state,
+      ctx("XG3-066", "raidasurashu", self.instanceId),
+      "effect_card::XG3-066::raidasurashu",
+    );
+    return opened.pendingEffectChoice?.validInstanceIds ?? [];
+  }
+
+  it("XG3-066 ライダースラッシュ: 2番目に並ぶ SP1/2 のカリス（RK-127）は「SP1」を持つので選べる（報告盤面と同じ並び）", () => {
+    const ooz = inst("XG6-057", "ooz"); // SP1/2 だが1番目なので並び不成立（必要パワー3）
+    const chalice = inst("RK-127", "chalice");
+    const luna = inst("XG7-056", "luna");
+    const targets = riderSlashTargets({ battle: [ooz, chalice, luna] });
+    expect(targets).toContain(chalice.instanceId);
+    expect(targets).not.toContain(ooz.instanceId);
+    expect(targets).not.toContain(luna.instanceId);
+  });
+
+  it("XG3-066 ライダースラッシュ: SP1/2 でも並びが成立していない（1番目・ラッシュエリア）なら選べない", () => {
+    expect(riderSlashTargets({ battle: [inst("RK-127", "first")] })).toEqual([]);
+    expect(riderSlashTargets({ rush: [inst("RK-127", "rush")] })).toEqual([]);
+  });
+
+  it("XG3-066 ライダースラッシュ: ※タクスMA（2番目の RS-458）の次に並ぶ MA の S ユニットは「SP1」を得ているので選べる。並びが崩れていれば選べない", () => {
+    const filler = inst("RK-104", "filler"); // 必要パワー4・SP なし
+    const taxis = inst("RS-458", "taxis");
+    const next = inst("PR-023", "next"); // MA・SP なし・必要パワー3+
+    expect(riderSlashTargets({ battle: [filler, taxis, next] })).toEqual([next.instanceId]);
+    expect(riderSlashTargets({ battle: [taxis, next, filler] })).toEqual([]);
+  });
+
   it("XG2-066 ライダーキック: パワー1/2/3 が揃うと1枚捨てて自身が SP1", () => {
     const self = inst("XG2-066", "self");
     const p1 = inst("XG3-066", "p1"); // powerCost 7- → digit 7, 使わない

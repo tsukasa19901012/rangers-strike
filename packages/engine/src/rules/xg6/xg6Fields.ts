@@ -15,6 +15,7 @@ import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types
 import { getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { arkLargeLoopLost } from "../loopPriority";
+import { hasBecomesLAbility } from "../legend1/set8NamedEffectsB";
 
 type Marks = NonNullable<NonNullable<GameState["xg6"]>["marks"]>;
 type Mark = Marks[number];
@@ -226,11 +227,11 @@ export function xg6CommandCategories<T extends string>(cardId: string, printed: 
 }
 
 /**
- * コマンドゾーンのカードが相手のパワーに足す数（マルチカテゴリの1を含む）。XG6-013 はカテゴリが追加されてマルチカテゴリになり（1）、
- * 「敵軍パワーは追加で2増える」（2）。それ以外は 0（呼び出し側の印刷のマルチカテゴリの判定に任せる）。
+ * コマンドゾーンのカードが相手のパワーに追加で足す数（マルチカテゴリの1は含まない）。XG6-013「敵軍パワーは追加で2増える」（2）。
+ * マルチカテゴリの1は、追加された WB・MA・ET を含む今のカテゴリで core/power.ts が数える。それ以外は 0。
  */
 export function xg6CommandPowerBonus(cardId: string): number {
-  return isSameCardIdentity(cardId, "XG6-013") ? 3 : 0;
+  return isSameCardIdentity(cardId, "XG6-013") ? 2 : 0;
 }
 
 /** XG6-020【究極の大冒険】「これが自軍エリアにある間、自分はダメージが10点になるまでゲームに負けない。」 */
@@ -287,7 +288,9 @@ export function xg6ArkIsLarge(state: Pick<GameState, "players" | "definitions"> 
   // ガンマジン等（ほかの L があれば L）とのループで、ターンプレイヤーが相手側を優先したら L にならない（atwiki/page-1186 Q6。rules/loopPriority.ts）。
   if (arkLargeLoopLost(state, instance.instanceId)) return false;
   const others = [...fieldUnitsOf(state, "player1"), ...fieldUnitsOf(state, "player2")].filter((c) => c.instanceId !== instance.instanceId);
-  return others.every((c) => sizeOf(state, c) === "S");
+  // ガンマジン等の※で付けた L（rules/sizeSync.ts）は印刷サイズで見る。ほかの本来の L が
+  // あればアークはどのみち L にならず、アークだけに支えられた L はこのループの優先で決まる（上の arkLargeLoopLost）。
+  return others.every((c) => (c.sizeFromSync && hasBecomesLAbility(state, c.cardId) ? sizeOf(state, { ...c, sizeOverride: undefined }) : sizeOf(state, c)) === "S");
 }
 
 function xg6cFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
@@ -325,17 +328,23 @@ function xg6cEffectiveSp(state: GameState, playerId: PlayerId, instance: CardIns
 /** XG6-060 カンドロイド◎「このターン、宣言したカテゴリを選んだコマンドに追加する。」（持ち主のこのターンの記録） */
 export const XG6_CANDROID_RULE_ID = "xg6_060_candroid_category";
 
-export function xg6TurnCommandCategories<T extends string>(player: PlayerState, cardId: string): T[] {
+/**
+ * タカカンで選んだコマンドに追加したカテゴリ。記録はコマンドの instanceId（同じカードが2枚あっても選んだ1枚だけ。2026-12-09 報告
+ * 「1つをマルチにしたのにパワーが2増えた」）。instanceId を渡さない呼び出し・instanceId のない古い記録は cardId で照合する。
+ */
+export function xg6TurnCommandCategories<T extends string>(player: PlayerState, card: string | { cardId: string; instanceId?: string }): T[] {
+  const cardId = typeof card === "string" ? card : card.cardId;
+  const instanceId = typeof card === "string" ? undefined : card.instanceId;
   return getPlayerModifiers(player)
     .filter((m) => m.kind === "rule" && m.ruleId === XG6_CANDROID_RULE_ID && m.scope === "turn")
-    .map((m) => (m as { payload?: { cardId?: string; category?: string } }).payload)
-    .filter((p) => !!p && p.cardId === cardId && !!p.category)
+    .map((m) => (m as { payload?: { cardId?: string; instanceId?: string; category?: string } }).payload)
+    .filter((p) => !!p && !!p.category && (instanceId !== undefined && p.instanceId !== undefined ? p.instanceId === instanceId : p.cardId === cardId))
     .map((p) => p!.category as T);
 }
 
 function commandHasDa(state: Pick<GameState, "players" | "definitions">, pid: PlayerId): boolean {
   const player = state.players[pid];
-  return player.command.some((c) => [...xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)), ...xg6TurnCommandCategories(player, c.cardId)].includes("DA"));
+  return player.command.some((c) => [...xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)), ...xg6TurnCommandCategories(player, c)].includes("DA"));
 }
 
 /**

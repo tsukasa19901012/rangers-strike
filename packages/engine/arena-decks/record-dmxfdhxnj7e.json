@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxfdhxnj7e",
+  "name": "対戦記録のデッキ（仮面ライダーイクサSM・オメデトロフィー・ダイナマッハ）",
+  "source": "本番の対戦記録 custom:dmxfdhxnj7e",
+  "entries": [
+    {
+      "cardId": "RK-318",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RM-033",
+      "count": 2
+    },
+    {
+      "cardId": "RS-195",
+      "count": 3
+    },
+    {
+      "cardId": "RS-252",
+      "count": 3
+    },
+    {
+      "cardId": "RS-280",
+      "count": 3
+    },
+    {
+      "cardId": "RS-282",
+      "count": 2
+    },
+    {
+      "cardId": "RS-332",
+      "count": 3
+    },
+    {
+      "cardId": "RS-446",
+      "count": 3
+    },
+    {
+      "cardId": "RS-472",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-060",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-060",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-060",
+      "count": 3
+    }
+  ]
+}

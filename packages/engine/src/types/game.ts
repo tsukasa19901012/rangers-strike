@@ -115,6 +115,11 @@ export type CardInstance = {
    * ※「Mユニットになり」を優先したとき（rules/xg3/xg3Fields.ts。atwiki/page-211 Q8）。
    */
   sizeOverride?: "S" | "M" | "L";
+  /**
+   * sizeOverride が rules/sizeSync.ts の後処理で付けたもの（条件で L/M になる継続効果: RS-558 ガンマジン等の※「自分か相手のLユニットが
+   * あれば」、RS-539【再生巨大化能力】、RS-527 バルジオンにライド、XG3-029 の※）。条件が崩れたら・場を離れたら外す。
+   */
+  sizeFromSync?: boolean;
   /** XG1-048【エレキ光線】で選ばれたターン番号（そのターンを終えるとき隣のユニットが撃破される）。 */
   electroBeamTurn?: number;
   /** XG7-001〜XG7-068 のこのターンだけの付与（クロス・ライドオフ不可。rules/xg7/xg7Types.ts）。 */
@@ -147,6 +152,11 @@ export type PlayerState = {
   lastZordDiscard?: { rushedInstanceId: string; instanceIds: string[] };
   /** 「＋」の追加条件を実行して動かしたカード（手札に戻す・ホールドする等。RS-558【鍵の持ち主の願い】）。 */
   lastZordExecuted?: { rushedInstanceId: string; instanceIds: string[] };
+  /**
+   * 追加条件を実行して満たしてラッシュしたユニット（手札からのラッシュも効果のラッシュも）。RS-558【鍵の持ち主の願い】のドローを
+   * 「ラッシュしたとき」の処理（events/emitUnitRushed.ts）で見て消す。
+   */
+  zordExecutedRushes?: string[];
   /** RS-432 隠流マキビシ: 現在のバトルフェイズが始まったときに受けていたダメージ（「そのバトルフェイズ中に受けたダメージ」）。 */
   damageAtBattlePhaseStart?: number;
   /** damage_gate_battle_entry: 敵軍ターン中にダメージを受けた（自軍ターン終了で消える）。 */
@@ -342,6 +352,8 @@ export type PendingMorph = {
   counterInstanceIdsAtOpen?: string[];
   /** モーフを1つ以上解決した（効果の解決に入った。R-TIME-03）。 */
   morphResolved?: boolean;
+  /** 効果で直接バトルエリアに出たユニットへのモーフ（EffectRushTrigger.battleEntry）。ラッシュされたユニットはバトルエリアにいる。 */
+  directBattleEntry?: boolean;
 };
 
 /** ライダーEXP vol.2 RK-127〜RK-147 の選択の続き（rules/rk/rk7UnitEffects.ts）。 */
@@ -378,8 +390,9 @@ export type PendingLeave = {
    * deck_top: 持ち主の山札の上（ピンクストーム等。R-MOVE-01）。
    * deck_bottom: 持ち主の山札の下（RS-489【宇宙忍法・箱次元】等。R-MOVE-01）。
    * battle: 効果でラッシュエリアからバトルエリアへ移される（ピットインダイブ。R-MOVE-01 — 移動も「場を離れる」）。
+   * hand: 持ち主の手札に戻す（rules/bounce.ts。「ユニットでなくなるとき」その場に留まる効果があるときだけここを通る）。
    */
-  toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle";
+  toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle" | "hand";
   leavingCardId: string;
   phasePlayerId: PlayerId;
   /** レジスト選択をスキップして捨札へ。 */
@@ -446,6 +459,21 @@ export type MutualDestructionMeta = {
   defenderIntent: PendingLeave;
   attackerIntent: PendingLeave;
   focusedBreakthroughQualifies: boolean;
+  /** 守り側がバトルの時点で「SPが空欄」だったか（RK-005 超電子ダイナモ。場を離れる前に測る）。古い状態にはない。 */
+  defenderSpBlankAtBattle?: boolean;
+  /**
+   * 相打ちでも「これがバトルで撃破したとき」を解決するための、バトルの時点の値（場を離れる前に測る。R-BTL-02「互いに相手を撃破したことになる」）。
+   * 古い状態にはない。
+   */
+  attackerBpAtBattle?: number;
+  defenderBpAtBattle?: number;
+  attackerSpAtBattle?: number;
+  defenderSpAtBattle?: number;
+  attackerSpBlankAtBattle?: boolean;
+  /** BP の比べ合いで攻撃側が守り側を撃破したか（自壊・効果の撃破は含まない）。 */
+  attackerDestroyedDefenderInBattle?: boolean;
+  /** BP の比べ合いで守り側が攻撃側を撃破したか。 */
+  defenderDestroyedAttackerInBattle?: boolean;
 };
 
 /** ゲーム続行前にプレイヤーが対象/オプションを選ぶ必要がある。 */
@@ -567,6 +595,8 @@ export type DslChoiceResume = {
     phasePlayerId: PlayerId;
     operationInstanceId?: string;
     triggerSourceInstanceId?: string;
+    /** 効果を発動した場のカード（同じカードが2枚あっても取り違えないため）。 */
+    sourceInstanceId?: string;
     discardOperation: boolean;
   };
   /** ラッシュ OP 解決後に捨札へ送るカード。 */
@@ -903,6 +933,8 @@ export type PendingEffectChoice = {
   set9aMeta?: Set9AChoiceMeta;
   /** RS-568 風雷丸【各々方、合体で御座る！】: 相手に見せた手札の L ユニットのカード（rules/legend1/set8NamedEffectsC.ts）。 */
   set8cRevealedInstanceId?: string;
+  /** RS-003 バトルダンス: ホールドするコマンドを選んだあと、ラッシュエリアに戻す S ユニット（rules/battleDance.ts）。 */
+  battleDanceUnitInstanceId?: string;
   playerId: PlayerId;
   effectId: string;
   sourceCardId: string;
@@ -1046,6 +1078,11 @@ export type PendingEffectChoice = {
    */
   refreshOnOpen?: { key: string; destroyedBattleBp?: number };
   /**
+   * ほかの選択の後ろで待っている間に書いておく、候補のカードがいた場所（候補のインスタンスID → "player1:field" 等）。
+   * 開いたときにその場所にもういない候補は外す（rules/waitingChoiceCandidates.ts）。
+   */
+  waitingFrom?: Record<string, string>;
+  /**
    * 撃破に関わる誘発のタイミング（R-TIME-01・R-DESTROY-02。rules/destroyTriggerTiming.ts）。
    * "destroyer" = 1.「撃破したとき」（撃破した側）、"destroyed" = 2.「撃破されたとき」（撃破された側。捨札を問わない）、
    * （3. 捨札へ移動）、"after_discard" = 4.「撃破されて捨札になったとき」「捨札になったとき」。
@@ -1147,6 +1184,8 @@ export type Set8DMeta = {
   amount?: number;
   /** カウンターの使用で捨札になったカード（RS-582【メー・メガロ】）。 */
   cardId?: string;
+  /** RS-582【メー・メガロ】: もう発動した自軍エリアのメーミィ（2体いれば1体ずつ発動する）。 */
+  meeDone?: string[];
   /** アタックの対象の付け替え（RS-583【災いを受け止める覚悟】）で保留しているバトル。 */
   battle?: PendingBattle;
   wingAttackFromRush?: boolean;
@@ -1193,6 +1232,11 @@ export type EnterBattleResume = {
   rideOff?: boolean;
   battleBeforeEnterInstanceIds: string[];
   from: EnterBattleResumeFrom;
+  /**
+   * ライドオフするかを選んだ後に遅らせた NC の判定だけを再開する（「出たとき」の残りの効果は進入時に処理済み）。
+   * ルール: R-BA-01「並び順はライドオフするかしないかを選んだ後で確定する」・grnrngr/faq-rider-1 RK-017 Q3。
+   */
+  ncOnly?: boolean;
 };
 
 export type PendingBattleEntry = {
@@ -1203,6 +1247,8 @@ export type PendingBattleEntry = {
   resumeEnterBattle?: EnterBattleResume;
   /** RS-451: 可能ならこのユニットへアタックする。 */
   requiredDefenderInstanceId?: string;
+  /** ライドオフするかしないかを選び終えた（並び順が確定した）。もう一度ライドオフの選択を開かない。 */
+  rideOffDecided?: boolean;
 };
 
 /** ライドしたままバトル進入後、RC 発動のためのライドオフ選択。 */
@@ -1306,7 +1352,8 @@ export type PendingCommandPayment = {
 export type PendingRegister = {
   ownerPlayerId: PlayerId;
   instanceId: string;
-  fromZone: "battle";
+  /** バトルエリア、またはラッシュエリアでバトルして撃破された場合はラッシュエリア（R-KW-RESIST-02）。 */
+  fromZone: "battle" | "rush";
   leavingCardId: string;
   phasePlayerId: PlayerId;
   followUpAttackerLeave?: PendingLeave["followUpAttackerLeave"];
@@ -1622,6 +1669,11 @@ export type GameState = {
   /** クロスギャザー XG5 の継続中の効果・まだ開いていない発動（rules/xg5/xg5Types.ts）。 */
   xg5?: import("../rules/xg5/xg5Types").Xg5State;
   /** プロモーションカードの、まだ開いていない発動（XP-013【キョウリュウマル】等。rules/promo/promoAfterAction.ts）。 */
+  /**
+   * 効果でラッシュエリアからバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」の効果を、
+   * その効果の処理を終えてから、出た順に発動させる待ち行列（rules/effectEnteredBattle.ts。2026-12-12 利用者決定）。
+   */
+  effectEnteredBattleQueue?: Array<{ playerId: PlayerId; instanceId: string; battleBeforeEnterInstanceIds: string[]; resumeFrom?: EnterBattleResumeFrom }>;
   promoPendingTriggers?: Array<{ kind: string; playerId: PlayerId; sourceInstanceId: string; phasePlayerId: PlayerId; data?: Readonly<Record<string, unknown>> }>;
   /** RK-153【車両強奪】で選ばれたユニット（次の相手のスタートフェイズに戻せない。rules/rk/rk8UnitEffects.ts）。 */
   rk8Seized?: Array<{ playerId: PlayerId; instanceId: string }>;
@@ -1657,6 +1709,11 @@ export type EffectRushTrigger = {
    * （「ラッシュしたとき」の効果の選択待ちの後に開く、R-RUSH-30）。
    */
   windowOnly?: boolean;
+  /**
+   * ラッシュエリアを経ずに効果で直接バトルエリアに出たユニット（RK-061【一本釣り】・RS-194【ビートハンマー】等）。
+   * ラッシュされたユニットとして「ラッシュされたとき」の窓（モーフ・カウンター）を開く（R-KW-MORPH-01、R-RUSH-02、R-RUSH-22）。
+   */
+  battleEntry?: boolean;
 };
 
 /** 効果でラッシュエリアに出せるカードの置き場。 */
@@ -1693,13 +1750,22 @@ export type PendingEffectRush = {
     direction: "up" | "down" | "extended";
     needed: number;
     chosen: string[];
+    /** 送り先（「自軍ゾーンに送る」XG2-005〜007 では "discard" がパワーゾーン）。「それぞれ」では次に選ぶ1体の送り先。 */
     destination?: "command" | "discard";
+    /** 送り先を選ぶ追加条件（「コマンドゾーンに送るか捨札にする」「自軍ゾーンに送る」）。 */
+    destinationChoice?: boolean;
+    /** 「それぞれ」: 1体ごとに送り先を選ぶ（grnrngr/faq-card-4 RS-196 Q2）。 */
+    perUnitDestination?: boolean;
+    /** 「それぞれ」: chosen の各素材の送り先。 */
+    destinations?: ("command" | "discard")[];
     /** RS-359 デンジ犬アイシー【最後の手段】で山札から捨札にして「捨札にしたことにした」素材の数。 */
     icyCount?: number;
     /** デンジ犬アイシーを捨札にして、山札から素材のカードを選んでいる途中のアイシー。 */
     icyPending?: string;
     /** デンジ犬アイシーで山札から捨札にした素材のカード（合体の枠の割り当てに使う）。 */
     icyChosen?: string[];
+    /** 追加条件「追加で自軍コマンドをNつホールドする」を実行している（母艦の代わりのホールドではない。RS-558 のドローに使う）。 */
+    extraHold?: boolean;
   };
 };
 
@@ -1748,6 +1814,8 @@ export type TurnEndProgress = {
   set8dQueue?: string[];
   /** RS-360【宇宙で一番美しいのは誰？】で、まだ選んで撃破していない回数（未計算なら undefined）。 */
   hedrianLeft?: number;
+  /** RS-288【ドラゴンハーレー】で、もう選択を開いた自軍ラッシュエリアのコピー（1枚ずつ発動する。rules/errataCardEffects.ts）。 */
+  dragonHarleyDone?: string[];
   /** 第8弾 RS-567【消身の術】の「相手がそのターンを終えたとき」の選択のうち未処理のもの（rules/legend1/set8NamedEffectsC.ts）。 */
   set8cQueue?: string[];
   /** RS 以外のラインの「自分がターンを終えるとき」の選択（XP-026 の※）のうち未処理のもの（rules/legend1/otherLinesNamedEffects.ts）。 */

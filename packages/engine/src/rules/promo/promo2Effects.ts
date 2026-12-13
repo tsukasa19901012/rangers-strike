@@ -3,6 +3,7 @@
  * （cardSpec PROMO2-SX-SR の監査）。起点は DSL の grant_keyword（`promo::<ID>::name`。rules/promo/promoRegistry.ts）と、
  * rules/promo/promoHooks.ts の継続効果の登録。
  */
+import { payMirrorWorldTarget } from "../mirrorWorldSelection";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -16,9 +17,12 @@ import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
 import { spBecomesInZone } from "../fractionalSp";
 import { isSmallUnitNow, turnPlayerOf } from "../legend1/set6NamedEffectsB";
-import { applyUnitLeave } from "../pendingChoices";
+import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { recordReveal } from "../revealNotice";
+import type { ChoiceOutcome } from "../rm/rm1Effects";
 import { patchPlayer } from "../playerPatches";
 import {
+  appendResume,
   base,
   close,
   ctxBase,
@@ -32,6 +36,7 @@ import {
   selectableEnemy,
   shuffleDeck,
   simpleSkip,
+  skipLog,
 } from "../rm/rm1Effects";
 import { applyZorobTopDeckReveal } from "../batch06FieldEffects";
 import { plasmaShockwaveActive, srBigBatonHasFeature } from "../srEffects";
@@ -50,9 +55,12 @@ import {
   registerPromoBpBonus,
   registerPromoChoice,
   registerPromoDeckRevealIntercept,
+  deckRevealStep,
+  registerDeckTopSwapsStarter,
   registerPromoFieldAbility,
   registerPromoKeyword,
   registerPromoKeywordGrant,
+  runDeckRevealContinuation,
 } from "./promoRegistry";
 
 function onField(state: GameState, playerId: PlayerId, unit: Pick<CardInstance, "instanceId">): boolean {
@@ -211,7 +219,7 @@ registerPromoKeyword("SX-004::sonic_samurai", (state, ctx) => {
 
 function commandCats(state: GameState, playerId: PlayerId): Set<string> {
   const p = state.players[playerId];
-  return new Set(p.command.flatMap((c) => effectiveCommandCategories(p, state.definitions, c.cardId) as string[]));
+  return new Set(p.command.flatMap((c) => effectiveCommandCategories(p, state.definitions, c) as string[]));
 }
 
 function isCjx(state: GameState, playerId: PlayerId, unit: CardInstance): boolean {
@@ -262,6 +270,8 @@ registerPromoChoice(
 // 「必要パワーを満たしていないSユニットとSビークルを可能な限りすべて選び、捨札にする。」（atwiki/page-2269）
 // 敵味方を問わない。満たしているかは持ち主のパワーの数（R-POW-01）と印刷の必要パワーの数字で比べる。「選び」なので選ばれない敵軍のカード
 // （ブレイカー等）は残る。捨札は撃破ではない。
+// RK-016 ミラーワールドの能力を持つ敵軍ユニットも「選ぶ」ので、選ぶにはコマンドのホールドが要る（ユーザー決定 2026-12-09）。
+// 「可能な限りすべて」なので、払えるうちは並び順（バトルエリア→ラッシュエリア）に払って選び、払えなくなったら残す。
 
 registerPromoKeyword("SX-006::time_police", (state, ctx) => {
   let next = state;
@@ -273,6 +283,11 @@ registerPromoKeyword("SX-006::time_police", (state, ctx) => {
       if (!d || (d.type !== "unit" && d.type !== "vehicle") || unitSizeOf(state.definitions, c) !== "S") continue;
       if (parsePowerCost(d.powerCost) <= power) continue;
       if (pid !== ctx.playerId && !selectableEnemy(state, ctx.playerId, ctx.sourceCardId, c)) continue;
+      if (pid !== ctx.playerId) {
+        const paid = payMirrorWorldTarget(next, ctx.playerId, c.instanceId);
+        if (!paid) continue;
+        next = paid;
+      }
       hits.push(`${pid}|${c.instanceId}`);
     }
   }
@@ -342,7 +357,7 @@ function trilogyCats(state: GameState, ctx: GrantKeywordContext): Set<string> {
   for (const id of paid) {
     const command = p.command.find((c) => c.instanceId === id);
     if (command) {
-      for (const c of effectiveCommandCategories(p, state.definitions, command.cardId)) cats.add(c);
+      for (const c of effectiveCommandCategories(p, state.definitions, command)) cats.add(c);
       continue;
     }
     const unit = [...p.battle, ...p.rush].find((c) => c.instanceId === id);
@@ -689,4 +704,86 @@ registerPromoChoice(
     return { state: proceed(applyZorobTopDeckReveal(next, playerId, instanceId), pending), log: logFor(state, playerId, "SR-006", `${BUNSHIN}:${instanceId}`) };
   },
   simpleSkip((state, pending) => applyZorobTopDeckReveal(state, pending.playerId, (pending.promoMeta?.top as string | undefined) ?? "")),
+);
+
+// 山札の上から N 枚をオモテにして使う効果（RK-190 フォッグマザー【孵化を迎える厄災】ほか。promoRegistry.ts startDeckTopSwaps）では、
+// 1 枚オモテになるたびに分身魔球を発動できる。i 枚目（山札の上から i 番目）について選ぶ。選んだ手札のカードはその位置に置いた
+// ものとして元の効果が処理する（上の RS-367 と同じ）。見送れば次の 1 枚へ。count 枚終わったら元の効果の続きへ。
+const BUNSHIN_EACH = "sr006_bunshin_makyu_each";
+
+type BunshinEachMeta = { i: number; count: number; key: string; orig: PendingEffectChoice };
+
+function openBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): GameState | null {
+  const { orig } = meta;
+  const playerId = orig.playerId;
+  const p = state.players[playerId];
+  const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
+  const top = p.deck[meta.i];
+  if (!fm || !top || meta.i >= meta.count) return null;
+  const choice: PendingEffectChoice = {
+    ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),
+    effectId: BUNSHIN_EACH,
+    kind: "select_hand",
+    // 先頭はオモテにしたカード自身（それを選べば元の効果の対象は変わらない）。
+    validInstanceIds: [top.instanceId, ...p.hand.map((c) => c.instanceId)],
+    viewedInstanceIds: [top.instanceId],
+    selectCount: 1,
+    optional: true,
+    promoMeta: { ...meta, top: top.instanceId },
+    resumeChoice: resume,
+  };
+  // ほかの選択が開いていれば（同時に誘発した効果等）、その後に積む。
+  if (state.pendingEffectChoice) return { ...state, pendingEffectChoice: appendResume(state.pendingEffectChoice, choice) };
+  return openEffectChoice(state, choice);
+}
+
+/** 次のカードの分身魔球を開く。最後まで済んだら元の効果の続き（resume は分身魔球の後で待っていた選択）。 */
+function nextBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): ChoiceOutcome {
+  for (let i = meta.i + 1; i < meta.count; i++) {
+    const opened = openBunshinEach(state, { ...meta, i }, resume);
+    if (opened) return { state: opened };
+  }
+  const orig: PendingEffectChoice = resume ? { ...meta.orig, resumeChoice: meta.orig.resumeChoice ? appendResume(resume, meta.orig.resumeChoice) : resume } : meta.orig;
+  const step = deckRevealStep(meta.key);
+  if (step) return { state: proceed(step(state, orig.promoMeta?.stepCtx), orig) };
+  return runDeckRevealContinuation(meta.key, state, orig);
+}
+
+registerDeckTopSwapsStarter((state, pending, count, key, from = 0) => openBunshinEach(state, { i: from, count: from + count, key, orig: pending }));
+
+registerPromoChoice(
+  BUNSHIN_EACH,
+  (state, playerId, instanceId) => {
+    const pending = state.pendingEffectChoice!;
+    const meta = pending.promoMeta as unknown as BunshinEachMeta & { top: string };
+    let next = close(state, pending);
+    const p = next.players[playerId];
+    const top = p.deck[meta.i];
+    if (top && top.instanceId === meta.top && instanceId !== meta.top) {
+      // オモテにしたカードを手札に加え、選んだ手札のカードを相手に見せて、その位置に（オモテにしたカードのかわりに）置く。
+      const chosen = p.hand.find((c) => c.instanceId === instanceId);
+      if (!chosen) return { error: "invalid_target" };
+      next = patchPlayer(next, playerId, (q) => ({
+        ...q,
+        deck: q.deck.map((c, i) => (i === meta.i ? { ...chosen, faceDown: false } : c)),
+        hand: [...q.hand.filter((c) => c.instanceId !== instanceId), { ...top, faceDown: false }],
+      }));
+      next = recordReveal(next, {
+        playerId,
+        ownerId: playerId,
+        sourceCardId: "SR-006",
+        effectLabel: "超忍法・分身魔球",
+        from: "hand",
+        cards: [{ instanceId: chosen.instanceId, cardId: chosen.cardId, destination: "deck_top" }],
+      });
+    }
+    next = { ...next, log: [...next.log, logFor(state, playerId, "SR-006", `${BUNSHIN_EACH}:${instanceId}`)] };
+    return nextBunshinEach(next, meta, pending.resumeChoice);
+  },
+  (state, playerId) => {
+    const pending = state.pendingEffectChoice!;
+    const meta = pending.promoMeta as unknown as BunshinEachMeta;
+    const next = close(state, pending);
+    return nextBunshinEach({ ...next, log: [...next.log, skipLog(state, playerId, "SR-006", BUNSHIN_EACH)] }, meta, pending.resumeChoice);
+  },
 );

@@ -8,6 +8,7 @@ import { measureText } from "../text/wrap";
 import { dropCardName, dropSharedEnd, popupCardInfo, variantLabels, type GuiView } from "./guiMatch";
 import { parseSharePayload } from "./share";
 import { computeWebDeckGeometry, computeWebGuiGeometry } from "../view/webGui";
+import { cardTile } from "../view/gui";
 
 const VITA = { width: 480, height: 272 };
 
@@ -475,6 +476,23 @@ describe("rush with an extra command hold", () => {
   });
 });
 
+describe("forced choice whose every target is behind Mirror World", () => {
+  // User report 2026-12-08 (share awbi4unh) 「CPUエラー」: XG2-071 ディエンド's forced destroy could only pick RK-119 ギガゼール, stacked
+  // on the enemy's RK-016 ミラーワールド, and the CPU had no released command to hold. The only legal move was skip_effect_choice,
+  // which the engine refused as not_optional, so the CPU showed 「CPUエラー: CPU が行動できません」 and the match froze.
+  it("lets the CPU end the choice without picking and play on", () => {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg2-071-mirror-world.json", import.meta.url), "utf8")))!);
+    const session = app.session!;
+    expect(session.state.pendingEffectChoice?.effectId).toBe("xg2_071_destroy");
+    const first = session.cpuStep();
+    expect(first).toMatchObject({ ok: true });
+    expect(session.state.pendingEffectChoice).toBeUndefined();
+    expect(session.state.players.player1.battle.map((c) => c.instanceId)).toContain("RK-119-4");
+    for (let i = 0; i < 40 && session.turnOwner() === "cpu" && !session.over; i++) expect(session.cpuStep()).toMatchObject({ ok: true });
+  });
+});
+
 describe("battle phase that cannot end yet", () => {
   // RS-022 アースの力「すべてのユニットは可能なら毎ターンバトルエリアに出る」: ホールドして出せるなら出す義務がある（公式 FAQ1 RS-022）。
   // エンジンは出すまで end_phase を出さないので、以前は終了ボタンが効かず、理由も出ず止まって見えた。
@@ -618,6 +636,52 @@ describe("cards an effect shows", () => {
     // Picking the card itself does nothing; the buttons still answer the choice.
     app.dispatch(input.confirm);
     expect(session.state.pendingEffectChoice?.effectId).toBe("rm017_omedetrophy");
+  });
+
+  it("shows face-down power face down in XG5-068 ナイトサバイブ's power window, and picking one still discards it", () => {
+    // 2026-12-08 report (share vCTrqXAf): ウラ向きのパワーが表向きで選べた。ウラ向きのカードはウラ向きのまま選ぶ。
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg5-068-knight-survive.json", import.meta.url), "utf8")))!);
+    const session = app.session!;
+    expect(session.state.pendingEffectChoice?.effectId).toBe("xg5_068_survive_power");
+    const power = session.state.players.player1.power;
+    const down = power.filter((c) => c.faceDown).map((c) => c.instanceId);
+    expect(down.length).toBe(2);
+    const dialog = app.view().gui!.dialog!;
+    const byId = new Map(dialog.cards.map((c) => [c.instanceId, c]));
+    for (const card of power) {
+      const tile = byId.get(card.instanceId)!;
+      expect(tile.kind === "hidden").toBe(!!card.faceDown);
+      if (card.faceDown) expect(tile.name).toBe("");
+    }
+    // The detail pane of a focused face-down card shows nothing either.
+    const index = dialog.cards.findIndex((c) => c.instanceId === down[0]);
+    app.dispatch(input.select(index, false));
+    const art = app.view().gui!.detailArt;
+    expect(!art || art.hidden).toBe(true);
+    expect(app.view().gui!.detailFull).toBeUndefined();
+    const damage = session.state.players.player1.damage;
+    app.dispatch(input.select(index, true));
+    expect(session.state.pendingEffectChoice?.effectId).not.toBe("xg5_068_survive_power");
+    expect(session.state.players.player1.power.some((c) => c.instanceId === down[0])).toBe(false);
+    expect(session.state.players.player1.discard.some((c) => c.instanceId === down[0])).toBe(true);
+    expect(session.state.players.player1.damage).toBe(damage - 1);
+  });
+
+  it("draws every face-down card as a card back, whatever zone and whoever looks (power, stacked, resident)", () => {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg5-068-knight-survive.json", import.meta.url), "utf8")))!);
+    const state = app.session!.state;
+    const fit = { maxWidthPx: 60, fontPx: 12 };
+    for (const card of [...state.players.player1.power, ...state.players.player2.power]) {
+      for (const player of ["player1", "player2"] as const) {
+        for (const zone of ["power", "operation", "operation:stack", "battle:stack"]) {
+          const tile = cardTile(testEngine, state, player, zone, card, fit);
+          expect(tile.kind === "hidden").toBe(!!card.faceDown);
+          if (card.faceDown) expect(tile.name).toBe("");
+        }
+      }
+    }
   });
 
   it("says whose deck the card is from in XG2-048 レーダーアイ's top/bottom windows, and both windows resolve", () => {
@@ -1258,6 +1322,53 @@ describe("rush paid with a コール unit chosen first", () => {
   });
 });
 
+describe("コール pays the category of a 「追加で自軍コマンドを1つホールド」 unit (XG7-014 → XG7-019)", () => {
+  // Shared board 2026-12-08 (dc27t7hW): one released command (XG3-076), マジレッド XG7-014 (※コールMA) in the rush
+  // area, XG7-019 ゴセイレッド×ゴセイピンク (MA, 2+, 追加で自軍コマンドを1つホールド) in hand. The released command
+  // pays the extra hold and マジレッド the MA hold, but the rush was not offered at all (neither from the hand card nor from
+  // the コール window): the extra-hold command stayed among the category payers and the legality check picked it first.
+  function board(): AppController {
+    const app = startGui(5);
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-call-extra-hold.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+  function tileAt(app: AppController, id: string): { row: number; slot: number } {
+    const gui = app.view().gui!;
+    const row = gui.rows.findIndex((r) => r.tiles.some((t) => t.instanceId === id));
+    return { row, slot: gui.rows[row]!.tiles.findIndex((t) => t.instanceId === id) };
+  }
+  function expectRushed(app: AppController): void {
+    const state = app.session!.state;
+    const me = state.players.player1;
+    expect(state.pendingCommandPayment).toBeUndefined();
+    expect(me.rush.map((c) => c.instanceId)).toContain("XG7-019-24");
+    expect(me.rush.find((c) => c.instanceId === "XG7-014-23")!.commandHeld).toBe(true);
+    expect(me.command.find((c) => c.instanceId === "XG3-076-17")!.commandHeld).toBe(true);
+  }
+
+  it("lists XG7-019 in マジレッド's コール window and rushes it", () => {
+    const app = board();
+    const at = tileAt(app, "XG7-014-23");
+    app.dispatch(input.focusTile(at.row, at.slot));
+    app.dispatch(input.confirm);
+    app.dispatch(input.select(0, true));
+    const cards = app.view().gui!.dialog!.cards.map((c) => c.instanceId);
+    expect(cards).toContain("XG7-019-24");
+    app.dispatch(input.select(cards.indexOf("XG7-019-24"), true));
+    expectRushed(app);
+  });
+
+  it("offers the rush from the hand card too; its payment window has only マジレッド", () => {
+    const app = board();
+    const rushes = app.session!.humanOptions().filter((o) => o.action.type === "initiate_command_payment" && o.action.sourceInstanceId === "XG7-019-24");
+    expect(rushes.length).toBeGreaterThan(0);
+    const started = testEngine.applyAction(app.session!.state, rushes[0]!.action);
+    expect(started.state!.pendingCommandPayment!.validInstanceIds).toEqual(["XG7-014-23"]);
+    app.dropCard("XG7-019-24", { instanceId: "XG7-014-23" });
+    expectRushed(app);
+  });
+});
+
 describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush area", () => {
   // Shared board 2026-11-29: 赤射 gave カブトRF 「レッド」, so ダイタンケン could rush from its popup
   // (begin_zord_setup), but dragging it to the rush area said 「そこへは動かせません」.
@@ -1554,5 +1665,246 @@ describe("dropSharedEnd", () => {
     expect(dropSharedEnd(["パワーにチャージ"])).toEqual(["パワーにチャージ"]);
     // Nothing left to tell them apart: unchanged.
     expect(dropSharedEnd(["Aにチャージ", "Bにチャージ"])).toEqual(["Aにチャージ", "Bにチャージ"]);
+  });
+});
+
+describe("sending a unit to a zone for a rush: the unit first, then the zone (XG2-005 スカイアルファー, XG2-006 キャリアベータ)", () => {
+  // 2026-12-08/09: 「自軍Sユニット…を自軍ゾーンに送る」 asked the zone first and called the power zone 「行き先:捨札」.
+  // The window now lists the S units; picking one opens 「「…」の送り先を選ぶ」 with the power and command zones.
+  function board(card: string, units: string[]): AppController {
+    const app = startGui(5);
+    const session = app.session!;
+    const s = structuredClone(session.state);
+    const p = s.players.player1;
+    let n = 0;
+    const mk = (cardId: string) => ({ instanceId: `${cardId}-z${n++}`, cardId });
+    p.hand = [mk(card)];
+    p.rush = units.map(mk);
+    p.battle = [];
+    p.power = Array.from({ length: 8 }, () => ({ ...mk("XG2-010"), faceDown: true }));
+    p.command = [{ ...mk("XG2-001"), commandHeld: false }];
+    s.phase = "rush";
+    s.activePlayer = "player1";
+    s.pendingEffectChoice = undefined;
+    session.loadState(s);
+    const begin = session.humanOptions().findIndex((o) => o.action.type === "begin_zord_setup");
+    expect(begin).toBeGreaterThanOrEqual(0);
+    session.chooseHuman(begin);
+    return app;
+  }
+  const pickRow = (app: AppController, text: string) => {
+    const list = app.view().gui!.list!;
+    const row = list.rows.findIndex((r) => r.text.includes(text));
+    if (row < 0) throw new Error(`no row 「${text}」 in ${list.rows.map((r) => r.text).join(" / ")}`);
+    app.dispatch(input.select(row, true));
+  };
+
+  it("lists the S unit with no zone buttons, then asks its zone", () => {
+    const app = board("XG2-005", ["XG2-002"]);
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.titleLines.map((l) => l.text).join("")).toContain("自軍ゾーンに送る自軍Sユニットを選ぶ");
+    expect(dialog.cards.map((c) => c.cardId)).toEqual(["XG2-002"]);
+    expect(dialog.buttons.map((b) => b.text).join(" / ")).not.toMatch(/ゾーンに送る|行き先/);
+    app.dispatch(input.confirm);
+    const list = app.view().gui!.list!;
+    expect(list.title).toContain("「ファイブブルー」の送り先を選ぶ");
+    expect(list.rows.map((r) => r.text)).toEqual(expect.arrayContaining(["パワーゾーンに送る（オモテ向き）", "コマンドゾーンに送る（リリース状態）"]));
+    pickRow(app, "パワーゾーン");
+    const me = app.session!.state.players.player1;
+    expect(app.session!.state.pendingZordSetup).toBeUndefined();
+    expect(me.power.find((c) => c.cardId === "XG2-002")?.faceDown).toBeFalsy();
+  });
+
+  it("asks each of the two units in turn (それぞれ)", () => {
+    const app = board("XG2-006", ["XG2-002", "XG2-003"]);
+    const focusCard = (cardId: string) => {
+      const dialog = app.view().gui!.dialog!;
+      const index = dialog.cards.findIndex((c) => c.cardId === cardId);
+      app.dispatch(input.select(index, true));
+    };
+    focusCard("XG2-002");
+    pickRow(app, "コマンドゾーン");
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("（2体目）");
+    focusCard("XG2-003");
+    pickRow(app, "パワーゾーン");
+    const state = app.session!.state;
+    if (state.pendingCommandPayment) app.dispatch(input.confirm);
+    const me = app.session!.state.players.player1;
+    expect(me.command.map((c) => c.cardId)).toContain("XG2-002");
+    expect(me.power.map((c) => c.cardId)).toContain("XG2-003");
+    expect(me.rush.map((c) => c.cardId)).toContain("XG2-006");
+  });
+});
+
+describe("morph on a unit put straight into the battle area (RK-061)", () => {
+  // 2026-12-09 shared board (uDCPUMBY): 電王RF rides マシンデンバード, rides off and its RC【一本釣り】 puts the CPU's
+  // デンオウモモタロス from the power zone into the CPU battle area. That unit counts as rushed, so the human's
+  // 仮面ライダーディケイド (※モーフ) in the rush area may swap; the morph window never opened before.
+  it("opens the human's morph window after 一本釣り and goes back to the battle entry", () => {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk061-morph.json", import.meta.url), "utf8")))!;
+    app.startSharedMatch(payload);
+    for (let i = 0; i < 5; i++) app.tick();
+    const session = app.session!;
+    const choose = (pred: (a: { type: string } & Record<string, unknown>) => boolean) => {
+      const index = session.humanOptions().findIndex((o) => pred(o.action as { type: string } & Record<string, unknown>));
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(session.chooseHuman(index).ok).toBe(true);
+    };
+    choose((a) => a.type === "mount_ride" && a.riderInstanceId === "RK-061-14");
+    choose((a) => a.type === "resolve_ride_off_choice" && a.rideOff === true);
+    choose((a) => a.type === "resolve_effect_choice" && a.instanceId === "XG2-081-70");
+    expect(session.state.players.player2.battle.map((c) => c.instanceId)).toContain("XG2-081-70");
+    expect(session.state.pendingEffectChoice?.effectId).toBe("morph_replacement");
+    expect(session.state.pendingEffectChoice?.sourceInstanceId).toBe("XG2-077-36");
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual(["XG1-070-26", "XG1-070-27"]);
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 30; i++) app.tick();
+    expect(session.state.players.player1.rush.map((c) => c.instanceId)).toContain("XG1-070-26");
+    expect(session.state.pendingMorph).toBeUndefined();
+    expect(session.humanOptions().some((o) => o.action.type === "battle" && (o.action as { attackerInstanceId?: string }).attackerInstanceId === "RK-061-14")).toBe(true);
+  });
+});
+
+describe("RS-605 異次元からの翼 でスカイアルファーを出す: 送るユニットを選んでから送り先（パワーゾーン／コマンドゾーン）を選ぶ", () => {
+  // 2026-12-10 X の不具合報告「スカイアルファーの追加条件、また強制的にパワーに送られました」: 効果で出すときは送り先を聞かずに
+  // パワーゾーンへ送っていた（engine rules/effectRush.ts）。手札からのラッシュと同じく、ユニット → 送り先の順に選ぶ。
+  function board(): AppController {
+    const app = startGui(5);
+    const session = app.session!;
+    const s = structuredClone(session.state);
+    const p = s.players.player1;
+    let n = 0;
+    const mk = (cardId: string) => ({ instanceId: `${cardId}-w${n++}`, cardId });
+    p.hand = [mk("RS-605")];
+    p.deck = [mk("XG2-005"), ...p.deck.slice(0, 5)];
+    p.rush = ["XG2-002", "XG2-003"].map(mk);
+    p.battle = [];
+    p.power = Array.from({ length: 8 }, () => ({ ...mk("XG2-010"), faceDown: true }));
+    p.command = [{ ...mk("XG2-001"), commandHeld: false }, { ...mk("RS-610"), commandHeld: false }];
+    s.phase = "rush";
+    s.activePlayer = "player1";
+    s.pendingEffectChoice = undefined;
+    session.loadState(s);
+    session.chooseHuman(session.humanOptions().findIndex((o) => o.action.type === "initiate_command_payment"));
+    for (let i = 0; i < 4 && !session.state.pendingEffectChoice; i++) {
+      const k = session.humanOptions().findIndex((o) => o.action.type === "resolve_command_payment" || o.action.type === "play_operation");
+      expect(k).toBeGreaterThanOrEqual(0);
+      session.chooseHuman(k);
+    }
+    expect(session.state.pendingEffectChoice?.effectId).toBe("rs605_wing_from_deck");
+    app.dispatch(input.confirm); // スカイアルファーを選ぶ
+    return app;
+  }
+
+  for (const [zone, where] of [["パワーゾーン", "power"], ["コマンドゾーン", "command"]] as const) {
+    it(`ファイブブルーを選び、${zone}に送る`, () => {
+      const app = board();
+      const dialog = app.view().gui!.dialog!;
+      expect(dialog.titleLines.map((l) => l.text).join("")).toContain("「スカイアルファー」の追加条件: 送るユニットと送り先を選ぶ");
+      expect(dialog.cards.map((c) => c.cardId)).toEqual(["XG2-002", "XG2-003"]);
+      app.dispatch(input.confirm);
+      const list = app.view().gui!.list!;
+      expect(list.title).toContain("「ファイブブルー」の送り先を選ぶ");
+      expect(list.rows.map((r) => r.text)).toEqual(expect.arrayContaining(["パワーゾーンに送る（オモテ向き）", "コマンドゾーンに送る（リリース状態）"]));
+      const row = list.rows.findIndex((r) => r.text.startsWith(zone));
+      app.dispatch(input.select(row, true));
+      const me = app.session!.state.players.player1;
+      expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+      expect(me.rush.map((c) => c.cardId)).toContain("XG2-005");
+      expect(me[where].map((c) => c.cardId)).toContain("XG2-002");
+      expect(me.rush.map((c) => c.cardId)).toContain("XG2-003");
+    });
+  }
+});
+
+describe("ウイングのホールドの後、バトルエリアに出たときと同じアタックのポップアップが開く", () => {
+  // 2026-12-11「アタックと同じ挙動やUIにしたい」: ホールドしても何も開かず、ユニットをもう一度押すと「ウイングのホールドをやめる」が
+  // 先頭に選ばれたポップアップが出ていた。
+  function board(): AppController {
+    const app = startGui(5);
+    const session = app.session!;
+    const s = session.state;
+    session.loadState({
+      ...s,
+      turn: 5,
+      activePlayer: "player1",
+      phase: "battle",
+      pendingBattleEntry: undefined,
+      players: {
+        player1: { ...s.players.player1, rush: [{ instanceId: "W1", cardId: "RS-666" }, { instanceId: "N1", cardId: "RS-110" }], battle: [] },
+        player2: { ...s.players.player2, rush: [], battle: [{ instanceId: "E1", cardId: "RS-055" }, { instanceId: "E2", cardId: "RS-055" }] },
+      },
+    });
+    return app;
+  }
+  const tileAt = (gui: GuiView, id: string) => {
+    const row = gui.rows.findIndex((r) => r.tiles.some((t) => t.instanceId === id));
+    return { row, slot: gui.rows[row]!.tiles.findIndex((t) => t.instanceId === id) };
+  };
+  const pressRow = (app: AppController, text: string) => {
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    const index = rows.findIndex((t) => t.includes(text));
+    if (index < 0) throw new Error(`no popup row 「${text}」 in ${rows.join(" / ")}`);
+    for (let i = 0; i < index; i++) app.dispatch(input.next);
+    app.dispatch(input.confirm);
+  };
+  const hold = (app: AppController) => {
+    const w = tileAt(app.view().gui!, "W1");
+    app.dispatch(input.focusTile(w.row, w.slot, true));
+    pressRow(app, "ウイングのためホールド");
+  };
+
+  it("ホールドするとアタックが先頭のポップアップが開き、光っている敵を押すとそのままアタックする", () => {
+    const app = board();
+    hold(app);
+    const gui = app.view().gui!;
+    expect(app.session!.state.players.player1.rush.find((c) => c.instanceId === "W1")?.commandHeld).toBe(true);
+    expect(gui.battleEntry).toBe(true);
+    expect(gui.popup!.title).toBe("ジェットラスがウイングでアタック");
+    const rows = gui.popup!.rows.map((r) => r.text);
+    expect(rows[0]).toBe("アタック（相手を選ぶ）");
+    // ウイングのホールドは取り消せない（R-KW-WING-04、2026-12-12 利用者決定）。
+    expect(rows).not.toContain("ウイングのホールドをやめる");
+    const e2 = tileAt(gui, "E2");
+    app.dispatch(input.focusTile(e2.row, e2.slot, true));
+    expect(app.session!.state.log.some((l) => l.startsWith("player1|battle|RS-666|"))).toBe(true);
+    expect(app.session!.state.players.player2.battle.map((c) => c.instanceId)).toEqual(["E1"]);
+  });
+
+  it("「アタック（相手を選ぶ）」はバトルエリアに出たときと同じく盤面で相手を選ぶ", () => {
+    const app = board();
+    hold(app);
+    app.dispatch(input.confirm);
+    expect(app.view().gui!.footer).toContain("アタックする相手");
+    expect(app.view().gui!.rows.flatMap((r) => r.tiles.filter((t) => t.targetable).map((t) => t.instanceId))).toEqual(["E1", "E2"]);
+  });
+
+  it("閉じれば盤面に戻り、ユニットを押せば今までどおりの操作が出る（ポップアップは1回のホールドで1回）", () => {
+    const app = board();
+    hold(app);
+    app.dispatch(input.cancel);
+    expect(app.view().gui!.popup).toBeUndefined();
+    app.dispatch(input.next);
+    expect(app.view().gui!.popup).toBeUndefined();
+    const w = tileAt(app.view().gui!, "W1");
+    app.dispatch(input.focusTile(w.row, w.slot, true));
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    expect(rows).toContain("アタック");
+    expect(rows).not.toContain("ウイングのホールドをやめる");
+  });
+
+  it("敵のカードへドラッグしたときはポップアップを開かずにホールドからアタックまで進む", () => {
+    const app = board();
+    app.dropCard("W1", { zone: "player2:battle", instanceId: "E1" });
+    expect(app.session!.state.log.some((l) => l.startsWith("player1|battle|RS-666|"))).toBe(true);
+    expect(app.view().gui!.popup).toBeUndefined();
+  });
+
+  it("敵のエリアへドラッグしたとき（相手を決めていない）はホールドしてポップアップを開く", () => {
+    const app = board();
+    app.dropCard("W1", { zone: "player2:battle" });
+    expect(app.view().gui!.popup?.title).toBe("ジェットラスがウイングでアタック");
   });
 });

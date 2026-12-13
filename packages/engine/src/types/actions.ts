@@ -161,8 +161,11 @@ export type BattleDanceRetreatAction = {
   type: "battle_dance_retreat";
   playerId: PlayerId;
   battleInstanceId: string;
-  /** 発動コストとしてホールドするリリース状態コマンド2枚。 */
-  commandInstanceIds: [string, string];
+  /**
+   * 発動コストとしてホールドするリリース状態コマンド2枚。省略すると、ホールドするコマンドを2つ選ぶ選択（チェック式の窓）を開く
+   * （rules/battleDance.ts）。
+   */
+  commandInstanceIds?: [string, string];
 };
 
 export type BonusDrawAction = {

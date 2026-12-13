@@ -205,6 +205,9 @@ type Mode =
   | { kind: "target"; prompt: string; targets: Target[]; cursor: number }
   | { kind: "list"; title: string; items: MenuItem[]; labels: string[]; cursor: ListCursor; grouped?: boolean };
 
+/** 送り先の前に素材を選ぶ窓（unitFirstPicks）: 素材のカードごとの「送り先 → 素材」の組と、その代わりに隠すエンジンの手。 */
+type UnitFirstPicks = { byCard: Map<string, MenuItem[]>; handled: Set<number> };
+
 type DialogItem = { kind: "card"; id: string; items: MenuItem[] } | { kind: "button"; items: MenuItem[] };
 
 const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_battle", "end_phase", "charge_power", "rush"]);
@@ -299,6 +302,11 @@ export class GuiMatch {
   private endTurnOn: number | null = null;
   /** Session version the battle-entry popup was opened on (it opens once per entry; closed, the board plays as before). */
   private entryAsked = -1;
+  /**
+   * The wing unit the human just held (hold_for_wing): its attack opens as a popup like a battle entry's, on the next sync
+   * (2026-12-11「アタックと同じ挙動やUIにしたい」: before, nothing opened and the unit had to be tapped again).
+   */
+  private wingAsk: string | null = null;
   /** Session version the start-phase popup was opened on (it opens again after each step). */
   private startAsked = -1;
 
@@ -471,7 +479,11 @@ export class GuiMatch {
    */
   private askBattleEntry(): void {
     const pending = this.state().pendingBattleEntry;
-    if (!pending || pending.playerId !== HUMAN || this.entryAsked === this.session.version) return;
+    if (!pending) {
+      this.askWingAttack();
+      return;
+    }
+    if (pending.playerId !== HUMAN || this.entryAsked === this.session.version) return;
     if (this.mode.kind !== "board" || this.endTurnOn !== null || this.revealOpen || !this.humanActive()) return;
     if (!this.options().some((o) => o.action.type !== "pass_battle_entry")) return;
     const at = this.findTile(pending.instanceId);
@@ -481,7 +493,25 @@ export class GuiMatch {
     this.openEntryPopup(pending.instanceId);
   }
 
-  private openEntryPopup(instanceId: string): void {
+  /**
+   * Right after the human holds a unit for ウイング: its attack opens as a popup by the unit, as a battle entry's does
+   * (「アタック（相手を選ぶ）」 first, a tap on a lit enemy attacks it at once). The hold can't be cancelled (R-KW-WING-04).
+   * Once per hold; closed, the board plays as before (tapping the unit opens its moves).
+   */
+  private askWingAttack(): void {
+    const id = this.wingAsk;
+    if (id === null) return;
+    if (this.mode.kind !== "board" || this.endTurnOn !== null || this.revealOpen || !this.humanActive() || this.dialogShown()) return;
+    this.wingAsk = null;
+    if (!this.allItems().some((item) => item.option.action.type === "battle" && item.option.action.attackerInstanceId === id)) return;
+    const at = this.findTile(id);
+    if (!at) return;
+    this.entryAsked = this.session.version;
+    this.setFocus(at.row, at.index);
+    this.openEntryPopup(id, true);
+  }
+
+  private openEntryPopup(instanceId: string, wing = false): void {
     const name = this.instanceName(instanceId);
     const verbs = this.cardVerbs(instanceId).map((verb) => {
       const type = verb.items[0]!.option.action.type;
@@ -492,7 +522,7 @@ export class GuiMatch {
     verbs.sort((a, b) => rank(a) - rank(b));
     const pass = this.allItems().find((item) => item.option.action.type === "pass_battle_entry");
     if (pass) verbs.push({ label: "何もしない", items: [pass] });
-    this.openPopup(`${name}がバトルエリアへ`, this.focusedRect(), verbs);
+    this.openPopup(wing ? `${name}がウイングでアタック` : `${name}がバトルエリアへ`, this.focusedRect(), verbs);
     if (this.mode.kind === "popup") this.mode.entry = instanceId;
   }
 
@@ -776,13 +806,76 @@ export class GuiMatch {
     return last;
   }
 
+  private unitFirstCache: { version: number; picks: UnitFirstPicks | null } | null = null;
+
+  /**
+   * 素材の送り先を選ぶ手順（ゾードラッシュの追加条件「コマンドゾーンに送るか捨札にする」「自軍ゾーンに送る」、XG1-013 の
+   * ホールド、ライダーパス等の置き換えの素材）: エンジンは「送り先 → 素材」の順に聞くが、窓では素材のカードを先に選び、
+   * そのあと送り先を選ぶ（2026-12-09 利用者「ユニットを選んでからゾーンを選ぶ順序にしたい」）。送り先と素材の組を
+   * 状態の写しで試し、通る組だけを素材のカードの手にする。選ぶと両方の手を順にセッションに渡す。
+   */
+  private unitFirstPicks(): UnitFirstPicks | null {
+    const version = this.session.version;
+    if (this.unitFirstCache?.version === version) return this.unitFirstCache.picks;
+    const picks = this.buildUnitFirstPicks();
+    this.unitFirstCache = { version, picks };
+    return picks;
+  }
+
+  private buildUnitFirstPicks(): UnitFirstPicks | null {
+    const state = this.state();
+    const setup = state.pendingZordSetup;
+    const choice = state.pendingEffectChoice;
+    const zordDest = setup?.playerId === HUMAN && setup.step === "destination";
+    const riderDest = choice?.playerId === HUMAN && choice.effectId === "rider_pass_destination";
+    // 効果ラッシュ（RS-605 異次元からの翼 等）の追加条件の送り先（engine rules/effectRush.ts）。母艦で払うボタンは残す。
+    const effectDest = choice?.playerId === HUMAN && choice.effectId === "effect_rush_destination";
+    if (!zordDest && !riderDest && !effectDest) return null;
+    const isDest = (a: GameAction) =>
+      zordDest
+        ? a.type === "resolve_zord_setup" && a.destination !== undefined
+        : a.type === "resolve_effect_choice" && (!effectDest || a.instanceId === "command" || a.instanceId === "discard");
+    const isMaterial = (a: GameAction) =>
+      zordDest ? a.type === "resolve_zord_setup" && a.materialInstanceId !== undefined && a.destination === undefined : false;
+    const byCard = new Map<string, MenuItem[]>();
+    const handled = new Set<number>();
+    for (const item of this.allItems()) {
+      const dest = item.option.action;
+      if (isMaterial(dest)) handled.add(item.index);
+      if (!isDest(dest)) continue;
+      handled.add(item.index);
+      const tried = this.engine.applyAction(state, dest);
+      if (!tried.ok || !tried.state) continue;
+      const after = tried.state as GameState;
+      const materials = this.engine
+        .getLegalActions(after)
+        .filter((a) =>
+          zordDest
+            ? a.type === "resolve_zord_setup" && a.materialInstanceId !== undefined && after.pendingZordSetup?.step === "material"
+            : a.type === "resolve_effect_choice" &&
+              after.pendingEffectChoice?.effectId === (effectDest ? "effect_rush_material" : "rider_pass_material"),
+        );
+      for (const material of materials) {
+        const id = material.type === "resolve_zord_setup" ? material.materialInstanceId! : (material as { instanceId: string }).instanceId;
+        if (!locateInstance(state, id)) continue;
+        const label = describeAction(state, dest);
+        byCard.set(id, [...(byCard.get(id) ?? []), { option: { label, action: material }, index: -1, commit: [dest, material] }]);
+      }
+    }
+    if (byCard.size === 0) return null;
+    return { byCard, handled };
+  }
+
   private dialogItems(): DialogItem[] {
     if (this.callPick) return this.callPickItems();
     if (this.checkMode()) return this.checkItems();
     const cards = new Map<string, MenuItem[]>();
     const buttons: DialogItem[] = [];
     const pass: DialogItem[] = [];
+    const unitFirst = this.unitFirstPicks();
+    if (unitFirst) for (const [id, items] of unitFirst.byCard) cards.set(id, [...items]);
     for (const item of this.allItems()) {
+      if (unitFirst?.handled.has(item.index)) continue;
       const id = actionTargetId(item.option.action) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
       if (id && locateInstance(this.state(), id) && !isPantherClawLoopStop(this.state(), item.option.action)) {
         const list = cards.get(id) ?? [];
@@ -1105,7 +1198,11 @@ export class GuiMatch {
       else this.toggleCheck(first.checkToggle);
       return null;
     }
-    if (first?.commit) return this.commitChecks(first.commit);
+    if (first?.commit && items.length === 1) return this.commitChecks(first.commit);
+    if (first?.commit) {
+      this.openList(this.unitFirstPicks() ? `「${title}」の送り先を選ぶ` : title, items);
+      return null;
+    }
     if (items[0]?.index === -1) {
       // 「コールをやめる」 (the only move that is not the engine's).
       this.callPick = null;
@@ -1120,9 +1217,12 @@ export class GuiMatch {
   }
 
   private execute(item: MenuItem): StepResult {
+    if (item.commit) return this.commitChecks(item.commit) ?? { ok: false, error: "選択できませんでした" };
     this.mode = { kind: "board" };
     const result = this.session.chooseHuman(item.index);
     this.message = result.ok ? `あなた: ${result.label}` : `エラー: ${result.error}`;
+    const action = item.option.action;
+    this.wingAsk = result.ok && action.type === "hold_for_wing" ? action.instanceId : null;
     if (result.ok && item.payWith) {
       // The rush opened its payment window: hold the コール unit the player started from.
       const options = this.session.humanOptions();
@@ -1299,11 +1399,16 @@ export class GuiMatch {
       const result = this.execute(items[0]!);
       // ウイングのホールドを相手のカードに落としたとき: ホールドの後、そのカードへのアタックが1通りならそのまま続ける。
       if (result.ok && items[0]!.option.action.type === "hold_for_wing" && to.instanceId) {
+        // Dropped on the enemy: attack it now. The wing popup opens only when that attack is not the one move.
+        const ask = this.wingAsk;
+        this.wingAsk = null;
         this.sync();
         const attack = this.allItems().filter(
           (item) => item.option.action.type === "battle" && actionSubjectId(item.option.action) === fromId && dropOnCard(item.option.action, to, fromId),
         );
         if (attack.length === 1 && this.mode.kind === "board" && !this.dialogShown()) return this.execute(attack[0]!);
+        this.wingAsk = ask;
+        this.askBattleEntry();
       }
       return result;
     }

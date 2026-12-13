@@ -14,6 +14,7 @@
  *   - `xg1ForcedAttackFilter`: XG1-053 の「可能なら追加でアタックする」（core/legalActions.ts getLegalActions）。
  * 継続効果（XG1-043 のアタック先・XG1-044 のコマンドゾーンから出す・XG1-045 の特徴・XG1-058 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { allCategorySetsMatch } from "../categoryMatch";
 import { collectXg1eTurnEndQueue, openXg1eTurnEndEntry } from "./xg1eEffects";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -55,6 +56,7 @@ import {
 } from "../rm/rm1Effects";
 import { returnBattleUnitToRush } from "./xg1aEffects";
 import { XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from "./xg1Core";
+import { deckTopSwapsAvailable, swapsBeforeResolve } from "../promo/promoRegistry";
 import {
   commandHasRoom,
   costNumber,
@@ -314,6 +316,8 @@ XG1_RESOLVERS[SAILING_JUMP_EFFECT_ID] = (state, playerId) => {
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG1-049", `${SAILING_JUMP_EFFECT_ID}:${top?.cardId ?? "none"}:${bottom ? "bottom" : "top"}`) };
 };
 XG1_SKIPPERS[SAILING_JUMP_EFFECT_ID] = simpleSkip();
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(XG1_RESOLVERS, SAILING_JUMP_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 // ---------------------------------------------------------------------------
 // XG1-050 ライダーシンドローム（オペレーション）
@@ -451,10 +455,21 @@ XG1_SKIPPERS[FIRE_STORM_EFFECT_ID] = (state, playerId) => {
 const CALIBUR_EFFECT_ID = "xg1_054_shining_calibur";
 const CALIBUR_HAND_EFFECT_ID = "xg1_054_shining_calibur_hand";
 
+const CALIBUR_REVEAL_EFFECT_ID = "xg1_054_shining_calibur_reveal";
+
 XG1_KEYWORDS["XG1-054::shining_calibur"] = (state, ctx) => {
   if (ctx.phasePlayerId !== ctx.playerId) return { state, detail: "xg1_054:not_own_turn" };
+  if (state.players[ctx.playerId].deck.length === 0) return { state, detail: "xg1_054:empty_deck" };
+  // 分身魔球（オモテにしたカードを対象にする前に手札と差し替える）が使えるときは、オモテにするかを先に聞き、差し替えの後で敵軍ユニットを選ぶ。
+  if (deckTopSwapsAvailable(state, ctx.playerId)) {
+    return { state: openAfter(state, confirmOptions(ctxBase(ctx), "XG1-054", CALIBUR_REVEAL_EFFECT_ID, ["accept"], true)), detail: CALIBUR_REVEAL_EFFECT_ID };
+  }
+  return { state: openAfter(state, caliburChoice(state, ctxBase(ctx), true)), detail: CALIBUR_EFFECT_ID };
+};
+
+/** オモテにした（する）2枚から、範囲内の敵軍ユニットを選ぶ選択（なければ「オモテにする」）。 */
+function caliburChoice(state: GameState, ctx: BaseCtx, optional: boolean): PendingEffectChoice {
   const top = state.players[ctx.playerId].deck.slice(0, 2);
-  if (top.length === 0) return { state, detail: "xg1_054:empty_deck" };
   const costs = top.map((c) => costNumber(state, c.cardId)).filter((n) => Number.isFinite(n));
   const enemyId = opponent(ctx.playerId);
   const lo = costs.length > 0 ? Math.min(...costs) : Number.NaN;
@@ -466,9 +481,20 @@ XG1_KEYWORDS["XG1-054::shining_calibur"] = (state, ctx) => {
     })
     .map((c) => c.instanceId);
   const meta = { xg1Meta: { steps: top.map((c) => c.instanceId) } };
-  const choice = ids.length > 0 ? pickOne(ctxBase(ctx), "XG1-054", CALIBUR_EFFECT_ID, ids, true, meta) : confirmOptions(ctxBase(ctx), "XG1-054", CALIBUR_EFFECT_ID, ["accept"], true, meta);
-  return { state: openAfter(state, choice), detail: CALIBUR_EFFECT_ID };
+  return ids.length > 0 ? pickOne(ctx, "XG1-054", CALIBUR_EFFECT_ID, ids, optional, meta) : confirmOptions(ctx, "XG1-054", CALIBUR_EFFECT_ID, ["accept"], optional, meta);
+}
+
+XG1_RESOLVERS[CALIBUR_REVEAL_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const next = close(state, pending);
+  if (next.players[playerId].deck.length === 0) return { state: proceed(next, pending) };
+  // オモテにした後は、範囲内の敵軍ユニットがあれば必ず選ぶ。なければそのまま手札に加えるカードを選ぶ。
+  const choice = caliburChoice(next, pendingBase(pending), false);
+  if (choice.effectId === CALIBUR_EFFECT_ID && choice.validInstanceIds[0] === "accept") return { state: caliburHand(next, { ...pending, xg1Meta: choice.xg1Meta }) };
+  return { state: openNext(next, pending, choice), log: logFor(state, playerId, "XG1-054", `${CALIBUR_REVEAL_EFFECT_ID}:accept`) };
 };
+XG1_SKIPPERS[CALIBUR_REVEAL_EFFECT_ID] = simpleSkip();
+swapsBeforeResolve(XG1_RESOLVERS, CALIBUR_REVEAL_EFFECT_ID, (state, pending) => Math.min(2, state.players[pending.playerId].deck.length));
 
 function caliburHand(state: GameState, pending: PendingEffectChoice): GameState {
   const revealed = (pending.xg1Meta?.steps ?? []).filter((id) => state.players[pending.playerId].deck.some((c) => c.instanceId === id));
@@ -515,7 +541,7 @@ function hasPlusCost(state: GameState, cardId: string): boolean {
 
 function releasedDaCommands(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c.cardId) as string[]).includes("DA")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("DA")).map((c) => c.instanceId);
 }
 
 export function openXg1cMantisOnEnemyRush(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
@@ -687,10 +713,10 @@ function sameCategory(state: GameState, ids: string[], playerId: PlayerId): bool
   const sets = ids.map((id) => {
     const card = hand.find((c) => c.instanceId === id);
     const d = card ? getDefinition(state.definitions, card.cardId) : undefined;
-    return new Set(d ? (cardCategories(d) as string[]) : []);
+    return d ? (cardCategories(d) as string[]) : [];
   });
-  if (sets.length === 0) return false;
-  return [...sets[0]!].some((cat) => sets.every((s) => s.has(cat)));
+  // どの2枚も一方が他方をすべて含めば同じ（R-CAT-04、2026-12-12 確定）。
+  return allCategorySetsMatch(sets);
 }
 
 function rsfDestroyStep(state: GameState, pending: PendingEffectChoice, shown: string[]): GameState {

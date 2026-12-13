@@ -50,6 +50,7 @@ import { XG1_085_LADY_RULE, XG1_092_KERBEROS_RULE, XG1_092_RECOVER_RULE, XG1_099
 import { XG1_CONFIRMERS, XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from "./xg1Core";
 import { addTurnMark, commandHasRoom, costNumber, hasTurnMark, holdCommands, holdThen, isUnitDef, printedFeatures, registerHold, releasedCommands, unitCatsNow } from "./xg1Shared";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 function pickOne(ctx: BaseCtx, sourceCardId: string, effectId: string, ids: string[], optional: boolean, extra: Partial<PendingEffectChoice> = {}): PendingEffectChoice {
   return { ...base(ctx, sourceCardId), effectId, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional, ...extra };
@@ -524,6 +525,8 @@ XG1_RESOLVERS[TENTOU_SPEAR_EFFECT_ID] = (state, playerId) => {
   return { state: openNext(next, pending, confirmOptions(pendingBase(pending), "XG1-094", TENTOU_SPEAR_PLACE_EFFECT_ID, ["deck_top", "command"], false, { xg1Meta: { target: top.instanceId } })), log };
 };
 XG1_SKIPPERS[TENTOU_SPEAR_EFFECT_ID] = simpleSkip();
+// SR-006【超忍法・分身魔球】: 敵軍山札の上をオモテにする前に、山札の持ち主（相手）が手札のカードと差し替えられる（rules/promo/promo2Effects.ts）。
+swapsBeforeResolve(XG1_RESOLVERS, TENTOU_SPEAR_EFFECT_ID, 1, (_s, p) => opponent(p.playerId));
 
 XG1_RESOLVERS[TENTOU_SPEAR_PLACE_EFFECT_ID] = (state, playerId, option) => {
   const pending = state.pendingEffectChoice!;

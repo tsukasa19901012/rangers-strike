@@ -3,6 +3,9 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { categorySetsMatch } from "../categoryMatch";
+import { queueEffectEnteredBattle } from "../effectEnteredBattle";
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -53,6 +56,7 @@ import {
 import { CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG7_KEYWORDS, addFlag, costNumberOf, hasFlag, isCard, noop } from "./xg7Registry";
 import { addTurnCross, boostBp, registerMultiPick, selectOne, selfUnit } from "./xg7aEffects";
 import { gateReveal } from "../revealGate";
+import { registerGateRevealSwaps } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -327,6 +331,12 @@ registerMultiPick(
   (state, pending, selected) => heldOwn(state, pending.playerId, selected),
   (state, pending, selected) => releaseUltimate(close(state, pending), pending, selected, 0),
 );
+// ほかの選択（ホールド状態のコマンドを置く効果など）の後ろで待ったあとに開くときは、そのときのホールド状態のコマンド・ユニットから選ぶ。
+registerWaitingChoiceRefresher(ULTIMATE_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const ids = heldOwn(state, choice.playerId, []);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 /**
  * 選んだカードを1つずつリリースする。リリースで発動する効果（仮面ライダーG4【再起動と暴走】。rules/rk/rk10UnitEffects.ts。選択の解決なので弾ごとのフックの絞り込みとは関係しない）が開くときは、そこで止めて
@@ -494,13 +504,18 @@ CHOICE_SKIPPERS[REVENGE_EFFECT_ID] = simpleSkip();
 CHOICE_RESOLVERS[REVENGE_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
-  const next = patchPlayer(close(state, pending), enemyId, (p) => {
+  const beforeMove = close(state, pending);
+  let next = patchPlayer(beforeMove, enemyId, (p) => {
     const card = p.rush.find((c) => c.instanceId === instanceId);
     if (!card) return p;
     const riders = p.rush.filter((c) => c.mountedOnInstanceId === instanceId);
     const moving = new Set([instanceId, ...riders.map((c) => c.instanceId)]);
     return { ...p, rush: p.rush.filter((c) => !moving.has(c.instanceId)), battle: [...p.battle, card, ...riders] };
   });
+  // 「バトルエリアに出たとき」は効果の制約に引っかからなければ発動する（2026-12-12 利用者決定。rules/effectEnteredBattle.ts）。
+  for (const c of next.players[enemyId].battle) {
+    if (beforeMove.players[enemyId].rush.some((r) => r.instanceId === c.instanceId) && isUnitCard(next, c.cardId)) next = queueEffectEnteredBattle(beforeMove, next, enemyId, c.instanceId);
+  }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG7-033", `${REVENGE_TARGET_EFFECT_ID}:${instanceId}`) };
 };
 
@@ -580,6 +595,9 @@ CHOICE_SKIPPERS[DECLARE_EFFECT_ID] = simpleSkip();
 // XG7-037 仮面ライダーカイザ×仮面ライダーファイズ【紅と金】（自軍ターン中、バトルエリアに出たとき）
 // 「次の効果を2回まで発動できる⇒自分の手札を1枚選び、自軍コマンドゾーンにホールド状態で置く。そうしたとき、敵軍ユニットを1体選び、このターン、
 //  BP-1500する。」2回目は「発動しない」（__none__）も選べる。敵軍ユニットはエリア・サイズを問わず、見送れない。
+// 2回目は1回目を終えてから（1回目で置いたカードの「置かれたとき」の誘発の後に）開き、開くときの盤面でコマンドゾーンの空きと手札を見る。
+// 2026-12-11 報告: 1回目でタカカンを置いてコマンドゾーンが5枚になると、タカカンの※で手札に戻して4枚になっても2回目が出なかった
+// （2回目を出すかを1回目で置いた直後に決めていた）。
 
 const RED_GOLD_EFFECT_ID = "xg7037_red_gold";
 const RED_GOLD_TARGET_EFFECT_ID = "xg7037_red_gold_target";
@@ -590,6 +608,25 @@ function redGoldChoice(state: GameState, ctx: BaseCtx, round: number): PendingEf
   if (p.hand.length === 0 || p.command.length >= COMMAND_ZONE_MAX) return null;
   const ids = p.hand.map((c) => c.instanceId);
   return selectOne(ctx, "XG7-037", RED_GOLD_EFFECT_ID, round > 1 ? [...ids, NONE] : ids, true, { kind: "select_hand", xg7Meta: { remaining: 2 - round } });
+}
+
+/** 2回目（開くときの盤面で作り直す。コマンドゾーンが5枚・手札がなければ開かない）。 */
+function redGoldSecond(ctx: BaseCtx): PendingEffectChoice {
+  return {
+    ...selectOne(ctx, "XG7-037", RED_GOLD_EFFECT_ID, [NONE], true, { kind: "select_hand", xg7Meta: { remaining: 0 } }),
+    refreshOnOpen: { key: RED_GOLD_EFFECT_ID },
+  };
+}
+
+registerWaitingChoiceRefresher(RED_GOLD_EFFECT_ID, (state, choice) => {
+  const p = state.players[choice.playerId];
+  if (p.hand.length === 0 || p.command.length >= COMMAND_ZONE_MAX) return null;
+  const ids = p.hand.map((c) => c.instanceId);
+  return { ...choice, validInstanceIds: choice.validInstanceIds.includes(NONE) ? [...ids, NONE] : ids };
+});
+
+function appendLast(choice: PendingEffectChoice | undefined, next: PendingEffectChoice): PendingEffectChoice {
+  return choice ? { ...choice, resumeChoice: appendLast(choice.resumeChoice, next) } : next;
 }
 
 function applyRedGold(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -613,17 +650,22 @@ CHOICE_RESOLVERS[RED_GOLD_EFFECT_ID] = (state, playerId, instanceId) => {
   const ids = fieldUnits(next, enemyId).filter((c) => selectableEnemy(next, playerId, "XG7-037", c)).map((c) => c.instanceId);
   const remaining = pending.xg7Meta?.remaining ?? 0;
   const log = logFor(state, playerId, "XG7-037", `${RED_GOLD_EFFECT_ID}:command`);
-  const again = remaining > 0 ? redGoldChoice(next, pendingBase(pending), 2) : null;
-  const resumed = again ? { ...pending, resumeChoice: pending.resumeChoice ? { ...again, resumeChoice: pending.resumeChoice } : again } : pending;
-  if (ids.length === 0) return { state: proceed(next, resumed), log };
-  return { state: openNext(next, resumed, selectOne(pendingBase(pending), "XG7-037", RED_GOLD_TARGET_EFFECT_ID, ids, false)), log };
+  if (ids.length === 0) {
+    const again = remaining > 0 && next.players[playerId].hand.length > 0 ? redGoldSecond(pendingBase(pending)) : null;
+    const resumed = again ? { ...pending, resumeChoice: pending.resumeChoice ? { ...again, resumeChoice: pending.resumeChoice } : again } : pending;
+    return { state: proceed(next, resumed), log };
+  }
+  // 2回目は BP-1500 を選び終えたときに、そのときまでに待っている選択（置いたカードの誘発など）の後ろに回す。
+  return { state: openNext(next, pending, selectOne(pendingBase(pending), "XG7-037", RED_GOLD_TARGET_EFFECT_ID, ids, false, { xg7Meta: { remaining } })), log };
 };
 CHOICE_SKIPPERS[RED_GOLD_EFFECT_ID] = simpleSkip();
 
 CHOICE_RESOLVERS[RED_GOLD_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = boostBp(close(state, pending), opponent(playerId), instanceId, -1500);
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG7-037", `${RED_GOLD_TARGET_EFFECT_ID}:${instanceId}`) };
+  const remaining = pending.xg7Meta?.remaining ?? 0;
+  const resumed = remaining > 0 ? { ...pending, resumeChoice: appendLast(pending.resumeChoice, redGoldSecond(pendingBase(pending))) } : pending;
+  return { state: proceed(next, resumed), log: logFor(state, playerId, "XG7-037", `${RED_GOLD_TARGET_EFFECT_ID}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------
@@ -647,6 +689,13 @@ function enemySmall(state: GameState, playerId: PlayerId): string[] {
   return fieldUnits(state, enemyId).filter((c) => rk1IsSmallNow(state, c) && selectableEnemy(state, playerId, "XG7-038", c)).map((c) => c.instanceId);
 }
 
+// ほかの選択（手札に加える効果など）の後ろで待ったあとに開くときは、そのときの手札から選ぶ（2枚未満なら開かない）。
+registerWaitingChoiceRefresher(BLAST_EFFECT_ID, (state, choice) => {
+  if ((choice.selectedInstanceIds ?? []).length > 0) return choice;
+  const ids = state.players[choice.playerId].hand.map((c) => c.instanceId);
+  return ids.length >= 2 ? { ...choice, validInstanceIds: ids } : null;
+});
+
 registerMultiPick(
   BLAST_EFFECT_ID,
   (state, pending, selected) => state.players[pending.playerId].hand.map((c) => c.instanceId).filter((id) => !selected.includes(id)),
@@ -657,7 +706,7 @@ registerMultiPick(
     const cards = state.players[playerId].hand.filter((c) => selected.includes(c.instanceId));
     next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG7-038", effectLabel: "ライトニングブラスト&バーニングスマッシュ", from: "hand", cards: revealedCards(cards, "stay") });
     const [a, b] = cards.map((c) => categoriesOf(state, c.cardId));
-    const same = !!a && !!b && a.some((cat) => b.includes(cat));
+    const same = !!a && !!b && categorySetsMatch(a, b); // R-CAT-04（2026-12-12。10/20 の U-28 を置き換え）
     const ids = enemySmall(next, playerId);
     if (ids.length === 0) return proceed(next, pending);
     return openNext(next, pending, selectOne(pendingBase(pending), "XG7-038", BLAST_HOLD_EFFECT_ID, ids, false, { xg7Meta: { tags: same ? ["same"] : [] } }));
@@ -765,7 +814,7 @@ const DOUBLE_ACTION_EFFECT_ID = "xg7040_double_action";
 const DOUBLE_ACTION_COST_EFFECT_ID = "xg7040_double_action_cost";
 
 function releasedOt(state: GameState, playerId: PlayerId, exclude: string[] = []): string[] {
-  return state.players[playerId].command.filter((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c.cardId).includes("OT") && !exclude.includes(c.instanceId)).map((c) => c.instanceId);
+  return state.players[playerId].command.filter((c) => !c.commandHeld && commandCategoriesOf(state, playerId, c).includes("OT") && !exclude.includes(c.instanceId)).map((c) => c.instanceId);
 }
 
 function openDoubleAction(state: GameState, enteredOwner: PlayerId): GameState {
@@ -820,12 +869,13 @@ function applyGoldenHope(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const commands = state.players[ctx.playerId].command;
   if (!self || commands.length === 0) return { state, detail: "xg7041:no_commands" };
   let next = patchPlayer(state, ctx.playerId, (p) => ({ ...p, command: [], discard: [...p.discard, ...p.command.map(stripForZone)] }));
-  const cats = new Set(commands.flatMap((c) => commandCategoriesOf(state, ctx.playerId, c.cardId)));
+  // 「捨札にしたコマンドと同じカテゴリを持つ」: 捨札にしたコマンドのどれか1枚とカテゴリが同じ（R-CAT-04、2026-12-12）。
+  const cmdCats = commands.map((c) => commandCategoriesOf(state, ctx.playerId, c) as string[]);
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
       const zone = zoneOfField(next, enemyId, c.instanceId) ?? "battle";
-      return rk1IsSmallNow(next, c) && unitEffectiveCategories(next, enemyId, c, zone).some((cat) => cats.has(cat));
+      return rk1IsSmallNow(next, c) && cmdCats.some((cats) => categorySetsMatch([...unitEffectiveCategories(next, enemyId, c, zone)], cats));
     })
     .map((c) => c.instanceId);
   next = destroyAll(next, ctxBase(ctx), "XG7-041", "xg7041_golden_hope_destroy", ids);
@@ -873,6 +923,8 @@ export function openXg7bTurnEndEntry(state: GameState, endingPlayerId: PlayerId,
   return openEffectChoice(state, gateReveal(selectOne({ playerId: endingPlayerId, phasePlayerId: endingPlayerId, sourceInstanceId: instanceId }, "XG7-042", RIDER_WAR_EFFECT_ID, top, true)));
 }
 
+// SR-006【超忍法・分身魔球】: 発動すると決めたら、5枚をオモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+registerGateRevealSwaps(RIDER_WAR_EFFECT_ID, 5);
 CHOICE_RESOLVERS[RIDER_WAR_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const p0 = state.players[playerId];
@@ -944,6 +996,41 @@ export function openXg7bOnSelfRushFromZone(state: GameState, rusherId: PlayerId,
   let next = state;
   for (const card of state.players[holder].command.filter((c) => isCard(c.cardId, "XG7-044") && !c.commandHeld)) {
     next = openAfter(next, selectOne({ playerId: holder, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId }, "XG7-044", WIND_CITY_EFFECT_ID, [card.instanceId], true, { xg7Meta: { target: rushedInstanceId, owner: rusherId } }));
+  }
+  return next;
+}
+
+/** 場の外で（行動の前に）あったゾーン。手札・山札・捨札・コマンドゾーン・パワーゾーン・オペレーションゾーン。 */
+const OFF_FIELD_ZONES = ["hand", "deck", "discard", "command", "power", "operation"] as const;
+
+function offFieldZoneOf(state: GameState, instanceId: string): string | undefined {
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    for (const zone of OFF_FIELD_ZONES) {
+      if ((p[zone] as CardInstance[] | undefined)?.some((c) => c.instanceId === instanceId)) return zone;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 効果でラッシュエリア（または直接バトルエリア）に出たユニットにも【風都の護り手】を発動する（core/applyAction.ts の行動の後処理）。
+ * 効果でラッシュエリアに出したユニットもラッシュされたユニット（R-RUSH-22）。2026-12-11 報告: 撃破されると強化前のユニットが帰ってくる
+ * ユニット（ボウケンレッドAT の※「撃破されて捨札になったとき、自軍捨札の…を自軍ラッシュエリアに出す」等）を撃破したとき、帰ってきた
+ * ユニットに発動しなかった（ゾーンからのラッシュの行動 self_rush_from_zone だけを見ていた）。
+ * 行動の前に場の外（手札以外）にあり、行動のあと場にあるユニットごとに開く。self_rush_from_zone で出たユニットはその処理で開くので除く。
+ */
+export function openXg7bOnEffectRushes(before: GameState, after: GameState, skipInstanceId?: string): GameState {
+  if (after.winner) return after;
+  if (![...after.players.player1.command, ...after.players.player2.command].some((c) => isCard(c.cardId, "XG7-044") && !c.commandHeld)) return after;
+  let next = after;
+  for (const pid of ["player1", "player2"] as const) {
+    for (const card of [...after.players[pid].rush, ...after.players[pid].battle]) {
+      if (card.instanceId === skipInstanceId) continue;
+      const zone = offFieldZoneOf(before, card.instanceId);
+      if (!zone || zone === "hand") continue;
+      next = openXg7bOnSelfRushFromZone(next, pid, zone, card.instanceId);
+    }
   }
   return next;
 }

@@ -7,6 +7,7 @@
  *   それぞれの処理の場所（operationCounters・restrictions・addedFeatures・fieldAuras・leaveEffects 等）から呼ぶ。
  * 構成は rules/legend1/set9NamedEffectsD.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { unitFeatures } from "../addedFeatures";
 import type { Category } from "@rangers-strike/cards";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -37,6 +38,7 @@ import { enemyCommandHoldSubstitutes } from "../legend1/set7NamedEffectsB";
 import { J_POWER_CARD_ID, hasJPower, isStackedUnderUnitOperation, rk1AddedUnitFeatures, rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { rk2FeaturesStripped } from "./rk2Features";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 
 export { J_POWER_CARD_ID, hasJPower, rk1AddedUnitFeatures, rk1IsSmallNow, rk1ZoneCardFeatures };
 
@@ -482,11 +484,13 @@ export function applyRk1DestroyerDamage(
   killerOwner: PlayerId,
   killerInstanceId: string,
   destroyedCardId: string,
+  /** バトルの時点で測った「SPが空欄」（タクス等で SP を得ていれば空欄ではない。atwiki/page-104）。省略時はカードの SP 欄。 */
+  destroyedSpBlank?: boolean,
 ): { state: GameState; logs: string[] } {
   const copies = turnPayloads<{ instanceId: string }>(state.players[killerOwner], DYNAMO_RULE).filter(
     (p) => p.instanceId === killerInstanceId,
   ).length;
-  if (copies === 0 || !spNotBlank(state, destroyedCardId)) return { state, logs: [] };
+  if (copies === 0 || (destroyedSpBlank ?? !spNotBlank(state, destroyedCardId))) return { state, logs: [] };
   const next = applyDamageToPlayer(state, opponent(killerOwner), copies, { kind: "none", activePlayer: turnPlayerOf(state) });
   return { state: next, logs: [buildLogEntry(killerOwner, "named_effect", "RK-005", state.definitions, `dynamo_damage_${copies}`)] };
 }
@@ -662,6 +666,22 @@ export function applyRk1TurnEndResident(state: GameState, ownerId: PlayerId, opC
   if (ownerId !== endingPlayerId) return state;
   const top = state.players[ownerId].deck[0];
   if (!top || top.hybridRevealed) return state;
+  // SR-006【超忍法・分身魔球】: オモテにする前に手札のカードと差し替えられる（rules/promo/promoRegistry.ts）。
+  const swaps = startDeckTopSwaps(
+    { ...state, activePlayer: endingPlayerId },
+    { playerId: ownerId, phasePlayerId: endingPlayerId, sourceCardId: HYBRID_CARD_ID, effectId: HYBRID_SWAPS, kind: "confirm", validInstanceIds: [], selectedInstanceIds: [] },
+    1,
+    HYBRID_SWAPS,
+  );
+  return swaps ?? flipHybridTop(state, ownerId);
+}
+
+const HYBRID_SWAPS = "rk010_hybrid_swaps";
+registerDeckRevealContinuation(HYBRID_SWAPS, (state, orig) => ({ state: flipHybridTop(state, orig.playerId) }));
+
+function flipHybridTop(state: GameState, ownerId: PlayerId): GameState {
+  const top = state.players[ownerId].deck[0];
+  if (!top || top.hybridRevealed) return state;
   const flipped = patchPlayer(state, ownerId, (p) => ({ ...p, deck: [{ ...top, hybridRevealed: true }, ...p.deck.slice(1)] }));
   // オモテにしたカードは公開情報。オモテのまま山札の上に置いておく。
   return recordReveal(flipped, {
@@ -699,7 +719,8 @@ export function rk1FieldBpBonus(state: GameState, playerId: PlayerId, instance: 
   if (!findField(state, playerId, instance.instanceId)) return 0;
   if (!isUnitCard(state, instance.cardId) || !rk1IsSmallNow(state, instance)) return 0;
   const topCats = categoriesOf(state, top.cardId);
-  return categoriesOf(state, instance.cardId).some((c) => topCats.includes(c)) ? 1000 : 0;
+  // 同じカテゴリ: 一方が他方をすべて含む（R-CAT-04、2026-12-12 確定）。
+  return categorySetsMatch(categoriesOf(state, instance.cardId), topCats) ? 1000 : 0;
 }
 
 /** 操作の後: オモテにしたカードが山札の上から動いていたら手札に加え、山札以外にあれば印を消す。 */
