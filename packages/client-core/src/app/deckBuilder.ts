@@ -145,7 +145,7 @@ export class DeckBuilder {
   private searchIndex: Map<string, string> | null = null;
   private index = 0;
   private page = 0;
-  private menu: { title: string; items: MenuItem[]; cursor: ListCursor } | null = null;
+  private menu: { title: string; items: MenuItem[]; cursor: ListCursor; back?: () => void } | null = null;
   private toastText = "";
   private toastFrames = 0;
   private listCache: { key: string; cards: CardDefinition[] } | null = null;
@@ -419,19 +419,16 @@ export class DeckBuilder {
 
   // ------------------------------------------------------------ menus
 
-  private openMenu(title: string, items: MenuItem[]): void {
+  /** Opens a menu; `back` is where cancelling it goes (a sub-list goes back to the menu it came from). */
+  private openMenu(title: string, items: MenuItem[], back?: () => void): void {
     const cursor = new ListCursor();
     cursor.reset(items.length, MENU_ROWS);
-    this.menu = { title, items, cursor };
+    this.menu = { title, items, cursor, back };
   }
 
+  /** The start menu: four ways to begin. 「スターターを元にする」「自作デッキを元にする」 open that list. */
   private openStartMenu(): void {
-    const starters = Object.values(this.engine.starterDecks).sort((a, b) => a.name.localeCompare(b.name, "ja"));
     const items: MenuItem[] = [
-      ...this.saved().map((deck) => ({
-        label: `編集: ${deck.name}`,
-        run: () => this.load(deck.entries, deck.name, deck.id),
-      })),
       { label: "空のデッキから作る", run: () => this.load([], this.nextName("自作デッキ"), null) },
       ...(this.sharing
         ? [
@@ -445,13 +442,45 @@ export class DeckBuilder {
             },
           ]
         : []),
-      ...starters.map((deck) => ({
-        label: `元にする: ${deck.name}`,
-        run: () => this.load(deck.entries, this.nextName(`${deck.name}改`), null),
-      })),
+      { label: "スターターを元にする", run: () => this.openStarterList() },
+      { label: "自作デッキを元にする", run: () => this.openSavedList() },
       { label: "やめる（タイトルへ）", run: () => (this.result = { kind: "closed" }) },
     ];
     this.openMenu("デッキ構築: 始め方を選ぶ", items);
+  }
+
+  /** The starter decks; picking one starts a new, unsaved deck from it. */
+  private openStarterList(): void {
+    const starters = Object.values(this.engine.starterDecks).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    const back = () => this.openStartMenu();
+    this.openMenu(
+      "スターターを元にする",
+      [
+        ...starters.map((deck) => ({
+          label: deck.name,
+          run: () => this.load(deck.entries, this.nextName(`${deck.name}改`), null),
+        })),
+        { label: "‹ 戻る", run: back },
+      ],
+      back,
+    );
+  }
+
+  /** The saved decks; picking one opens it for editing (saving updates that deck). */
+  private openSavedList(): void {
+    const saved = this.saved();
+    const back = () => this.openStartMenu();
+    this.openMenu(
+      saved.length ? "自作デッキを元にする" : "自作デッキを元にする（保存したデッキはまだありません）",
+      [
+        ...saved.map((deck) => ({
+          label: deck.name,
+          run: () => this.load(deck.entries, deck.name, deck.id),
+        })),
+        { label: "‹ 戻る", run: back },
+      ],
+      back,
+    );
   }
 
   private nextName(base: string, except: string | null = null): string {
@@ -529,8 +558,9 @@ export class DeckBuilder {
           this.runMenu();
           return;
         case "cancel":
-          // The start menu has no deck behind it to return to.
-          if (this.loaded) this.menu = null;
+          // A sub-list goes back to its menu; the start menu has no deck behind it to return to.
+          if (menu.back) menu.back();
+          else if (this.loaded) this.menu = null;
           else this.result = { kind: "closed" };
           return;
         default:
