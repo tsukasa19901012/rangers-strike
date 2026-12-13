@@ -1,12 +1,8 @@
 {
   "id": "record-dmxlg2obzqh",
-  "name": "対戦記録のデッキ（宇宙刑事ギャバン・デカピンク・ドギー・クルーガー）",
+  "name": "対戦記録のデッキ（デカピンク・ドギー・クルーガー・闇のヤイバ）",
   "source": "本番の対戦記録 custom:dmxlg2obzqh",
   "entries": [
-    {
-      "cardId": "RM-018",
-      "count": 3
-    },
     {
       "cardId": "RS-109",
       "count": 1
@@ -33,7 +29,7 @@
     },
     {
       "cardId": "RS-403",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RS-405",
@@ -45,19 +41,19 @@
     },
     {
       "cardId": "RS-438",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-572",
       "count": 3
     },
     {
-      "cardId": "SM-001",
-      "count": 1
-    },
-    {
       "cardId": "XG1-015",
       "count": 3
+    },
+    {
+      "cardId": "XG2-083",
+      "count": 2
     },
     {
       "cardId": "XG4-094",

@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxlp49wun7",
+  "name": "対戦記録のデッキ（仮面ライダーパンチホッパー・仮面ライダー電王SF・レッドファルコン）",
+  "source": "本番の対戦記録 custom:dmxlp49wun7",
+  "entries": [
+    {
+      "cardId": "RK-055",
+      "count": 3
+    },
+    {
+      "cardId": "RK-066",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "SX-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}

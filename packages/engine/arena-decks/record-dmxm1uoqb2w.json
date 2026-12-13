@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxm1uoqb2w",
+  "name": "対戦記録のデッキ（ファイブテクター・気力・マジブルー）",
+  "source": "本番の対戦記録 custom:dmxm1uoqb2w",
+  "entries": [
+    {
+      "cardId": "PR-012",
+      "count": 2
+    },
+    {
+      "cardId": "RS-014",
+      "count": 3
+    },
+    {
+      "cardId": "RS-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-091",
+      "count": 3
+    },
+    {
+      "cardId": "RS-148",
+      "count": 3
+    },
+    {
+      "cardId": "RS-291",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-351",
+      "count": 2
+    },
+    {
+      "cardId": "RS-421",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    }
+  ]
+}

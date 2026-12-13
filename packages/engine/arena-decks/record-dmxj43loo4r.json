@@ -5,7 +5,7 @@
   "entries": [
     {
       "cardId": "RK-135",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-026",
@@ -29,11 +29,11 @@
     },
     {
       "cardId": "RS-605",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "SX-007",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG1-076",
@@ -52,8 +52,12 @@
       "count": 2
     },
     {
-      "cardId": "XG3-083",
+      "cardId": "XG3-077",
       "count": 1
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
     },
     {
       "cardId": "XG6-005",

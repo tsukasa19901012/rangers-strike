@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxm24fliqx",
+  "name": "対戦記録のデッキ（コンドラー・モモタロス・仮面ライダーブレイド）",
+  "source": "本番の対戦記録 custom:dmxm24fliqx",
+  "entries": [
+    {
+      "cardId": "BK-004",
+      "count": 3
+    },
+    {
+      "cardId": "PK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-125",
+      "count": 3
+    },
+    {
+      "cardId": "RK-126",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-129",
+      "count": 3
+    },
+    {
+      "cardId": "RK-144",
+      "count": 3
+    },
+    {
+      "cardId": "RK-178",
+      "count": 3
+    },
+    {
+      "cardId": "RK-179",
+      "count": 3
+    },
+    {
+      "cardId": "RS-025",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-430",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}

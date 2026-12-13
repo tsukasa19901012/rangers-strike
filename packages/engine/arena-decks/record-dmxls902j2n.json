@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxls902j2n",
+  "name": "対戦記録のデッキ（仮面ライダーキバDGBKF・バイオハンター・シルバ・メディテーション）",
+  "source": "本番の対戦記録 custom:dmxls902j2n",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
+      "cardId": "RK-066",
+      "count": 2
+    },
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RK-237",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-261",
+      "count": 2
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RS-079",
+      "count": 3
+    },
+    {
+      "cardId": "RS-185",
+      "count": 1
+    },
+    {
+      "cardId": "RS-325",
+      "count": 2
+    },
+    {
+      "cardId": "RS-348",
+      "count": 3
+    },
+    {
+      "cardId": "RS-405",
+      "count": 2
+    },
+    {
+      "cardId": "RS-406",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-026",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    }
+  ]
+}
