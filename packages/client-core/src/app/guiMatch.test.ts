@@ -391,7 +391,7 @@ describe("GuiMatch card art", () => {
 
 describe("GuiMatch card kind", () => {
   // 2026-12-13: the detail panel shows the kind as printed (Sユニット, SCユニット, Mビークル, オペレーション),
-  // beside the image on a PC and in the stats line on a phone.
+  // just above the categories, and first in the phone's whole-card view.
   const open = (viewport: { width: number; height: number }, cardId: string) => {
     const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 3, gui: true, cardArt: true, layouts: { match: computeWebGuiGeometry } });
     app.dispatch(input.select(3, true));
@@ -401,10 +401,14 @@ describe("GuiMatch card kind", () => {
   for (const [cardId, kind] of [["RS-031", "Sユニット"], ["RS-045", "Mユニット"], ["RS-619", "SCユニット"], ["RM-024", "Mビークル"], ["BK-001", "オペレーション"], ["RS-076", "XLユニット"]] as const) {
     it(`${cardId}: ${kind}`, () => {
       const pc = open({ width: 1280, height: 720 }, cardId).detailLines.map((l) => l.text);
-      expect(pc).toContain(kind);
+      const kindAt = pc.indexOf(`種類：${kind}`);
+      expect(kindAt).toBeGreaterThan(0);
+      expect(pc[kindAt + 1]).toMatch(/^カテゴリ：/);
+      expect(pc).not.toContain(kind);
       expect(pc.some((t) => t.startsWith("サイズ："))).toBe(false);
       const phone = open({ width: 402, height: 874 }, cardId);
-      expect(phone.detailLines.some((l) => l.text.split(" ").includes(kind))).toBe(true);
+      const phoneLines = phone.detailLines.map((l) => l.text);
+      expect(phoneLines[phoneLines.indexOf(`種類：${kind}`) + 1]).toMatch(/^カテゴリ：/);
       expect(phone.detailFull!.fields[0]).toBe(`種類：${kind}`);
     });
   }

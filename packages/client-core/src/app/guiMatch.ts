@@ -242,8 +242,6 @@ export function dropOnZone(action: GameAction, zone: string | undefined): boolea
   return !!DROP_ZONES[zone ?? ""]?.(action);
 }
 export { TYPE_LABELS };
-/** The 種類 line of `cardFieldLines`, left out under the card image that already shows the kind beside it. */
-export const KIND_FIELD = "種類：";
 const TARGET_PROMPTS: Record<string, string> = {
   battle: "アタックする相手を選ぶ",
   play_operation: "オペレーションの対象を選ぶ",
@@ -2062,9 +2060,9 @@ export class GuiMatch {
           if (stats) pushDetail("dim", wrapText(stats, { ...wrapSide, maxLines: 1 }));
           if (text) pushDetail("body", wrapText(text, wrapSide));
         } else {
-          // Beside the image: number and kind (Sユニット, Mビークル, オペレーション); under it the name, the other
-          // wiki-style attributes and the text.
-          const tokens = def ? [def.id, cardKindLabel(def)] : stats ? stats.split(" ") : [];
+          // Beside the image: the number; under it the name, the wiki-style attributes (the kind, Sユニット,
+          // Mビークル, オペレーション, first, above the categories) and the text.
+          const tokens = def ? [def.id] : stats ? stats.split(" ") : [];
           tokens.slice(0, Math.floor(rect.h / g.lineHeight)).forEach((token, i) => {
             detailLines.push({
               text: fitLine(token, { fontPx: g.fontPx, maxWidthPx: sideW }),
@@ -2074,7 +2072,7 @@ export class GuiMatch {
           });
           lineY = rect.y + rect.h + 3;
           if (name) pushDetail("head", wrapText(name, { ...wrapDetail, maxLines: 2 }));
-          for (const field of fields) if (!(def && field.startsWith(KIND_FIELD))) pushDetail("dim", wrapText(field, wrapDetail));
+          for (const field of fields) pushDetail("dim", wrapText(field, wrapDetail));
           if (text) pushDetail("body", wrapText(text, wrapDetail));
         }
       } else {

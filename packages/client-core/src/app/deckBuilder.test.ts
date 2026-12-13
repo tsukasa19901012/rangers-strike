@@ -200,10 +200,12 @@ describe("DeckBuilder", () => {
     expect(phone.detailLines.at(-1)!.text).toMatch(/▼ タップで(詳細|全文)/);
     expect(phone.detailFull!.fields[0]).toMatch(/^種類：/);
     expect(phone.detailFull!.fields[1]).toMatch(/^カテゴリ：/);
-    // The kind shows once: beside the image on a PC (not again among the attributes), in the stats line on a phone.
+    // The kind shows once on a PC, just above the categories (not beside the image), and in the stats line on a phone.
     const kind = phone.detailFull!.fields[0]!.slice("種類：".length);
-    expect(lines.filter((t) => t === kind)).toHaveLength(1);
-    expect(lines.some((t) => t.startsWith("種類："))).toBe(false);
+    const kindAt = lines.indexOf(`種類：${kind}`);
+    expect(kindAt).toBeGreaterThan(0);
+    expect(lines[kindAt + 1]).toMatch(/^カテゴリ：/);
+    expect(lines).not.toContain(kind);
     expect(phone.detailLines.some((l) => l.text.split(" ").includes(kind))).toBe(true);
     expect(pc.detailButtons).toEqual([]);
     expect(phone.detailButtons.map((b) => [b.id, b.enabled])).toEqual([["add", true], ["remove", false]]);

@@ -19,7 +19,7 @@ import { fitLine, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { detailArtWidth, isWideDetail } from "../view/gui";
 import type { Rect, Viewport } from "../view/layout";
-import { KIND_FIELD, boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
+import { boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
 import { cardFilters, cardSearchText, matchesTerms, searchTerms, type CardFilter, type FilterKey } from "./cardSearch";
 
 const FONT_PX = 12;
@@ -704,14 +704,14 @@ export class DeckBuilder {
         push("accent", wrapText(countLine, { ...wrap, maxLines: 1 }));
         push("body", wrapText(text, wrap));
       } else if (this.cardArt) {
-        // Beside the image: number and kind (Sユニット, Mビークル, オペレーション); under it the name, the other
-        // wiki-style attributes and the text.
+        // Beside the image: the number; under it the name, the wiki-style attributes (the kind, Sユニット,
+        // Mビークル, オペレーション, first, above the categories) and the text.
         const artW = Math.round(g.detail.w * 0.5);
         const rect = { x: g.detail.x + 4, y, w: artW, h: Math.round(artW * CARD_ASPECT) };
         detailArt = { cardId: card.id, hidden: false, rect };
         const sideX = rect.x + rect.w + 4;
         const sideW = g.detail.x + g.detail.w - sideX - 2;
-        const tokens = [card.id, cardKindLabel(card)];
+        const tokens = [card.id];
         tokens.slice(0, Math.floor(rect.h / g.lineHeight)).forEach((token, i) =>
           detailLines.push({
             text: fitLine(token, { fontPx: g.fontPx, maxWidthPx: sideW }),
@@ -722,7 +722,7 @@ export class DeckBuilder {
         y = rect.y + rect.h + 3;
         push("head", wrapText(card.name, { ...wrap, maxLines: 2 }));
         push("accent", wrapText(countLine, { ...wrap, maxLines: 2 }));
-        for (const field of fields) if (!field.startsWith(KIND_FIELD)) push("dim", wrapText(field, wrap));
+        for (const field of fields) push("dim", wrapText(field, wrap));
         push("body", wrapText(text, wrap));
       } else {
         push("head", wrapText(card.name, { ...wrap, maxLines: 2 }));
