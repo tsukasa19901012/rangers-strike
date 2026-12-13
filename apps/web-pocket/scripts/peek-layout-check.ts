@@ -17,8 +17,9 @@ type Box = { x: number; y: number; w: number; h: number };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** client-core guiMatch's popup rectangle for `verbs` rows (several cards: no card info), ~150 px wide. */
-function menuRect(g: ReturnType<typeof computeWebGuiGeometry>, a: Box, verbs: number): Box {
-  const w = Math.min(g.board.w, 160);
+function menuRect(g: ReturnType<typeof computeWebGuiGeometry>, a: Box, verbs: number, wide: boolean): Box {
+  // A short label (「捨札」) keeps the menu narrow; a long one (「自身をラッシュ: タイムシャドウSM（ゾーン:パワー）」) widens it to the board.
+  const w = wide ? g.board.w : Math.min(g.board.w, 160);
   const rowH = g.rowHeight ?? g.lineHeight;
   const h = g.lineHeight + (Math.min(verbs, 6) + (verbs > 6 ? 1 : 0)) * rowH + 4;
   const y = a.y < g.board.y + g.board.h / 2 ? Math.min(a.y + a.h + 2, g.footer.y - h) : Math.max(g.board.y, a.y - h - 2);
@@ -29,17 +30,22 @@ function menuRect(g: ReturnType<typeof computeWebGuiGeometry>, a: Box, verbs: nu
 let failures = 0;
 for (const screen of [
   { width: 390, height: 844 },
+  { width: 402, height: 874 }, // iPhone 16 Pro (a home-screen app)
+  { width: 402, height: 760 }, // iPhone 16 Pro in Safari, toolbars shown
+  { width: 402, height: 680 },
+  { width: 430, height: 932 },
   { width: 375, height: 667 },
   { width: 320, height: 568 },
   { width: 844, height: 390 },
+  { width: 874, height: 402 },
   { width: 1280, height: 720 },
 ]) {
   const g = computeWebGuiGeometry(screen);
   const pile = webPileRect(g, "player1");
   // The zone's label in the pile column (パワー sits about half-way down it).
   const label = { x: pile.x, y: pile.y + Math.round(pile.h * 0.45), w: pile.w, h: 18 };
-  for (const n of [1, 3, 8, 12, 20, 30]) {
-    for (const verbs of [1, 3, 7]) {
+  for (const n of [1, 3, 8, 12, 13, 15, 16, 20, 30]) {
+    for (const verbs of [1, 2, 3, 7]) for (const wide of [false, true]) {
       const peek: PilePeek = {
         key: `k${n}`,
         title: `自分のパワー ${n + 2}（パワーゾーン${n}枚＋相手のマルチカテゴリ2）`,
@@ -47,13 +53,13 @@ for (const screen of [
         anchor: label,
         ids: ["a"],
       };
-      const menu = menuRect(g, peekMenuAnchor(g, peek), verbs);
+      const menu = menuRect(g, peekMenuAnchor(g, peek), verbs, wide);
       const { cards } = peekLayout(g, peek, menu);
       const hidden = cards.filter((c) => overlaps(c.rect, menu)).length;
       const off = cards.filter((c) => c.rect.x < 0 || c.rect.y < 0 || c.rect.x + c.rect.w > g.width || c.rect.y + c.rect.h > g.height).length;
       if (hidden || off) {
         failures++;
-        console.log(`✗ ${screen.width}x${screen.height} ${n} cards, ${verbs}-row menu: ${hidden} under the menu, ${off} off the screen`);
+        console.log(`✗ ${screen.width}x${screen.height} ${n} cards, ${verbs}-row ${wide ? "wide" : "narrow"} menu: ${hidden} under the menu, ${off} off the screen`);
       }
     }
   }
