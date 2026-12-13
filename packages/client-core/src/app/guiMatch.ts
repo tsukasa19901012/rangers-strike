@@ -16,7 +16,7 @@ import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
 import type { ActionOption, GameSession, StepResult } from "../session/session";
 import { ACTION_LABELS, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
-import { cardFieldLines, effectParagraphs } from "../view/cardFields";
+import { TYPE_LABELS, cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
 import { assistMove, DEFAULT_ASSIST, endTurnMove, type AssistSettings } from "./assist";
@@ -241,12 +241,7 @@ export function dropOnCard(action: GameAction, to: { instanceId?: string }, from
 export function dropOnZone(action: GameAction, zone: string | undefined): boolean {
   return !!DROP_ZONES[zone ?? ""]?.(action);
 }
-export const TYPE_LABELS: Record<string, string> = {
-  unit: "ユニット",
-  operation: "オペレーション",
-  vehicle: "ビークル",
-  commander: "コマンダー",
-};
+export { TYPE_LABELS };
 const TARGET_PROMPTS: Record<string, string> = {
   battle: "アタックする相手を選ぶ",
   play_operation: "オペレーションの対象を選ぶ",
@@ -1778,11 +1773,11 @@ export class GuiMatch {
     if (!cardId) return empty;
     const def = this.state().definitions[cardId];
     if (!def) return { ...empty, name: cardId };
+    // The kind as printed (Sユニット, Mビークル, オペレーション) carries the size.
     const stats = [
-      TYPE_LABELS[def.type] ?? def.type,
+      cardKindLabel(def),
       def.powerCost !== undefined ? `P${def.powerCost}` : "",
       def.bp !== undefined ? `BP${def.bp}` : "",
-      def.size ? `${def.size}` : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -2065,8 +2060,9 @@ export class GuiMatch {
           if (stats) pushDetail("dim", wrapText(stats, { ...wrapSide, maxLines: 1 }));
           if (text) pushDetail("body", wrapText(text, wrapSide));
         } else {
-          // Beside the image: number, type and size; under it the name, the wiki-style attributes and the text.
-          const tokens = def ? [def.id, TYPE_LABELS[def.type] ?? def.type, def.size ? `サイズ：${def.size}` : ""].filter(Boolean) : stats ? stats.split(" ") : [];
+          // Beside the image: the number; under it the name, the wiki-style attributes (the kind, Sユニット,
+          // Mビークル, オペレーション, first, above the categories) and the text.
+          const tokens = def ? [def.id] : stats ? stats.split(" ") : [];
           tokens.slice(0, Math.floor(rect.h / g.lineHeight)).forEach((token, i) => {
             detailLines.push({
               text: fitLine(token, { fontPx: g.fontPx, maxWidthPx: sideW }),
@@ -2290,9 +2286,9 @@ export function popupCardInfo(def: GameState["definitions"][string] | undefined)
   if (!def) return [];
   const categories = ([] as string[]).concat(def.category ?? []);
   const stats = [
+    cardKindLabel(def),
     def.powerCost !== undefined && def.powerCost !== null ? `必要パワー${def.powerCost}` : "",
     def.bp !== undefined && def.bp !== null ? `BP${def.bp}` : "",
-    def.size ? String(def.size) : "",
     categories.join("/"),
   ].filter(Boolean);
   const effect = effectParagraphs(def.text ?? "").split("\n")[0]?.trim() ?? "";

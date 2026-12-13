@@ -389,6 +389,31 @@ describe("GuiMatch card art", () => {
   });
 });
 
+describe("GuiMatch card kind", () => {
+  // 2026-12-13: the detail panel shows the kind as printed (Sユニット, SCユニット, Mビークル, オペレーション),
+  // just above the categories, and first in the phone's whole-card view.
+  const open = (viewport: { width: number; height: number }, cardId: string) => {
+    const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 3, gui: true, cardArt: true, layouts: { match: computeWebGuiGeometry } });
+    app.dispatch(input.select(3, true));
+    app.inspectCard(cardId);
+    return app.view().gui!;
+  };
+  for (const [cardId, kind] of [["RS-031", "Sユニット"], ["RS-045", "Mユニット"], ["RS-619", "SCユニット"], ["RM-024", "Mビークル"], ["BK-001", "オペレーション"], ["RS-076", "XLユニット"]] as const) {
+    it(`${cardId}: ${kind}`, () => {
+      const pc = open({ width: 1280, height: 720 }, cardId).detailLines.map((l) => l.text);
+      const kindAt = pc.indexOf(`種類：${kind}`);
+      expect(kindAt).toBeGreaterThan(0);
+      expect(pc[kindAt + 1]).toMatch(/^カテゴリ：/);
+      expect(pc).not.toContain(kind);
+      expect(pc.some((t) => t.startsWith("サイズ："))).toBe(false);
+      const phone = open({ width: 402, height: 874 }, cardId);
+      const phoneLines = phone.detailLines.map((l) => l.text);
+      expect(phoneLines[phoneLines.indexOf(`種類：${kind}`) + 1]).toMatch(/^カテゴリ：/);
+      expect(phone.detailFull!.fields[0]).toBe(`種類：${kind}`);
+    });
+  }
+});
+
 describe("variantLabels", () => {
   it("drops the start the variants share so the differing part stays visible", () => {
     expect(
@@ -1650,10 +1675,10 @@ describe("GuiMatch: phase ended for the human because nothing else was legal", (
 describe("popupCardInfo", () => {
   it("joins the stats a card has and keeps only the first effect line", () => {
     expect(popupCardInfo({ id: "X", name: "x", type: "unit", powerCost: 0, bp: 1000, size: "S", category: ["WB"], text: "※これが撃破されたとき、1点ダメージを受ける。 【二撃目】ほか" } as never)).toEqual([
-      "必要パワー0 ・ BP1000 ・ S ・ WB",
+      "Sユニット ・ 必要パワー0 ・ BP1000 ・ WB",
       "※これが撃破されたとき、1点ダメージを受ける。",
     ]);
-    expect(popupCardInfo({ id: "Y", name: "y", type: "operation", powerCost: 2 } as never)).toEqual(["必要パワー2"]);
+    expect(popupCardInfo({ id: "Y", name: "y", type: "operation", powerCost: 2 } as never)).toEqual(["オペレーション ・ 必要パワー2"]);
     expect(popupCardInfo(undefined)).toEqual([]);
   });
 });

@@ -16,10 +16,10 @@ import type { CardDefinition, DeckApi, DeckEntry, EngineApi } from "../engineApi
 import { ListCursor, type LogicalInput } from "../input/actions";
 import type { CustomDeck } from "../platform/settings";
 import { fitLine, measureText, wrapText, type WrapOptions } from "../text/wrap";
-import { cardFieldLines, effectParagraphs } from "../view/cardFields";
+import { cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { detailArtWidth, isWideDetail } from "../view/gui";
 import type { Rect, Viewport } from "../view/layout";
-import { TYPE_LABELS, boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
+import { boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
 import { cardFilters, cardSearchText, matchesTerms, searchTerms, type CardFilter, type FilterKey } from "./cardSearch";
 
 const FONT_PX = 12;
@@ -670,7 +670,7 @@ export class DeckBuilder {
     if (card) {
       const stats = [
         card.id,
-        TYPE_LABELS[card.type] ?? card.type,
+        cardKindLabel(card),
         card.powerCost !== undefined ? `P${card.powerCost}` : "",
         card.bp !== undefined ? `BP${card.bp}` : "",
         this.deck.categories(card).join("/"),
@@ -704,13 +704,14 @@ export class DeckBuilder {
         push("accent", wrapText(countLine, { ...wrap, maxLines: 1 }));
         push("body", wrapText(text, wrap));
       } else if (this.cardArt) {
-        // Beside the image: number, type and size; under it the name, the wiki-style attributes and the text.
+        // Beside the image: the number; under it the name, the wiki-style attributes (the kind, Sユニット,
+        // Mビークル, オペレーション, first, above the categories) and the text.
         const artW = Math.round(g.detail.w * 0.5);
         const rect = { x: g.detail.x + 4, y, w: artW, h: Math.round(artW * CARD_ASPECT) };
         detailArt = { cardId: card.id, hidden: false, rect };
         const sideX = rect.x + rect.w + 4;
         const sideW = g.detail.x + g.detail.w - sideX - 2;
-        const tokens = [card.id, TYPE_LABELS[card.type] ?? card.type, card.size ? `サイズ：${card.size}` : ""].filter(Boolean);
+        const tokens = [card.id];
         tokens.slice(0, Math.floor(rect.h / g.lineHeight)).forEach((token, i) =>
           detailLines.push({
             text: fitLine(token, { fontPx: g.fontPx, maxWidthPx: sideW }),
