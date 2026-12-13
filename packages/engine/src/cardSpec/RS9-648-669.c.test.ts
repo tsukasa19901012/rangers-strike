@@ -195,6 +195,23 @@ describe("RS-663 エンジンオーG12", () => {
     const s = resolveAll(enterBattleByEffect(s0, "player1", "RS-663:g12"));
     expect(zoneOf(s, "player2", "SPEC-E5000:a")).toBe("battle");
   });
+
+  // X 報告（2026-12-12 #レンストアプリ不具合報告）: 炎神パワー12枚で変更後の追加条件のとき、デンジ犬アイシーが使えなかった。
+  it("RS-663: ※ 変更後の追加条件でも RS-359 デンジ犬アイシー【最後の手段】で山札の炎神 L ユニットを捨札にしてラッシュできる（出典: atwiki/page-1502 ※・atwiki/page-549「そのLユニットの追加条件を満たすために必要なユニット」）", () => {
+    const s = rushBoard({ rush: [inst("RS-359", "ic")], power: enjinPower(12), deck: [inst("TST-OP", "o"), inst("RS-665", "ky")] });
+    expect(canStartRush(s, "player1", "RS-663:g12")).toBe(true);
+    const r = rushFromHand(s, "player1", "RS-663:g12", { materials: ["RS-665:ky"] });
+    expect(r.ok).toBe(true);
+    const t = resolveAll(r.state, ["RS-665:ky"]);
+    expect(zoneOf(t, "player1", "RS-663:g12")).toBe("rush");
+    expect(zoneOf(t, "player1", "RS-359:ic")).toBe("discard");
+    expect(zoneOf(t, "player1", "RS-665:ky")).toBe("discard");
+  });
+
+  it("RS-663: ※ 変更後の追加条件でアイシーを使うとき、山札に本来の特徴「炎神」の L ユニットがなければラッシュできない（出典: atwiki/page-549）", () => {
+    const s = rushBoard({ rush: [inst("RS-359", "ic")], power: enjinPower(12), deck: [inst("TST-OP", "o"), inst("RS-668", "tr")] });
+    expect(canStartRush(s, "player1", "RS-663:g12")).toBe(false);
+  });
 });
 
 // ===========================================================================
@@ -259,6 +276,17 @@ describe("RS-664 エンジンオーG9", () => {
     expect(r.ok).toBe(true);
     const t = resolveAll(r.state);
     expect(zoneOf(t, "player1", "RS-664:g9")).toBe("rush");
+    expect(zoneOf(t, "player1", "RS-591:gb")).toBe("discard");
+  });
+
+  it("RS-664: ※ 変更後の追加条件でも RS-359 デンジ犬アイシー【最後の手段】で山札の炎神 L ユニットを捨札にしてラッシュできる（出典: atwiki/page-1494 ※・atwiki/page-549）", () => {
+    const s = rushBoard({ rush: [inst("RS-359", "ic")], power: enjinPower(9), deck: [inst("TST-OP", "o"), inst("RS-591", "gb")] });
+    expect(canStartRush(s, "player1", "RS-664:g9")).toBe(true);
+    const r = rushFromHand(s, "player1", "RS-664:g9", { materials: ["RS-591:gb"] });
+    expect(r.ok).toBe(true);
+    const t = resolveAll(r.state, ["RS-591:gb"]);
+    expect(zoneOf(t, "player1", "RS-664:g9")).toBe("rush");
+    expect(zoneOf(t, "player1", "RS-359:ic")).toBe("discard");
     expect(zoneOf(t, "player1", "RS-591:gb")).toBe("discard");
   });
 

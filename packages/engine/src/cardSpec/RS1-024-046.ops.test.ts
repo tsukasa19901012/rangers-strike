@@ -292,6 +292,14 @@ describe("RS-026 疾風流超忍法", () => {
     expect(canUse(next, "player2", ctr.instanceId)).toBe(false);
   });
 
+  // X 報告（2026-12-12）「ビークルって疾風対象だったっけ」: ビークルのラッシュに使えていた。
+  it("RS-026: ビークルのラッシュには使用できない（ビークルはユニットではない）（出典: atwiki/page-424「BP8000以下のユニットがラッシュされたとき」・R-CARD-04）", () => {
+    const { unit, ctr, state } = setup("RK-028", { command: [released(CMD.MA, "cm")] });
+    const next = rush(state, "player1", unit.instanceId);
+    expect(zoneOf(next, "player1", unit.instanceId)).toBe("rush");
+    expect(canUse(next, "player2", ctr.instanceId)).toBe(false);
+  });
+
   it("RS-026: 自軍ターン中（自分のラッシュ）には使用できない（出典: atwiki/page-424「敵軍ターン中にのみ使用できる」）", () => {
     const own = inst("SPEC-S-1000", "own");
     const ctr = inst("RS-026", "ctr");

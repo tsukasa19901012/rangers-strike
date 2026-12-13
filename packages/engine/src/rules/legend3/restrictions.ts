@@ -45,6 +45,7 @@ import {
 import { scrumBlocksAttack } from "../../keywords";
 import { canWingAttackFromRush } from "../../keywords/battleKeywords";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
+import { notSelectableByOpponentAttack } from "../../keywords/effectTargetability";
 import { countAvailablePower, effectivePowerCost } from "../../core/power";
 import { findInZone, opponent } from "../../core/helpers";
 import { countReleasedCommands } from "../restrictions";
@@ -497,6 +498,8 @@ export function canAttackDefender(
 
   // RS-311【カラクリ忍法・牙がくれ】（rules/legend1/set5NamedEffects.ts）。
   const defenderCard = (inBattle ?? inRush)?.card;
+  // 「相手に選ばれない」はアタックの対象にも選ばれない（XG5-051・XG6-052・RS-627・RK-194・RS-464。keywords/effectTargetability.ts）。
+  if (defenderCard && attackerPlayerId !== defenderPlayerId && notSelectableByOpponentAttack(state, defenderPlayerId, defenderCard)) return false;
   if (defenderCard && kibaGakureBlocksAttack(state, attackerPlayerId, attackerInstanceId, defenderCard)) return false;
   // RS-350 暗黒の鎧（「SP1」以上のユニット以外にはアタックされない）・RS-385 グリーンホバーの※（rules/legend1/set6NamedEffects348.ts）。
   if (defenderCard && set6LowDefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderCard)) return false;

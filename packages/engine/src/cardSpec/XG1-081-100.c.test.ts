@@ -52,7 +52,8 @@ const B2 = sUnit("SPEC-B2", { bp: 2000 });
 const B3 = sUnit("SPEC-B3", { bp: 3000 });
 const B45 = sUnit("SPEC-B45", { bp: 4500 });
 const C6 = sUnit("SPEC-C6", { powerCost: 6 });
-const EXTRA = [INS, MAN, WOM, MEC, B2, B3, B45, C6];
+const MAN3 = sUnit("SPEC-MAN3", { features: ["男"], bp: 3000 });
+const EXTRA = [INS, MAN, WOM, MEC, B2, B3, B45, C6, MAN3];
 
 const BF = ["メカ", "昆虫"];
 
@@ -80,6 +81,16 @@ describe("XG1-095 ビーファイターカブト", () => {
     expect(canSkip(s)).toBe(true);
     expect(choiceIds(s)).toEqual(["SPEC-MAN:cm"]);
     expect(zoneOf(resolveAll(pick(s, "SPEC-MAN:cm")), "player2", "SPEC-MAN:cm")).toBe("discard");
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG1-095: 同じ BP（3000）の「男」と相打ちになっても【カブトランサー】が発動し、「男」を持つ敵軍コマンドを選べる（出典: atwiki/page-1523・R-BTL-02）", () => {
+    const mutual = { battle: [inst("SPEC-MAN3", "m3")], command: [inst("SPEC-MAN", "cm"), inst("SPEC-WOM", "cw")] };
+    const s = attackSettled(resolveAll(rcAt("XG1-095:kb", {}, mutual, EXTRA)), "XG1-095:kb", "SPEC-MAN3:m3");
+    expect(zoneOf(s, "player1", "XG1-095:kb")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-MAN3:m3")).toBe("discard");
+    expectChoiceFrom(s, "player1", "XG1-095");
+    expect(choiceIds(s)).toEqual(["SPEC-MAN:cm"]);
   });
 
   it("XG1-095: 特徴「昆虫」を持つユニットからコンビネーションしたときも、ライドせずに発動する（既知の不具合: CARD-XG1-095 発動しない）（出典: atwiki/page-1523「（この効果は特徴「昆虫」を持つユニットからコンビネーションするときはナンバーに関係なく発動する）」）", () => {

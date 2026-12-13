@@ -327,6 +327,23 @@ describe("RS-464 花忍者ユリ", () => {
     expect(choiceIds(s)).not.toContain("RS-464:yu");
   });
 
+  it("RS-464: 【斬撃の回避】NC が成立すると、次の相手ターン、敵軍ユニットはこのユニットにアタックできない（NC 不成立ならアタックできる）（出典: atwiki/page-826「相手はこのユニットを選べない」・カード評価「アタックからも能力の対象にも選ばれない」）", () => {
+    const nextEnemyBattle = (position: number) => {
+      let s = st({
+        player1: { battle: [], rush: [inst("RS-464", "yu"), ...Array.from({ length: position - 1 }, (_, i) => inst("TST-UNIT-0", `f${i}`))], deck: deckCards(8) },
+        player2: { rush: [inst("TST-UNIT-7", "atk")], deck: deckCards(8, "e") },
+      });
+      for (let i = 0; i < position - 1; i++) s = passEntry(enter(s, `TST-UNIT-0:f${i}`));
+      s = resolveAll(enter(s, "RS-464:yu"));
+      s = toPhase(endTurn(s), "player2", "battle");
+      return enter(s, "TST-UNIT-7:atk", "player2");
+    };
+    const on = nextEnemyBattle(5);
+    expect(attackTargets(on, "TST-UNIT-7:atk", "player2")).toContain("TST-UNIT-0:f0");
+    expect(attackTargets(on, "TST-UNIT-7:atk", "player2")).not.toContain("RS-464:yu");
+    expect(attackTargets(nextEnemyBattle(1), "TST-UNIT-7:atk", "player2")).toContain("RS-464:yu");
+  });
+
   it("RS-464: 【斬撃の回避】NC 不成立（1番目）なら次の相手ターンに相手の効果で選べる（出典: atwiki/page-826「CN：5」・R-CN-02）", () => {
     const s = nextEnemyWhite(1);
     expect(choiceIds(s)).toContain("RS-464:yu");

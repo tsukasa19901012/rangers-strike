@@ -76,11 +76,12 @@ const E1000 = sUnit("SPEC-E1000", { bp: 1000, sp: 1 });
 const E2000 = sUnit("SPEC-E2000", { bp: 2000, sp: 1 });
 const E3500 = sUnit("SPEC-E3500", { bp: 3500, sp: 1 });
 const E5000 = sUnit("SPEC-E5000", { bp: 5000, sp: 1 });
+const E4500 = sUnit("SPEC-E4500", { bp: 4500, sp: 1 });
 const EM2000 = sUnit("SPEC-EM2000", { bp: 2000, sp: 1, size: "M" });
 const NOSP1000 = sUnit("SPEC-NOSP1000", { bp: 1000, sp: undefined });
 const OWN2000 = sUnit("SPEC-OWN2000", { bp: 2000 });
 const OWN5000 = sUnit("SPEC-OWN5000", { bp: 5000 });
-const EXTRA = [PLAIN_VEHICLE, ENEMY0, CN1, AMADAM, NONAMADAM, E1000, E2000, E3500, E5000, EM2000, NOSP1000, OWN2000, OWN5000];
+const EXTRA = [PLAIN_VEHICLE, ENEMY0, CN1, AMADAM, NONAMADAM, E1000, E2000, E3500, E4500, E5000, EM2000, NOSP1000, OWN2000, OWN5000];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
 const enemyTurn = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => enemyBoard(p1, p2, EXTRA);
@@ -385,9 +386,14 @@ describe("RK-271 仮面ライダークウガRM", () => {
     expect(zoneOf(s, "player2", "SPEC-E2000:a")).toBe("battle");
   });
 
-  it.todo(
-    "RK-271: 同じ BP のユニットとのバトルで相打ちになったとき（これも撃破される）にも【ライジングマイティキック】が発動するか（出典: atwiki/page-1399「これがバトルで敵軍ユニットを撃破したとき」）— 出典がない（エンジンはこれが場に残ったときだけ発動する）",
-  );
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("RK-271: 【ライジングマイティキック】— 同じ BP（4500）の敵軍ユニットと相打ちになっても発動し、BP4500 以下の S ユニットをすべて撃破する（出典: atwiki/page-1399「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
+    const s = kick("SPEC-E4500:t", {}, { battle: [inst("SPEC-E4500", "t"), inst("SPEC-E2000", "a"), inst("SPEC-E5000", "b")] });
+    expect(zoneOf(s, "player1", "RK-271:rm")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E4500:t")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E2000:a")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E5000:b")).toBe("battle");
+  });
 });
 
 // ===========================================================================

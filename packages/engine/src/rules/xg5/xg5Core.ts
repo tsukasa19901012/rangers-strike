@@ -39,6 +39,17 @@ export const STRIKE_RESOLVED_HOOKS: StrikeHook[] = [];
 /** アタックしたユニットがバトルで敵軍ユニットを撃破したとき（rules/operationCounters.ts から applyXg5AttackWin で呼ぶ）。 */
 export type AttackWinHook = (state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId, defenderInstanceId?: string) => GameState;
 export const ATTACK_WIN_HOOKS: AttackWinHook[] = [];
+/**
+ * 相打ち（R-BTL-02「互いに相手を撃破したことになる」）で、アタックしたユニットが場を離れたあと（rules/operationCounters.ts processMutualDestruction）。
+ * アタックしたユニットはもう場にないので、カード ID で判定する。
+ */
+export type MutualDestroyHook = (state: GameState, attackerId: PlayerId, attackerCardId: string, attackerInstanceId: string, defenderInstanceId: string) => GameState;
+export const MUTUAL_DESTROY_HOOKS: MutualDestroyHook[] = [];
+export function applyXg5MutualDestroy(state: GameState, attackerId: PlayerId, attackerCardId: string, attackerInstanceId: string, defenderInstanceId: string): GameState {
+  let next = state;
+  for (const hook of MUTUAL_DESTROY_HOOKS) next = hook(next, attackerId, attackerCardId, attackerInstanceId, defenderInstanceId);
+  return next;
+}
 
 /** アタックして敵軍ユニットをバトルで撃破したとき。このモジュールは型以外を読み込まない（循環しない）。 */
 export function applyXg5AttackWin(state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId, defenderInstanceId?: string): GameState {

@@ -11,6 +11,12 @@ import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState, PlayerState } from "./types/game";
 import { RESTRICTION_IDS } from "./types/scopedModifiers";
 import { dropUnitTurnMarksOffField, wasRushedThisTurn } from "./rules/turnModifiers";
+import { addTurnRestrictionModifier, addTurnRuleModifier } from "./core/scopedModifiers";
+import { TURN_RULE_IDS } from "./types/scopedModifiers";
+import { DIRECT_BATTLE_RUSH_RESTRICTION, zenibombBlocksBattleEntry } from "./rules/restrictions";
+import { trackZenibombEntries } from "./rules/rushAreaEntries";
+import { XG5_CONFINE_RESTRICTION } from "./rules/xg5/xg5Core";
+import { namedTextNegated } from "./rules/legend1/set6NamedEffects348";
 import { attack, deckCards, inst, selfRush, skip, st, sUnit, zoneOf } from "./cardSpec/XG4-064-083.helpers";
 
 const WEAK = sUnit("SPEC-WEAK", { bp: 1000, sp: undefined });
@@ -98,6 +104,17 @@ describe("場を離れたカードの「このターン」の印（R-ZONE-04）"
       RESTRICTION_IDS.BAKI_BAKI_EXTRA_ATTACK,
       RESTRICTION_IDS.WING_TURN_NO_STRIKE,
       RESTRICTION_IDS.NO_STRIKE_AFTER_RIDEOFF,
+      // そのユニット自身の「このターン、…できない」（2026-12-12 X 報告: RS-326 猫だましで出したユニットを出し直してもアタック・ストライクできなかった）。
+      "neko_damashi_no_attack_strike",
+      "no_attack_this_turn",
+      "xg5_no_strike_this_turn",
+      "xg2_no_strike_this_turn",
+      "xg5_attack_and_strike_once",
+      // 2026-12-13 横展開: コンファインベントの無効・ゼニボムの目印・直接バトルエリアにラッシュした目印・ライドなしでバトルできるビークル。
+      "xg5_064_named_text_negated",
+      "zenibomb_new_rush_entry",
+      "direct_battle_rush",
+      "vehicle_battle_without_ride",
     ];
     const otherRule = { kind: "rule" as const, ruleId: "some_turn_rule", scope: "turn" as const, sourceCardId: "TST-OP" };
     const s0 = st(
@@ -124,5 +141,26 @@ describe("場を離れたカードの「このターン」の印（R-ZONE-04）"
     expect(used.players.player1.fieldAbilityUsedThisRush).toEqual(["SPEC-WEAK:on"]);
     // 消すものが無ければ同じ state を返す（CPU の探索で毎回作り直さない）。
     expect(dropUnitTurnMarksOffField(s)).toBe(s);
+  });
+  it("直接バトルエリアにラッシュしたユニットが場を離れてゼニボムのターンにラッシュエリアへ出し直されたら、バトルエリアに出られない（古い目印で抜けない）", () => {
+    // 1回目: 直接バトルエリアにラッシュした（目印が付く）→ 手札に戻った。
+    let s = st({ phase: "rush", player1: { battle: [inst("SPEC-WEAK", "u")] } }, EXTRA);
+    s = { ...s, players: { ...s.players, player1: addTurnRuleModifier(addTurnRestrictionModifier(s.players.player1, "SPEC-WEAK:u", DIRECT_BATTLE_RUSH_RESTRICTION), TURN_RULE_IDS.ZENIBOMB) } };
+    const left = { ...s, players: { ...s.players, player1: { ...s.players.player1, battle: [], hand: [inst("SPEC-WEAK", "u")] } } };
+    const dropped = dropUnitTurnMarksOffField(left);
+    // 2回目: 同じカードをラッシュエリアに出した（ゼニボムの目印が付く）。
+    const before = dropped;
+    const after = { ...dropped, players: { ...dropped.players, player1: { ...dropped.players.player1, hand: [], rush: [inst("SPEC-WEAK", "u")] } } };
+    const tracked = trackZenibombEntries(before, after);
+    expect(zenibombBlocksBattleEntry(tracked.players.player1, "SPEC-WEAK:u")).toBe(true);
+  });
+
+  it("XG5-064 コンファインベントで無効にされたユニットが場を離れて出し直されたら、効果名を持つテキストは無効でない", () => {
+    let s = st({ phase: "battle", player1: { rush: [inst("SPEC-WEAK", "u")] } }, EXTRA);
+    s = { ...s, players: { ...s.players, player1: addTurnRestrictionModifier(s.players.player1, "SPEC-WEAK:u", XG5_CONFINE_RESTRICTION) } };
+    expect(namedTextNegated(s, "player1", { cardId: "SPEC-WEAK", instanceId: "SPEC-WEAK:u" })).toBe(true);
+    const left = dropUnitTurnMarksOffField({ ...s, players: { ...s.players, player1: { ...s.players.player1, rush: [], hand: [inst("SPEC-WEAK", "u")] } } });
+    const back = { ...left, players: { ...left.players, player1: { ...left.players.player1, hand: [], rush: [inst("SPEC-WEAK", "u")] } } };
+    expect(namedTextNegated(back, "player1", { cardId: "SPEC-WEAK", instanceId: "SPEC-WEAK:u" })).toBe(false);
   });
 });

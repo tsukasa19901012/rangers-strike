@@ -60,7 +60,8 @@ const DA_CARD = sUnit("SPEC-DA-CARD", { category: "DA", bp: 1000 });
 const WB_CARD = sUnit("SPEC-WB-CARD", { category: "WB", bp: 1000 });
 const KEIJI = sUnit("SPEC-KEIJI", { category: "OT", bp: 1000, sp: undefined, features: ["宇宙刑事"] });
 const BIKE = vehicleCard("SPEC-BIKE", { category: "OT" });
-const EXTRA = [E_S, E_M, E_MAN, E_DA_MAN, E_NOFEAT, E_5000, E_6000, E_8000, E_9000, E_WB, E_MA, DA_CARD, WB_CARD, KEIJI, BIKE];
+const E_DA_7000 = sUnit("SPEC-E-DA-7000", { category: "DA", bp: 7000, sp: undefined });
+const EXTRA = [E_DA_7000, E_S, E_M, E_MAN, E_DA_MAN, E_NOFEAT, E_5000, E_6000, E_8000, E_9000, E_WB, E_MA, DA_CARD, WB_CARD, KEIJI, BIKE];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => rushBoard(p1, p2, EXTRA);
 const battle = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
@@ -120,6 +121,15 @@ describe("XG4-092 ジャンパーソン", () => {
     const s = resolveAll(settle(attack(battle({ battle: [inst("XG4-092", "jp")] }, { battle: [inst("SPEC-E-DA-MAN", "d")], deck: deckCards(3, "e") }), "XG4-092:jp", "SPEC-E-DA-MAN:d")));
     expect(lastBattleBps(s)?.attacker).toBe(7000);
     expect(zoneOf(s, "player2", "SPEC-E-DA-MAN:d")).toBe("discard");
+    expect(damageOf(s, "player2")).toBe(1);
+  });
+
+  // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
+  it("XG4-092:【JANPERSON FOR JUSTICE】— BP+2000 で同じ BP（7000）になった DA と相打ちになっても相手に1点ダメージ（出典: atwiki/page-2140・R-BTL-02）", () => {
+    const s = resolveAll(settle(attack(battle({ battle: [inst("XG4-092", "jp")] }, { battle: [inst("SPEC-E-DA-7000", "d")], deck: deckCards(3, "e") }), "XG4-092:jp", "SPEC-E-DA-7000:d")));
+    expect(lastBattleBps(s)?.attacker).toBe(7000);
+    expect(zoneOf(s, "player1", "XG4-092:jp")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-E-DA-7000:d")).toBe("discard");
     expect(damageOf(s, "player2")).toBe(1);
   });
 
