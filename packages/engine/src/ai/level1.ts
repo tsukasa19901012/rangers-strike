@@ -3,7 +3,7 @@ import type { GameState, PlayerId } from "../types/game";
 import { WIN_DAMAGE } from "../types/game";
 import { effectiveBp, getDefinition } from "../core/catalog";
 import { applyAction } from "../core/applyAction";
-import { getLegalActions } from "../core/legalActions";
+import { getLegalActions, getPriorityWindowPlayerId } from "../core/legalActions";
 import { opponent, rushReactorId } from "../core/helpers";
 import { damagePaymentChoosingPlayer } from "../rules/damagePayment";
 import { strikeDamageFor } from "../rules/combo";
@@ -906,6 +906,9 @@ function pickStartPhaseAction(
 
 export function isCpuTurn(state: GameState, cpuPlayer: PlayerId = "player2"): boolean {
   if (state.winner) return false;
+  // レジスト・チェイス・ライドオフの選択は、同時に開いている効果の選択や支払いより先（getLegalActions と同じ順）。
+  const priority = getPriorityWindowPlayerId(state);
+  if (priority) return priority === cpuPlayer;
   if (state.pendingCommandPayment) {
     return state.pendingCommandPayment.playerId === cpuPlayer;
   }
