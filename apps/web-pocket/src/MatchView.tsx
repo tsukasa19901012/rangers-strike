@@ -401,8 +401,8 @@ function swapLabel(width: number): string {
 
 function Tile(props: TileState) {
   const badgeH = 20;
-  // A 4-digit BP needs about 36 px; on narrow phones the badge may overhang the tile's edges a little.
-  const badgeW = () => Math.max(props.rect.w - 4, 36);
+  // A BP needs about 36 px (4 digits) or 44 px (5 digits, 「10000」); on narrow phones the badge may overhang the tile's edges a little.
+  const badgeW = () => Math.max(props.rect.w - 4, Math.ceil(measureText(props.tile.sub, 12)) + 8);
   return (
     <>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
