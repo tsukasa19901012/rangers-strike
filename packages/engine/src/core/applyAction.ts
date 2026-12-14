@@ -360,6 +360,7 @@ import {
   markRushedThisTurn,
   wasRushedThisTurn,
   dropUnitTurnMarksOffField,
+  refreshUnitsReturnedToRush,
 } from "../rules/turnModifiers";
 import { applyPassChase, applyResolveChase, listValidChaseVehicleIds } from "../keywords/chase";
 import {
@@ -1240,6 +1241,8 @@ function applyActionWithRng(
   let next = clearRegisterHoldOffField(result.state);
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
   next = dropUnitTurnMarksOffField(next);
+  // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
+  next = refreshUnitsReturnedToRush(state, next);
   next = settleEffectRushes(state, next);
   // XG7-044【風都の護り手】: 効果でラッシュエリアに出た（手札以外からラッシュされた）ユニットにも発動する（rules/xg7/xg7bEffects.ts）。
   if (applyActionDepth === 0) {
@@ -4351,9 +4354,10 @@ function applyActionCore(
 
     case "battle": {
       if (state.phase !== "battle") return fail("wrong_phase");
-      // RS-167 の追加アタック権はこのアタックで使う（勝てばまた得る）。
+      // RS-167 の追加アタック権はこのアタックで使う（勝てばまた得る）。権利を消すのは、アタックできるかを確かめたあと
+      // （ウイングでラッシュエリアからアタックできるか・アタック先を選べるかは権利のある状態で見る。以前は先に消していたので、
+      // XG4-060【フォトンブレイカー】のウイングの追加アタックが合法手に出るのに wing_attack_not_allowed で断られた: 2026-12-14 報告）。
       const bakiBakiExtra = hasBakiBakiExtraAttackOnly(state, playerId, action.attackerInstanceId);
-      state = clearBakiBakiExtraAttack(state, playerId, action.attackerInstanceId);
       if (state.pendingBattle) return fail("pending_battle");
       if (
         state.pendingBattleEntry &&
@@ -4403,6 +4407,7 @@ function applyActionCore(
       ) {
         return fail("invalid_target");
       }
+      state = clearBakiBakiExtraAttack(state, playerId, action.attackerInstanceId);
 
       const miragePrep = prepareMirageBeamForBattle(
         state,
