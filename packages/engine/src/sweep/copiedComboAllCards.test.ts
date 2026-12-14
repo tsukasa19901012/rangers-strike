@@ -89,7 +89,8 @@ describe("全カード: XG3-041 ディケイドCF のコピーで NC・RC の効
     expect(silent).toEqual([]);
     // 選択が出なかったのは、いまのカテゴリ等で XG3-041 の条件を満たさないカードだけのはず（一覧は調査用）。
     expect(notOffered.length).toBeLessThan(candidates.length / 2);
-  });
+    // 手元で約 3 秒、CI では 8 秒ほどかかる（既定の 5 秒を超える）。
+  }, 120_000);
 
   it("RK-135 ドレイクMF（ライドオフの RC）は RC として、XG3-022 アバレッド（NC）は NC としてコピーする", () => {
     expect(firedComboKind(base, mk("RK-135", { activatedNcEffects: [RIDE_OFF_RC_MARK] }))).toBe("rc");
