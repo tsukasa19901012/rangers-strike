@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
 import { validateDeckEntries } from "@rangers-strike/cards";
 import { fillerEntries } from "../rulesSpec/01-helpers";
+import { visibleInstanceIds } from "../view/viewFor";
 import {
   PLAIN_VEHICLE,
   accept,
@@ -307,6 +308,12 @@ describe("RK-270 チャップ", () => {
     s = settle(pick(s, "deck_bottom"));
     expect(s.players.player2.deck.at(-1)?.instanceId).toBe("TST-OP:e0");
     expect(s.players.player2.deck[0]?.instanceId).toBe("TST-OP:e1");
+  });
+
+  it("RK-270: オモテにしたカードは両プレイヤーに見える（敵軍山札の持ち主にも。対人戦の viewFor、2026-12-14 RM-017 報告からの横展開）（出典: atwiki/page-1390「オモテにしてもよい」）", () => {
+    const s = accept(scout());
+    expect(s.pendingEffectChoice?.rk13Meta?.target).toBe("TST-OP:e0");
+    for (const p of ["player1", "player2"] as const) expect(visibleInstanceIds(s, p, [])).toContain("TST-OP:e0");
   });
 
   it("RK-270: 上を選ぶと、そのカードは山札の上に戻る（出典: atwiki/page-1390）", () => {

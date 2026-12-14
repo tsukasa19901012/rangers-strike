@@ -2,6 +2,7 @@ import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId, RevealDestination } from "../types/game";
 import { buildLogEntry } from "../log/formatLog";
 import { recordReveal, revealedCards, revealNotices } from "./revealNotice";
+import { choiceMetaViewedIds } from "./choiceViewedMeta";
 
 /**
  * 「自軍山札から…を1枚選び、相手に見せてから手札に加える」: 山札から選んで手札に加えたカードを、両プレイヤーに公開する
@@ -106,13 +107,14 @@ export const PICK_SHOW_REVEALS: Readonly<Record<string, readonly string[]>> = {
  * 「山札の上から…をオモテにして（にし）、その中から選ぶ／好きな順で戻す」: 選ぶ・並べる窓が開いたときに、窓に出ている山札の
  * カードを公開する（選ぶ本人だけでなく、両プレイヤーに見える）。そのカードの効果の窓すべて（並べる窓 deck_bottom_order 等も）。
  */
+// RK-270・XG5-058・XG5-085 は、オモテにしたカードが選択の付加情報（rk13Meta.target・xg5Meta.ids・xg5Meta.target）にだけあり、
+// 選ぶ本人にしか見えていなかった（2026-12-14 RM-017 の対人戦の報告からの横展開）。
 export const OPEN_SHOW_REVEALS: ReadonlySet<string> = new Set([
-  "RS-237", "RS-257", "RS-294", "RS-353", "RS-457", "RS-515", "RS-556",
-  "SR-006", "XG1-054", "XG2-084", "XG4-066", "XG5-072", "XG7-042",
+  "RK-270", "RS-237", "RS-257", "RS-294", "RS-353", "RS-457", "RS-515", "RS-556",
+  "SR-006", "XG1-054", "XG2-084", "XG4-066", "XG5-058", "XG5-072", "XG5-085", "XG7-042",
 ]);
 
 const PLAYERS: readonly PlayerId[] = ["player1", "player2"];
-const VIEWED_META_KEYS = new Set(["top", "topId", "topInstanceId", "revealedId", "revealedInstanceIds", "picked", "remainingIds", "target", "ids"]);
 
 /** 効果名（本文の最初の【…】。なければカード名）。 */
 function effectLabelOf(state: GameState, cardId: string): string {
@@ -225,13 +227,7 @@ export function revealOpenedDeckCards(before: GameState, after: GameState): Game
   let next = after;
   for (const choice of chain) {
     const ids = new Set<string>([...choice.validInstanceIds, ...(choice.viewedInstanceIds ?? [])]);
-    for (const [k, v] of Object.entries(choice)) {
-      if (!k.endsWith("Meta") || !v || typeof v !== "object") continue;
-      for (const [f, x] of Object.entries(v as Record<string, unknown>)) {
-        if (!VIEWED_META_KEYS.has(f)) continue;
-        for (const y of Array.isArray(x) ? x : [x]) if (typeof y === "string") ids.add(y);
-      }
-    }
+    for (const id of choiceMetaViewedIds(choice)) ids.add(id);
     const cards: Hidden[] = [];
     for (const id of ids) {
       const place = hiddenPlace(next, id);

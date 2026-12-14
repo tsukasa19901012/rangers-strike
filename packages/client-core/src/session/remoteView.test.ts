@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import * as engine from "@rangers-strike/engine";
 import { deckLookChoice } from "../../../engine/src/rules/deckLook";
 import type { GameAction, GameState, PlayerId } from "../engineApi";
+import { choiceDeckNote, choiceViewedDeckIds } from "../text/labels";
 import { materializeView, screenActions, screenState, serverAction, swapPlayers, type RemotePlayerView } from "./remoteView";
 
 const yieldToWorker = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -97,6 +98,38 @@ describe("materializeView", () => {
     expect(state.players.player1.deck.every((c) => c.cardId === "?")).toBe(true);
     // 元の表示は変えない
     expect(view.state.players.player2.deck.every((c) => c.cardId === "?")).toBe(true);
+  });
+
+  it("RM-017 オメデトロフィーで見ている山札の上のカードが、対人戦の画面の窓に出る（2026-12-14 報告）", () => {
+    const real = starter(5);
+    const top = real.players.player2.deck[0]!;
+    const looking = {
+      ...real,
+      pendingEffectChoice: {
+        playerId: "player2",
+        phasePlayerId: "player2",
+        sourceCardId: "RM-017",
+        effectId: "rm017_omedetrophy",
+        kind: "confirm",
+        validInstanceIds: ["deck_top", "deck_bottom"],
+        selectCount: 1,
+        optional: false,
+        rm1Meta: { topInstanceId: top.instanceId },
+      },
+    } as GameState;
+    let n = 0;
+    const own = engine.viewFor(looking, "player2", { aliases: engine.createIdAliasTable(), newAliasBody: () => `a${n++}` }) as unknown as RemotePlayerView;
+    const screen = screenState(own);
+    const choice = screen.pendingEffectChoice!;
+    const shown = choiceViewedDeckIds(screen, choice);
+    expect(shown).toHaveLength(1);
+    expect(screen.players.player1.deck.find((c) => c.instanceId === shown[0])?.cardId).toBe(top.cardId);
+    expect(choiceDeckNote(screen, choice)).toBe("（自軍山札の上のカード）");
+    // 相手の画面には出ない。
+    const enemy = engine.viewFor(looking, "player1", { aliases: engine.createIdAliasTable(), newAliasBody: () => `b${n++}` }) as unknown as RemotePlayerView;
+    expect(enemy.revealedCards).toEqual([]);
+    const enemyScreen = screenState(enemy);
+    expect(choiceViewedDeckIds(enemyScreen, enemyScreen.pendingEffectChoice!)).toEqual([]);
   });
 
   it("player2 の画面では自分が player1 になり、操作は送る前に戻す", () => {

@@ -194,6 +194,64 @@ describe("viewFor", () => {
     expect(checkView(looking, "player2", enemy, tables.player2)).toEqual([]);
   });
 
+  it("選択の付加情報で見ている山札のカード（RM-017 オメデトロフィーの山札の上）は、選ぶ本人にだけ見える（2026-12-14 報告）", () => {
+    const state = game();
+    const top = state.players.player1.deck[0]!;
+    const looking: GameState = {
+      ...state,
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        sourceCardId: "RM-017",
+        effectId: "rm017_omedetrophy",
+        kind: "confirm",
+        validInstanceIds: ["deck_top", "deck_bottom"],
+        selectCount: 1,
+        optional: false,
+        rm1Meta: { topInstanceId: top.instanceId },
+      } as GameState["pendingEffectChoice"],
+    };
+    const tables = newTables();
+
+    const own = viewFor(looking, "player1", { aliases: tables.player1, newAliasBody: counter() });
+    expect(own.revealedCards.map((c) => c.cardId)).toEqual([top.cardId]);
+    expect(own.revealedFrom).toEqual([{ player: "player1", zone: "deck" }]);
+    expect(own.state.pendingEffectChoice?.rm1Meta?.topInstanceId).toBe(own.revealedCards[0]!.instanceId);
+    expect(own.state.players.player1.deck.every((c) => c.cardId === HIDDEN_CARD_ID)).toBe(true);
+    expect(checkView(looking, "player1", own, tables.player1, getLegalActions(looking))).toEqual([]);
+
+    // 相手には見せない（山札の上を「見る」だけで、公開ではない）。
+    const enemy = viewFor(looking, "player2", { aliases: tables.player2, newAliasBody: counter() });
+    expect(enemy.revealedCards).toEqual([]);
+    expect(enemy.state.pendingEffectChoice?.rm1Meta?.topInstanceId).toBe(HIDDEN_INSTANCE_ID);
+    expect(checkView(looking, "player2", enemy, tables.player2)).toEqual([]);
+
+    // 「オモテにしてもよい」の発動の確認の間（revealGate）は、本人にもまだ見せない。
+    const gated: GameState = { ...looking, pendingEffectChoice: { ...looking.pendingEffectChoice!, revealGate: true } as GameState["pendingEffectChoice"] };
+    expect(viewFor(gated, "player1", { aliases: newTables().player1, newAliasBody: counter() }).revealedCards).toEqual([]);
+  });
+
+  it("付加情報が相手の手札を指していても、選ぶ本人に中身は渡さない（山札のカードだけ）", () => {
+    const state = game();
+    const enemyHand = state.players.player2.hand[0]!;
+    const looking: GameState = {
+      ...state,
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        sourceCardId: "RK-270",
+        effectId: "test_meta_hand",
+        kind: "confirm",
+        validInstanceIds: ["yes"],
+        selectCount: 1,
+        optional: false,
+        rk13Meta: { target: enemyHand.instanceId },
+      } as unknown as GameState["pendingEffectChoice"],
+    };
+    const own = viewFor(looking, "player1", { aliases: newTables().player1, newAliasBody: counter() });
+    expect(own.revealedCards).toEqual([]);
+  });
+
   it("合法手は操作番のプレイヤーにだけ別 ID で渡り、本物の操作に戻せる", () => {
     let state = game(11);
     const tables = newTables();

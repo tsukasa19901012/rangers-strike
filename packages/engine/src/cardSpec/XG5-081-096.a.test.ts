@@ -11,6 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { freezeProblems, watchedOpened } from "../testing/noFreeze";
+import { visibleInstanceIds } from "../view/viewFor";
 import type { GameState } from "../types/game";
 import {
   attack,
@@ -258,6 +259,12 @@ describe("XG5-085 超時空戦闘母艦グランナスカ", () => {
     const u = settle(confirm(warpBoard("TST-OP")));
     expect(zoneOf(u, "player1", "XG5-085:gn")).toBe("rush");
     expect(zoneOf(u, "player1", "TST-OP:n2")).toBe("discard");
+  });
+
+  it("XG5-085:【ワープ】の確認の間も、オモテになったグランナスカは両プレイヤーに見える（対人戦の viewFor、2026-12-14 RM-017 報告からの横展開）（出典: atwiki/page-2220「このカードがオモテになったとき」）", () => {
+    const s = warpBoard("RS-367");
+    expectChoiceFrom(s, "player1", "XG5-085");
+    for (const p of ["player1", "player2"] as const) expect(visibleInstanceIds(s, p, [])).toContain("XG5-085:gn");
   });
 
   it("XG5-085:【ワープ】— 出さなければグランナスカ自身が元の効果の対象になる（RS-367 では捨札）（出典: atwiki/page-2220「出してもよい」）", () => {
