@@ -213,6 +213,15 @@ describe("RS-606 雷鳴剣ヒカリマル", () => {
     expect(cardIn(s, "player2", "TST-UNIT-0:e1")?.faceDown).toBe(true);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-606: ウイングを持つビークル（XG4-065 マシンハードタービュラー）はリリースするユニットに選べず、敵軍バトルエリアのビークル（RK-028 バトルホッパー。BP の表記なし）もダメージにするユニットに選べない（出典: atwiki/page-1447「ウイングを持つ自軍ユニット」「ユニットを敵軍バトルエリアから1体選び」）", () => {
+    let s = play(board({ rush: [held("RS-622", "g"), held("XG4-065", "v")] }, { battle: [inst("TST-UNIT-0", "e1"), inst("RK-028", "veh")] }));
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-606");
+    expect(choiceIds(s)).toEqual(["RS-622:g"]);
+    s = pick(s, "RS-622:g");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:e1"]);
+  });
+
   it("RS-606: 候補は「リリースしたユニットの BP 以下」— BP5000 のユニットは選べ、BP13000 のユニット・敵軍ラッシュエリアのユニットは選べない（出典: atwiki/page-1447「そのBP以下のBPを持つユニットを敵軍バトルエリアから」）", () => {
     const s = pick(play(board()), "RS-622:g");
     expect(choiceIds(s)).toEqual(["SPEC-BP5000:e5", "TST-UNIT-0:e1"]);

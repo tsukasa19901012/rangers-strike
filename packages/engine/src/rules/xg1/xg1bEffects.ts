@@ -5,6 +5,7 @@
  * - `xg1bOnAttackDeclared`: XG1-030【キラークロー】（ウイングでアタックするとき。core/applyAction.ts の attack）。
  * 継続効果（XG1-021 のアタック先・XG1-026 の SP・XG1-031 の手札のカテゴリ・XG1-033 の DA）は rules/xg1/xg1Fields.ts。
  */
+import { isUnitNow } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { drawOne, opponent } from "../../core/helpers";
@@ -250,8 +251,9 @@ XG1_RESOLVERS[HOHO_EFFECT_ID] = (state, playerId, instanceId) => {
   const bp = effectiveBp(state, playerId, card);
   const returned = moveFieldUnit(close(state, pending), playerId, instanceId, pending.phasePlayerId, "hand");
   const enemyId = opponent(playerId);
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ids = returned.players[enemyId].battle
-    .filter((c) => effectiveBp(returned, enemyId, c) <= bp && selectableEnemy(returned, playerId, "XG1-032", c))
+    .filter((c) => isUnitNow(returned, enemyId, c) && effectiveBp(returned, enemyId, c) <= bp && selectableEnemy(returned, playerId, "XG1-032", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG1-032", `${HOHO_EFFECT_ID}:${instanceId}:${bp}`);
   if (ids.length === 0) return { state: proceed(returned, pending), log };

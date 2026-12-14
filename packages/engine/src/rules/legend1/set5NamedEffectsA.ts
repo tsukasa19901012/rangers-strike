@@ -474,8 +474,9 @@ export const DAIKAEN_EFFECT_ID = "daikaen_enemy_to_damage";
 
 function daikaenTargets(state: GameState, playerId: PlayerId): string[] {
   const enemyId = opponent(playerId);
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   return state.players[enemyId].battle
-    .filter((c) => !hasFeature(state, c.cardId, "メカ") && effectiveBp(state, enemyId, c) <= 5000)
+    .filter((c) => isUnitNow(state, enemyId, c) && !hasFeature(state, c.cardId, "メカ") && effectiveBp(state, enemyId, c) <= 5000)
     .map((c) => c.instanceId);
 }
 
@@ -1364,8 +1365,9 @@ export function settleStackedCards(state: GameState): GameState {
 // 撃破による離場（tryLeaveField）の前に、かわりに捨札にするかを選ぶ（見送れば通常どおり撃破される）。
 
 function cityGuardiansCandidates(state: GameState, ownerId: PlayerId, selfId: string): string[] {
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   return fieldUnits(state, ownerId)
-    .filter((c) => c.instanceId !== selfId && hasFeature(state, c.cardId, "戦闘員"))
+    .filter((c) => c.instanceId !== selfId && isUnitNow(state, ownerId, c) && hasFeature(state, c.cardId, "戦闘員"))
     .map((c) => c.instanceId);
 }
 

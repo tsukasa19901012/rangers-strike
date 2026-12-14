@@ -468,6 +468,16 @@ describe("RS-303 タイムファイヤー", () => {
     expect(zoneOf(s, "player1", "RS-303:tf")).toBe("discard");
     expect(zoneOf(s, "player1", "RS-298:a")).toBe("battle");
   });
+
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-303: 【シティガーディアンズ隊長】特徴「戦闘員」を持つビークル（XG4-048 ウガッツバイク）は、かわりに捨札にするユニットに選べない（出典: atwiki/page-443「特徴「戦闘員」を持つ自軍ユニットを2体選び」）", () => {
+    const s = tfAttacked([inst("RS-298", "a"), inst("XG4-048", "bike"), inst("RS-300", "b")]);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-303");
+    expect(choiceIds(s)).toEqual(["RS-298:a", "RS-300:b"]);
+    // 「戦闘員」のユニットが1体とビークルだけなら、かわりにできない
+    const one = tfAttacked([inst("RS-298", "a"), inst("XG4-048", "bike")]);
+    expect(one.pendingEffectChoice?.sourceCardId).not.toBe("RS-303");
+  });
 });
 
 // ===========================================================================

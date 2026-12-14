@@ -321,7 +321,8 @@ export const HIKARIMARU_TARGET_EFFECT_ID = "rs606_hikarimaru_target";
 
 function openHikarimaru(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const pid = ctx.playerId;
-  const ids = fieldUnits(state, pid)
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
+  const ids = fieldUnitsNow(state, pid)
     .filter((c) => c.commandHeld && unitHasWing(state, pid, c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: `${HIKARIMARU_RELEASE_EFFECT_ID}:no_targets` };
@@ -347,8 +348,9 @@ CHOICE_RESOLVERS[HIKARIMARU_RELEASE_EFFECT_ID] = (state, playerId, instanceId) =
   const unit = fieldUnits(released, playerId).find((c) => c.instanceId === instanceId);
   const bp = unit ? effectiveBp(released, playerId, unit) : 0;
   const enemyId = opponent(playerId);
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const targets = released.players[enemyId].battle
-    .filter((c) => effectiveBp(released, enemyId, c) <= bp)
+    .filter((c) => isUnitNow(released, enemyId, c) && effectiveBp(released, enemyId, c) <= bp)
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, pending.sourceCardId, `${HIKARIMARU_RELEASE_EFFECT_ID}:${unit ? cardName(state.definitions, unit.cardId) : instanceId}:${bp}`);
   if (targets.length === 0) return { state: proceed(released, pending), log };
@@ -1033,7 +1035,8 @@ function startDiamondSword(state: GameState, ctx: GrantKeywordContext): GrantKey
 }
 
 function heldInstanceIds(state: GameState, playerId: PlayerId): string[] {
-  return fieldUnits(state, playerId).filter((c) => c.commandHeld).map((c) => c.instanceId);
+  // 「自軍バトルエリアのユニットがホールド状態になったとき」— ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
+  return fieldUnitsNow(state, playerId).filter((c) => c.commandHeld).map((c) => c.instanceId);
 }
 
 /**
@@ -1081,7 +1084,8 @@ function openFiredDiamondSword(state: GameState): GameState {
   const unit = fieldUnits(state, fired.playerId).find((c) => c.instanceId === fired.firedBy);
   const bp = unit ? effectiveBp(state, fired.playerId, unit) : (fired.firedBp ?? 0);
   const enemyId = opponent(fired.playerId);
-  const ids = fieldUnits(state, enemyId)
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
+  const ids = fieldUnitsNow(state, enemyId)
     .filter((c) => effectiveBp(state, enemyId, c) <= bp)
     .map((c) => c.instanceId);
   if (ids.length === 0) return cleared;

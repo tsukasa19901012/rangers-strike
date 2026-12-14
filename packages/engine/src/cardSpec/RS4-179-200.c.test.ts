@@ -767,6 +767,13 @@ describe("RS-199 グリーンツー", () => {
     expect(zoneOf(s, "player2", "RS-189:cost3")).toBe("battle");
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-199: 必要パワーの数字が同じでも、敵軍のビークル（RS-393 コマンドアタッカー・必要パワー5）は撃破しない（出典: atwiki/page-407「敵軍ユニットをすべて」）", () => {
+    const s = settle(brokeWith("RS-181:pw5", { ...enemyField, rush: [...enemyField.rush, inst("RS-393", "ca")] }));
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-199");
+    expect(zoneOf(s, "player2", "RS-393:ca")).toBe("rush");
+  });
+
   // 一般ルール R-TGT-04 ではなく本文が「敵軍ユニット」に限定 — 自軍の同じ必要パワーのユニットは撃破しない。
   it("RS-199: 撃破するのは敵軍ユニットだけ（自軍の必要パワー3のグリーンツー自身は残る）（出典: atwiki/page-407「敵軍ユニットをすべて」）", () => {
     let s = brokeWith("TST-OP:pw3", enemyField);

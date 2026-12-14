@@ -395,6 +395,14 @@ describe("RS-435 アレ", () => {
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:a", "TST-UNIT-0:b", "TST-UNIT-0:c"]);
   });
 
+  it("RS-435: 常駐置き場を離れるときの撃破で、2体目を選ぶときも自軍のビークルは選べない（出典: atwiki/page-753「重ねた枚数と同じ数だけ自軍ユニットを選び撃破する」）", () => {
+    let s = replaceAre(2, [inst("TST-UNIT-0", "a"), inst("RK-028", "veh"), inst("TST-UNIT-0", "b"), inst("RK-045", "vm")]);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-435");
+    s = pick(s, "TST-UNIT-0:a");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-435");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:b"]);
+  });
+
   it("RS-435: 自軍ユニットが重ねた枚数より少なければ、いるユニットをすべて撃破する（出典: atwiki/page-753「重ねた枚数と同じ数だけ…撃破する」）", () => {
     const s = resolveAll(replaceAre(3, [inst("TST-UNIT-0", "a")]));
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("discard");

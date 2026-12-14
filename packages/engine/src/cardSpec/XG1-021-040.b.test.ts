@@ -329,6 +329,13 @@ describe("XG1-032 ゲキレッド", () => {
     const t = resolveAll(s, ["SPEC-B4:b4"]);
     expect(zoneOf(t, "player2", "SPEC-B4:b4")).toBe("discard");
   });
+
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("XG1-032: 撃破するユニットに、敵軍バトルエリアのビークル（RK-028 バトルホッパー。BP の表記なし）は選べない（出典: atwiki/page-1640「ユニットを、敵軍バトルエリアから1体選び撃破する」）", () => {
+    const s0 = ncAt("XG1-032:gk", 2, { rush: [inst("SPEC-GK", "gk"), inst("SPEC-ENX", "mx")] }, { battle: [inst("SPEC-B4", "b4"), inst("SPEC-B45", "b45"), inst("RK-028", "veh")] }, EXTRA);
+    const s = pick(s0, "SPEC-GK:gk");
+    expect(choiceIds(s)).toEqual(["SPEC-B4:b4"]);
+  });
 });
 
 // ===========================================================================

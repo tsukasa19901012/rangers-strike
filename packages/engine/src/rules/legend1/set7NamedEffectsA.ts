@@ -8,7 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
-import { fieldUnitsNow } from "../unitNow";
+import { fieldUnitsNow, isUnitNow } from "../unitNow";
 import { fieldCardMatchesPartner } from "../zord";
 import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
 import type {
@@ -454,8 +454,9 @@ CHOICE_SKIPPERS[KUNG_FU_DANCE_EFFECT_ID] = simpleSkip("RS-443");
 export const TROPICAL_DANCE_EFFECT_ID = "rs444_tropical_dance";
 
 function openTropicalDance(state: GameState, playerId: PlayerId, card: CardInstance, remaining = 3, base?: PendingEffectChoice): GameState {
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ids = state.players[playerId].battle
-    .filter((c) => hasFeature(state, playerId, c, "獣"))
+    .filter((c) => isUnitNow(state, playerId, c) && hasFeature(state, playerId, c, "獣"))
     .map((c) => c.instanceId);
   if (remaining <= 0 || ids.length === 0) return state;
   const choice: PendingEffectChoice = {
@@ -1513,7 +1514,7 @@ CHOICE_RESOLVERS[ARE_LEAVE_EFFECT_ID] = (state, playerId, instanceId) => {
   if ("error" in leave) return leave;
   let next = leave.state;
   const log = logFor(state, playerId, pending.sourceCardId, `${ARE_LEAVE_EFFECT_ID}:${cardName(state.definitions, found.card.cardId)}`);
-  const ids = fieldUnits(next, playerId).map((c) => c.instanceId);
+  const ids = fieldUnitsNow(next, playerId).map((c) => c.instanceId);
   if (remaining > 0 && ids.length > 0) {
     const follow: PendingEffectChoice = { ...pending, validInstanceIds: ids, set7aMeta: { remaining } };
     if (next.pendingEffectChoice) {
