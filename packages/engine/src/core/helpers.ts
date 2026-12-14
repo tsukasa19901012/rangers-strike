@@ -69,6 +69,17 @@ export function findBattleAttacker(
   return found?.card ?? null;
 }
 
+/**
+ * ルール: R-HOLD-02・R-ZONE-04 — コマンドゾーンを離れたカードは新しいカードとして置く。ホールド（横向き）・母艦ゾードの支払いの
+ * ホールド・「支払いでホールドした」印はコマンドゾーンの中だけの状態なので持ち込まない（「ホールド状態で置く」効果は、置いたあとで
+ * 新しくホールドする）。2026-12-14 報告: RS-121【遺跡発掘】でホールド状態のコマンドから出したユニットがホールドのままだった。
+ */
+export function leaveCommandZone(card: CardInstance): CardInstance {
+  if (card.commandHeld === undefined && card.mothershipHold === undefined && card.paymentHeld === undefined) return card;
+  const { commandHeld: _held, mothershipHold: _mothership, paymentHeld: _payment, ...rest } = card;
+  return rest;
+}
+
 export function removeAt<T>(items: T[], index: number): [T, T[]] {
   const copy = [...items];
   const [removed] = copy.splice(index, 1);

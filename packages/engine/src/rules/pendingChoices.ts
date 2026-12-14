@@ -95,7 +95,7 @@ import {
 import { applyRocketBoosterDeclaredName } from "./rocketBooster";
 import { applySimultaneousOrderChoice } from "./simultaneousEffects";
 import { applyAssaultToCommandHold } from "./legend3/restrictions";
-import { applyPlayerDamage, findInZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, updatePlayer } from "../core/helpers";
+import { applyPlayerDamage, findInZone, leaveCommandZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
@@ -479,7 +479,8 @@ function resolveBeatHammerChoice(state: GameState, playerId: PlayerId, instanceI
   const enemy = state.players[enemyId];
   const found = findInZone(enemy, "command", instanceId);
   if (!found) return finishChoice(state, pending, "gone");
-  const card: CardInstance = { ...found.card, commandHeld: undefined, faceDown: undefined };
+  const { faceDown: _faceDown, ...rest } = leaveCommandZone(found.card);
+  const card: CardInstance = rest;
   const [, command] = removeAt(enemy.command, found.index);
   const withoutCard: GameState = { ...state, ...updatePlayer(state, enemyId, { ...enemy, command }) };
   const ready = autoHoldForBattleEntry(withoutCard, enemyId, card);
@@ -3865,7 +3866,7 @@ export function applyEffectChoiceSelect(
     const nextPlayer = {
       ...player,
       command,
-      power: [...player.power, { ...card, commandHeld: undefined, faceDown: true }],
+      power: [...player.power, { ...leaveCommandZone(card), faceDown: true }],
       damage: player.damage + 1,
     };
     return finishChoice({ ...state, ...updatePlayer(state, playerId, nextPlayer) }, pending, "damage");
@@ -5148,7 +5149,8 @@ export function applyEffectChoiceSelect(
         nextPlayer = {
           ...player,
           command,
-          rush: [...player.rush, found.card],
+          // ホールド状態のコマンドから出しても、ラッシュエリアにはリリース状態で置く（RS-121【遺跡発掘】・R-HOLD-02）。
+          rush: [...player.rush, leaveCommandZone(found.card)],
         };
       } else if (pending.commandAction === "battle_silent") {
         const moved = moveCommandUnitToBattleSilent(state, owner, instanceId);
@@ -5169,7 +5171,7 @@ export function applyEffectChoiceSelect(
         nextPlayer = {
           ...player,
           command,
-          power: [...player.power, { ...found.card, faceDown: false }],
+          power: [...player.power, { ...leaveCommandZone(found.card), faceDown: false }],
         };
       }
 
@@ -5262,7 +5264,7 @@ export function applyEffectChoiceSelect(
             ...updatePlayer(nextState, pending.playerId, {
               ...player,
               command,
-              power: [...player.power, { ...found.card, faceDown: false }],
+              power: [...player.power, { ...leaveCommandZone(found.card), faceDown: false }],
             }),
           };
         } else if (pending.commandAction === "discard") {
@@ -5282,7 +5284,7 @@ export function applyEffectChoiceSelect(
             ...updatePlayer(nextState, pending.playerId, {
               ...player,
               command,
-              hand: [...player.hand, { ...found.card, commandHeld: false }],
+              hand: [...player.hand, leaveCommandZone(found.card)],
             }),
           };
         } else if (pending.commandAction === "rush") {
@@ -5292,7 +5294,7 @@ export function applyEffectChoiceSelect(
             ...updatePlayer(nextState, pending.playerId, {
               ...player,
               command,
-              rush: [...player.rush, { ...found.card, commandHeld: undefined }],
+              rush: [...player.rush, leaveCommandZone(found.card)],
             }),
           };
         }

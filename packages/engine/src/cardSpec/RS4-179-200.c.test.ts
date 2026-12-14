@@ -164,6 +164,15 @@ describe("RS-194 ダイナロボ", () => {
     expect(zoneOf(s, "player2", "RS-190:c2")).toBe("command");
   });
 
+  it("RS-194: ホールド状態のコマンドから出したユニットは、敵軍バトルエリアにリリース状態で置く（「支払いでホールドした」印も持ち込まない。R-HOLD-02・R-ZONE-04）", () => {
+    let s = robo({ command: [{ ...held("RS-190", "c2"), paymentHeld: true }] });
+    s = pickEffect(s, "player1", ["RS-190:c2"]);
+    expect(zoneOf(s, "player2", "RS-190:c2")).toBe("battle");
+    const card = s.players.player2.battle.find((c) => c.instanceId === "RS-190:c2")!;
+    expect(card.commandHeld ?? false).toBe(false);
+    expect(card.paymentHeld).toBeUndefined();
+  });
+
   // 「選び、…出す」— 任意ではない（「してもよい」がない）。
   it("RS-194: 選ぶことは強制 — 選ばずに終えることはできない（出典: atwiki/page-396「1枚選び、敵軍バトルエリアに出す」）", () => {
     const s = robo({ command: [released("RS-189", "c1")] });
