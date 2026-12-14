@@ -22,6 +22,7 @@ import { all, base, real } from "./rushBoard";
 import { enrichBoard, mk } from "./effectBoard";
 import { firedComboKind } from "../rules/copiedCombo";
 import { rcOff } from "../cardSpec/XG5-061-080.helpers";
+import { yieldToEventLoop } from "../testing/yieldToEventLoop";
 import { listDslEffectsForTrigger } from "../dsl/effectLookup";
 
 const cats = (d: CardDefinition) => (Array.isArray(d.category) ? d.category : [d.category]) as string[];
@@ -68,11 +69,13 @@ function copyBranches(left: CardInstance): { accept: GameState; decline: GameSta
 }
 
 describe("全カード: XG3-041 ディケイドCF のコピーで NC・RC の効果が起きる", () => {
-  it(`NC・RC を持つ S ユニット（${candidates.length} 枚）: ふつうに発動して何か起きるなら、コピーでも何か起きる`, () => {
+  it(`NC・RC を持つ S ユニット（${candidates.length} 枚）: ふつうに発動して何か起きるなら、コピーでも何か起きる`, async () => {
     const silent: string[] = [];
     const notOffered: string[] = [];
     let checked = 0;
     for (const d of candidates) {
+      // 同期のループを続けると vitest の進捗の RPC が待たされて「Timeout calling \"onTaskUpdate\"」になる（CI で起きた）。
+      await yieldToEventLoop();
       const plain = mk(d.id);
       const kind = firedComboKind(base, plain);
       if (!directActs(plain, kind)) continue;
@@ -123,13 +126,14 @@ function pickActs(s: GameState, picked: string): boolean | "not-offered" {
 }
 
 describe("全カード: RC をコピーするほかのカード（XG3-075・XG5-079）", () => {
-  it(`XG3-075【ファイナルカメンアタックフォームライド】: パワーの「仮面ライダー」の RC カード — ふつうに発動して何か起きるなら、コピーでも何か起きる`, () => {
+  it(`XG3-075【ファイナルカメンアタックフォームライド】: パワーの「仮面ライダー」の RC カード — ふつうに発動して何か起きるなら、コピーでも何か起きる`, async () => {
     const silent: string[] = [];
     const notOffered: string[] = [];
     let checked = 0;
     // XG2-043 W・CJ の RC は「SP1」だけで、XG3-075 は印刷で「SP1」なので、コピーしても変わらない（正しい）。
     const noChange = new Set(["XG2-043"]);
     for (const d of rcCards.filter((c) => printedFeatures(c).includes("仮面ライダー") && !noChange.has(c.id))) {
+      await yieldToEventLoop();
       if (!directActs(mk(d.id), "rc")) continue;
       const card = mk(d.id, { faceDown: false });
       const s0 = board(mk("TST-UNIT-0"));
@@ -148,11 +152,12 @@ describe("全カード: RC をコピーするほかのカード（XG3-075・XG5-
     expect(silent).toEqual([]);
   }, 120_000);
 
-  it(`XG5-079【ライダーカード】: 敵軍捨札の RC カード — ふつうに発動して何か起きるなら、コピーでも何か起きる`, () => {
+  it(`XG5-079【ライダーカード】: 敵軍捨札の RC カード — ふつうに発動して何か起きるなら、コピーでも何か起きる`, async () => {
     const silent: string[] = [];
     const notOffered: string[] = [];
     let checked = 0;
     for (const d of rcCards.filter((c) => !copiesRiderCard(c.id))) {
+      await yieldToEventLoop();
       if (!directActs(mk(d.id), "rc")) continue;
       const card = mk(d.id);
       const s0 = board(mk("TST-UNIT-0"));
