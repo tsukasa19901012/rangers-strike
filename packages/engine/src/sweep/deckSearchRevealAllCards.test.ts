@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { DECK_SEARCH_REVEALS, OPEN_SHOW_REVEALS, PICK_SHOW_REVEALS } from "../rules/deckSearchReveal";
 import { visibleInstanceIds } from "../view/viewFor";
+import { choiceMetaViewedIds } from "../rules/choiceViewedMeta";
 import { revealNotices } from "../rules/revealNotice";
 import type { GameState, PlayerId } from "../types/game";
 import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, type DriveResult } from "./effectBoard";
@@ -115,7 +116,8 @@ describe("手札から選んで相手に見せる効果・山札の上をオモ�
         const c = s.pendingEffectChoice;
         if (!c || c.sourceCardId !== d.id || c.revealGate) return;
         const deckIds = new Set((["player1", "player2"] as PlayerId[]).flatMap((p) => s.players[p].deck.map((x) => x.instanceId)));
-        const shown = [...c.validInstanceIds, ...(c.viewedInstanceIds ?? [])].filter((id) => deckIds.has(id));
+        // 付加情報（…Meta）にだけあるオモテにしたカード（RK-270 rk13Meta.target・XG5-058 xg5Meta.ids 等）も。
+        const shown = [...c.validInstanceIds, ...(c.viewedInstanceIds ?? []), ...choiceMetaViewedIds(c)].filter((id) => deckIds.has(id));
         if (shown.length === 0) return;
         opened.add(d.id);
         shown.forEach((id) => shownAll.add(id));
@@ -130,6 +132,6 @@ describe("手札から選んで相手に見せる効果・山札の上をオモ�
       for (const p of ["player1", "player2"] as PlayerId[]) for (const id of shownAll) if (!seenBy[p].has(id)) hidden.push(`${d.id} ${d.name}: ${id} → ${p}`);
     }
     expect(hidden).toEqual([]);
-    expect([...opened]).toEqual(expect.arrayContaining(["RS-353"]));
+    expect([...opened]).toEqual(expect.arrayContaining(["RS-353", "XG5-058"]));
   }, 300_000);
 });

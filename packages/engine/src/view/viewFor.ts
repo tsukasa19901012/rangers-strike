@@ -17,6 +17,7 @@ import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import { isDenjiRevealAudience } from "../rules/denjiMachine";
 import { isShironRevealAudience } from "../rules/shironLight";
 import { revealNotices } from "../rules/revealNotice";
+import { choiceMetaViewedIds } from "../rules/choiceViewedMeta";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../types/game";
 
@@ -96,11 +97,18 @@ function addPublicCard(card: CardInstance, visible: Set<string>) {
   for (const stacked of card.stackedCards ?? []) addPublicCard(stacked, visible);
 }
 
-function addChoiceIds(choice: PendingEffectChoice | undefined, viewer: PlayerId, visible: Set<string>, depth = 0) {
+function addChoiceIds(state: GameState, choice: PendingEffectChoice | undefined, viewer: PlayerId, visible: Set<string>, depth = 0) {
   if (!choice || depth > 8) return;
   if (choice.playerId === viewer) {
     for (const ids of [choice.validInstanceIds, choice.viewedInstanceIds, choice.deckLookInstanceIds, choice.selectedInstanceIds]) {
       for (const id of ids ?? []) visible.add(id);
+    }
+    // 付加情報（…Meta）にある、本人が見ている山札のカード（RM-017 オメデトロフィーの山札の上 rm1Meta.topInstanceId 等。
+    // client-core choiceViewedDeckIds が窓に出すものと同じ。2026-12-14 対人戦で見たカードが出なかった報告）。
+    // 「オモテにしてもよい」の発動の確認の間（revealGate）はまだ見ていない。山札のカードだけ（相手の手札などは渡さない）。
+    if (!choice.revealGate) {
+      const inDeck = new Set(Object.values(state.players).flatMap((p) => (p as PlayerState).deck.map((c) => c.instanceId)));
+      for (const id of choiceMetaViewedIds(choice)) if (inDeck.has(id)) visible.add(id);
     }
     // キャストオフで山札から選んだカード（追加条件を使うかの選択 castoff_pay_mode の間。選んだ本人は見て選んでいる）。
     if (choice.castoffDeckInstanceId) visible.add(choice.castoffDeckInstanceId);
@@ -112,7 +120,7 @@ function addChoiceIds(choice: PendingEffectChoice | undefined, viewer: PlayerId,
   if (isShironRevealAudience(choice, viewer) && choice.shironLightMeta?.pickedInstanceId) {
     visible.add(choice.shironLightMeta.pickedInstanceId);
   }
-  addChoiceIds(choice.resumeChoice, viewer, visible, depth + 1);
+  addChoiceIds(state, choice.resumeChoice, viewer, visible, depth + 1);
 }
 
 /** 文字列・配列・オブジェクトの中にある、本物の instanceId を集める。 */
@@ -152,7 +160,7 @@ export function visibleInstanceIds(state: GameState, viewer: PlayerId, legal?: G
   }
   for (const entry of state.resolvingOperations ?? []) addPublicCard(entry.card, visible);
   for (const notice of revealNotices(state)) for (const card of notice.cards) visible.add(card.instanceId);
-  addChoiceIds(state.pendingEffectChoice, viewer, visible);
+  addChoiceIds(state, state.pendingEffectChoice, viewer, visible);
   if (getActionPlayerId(state) === viewer) {
     const known = collectInstances(state);
     collectIdStrings(legal ?? getLegalActions(state), known, visible);
