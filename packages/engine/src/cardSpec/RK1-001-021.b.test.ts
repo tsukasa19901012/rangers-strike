@@ -214,6 +214,16 @@ describe("RK-008 メカニック忍者", () => {
     expect(cardIn(s, "player1", "SPEC-KAIZO:k")?.commandHeld ?? false).toBe(false);
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開: ホールドの印（支払いでホールド・母艦のホールド）も持ち込まない。
+  it("RK-008: ホールド状態のコマンドから出したカードには、支払い・母艦のホールドの印も残らない（R-HOLD-02・R-ZONE-04）", () => {
+    const s = settle(useCounter(board([{ ...held("SPEC-KAIZO", "k"), paymentHeld: true, mothershipHold: true }, ...releasedCat("ET", 1)]), "RK-008:nin", "player1", "SPEC-KAIZO:k"));
+    expect(zoneOf(s, "player1", "SPEC-KAIZO:k")).toBe("rush");
+    const card = cardIn(s, "player1", "SPEC-KAIZO:k");
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RK-008: 自軍 M ユニットがアタックされたときは使えない（出典: atwiki/page-196「自軍Sユニットがアタックされたとき」）", () => {
     expect(canCounter(board([released("SPEC-KAIZO", "k"), ...releasedCat("ET", 1)], "SPEC-MALE-M:d"), "RK-008:nin")).toBe(false);
   });

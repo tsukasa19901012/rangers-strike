@@ -115,6 +115,24 @@ describe("RS-222 タイムピンク", () => {
     expect(s.pendingEffectChoice?.effectId).toBe("dolphin_arrow");
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（RS-139【ドルフィンアロー】: ホールド状態の敵軍コマンドをパワーゾーンへ）。
+  it("RS-139: 【ドルフィンアロー】ホールド状態の敵軍コマンドをパワーゾーンに送ると、オモテ向きでホールドの印なしで置く（R-HOLD-02・R-ZONE-04）", () => {
+    const marked = (suf: string) => ({ ...held("TST-OP", suf), paymentHeld: true, mothershipHold: true });
+    let s = pinkThen("RS-139", { p2: { command: ["h0", "h1", "h2", "h3"].map(marked) } });
+    s = confirm(s);
+    expect(s.pendingEffectChoice?.effectId).toBe("dolphin_arrow");
+    // 【戦闘指揮】でリリースされずにホールド状態で残ったコマンドを選ぶ。
+    const target = s.pendingEffectChoice!.validInstanceIds[0]!;
+    expect(s.players.player2.command.find((c) => c.instanceId === target)?.paymentHeld).toBe(true);
+    s = pick(s, target);
+    expect(zoneOf(s, "player2", target)).toBe("power");
+    const card = s.players.player2.power.find((c) => c.instanceId === target);
+    expect(card?.faceDown ?? false).toBe(false);
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RS-222: 発動しないことを選べる（任意。敵軍コマンドはリリースされず NC も発動しない）（出典: atwiki/page-414「発動できる」）", () => {
     let s = pinkThen("RS-139");
     expect(canSkip(s)).toBe(true);
