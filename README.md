@@ -134,6 +134,7 @@ Lv6 の重み（v12m）は `packages/engine/src/ai/weights/valueNetV2.ts`（約 
 - 部屋・操作の受け付け・持ち時間: `packages/engine/src/match/match.ts`（[説明](packages/engine/README.md#対人戦の対戦進行match)）
 - 画面側（自分を常に下に描く・1 手ずつ送る・再送）: `packages/client-core/src/session/remoteSession.ts`（[説明](packages/client-core/README.md)）
 - 部屋の API・ロビー: [apps/web-pocket](apps/web-pocket/README.md)
+- 要件・決めたことと理由・仕様からの変更点・今後: [docs/architecture/pvp-spec.md](docs/architecture/pvp-spec.md)
 
 ## カードとデッキ
 

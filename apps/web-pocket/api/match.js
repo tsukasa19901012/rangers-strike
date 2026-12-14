@@ -1,5 +1,5 @@
 // Vercel Function: 対人戦（オンライン対戦）の部屋。盤面・シード・両者の手札はここ（Upstash）にだけあり、
-// ブラウザには自分に見える表示（engine match.ts matchView）だけを返す。仕様: 対人戦（C案）仕様書。
+// ブラウザには自分に見える表示（engine match.ts matchView）だけを返す。仕様: docs/architecture/pvp-spec.md。
 //
 //   POST /api/match {"op":"create","deck":{...},"first":"host|guest|random","player"?,"deckName"?} -> {"id","token","view"}  部屋を作る（ホスト = player1）
 //   POST /api/match {"op":"join","id","deck":{...},"player"?,"deckName"?}              -> {"token","view"}       参加する（ゲスト = player2）

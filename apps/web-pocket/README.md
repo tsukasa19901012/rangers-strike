@@ -242,7 +242,7 @@ installCommand の最後の `scripts/build-server.mjs` で作ります（関数�
 
 ### 対人戦の部屋（`api/match.js`）
 
-同じ Upstash Redis を使います（保存先がなければ 503 `no_store`）。
+同じ Upstash Redis を使います（保存先がなければ 503 `no_store`）。要件と決めたことの理由は [docs/architecture/pvp-spec.md](../../docs/architecture/pvp-spec.md) にあります。
 
 - `POST {"op":"create","deck":…,"first":"host|guest|random"}` → `{"id","token","view"}`（ホスト = player1）、
   `POST {"op":"join","id","deck":…}` → `{"token","view"}`（ゲスト = player2。もう始まっていたら 409 `taken`）
