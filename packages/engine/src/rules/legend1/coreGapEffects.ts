@@ -5,7 +5,7 @@ import {
   getDefinition,
   isSmallUnit,
 } from "../../core/catalog";
-import { opponent, removeAt, updatePlayer } from "../../core/helpers";
+import { leaveCommandZone, opponent, removeAt, updatePlayer } from "../../core/helpers";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import {
@@ -324,7 +324,7 @@ export function moveCommandUnitToBattleSilent(
     ...updatePlayer(state, ownerId, {
       ...player,
       command,
-      battle: [...player.battle, { ...found, battleActed: true }],
+      battle: [...player.battle, { ...leaveCommandZone(found), battleActed: true }],
     }),
   };
 }

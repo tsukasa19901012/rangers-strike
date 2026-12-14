@@ -421,6 +421,17 @@ describe("RS-351 アカレンジャー（2nd）", () => {
     expect(s.log.some((l) => l.includes("number_combo") && l.includes("RS-354"))).toBe(false);
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（commandAction "battle_silent"）。
+  it("RS-351: 【ニューレッドビュート】ホールド状態の敵軍コマンドから出したユニットは、敵軍バトルエリアにリリース状態で置く（コマンドゾーンのホールドを持ち込まない。R-HOLD-02・R-ZONE-04）", () => {
+    let s = nc({ command: [{ ...held("RS-354", "s"), paymentHeld: true, mothershipHold: true }] });
+    s = pick(s, "RS-354:s");
+    expect(zoneOf(s, "player2", "RS-354:s")).toBe("battle");
+    const card = s.players.player2.battle.find((c) => c.instanceId === "RS-354:s");
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RS-351: 【ニューレッドビュート】「出してもよい」— 出さないことも選べる（出典: atwiki/page-538「出してもよい」）", () => {
     let s = nc({ command: [held("RS-354", "s")] });
     expect(canSkip(s)).toBe(true);

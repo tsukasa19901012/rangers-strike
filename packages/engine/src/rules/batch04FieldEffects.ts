@@ -4,7 +4,7 @@ import { registerChoiceRefresher } from "./choiceRefreshers";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { cardName, getDefinition } from "../core/catalog";
 import { sameCardName } from "../core/cardNames";
-import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
+import { findInZone, leaveCommandZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import {
   startGaroaGrudgeChoice,
@@ -267,7 +267,7 @@ export function applyGaroaRedToEnemyRush(
       ...updatePlayer(state, enemyId, {
         ...enemy,
         command,
-        rush: [...enemy.rush, cmdFound.card],
+        rush: [...enemy.rush, leaveCommandZone(cmdFound.card)],
       }),
     };
   }

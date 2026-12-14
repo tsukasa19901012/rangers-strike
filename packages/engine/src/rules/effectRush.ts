@@ -29,7 +29,7 @@ import {
   rushPowerCost,
   unitSizeOf,
 } from "../core/catalog";
-import { countAvailablePower, effectivePowerCost, findInZone, updatePlayer } from "../core/helpers";
+import { countAvailablePower, effectivePowerCost, findInZone, leaveCommandZone, updatePlayer } from "../core/helpers";
 import { redRacerPowerCostBonus } from "../core/power";
 import {
   finalizeEffectRush,
@@ -432,7 +432,7 @@ export function filterEffectRushCandidates(
 function withCardsInRush(state: GameState, playerId: PlayerId, fromZone: EffectRushSourceZone, ids: string[]): GameState {
   const player = state.players[playerId];
   const zone = player[fromZone] as CardInstance[];
-  const moving = zone.filter((c) => ids.includes(c.instanceId)).map(({ commandHeld: _h, ...c }) => c as CardInstance);
+  const moving = zone.filter((c) => ids.includes(c.instanceId)).map(leaveCommandZone);
   return {
     ...state,
     ...updatePlayer(state, playerId, {
@@ -587,7 +587,7 @@ function withPending(state: GameState, pending: PendingEffectRush | undefined): 
 
 function stripCommandFlags(card: CardInstance): CardInstance {
   // 追加条件でこれ自身（または先に選んだ2枚目）をホールドしてから出すと、コマンドの支払い済みの印（paymentHeld）も残っていた。
-  const { commandHeld: _held, mothershipHold: _mothership, faceDown: _faceDown, paymentHeld: _payment, ...rest } = card;
+  const { faceDown: _faceDown, ...rest } = leaveCommandZone(card);
   return rest;
 }
 

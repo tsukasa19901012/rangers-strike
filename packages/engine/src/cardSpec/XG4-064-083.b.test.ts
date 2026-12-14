@@ -414,6 +414,19 @@ describe("XG4-077 仮面ライダーZX（XG4）", () => {
     expect(zoneOf(s, "player1", "XG4-077:zx")).toBe("rush");
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（コマンドゾーンから自分でラッシュする applySelfRushFromZone）。
+  it("XG4-077: ※ — ホールド状態のコマンドゾーンのこれを出しても、ラッシュエリアにはリリース状態で置く（R-HOLD-02・R-ZONE-04。ホールド状態でも出せる: atwiki/page-786）", () => {
+    const base = zx(3);
+    const s0 = { ...base, players: { ...base.players, player1: { ...base.players.player1, command: [{ ...inst("XG4-077", "zx"), commandHeld: true, paymentHeld: true, mothershipHold: true }] } } };
+    expect(canSelfRush(s0, "command", "XG4-077:zx")).toBe(true);
+    const s = resolveAll(selfRush(s0, "command", "XG4-077:zx"));
+    expect(zoneOf(s, "player1", "XG4-077:zx")).toBe("rush");
+    const card = cardIn(s, "player1", "XG4-077:zx");
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("XG4-077: ※ — 捨札が2枚なら出せない（出典: atwiki/page-2052「必要パワーの数字以上なら」）", () => {
     expect(canSelfRush(zx(2), "command", "XG4-077:zx")).toBe(false);
   });
