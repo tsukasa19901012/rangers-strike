@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState } from "./types/game";
 import { RIDE_OFF_RC_MARK } from "./rules/legend1/set7NamedEffectsD";
-import { act, deckCards, enter, enterAny, inst, legal, pick, releasedCat, st } from "./cardSpec/XG3-022-041.helpers";
+import { act, deckCards, enter, enterAny, inst, legal, pick, powerCards, releasedCat, spOf, st } from "./cardSpec/XG3-022-041.helpers";
 import { rcOff } from "./cardSpec/XG5-061-080.helpers";
 
 function decadeAfter(left: ReturnType<typeof inst>, deck = deckCards(5)): GameState {
@@ -65,5 +65,41 @@ describe("RC をコピーするほかのカード（RK-135 ドレイクMF【潜�
     s = pick(s, "RK-135:mf");
     expect(s.pendingEffectChoice?.effectId).toBe("senko_sosa_declare");
     expect(s.pendingEffectChoice?.sourceInstanceId).toBe("XG5-079:dc");
+  });
+});
+
+// 横展開: XG3-041 のコピーで、直す前は何も起きなかったカードの代表（全カードは src/sweep/copiedComboAllCards.test.ts）。
+describe("XG3-041 ディケイドCF — 直す前は何も起きなかった NC・RC のコピー（代表）", () => {
+  const copied = (id: string, kind: "nc" | "rc") => {
+    const left = { ...inst(id, "l"), activatedNcEffects: [kind === "rc" ? RIDE_OFF_RC_MARK : "sweep_nc"] };
+    const s = st({
+      player1: { battle: [left], rush: [inst("XG3-041", "d")], deck: deckCards(5), power: powerCards(3) },
+      player2: { deck: deckCards(5, "e"), battle: [inst("TST-UNIT-0", "e0")], rush: [inst("TST-UNIT-0", "e1")] },
+    });
+    return accept(enter(s, "XG3-041:d"));
+  };
+
+  it("RK-025 電波人間タックル（RC、効果テーブル）:【電波投げ】で敵軍山札の上 2 枚をオモテにし、相手が山札の上に戻す順を選ぶ", () => {
+    const s = copied("RK-025", "rc");
+    expect(s.pendingEffectChoice?.effectId).toBe("deck_top_order");
+    // 「相手が好きな順で山札の上に戻す」
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(s.pendingEffectChoice?.validInstanceIds).toHaveLength(2);
+  });
+
+  it("RS-059 マジブルー（NC、レガシー）: 山札から 1 枚手札に加える", () => {
+    const s = copied("RS-059", "nc");
+    expect(s.players.player1.hand.length).toBe(1);
+    expect(s.log.some((l) => l.includes("number_combo") && l.includes("RS-059"))).toBe(true);
+  });
+
+  it("RS-090 レッドレーサー（NC、レガシー）: ディケイドCF が「SP1」になる", () => {
+    expect(spOf(copied("RS-090", "nc"), "player1", "XG3-041:d")).toBe(1);
+  });
+
+  it("RS-336 レジェンドマジピンク（NC、カード固有）: 【マジボルト】の対象の選択が開き、候補は敵軍ユニット", () => {
+    const s = copied("RS-336", "nc");
+    expect(s.pendingEffectChoice?.effectId).toBe("magi_pink_bolt");
+    expect([...(s.pendingEffectChoice?.validInstanceIds ?? [])].sort()).toEqual(["TST-UNIT-0:e0", "TST-UNIT-0:e1"]);
   });
 });
