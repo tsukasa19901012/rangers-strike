@@ -21,6 +21,7 @@ import {
 import { buildLogEntry } from "../../log/formatLog";
 import type { ComboOutcome } from "../comboTypes";
 import { sameCardName } from "../../core/cardNames";
+import { isUnitNow } from "../unitNow";
 
 export const FLOWER_BOMB_RULE = "flower_bomb_power_cost";
 
@@ -62,12 +63,14 @@ function ncLog(
   return buildLogEntry(playerId, "number_combo", cardId, definitions, detail);
 }
 
+/** RS-336【マジボルト】の対象（ビークル・ビークルとして扱っているものはユニットではないので除く。2026-12-14 報告）。 */
 function unitsWithoutRushAdditionalCondition(state: GameState): string[] {
   const ids: string[] = [];
   for (const pid of ["player1", "player2"] as const) {
     const player = state.players[pid];
     for (const zone of ["rush", "battle"] as const) {
       for (const card of player[zone]) {
+        if (!isUnitNow(state, pid, card)) continue;
         const def = getDefinition(state.definitions, card.cardId);
         if (!resolveRushAdditionalCondition(card.cardId, def)) {
           ids.push(card.instanceId);

@@ -9,14 +9,14 @@ import type { GameAction } from "../types/actions";
 import { destroyAll } from "../rules/rm/rm1Effects";
 import { enterBattleByEffect } from "../testing/battleEntry";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { drive, enrichBoard, guarded, mk, type ChoicePolicy, type DriveResult } from "./effectBoard";
+import { drive, enrichBoard, guarded, mk, type ChoicePolicy, type DriveResult, type Probe, type Tweak } from "./effectBoard";
 import { all, buildRushBoard, plainUnits, real } from "./rushBoard";
 import { movesBetween, placesOf } from "./effectResult";
 
 const other = (p: PlayerId): PlayerId => (p === "player1" ? "player2" : "player1");
 
 /** player1 のバトルエリア（または where）にカードを置いた盤面。turn はターンプレイヤー、phase はフェイズ。 */
-function placed(unit: CardDefinition, where: "battle" | "rush", turn: PlayerId, phase: "rush" | "battle") {
+function placed(unit: CardDefinition, where: "battle" | "rush", turn: PlayerId, phase: "rush" | "battle", tweak?: Tweak) {
   const b = buildRushBoard(unit, { commands: "operation", extraPower: 2 });
   const card = mk(unit.id);
   const p1 = b.players.player1;
@@ -26,7 +26,8 @@ function placed(unit: CardDefinition, where: "battle" | "rush", turn: PlayerId, 
     phase,
     players: { ...b.players, player1: { ...p1, hand: p1.hand.slice(1), [where]: [card, ...p1[where]] } },
   };
-  return { s: withNamedCards(enrichBoard(s0, "variety"), unit), card };
+  const s = withNamedCards(enrichBoard(s0, "variety"), unit);
+  return { s: tweak ? tweak(s) : s, card };
 }
 
 const norm = (x: string) => x.normalize("NFKC").replace(/\s/g, "");
@@ -54,14 +55,14 @@ export function destroyTurn(unit: CardDefinition): PlayerId {
 }
 
 /** 自軍バトルエリアのこれを、相手の効果で撃破する（「これが撃破されて捨札になったとき」）。 */
-export function checkDestroyed(unit: CardDefinition, policy: ChoicePolicy, turn: PlayerId = destroyTurn(unit)): DriveResult {
+export function checkDestroyed(unit: CardDefinition, policy: ChoicePolicy, turn: PlayerId = destroyTurn(unit), tweak?: Tweak, probe?: Probe): DriveResult {
   return guarded(() => {
-    const { s, card } = placed(unit, "battle", turn, "rush");
+    const { s, card } = placed(unit, "battle", turn, "rush", tweak);
     const destroyed = destroyAll(s, { playerId: "player2", phasePlayerId: turn }, "SWEEP", "sweep_destroy", [card.instanceId]);
     if (!destroyed.players.player1.discard.some((c) => c.instanceId === card.instanceId) && !destroyed.pendingEffectChoice && !hasPending(destroyed))
       return { kind: "error", why: "撃破できなかった" };
     // 撃破の処理の中で開いた効果・出た行も見るため、比べる起点は撃破の前にする
-    const r = drive(destroyed, undefined, card, policy);
+    const r = drive(destroyed, undefined, card, policy, undefined, probe);
     return r.state ? { ...r, start: s } : r;
   });
 }
@@ -74,19 +75,28 @@ function hasPending(s: GameState): boolean {
  * バトルフェイズに、ラッシュエリアのこれを comboNumber 番目にバトルエリアに出す（ナンバーコンビネーションを成立させる）。
  * 出るまでの選択は policy で進める。出せなければ undefined。
  */
-function enterAtComboNumber(unit: CardDefinition, policy: ChoicePolicy) {
+function enterAtComboNumber(unit: CardDefinition, policy: ChoicePolicy, tweak?: Tweak, probe?: Probe) {
   const { s, card } = placed(unit, "rush", "player1", "battle");
   const n = Math.max(0, ((unit as { comboNumber?: number }).comboNumber ?? 1) - 1);
   const fillers = Array.from({ length: n }, (_, i) => mk(plainUnits[i % plainUnits.length]!.id));
-  const board: GameState = { ...s, players: { ...s.players, player1: { ...s.players.player1, battle: fillers } } };
+  const filled: GameState = { ...s, players: { ...s.players, player1: { ...s.players.player1, battle: fillers } } };
+  const board = tweak ? tweak(filled) : filled;
   const first = getLegalActions(board).find(
     (a) =>
       (a.type === "move_to_battle" && a.instanceId === card.instanceId) ||
       (a.type === "initiate_command_payment" && a.sourceInstanceId === card.instanceId),
   );
   if (!first) return { board, card, entered: undefined };
-  const entered = drive(board, first, card, policy);
+  const entered = drive(board, first, card, policy, undefined, probe);
   return { board, card, entered };
+}
+
+/**
+ * 自軍バトルフェイズに、ラッシュエリアのこれをナンバーコンビネーションが成立する順番でバトルエリアに出す（NC の効果）。
+ * tweak は前に並べるユニットを置いた後の盤面に当てる（バトルエリアの並びを変えると NC が成立しないので、足すのはラッシュエリアか敵軍に）。
+ */
+export function checkNumberCombo(unit: CardDefinition, policy: ChoicePolicy, tweak?: Tweak, probe?: Probe): DriveResult {
+  return guarded(() => enterAtComboNumber(unit, policy, tweak, probe).entered ?? { kind: "not-offered" });
 }
 
 /**
@@ -115,12 +125,13 @@ export function checkTurnEnd(unit: CardDefinition, policy: ChoicePolicy, where: 
  * 自軍バトルフェイズに、これをナンバーコンビネーションが成立する順番で出し、出たときの「アタック」で敵軍ユニットに
  * アタックする（「これがアタックするとき」）。出るまでの選択（出たときの効果等）は policy で進める。
  */
-export function checkAttack(unit: CardDefinition, policy: ChoicePolicy): DriveResult {
+export function checkAttack(unit: CardDefinition, policy: ChoicePolicy, tweak?: Tweak, probe?: Probe): DriveResult {
   return guarded(() => {
     const { s, card } = placed(unit, "rush", "player1", "battle");
     const n = Math.max(0, ((unit as { comboNumber?: number }).comboNumber ?? 1) - 1);
     const fillers = Array.from({ length: n }, (_, i) => mk(plainUnits[i % plainUnits.length]!.id));
     let st: GameState = { ...s, players: { ...s.players, player1: { ...s.players.player1, battle: fillers } } };
+    if (tweak) st = tweak(st);
     const isAttack = (a: GameAction) => a.type === "battle" && a.attackerInstanceId === card.instanceId;
     const enter = getLegalActions(st).find(
       (a) =>
@@ -136,7 +147,7 @@ export function checkAttack(unit: CardDefinition, policy: ChoicePolicy): DriveRe
       st = r.state!;
       const actions = getLegalActions(st);
       const attack = actions.find(isAttack);
-      if (attack) return drive(st, attack, card, policy);
+      if (attack) return drive(st, attack, card, policy, undefined, probe);
       const actor = getActionPlayerId(st);
       const mine = actions.filter((a) => a.playerId === actor && a.type !== "end_phase");
       next =

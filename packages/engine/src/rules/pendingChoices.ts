@@ -4819,6 +4819,7 @@ export function applyEffectChoiceSelect(
           const enemyId = opponent(pending.playerId);
           // 出られないユニット（ホールドできない等）は候補にしない。選べないまま強制の選択が開くと進行できない（2026-10-20 対戦台）。
           const enemyTargets = nextState.players[enemyId].rush
+            .filter((c) => isUnitNow(nextState, enemyId, c))
             .filter((c) => {
               const ready = autoHoldForBattleEntry(nextState, enemyId, c);
               return !!ready && canMoveUnitToBattle({ ...nextState, ...updatePlayer(nextState, enemyId, ready) }, enemyId, c, "rush");
