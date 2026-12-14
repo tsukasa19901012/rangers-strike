@@ -491,6 +491,12 @@ describe("RK-048 仮面ライダー斬鬼", () => {
     expect(heldCount(s)).toBe(1);
   });
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RK-048: 【音撃斬・雷電斬震】敵軍バトルエリアのビークル（RK-028 バトルホッパー）は選べない（出典: atwiki/page-220「ユニットを1体選ぶ」・2026-12-14 横展開）", () => {
+    const s = ncEnter("RK-048:z", 1, { command: [{ ...inst("TST-OP", "h0"), commandHeld: true }] }, { battle: [inst("RK-028", "veh"), inst("TST-UNIT-0", "e")] }, EXTRA);
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:e"]);
+  });
+
   it("RK-048: 「リリースしてもよい」— リリースしなければ撃破せず、斬鬼はアタックできる（出典: atwiki/page-220「してもよい。そうしたとき」）", () => {
     let s = ncEnter("RK-048:z", 1, { command: [{ ...inst("TST-OP", "h0"), commandHeld: true }] }, { battle: [inst("TST-UNIT-0", "e")] }, EXTRA);
     s = settle(skip(pick(s, "TST-UNIT-0:e")));
@@ -519,6 +525,19 @@ describe("RK-049 仮面ライダー勝鬼", () => {
     expect(choiceIds(s)).toEqual(["SPEC-E2000:r1", "SPEC-E3000:r2"]);
     expect(canSkip(s)).toBe(false);
     expect(spOf(settle(pick(s, "SPEC-E2000:r1")), "player1", "RK-049:s")).toBe(1);
+  });
+
+  // 2026-12-14 横展開（RS-336 の報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RK-049: 【風牙】相手は自分自身のラッシュエリアのビークル（RS-393 コマンドアタッカー）を選べない（出典: atwiki/page-221「ラッシュエリアからユニットを1体選ぶ」・2026-12-14 横展開）", () => {
+    const s = shoki({ rush: [inst("RS-393", "veh"), inst("SPEC-E2000", "r1")], battle: [inst("TST-UNIT-0", "b")] });
+    expectChoiceFrom(s, "player2", "RK-049");
+    expect(choiceIds(s)).toEqual(["SPEC-E2000:r1"]);
+  });
+
+  it("RK-049: 【風牙】敵軍ラッシュエリアにビークルしかなければ選択は出ず、「SP1」にはなる（出典: atwiki/page-221・2026-12-14 横展開）", () => {
+    const s = settle(shoki({ rush: [inst("RS-393", "veh")], battle: [inst("TST-UNIT-0", "b")] }));
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-049");
+    expect(spOf(s, "player1", "RK-049:s")).toBe(1);
   });
 
   it("RK-049: このターン、相手の選んだラッシュエリアのユニットにアタックでき、ほかのラッシュエリアのユニットにはアタックできない（出典: atwiki/page-221「このターン、このユニットは、相手の選んだユニットにアタックできる」）", () => {

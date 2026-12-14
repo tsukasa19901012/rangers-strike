@@ -475,6 +475,16 @@ function prismSendTests(id: "RS-266" | "RS-268" | "RS-269", cn: number, okUnit: 
     expect(zoneOf(s, "player1", `${ngUnit}:ng`)).toBe("rush");
   });
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。同じカテゴリのビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it(`${id}: ${effect} — 自軍ラッシュエリアの「${catLabel}」のビークルは選べず、ビークルしかなければ SP1 にならない（出典: ${page}「「${catLabel}」のユニットを1体選び」・2026-12-14 横展開）`, () => {
+    const vehicle = ({ WB: "RK-043", ET: "RS-393", MA: "RK-028" } as Record<string, string>)[catLabel]!;
+    expect(choiceIds(ncEnter(id, cn, { rush: [inst(vehicle, "veh"), inst(okUnit, "ok")] }))).toEqual([`${okUnit}:ok`]);
+    const s = ncEnter(id, cn, { rush: [inst(vehicle, "veh")] });
+    expect(s.pendingEffectChoice?.validInstanceIds ?? []).not.toContain(`${vehicle}:veh`);
+    expect(zoneOf(s, "player1", `${vehicle}:veh`)).toBe("rush");
+    expect(spOf(s, "player1", `${id}:x`)).toBe(0);
+  });
+
   it(`${id}: ${effect} — 送ったとき、このターン「SP1」になりストライクできる（出典: ${page}「そうしたとき、このターン、これは「SP1」になる」）`, () => {
     let s = ncEnter(id, cn, { rush: [inst(okUnit, "ok")] });
     s = pick(s, `${okUnit}:ok`);

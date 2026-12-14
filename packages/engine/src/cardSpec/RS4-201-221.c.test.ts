@@ -615,6 +615,22 @@ describe("RS-221 タイムイエロー", () => {
     expect(s.players.player2.damage).toBe(0);
   });
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-221: 【グラップファイター】敵軍ラッシュエリアのビークル（RS-393 コマンドアタッカー）はバトルさせる相手に選べない（出典: atwiki/page-413「戻したユニット以外のユニットがあれば」・2026-12-14 横展開）", () => {
+    let s = timeYellow(3, [inst("RS-393", "atk"), inst("TST-UNIT-2", "er")]);
+    s = confirmIfAsked(s, "player1");
+    s = pick(s, "player1", "TST-UNIT-0:eb");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-2:er"]);
+  });
+
+  it("RS-221: 【グラップファイター】敵軍ラッシュエリアにビークルしかなければ「ユニットが無い」ので相手に1点ダメージ（出典: atwiki/page-413・2026-12-14 横展開）", () => {
+    let s = timeYellow(3, [inst("RS-393", "atk")]);
+    s = confirmIfAsked(s, "player1");
+    s = settle(pick(s, "player1", "TST-UNIT-0:eb"));
+    expect(zoneOf(s, "player2", "RS-393:atk")).toBe("rush");
+    expect(s.players.player2.damage).toBe(1);
+  });
+
   // 「戻したユニット以外にユニットが無ければ、相手に1点ダメージを与える」
   it("RS-221: 敵軍ラッシュエリアに他のユニットが無ければ相手に1点ダメージ（自分にはダメージなし）（出典: atwiki/page-413）", () => {
     let s = timeYellow(3, []);
