@@ -695,6 +695,22 @@ describe("RS-313 クワガライジャー", () => {
     return enter(s, "RS-313:k");
   }
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-313: 【イカヅチブレイカー】敵軍バトルエリアの S ビークル（RK-028）は戻す対象に、敵軍ラッシュエリアのビークル（RS-393）はバトルさせる相手に選べない（出典: atwiki/page-483「Sユニットを1体選び」「ユニットがあれば」・2026-12-14 横展開）", () => {
+    let s = kuwaga(2, { battle: [inst("RK-028", "veh"), inst("TST-UNIT-0", "eb")], rush: [inst("RS-393", "atk"), inst("TST-UNIT-2", "er")] });
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:eb"]);
+    s = pick(s, "TST-UNIT-0:eb");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-2:er"]);
+  });
+
+  it("RS-313: 【イカヅチブレイカー】敵軍ラッシュエリアにビークルしかなければバトルさせない（出典: atwiki/page-483・2026-12-14 横展開）", () => {
+    let s = kuwaga(2, { battle: [inst("TST-UNIT-0", "eb")], rush: [inst("RS-393", "atk")] });
+    s = settle(pick(s, "TST-UNIT-0:eb"));
+    expect(s.pendingEffectChoice).toBeFalsy();
+    expect(zoneOf(s, "player2", "TST-UNIT-0:eb")).toBe("rush");
+    expect(zoneOf(s, "player2", "RS-393:atk")).toBe("rush");
+  });
+
   // 「敵軍バトルエリアにあるSユニットを1体選び、敵軍ラッシュエリアに戻してもよい。そうしたとき、…1体選び、戻したユニットとバトルさせる」
   it("RS-313: 2番目に出ると、敵軍バトルエリアの S ユニットをラッシュエリアに戻し、敵軍ラッシュエリアの別のユニットとバトルさせる（出典: atwiki/page-483）", () => {
     let s = kuwaga(2, { battle: [inst("TST-UNIT-0", "eb")], rush: [inst("TST-UNIT-2", "er")] });

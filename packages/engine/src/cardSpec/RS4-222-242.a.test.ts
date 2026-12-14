@@ -615,6 +615,16 @@ describe("RS-226 キラーオー", () => {
     return settle(s);
   }
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークル（BP なし）はユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-226: 【爆竜必殺デススティンガー】相手は自分自身のビークル（RK-028 バトルホッパー・RS-393 コマンドアタッカー）を選べない（出典: atwiki/page-376「ユニットの中から1体選び」・2026-12-14 横展開）", () => {
+    const s = killerAttack({
+      battle: [inst("SPEC-E5", "t"), inst("RK-028", "veh")],
+      rush: [inst("SPEC-E3", "r3"), inst("RS-393", "atk")],
+    });
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toEqual(["SPEC-E3:r3"]);
+  });
+
   // 「これがバトルで撃破したユニットよりBPの低いユニットを、相手は自分自身のユニットの中から1体選び撃破する」
   it("RS-226: バトルで撃破したとき、相手は撃破されたユニットより BP の低い自分のユニット（バトルエリア・ラッシュエリア）から1体選んで撃破する（出典: atwiki/page-376）", () => {
     let s = killerAttack({

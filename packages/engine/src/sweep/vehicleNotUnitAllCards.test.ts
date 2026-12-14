@@ -4,11 +4,14 @@
  * 続けて「RS-448 ダイナイエローでも選べた」（rules/legend1/set7NamedEffectsA.ts の候補づくり）から、全カードの効果を
  * 敵軍・自軍のバトルエリア・ラッシュエリアにビークル（RK-045 オートバジンVM S・RM-024 ギャビオン M）を足した盤面で進め、
  * 効果の選択の合法手にビークルが入らないかを見る。本文に「ビークル」「カード」とある効果（ビークルを選ぶ・場のカードを選ぶ）は除く。
+ * 2026-12-14「レジェンドマジピンクの効果でコマンドアタッカーがバウンスされた」（RS-336【マジボルト】。NC の効果）から、
+ * NC の効果・撃破されたとき・アタックするときも見る（triggerBoard.ts）。
  */
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
 import { getLegalActions } from "../core/legalActions";
 import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, type Probe, type Tweak } from "./effectBoard";
+import { checkAttack, checkDestroyed, checkNumberCombo } from "./triggerBoard";
 
 const V = (id: string, tag: string, extra: Partial<CardInstance> = {}) => mk(id, { instanceId: `${id}~V${tag}`, ...extra });
 
@@ -18,6 +21,20 @@ const addVehicles: Tweak = (s) => {
     return { ...p, battle: [...p.battle, V("RK-045", `${side}b`)], rush: [...p.rush, V("RM-024", `${side}r`)] };
   };
   return { ...s, players: { ...s.players, player1: add("player1", "o"), player2: add("player2", "e") } };
+};
+
+/** 自軍バトルエリアの並び（NC のナンバー）を変えないよう、自軍はラッシュエリアにだけ足す。 */
+const addVehiclesKeepOwnBattle: Tweak = (s) => {
+  const p1 = s.players.player1;
+  const p2 = s.players.player2;
+  return {
+    ...s,
+    players: {
+      ...s.players,
+      player1: { ...p1, rush: [...p1.rush, V("RK-045", "ora"), V("RM-024", "orb")] },
+      player2: { ...p2, battle: [...p2.battle, V("RK-045", "eb")], rush: [...p2.rush, V("RM-024", "er")] },
+    },
+  };
 };
 
 /** 本文で「ビークル」や「カード」（種類を問わない）を選ぶ効果。 */
@@ -63,8 +80,17 @@ describe("「ユニット」を選ぶ効果でビークルを選べない", () =
           continue;
         }
         checkOnRush(d, policy, undefined, addVehicles, probe(d, "rush"));
+        await new Promise((resolve) => setImmediate(resolve));
         checkEnterBattle(d, policy, undefined, addVehicles, probe(d, "enter"));
         checkActivations(d, policy, addVehicles, () => probe(d, "act"));
+        if (d.type !== "unit") continue;
+        // NC・アタック・撃破も1つずつ処理を返す（CI の onTaskUpdate 時間切れ。2026-12-14 の追加で1枚あたりの処理が長くなった）。
+        await new Promise((resolve) => setImmediate(resolve));
+        checkNumberCombo(d, policy, addVehiclesKeepOwnBattle, probe(d, "nc"));
+        await new Promise((resolve) => setImmediate(resolve));
+        checkAttack(d, policy, addVehiclesKeepOwnBattle, probe(d, "attack"));
+        await new Promise((resolve) => setImmediate(resolve));
+        checkDestroyed(d, policy, undefined, addVehicles, probe(d, "destroyed"));
       }
     }
     expect([...hits].sort()).toEqual([]);

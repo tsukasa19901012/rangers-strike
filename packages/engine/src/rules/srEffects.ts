@@ -1,3 +1,4 @@
+import { isUnitNow } from "./unitNow";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { Category } from "@rangers-strike/cards";
 import { FEATURE_KEYWORDS } from "../dsl/featureKeywords";
@@ -256,7 +257,9 @@ function collectRushUnitsByCategory(
   playerId: PlayerId,
   category: Category,
 ): string[] {
+  // 「「ET」のユニットを1体選び」— ビークルはユニットではない（RS-268。2026-12-14 横展開）。
   return state.players[playerId].rush
+    .filter((c) => isUnitNow(state, playerId, c))
     .filter((c) => cardCategories(getDefinition(state.definitions, c.cardId)).includes(category))
     .map((c) => c.instanceId);
 }

@@ -795,6 +795,19 @@ describe("RS-213 オーイエロー", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:er2")).toBe("discard");
   });
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-213: 【炸裂超力バトン】相手は自分自身のラッシュエリアのビークル（RS-393 コマンドアタッカー）を選べない（出典: atwiki/page-114「ラッシュエリアからユニットを1体選ぶ」・2026-12-14 横展開）", () => {
+    const s = enter(
+      st({
+        player1: { battle: fillers(1), rush: [inst("RS-213", "y")] },
+        player2: { battle: fillers(1, "e"), rush: [inst("RS-393", "atk"), inst("TST-UNIT-0", "er1")] },
+      }),
+      "RS-213:y",
+    );
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:er1"]);
+  });
+
   it("RS-213: NC 不成立（1番目）ではラッシュエリアのユニットにアタックできない／2番目ならできる（出典: atwiki/page-114、R-CN-02）", () => {
     const first = ohYellow(1);
     expect(first.pendingEffectChoice).toBeUndefined();

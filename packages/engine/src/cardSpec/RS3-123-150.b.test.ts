@@ -881,6 +881,15 @@ describe("RS-141 紐男爵", () => {
     expect(attackTargets(s, "RS-141:himo")).toContain("SPEC-E2:small");
   });
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-141: 【紐拳】敵軍バトルエリアのビークル（RK-028 バトルホッパー）は戻す対象に選べず、敵軍ラッシュエリアのビークル（RS-393 コマンドアタッカー）は出す対象に選べない（出典: atwiki/page-336「ユニットを1体選んで」・2026-12-14 横展開）", () => {
+    let s = himo(2, { battle: [inst("RK-028", "veh"), inst("SPEC-E9", "big")], rush: [inst("RS-393", "atk"), inst("SPEC-E2", "small")] });
+    expect(choiceIds(s)).toEqual(["SPEC-E9:big"]);
+    s = pick(s, "SPEC-E9:big");
+    expect(choiceIds(s)).not.toContain("RS-393:atk");
+    expect(choiceIds(s)).toContain("SPEC-E2:small");
+  });
+
   it("RS-141: 戻したときは、敵軍ラッシュエリアのユニットを出す処理は強制（見送れない）（出典: atwiki/page-336「可能ならバトルエリアに出す」）", () => {
     const s = pick(himo(), "SPEC-E9:big");
     expect(s.pendingEffectChoice?.effectId).toBe("string_fist");

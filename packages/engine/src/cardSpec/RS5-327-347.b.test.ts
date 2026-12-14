@@ -291,6 +291,23 @@ describe("RS-336 レジェンドマジピンク", () => {
     expect(s.players.player2.deck).toHaveLength(5);
   });
 
+  // 2026-12-14 報告「レジェンドマジピンクの効果でコマンドアタッカーがバウンスされた」（share WNCu8Bbq）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-336: 【マジボルト】ビークル（敵軍ラッシュエリアの RS-393 コマンドアタッカー・バトルエリアの RK-028 バトルホッパー・自軍ラッシュエリアのビークル）は選べない（出典: atwiki/page-497「ユニットを1体選び」・2026-12-14 報告）", () => {
+    const s = enterAt(
+      "RS-336",
+      4,
+      { rush: [inst("RS-336", "x"), inst("RK-028", "ownVeh")] },
+      { rush: [inst("RS-393", "atk"), inst("TST-UNIT-0", "er")], battle: [inst("RK-028", "veh"), inst("TST-UNIT-0", "eb")] },
+    );
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-336");
+    const ids = choiceIds(s);
+    expect(ids).toContain("TST-UNIT-0:er");
+    expect(ids).toContain("TST-UNIT-0:eb");
+    expect(ids).not.toContain("RS-393:atk");
+    expect(ids).not.toContain("RK-028:veh");
+    expect(ids).not.toContain("RK-028:ownVeh");
+  });
+
   it("RS-336: NC が成立していない（3番目）ときは選択が出ない（出典: atwiki/page-497「CN：4」・R-CN-02）", () => {
     const s = enterAt("RS-336", 3, {}, { battle: [inst("TST-UNIT-0", "eb")] });
     expect(s.pendingEffectChoice).toBeUndefined();
