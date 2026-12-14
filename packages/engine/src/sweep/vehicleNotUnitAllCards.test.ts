@@ -80,11 +80,16 @@ describe("「ユニット」を選ぶ効果でビークルを選べない", () =
           continue;
         }
         checkOnRush(d, policy, undefined, addVehicles, probe(d, "rush"));
+        await new Promise((resolve) => setImmediate(resolve));
         checkEnterBattle(d, policy, undefined, addVehicles, probe(d, "enter"));
         checkActivations(d, policy, addVehicles, () => probe(d, "act"));
         if (d.type !== "unit") continue;
+        // NC・アタック・撃破も1つずつ処理を返す（CI の onTaskUpdate 時間切れ。2026-12-14 の追加で1枚あたりの処理が長くなった）。
+        await new Promise((resolve) => setImmediate(resolve));
         checkNumberCombo(d, policy, addVehiclesKeepOwnBattle, probe(d, "nc"));
+        await new Promise((resolve) => setImmediate(resolve));
         checkAttack(d, policy, addVehiclesKeepOwnBattle, probe(d, "attack"));
+        await new Promise((resolve) => setImmediate(resolve));
         checkDestroyed(d, policy, undefined, addVehicles, probe(d, "destroyed"));
       }
     }
