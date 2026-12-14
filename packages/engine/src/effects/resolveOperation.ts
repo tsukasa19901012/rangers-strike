@@ -1,4 +1,5 @@
 import { startEffectRush } from "../rules/effectRush";
+import { isUnitNow } from "../rules/unitNow";
 import { getCardEffect } from "@rangers-strike/cards";
 import type { GameState, PlayerId, PlayerState } from "../types/game";
 import {
@@ -244,6 +245,7 @@ function resolveDynamitePower(ctx: EffectContext): EffectOutcome {
   }
   if (!found) return fail(ctx.state, "invalid_target");
 
+  if (!isUnitNow(ctx.state, enemyId, found.card)) return fail(ctx.state, "invalid_target");
   const bp = effectiveBp(ctx.state, enemyId, found.card);
   if (bp > 8000) return fail(ctx.state, "bp_too_high");
 
@@ -712,16 +714,13 @@ export function isValidOperationTarget(
   switch (effect.target) {
     case "own_unit": {
       const found = findOwnUnit(player, targetInstanceId);
-      return (
-        found !== null &&
-        isUnit(getDefinition(state.definitions, found.card.cardId))
-      );
+      return found !== null && isUnitNow(state, playerId, found.card);
     }
     case "own_s_unit": {
       const found = findOwnUnit(player, targetInstanceId);
       return (
         found !== null &&
-        isUnit(getDefinition(state.definitions, found.card.cardId)) &&
+        isUnitNow(state, playerId, found.card) &&
         isSmallUnit(state.definitions, found.card)
       );
     }
@@ -745,6 +744,7 @@ export function isValidOperationTarget(
       const found = findInZone(enemy, "battle", targetInstanceId);
       return (
         found !== null &&
+        isUnitNow(state, enemyId, found.card) &&
         isLargeUnit(state.definitions, found.card) &&
         isSelectableByOpponentEffect(
           state,
@@ -760,7 +760,7 @@ export function isValidOperationTarget(
         const found = findInZone(enemy, zone, targetInstanceId);
         if (!found) continue;
         return (
-          isUnit(getDefinition(state.definitions, found.card.cardId)) &&
+          isUnitNow(state, enemyId, found.card) &&
           isSelectableByOpponentEffect(
             state,
             playerId,
@@ -776,6 +776,8 @@ export function isValidOperationTarget(
         const found = findInZone(enemy, zone, targetInstanceId);
         if (!found) continue;
         return (
+          // 「BP8000以下の敵軍ユニット」— ビークルは選べない（RS-007 ダイナマイトパワー。2026-12-14 横展開）。
+          isUnitNow(state, enemyId, found.card) &&
           effectiveBp(state, enemyId, found.card) <= 8000 &&
           isSelectableByOpponentEffect(
             state,
@@ -795,7 +797,7 @@ export function isValidOperationTarget(
       const found = findInZone(owner, located.zone, targetInstanceId);
       if (!found) return false;
       // ルール: R-CARD-04 — 「ユニットを選ぶ」効果でビークルは選べない。
-      if (!isUnit(getDefinition(state.definitions, found.card.cardId))) return false;
+      if (!isUnitNow(state, located.playerId, found.card)) return false;
       return effectiveBp(state, located.playerId, found.card) <= 8000;
     }
     default:

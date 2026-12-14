@@ -12,7 +12,7 @@ import { allFieldCards, allOperations, checkActivations, checkEnterBattle, check
 const OPTION_TOKEN = /^[a-z][a-z0-9_]*$/;
 
 describe("効果の選択の選択肢は、どれもログに書ける", () => {
-  it("全カードの効果で開いた選択の選択肢トークンに、ログの言葉がある", () => {
+  it("全カードの効果で開いた選択の選択肢トークンに、ログの言葉がある", async () => {
     const missing = new Map<string, Set<string>>();
     let seen = 0;
     const probe = (cardId: string): Probe => ({
@@ -30,6 +30,8 @@ describe("効果の選択の選択肢は、どれもログに書ける", () => {
       },
     });
     for (const d of [...allFieldCards, ...allOperations]) {
+      // カード 1 枚ごとに処理を返す（遅い CI で同期のまま 1 分を超え、vitest の onTaskUpdate が時間切れになった。2026-12-14）
+      await new Promise((resolve) => setImmediate(resolve));
       if (d.type === "operation") checkOperation(d, "first", undefined, undefined, probe(d.id));
       else {
         checkOnRush(d, "first", undefined, undefined, probe(d.id));

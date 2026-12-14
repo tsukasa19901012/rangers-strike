@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP/SP 補正、バトル進入・アタック・支払いの制限）。
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
+import { isUnitNow } from "../unitNow";
 import { unitFeatures } from "../addedFeatures";
 import { magiTicketCounterCandidates } from "./set5NamedEffects";
 import { placeDarkArmorAsDamage } from "./set6NamedEffects348";
@@ -473,8 +474,9 @@ export const DAIKAEN_EFFECT_ID = "daikaen_enemy_to_damage";
 
 function daikaenTargets(state: GameState, playerId: PlayerId): string[] {
   const enemyId = opponent(playerId);
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   return state.players[enemyId].battle
-    .filter((c) => !hasFeature(state, c.cardId, "メカ") && effectiveBp(state, enemyId, c) <= 5000)
+    .filter((c) => isUnitNow(state, enemyId, c) && !hasFeature(state, c.cardId, "メカ") && effectiveBp(state, enemyId, c) <= 5000)
     .map((c) => c.instanceId);
 }
 
@@ -673,7 +675,8 @@ function beginRevolver(state: GameState, ctx: GrantKeywordContext): GameState | 
   // XG1-034【汚い大気】: パワーゾーンからカードが離れる処理を含むため、バトルフェイズ中は発動できない（atwiki/page-1582 Q6）。
   if (filthyAirActive(state)) return null;
   const enemyId = opponent(ctx.playerId);
-  const units = fieldUnits(state, enemyId).map((c) => c.instanceId);
+  // 「敵軍ユニットを1体選び」— ビークルは選べない（2026-12-14 横展開。rules/unitNow.ts）。
+  const units = fieldUnits(state, enemyId).filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
   if (units.length === 0 || state.players[enemyId].power.length === 0) return null;
   return openEffectChoice(state, {
     playerId: ctx.playerId,
@@ -750,8 +753,9 @@ function placeUnitsInCommand(state: GameState, ownerId: PlayerId, toCommand: str
 
 function beginRockDrop(state: GameState, ctx: GrantKeywordContext): GameState {
   const enemyId = opponent(ctx.playerId);
+  // 「BP2000以下の敵軍ユニットをすべて」— ビークルは含まない（2026-12-14 横展開）。
   const targets = fieldUnits(state, enemyId)
-    .filter((c) => effectiveBp(state, enemyId, c) <= 2000)
+    .filter((c) => isUnitNow(state, enemyId, c) && effectiveBp(state, enemyId, c) <= 2000)
     .map((c) => c.instanceId);
   if (targets.length === 0) return state;
   const space = Math.max(0, COMMAND_ZONE_MAX - state.players[enemyId].command.length);
@@ -1361,8 +1365,9 @@ export function settleStackedCards(state: GameState): GameState {
 // 撃破による離場（tryLeaveField）の前に、かわりに捨札にするかを選ぶ（見送れば通常どおり撃破される）。
 
 function cityGuardiansCandidates(state: GameState, ownerId: PlayerId, selfId: string): string[] {
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   return fieldUnits(state, ownerId)
-    .filter((c) => c.instanceId !== selfId && hasFeature(state, c.cardId, "戦闘員"))
+    .filter((c) => c.instanceId !== selfId && isUnitNow(state, ownerId, c) && hasFeature(state, c.cardId, "戦闘員"))
     .map((c) => c.instanceId);
 }
 

@@ -172,6 +172,12 @@ describe("XP-007 仮面ライダーNEW電王SF", () => {
     expect(choiceIds(s)).toEqual(["SPEC-E2:e2"]);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("XP-007: 【カウント】必要パワー2 の敵軍のビークル（バトルエリアの RK-028 バトルホッパー）は選べない（出典: atwiki/page-1688「敵軍ユニットを1体選び」）", () => {
+    const s = rcBoard("XP-007:sf", { deck: [inst("SPEC-E3", "top"), ...deckCards(3)] }, { battle: [inst("SPEC-E3", "e3"), inst("RK-028", "veh")], rush: [inst("SPEC-E2", "e2")] }, EXTRA);
+    expect(choiceIds(pick(s, "2"))).toEqual(["SPEC-E2:e2"]);
+  });
+
   it("XP-007: 【カウント】オモテにしたカードの必要パワー（3）が宣言（4）より小さければ何も送らない（オモテにしたカードは山札の下）（出典: atwiki/page-1688「宣言した数字以上なら」）", () => {
     const s = resolveAll(pick(count(), "4"));
     expect(zoneOf(s, "player2", "SPEC-E3:e3")).toBe("battle");

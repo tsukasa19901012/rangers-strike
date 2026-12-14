@@ -1,4 +1,5 @@
 import { collectCallLeadFieldUnits } from "./callLead";
+import { isUnitNow } from "./unitNow";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
 import { applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
@@ -1080,6 +1081,8 @@ export function collectHiddenNinjaSubstitutes(
     const player = state.players[pid];
     for (const card of [...player.rush, ...player.battle]) {
       if (excluded.has(card.instanceId)) continue;
+      // 「ユニットを…1体選んで」— ビークル（ビークルとして扱っているユニットも）は選べない（2026-12-14 報告: RK-129 ブルースペイダーがバトルさせられた）。
+      if (!isUnitNow(state, pid, card)) continue;
       results.push({ playerId: pid, instanceId: card.instanceId });
     }
   }

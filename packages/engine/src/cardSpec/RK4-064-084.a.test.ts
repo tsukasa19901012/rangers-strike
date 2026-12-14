@@ -368,6 +368,13 @@ describe("RK-066 仮面ライダー電王SF", () => {
     expect(cardIn(s, "player2", "SPEC-COST5:pw5")?.faceDown).toBe(true);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RK-066: 【俺の必殺技！】必要パワーの数字が同じでも、敵軍のビークル（RS-393 コマンドアタッカー・必要パワー5）は選べない（出典: atwiki/page-169「敵軍ユニットを1体選び撃破する」）", () => {
+    const s = settle(swung("SPEC-COST5:pw5", { ...enemyField, rush: [...enemyField.rush, inst("RS-393", "ca")] }));
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-066");
+    expect(zoneOf(s, "player2", "RS-393:ca")).toBe("rush");
+  });
+
   it("RK-066: 【俺の必殺技！】は RC の効果 — ライドしないで出てストライクしたときは発動しない（出典: atwiki/page-169「CN：ＲＣ」・R-KW-RC-01）", () => {
     const s = swung("TST-OP:pw3", enemyField, false);
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-066");

@@ -718,7 +718,8 @@ describe("RS-291 気伝獣龍星王", () => {
       {
         player1: { battle: [inst(prevId, "prev")], rush: [inst("RS-291", "k")], command: releasedN(1) },
         player2: {
-          battle: [inst("SPEC-E5", "e5"), inst("SPEC-E8", "e8"), inst("SPEC-MECHA5", "mc")],
+          // RK-028 バトルホッパー: 「メカ」を持たず BP の表記もないビークル（ユニットではないので選べない。2026-12-14 のコード確認で見つかった。R-TGT-01・rules/unitNow.ts）
+          battle: [inst("SPEC-E5", "e5"), inst("SPEC-E8", "e8"), inst("SPEC-MECHA5", "mc"), inst("RK-028", "veh")],
           rush: [inst("SPEC-E4", "r4")],
           deck: deckCards(3, "e"),
         },
@@ -729,9 +730,10 @@ describe("RS-291 気伝獣龍星王", () => {
   }
 
   // 「これが特徴「レッド」を持つユニットからコンビネーションするとき、敵軍バトルエリアから特徴「メカ」を持たないBP5000以下のユニットを1体選び、持ち主のパワーゾーンにダメージにして置く」
-  it("RS-291: 【大火炎】「レッド」を持つユニットからコンビネーションするとき、敵軍バトルエリアの「メカ」を持たない BP5000 以下を1体選び、持ち主のパワーゾーンにダメージにして置く（出典: atwiki/page-475）", () => {
+  it("RS-291: 【大火炎】「レッド」を持つユニットからコンビネーションするとき、敵軍バトルエリアの「メカ」を持たない BP5000 以下を1体選び（ビークルは選べない）、持ち主のパワーゾーンにダメージにして置く（出典: atwiki/page-475）", () => {
     let s = fromUnit("SPEC-RED");
     expect(choiceIds(s)).toEqual(["SPEC-E5:e5"]);
+    expect(choiceIds(s)).not.toContain("RK-028:veh");
     s = settle(pick(s, "SPEC-E5:e5"));
     const placed = s.players.player2.power.find((c) => c.instanceId === "SPEC-E5:e5");
     expect(placed?.faceDown).toBe(true);

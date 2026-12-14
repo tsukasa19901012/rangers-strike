@@ -501,6 +501,18 @@ describe("RS-626 ギャラクシーメガ", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:x")).toBe("discard");
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-626: 【メガシールド】◎敵軍ユニットを1体選び撃破するで、敵軍のビークル（バトルエリアの RK-028 バトルホッパー・ラッシュエリアの RS-393 コマンドアタッカー）は選べない（出典: atwiki/page-1525「敵軍ユニットを1体選び」）", () => {
+    const s = attackedInEnemyTurn({ battle: [inst("RS-626", "gm")], discard: wingS() }, "RS-626:gm", {
+      battle: [inst("TST-UNIT-7", "atk"), inst("TST-UNIT-0", "x"), inst("RK-028", "veh")],
+      rush: [inst("RS-393", "ca")],
+    });
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-626");
+    expect(choiceIds(s)).toContain("TST-UNIT-0:x");
+    expect(choiceIds(s)).not.toContain("RK-028:veh");
+    expect(choiceIds(s)).not.toContain("RS-393:ca");
+  });
+
   it("RS-626: 【メガシールド】◎自軍捨札のウイングを持つ S ユニットを5枚まで選び自軍ラッシュエリアに出す（6枚あっても5枚まで）（出典: atwiki/page-1525「5枚まで選び」）", () => {
     let s = destroyed();
     expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-626");

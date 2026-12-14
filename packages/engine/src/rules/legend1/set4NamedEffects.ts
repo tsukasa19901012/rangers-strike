@@ -778,8 +778,9 @@ const ONE_HOLD_ENTRY_TEXT = "これは自軍コマンドを1つホールドし�
 
 function beginSliderEvolution(state: GameState, ctx: GrantKeywordContext): GameState | null {
   if (ctx.phasePlayerId !== ctx.playerId) return null;
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ids = fieldUnits(state, ctx.playerId)
-    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId)
+    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnitNow(state, ctx.playerId, c))
     .filter((c) => (getDefinition(state.definitions, c.cardId)?.text ?? "").includes(ONE_HOLD_ENTRY_TEXT))
     .map((c) => c.instanceId);
   if (ids.length === 0) return null;

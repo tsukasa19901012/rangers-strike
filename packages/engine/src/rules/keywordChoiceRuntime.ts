@@ -2,6 +2,7 @@
  * 選択（pendingEffectChoice）を伴う未消費キーワードのランタイム。
  * dsl/grantKeyword.ts のディスパッチから呼ばれる。
  */
+import { isUnitNow } from "./unitNow";
 import { recordReveal } from "./revealNotice";
 import type { Category } from "@rangers-strike/cards";
 import { cardCategories } from "@rangers-strike/cards";
@@ -184,6 +185,8 @@ export function resolveDeclareNumberDeckReveal(
   const enemyId = opponent(pending.playerId);
   const enemy = withBottom.players[enemyId];
   const targets = [...enemy.battle, ...enemy.rush].filter((c) => {
+    // ビークルはユニットではない（2026-12-14、カードごとの盤面の sweep で見つかった。rules/unitNow.ts）。
+    if (!isUnitNow(withBottom, enemyId, c)) return false;
     const d = getDefinition(withBottom.definitions, c.cardId);
     // 「7+」「7-」は数字7（XG2-069・XP-007 atwiki/page-1723「必要パワーの数字」）。
     const cost = typeof d?.powerCost === "number" ? d.powerCost : parseInt(String(d?.powerCost ?? ""), 10);

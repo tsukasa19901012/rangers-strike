@@ -2082,7 +2082,8 @@ export function startJuuKunDoChoice(
   },
 ): GameState | null {
   const enemyId = opponent(params.playerId);
-  const validInstanceIds = state.players[enemyId].rush.map((c) => c.instanceId);
+  // ビークルはユニットではない（2026-12-14、カードごとの盤面の sweep で見つかった。rules/unitNow.ts）。
+  const validInstanceIds = state.players[enemyId].rush.filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
   const optional = params.optional ?? true;
   if (validInstanceIds.length === 0 && !optional) return null;
   return openEffectChoice(state, {

@@ -1684,7 +1684,8 @@ function riderPassCardIds(state: GameState, playerId: PlayerId, op: CardInstance
  * 同じ置き換えの文言（rules/rk/rk4UnitEffects.ts swapResidentFeature）。
  */
 function riderPassUnitIds(state: GameState, playerId: PlayerId, feature: string): string[] {
-  return fieldUnits(state.players[playerId])
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
+  return fieldUnitsNow(state, playerId)
     .filter((c) => (getDefinition(state.definitions, c.cardId)?.features ?? []).includes(feature))
     .map((c) => c.instanceId);
 }

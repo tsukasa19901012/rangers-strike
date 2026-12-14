@@ -7,6 +7,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
  * - `tryResolveOtherLinesChoice` / `trySkipOtherLinesChoice`: このモジュールが開いた選択の解決。
  * 構成は rules/legend1/set9NamedEffectsD.ts と同じ。
  */
+import { isUnitNow } from "../unitNow";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { finalizeLeaveReaction } from "../operationCounters";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -187,6 +188,8 @@ function kyouryuumaruTargets(state: GameState, playerId: PlayerId, selected: str
   const used = selected.reduce((sum, id) => sum + fieldBp(state, id), 0);
   return state.players[opponent(playerId)].battle
     .filter((c) => !selected.includes(c.instanceId))
+    // ビークルはユニットではない（2026-12-14、カードごとの盤面の sweep で見つかった。rules/unitNow.ts）。
+    .filter((c) => isUnitNow(state, opponent(playerId), c))
     .filter((c) => isSelectableByOpponentEffect(state, playerId, c.instanceId, "XG3-034", playerId))
     .filter((c) => used + fieldBp(state, c.instanceId) <= budget)
     .map((c) => c.instanceId);

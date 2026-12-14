@@ -475,6 +475,14 @@ describe("RS-282 イエローオウル", () => {
     expect(s.players.player2.discard.filter((c) => c.cardId === "RK-044")).toHaveLength(10);
     expect(s.players.player2.hand.filter((c) => c.cardId === "RK-044")).toHaveLength(0);
   });
+
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-282: 【岩石落とし】BP2000 以下でも敵軍のビークル（バトルエリアの RK-028 バトルホッパー・ラッシュエリアの RK-045 オートバジンVM）は置かない（出典: atwiki/page-470「敵軍ユニットをすべて」）", () => {
+    const s = settle(ncEnter("RS-282", 4, {}, { battle: [inst("TST-UNIT-0", "a"), inst("RK-028", "veh")], rush: [inst("RK-045", "vm")] }));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:a")).toBe("command");
+    expect(zoneOf(s, "player2", "RK-028:veh")).toBe("battle");
+    expect(zoneOf(s, "player2", "RK-045:vm")).toBe("rush");
+  });
 });
 
 // ===========================================================================

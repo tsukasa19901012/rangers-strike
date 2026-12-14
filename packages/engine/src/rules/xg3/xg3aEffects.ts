@@ -2,6 +2,7 @@
  * クロスギャザー ザ・Wインパクト XG3-002〜XG3-021（ラジエッカー〜カブトライジャー）のカード固有の効果（cardSpec XG3-002-021 の監査）。
  * 入口は rules/xg3/xg3Effects.ts、登録簿は rules/xg3/xg3Registry.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { isUnitNow } from "../unitNow";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
 import { addSet8Category } from "../legend1/set8TurnGrants";
 import { ZIEG_JENNE_CARD_ID } from "./xg3Fields";
@@ -440,7 +441,8 @@ CHOICE_RESOLVERS[MINT_EFFECT_ID] = (state, playerId) => {
   let next = close(state, pending);
   if (!next.players[playerId].rush.some((c) => c.instanceId === mintId)) return { state: proceed(next, pending), log: logFor(state, playerId, MINT_CARD_ID, `${MINT_EFFECT_ID}:gone`) };
   next = moveFieldUnit(next, playerId, mintId, pending.phasePlayerId, "discard");
-  const ids = next.players[playerId].rush.filter((c) => namedOnRush(c.cardId).length > 0).map((c) => c.instanceId);
+  // ビークルはユニットではない（2026-12-14、カードごとの盤面の sweep で見つかった。rules/unitNow.ts）。
+  const ids = next.players[playerId].rush.filter((c) => isUnitNow(next, playerId, c) && namedOnRush(c.cardId).length > 0).map((c) => c.instanceId);
   const log = logFor(state, playerId, MINT_CARD_ID, `${MINT_EFFECT_ID}:discard`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   if (next.pendingEffectChoice) {

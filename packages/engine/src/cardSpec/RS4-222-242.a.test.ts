@@ -945,6 +945,12 @@ describe("RS-228 爆竜ステゴスライドン", () => {
     expect(choiceIds(s)).not.toContain("RS-229:br");
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-228: 同じ文が書かれたビークル（RS-468 ギンガリラ）は選べない（出典: atwiki/page-1285「…と書かれている自軍ユニットを1体選んでもよい」）", () => {
+    const s = stego([inst("RS-468", "gr"), inst("RS-227", "g")]);
+    expect(choiceIds(s)).toEqual(["RS-227:g"]);
+  });
+
   it("RS-228: 無効になるのは「このターン」だけ（次の自軍ターンにはホールドが必要）（出典: atwiki/page-1285「このターン」）", () => {
     let s = stego([inst("RS-227", "g")]);
     s = passEntry(pick(s, "RS-227:g"));

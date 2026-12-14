@@ -1,4 +1,5 @@
 import type { GameState, PlayerId } from "../types/game";
+import { isUnitNow } from "./unitNow";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import { addTurnRuleModifier } from "../core/scopedModifiers";
 import { cardName, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
@@ -165,8 +166,9 @@ export function applyMirrorRiderDestroyEnemyS(
   ctx: GrantKeywordContext,
 ): GameState | null {
   const player = state.players[ctx.playerId];
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ownValid = [...player.rush, ...player.battle]
-    .filter((c) => (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("ミラーライダー"))
+    .filter((c) => isUnitNow(state, ctx.playerId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("ミラーライダー"))
     .map((c) => c.instanceId);
   if (ownValid.length === 0) return null;
   return openChoice(state, ctx, {

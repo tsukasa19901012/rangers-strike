@@ -406,6 +406,7 @@ import {
   applySuperShieldSubstitute,
   canExecuteHandCounter,
   canPlayHandCounter,
+  collectHiddenNinjaSubstitutes,
   getCounterEffectId,
   hasBattleCounterReactions,
   finalizeLeaveReaction,
@@ -3402,6 +3403,9 @@ function applyActionCore(
         }
         if (effectId === "hidden_ninja") {
           if (!action.substituteInstanceId) return fail("target_required");
+          if (!collectHiddenNinjaSubstitutes(state, [pending.defenderInstanceId, pending.attackerInstanceId]).some((c) => c.instanceId === action.substituteInstanceId)) {
+            return fail("invalid_target");
+          }
           const result = applyHiddenNinjaCounter(
             state,
             playerId,

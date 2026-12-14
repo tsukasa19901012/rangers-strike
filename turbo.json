@@ -21,6 +21,9 @@
     "test:sim:monkey": {
       "dependsOn": ["^build", "build"]
     },
+    "test:sim:vehicle": {
+      "dependsOn": ["^build", "build"]
+    },
     "test:sim:rest": {
       "dependsOn": ["^build", "build"]
     },

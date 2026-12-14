@@ -332,6 +332,15 @@ function stackSwapTests(id: string, name: string, feature: string, page: string,
     expect(zoneOf(s, "player1", `${unit}:u`)).not.toBe("rush");
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  const vehicle = id === "RK-080" ? "XG2-074" : "XG3-077";
+  it(`${id}: 本来の特徴に「${feature}」を持つビークル（${vehicle}）は、置き換える自軍ユニットに選べない（出典: ${page}「本来の特徴に「${feature}」を持つ自軍ユニットと置き換えてもよい」）`, () => {
+    let s = swapBoard([inst(unit, "u"), inst(vehicle, "v")]);
+    s = activateResident(s, `${id}:op`);
+    expect(choiceIds(s)).toEqual([`${unit}:u`]);
+    expect(legal(swapBoard([inst(unit, "u"), inst(vehicle, "v")])).some((a) => a.type === "activate_resident_operation" && a.targetInstanceId === `${vehicle}:v`)).toBe(false);
+  });
+
   it(`${id}: 置き換えには必要パワーを満たすこと — パワーが足りないカード（必要パワー5）とは置き換えられない（出典: ${page}「（必要パワーと追加条件は満たすこと）」）`, () => {
     const s = swapBoard([inst(unit, "u")], [inst(id === "RK-080" ? "SPEC-AMADAM5" : "RK-106", "big")]);
     expect(canActivateResident(s, `${id}:op`)).toBe(false);

@@ -631,6 +631,13 @@ describe("RS-444 バトルケニア", () => {
     expect(choiceIds(s)).toEqual(["SPEC-BEAST:b1", "SPEC-BEAST:b2"]);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-444: 【トロピカルダンス】特徴「獣」を持つビークル（RS-468 ギンガリラ）は選べない（出典: atwiki/page-783「特徴「獣」を持つ自軍ユニットを3体まで選び」）", () => {
+    const s = at("RS-444", 4, {}, {}, [inst("SPEC-BEAST", "b1"), inst("RS-468", "gr"), inst("SPEC-BEAST", "b2")]);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-444");
+    expect(choiceIds(s)).toEqual(["SPEC-BEAST:b1", "SPEC-BEAST:b2"]);
+  });
+
   it("RS-444: 【トロピカルダンス】選んだユニットはラッシュエリアに戻り、このターン再びバトルエリアに出られない（出典: atwiki/page-783「ただし、戻したユニットはこのターン、再びバトルエリアに出ることはできない」）", () => {
     let s = pick(kenya(), "SPEC-BEAST:b1");
     if (s.pendingEffectChoice?.sourceCardId === "RS-444") s = pick(s, "SPEC-BEAST:b2");
