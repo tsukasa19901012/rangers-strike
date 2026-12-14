@@ -258,6 +258,15 @@ describe("RS-301 Vレックスロボ", () => {
   });
 
   // faq-card-5 RS-301 Q1「はい、できます。」
+
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-301: 【リボルバーミサイル】敵軍のビークル（バトルエリアの RK-028 バトルホッパー・ラッシュエリアの RS-393 コマンドアタッカー）は選べない（出典: atwiki/page-445「敵軍ユニットを1体選び」）", () => {
+    const s = roboEnters({ battle: [inst("TST-UNIT-0", "e"), inst("RK-028", "veh")], rush: [inst("RS-393", "atk")], power: powerCards(2, "ep") });
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-301");
+    expect(choiceIds(s)).toContain("TST-UNIT-0:e");
+    expect(choiceIds(s)).not.toContain("RK-028:veh");
+    expect(choiceIds(s)).not.toContain("RS-393:atk");
+  });
   it("RS-301: 公式Q&A — 敵軍パワーゾーンのダメージになっているカードも選べる（出典: grnrngr/faq-card-5 RS-301 Q1）", () => {
     let s = roboEnters({ battle: [inst("TST-UNIT-0", "e")], power: damageCards(1, "dm"), damage: 1 });
     s = pick(s, "TST-UNIT-0:e");

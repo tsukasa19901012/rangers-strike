@@ -388,6 +388,13 @@ describe("RS-435 アレ", () => {
     expect(zoneOf(s, "player1", "TST-UNIT-0:c")).toBe("rush");
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-435: 常駐置き場を離れるときの撃破で、自軍のビークル（RK-028 バトルホッパー・RK-045 オートバジンVM）は選べない（出典: atwiki/page-753「自軍ユニットを選び撃破する」）", () => {
+    const s = replaceAre(2, [inst("TST-UNIT-0", "a"), inst("RK-028", "veh"), inst("TST-UNIT-0", "b"), inst("RK-045", "vm"), inst("TST-UNIT-0", "c")]);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-435");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:a", "TST-UNIT-0:b", "TST-UNIT-0:c"]);
+  });
+
   it("RS-435: 自軍ユニットが重ねた枚数より少なければ、いるユニットをすべて撃破する（出典: atwiki/page-753「重ねた枚数と同じ数だけ…撃破する」）", () => {
     const s = resolveAll(replaceAre(3, [inst("TST-UNIT-0", "a")]));
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("discard");

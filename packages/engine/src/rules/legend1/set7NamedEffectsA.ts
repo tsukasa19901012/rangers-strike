@@ -1482,7 +1482,8 @@ export function afterResidentOperationsLeft(state: GameState, playerId: PlayerId
 }
 
 function openAreLeaveDestroy(state: GameState, playerId: PlayerId, op: CardInstance, count: number): GameState {
-  const ids = fieldUnits(state, playerId).map((c) => c.instanceId);
+  // ビークルはユニットではない（2026-12-14、カードごとの盤面の sweep で見つかった。rules/unitNow.ts）。
+  const ids = fieldUnitsNow(state, playerId).map((c) => c.instanceId);
   if (ids.length === 0) return state;
   const choice: PendingEffectChoice = {
     playerId,

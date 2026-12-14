@@ -6,6 +6,7 @@
  * （と手札から使えるユニット）を手札に持ち、使うときの対象（play_counter の substituteInstanceId 等）と、使ったあとの効果の選択にビークルが入らないかを見る。
  * 本文に「ビークル」「カード」とある効果は除く。
  */
+import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState } from "../types/game";
@@ -16,7 +17,7 @@ import { allFieldCards, allOperations, drive, mk, type Probe } from "./effectBoa
 import { base, plainOperations, plainUnits } from "./rushBoard";
 
 const VEHICLE_ID = /"[A-Z0-9]+-\d+~V[a-z]+"/g;
-const mayPickVehicle = (text: string) => /ビークル|カード/.test(text);
+const mayPickVehicle = (text: string) => /ビークル/.test(text);
 const sUnitWithBp = (bp: number) => plainUnits.find((d) => d.bp === bp) ?? plainUnits[0]!;
 
 /** 敵軍（player2）のバトルフェイズ。player2 の S ユニットが player1 の S ユニットにアタックした直後（カウンターを使える）。 */
@@ -67,6 +68,7 @@ const vehicleIdsIn = (a: GameAction) => JSON.stringify(a).match(VEHICLE_ID) ?? [
 
 it("アタックされたときのカウンターの対象・効果の選択にビークルが入らない（全オペレーション・手札から使うユニット）", async () => {
   const hits = new Set<string>();
+  const covered = new Set<string>();
   let offered = 0;
   // 手札から使うユニット（RK-172 ルリオオカミ等）も手札に持たせて確かめる。
   for (const d of [...allOperations, ...allFieldCards]) {
@@ -77,6 +79,7 @@ it("アタックされたときのカウンターの対象・効果の選択に�
     if (!board) continue;
     const uses = getLegalActions(board.s).filter((a) => a.playerId === "player1" && JSON.stringify(a).includes(`"${board.card.instanceId}"`));
     if (uses.length > 0) offered += 1;
+    if (uses.some((a) => /substituteInstanceId|targetInstanceId/.test(JSON.stringify(a)))) covered.add(d.id);
     for (const a of uses) for (const id of vehicleIdsIn(a)) hits.add(`${d.id} ${d.name} (play) ${a.type} ${id}`);
     for (const policy of ["first", "last"] as const) {
       const first = policy === "first" ? uses[0] : uses[uses.length - 1];
@@ -85,6 +88,7 @@ it("アタックされたときのカウンターの対象・効果の選択に�
         see: (s) => {
           const c = s.pendingEffectChoice;
           if (!c) return;
+          covered.add(d.id);
           for (const a of getLegalActions(s)) {
             if (/^(battle|attack|strike|ride|move_to_battle)/.test(a.type)) continue;
             for (const id of vehicleIdsIn(a)) hits.add(`${d.id} ${d.name} (${c.effectId}) ${a.type} ${id}`);
@@ -99,6 +103,7 @@ it("アタックされたときのカウンターの対象・効果の選択に�
     }
   }
   // 盤面が組めていること（隠流忍術を含め、アタックされたときのカウンターが使える）。
+  if (process.env.VEHICLE_COVERAGE_OUT) writeFileSync(`${process.env.VEHICLE_COVERAGE_OUT}/counters.json`, JSON.stringify([...covered]));
   expect(offered).toBeGreaterThan(5);
   expect([...hits].sort()).toEqual([]);
 }, 600_000);

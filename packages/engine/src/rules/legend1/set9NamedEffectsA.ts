@@ -7,7 +7,7 @@
  *   applyAction の後処理（RS-607 の続き・RS-613 のホールド待ち・RS-623 の重ねたカード）。
  * 構成は rules/legend1/set8NamedEffectsC.ts と同じ。
  */
-import { fieldUnitsNow } from "../unitNow";
+import { fieldUnitsNow, isUnitNow } from "../unitNow";
 import { lookCtx, openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -1424,7 +1424,8 @@ export function openSet9ADestroyedEffects(state: GameState, ownerId: PlayerId, c
   if (cardId !== "RS-626") return state;
   const turnPlayer = turnPlayerOf(state);
   if (turnPlayer === ownerId) return state;
-  const enemyIds = fieldUnits(state, opponent(ownerId)).map((c) => c.instanceId);
+  // 「敵軍ユニットを1体選び撃破する」— ビークルは選べない（2026-12-14 横展開。rules/unitNow.ts）。
+  const enemyIds = fieldUnits(state, opponent(ownerId)).filter((c) => isUnitNow(state, opponent(ownerId), c)).map((c) => c.instanceId);
   const discardIds = megaShieldDiscardIds(state, ownerId, []);
   if (enemyIds.length + discardIds.length === 0) return state;
   return openAfter(state, {

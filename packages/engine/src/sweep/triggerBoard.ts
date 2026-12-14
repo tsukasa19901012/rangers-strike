@@ -103,21 +103,21 @@ export function checkNumberCombo(unit: CardDefinition, policy: ChoicePolicy, twe
  * これを自軍のラッシュエリアかバトルエリア（where）に置いて、自軍バトルフェイズを終える（「自分がターンを終えるとき」）。
  * バトルエリアは、ナンバーコンビネーションが成立する順番で出してから終える。
  */
-export function checkTurnEnd(unit: CardDefinition, policy: ChoicePolicy, where: "battle" | "rush"): DriveResult {
+export function checkTurnEnd(unit: CardDefinition, policy: ChoicePolicy, where: "battle" | "rush", tweak?: Tweak, probe?: Probe): DriveResult {
   return guarded(() => {
     let start: GameState;
     let card: CardInstance;
     if (where === "battle") {
-      const e = enterAtComboNumber(unit, policy);
+      const e = enterAtComboNumber(unit, policy, tweak);
       if (!e.entered) return { kind: "not-offered" };
       if (e.entered.kind === "error" || !e.entered.state) return e.entered;
       start = e.entered.state;
       card = e.card;
     } else {
-      ({ s: start, card } = placed(unit, "rush", "player1", "battle"));
+      ({ s: start, card } = placed(unit, "rush", "player1", "battle", tweak));
     }
     const first = getLegalActions(start).find((a) => a.type === "end_phase" && a.playerId === "player1");
-    return first ? drive(start, first, card, policy) : { kind: "not-offered" };
+    return first ? drive(start, first, card, policy, undefined, probe) : { kind: "not-offered" };
   });
 }
 
@@ -187,11 +187,11 @@ export function movementSignature(r: DriveResult, cardInstanceId: string): strin
  * 効果で、ラッシュエリアのこれを turn のターンのバトルフェイズにバトルエリアに出す（相手の効果などで出された場合）。
  * 「自軍ターン中、これがバトルエリアに出たとき」は、turn が敵軍（player2）なら発動しないはず。
  */
-export function checkEnteredByEffect(unit: CardDefinition, policy: ChoicePolicy, turn: PlayerId): DriveResult {
+export function checkEnteredByEffect(unit: CardDefinition, policy: ChoicePolicy, turn: PlayerId, tweak?: Tweak, probe?: Probe): DriveResult {
   return guarded(() => {
-    const { s, card } = placed(unit, "rush", turn, "battle");
+    const { s, card } = placed(unit, "rush", turn, "battle", tweak);
     const entered = enterBattleByEffect(s, "player1", card.instanceId);
-    const r = drive(entered, undefined, card, policy);
+    const r = drive(entered, undefined, card, policy, undefined, probe);
     return r.state ? { ...r, start: s } : r;
   });
 }

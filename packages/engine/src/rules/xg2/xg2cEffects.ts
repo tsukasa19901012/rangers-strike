@@ -30,6 +30,7 @@ import { collectXg3TurnEndQueue, openXg3TurnEndEntry } from "../xg3/xg3Effects";
 import { applyDamageToPlayer } from "../damagePayment";
 import { filthyAirActive } from "../legend1/otherLinesNamedEffects";
 import { rk1IsSmallNow } from "../rk/rk1Features";
+import { isUnitNow } from "../unitNow";
 import { MUSIC_BOX_SKIP_BATTLE_RULE } from "../operationCounters";
 import {
   type BaseCtx,
@@ -478,7 +479,7 @@ function stingerIds(state: GameState, playerId: PlayerId, selected: string[]): s
   }, 0);
   return sortedIds(
     state.players[enemyId].battle.filter((c) => {
-      if (selected.includes(c.instanceId) || !selectableEnemy(state, playerId, "XG2-050", c)) return false;
+      if (selected.includes(c.instanceId) || !isUnitNow(state, enemyId, c) || !selectableEnemy(state, playerId, "XG2-050", c)) return false;
       const cost = costNumber(state, c.cardId);
       return Number.isFinite(cost) && used + cost <= STINGER_BUDGET;
     }),
