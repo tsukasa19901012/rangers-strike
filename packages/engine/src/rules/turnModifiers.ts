@@ -124,6 +124,47 @@ export function dropUnitTurnMarksOffField(state: GameState): GameState {
   return next;
 }
 
+/**
+ * 効果でバトルエリアからラッシュエリアに戻ったユニットは、このターンのアタック・ストライクの記録（unitActionsThisTurn・battleActed）を消し、
+ * もう一度バトルエリアに出ればアタック・ストライクできるようにする（core/applyAction.ts の後処理で毎回呼ぶ）。
+ * 出典: atwiki/page-873 RK-203 ファイズAF【アクセルモード】カード評価（ラッシュエリアに戻して出し直し、アタックを繰り返す）、
+ * atwiki/page-1537（効果でラッシュエリアに戻ったユニットはウイングで再びアタックできる。R-KW-WING-04）。
+ * 以前は記録が残ったので、【アクセルモード】で戻ったファイズAF がバトルエリアに出直してもアタックできなかった（2026-12-14 報告）。
+ * 「このターン、アタックもストライクもできない」一時ユニット（tempDiscardAtTurnEnd。カメンライド等）とレジストのホールドは消さない。
+ * 「再びバトルエリアに出ることはできない」（バトルダンス等）は別の印（cannot_enter_battle）なので、そのまま出られない。
+ * 変化がなければ同じ state を返す。
+ */
+export function refreshUnitsReturnedToRush(before: GameState, after: GameState): GameState {
+  let next = after;
+  for (const pid of ["player1", "player2"] as const) {
+    const was = before.players[pid];
+    const now = next.players[pid];
+    if (was.battle.length === 0 || now.rush.length === 0) continue;
+    const fromBattle = new Set(was.battle.map((c) => c.instanceId));
+    const returned = now.rush.filter(
+      (c) =>
+        fromBattle.has(c.instanceId) &&
+        !c.tempDiscardAtTurnEnd &&
+        !c.registerHeld &&
+        (c.battleActed || now.unitActionsThisTurn?.[c.instanceId]),
+    );
+    if (returned.length === 0) continue;
+    const ids = new Set(returned.map((c) => c.instanceId));
+    let actions = now.unitActionsThisTurn;
+    if (actions && returned.some((c) => actions![c.instanceId])) {
+      actions = Object.fromEntries(Object.entries(actions).filter(([id]) => !ids.has(id)));
+    }
+    const rush = now.rush.map((c) => {
+      if (!ids.has(c.instanceId) || !c.battleActed) return c;
+      const { battleActed: _acted, ...rest } = c;
+      return rest;
+    });
+    const patched: PlayerState = { ...now, rush, unitActionsThisTurn: actions && Object.keys(actions).length > 0 ? actions : undefined };
+    next = { ...next, players: { ...next.players, [pid]: patched } };
+  }
+  return next;
+}
+
 export function wasRushedThisTurn(player: PlayerState, instanceId: string): boolean {
   return hasScopedRestriction(player, instanceId, RESTRICTION_IDS.RUSHED_THIS_TURN, "turn");
 }

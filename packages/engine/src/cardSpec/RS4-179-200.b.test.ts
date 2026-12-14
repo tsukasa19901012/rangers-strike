@@ -375,6 +375,9 @@ describe("RS-191 ダイナレッド", () => {
     s = settle(strike(s, "RS-191:r"));
     expect(s.players.player2.damage).toBe(1);
     expect(legalOfType(s, "battle").map((a) => a.attackerInstanceId)).toContain("RS-191:r");
+    // そのアタックは実際に通る（2026-12-14 再アタック・再ストライク系の横展開）。
+    s = settle(attack(s, "RS-191:r", "TST-UNIT-0:e"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
   });
 
   it("RS-191: 1度ずつまで — ストライクの後はアタックはできるが、2回目のストライクはできない（出典: atwiki/page-393「1度ずつ」）", () => {

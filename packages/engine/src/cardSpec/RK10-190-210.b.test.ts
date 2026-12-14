@@ -423,6 +423,33 @@ describe("RK-203 仮面ライダーファイズAF", () => {
     expect(zoneOf(s, "player1", "RK-203:af")).toBe("rush");
   });
 
+  it("RK-203: 【アクセルモード】で戻ったファイズAF は、もう一度バトルエリアに出れば別の敵軍ユニットにアタックでき、そのアタックは通る（2026-12-14 報告 2GVJj8NW。出典: atwiki/page-873 カード評価「ゲゲルと組み合わせることで…撃破しながら最後にストライク」）", () => {
+    let s = battlePhase(
+      { battle: [inst("RK-203", "af")], operation: [resident("RK-021", "cu", STACK)], deck: deckCards(3) },
+      { battle: [inst("SPEC-WEAK", "d"), inst("SPEC-WEAK", "d2")] },
+    );
+    s = settle(attack(s, "RK-203:af", "SPEC-WEAK:d"));
+    s = settle(pick(s, "TST-OP:s1"));
+    expect(zoneOf(s, "player1", "RK-203:af")).toBe("rush");
+    s = enter(s, "RK-203:af");
+    expect(legal(s).some((a) => a.type === "battle" && a.attackerInstanceId === "RK-203:af" && a.defenderInstanceId === "SPEC-WEAK:d2")).toBe(true);
+    expect(legal(s).some((a) => a.type === "strike" && a.instanceId === "RK-203:af")).toBe(true);
+    s = settle(attack(s, "RK-203:af", "SPEC-WEAK:d2"));
+    expect(zoneOf(s, "player2", "SPEC-WEAK:d2")).toBe("discard");
+    // 2回目に勝ったときも【アクセルモード】が開く（残りの重ねたカード）。
+    expect(choiceIds(s)).toEqual(["TST-OP:s0"]);
+  });
+
+  it("RK-203: 【アクセルモード】を使わずバトルエリアに残ったファイズAF は、もうアタックできない（出典: R-ATK-01・atwiki/page-873）", () => {
+    let s = battlePhase(
+      { battle: [inst("RK-203", "af")], operation: [resident("RK-021", "cu", STACK)], deck: deckCards(3) },
+      { battle: [inst("SPEC-WEAK", "d"), inst("SPEC-WEAK", "d2")] },
+    );
+    s = settle(attack(s, "RK-203:af", "SPEC-WEAK:d"));
+    s = settle(skip(s));
+    expect(legal(s).some((a) => a.type === "battle" && a.attackerInstanceId === "RK-203:af")).toBe(false);
+  });
+
   it("RK-203: 【アクセルモード】戻さなければバトルエリアに残る（出典: atwiki/page-873「戻してもよい」）", () => {
     let s = won();
     if (s.pendingEffectChoice?.sourceCardId === "RK-203") s = skip(s);

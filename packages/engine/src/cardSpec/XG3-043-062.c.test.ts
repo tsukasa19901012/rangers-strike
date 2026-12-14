@@ -190,15 +190,21 @@ describe("XG3-059 仮面ライダー轟鬼", () => {
   });
 
   it("XG3-059:【轟く二刀】— リリース状態なら、アタックしたあとにストライクもできる（出典: atwiki/page-1923「このターン、これはアタックとストライクを1度ずつ行ってもよい」）", () => {
-    const s = resolveAll(settle(attack(nc(), "XG3-059:t", "TST-UNIT-0:e")));
+    let s = resolveAll(settle(attack(nc(), "XG3-059:t", "TST-UNIT-0:e")));
     expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
     expect(canStrike(s, "XG3-059:t")).toBe(true);
+    // そのストライクは実際に通る（2026-12-14 再アタック・再ストライク系の横展開）。
+    s = resolveAll(settle(strike(s, "XG3-059:t")));
+    expect(s.players.player2.damage).toBe(1);
   });
 
   it("XG3-059:【轟く二刀】— リリース状態なら、ストライクしたあとにアタックもできる（出典: atwiki/page-1923「アタックとストライクを1度ずつ」）", () => {
-    const s = resolveAll(settle(strike(nc(), "XG3-059:t")));
+    let s = resolveAll(settle(strike(nc(), "XG3-059:t")));
     expect(s.players.player2.damage).toBe(1);
     expect(targetsOf(s, "XG3-059:t")).toContain("TST-UNIT-0:e");
+    // そのアタックは実際に通る（2026-12-14 再アタック・再ストライク系の横展開）。
+    s = resolveAll(settle(attack(s, "XG3-059:t", "TST-UNIT-0:e")));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
   });
 });
 
