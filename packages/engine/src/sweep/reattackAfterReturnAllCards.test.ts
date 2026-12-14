@@ -8,6 +8,7 @@
  * 自軍コマンドをリリースし直して（ホールドしないと出られないユニットのため）もう一度出す。
  * 1回目に出られない・アタックできないユニット（出る条件・アタックできない※等）と、1回目のアタックのあとバトルエリアに残らない・
  * 選択が残るユニットは対象外（数だけ確かめる）。
+ * ストライクも同じに確かめる（ストライク→戻る→出し直し→もう一度ストライク。RS-440 コメント欄「無限ストライク」・XG1-012 カード評価）。
  */
 import { expect, it } from "vitest";
 import type { GameAction } from "../types/actions";
@@ -101,4 +102,63 @@ it("アタックしたあと効果でラッシュエリアに戻ったユニッ�
   }
   expect(problems).toEqual([]);
   expect(checked).toBeGreaterThan(1200);
+}, 600_000);
+
+it("ストライクしたあと効果でラッシュエリアに戻ったユニットは、出し直せばまたストライクでき、そのストライクは通る（全ユニット）", async () => {
+  const problems: string[] = [];
+  let checked = 0;
+  for (const d of allFieldCards) {
+    if (d.type !== "unit") continue;
+    await new Promise((resolve) => setImmediate(resolve));
+    const id = `${d.id}:u`;
+    const cat = CATS.find((c) => c === d.category) ?? "WB";
+    const strikeOf = (s: GameState) => getLegalActions(s).find((a) => a.type === "strike" && a.instanceId === id);
+    let s: GameState | null = st(
+      { player1: { rush: [inst(d.id, "u")], command: releasedCat(cat, 5), deck: deckCards(8) }, player2: { deck: deckCards(8, "e") } },
+      [E500],
+    );
+    s = enter(s, id);
+    const first = s && strikeOf(s);
+    if (!s || !first) continue;
+    const r1 = applyAction(s, first);
+    if (!r1.ok) {
+      problems.push(`${d.id} ${d.name}: 1回目のストライクが断られた (${r1.error})`);
+      continue;
+    }
+    s = resolveAll(r1.state);
+    const p1 = s.players.player1;
+    const card = p1.battle.find((c) => c.instanceId === id);
+    // バトルフェイズが終わった（XG5-001【レッドロープ】等）・勝負がついたときは対象外。
+    if (!card || s.winner || s.phase !== "battle" || s.pendingEffectChoice || s.pendingCommandPayment || s.pendingDamagePayment) continue;
+    // 1回目のストライクのあとは（「アタックとストライクを1度ずつ」でも）もうストライクできない。
+    if (strikeOf(s)) problems.push(`${d.id} ${d.name}: 戻る前に2回目のストライクができてしまう`);
+    const moved: GameState = {
+      ...s,
+      players: {
+        ...s.players,
+        player1: {
+          ...p1,
+          battle: p1.battle.filter((c) => c !== card),
+          rush: [...p1.rush, card],
+          command: p1.command.map((c) => ({ ...c, commandHeld: false })),
+        },
+      },
+    };
+    const t = enter(refreshUnitsReturnedToRush(s, moved), id);
+    if (!t) {
+      problems.push(`${d.id} ${d.name}: 戻ったあとバトルエリアに出られない`);
+      continue;
+    }
+    const again = strikeOf(t);
+    if (!again) {
+      problems.push(`${d.id} ${d.name}: 出し直してもストライクできない`);
+      continue;
+    }
+    const r2 = applyAction(t, again);
+    if (!r2.ok) problems.push(`${d.id} ${d.name}: 合法手のストライクが断られた (${r2.error})`);
+    checked += 1;
+  }
+  expect(problems).toEqual([]);
+  // 単独で出てストライクできるのは SP を持つユニットだけ（SP が空欄・分数 SP のユニットは対象外）。約200枚。
+  expect(checked).toBeGreaterThan(150);
 }, 600_000);

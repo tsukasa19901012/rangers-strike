@@ -41,6 +41,7 @@ import {
   rushFromHand,
   rushedInstead,
   settle,
+  strike,
   skipFrom,
   st,
   sUnit,
@@ -156,6 +157,10 @@ describe("XG5-063 ペッカーアンデッド", () => {
     s = settle(endPhase(s));
     s = settle(attack(enter(s, "SPEC-RIDER:r"), "SPEC-RIDER:r", "TST-UNIT-0:e"));
     expect(canStrike(s, "SPEC-RIDER:r")).toBe(true);
+    // そのストライクは実際に通る（2026-12-14 再アタック・再ストライク系の横展開）。
+    const before = s.players.player2.damage;
+    s = settle(strike(s, "SPEC-RIDER:r"));
+    expect(s.players.player2.damage).toBeGreaterThan(before);
   });
 
   it("XG5-063:【ダイヤ4－ラピッド】— 選ばなければ通常どおりラッシュエリアに出る（出典: atwiki/page-2210「選んでもよい」）", () => {

@@ -263,6 +263,23 @@ describe("RS-440 バトルフィーバーロボ（2nd）", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:b")).toBe("discard");
   });
 
+  it("RS-440: 【武器換装】でストライクしたあと戻し、もう一度バトルエリアに出せば、またストライクでき、ダメージを与える（2026-12-14 再ストライク系の横展開。出典: atwiki/page-780 Q1・コメント欄「無限ストライクが可能？」）", () => {
+    let s = stx({
+      player1: { battle: [inst("RS-440", "bf")], command: releasedCat("ET", 3), deck: deckCards(3) },
+      player2: { deck: deckCards(5, "e") },
+    });
+    const strikeOf = (t: GameState) => legal(t).find((a) => a.type === "strike" && a.instanceId === "RS-440:bf");
+    s = resolveAll(act(s, strikeOf(s)!));
+    expect(s.players.player2.damage).toBe(1);
+    expect(strikeOf(s)).toBeUndefined();
+    s = resolveAll(act(s, weaponActions(s)[0]!));
+    expect(zoneOf(s, "player1", "RS-440:bf")).toBe("rush");
+    s = enter(s, "RS-440:bf");
+    expect(strikeOf(s)).toBeDefined();
+    s = resolveAll(act(s, strikeOf(s)!));
+    expect(s.players.player2.damage).toBe(2);
+  });
+
   it("RS-440: 【武器換装】リリース状態の自軍コマンドが3つより多ければ、ホールドする3つをプレイヤーが選ぶ（出典: atwiki/page-780「自軍コマンドを3つホールドしてもよい」）", () => {
     let s = weaponState(5);
     s = raw(s, weaponActions(s)[0]!);

@@ -50,6 +50,7 @@ import {
   rushFromHand,
   rushOffered,
   settle,
+  strike,
   skip,
   spOf,
   st,
@@ -178,6 +179,14 @@ describe("XG5-029 ゲキファイヤー", () => {
     let s = settle(pick(won(), "TST-OP:c1"));
     s = settle(attack(s, "XG5-029:gf", "SPEC-E500:b"));
     expect(zoneOf(s, "player2", "SPEC-E500:b")).toBe("discard");
+  });
+
+  it("XG5-029:【頑頑ナックル落とし】— 追加のストライクも実際に通り、ダメージを与える（2026-12-14 再アタック・再ストライク系の横展開）（出典: atwiki/page-2281「追加でアタックかストライクを行ってもよい」）", () => {
+    let s = settle(pick(won(), "TST-OP:c1"));
+    const before = s.players.player2.damage;
+    s = settle(strike(s, "XG5-029:gf"));
+    expect(s.players.player2.damage).toBeGreaterThan(before);
+    expect(canStrike(s, "XG5-029:gf")).toBe(false);
   });
 
   it("XG5-029:【頑頑ナックル落とし】— ホールドしなければ追加でアタックできない（出典: atwiki/page-2281「そうしたとき」）", () => {
