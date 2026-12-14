@@ -8,7 +8,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { getDefinition, parsePowerCost, unitOnlySize, unitSizeOf, effectiveBp } from "../../core/catalog";
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
-import { tryResolveDslNcEffects } from "../../dsl/triggerResolver";
+import { fireCopiedCombo, firedComboKind, type CopiedComboKind } from "../copiedCombo";
 import { patchPlayer } from "../playerPatches";
 import { loopWinner, registerLoopDetector } from "../loopPriority";
 import { urzardJPowerConflict, urzardSizeLoopKey } from "./xg3Fields";
@@ -551,8 +551,9 @@ CHOICE_RESOLVERS[SHINKENMARU_EFFECT_ID] = (state, playerId, instanceId) => {
 // XG3-041 仮面ライダーディケイドCF【通りすがりの仮面ライダー】（atwiki/page-2007）
 // 「このターン中にNCまたはRCの効果を発動した、カテゴリにDA以外を持つSユニットからコンビネーションするとき、次の効果を発動できる⇒
 //  コンビネーションするユニットのNCまたはRCの効果を、このユニットの効果として発動する。」
-// これがバトルエリアに出たとき、直前に並ぶユニットが、このターンに NC を成立させた（activatedNcEffects）S ユニットで、いまのカテゴリに DA 以外を
-// 持つなら、発動するか選ぶ（任意）。発動したら、そのユニットの NC の効果を、これを発動元として解決する（「SP1」等はこれが得る）。
+// これがバトルエリアに出たとき、直前に並ぶユニットが、このターンに NC か RC を発動した（activatedNcEffects。ライドオフの RC は RIDE_OFF_RC_MARK）
+// S ユニットで、いまのカテゴリに DA 以外を持つなら、発動するか選ぶ（任意）。発動したら、そのユニットの NC か RC の効果を、これを発動元として
+// 解決する（「SP1」等はこれが得る。rules/copiedCombo.ts）。
 
 export const DECADE_CF_CARD_ID = "XG3-041";
 const DECADE_EFFECT_ID = "xg3041_toorisugari";
@@ -570,7 +571,8 @@ ENTER_BATTLE_HOOKS.push((state, playerId, card, battleBeforeEnter) => {
     kind: "confirm",
     validInstanceIds: ["accept"],
     optional: true,
-    xg3Meta: { targetInstanceId: left.instanceId, picked: [left.cardId] },
+    // picked: [コピー元のカード ID, 発動したのが NC か RC か]（rules/copiedCombo.ts）。
+    xg3Meta: { targetInstanceId: left.instanceId, picked: [left.cardId, firedComboKind(state, left)] },
   });
 });
 CHOICE_SKIPPERS[DECADE_EFFECT_ID] = skipThen();
@@ -580,8 +582,11 @@ CHOICE_RESOLVERS[DECADE_EFFECT_ID] = (state, playerId) => {
   const self = pending.sourceInstanceId;
   let next = close(state, pending);
   const logs: string[] = [];
-  if (leftCardId && self && findField(next, playerId, self)) {
-    const r = tryResolveDslNcEffects({ state: next, cardId: leftCardId, instanceId: self, playerId, phasePlayerId: pending.phasePlayerId });
+  const selfCard = self ? findField(next, playerId, self) : undefined;
+  if (leftCardId && selfCard) {
+    // NC だけでなく RC も、DSL 以外で実装された効果も、ふつうの NC・RC と同じ入口で解決する（ドレイクMF【潜行捜索】等。2026-12-14 報告）。
+    const kind: CopiedComboKind = pending.xg3Meta?.picked?.[1] === "rc" ? "rc" : "nc";
+    const r = fireCopiedCombo(next, playerId, selfCard, leftCardId, kind);
     next = r.state;
     logs.push(...r.logs);
   }
