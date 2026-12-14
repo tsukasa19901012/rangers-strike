@@ -84,6 +84,7 @@ const EXTRA = [
   sUnit("SPEC-S-9000", { bp: 9000, sp: undefined }),
   sUnit("SPEC-M-OT", { size: "M", bp: 3000, sp: undefined, category: "OT" }),
   sUnit("SPEC-L", { size: "L", bp: 3000, sp: undefined }),
+  sUnit("SPEC-DA2", { category: "DA", bp: 2000, sp: undefined, powerCost: 2 }),
 ];
 
 // ===========================================================================
@@ -857,6 +858,33 @@ describe("RS-090 レッドレーサー", () => {
     expect(zoneOf(s, "player1", "RS-090:rr")).toBe("rush");
   });
 
+  // 2026-12-14 報告（share KhTLouQ6）: ラッシュしたときに効果の選択が開くと、選択のあとバトルエリアに置かれなかった。
+  const rushRacerVsJaguar = () =>
+    rushRacer({
+      p2: { rush: [inst("RK-160", "sj")], hand: [inst("SPEC-DA2", "d2")], command: [released("TST-OP-DA", "da")] },
+    });
+
+  it("RS-090: 敵軍シザーズジャガー【ナノロボット散布実験】の選択が開いても、出さなかったら選択のあとバトルエリアに置く（出典: atwiki/page-303「※これはラッシュするとき可能ならバトルエリアに置く」・2026-12-14 報告）", () => {
+    let s = rushRacerVsJaguar();
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RK-160");
+    expect(zoneOf(s, "player1", "RS-090:rr")).toBe("rush");
+    const skipIt = legal(s).find((a) => a.type === "skip_effect_choice" && a.playerId === "player2");
+    expect(skipIt).toBeDefined();
+    s = settle(act(s, skipIt!));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "RS-090:rr")).toBe("battle");
+    expect(s.deferredAutoBattleEntry).toBeUndefined();
+  });
+
+  it("RS-090: 敵軍シザーズジャガーで撃破されたら、バトルエリアには置かない（出典: atwiki/page-703「ラッシュされた敵軍ユニットを撃破する」）", () => {
+    let s = rushRacerVsJaguar();
+    const pickIt = legal(s).find((a) => a.type === "resolve_effect_choice" && a.playerId === "player2" && a.instanceId === "SPEC-DA2:d2");
+    expect(pickIt).toBeDefined();
+    s = settle(act(s, pickIt!));
+    expect(zoneOf(s, "player1", "RS-090:rr")).toBe("discard");
+    expect(s.deferredAutoBattleEntry).toBeUndefined();
+  });
+
   // faq-card-2 RS-090 Q2「…ラッシュエリアに出した後で、可能であればバトルエリアに置いてください。」
   it("RS-090: 公式Q&A — ランドバルカンでコマンドゾーンからラッシュエリアに出したときも、可能ならバトルエリアに置く（出典: grnrngr/faq-card-2 RS-090 Q2）", () => {
     let s = st({
@@ -878,6 +906,37 @@ describe("RS-090 レッドレーサー", () => {
     }
     s = settle(s);
     expect(zoneOf(s, "player1", "RS-090:rr")).toBe("battle");
+  });
+
+  it("RS-090: ランドバルカンで出したとき敵軍シザーズジャガーの選択が開いても、出さなかったら選択のあとバトルエリアに置く（出典: grnrngr/faq-card-2 RS-090 Q2・2026-12-14 報告）", () => {
+    let s = st({
+      phase: "rush",
+      player1: {
+        hand: [inst("RS-005", "lv")],
+        command: [released("TST-OP-ET", "et"), released("RS-090", "rr")],
+        power: powerCards(3),
+      },
+      player2: { rush: [inst("RK-160", "sj")], hand: [inst("SPEC-DA2", "d2")], command: [released("TST-OP-DA", "da")] },
+    }, EXTRA);
+    const r = playOp(s, "player1", "RS-005:lv");
+    expect(r.ok).toBe(true);
+    s = r.state;
+    let sawJaguar = false;
+    for (let i = 0; i < 8 && s.pendingEffectChoice; i += 1) {
+      if (s.pendingEffectChoice.sourceCardId === "RK-160") {
+        sawJaguar = true;
+        expect(zoneOf(s, "player1", "RS-090:rr")).toBe("rush");
+      }
+      const pick = legal(s).find((a) => a.type === "resolve_effect_choice" && a.instanceId === "RS-090:rr") ??
+        legal(s).find((a) => a.type === "skip_effect_choice" && a.playerId === "player2") ??
+        legal(s).find((a) => a.type === "confirm_effect_choice");
+      if (!pick) break;
+      s = act(s, pick);
+    }
+    s = settle(s);
+    expect(sawJaguar).toBe(true);
+    expect(zoneOf(s, "player1", "RS-090:rr")).toBe("battle");
+    expect(s.deferredAutoBattleEntry).toBeUndefined();
   });
 
   // faq-card-2 RS-090 Q3「はい、発動します。」（レッドレーサーに続けて CN2 のユニットの NC）

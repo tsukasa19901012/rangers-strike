@@ -106,6 +106,22 @@ describe("RS-446 ダイジュピター", () => {
     expect(zoneOf(s, "player1", "RS-121:doz2")).toBe("command");
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（select_commands の commandAction "rush"）。
+  it("RS-446: 【スクランブル】ホールド状態のコマンドから出したユニットは、ラッシュエリアにリリース状態で置く（コマンドゾーンのホールドを持ち込まない。R-HOLD-02・R-ZONE-04）", () => {
+    const command = cmds().map((c) => (c.instanceId === "RS-118:dump" ? { ...c, commandHeld: true, paymentHeld: true, mothershipHold: true } : c));
+    const base = rushPhase({ rush: [inst("RS-446", "dj")], command });
+    let s = act(base, scrambleActions(base)[0]!);
+    expect(choiceIds(s)).toContain("RS-118:dump");
+    s = pick(s, "RS-118:dump");
+    if (s.pendingEffectChoice) s = confirm(s);
+    s = resolveAll(s);
+    expect(zoneOf(s, "player1", "RS-118:dump")).toBe("rush");
+    const card = s.players.player1.rush.find((c) => c.instanceId === "RS-118:dump");
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RS-446: 【スクランブル】同じカード名のユニットカードを2枚以上は選べない（出典: atwiki/page-785「同じカード名のユニットカードを2枚以上選ぶことはできない」）", () => {
     const base = rushPhase({ rush: [inst("RS-446", "dj")], command: cmds() });
     let s = act(base, scrambleActions(base)[0]!);

@@ -1492,6 +1492,12 @@ export type GameState = {
    */
   deferredRushReaction?: { rusherPlayerId: PlayerId; rushedInstanceId: string; phasePlayerId: PlayerId };
   /**
+   * 「※これはラッシュするとき可能ならバトルエリアに置く」（RS-090 レッドレーサー・XG4-037 牛折神）の自動進入のうち、
+   * ラッシュしたときの効果の選択・支払い・窓などの操作待ちがあってまだ行っていないもの。操作待ちがすべて終わった時点で行う
+   * （core/applyAction.ts の後処理。2026-12-14 牛折神【荒ぶる折神】の選択のあとバトルエリアに置かれなかった報告）。
+   */
+  deferredAutoBattleEntry?: { playerId: PlayerId; instanceId: string }[];
+  /**
    * 直近にラッシュされたユニットの「ラッシュされた時点」の BP（「ラッシュしたとき」の効果を解決する前）。
    * 「BP8000以下のユニットがラッシュされたとき」は、その後 BP が上がってもこの値で判定する（atwiki/page-424 Q11）。
    */

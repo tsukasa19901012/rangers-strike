@@ -46,5 +46,13 @@ for (const c of CASES) {
       const s = resolveAll(destroyedOpen(c.sm, { command: [inst(c.base, "cm")] }));
       expect(zoneOf(s, "player1", `${c.base}:cm`)).toBe("rush");
     });
+
+    it(`${c.sm}: ホールド状態のコマンドゾーンの「${c.name}」は、ラッシュエリアにリリース状態で出す（R-HOLD-02・R-ZONE-04）`, () => {
+      const s = resolveAll(destroyedOpen(c.sm, { command: [{ ...inst(c.base, "cm"), commandHeld: true, paymentHeld: true }] }));
+      expect(zoneOf(s, "player1", `${c.base}:cm`)).toBe("rush");
+      const card = s.players.player1.rush.find((x) => x.instanceId === `${c.base}:cm`)!;
+      expect(card.commandHeld ?? false).toBe(false);
+      expect(card.paymentHeld).toBeUndefined();
+    });
   });
 }

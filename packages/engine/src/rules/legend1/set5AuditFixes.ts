@@ -5,6 +5,7 @@
  * - `tryResolveSet5AuditChoice` / `trySkipSet5AuditChoice`: このモジュールが開いた選択の解決。
  * - `applySet5StrikeDamageTriggers`: ストライクでダメージを与えたあとの誘発（RS-309）。
  */
+import { isUnitNow } from "../unitNow";
 import type { CardInstance, GameState, PendingStrike, PlayerId } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { cardName, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
@@ -298,7 +299,9 @@ export const ZANKI_RELEASE_EFFECT_ID = "zanki_raiden_release";
 export const NO_ATTACK_THIS_TURN_RESTRICTION = "no_attack_this_turn";
 
 function beginZanki(state: GameState, ctx: GrantKeywordContext): GameState | null {
-  const valid = state.players[opponent(ctx.playerId)].battle.map((c) => c.instanceId);
+  // 「敵軍バトルエリアからユニットを1体選ぶ」— ビークルは選べない（2026-12-14 横展開）。
+  const enemyId = opponent(ctx.playerId);
+  const valid = state.players[enemyId].battle.filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
     playerId: ctx.playerId,

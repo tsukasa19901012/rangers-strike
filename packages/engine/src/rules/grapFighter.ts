@@ -9,6 +9,7 @@
  *
  * 効果を使ったプレイヤーのバトルフェイズ中の撃破なので、闇の戒律等の「敵軍ユニットを撃破するたび」を満たす（faq-card-5 RS-256）。
  */
+import { isUnitNow } from "./unitNow";
 import { effectiveBp, getDefinition, unitOnlySize, unitSizeOf } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import type { GameState, PlayerId } from "../types/game";
@@ -27,6 +28,7 @@ export function startGrapFighter(
   if (state.pendingEffectChoice) return state;
   const enemy = state.players[opponent(playerId)];
   const valid = enemy.battle
+    .filter((c) => isUnitNow(state, opponent(playerId), c))
     .filter((c) => unitOnlySize(state.definitions, c) === "S")
     .map((c) => c.instanceId);
   if (valid.length === 0) return state;
@@ -69,7 +71,10 @@ export function resolveGrapFighterReturn(state: GameState, instanceId: string): 
     pendingEffectChoice: undefined,
     activePlayer: pending.phasePlayerId,
   };
-  const others = next.players[enemyId].rush.filter((c) => c.instanceId !== instanceId).map((c) => c.instanceId);
+  // 「戻したユニット以外のユニット」— ビークルは数えない・選べない（2026-12-14 横展開）。
+  const others = next.players[enemyId].rush
+    .filter((c) => c.instanceId !== instanceId && isUnitNow(next, enemyId, c))
+    .map((c) => c.instanceId);
   if (others.length === 0) {
     // RS-313 クワガライジャー【イカヅチブレイカー】は同じ文面だが、ダメージの一文がない。
     if (pending.sourceCardId === "RS-313") return next;

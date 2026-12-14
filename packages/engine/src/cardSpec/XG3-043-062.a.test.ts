@@ -11,6 +11,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GameState } from "../types/game";
+import { getActionPlayerId } from "../core/legalActions";
+import { isCpuTurn } from "../ai/level1";
 import {
   act,
   attack,
@@ -59,10 +61,11 @@ const ENEMY = sUnit("SPEC-EN", { category: "WB", bp: 1000 });
 const C2 = sUnit("SPEC-C2", { bp: 1000, powerCost: 2 });
 const C4 = sUnit("SPEC-C4", { bp: 1000, powerCost: 4 });
 const BP3000_CARD = sUnit("SPEC-BP3000", { bp: 3000 });
+const RES3000 = sUnit("SPEC-RES3000", { bp: 3000, text: "※レジスト" });
 const MIRROR = sUnit("SPEC-MIRROR", { category: "WB", bp: 1000, features: ["ミラーライダー"] });
 const VEHICLE2 = vehicleCard("SPEC-VEHICLE2", { category: "ET" });
 const BP6500 = sUnit("SPEC-BP6500", { bp: 6500, sp: 1 });
-const EXTRA = [NOSP, ENEMY, C2, C4, BP3000_CARD, MIRROR, VEHICLE2, PLAIN_VEHICLE, BP6500];
+const EXTRA = [NOSP, ENEMY, C2, C4, BP3000_CARD, RES3000, MIRROR, VEHICLE2, PLAIN_VEHICLE, BP6500];
 
 type P1 = Partial<GameState["players"]["player1"]>;
 type P2 = Partial<GameState["players"]["player2"]>;
@@ -235,6 +238,43 @@ describe("XG3-046 仮面ライダーBLACK", () => {
   it("XG3-046: ※ 手札に「仮面ライダーBLACK RX」がなくても、ダメージとして置くことはできる（出典: atwiki/page-1967 カード評価「仮面ライダーBLACK RXがラッシュできなくてもダメージに送ることができる」）", () => {
     const s = resolveAll(settle(enemyAttack({ battle: [inst("XG3-046", "b")] }, "XG3-046:b")), ["XG3-046:b", "confirm"]);
     expect(zoneOf(s, "player1", "XG3-046:b")).toBe("power");
+  });
+
+  // 2026-12-14 報告「BLACK（XG3）に同値の BP でアタックしたら BLACK だけ除去される。レジスト持ちだとレジストの画面が出ない」。
+  // 同値の BP なら両方撃破（R-BTL）。BLACK の※の選択（BLACK の持ち主）とアタックしたユニットのレジスト（アタックした側）が同時に開くとき、
+  // 先に聞くのはレジスト（getLegalActions の順）。手番の判定（isCpuTurn・getActionPlayerId）も同じ順でなければ、CPU が人のレジストを選んでいた。
+  const equalBp = (atk: string) => {
+    const [aid, asuf] = atk.split(":") as [string, string];
+    const s = st({ activePlayer: "player1", player1: { battle: [inst(aid, asuf)], deck: deckCards(5) }, player2: { battle: [inst("XG3-046", "b")], deck: deckCards(5, "e") } }, EXTRA);
+    return attack(s, atk, "XG3-046:b");
+  };
+
+  it("XG3-046: 同値の BP（3000）のユニットにアタックされると、BLACK もアタックしたユニットも撃破される（出典: R-BTL 同値は両方撃破・2026-12-14 報告）", () => {
+    const s = settle(equalBp("SPEC-BP3000:a"));
+    expect(zoneOf(s, "player1", "SPEC-BP3000:a")).toBe("discard");
+    expect(zoneOf(s, "player2", "XG3-046:b")).toBe("discard");
+    expectChoiceFrom(s, "player2", "XG3-046");
+  });
+
+  it("XG3-046: 同値の BP のレジスト持ちでアタックすると、BLACK の※より先にアタックした側がレジストを選ぶ（手番もアタックした側。出典: R-KW-RESIST-01・2026-12-14 報告）", () => {
+    const s = equalBp("SPEC-RES3000:a");
+    expect(s.pendingRegister?.ownerPlayerId).toBe("player1");
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(legal(s).map((a) => `${a.type}@${(a as { playerId?: string }).playerId}`).sort()).toEqual(["pass_register@player1", "use_register@player1"]);
+    expect(getActionPlayerId(s)).toBe("player1");
+    expect(isCpuTurn(s, "player2")).toBe(false);
+    expect(isCpuTurn(s, "player1")).toBe(true);
+  });
+
+  it("XG3-046: レジストしないならアタックしたユニットも捨札、レジストすればホールド状態で残る。その後 BLACK の※を選べる（出典: R-KW-RESIST-01・atwiki/page-1967）", () => {
+    const passed = act(equalBp("SPEC-RES3000:a"), { type: "pass_register", playerId: "player1" });
+    expect(zoneOf(passed, "player1", "SPEC-RES3000:a")).toBe("discard");
+    expectChoiceFrom(passed, "player2", "XG3-046");
+    const used = act(equalBp("SPEC-RES3000:a"), { type: "use_register", playerId: "player1" });
+    expect(cardIn(used, "player1", "SPEC-RES3000:a")?.registerHeld).toBe(true);
+    expect(zoneOf(used, "player2", "XG3-046:b")).toBe("discard");
+    expectChoiceFrom(used, "player2", "XG3-046");
+    expect(isCpuTurn(used, "player2")).toBe(true);
   });
 
   /** RC。自軍山札の上: 必要パワー4のユニット。手札: 必要パワー2のユニット。敵軍: 必要パワー0・2・4 の S ユニット・M ユニット。 */

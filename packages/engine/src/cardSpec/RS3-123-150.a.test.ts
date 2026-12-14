@@ -702,6 +702,20 @@ describe("RS-127 バイオロボ", () => {
     expect(s.players.player2.power.length - before).toBe(2);
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（commandAction "power"）。
+  it("RS-127: ホールド状態の OT のコマンドを送っても、パワーゾーンにはオモテ向きでホールドの印なしで置く（R-HOLD-02・R-ZONE-04）", () => {
+    let s = robo([released("TST-OP-OT", "o1"), { ...held("TST-OP-OT", "o2"), paymentHeld: true, mothershipHold: true }, released("TST-OP-MA", "ma")]);
+    s = pick(s, "TST-OP-OT:o1");
+    s = pick(s, "TST-OP-OT:o2");
+    if (s.pendingEffectChoice?.effectId === "bio_particle_slash") s = confirm(s);
+    expect(zoneOf(s, "player1", "TST-OP-OT:o2")).toBe("power");
+    const card = s.players.player1.power.find((c) => c.instanceId === "TST-OP-OT:o2");
+    expect(card?.faceDown ?? false).toBe(false);
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RS-127: 送らないことを選べる（任意）— その場合 BP11000・SP1 のまま（出典: atwiki/page-363「送ってもよい」）", () => {
     let s = robo();
     expect(canSkip(s)).toBe(true);

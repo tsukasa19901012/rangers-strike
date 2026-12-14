@@ -7,7 +7,7 @@ import { applySet9DAfterDiscard } from "./legend1/set9NamedEffectsD";
 import { applyRk1AfterDiscard } from "./rk/rk1NamedEffects";
 import { applyOtherLinesAfterDiscard } from "./legend1/otherLinesNamedEffects";
 import { cardName, getDefinition } from "../core/catalog";
-import { updatePlayer, removeAt } from "../core/helpers";
+import { leaveCommandZone, removeAt, updatePlayer } from "../core/helpers";
 import { resolveLegend2OnDestroy } from "./legend2/destroyEffects";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
 import { startSelectUnitChoice } from "./pendingChoices";
@@ -68,7 +68,7 @@ function reanimateNamedToRush(
     ...updatePlayer(state, ctx.ownerPlayerId, {
       ...player,
       command: newCommand,
-      rush: [...player.rush, target],
+      rush: [...player.rush, leaveCommandZone(target)],
     }),
   };
   return { state: ns, log: buildLogEntry(ctx.ownerPlayerId, "destroy_effect", ctx.cardId, ns.definitions, effectId) };

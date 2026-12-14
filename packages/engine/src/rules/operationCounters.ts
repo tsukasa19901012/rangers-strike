@@ -69,7 +69,7 @@ import {
   parsePowerCost,
 } from "../core/catalog";
 import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
-import { findInZone, opponent, removeAt, takeFromDeckTop, updatePlayer, turnPlayerOf } from "../core/helpers";
+import { findInZone, leaveCommandZone, opponent, removeAt, takeFromDeckTop, turnPlayerOf, updatePlayer } from "../core/helpers";
 import { drawToDiscardFromDeck } from "./pendingChoices";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { resolveDestroyedFactEffects } from "./leaveEffects";
@@ -664,8 +664,7 @@ export function applyMechanicNinjaCounter(
     const found = findInZone(defender, "command", recruitInstanceId);
     if (found) {
       const [, command] = removeAt(defender.command, found.index);
-      const recruit = { ...found.card };
-      delete recruit.commandHeld;
+      const recruit = leaveCommandZone(found.card);
       defender = { ...defender, command, rush: [...defender.rush, recruit] };
       recruited = true;
       // 効果の結果のログ（log/effectScope.ts）。バトルの処理の途中で使うカウンターなので、差分では書けなかった。
