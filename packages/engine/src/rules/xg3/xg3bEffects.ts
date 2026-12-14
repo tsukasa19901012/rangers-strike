@@ -584,7 +584,7 @@ CHOICE_RESOLVERS[DECADE_EFFECT_ID] = (state, playerId) => {
   const logs: string[] = [];
   const selfCard = self ? findField(next, playerId, self) : undefined;
   if (leftCardId && selfCard) {
-    // NC だけでなく RC も、DSL 以外で実装された効果も、ふつうの NC・RC と同じ入口で解決する（RK-135 ドレイクMF【潜行捜索】等。2026-12-14 報告）。
+    // NC だけでなく RC も、DSL 以外で実装された効果も、ふつうの NC・RC と同じ入口で解決する（ドレイクMF【潜行捜索】等。2026-12-14 報告）。
     const kind: CopiedComboKind = pending.xg3Meta?.picked?.[1] === "rc" ? "rc" : "nc";
     const r = fireCopiedCombo(next, playerId, selfCard, leftCardId, kind);
     next = r.state;
