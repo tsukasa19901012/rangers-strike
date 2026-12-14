@@ -297,8 +297,9 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       nextState = { ...nextState, deferredBattleEntry: parkedDeferred };
     }
     logs.push(...result.logs);
-    if (!head.silent && !hasPendingPromptBlockingEffectRush(nextState)) {
+    if (!head.silent) {
       // ルール: R-RUSH-22 — 効果で出したレッドレーサーも「ラッシュするとき可能ならバトルエリアに置く」に従う。
+      // 操作待ち（「ラッシュしたとき」の選択など）があれば、それが終わってから置く（deferredAutoBattleEntry）。
       nextState = applyAutoBattleEntryOnRushHook(nextState, head.rusherPlayerId, head.instanceId);
     }
   }

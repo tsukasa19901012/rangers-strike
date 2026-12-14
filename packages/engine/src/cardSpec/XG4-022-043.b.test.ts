@@ -464,6 +464,27 @@ describe("XG4-037 牛折神", () => {
     expect(isDamage(s, "player1", "SPEC-OWN-SS:own")).toBe(true);
   });
 
+  // 2026-12-14 報告（share KhTLouQ6）: 【荒ぶる折神】の選択が開くと、選択のあとバトルエリアに置かれなかった。
+  it("XG4-037: ※ —【荒ぶる折神】で相手が選んだあとも、バトルエリアに置く（出典: atwiki/page-2090「※これはラッシュするとき可能ならバトルエリアに置く」・2026-12-14 報告）", () => {
+    let s = rushed(3, 1);
+    expect(choicePlayer(s)).toBe("player2");
+    s = resolveAll(pickAs(s, "player2", "SPEC-E-WEAK:e1"));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "XG4-037:us")).toBe("battle");
+    expect(s.deferredAutoBattleEntry).toBeUndefined();
+  });
+
+  it("XG4-037: ※ —【荒ぶる折神】で自分が別のユニットを選んだあとも、バトルエリアに置く（出典: atwiki/page-2090・2026-12-14 報告）", () => {
+    const s = resolveAll(pickAs(rushed(1, 3), "player1", "SPEC-OWN-SS:own"));
+    expect(zoneOf(s, "player1", "XG4-037:us")).toBe("battle");
+  });
+
+  it("XG4-037: ※ —【荒ぶる折神】で自分自身を選んでダメージにしたら、バトルエリアには置かない（出典: atwiki/page-2090「自分自身のユニットを1体選び」）", () => {
+    const s = resolveAll(pickAs(rushed(1, 3), "player1", "XG4-037:us"));
+    expect(isDamage(s, "player1", "XG4-037:us")).toBe(true);
+    expect(s.deferredAutoBattleEntry).toBeUndefined();
+  });
+
   it("XG4-037:【荒ぶる折神】— ダメージが同点なら何もしない（出典: atwiki/page-2090「お互いのダメージの点数が違うなら」・カード評価「ダメージが同点ならダメージ送りは発生しない」）", () => {
     const s = rushed(2, 2);
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG4-037");
