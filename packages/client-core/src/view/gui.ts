@@ -300,8 +300,8 @@ export function cardTile(
     instanceId: card.instanceId,
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),
-    // The sub badge may overhang a narrow tile so a 4-digit BP (「3000」) stays whole.
-    sub: clipLine(sub, { ...fit, maxWidthPx: Math.max(fit.maxWidthPx, 36) }),
+    // The sub badge may overhang a narrow tile so a BP stays whole: never clip a number (5-digit BP 「10000」 too).
+    sub: /^-?\d+$/.test(sub) ? sub : clipLine(sub, { ...fit, maxWidthPx: Math.max(fit.maxWidthPx, 36) }),
     kind,
     held: !!card.commandHeld,
     actionable,
