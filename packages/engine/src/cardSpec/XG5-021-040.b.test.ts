@@ -174,6 +174,12 @@ describe("XG5-029 ゲキファイヤー", () => {
     expect(canStrike(s, "XG5-029:gf")).toBe(true);
   });
 
+  it("XG5-029:【頑頑ナックル落とし】— 追加のアタックは実際に通り、相手を撃破できる（2026-12-14 再アタック系の横展開）（出典: atwiki/page-2281「追加でアタックかストライクを行ってもよい」）", () => {
+    let s = settle(pick(won(), "TST-OP:c1"));
+    s = settle(attack(s, "XG5-029:gf", "SPEC-E500:b"));
+    expect(zoneOf(s, "player2", "SPEC-E500:b")).toBe("discard");
+  });
+
   it("XG5-029:【頑頑ナックル落とし】— ホールドしなければ追加でアタックできない（出典: atwiki/page-2281「そうしたとき」）", () => {
     let s = won();
     if (s.pendingEffectChoice?.sourceCardId === "XG5-029") s = settle(skip(s));
@@ -412,6 +418,12 @@ describe("XG5-034 シンケンレッド", () => {
     const s = settle(pick(won(), "SPEC-SAMURAI:a"));
     expect(cardIn(s, "player1", "SPEC-SAMURAI:a")?.commandHeld).toBe(true);
     expect(targetsOf(s, "XG5-034:s")).toEqual(["SPEC-E500:y"]);
+  });
+
+  it("XG5-034: NC【二刀流烈火大斬刀】— 追加のアタックは実際に通り、相手を撃破できる（2026-12-14 再アタック系の横展開）（出典: atwiki/page-2263「これは追加でアタックを行ってもよい」）", () => {
+    let s = settle(pick(won(), "SPEC-SAMURAI:a"));
+    s = settle(attack(s, "XG5-034:s", "SPEC-E500:y"));
+    expect(zoneOf(s, "player2", "SPEC-E500:y")).toBe("discard");
   });
 
   it("XG5-034: NC【二刀流烈火大斬刀】— ホールドしなければ追加でアタックできない（出典: atwiki/page-2263「そうしたとき」）", () => {

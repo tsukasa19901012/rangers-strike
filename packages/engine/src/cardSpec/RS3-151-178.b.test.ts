@@ -441,6 +441,9 @@ describe("RS-167 爆竜バキケロナグルス", () => {
     expect(attackTargets(s, "TST-UNIT-7:L")).toContain("TST-UNIT-0:e2");
     s = settle(attack(s, "TST-UNIT-7:L", "TST-UNIT-0:e2"));
     expect(attackTargets(s, "TST-UNIT-7:L")).toContain("TST-UNIT-0:e3");
+    // 追加のアタックは合法手に出るだけでなく実際に通る（2026-12-14 再アタック系の横展開）。
+    s = settle(attack(s, "TST-UNIT-7:L", "TST-UNIT-0:e3"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e3")).toBe("discard");
   });
 
   // 「（ストライクはできない）」

@@ -181,6 +181,12 @@ describe("XG4-060 仮面ライダーファイズBF（XG4）", () => {
     expect(targetsOf(s, "XG4-060:fz")).toContain("SPEC-E-S:next");
   });
 
+  it("XG4-060:【フォトンブレイカー】— ウイングでの追加アタックは合法手に出るだけでなく実際に通り、相手を撃破できる（2026-12-14 報告 sMHCWcht: wing_attack_not_allowed で断られていた）（出典: atwiki/page-2115 Q2「【フォトンブレイカー】の効果により、追加でアタックできます」）", () => {
+    let s = wingAttack("SPEC-E-1500");
+    s = settle(attack(s, "XG4-060:fz", "SPEC-E-S:next"));
+    expect(zoneOf(s, "player2", "SPEC-E-S:next")).toBe("discard");
+  });
+
   it("XG4-060:【フォトンブレイカー】— 下三桁が500でない（BP2000）ユニットに勝っても追加でアタックできない（出典: atwiki/page-2115「BPの下三桁が500のユニットに」）", () => {
     const s = wingAttack("SPEC-E-2000");
     expect(zoneOf(s, "player2", "SPEC-E-2000:t")).toBe("discard");

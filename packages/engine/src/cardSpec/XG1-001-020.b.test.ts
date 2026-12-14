@@ -16,10 +16,12 @@ import { describe, expect, it } from "vitest";
 import type { GameState } from "../types/game";
 import {
   activate,
+  attack,
   canActivate,
   canSkip,
   canStartRush,
   choiceIds,
+  enter,
   expectCatalogText,
   expectChoiceFrom,
   expectRarityIn,
@@ -250,6 +252,19 @@ describe("XG1-012 レッドパンチャー", () => {
     const s = resolveAll(activate(s0, "XG1-012:rp"));
     expect(zoneOf(s, "player1", "XG1-012:rp")).toBe("rush");
     expect(s.players.player1.command.every((c) => c.commandHeld)).toBe(true);
+  });
+
+  it("XG1-012: 【ボクシングスタイル】アタックしたあと戻ってもう一度バトルエリアに出れば、またアタックでき、そのアタックは通る（2026-12-14 再アタック系の横展開。出典: atwiki/page-1615 カード評価「コマンドをリリースする手段が有れば何度でもバトルエリアに出て…」・atwiki/page-780 RS-440 Q1・Q2）", () => {
+    let s = p1Battle({ battle: [inst("XG1-012", "rp")], command: releasedCat("ET", 3) }, { battle: [inst("SPEC-ET-S", "a"), inst("SPEC-ET-S", "b")] }, EXTRA);
+    s = resolveAll(attack(s, "XG1-012:rp", "SPEC-ET-S:a"));
+    expect(zoneOf(s, "player2", "SPEC-ET-S:a")).toBe("discard");
+    expect(targetsOf(s, "XG1-012:rp")).toEqual([]);
+    s = resolveAll(activate(s, "XG1-012:rp"));
+    expect(zoneOf(s, "player1", "XG1-012:rp")).toBe("rush");
+    s = enter(s, "XG1-012:rp");
+    expect(targetsOf(s, "XG1-012:rp")).toEqual(["SPEC-ET-S:b"]);
+    s = resolveAll(attack(s, "XG1-012:rp", "SPEC-ET-S:b"));
+    expect(zoneOf(s, "player2", "SPEC-ET-S:b")).toBe("discard");
   });
 
   it("XG1-012: 【ボクシングスタイル】ET のリリース状態の自軍コマンドが2つ（＋MA が1つ）しかなければ起動できない（出典: atwiki/page-1615「ETを持つ自軍コマンドを3つ」）", () => {

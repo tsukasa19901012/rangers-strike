@@ -247,6 +247,22 @@ describe("RS-440 バトルフィーバーロボ（2nd）", () => {
     expect(s.players.player1.command.filter((c) => c.commandHeld)).toHaveLength(3);
   });
 
+  it("RS-440: 【武器換装】でアタックしたあと戻し、もう一度バトルエリアに出せば、またアタックでき、そのアタックは通る（2026-12-14 再アタック系の横展開。出典: atwiki/page-780 Q1「再び…バトルエリアに出し、さらに【武器換装】を使用することはできますか？」「はい、できます」・Q2）", () => {
+    let s = stx({
+      player1: { battle: [inst("RS-440", "bf")], command: releasedCat("ET", 3), deck: deckCards(3) },
+      player2: { battle: [inst("TST-UNIT-0", "a"), inst("TST-UNIT-0", "b")], deck: deckCards(3, "e") },
+    });
+    s = resolveAll(attack(s, "RS-440:bf", "TST-UNIT-0:a"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:a")).toBe("discard");
+    expect(attackTargets(s, "RS-440:bf")).toEqual([]);
+    s = resolveAll(act(s, weaponActions(s)[0]!));
+    expect(zoneOf(s, "player1", "RS-440:bf")).toBe("rush");
+    s = enter(s, "RS-440:bf");
+    expect(attackTargets(s, "RS-440:bf")).toEqual(["TST-UNIT-0:b"]);
+    s = resolveAll(attack(s, "RS-440:bf", "TST-UNIT-0:b"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:b")).toBe("discard");
+  });
+
   it("RS-440: 【武器換装】リリース状態の自軍コマンドが3つより多ければ、ホールドする3つをプレイヤーが選ぶ（出典: atwiki/page-780「自軍コマンドを3つホールドしてもよい」）", () => {
     let s = weaponState(5);
     s = raw(s, weaponActions(s)[0]!);
