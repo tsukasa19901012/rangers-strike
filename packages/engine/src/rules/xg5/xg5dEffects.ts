@@ -11,7 +11,7 @@ import { consumeRideShooterRushRule, isRideShooterRushTarget } from "../fieldAct
 import { addTurnRestrictionModifier, addTurnRuleModifier, TURN_RULE_IDS } from "../../core/scopedModifiers";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
-import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
+import { fireCopiedCombo } from "../copiedCombo";
 import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { patchPlayer } from "../playerPatches";
 import {
@@ -669,8 +669,10 @@ CHOICE_RESOLVERS[RIDER_CARD] = (state, playerId, instanceId) => {
     }
     return { state: proceed(next, pending), log };
   }
-  if (self) {
-    const fired = tryResolveDslTriggeredEffects({ state: next, cardId: chosen.cardId, instanceId: self, playerId, phasePlayerId: pending.phasePlayerId, triggerType: "riding_combo", logAction: "named_effect" });
+  // DSL 以外で実装された RC（効果テーブル・レガシー）も、ふつうの RC と同じ入口で解決する（rules/copiedCombo.ts）。
+  const selfCard = self ? findField(next, playerId, self) : undefined;
+  if (selfCard) {
+    const fired = fireCopiedCombo(next, playerId, selfCard, chosen.cardId, "rc");
     next = { ...fired.state, log: [...fired.state.log, ...fired.logs] };
   }
   return { state: proceed(next, pending), log };

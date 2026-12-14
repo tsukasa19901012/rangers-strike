@@ -10,7 +10,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, Player
 import { getDefinition, parsePowerCost, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
-import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
+import { fireCopiedCombo } from "../copiedCombo";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -358,7 +358,10 @@ CHOICE_RESOLVERS[FINAL_KAMEN_EFFECT_ID] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, "XG3-075", `${FINAL_KAMEN_EFFECT_ID}:${instanceId}`);
   const self = pending.sourceInstanceId;
   if (!card || !self) return { state: proceed(next, pending), log };
-  const r = tryResolveDslTriggeredEffects({ state: next, cardId: card.cardId, instanceId: self, playerId, phasePlayerId: pending.phasePlayerId, triggerType: "riding_combo" });
+  // DSL 以外で実装された RC（効果テーブル・レガシー）も、ふつうの RC と同じ入口で解決する（rules/copiedCombo.ts）。
+  const selfCard = findField(next, playerId, self);
+  if (!selfCard) return { state: proceed(next, pending), log };
+  const r = fireCopiedCombo(next, playerId, selfCard, card.cardId, "rc");
   next = { ...r.state, log: [...r.state.log, ...r.logs] };
   return { state: proceed(next, pending), log };
 };
