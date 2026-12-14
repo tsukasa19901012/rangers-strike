@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxmr7r90av",
+  "name": "対戦記録のデッキ（超電子頭脳・マジブルー・シンケンピンク）",
+  "source": "本番の対戦記録 custom:dmxmr7r90av",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-486",
+      "count": 1
+    },
+    {
+      "cardId": "RS-487",
+      "count": 1
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-042",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XP-027",
+      "count": 2
+    }
+  ]
+}

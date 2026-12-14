@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxmo2ymtyh",
+  "name": "対戦記録のデッキ（ガンマジン・チェンジドラゴン・ファイブレッド）",
+  "source": "本番の対戦記録 custom:dmxmo2ymtyh",
+  "entries": [
+    {
+      "cardId": "RS-004",
+      "count": 1
+    },
+    {
+      "cardId": "RS-130",
+      "count": 1
+    },
+    {
+      "cardId": "RS-516",
+      "count": 1
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "SX-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 3
+    }
+  ]
+}
