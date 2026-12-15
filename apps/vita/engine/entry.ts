@@ -4,6 +4,7 @@
 export {
   createStarterGame,
   getLegalActions,
+  getFusionPickActions,
   applyAction,
   getActionPlayerId,
   isCpuTurn,

@@ -91,13 +91,8 @@ function remoteEngine(base: EngineApi, current: () => RemoteSession | null): Eng
         return [];
       }
     },
-    getFusionPickActions(state) {
-      try {
-        return base.getFusionPickActions?.(state) ?? [];
-      } catch {
-        return [];
-      }
-    },
+    // 対人戦では合体の素材はこれまでどおり自動で決める（サーバーの合法手に素材を選ぶ手がないため）。
+    getFusionPickActions: () => [],
     getActionPlayerId(state) {
       const session = live(state);
       if (session) return session.screenActor;
