@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxot9rt0j0",
+  "name": "対戦記録のデッキ（仮面ライダー1号・サイクロン号・仮面ライダーX）",
+  "source": "本番の対戦記録 custom:dmxot9rt0j0",
+  "entries": [
+    {
+      "cardId": "RK-023",
+      "count": 3
+    },
+    {
+      "cardId": "RK-024",
+      "count": 3
+    },
+    {
+      "cardId": "RK-097",
+      "count": 3
+    },
+    {
+      "cardId": "RK-254",
+      "count": 3
+    },
+    {
+      "cardId": "RS-007",
+      "count": 3
+    },
+    {
+      "cardId": "RS-023",
+      "count": 3
+    },
+    {
+      "cardId": "RS-136",
+      "count": 3
+    },
+    {
+      "cardId": "RS-252",
+      "count": 3
+    },
+    {
+      "cardId": "RS-626",
+      "count": 3
+    },
+    {
+      "cardId": "RS-627",
+      "count": 3
+    },
+    {
+      "cardId": "RS-632",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    }
+  ]
+}
