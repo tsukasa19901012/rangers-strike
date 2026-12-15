@@ -13,7 +13,8 @@ import { requiresAllFusionPartners } from "../rules/zord";
 import { getCardDocument } from "../dsl/dslCatalog";
 import { parseZordFusionLine } from "../../../cards/src/pipeline/fusionPartners";
 import { applyAction } from "../core/applyAction";
-import { DEFS, inst, powerCards, releasedCat, rushBoard, rushFromHand, settle, zoneOf, type Cat } from "./XG6-001-022.helpers";
+import { resolveZordFusionRoutes } from "../dsl/zordBridge";
+import { DEFS, choiceIds, inst, pick, playOp, powerCards, releasedCat, rushBoard, rushFromHand, settle, sUnit, zoneOf, type Cat } from "./XG6-001-022.helpers";
 
 type Def = { name: string; type: string; category: string | string[]; powerCost: string | number; size?: string; text?: string; rushAdditionalCondition?: { conditionId?: string } };
 const def = (id: string) => DEFS[id] as unknown as Def;
@@ -223,6 +224,110 @@ describe("全ての合体ユニットの合体の組み合わせ", () => {
           expect(rushes(unitId, base.filter((_, j) => j !== i)).ok).toBe(false);
         });
       });
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// XP-027 ダイノミッション × 対象になる全ての合体ユニット（2026-12-16 の要望「ダイノミッションも対象の合体ユニット全量で同様のパターンテストを追加して。」）
+// 「合体が必要な自軍ユニットが１体もなければ、特徴「メカ」を持たない、５体以上の合体が必要な自分の手札を１枚選び相手に見せる。…その後、見せたカードの
+//  ５体以上の合体に必要な、ユニットまたはビークルのカードが自軍捨札にすべてあれば、見せたカードをこのカードに重ねて自軍ラッシュエリアに出す。」
+// 5体以上は合体の組み合わせ（「X（または A＋B＋…）」のどちらを選ぶか）の体数で数える（atwiki/page-2370 コメント）。
+
+const isMecha = (id: string) => ((DEFS[id] as { features?: string[] }).features ?? []).includes("メカ");
+const dinoRoutes = (id: string) => resolveZordFusionRoutes(id).filter((r) => r.length >= 5);
+const NEEDS_FUSION = Object.keys(DEFS).filter((id) => def(id).type === "unit" && resolveZordFusionPartnerSlots(id).length > 0).sort();
+const DINO_TARGETS = NEEDS_FUSION.filter((id) => !isMecha(id) && dinoRoutes(id).length > 0);
+const L_FIELD = sUnit("SPEC-DINO-L", { size: "L", bp: 9000 } as never);
+
+/** 捨札に materials を置いてダイノミッションを使い、手札の unitId を見せる。field は自軍ラッシュエリアに置くカード。 */
+function dino(unitId: string, materials: string[], field: string[] = []): { shown: boolean; out: boolean } {
+  const s0 = rushBoard(
+    {
+      hand: [inst("XP-027", "dm"), inst(unitId, "u")],
+      rush: field.map((id, i) => inst(id, `f${i}`)),
+      discard: materials.map((id, i) => inst(id, `m${i}`)),
+      command: releasedCat("WB", 1),
+      power: powerCards(5),
+    },
+    {},
+    [L_FIELD],
+  );
+  const r = playOp(s0, "player1", "XP-027:dm");
+  if (!r.ok || !choiceIds(r.state).includes(`${unitId}:u`)) return { shown: false, out: false };
+  let s = pick(r.state, `${unitId}:u`);
+  // 自軍ユニットを捨札にする選択は見送る（場のカードは残す）。
+  for (let i = 0; i < 4 && s.pendingEffectChoice?.sourceCardId === "XP-027"; i++) {
+    s = applyAction(s, { type: "skip_effect_choice", playerId: "player1" } as never).state ?? s;
+  }
+  s = settle(s);
+  return { shown: true, out: zoneOf(s, "player1", `${unitId}:u`) === "rush" };
+}
+
+/** ダイノミッションで出せる組み合わせ（5体以上の組み合わせごとに、枠のカードの入れかえと、1枚で複数の枠を満たすカード）。 */
+function dinoPatterns(unitId: string): { name: string; materials: string[] }[] {
+  const out: { name: string; materials: string[] }[] = [];
+  dinoRoutes(unitId).forEach((route, r) => {
+    const base = route.map((slot) => slot[0]!);
+    const tag = `${route.length}体の組み合わせ${dinoRoutes(unitId).length > 1 ? r + 1 : ""}`;
+    out.push({ name: `${tag}: ${label(base)}`, materials: base });
+    route.forEach((slot, i) => {
+      for (const c of slot.slice(1)) {
+        const m = [...base];
+        m[i] = c;
+        out.push({ name: `${tag}の${i + 1}体目を ${c} ${def(c)?.name}`, materials: m });
+      }
+    });
+    for (const a of MULTI_ALIAS) {
+      const used = new Set<number>();
+      for (const part of a.parts) {
+        const i = route.findIndex((slot, j) => !used.has(j) && slot.some((c) => nameKey(def(c)?.name ?? "") === part));
+        if (i < 0) break;
+        used.add(i);
+      }
+      if (used.size !== a.parts.length) continue;
+      out.push({ name: `${tag}で、${a.parts.join("＋")} を ${a.id} ${def(a.id).name} 1枚で`, materials: [...base.filter((_, j) => !used.has(j)), a.id] });
+    }
+  });
+  return out;
+}
+
+describe("XP-027 ダイノミッション × 対象の全ての合体ユニット", () => {
+  it("対象の合体ユニットがある（キラーアバレンオー・大獣神など）", () => {
+    expect(DINO_TARGETS).toEqual(expect.arrayContaining(["XG6-003", "RS-286"]));
+    expect(DINO_TARGETS).not.toContain("RS-566"); // 天雷旋風神は「メカ」
+  });
+
+  it("「メカ」を持つ、または5体以上の組み合わせがない合体ユニットは、見せるカードに選べない", () => {
+    const wrong = NEEDS_FUSION.filter((id) => !DINO_TARGETS.includes(id)).filter((id) => {
+      const route = resolveZordFusionRoutes(id)[0]!.map((slot) => slot[0]!);
+      return dino(id, route).shown;
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  for (const unitId of DINO_TARGETS) {
+    describe(`${unitId} ${def(unitId).name}`, () => {
+      for (const p of dinoPatterns(unitId)) {
+        it(`捨札にそろっていれば出せる（${p.name}）`, () => {
+          expect(dino(unitId, p.materials)).toEqual({ shown: true, out: true });
+        });
+      }
+      const route = dinoRoutes(unitId)[0]!;
+      const base = route.map((slot) => slot[0]!);
+      it(`捨札に1体足りなければ出せない（${def(base[base.length - 1]!)?.name} がない）`, () => {
+        expect(dino(unitId, base.slice(0, -1))).toEqual({ shown: true, out: false });
+      });
+      it("合体が必要な自軍ユニットが場にあれば、見せられない", () => {
+        expect(dino(unitId, base, [unitId]).shown).toBe(false);
+      });
+      for (const a of MULTI_ALIAS.filter((x) => x.noOwnL)) {
+        const p = dinoPatterns(unitId).find((x) => x.materials.includes(a.id));
+        if (!p) continue;
+        it(`自軍Lユニットがあれば、${a.id} ${def(a.id).name} は ${a.parts.join("＋")} として使えない`, () => {
+          expect(dino(unitId, p.materials, ["SPEC-DINO-L"])).toEqual({ shown: true, out: false });
+        });
+      }
     });
   }
 });
