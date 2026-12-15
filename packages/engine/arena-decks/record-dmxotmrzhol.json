@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxotmrzhol",
+  "name": "対戦記録のデッキ（クロックアップ・Vコマンダー・Vレックスロボ）",
+  "source": "本番の対戦記録 custom:dmxotmrzhol",
+  "entries": [
+    {
+      "cardId": "RK-021",
+      "count": 3
+    },
+    {
+      "cardId": "RK-300",
+      "count": 2
+    },
+    {
+      "cardId": "RK-301",
+      "count": 2
+    },
+    {
+      "cardId": "RS-186",
+      "count": 1
+    },
+    {
+      "cardId": "RS-219",
+      "count": 2
+    },
+    {
+      "cardId": "RS-220",
+      "count": 2
+    },
+    {
+      "cardId": "RS-221",
+      "count": 2
+    },
+    {
+      "cardId": "RS-222",
+      "count": 2
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-301",
+      "count": 3
+    },
+    {
+      "cardId": "RS-302",
+      "count": 3
+    },
+    {
+      "cardId": "RS-398",
+      "count": 2
+    },
+    {
+      "cardId": "RS-473",
+      "count": 2
+    },
+    {
+      "cardId": "RS-474",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 3
+    }
+  ]
+}
