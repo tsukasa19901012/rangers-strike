@@ -641,7 +641,19 @@ export class GuiMatch {
     const state = this.state();
     const choice = state.pendingEffectChoice;
     // A check window counts the checked cards (the session has none picked yet).
-    const shown = choice && this.checkMode() ? { ...state, pendingEffectChoice: { ...choice, selectedInstanceIds: this.checkDraft().picks } } : state;
+    // A choice whose checks can already be confirmed (合体の素材: the set is complete) says so in its title.
+    const draftChoice = choice && this.checkMode() ? this.checkDraft().state.pendingEffectChoice : undefined;
+    const shown =
+      choice && this.checkMode()
+        ? {
+            ...state,
+            pendingEffectChoice: {
+              ...choice,
+              selectedInstanceIds: this.checkDraft().picks,
+              ...(sameChoice(draftChoice, choice) && draftChoice?.mayConfirm ? { mayConfirm: true } : {}),
+            },
+          }
+        : state;
     const pending = buildPendingView(this.engine, shown);
     if (pending) return pending;
     if (this.options().some((o) => o.action.type === "bonus_draw")) {

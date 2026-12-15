@@ -1461,7 +1461,10 @@ describe("choosing the fusion materials of XG6-003 キラーアバレンオー (
       expect(index).toBeGreaterThanOrEqual(0);
       app.dispatch(input.select(index, true));
     };
-    for (const id of ["RS-051-92", "RS-052-93", "RS-053-94", "RS-226-95"]) check(id);
+    check("RS-051-92");
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("合体がそろうまで選ぶ");
+    for (const id of ["RS-052-93", "RS-053-94", "RS-226-95"]) check(id);
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("4体選択中・確定できます");
     pressDialogButton(app, "確定");
     for (let i = 0; i < 4 && app.session!.state.pendingCommandPayment; i++) app.dispatch(input.confirm);
     expect(rushIds(app)).toContain("XG6-003-90");
