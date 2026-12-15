@@ -9,8 +9,9 @@ export function sameCanonicalCardName(a: string, b: string): boolean {
 
 // 「※自軍Lユニットがなければ、これは「A＋B」としてつかえる」（XG6-018 アバレキラー）の条件つき別名も読む。
 // 条件は fusionMaterialAliasRequiresNoOwnL で判定する（場の状態はエンジン側で確認する）。
-const FUSION_ALIAS_SEGMENT = /※(?:自軍Lユニットがなければ、)?これは(.+?)としてつかえる/;
-const FUSION_ALIAS_NO_OWN_L = /※自軍Lユニットがなければ、これは.+?としてつかえる/;
+// XG7-016 黒獅子リオ×スーパーゲキレッドは「自軍Lユニットが無ければ、これは「ゲキレッド+黒獅子リオ」として使える」と漢字で書いてある。
+const FUSION_ALIAS_SEGMENT = /※(?:自軍Lユニットが(?:なければ|無ければ)、)?これは(.+?)として(?:つかえる|使える)/;
+const FUSION_ALIAS_NO_OWN_L = /※自軍Lユニットが(?:なければ|無ければ)、これは.+?として(?:つかえる|使える)/;
 
 /** 「※自軍Lユニットがなければ、これは…としてつかえる」— 自軍 L ユニットがあるときは別名として使えない。 */
 export function fusionMaterialAliasRequiresNoOwnL(text: string | undefined): boolean {

@@ -37,7 +37,7 @@ function fusionSlots(state: GameState, destroyedCardId: string): FusionSlot[] {
  * 「※これは「A＋B」としてつかえる」カード（例: XG6-018 アバレキラー）なら A と B の2枠。
  * ルール: atwiki/page-252 RS-009 Q1（アバレキラーを選んだ時点でトップゲイラーとステゴスライドンの両方を選んだとして扱う）
  */
-const COMBINED_ALIAS_PATTERN = /これは「([^」]+[＋+][^」]+)」としてつかえる/;
+const COMBINED_ALIAS_PATTERN = /これは「([^」]+[＋+][^」]+)」として(?:つかえる|使える)/;
 
 /** 埋められる枠の組み合わせ（いずれか1つを使う）。 */
 function slotCoveringsOf(state: GameState, card: CardInstance, slots: FusionSlot[]): number[][] {

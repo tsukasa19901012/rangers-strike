@@ -321,7 +321,7 @@ export function collectFusionMaterialsFrom(
   }
 }
 
-/** 素材の候補を数えすぎないための上限（場・手札の候補がこれより多ければ、多い分は候補にしない）。 */
+/** 全ての部分集合を確かめる候補の数の上限（これより多ければ、枠ごとの割り当てで組を作る）。 */
 const FUSION_PICK_CANDIDATE_LIMIT = 12;
 
 /**
@@ -353,13 +353,90 @@ export function listFusionMaterialSets(
   };
   for (const zone of zones) for (const card of player[zone]) consider(card);
   for (const card of player.hand) if (getDefinition(definitions, card.cardId)?.type === "unit") consider(card);
-  const pool = candidates.slice(0, FUSION_PICK_CANDIDATE_LIMIT);
   const sets: string[][] = [];
-  for (let mask = 1; mask < 1 << pool.length; mask++) {
-    const ids = pool.filter((_, bit) => (mask >> bit) & 1);
-    if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) sets.push(ids);
+  if (candidates.length <= FUSION_PICK_CANDIDATE_LIMIT) {
+    // 候補が少なければ、全ての部分集合を素材を探す処理で確かめる（手札・コマンドゾーンの特別な素材もそのまま見られる）。
+    for (let mask = 1; mask < 1 << candidates.length; mask++) {
+      const ids = candidates.filter((_, bit) => (mask >> bit) & 1);
+      if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) sets.push(ids);
+    }
+  } else {
+    // 候補が多いとき（2組の素材がそろっている PR-013 スーパーダイボウケン等）は、枠ごとに当てはまるカードを1枚ずつ割り当てた組だけを
+    // 作って確かめる（全ての部分集合だと数が多すぎる。以前は候補を12枚で打ち切っていたので、13枚目からの素材を選べなかった）。
+    const order = new Map(candidates.map((id, i) => [id, i]));
+    for (const ids of fusionSlotAssignments(player, definitions, rushingCardId, rushingInstanceId, candidates)) {
+      const sorted = [...ids].sort((a, b) => order.get(a)! - order.get(b)!);
+      if (sets.some((set) => set.length === sorted.length && set.every((id, i) => id === sorted[i]))) continue;
+      if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, sorted)) sets.push(sorted);
+    }
   }
   return sets.sort((a, b) => a.length - b.length);
+}
+
+/** 作る組の上限（同じ名前のカードが多いときに数えすぎない）。 */
+const FUSION_ASSIGNMENT_LIMIT = 512;
+
+/**
+ * 合体―行の枠（「X（または、A＋B＋…）」のかわりの枠も）に、候補のカードを1枚ずつ割り当てた組を作る。1枚で複数の枠を満たすカード
+ * （XG3-006 ビクトリーウォーカー等）も、その名前の枠をまとめて満たす。合体の枠のほかの素材（fusionExtraMaterialNames）は1枚だけの組。
+ */
+function fusionSlotAssignments(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  candidates: readonly string[],
+): string[][] {
+  const cards = candidates
+    .map((id) => [...player.rush, ...player.battle, ...player.command, ...player.hand].find((c) => c.instanceId === id))
+    .filter((c): c is CardInstance => Boolean(c));
+  const slots = resolveZordFusionPartnerSlots(rushingCardId);
+  const alternatives = resolveZordFusionSlotAlternatives(rushingCardId);
+  const altIndexes = [...alternatives.keys()];
+  const out: string[][] = [];
+  for (let mask = 0; mask < 1 << altIndexes.length; mask++) {
+    const flat = slots.flatMap((slot, i) => {
+      const bit = altIndexes.indexOf(i);
+      return bit >= 0 && (mask >> bit) & 1 ? alternatives.get(i)! : [slot];
+    });
+    const fill = (slotIndex: number, covered: Set<number>, used: string[]) => {
+      if (out.length >= FUSION_ASSIGNMENT_LIMIT) return;
+      if (slotIndex >= flat.length) {
+        out.push([...used]);
+        return;
+      }
+      if (covered.has(slotIndex)) {
+        fill(slotIndex + 1, covered, used);
+        return;
+      }
+      for (const card of cards) {
+        if (used.includes(card.instanceId)) continue;
+        const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
+        if (names.length > 0) {
+          // 1枚で複数の枠: この枠を含めて、名前の合う枠をまとめて満たす。
+          const take = new Set<number>();
+          for (const name of names) {
+            const i = flat.findIndex((slot, j) => j >= slotIndex && !covered.has(j) && !take.has(j) && slot.some((id) => partnerNamesForId(definitions, id).has(name)));
+            if (i < 0) break;
+            take.add(i);
+          }
+          if (take.size === names.length && take.has(slotIndex)) {
+            fill(slotIndex + 1, new Set([...covered, ...take]), [...used, card.instanceId]);
+          }
+        }
+        if (flat[slotIndex]!.some((id) => fieldCardMatchesPartner(definitions, card, id, player))) {
+          fill(slotIndex + 1, covered, [...used, card.instanceId]);
+        }
+      }
+    };
+    fill(0, new Set(), []);
+  }
+  const extraNames = fusionExtraMaterialNames(definitions, rushingCardId);
+  for (const card of cards) {
+    const def = getDefinition(definitions, card.cardId);
+    if (def && extraNames.has(canonicalCardName(def.name))) out.push([card.instanceId]);
+  }
+  return out;
 }
 
 /** 合体の枠のほかに素材になりうるカード名（「自軍「X」1体を捨札にする」に変わる※等）。 */

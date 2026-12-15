@@ -182,6 +182,8 @@ function syncZordRule(
     text: fusion.text,
     partnerCardIds: fusion.partnerCardIds,
     partnerSlotCardIds: fusion.partnerSlotCardIds,
+    // 「X（または、A＋B＋…）」のかわりの素材も残す（落とすと RS-566 天雷旋風神のように、かわりの素材で合体できなくなる）。
+    ...(fusion.partnerSlotAlternatives ? { partnerSlotAlternatives: fusion.partnerSlotAlternatives } : {}),
   };
 
   if (zordIndex < 0) {
@@ -193,7 +195,9 @@ function syncZordRule(
     existing.text === zordRule.text &&
     JSON.stringify(existing.partnerCardIds) === JSON.stringify(zordRule.partnerCardIds) &&
     JSON.stringify(existing.partnerSlotCardIds) ===
-      JSON.stringify(zordRule.partnerSlotCardIds);
+      JSON.stringify(zordRule.partnerSlotCardIds) &&
+    JSON.stringify(existing.partnerSlotAlternatives ?? []) ===
+      JSON.stringify(zordRule.partnerSlotAlternatives ?? []);
 
   if (same) {
     return { rules, changed: false, action: "none" };

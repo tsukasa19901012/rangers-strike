@@ -1,0 +1,228 @@
+/**
+ * 全ての合体ユニット × 全ての合体の組み合わせ（2026-12-16 の要望「全ての合体ユニットに対して、全ての合体組み合わせパターン
+ * （括弧で括られてるものや、これは〇〇として使える等）のテストを追加して。」）。
+ *
+ * 合体―行の枠ごとに、使えるカード（同名の別収録・「または」・「これは〇〇として使える」の別名）を1枚ずつ入れかえてラッシュできること、
+ * 「X（または、A＋B＋…）」はかわりの素材でもラッシュできること、1枠でも欠ければラッシュできないことを確かめる。
+ */
+import { describe, expect, it } from "vitest";
+import type { GameState } from "../types/game";
+import { getFusionPickActions } from "../core/legalActions";
+import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../dsl/zordBridge";
+import { requiresAllFusionPartners } from "../rules/zord";
+import { getCardDocument } from "../dsl/dslCatalog";
+import { parseZordFusionLine } from "../../../cards/src/pipeline/fusionPartners";
+import { applyAction } from "../core/applyAction";
+import { DEFS, inst, powerCards, releasedCat, rushBoard, rushFromHand, settle, zoneOf, type Cat } from "./XG6-001-022.helpers";
+
+type Def = { name: string; type: string; category: string | string[]; powerCost: string | number; size?: string; text?: string; rushAdditionalCondition?: { conditionId?: string } };
+const def = (id: string) => DEFS[id] as unknown as Def;
+
+/** 手札からふつうにラッシュする合体ユニット（追加条件が「自軍合体ユニットを捨札にする」）。 */
+const FUSION_UNITS = Object.keys(DEFS)
+  .filter((id) => requiresAllFusionPartners(id) && def(id).rushAdditionalCondition?.conditionId === "discard_fusion_unit")
+  .sort();
+
+const cats = (id: string): Cat[] => {
+  const c = def(id).category;
+  return (Array.isArray(c) ? c : [c]).filter((x): x is Cat => ["WB", "MA", "OT", "ET", "DA"].includes(x));
+};
+const cost = (id: string): number => Number(String(def(id).powerCost).replace(/[^0-9]/g, "")) || 0;
+
+/** 素材 cardIds（と、もう1組の素材 extra）をフィールドに置いて、手札の unitId をラッシュする盤面。 */
+function board(unitId: string, materials: string[], extra: string[] = []): GameState {
+  const field = [...materials.map((id, i) => inst(id, `m${i}`)), ...extra.map((id, i) => inst(id, `n${i}`))];
+  return rushBoard({
+    hand: [inst(unitId, "u")],
+    rush: field.slice(0, 6),
+    battle: field.slice(6),
+    command: cats(unitId).flatMap((c) => releasedCat(c, 2)),
+    power: powerCards(cost(unitId) + 2),
+  });
+}
+
+/** ラッシュできたか（ラッシュしたユニットがラッシュエリアにいて、素材が全部フィールドを離れた）。 */
+function rushes(unitId: string, materials: string[]): { ok: boolean; why?: string } {
+  const s = board(unitId, materials);
+  const r = rushFromHand(s, "player1", `${unitId}:u`);
+  if (!r.ok) return { ok: false, why: r.error ?? "rush failed" };
+  const at = zoneOf(r.state, "player1", `${unitId}:u`);
+  if (at !== "rush" && at !== "battle") return { ok: false, why: `unit in ${at}` };
+  const left = materials.map((id, i) => [id, zoneOf(r.state, "player1", `${id}:m${i}`)] as const).filter(([, z]) => z === "rush" || z === "battle");
+  if (left.length) return { ok: false, why: `still on field: ${left.map(([id]) => id).join(",")}` };
+  return { ok: true };
+}
+
+/**
+ * 2組の素材がフィールドにあるとき、素材を選ぶ窓で extra の組を選んで確定すると、extra の素材だけを使ってラッシュする
+ * （2026-12-16 の要望「正しく合体できるものが選択されてるかのチェックもお願い。」）。
+ */
+function picksExtra(unitId: string, base: string[], extra: string[]): { ok: boolean; why?: string } {
+  let s = board(unitId, base, extra);
+  const pick = { type: "pick_fusion_materials", playerId: "player1", instanceId: `${unitId}:u` } as const;
+  if (!getFusionPickActions(s).some((a) => a.type === pick.type && a.instanceId === pick.instanceId)) return { ok: false, why: "no pick window" };
+  let r = applyAction(s, pick);
+  if (!r.ok) return { ok: false, why: `open: ${r.error}` };
+  s = r.state!;
+  for (const [i, id] of extra.entries()) {
+    const iid = `${id}:n${i}`;
+    if (!s.pendingEffectChoice?.validInstanceIds.includes(iid)) return { ok: false, why: `${iid} not selectable` };
+    r = applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: iid });
+    if (!r.ok) return { ok: false, why: `choose ${iid}: ${r.error}` };
+    s = r.state!;
+  }
+  r = applyAction(s, { type: "confirm_effect_choice", playerId: "player1" });
+  if (!r.ok) return { ok: false, why: `confirm: ${r.error}` };
+  for (let i = 0; i < 4 && r.state!.pendingCommandPayment; i++) {
+    const p = r.state!.pendingCommandPayment!;
+    r = applyAction(r.state!, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: p.validInstanceIds.slice(0, p.totalNeeded) });
+    if (!r.ok) return { ok: false, why: `pay: ${r.error}` };
+  }
+  const done = settle(r.state!);
+  if (zoneOf(done, "player1", `${unitId}:u`) !== "rush") return { ok: false, why: "unit not in rush" };
+  const onField = (iid: string) => ["rush", "battle"].includes(zoneOf(done, "player1", iid) ?? "");
+  const usedBase = base.map((id, i) => `${id}:m${i}`).filter((iid) => !onField(iid));
+  const leftExtra = extra.map((id, i) => `${id}:n${i}`).filter(onField);
+  if (usedBase.length || leftExtra.length) return { ok: false, why: `used base ${usedBase.join(",")} / left extra ${leftExtra.join(",")}` };
+  return { ok: true };
+}
+
+const label = (ids: string[]) => ids.map((id) => `${id} ${def(id)?.name}`).join(" ＋ ");
+
+/** 合体ユニットごとの組み合わせ（名前つき）。 */
+function patterns(unitId: string): { name: string; materials: string[] }[] {
+  const slots = resolveZordFusionPartnerSlots(unitId);
+  const alts = resolveZordFusionSlotAlternatives(unitId);
+  const base = slots.map((s) => s[0]!);
+  const out: { name: string; materials: string[] }[] = [{ name: `基本: ${label(base)}`, materials: base }];
+  slots.forEach((slot, i) => {
+    for (const c of slot.slice(1)) {
+      const m = [...base];
+      m[i] = c;
+      out.push({ name: `枠${i + 1}を ${c} ${def(c)?.name}`, materials: m });
+    }
+  });
+  const altSlots = [...alts.keys()];
+  for (const i of altSlots) {
+    const sub = alts.get(i)!;
+    const replaced = (subPick: string[]) => [...base.slice(0, i), ...subPick, ...base.slice(i + 1)];
+    out.push({ name: `枠${i + 1}のかわり: ${label(sub.map((x) => x[0]!))}`, materials: replaced(sub.map((x) => x[0]!)) });
+    sub.forEach((subSlot, j) => {
+      for (const c of subSlot.slice(1)) {
+        const p = sub.map((x) => x[0]!);
+        p[j] = c;
+        out.push({ name: `枠${i + 1}のかわりの${j + 1}枚目を ${c} ${def(c)?.name}`, materials: replaced(p) });
+      }
+    });
+  }
+  if (altSlots.length > 1) {
+    const all = slots.flatMap((s, i) => (alts.has(i) ? alts.get(i)!.map((x) => x[0]!) : [s[0]!]));
+    out.push({ name: `全部の枠をかわりの素材で: ${label(all)}`, materials: all });
+  }
+  return out;
+}
+
+/** カード名（ふりがな・空白などをそろえる）。 */
+const nameKey = (n: string) => n.normalize("NFKC").replace(/\s/g, "");
+
+/**
+ * 1枚で複数の枠を満たすカード: 「※これは「A＋B＋…」としてつかえる」（XG3-006 ビクトリーウォーカー・XG6-018 アバレキラー・
+ * XG7-016 黒獅子リオ×スーパーゲキレッド・XG7-022 マジピンク×マジブルー）。noOwnL は「自軍Lユニットがなければ」。
+ */
+const MULTI_ALIAS = Object.keys(DEFS)
+  .map((id) => {
+    const m = (def(id).text ?? "").match(/※(自軍Lユニットが(?:なければ|無ければ)、)?これは「([^」]+)」として(?:つかえる|使える)/);
+    const parts = m ? m[2]!.split(/[＋+]/).map(nameKey) : [];
+    return { id, parts, noOwnL: Boolean(m?.[1]) };
+  })
+  .filter((a) => a.parts.length > 1)
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+/** 合体ユニットの素材の並び方（枠ごとの候補）: ふつうの枠、「X（または、A＋B＋…）」でかわりの素材にしたもの。 */
+function routes(unitId: string): { name: string; slots: string[][] }[] {
+  const slots = resolveZordFusionPartnerSlots(unitId);
+  const alts = resolveZordFusionSlotAlternatives(unitId);
+  const out = [{ name: "ふつうの枠", slots }];
+  for (const [i, sub] of alts) out.push({ name: `枠${i + 1}をかわりの素材に`, slots: [...slots.slice(0, i), ...sub, ...slots.slice(i + 1)] });
+  return out;
+}
+
+/** 1枚で複数の枠を満たすカードを使う組み合わせ。expected は、そのカードの「自軍Lユニットがなければ」も見たラッシュの可否。 */
+function multiAliasPatterns(unitId: string): { name: string; materials: string[]; expected: boolean }[] {
+  const out: { name: string; materials: string[]; expected: boolean }[] = [];
+  for (const route of routes(unitId)) {
+    for (const a of MULTI_ALIAS) {
+      const used = new Set<number>();
+      for (const part of a.parts) {
+        const i = route.slots.findIndex((slot, j) => !used.has(j) && slot.some((c) => nameKey(def(c)?.name ?? "") === part));
+        if (i < 0) break;
+        used.add(i);
+      }
+      if (used.size !== a.parts.length) continue;
+      const rest = route.slots.filter((_, j) => !used.has(j)).map((slot) => slot[0]!);
+      const restHasL = rest.some((c) => def(c)?.type === "unit" && def(c)?.size === "L");
+      out.push({
+        name: `${route.name}で、${a.parts.join("＋")} を ${a.id} ${def(a.id).name} 1枚で${a.noOwnL ? (restHasL ? "（自軍Lユニットがいるので使えない）" : "（自軍Lユニットなし）") : ""}`,
+        materials: [...rest, a.id],
+        expected: !(a.noOwnL && restHasL),
+      });
+    }
+  }
+  return out;
+}
+
+describe("全ての合体ユニットの合体の組み合わせ", () => {
+  it("1枚で複数の枠を満たすカードがある", () => {
+    expect(MULTI_ALIAS.map((a) => a.id)).toEqual(expect.arrayContaining(["XG3-006", "XG6-018", "XG7-016", "XG7-022"]));
+  });
+
+  it("対象の合体ユニットがある", () => {
+    expect(FUSION_UNITS.length).toBeGreaterThan(80);
+  });
+
+  // カードデータに入っている合体―行の枠（と「X（または、A＋B＋…）」のかわりの素材）が、カードの文面から読みとった枠と同じ。
+  it("全ての合体ユニットで、カードデータの合体の素材がカードの文面どおり", () => {
+    const wrong: string[] = [];
+    for (const id of Object.keys(DEFS).filter((x) => requiresAllFusionPartners(x)).sort()) {
+      const parsed = parseZordFusionLine(def(id).text ?? "");
+      if (!parsed) continue;
+      const stored = getCardDocument(id)?.unnamedRules?.find((r) => r.kind === "zord") as
+        | { partnerSlotCardIds?: string[][]; partnerSlotAlternatives?: unknown[] }
+        | undefined;
+      const norm = (slots: string[][] | undefined) => JSON.stringify((slots ?? []).map((s) => [...s].sort()));
+      if (norm(stored?.partnerSlotCardIds) !== norm(parsed.partnerSlotCardIds)) wrong.push(`${id} 枠`);
+      if (JSON.stringify(stored?.partnerSlotAlternatives ?? []) !== JSON.stringify(parsed.partnerSlotAlternatives ?? [])) wrong.push(`${id} かわりの素材`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  for (const unitId of FUSION_UNITS) {
+    describe(`${unitId} ${def(unitId).name}`, () => {
+      for (const p of patterns(unitId)) {
+        it(`ラッシュできる（${p.name}）`, () => {
+          expect(rushes(unitId, p.materials)).toEqual({ ok: true });
+        });
+      }
+      const basePattern = patterns(unitId)[0]!.materials;
+      for (const p of [...patterns(unitId).slice(1), ...multiAliasPatterns(unitId).filter((x) => x.expected)]) {
+        it(`基本の素材もあるとき、素材を選ぶ窓で選んだ組だけを使う（${p.name}）`, () => {
+          expect(picksExtra(unitId, basePattern, p.materials)).toEqual({ ok: true });
+        });
+      }
+      it("素材の組み合わせが1通りなら、素材を選ぶ窓は出ない（自動で合体する）", () => {
+        expect(getFusionPickActions(board(unitId, basePattern)).some((a) => a.type === "pick_fusion_materials")).toBe(false);
+      });
+      for (const p of multiAliasPatterns(unitId)) {
+        it(`${p.expected ? "ラッシュできる" : "ラッシュできない"}（${p.name}）`, () => {
+          expect(rushes(unitId, p.materials).ok).toBe(p.expected);
+        });
+      }
+      const base = resolveZordFusionPartnerSlots(unitId).map((s) => s[0]!);
+      base.forEach((id, i) => {
+        it(`枠${i + 1}（${def(id)?.name}）がなければラッシュできない`, () => {
+          expect(rushes(unitId, base.filter((_, j) => j !== i)).ok).toBe(false);
+        });
+      });
+    });
+  }
+});
