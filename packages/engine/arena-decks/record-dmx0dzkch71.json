@@ -1,6 +1,6 @@
 {
   "id": "record-dmx0dzkch71",
-  "name": "対戦記録のデッキ（タイガーロイド・仮面ライダーキバGF・マジブルー）",
+  "name": "対戦記録のデッキ（タイガーロイド・仮面ライダーキバGF・ゴルゴムの仕業）",
   "source": "本番の対戦記録 custom:dmx0dzkch71",
   "entries": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "cardId": "RK-237",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RK-239",
@@ -20,19 +20,19 @@
       "count": 3
     },
     {
+      "cardId": "RK-251",
+      "count": 3
+    },
+    {
       "cardId": "RK-313",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RS-059",
       "count": 3
     },
     {
-      "cardId": "RS-170",
-      "count": 3
-    },
-    {
-      "cardId": "RS-339",
+      "cardId": "RS-324",
       "count": 3
     },
     {
@@ -45,6 +45,10 @@
     },
     {
       "cardId": "XG3-072",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-071",
       "count": 2
     },
     {

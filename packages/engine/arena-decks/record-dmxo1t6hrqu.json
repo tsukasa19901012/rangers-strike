@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxo1t6hrqu",
+  "name": "対戦記録のデッキ（激気・マジブルー・ゲキウルフ）",
+  "source": "本番の対戦記録 custom:dmxo1t6hrqu",
+  "entries": [
+    {
+      "cardId": "PR-021",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-424",
+      "count": 2
+    },
+    {
+      "cardId": "RS-498",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "RS-514",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-031",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-024",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxnl8n46l8",
+  "name": "対戦記録のデッキ（サイクロン号・ビートチェイサー・サンバルカンロボ）",
+  "source": "本番の対戦記録 custom:dmxnl8n46l8",
+  "entries": [
+    {
+      "cardId": "RK-024",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 3
+    },
+    {
+      "cardId": "RS-073",
+      "count": 3
+    },
+    {
+      "cardId": "RS-074",
+      "count": 3
+    },
+    {
+      "cardId": "RS-075",
+      "count": 3
+    },
+    {
+      "cardId": "RS-172",
+      "count": 3
+    },
+    {
+      "cardId": "RS-173",
+      "count": 3
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-434",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-034",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxoi0nvmvn",
+  "name": "対戦記録のデッキ（ジャスピオン・オーブルー・マシンボクサー）",
+  "source": "本番の対戦記録 custom:dmxoi0nvmvn",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
+      "cardId": "BK-019",
+      "count": 2
+    },
+    {
+      "cardId": "RK-245",
+      "count": 2
+    },
+    {
+      "cardId": "RK-291",
+      "count": 2
+    },
+    {
+      "cardId": "RM-029",
+      "count": 3
+    },
+    {
+      "cardId": "RS-211",
+      "count": 3
+    },
+    {
+      "cardId": "RS-368",
+      "count": 2
+    },
+    {
+      "cardId": "RS-405",
+      "count": 2
+    },
+    {
+      "cardId": "RS-406",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-535",
+      "count": 1
+    },
+    {
+      "cardId": "RS-536",
+      "count": 1
+    },
+    {
+      "cardId": "RS-600",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-077",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-076",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-053",
+      "count": 2
+    }
+  ]
+}

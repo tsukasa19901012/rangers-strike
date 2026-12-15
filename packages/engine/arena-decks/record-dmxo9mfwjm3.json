@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxo9mfwjm3",
+  "name": "対戦記録のデッキ（クロックアップ・仮面ライダーガタックMF・仮面ライダーパンチホッパー）",
+  "source": "本番の対戦記録 custom:dmxo9mfwjm3",
+  "entries": [
+    {
+      "cardId": "RK-021",
+      "count": 3
+    },
+    {
+      "cardId": "RK-053",
+      "count": 3
+    },
+    {
+      "cardId": "RK-055",
+      "count": 3
+    },
+    {
+      "cardId": "RK-056",
+      "count": 2
+    },
+    {
+      "cardId": "RK-057",
+      "count": 2
+    },
+    {
+      "cardId": "RK-058",
+      "count": 3
+    },
+    {
+      "cardId": "RK-072",
+      "count": 2
+    },
+    {
+      "cardId": "RK-142",
+      "count": 3
+    },
+    {
+      "cardId": "RK-233",
+      "count": 2
+    },
+    {
+      "cardId": "RK-235",
+      "count": 2
+    },
+    {
+      "cardId": "RK-300",
+      "count": 3
+    },
+    {
+      "cardId": "RK-301",
+      "count": 3
+    },
+    {
+      "cardId": "RK-334",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-071",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-065",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-062",
+      "count": 2
+    }
+  ]
+}

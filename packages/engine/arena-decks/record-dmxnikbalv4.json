@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxnikbalv4",
+  "name": "対戦記録のデッキ（ショッカー戦闘員バイク部隊・マシンゼクトロン・ゾル大佐）",
+  "source": "本番の対戦記録 custom:dmxnikbalv4",
+  "entries": [
+    {
+      "cardId": "RK-058",
+      "count": 3
+    },
+    {
+      "cardId": "RK-091",
+      "count": 3
+    },
+    {
+      "cardId": "RK-094",
+      "count": 12
+    },
+    {
+      "cardId": "RK-251",
+      "count": 3
+    },
+    {
+      "cardId": "RS-004",
+      "count": 3
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-242",
+      "count": 3
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-301",
+      "count": 3
+    },
+    {
+      "cardId": "RS-302",
+      "count": 3
+    },
+    {
+      "cardId": "RS-303",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 3
+    },
+    {
+      "cardId": "RS-586",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-059",
+      "count": 3
+    }
+  ]
+}

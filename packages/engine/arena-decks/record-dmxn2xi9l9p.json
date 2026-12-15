@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxn2xi9l9p",
+  "name": "対戦記録のデッキ（デネブ・アバレンオー・爆竜ティラノサウルス）",
+  "source": "本番の対戦記録 custom:dmxn2xi9l9p",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 3
+    },
+    {
+      "cardId": "RS-051",
+      "count": 3
+    },
+    {
+      "cardId": "RS-052",
+      "count": 3
+    },
+    {
+      "cardId": "RS-053",
+      "count": 3
+    },
+    {
+      "cardId": "RS-167",
+      "count": 2
+    },
+    {
+      "cardId": "RS-226",
+      "count": 3
+    },
+    {
+      "cardId": "RS-227",
+      "count": 2
+    },
+    {
+      "cardId": "RS-228",
+      "count": 2
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 2
+    },
+    {
+      "cardId": "RS-605",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-028",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-003",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 2
+    }
+  ]
+}

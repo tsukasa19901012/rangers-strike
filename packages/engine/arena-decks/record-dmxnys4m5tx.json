@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxnys4m5tx",
+  "name": "対戦記録のデッキ（マジブルー・ブルバルカン・ビクトリーロボ）",
+  "source": "本番の対戦記録 custom:dmxnys4m5tx",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-075",
+      "count": 3
+    },
+    {
+      "cardId": "RS-382",
+      "count": 3
+    },
+    {
+      "cardId": "RS-383",
+      "count": 3
+    },
+    {
+      "cardId": "RS-385",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 2
+    },
+    {
+      "cardId": "RS-433",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-612",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 2
+    }
+  ]
+}

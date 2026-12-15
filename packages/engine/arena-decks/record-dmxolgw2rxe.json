@@ -1,0 +1,87 @@
+{
+  "id": "record-dmxolgw2rxe",
+  "name": "対戦記録のデッキ（疾風流超忍法・勇気の魔法・マジブルー）",
+  "source": "本番の対戦記録 custom:dmxolgw2rxe",
+  "entries": [
+    {
+      "cardId": "RK-221",
+      "count": 1
+    },
+    {
+      "cardId": "RK-237",
+      "count": 1
+    },
+    {
+      "cardId": "RK-261",
+      "count": 1
+    },
+    {
+      "cardId": "RS-018",
+      "count": 2
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-029",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 1
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-019",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XP-012",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxn79yvdnx",
+  "name": "対戦記録のデッキ（サイクロード・メンテナンス・ゴーオンレッド）",
+  "source": "本番の対戦記録 custom:dmxn79yvdnx",
+  "entries": [
+    {
+      "cardId": "BK-007",
+      "count": 3
+    },
+    {
+      "cardId": "RK-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-031",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-025",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-045",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-081",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    }
+  ]
+}
