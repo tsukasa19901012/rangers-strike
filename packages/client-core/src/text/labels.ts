@@ -57,6 +57,7 @@ export const ACTION_LABELS: Record<string, string> = {
   resolve_chase: "チェイス",
   resolve_command_payment: "ホールドして支払う",
   resolve_damage_payment: "ダメージで裏返す",
+  pick_fusion_materials: "ラッシュ（合体の素材を選ぶ）",
   resolve_effect_choice: "選ぶ",
   resolve_ride_off_choice: "ライドオフ選択",
   resolve_ruin_survey: "遺跡調査",
@@ -402,6 +403,22 @@ export function isDuplicateSelfHoldPayment(state: GameState, action: GameAction,
   if (action.type !== "initiate_command_payment" || action.kind !== "effect_hold" || !isSelfHoldChoice(state)) return false;
   const id = action.sourceInstanceId;
   return id === state.pendingEffectChoice!.sourceInstanceId && legal.some((a) => a.type === "resolve_effect_choice" && a.instanceId === id);
+}
+
+/**
+ * 合体ユニットの素材を選べるとき（エンジンの pick_fusion_materials。rules/fusionMaterialPick.ts）、そのカードの素材を自動で決める
+ * ラッシュ（rush / 支払いの開始 / ゾードラッシュ準備）は出さない。ドラッグ・タップでそのまま素材を選ぶ窓が開く（2026-12-16 の要望）。
+ */
+export function isReplacedByFusionPick(action: GameAction, legal: GameAction[]): boolean {
+  const id =
+    action.type === "rush"
+      ? action.instanceId
+      : action.type === "begin_zord_setup"
+        ? action.zordInstanceId
+        : action.type === "initiate_command_payment" && action.kind === "category_use"
+          ? action.sourceInstanceId
+          : undefined;
+  return !!id && legal.some((a) => a.type === "pick_fusion_materials" && a.instanceId === id);
 }
 
 /**

@@ -219,6 +219,7 @@ const DROP_ZONES: Record<string, (action: GameAction) => boolean> = {
   [`${HUMAN}:rush`]: (a) =>
     a.type === "rush" ||
     a.type === "begin_zord_setup" ||
+    a.type === "pick_fusion_materials" ||
     a.type === "self_rush_from_zone" ||
     (a.type === "initiate_command_payment" && a.kind === "category_use"),
   // ライド: ビークルのカードに落とすほか、バトルエリアの帯に落としても始める（ビークルが複数なら一覧から選ぶ）。

@@ -358,6 +358,16 @@ export type CancelCommandPaymentAction = {
   playerId: PlayerId;
 };
 
+/**
+ * 合体ユニット（合体―）のラッシュで、素材にするカードを選ぶ窓を開く（rules/fusionMaterialPick.ts）。
+ * 素材の組み合わせが2通り以上あるときだけ、そのカードのラッシュのかわりに出る。
+ */
+export type PickFusionMaterialsAction = {
+  type: "pick_fusion_materials";
+  playerId: PlayerId;
+  instanceId: string;
+};
+
 export type BeginZordSetupAction = {
   type: "begin_zord_setup";
   playerId: PlayerId;
@@ -437,6 +447,7 @@ export type GameAction =
   | ResolveCommandPaymentAction
   | CancelCommandPaymentAction
   | BeginZordSetupAction
+  | PickFusionMaterialsAction
   | ResolveZordSetupAction
   | CancelZordSetupAction
   | ResolveDamagePaymentAction;

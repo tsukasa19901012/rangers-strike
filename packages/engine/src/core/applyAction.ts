@@ -203,7 +203,7 @@ import {
   rushReactorId,
   updatePlayer,
 } from "./helpers";
-import { isLegalAction, isLegalActionBase, withUniqueExtraCommandHolds } from "./legalActions";
+import { getLegalActions, isLegalAction, isLegalActionBase, withUniqueExtraCommandHolds } from "./legalActions";
 import { completeDeferredPowerFlip, resolveDamagePaymentSelect, startNextQueuedDamage } from "../rules/damagePayment";
 import {
   battlePositionAfterMove,
@@ -1196,6 +1196,31 @@ function playMagiTicketOperation(
   return { ...played, state: { ...played.state, xg7: { ...played.state.xg7, flags: [...kept, ...(played.state.xg7?.flags ?? [])] } } };
 }
 
+import {
+  FUSION_PICK_EFFECT_ID,
+  confirmFusionMaterialPick,
+  openFusionMaterialPick,
+  withoutFusionPickCollapse,
+} from "../rules/fusionMaterialPick";
+
+/**
+ * 合体の素材を選んで確定したあと、そのカードのラッシュを続ける（rules/fusionMaterialPick.ts）。素材はプレイヤーが選んだものだけを使う。
+ * ラッシュの手順が複数あれば、ラッシュの窓（GUI のドラッグ）と同じ順（そのままラッシュ → ゾードラッシュ準備 → コマンドの支払い）で選ぶ。
+ */
+function continueFusionRushAfterPick(state: GameState, playerId: PlayerId, instanceId: string): ActionResult | null {
+  const legal = withoutFusionPickCollapse(() => getLegalActions(state));
+  const forCard = (a: GameAction) =>
+    (a.type === "rush" && a.instanceId === instanceId) ||
+    (a.type === "begin_zord_setup" && a.zordInstanceId === instanceId) ||
+    (a.type === "initiate_command_payment" && a.kind === "category_use" && a.sourceInstanceId === instanceId);
+  const candidates = legal.filter((a) => (a as { playerId?: PlayerId }).playerId === playerId && forCard(a));
+  const order = ["rush", "begin_zord_setup", "initiate_command_payment"];
+  candidates.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  const chosen = candidates.find((a) => !(a as { prismSubstitute?: boolean }).prismSubstitute) ?? candidates[0];
+  if (!chosen) return null;
+  return applyActionCore(state, chosen, { trustLegality: true });
+}
+
 export function applyAction(
   state: GameState,
   action: GameAction,
@@ -2027,6 +2052,13 @@ function applyActionCore(
         { ...state, pendingCommandPayment: pending },
         buildSimpleLogEntry(playerId, "command_payment_pending"),
       );
+    }
+
+    case "pick_fusion_materials": {
+      if (state.phase !== "rush") return fail("wrong_phase");
+      const opened = openFusionMaterialPick(state, playerId, action.instanceId);
+      if (!opened) return fail("no_fusion_material_choice");
+      return ok(opened, buildSimpleLogEntry(playerId, "pick_fusion_materials"));
     }
 
     case "begin_zord_setup": {
@@ -3667,6 +3699,14 @@ function applyActionCore(
     }
 
     case "confirm_effect_choice": {
+      // 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 選んだ素材を記録して、そのままラッシュする。
+      if (state.pendingEffectChoice?.effectId === FUSION_PICK_EFFECT_ID) {
+        const confirmed = confirmFusionMaterialPick(state, playerId);
+        if (!confirmed) return fail("no_selection");
+        const rushed = continueFusionRushAfterPick(confirmed.state, playerId, confirmed.instanceId);
+        if (!rushed?.ok) return rushed ?? fail("cannot_rush");
+        return rushed;
+      }
       // RK-208【迎撃の毒矢】: 相手が「ラッシュしたとき」の発動を宣言したら、実行する前にクレインの窓を開く（rules/rk/rk10UnitEffects.ts）。
       {
         const crane = rk10CraneIntercept(state, playerId, action);

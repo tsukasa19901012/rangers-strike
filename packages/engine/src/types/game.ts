@@ -129,6 +129,11 @@ export type CardInstance = {
 };
 
 export type PlayerState = {
+  /**
+   * 合体ユニットのラッシュで、プレイヤーが選んだ素材（rules/fusionMaterialPick.ts）。そのカードのラッシュでは、この素材だけを使う。
+   * ラッシュが終わるか、フェイズが変わると消える。
+   */
+  fusionMaterialPick?: { instanceId: string; materialInstanceIds: string[] };
   id: PlayerId;
   deck: CardInstance[];
   hand: CardInstance[];
@@ -897,6 +902,8 @@ export type PendingEffectChoice = {
   xg2Meta?: Xg2Meta;
   /** プロモーションカードの選択の続き（rules/promo。カードごとの値をモジュール側で読む）。 */
   promoMeta?: Readonly<Record<string, unknown>>;
+  /** 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 素材にできるカードの組み合わせ。 */
+  fusionPickMeta?: { sets: string[][] };
   /** スペシャルメタルエディション RM-001〜RM-021 の選択の続き（rules/rm/rm1Effects.ts）。 */
   rm1Meta?: {
     /** RM-006: 選べる数（「メカ」「人型」の自軍ユニットの数）。 */

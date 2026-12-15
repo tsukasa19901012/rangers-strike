@@ -2,7 +2,7 @@
 // options, runs CPU moves and records per-move timing and memory samples.
 import type { CpuLevel, EngineApi, GameAction, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
-import { describeAction, humanizeLogEntry, indexInstances, isDuplicateSelfHoldPayment, PLAYER_LABELS } from "../text/labels";
+import { describeAction, humanizeLogEntry, indexInstances, isDuplicateSelfHoldPayment, isReplacedByFusionPick, PLAYER_LABELS } from "../text/labels";
 import { replayEvents, type ReplayEvent } from "./replay";
 import type { Clock, LogSink, MemoryProbe, MemorySample } from "../platform/interfaces";
 
@@ -142,10 +142,18 @@ export class GameSession {
   humanOptions(): ActionOption[] {
     if (this.cachedOptions?.version === this.version) return this.cachedOptions.options;
     const index = indexInstances(this.state);
-    const legal = this.state.winner ? [] : this.engine.getLegalActions(this.state);
+    const legal = this.state.winner
+      ? []
+      : [...this.engine.getLegalActions(this.state), ...(this.engine.getFusionPickActions?.(this.state) ?? [])];
     const options = legal
       // 「これをホールドして発動」は選ぶだけで発動する。同じ手の支払い経由の行は出さない（text/labels.ts）。
-      .filter((a) => (a as { playerId?: PlayerId }).playerId === HUMAN && !isDuplicateSelfHoldPayment(this.state, a, legal))
+      // 合体の素材を選べるカードは、素材を選ぶ窓から出す（text/labels.ts isReplacedByFusionPick）。
+      .filter(
+        (a) =>
+          (a as { playerId?: PlayerId }).playerId === HUMAN &&
+          !isDuplicateSelfHoldPayment(this.state, a, legal) &&
+          !isReplacedByFusionPick(a, legal),
+      )
       .map((action) => ({ action, label: describeAction(this.state, action, index) }));
     this.cachedOptions = { version: this.version, options };
     return options;

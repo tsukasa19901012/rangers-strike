@@ -91,6 +91,13 @@ function remoteEngine(base: EngineApi, current: () => RemoteSession | null): Eng
         return [];
       }
     },
+    getFusionPickActions(state) {
+      try {
+        return base.getFusionPickActions?.(state) ?? [];
+      } catch {
+        return [];
+      }
+    },
     getActionPlayerId(state) {
       const session = live(state);
       if (session) return session.screenActor;
