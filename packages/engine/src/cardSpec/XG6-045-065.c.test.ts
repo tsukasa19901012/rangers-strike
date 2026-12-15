@@ -51,6 +51,8 @@ import {
   zoneOf,
   deckCards,
 } from "./XG6-045-065.helpers";
+import { held as heldRs1, playOp as playOpRs1, powerCards as powerCardsRs1, specState as specStateRs1 } from "./RS1-001-023.helpers";
+import { ncEnter as ncEnterRs7, powerCards as powerCardsRs7 } from "./RS7-453-473.helpers";
 import { formatGameLog } from "../log/formatLog";
 import * as R4 from "./RS4-179-200.helpers";
 import * as X1 from "./XG1-021-040.helpers";
@@ -374,6 +376,67 @@ describe("XG6-062 戦闘ワンセブン", () => {
       expect(zoneOf(s, "player2", "SPEC-E8K:m")).toBe("discard");
       expect(zoneOf(s, "player1", "XG6-062:s")).toBe("discard");
       expect(zoneOf(s, "player1", "XG6-064:y")).toBe("rush");
+    },
+  );
+
+  // 2026-12-15 X の報告: 『戦闘ワンセブン』が除去された場合に※が発動していない。「ユニットで無くなるのはエリアを離れる時全てを指す」（ユーザー裁定）。
+  const RUSH_S = sUnit("SPEC-S1", { category: "ET", bp: 1000 });
+
+  it(
+    `XG6-062: 相手の RS-136 ランドライオン【強襲】で持ち主のコマンドゾーンに置かれたときも「ユニットでなくなったとき」で、要塞ワンセブンを自軍ラッシュエリアに出す（出典: ${PAGE}「これがユニットでなくなったとき」・2026-12-15 X の報告・ユーザー裁定「ユニットで無くなるのはエリアを離れる時全てを指す」）`,
+    () => {
+      const b = rushBoard(
+        { hand: [inst("RS-136", "ll")], rush: [inst("SPEC-S1", "x")], command: releasedCat("ET", 3), power: powerCards(8) },
+        { battle: [inst("XG6-062", "s")], discard: [inst("XG6-064", "y")] },
+        [...EXTRA, RUSH_S],
+      );
+      const r = rushFromHand(b, "player1", "RS-136:ll");
+      expect(choiceIds(r.state)).toContain("XG6-062:s");
+      let s = pick(r.state, "XG6-062:s");
+      expect(zoneOf(s, "player2", "XG6-062:s")).toBe("command");
+      expectChoiceFrom(s, "player2", "XG6-062");
+      expect(choiceIds(s)).toEqual(["XG6-064:y"]);
+      s = resolveAll(pick(s, "XG6-064:y"));
+      expect(zoneOf(s, "player2", "XG6-064:y")).toBe("rush");
+    },
+  );
+
+  it(
+    `XG6-062: 相手の RS-007 ダイナマイトパワーで持ち主のコマンドゾーンにホールド状態で置かれたときも、要塞ワンセブンを自軍ラッシュエリアに出す（出典: ${PAGE}「これがユニットでなくなったとき」・ユーザー裁定 2026-12-15）`,
+    () => {
+      const s0 = specStateRs1(["RS-007"], {
+        phase: "rush",
+        player1: { hand: [inst("RS-007", "op")], power: powerCardsRs1(6), command: [heldRs1("TST-OP-ET", "c1")] },
+        player2: { battle: [inst("XG6-062", "s")], discard: [inst("XG6-064", "y")] },
+      } as never);
+      let s = playOpRs1(s0, "RS-007:op", { targetInstanceId: "XG6-062:s" });
+      expect(zoneOf(s, "player2", "XG6-062:s")).toBe("command");
+      expectChoiceFrom(s, "player2", "XG6-062");
+      s = resolveAll(pick(s, "XG6-064:y"));
+      expect(zoneOf(s, "player2", "XG6-064:y")).toBe("rush");
+    },
+  );
+
+  it(
+    `XG6-062: 相手の RS-458 ニンジャホワイト【忍法折鶴之舞】で持ち主の手札に戻されたときも、要塞ワンセブンを自軍ラッシュエリアに出す（出典: ${PAGE}「これがユニットでなくなったとき」・ユーザー裁定 2026-12-15）`,
+    () => {
+      const s0 = ncEnterRs7("RS-458", 4, {}, { power: powerCardsRs7(2, "ep"), rush: [inst("XG6-062", "s")], discard: [inst("XG6-064", "y")], hand: [] });
+      expect(choiceIds(s0)).toEqual(["XG6-062:s"]);
+      let s = pick(s0, "XG6-062:s");
+      expect(zoneOf(s, "player2", "XG6-062:s")).toBe("hand");
+      expectChoiceFrom(s, "player2", "XG6-062");
+      s = resolveAll(pick(s, "XG6-064:y"));
+      expect(zoneOf(s, "player2", "XG6-064:y")).toBe("rush");
+    },
+  );
+
+  it(
+    `XG6-062: 要塞ワンセブンが捨札になければ、場を離れても何も開かない（出典: ${PAGE}「自軍捨札から「要塞ワンセブン」のカードを１枚選び」）`,
+    () => {
+      const s0 = ncEnterRs7("RS-458", 4, {}, { power: powerCardsRs7(2, "ep"), rush: [inst("XG6-062", "s")], hand: [] });
+      const s = pick(s0, "XG6-062:s");
+      expect(zoneOf(s, "player2", "XG6-062:s")).toBe("hand");
+      expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG6-062");
     },
   );
 });

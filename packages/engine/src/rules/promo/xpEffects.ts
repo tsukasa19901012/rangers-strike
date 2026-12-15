@@ -13,8 +13,8 @@ import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { drawOne, opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
-import { fieldCardMatchesPartner } from "../zord";
+import { resolveZordFusionPartnerSlots, resolveZordFusionPrintedSlots } from "../../dsl/zordBridge";
+import { fieldCardMatchesPartner, fusionAliasUsable } from "../zord";
 import { patchPlayer } from "../playerPatches";
 import { startEffectRush } from "../effectRush";
 import { recordReveal, revealedCards } from "../revealNotice";
@@ -77,12 +77,32 @@ function multiAliasNames(state: GameState, cardId: string): string[] {
 export function fillsSlot(state: GameState, playerId: PlayerId, card: CardInstance, slot: string[]): boolean {
   const player = state.players[playerId];
   if (slot.some((id) => fieldCardMatchesPartner(state.definitions, card, id, player))) return true;
+  // 「※自軍Lユニットがなければ、これは「A＋B」としてつかえる」（XG6-018）は、自軍Lユニットがあれば A・B として数えない。
+  if (!fusionAliasUsable(state.definitions, card.cardId, player)) return false;
   const aliases = multiAliasNames(state, card.cardId);
   if (aliases.length === 0) return false;
   return slot.some((id) => {
     const name = getDefinition(state.definitions, id)?.name;
     return !!name && aliases.includes(canonicalCardName(name));
   });
+}
+
+/**
+ * 「※これは「A＋B＋…」としてつかえる」カード card 1枚が、slots のうちどの枠をまとめて埋めるか（A・B…すべてが別々の枠に当たるときだけ）。
+ * 「Ａ＋Ｂとしてつかえる」は Ａ＋Ｂであり、Ａでもあり、Ｂでもある（atwiki/page-2334 XG6-018 Q1・Q2）。
+ */
+export function multiAliasSlotIndexes(state: GameState, playerId: PlayerId, card: CardInstance, slots: string[][], taken: Set<number>): number[] {
+  const names = multiAliasNames(state, card.cardId);
+  if (names.length === 0 || !fusionAliasUsable(state.definitions, card.cardId, state.players[playerId])) return [];
+  const covered: number[] = [];
+  for (const name of names) {
+    const i = slots.findIndex(
+      (slot, k) => !taken.has(k) && !covered.includes(k) && slot.some((id) => canonicalCardName(getDefinition(state.definitions, id)?.name ?? "") === name),
+    );
+    if (i < 0) return [];
+    covered.push(i);
+  }
+  return covered;
 }
 
 function applySamuraiGattai(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -123,7 +143,8 @@ registerPromoChoice(SAMURAI_PICK, (state, playerId, shownId) => {
     from: "hand",
     cards: revealedCards([shown], "hand"),
   });
-  const slots = resolveZordFusionPartnerSlots(shown.cardId);
+  // 「表記された合体ユニット」には「X（または A＋B＋…）」の A・B…も含む（XG6-003 キラーアバレンオーは atwiki/page-1556 の関連カード）。
+  const slots = resolveZordFusionPrintedSlots(shown.cardId);
   const units = fieldUnits(next, playerId);
   const filled = slots.filter((slot) => units.some((u) => fillsSlot(next, playerId, u, slot))).length;
   const log = logFor(state, playerId, pending.sourceCardId, `${SAMURAI_PICK}:${shown.cardId}:${filled}`);
