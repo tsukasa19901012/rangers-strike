@@ -1,15 +1,11 @@
 {
   "id": "record-dmxm1uoqb2w",
-  "name": "対戦記録のデッキ（ファイブテクター・気力・マジブルー）",
+  "name": "対戦記録のデッキ（気力・マジブルー・ゴーレッド）",
   "source": "本番の対戦記録 custom:dmxm1uoqb2w",
   "entries": [
     {
       "cardId": "PR-012",
       "count": 2
-    },
-    {
-      "cardId": "RS-014",
-      "count": 3
     },
     {
       "cardId": "RS-017",
@@ -49,6 +45,10 @@
     },
     {
       "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-010",
       "count": 3
     },
     {

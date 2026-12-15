@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxnmooxrgi",
+  "name": "対戦記録のデッキ（仮面ライダーガイ・メタルゲラス・仮面ライダー蛮鬼）",
+  "source": "本番の対戦記録 custom:dmxnmooxrgi",
+  "entries": [
+    {
+      "cardId": "RK-038",
+      "count": 3
+    },
+    {
+      "cardId": "RK-039",
+      "count": 3
+    },
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-536",
+      "count": 3
+    },
+    {
+      "cardId": "RS-680",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-008",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-051",
+      "count": 3
+    }
+  ]
+}

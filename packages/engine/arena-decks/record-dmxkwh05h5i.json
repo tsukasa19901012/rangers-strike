@@ -1,6 +1,6 @@
 {
   "id": "record-dmxkwh05h5i",
-  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダーファイズAF・ソルインジケーター）",
+  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダーファイズAF・クルマジックパワー）",
   "source": "本番の対戦記録 custom:dmxkwh05h5i",
   "entries": [
     {
@@ -12,8 +12,8 @@
       "count": 3
     },
     {
-      "cardId": "RM-010",
-      "count": 3
+      "cardId": "RM-016",
+      "count": 1
     },
     {
       "cardId": "RS-020",
@@ -56,6 +56,10 @@
       "count": 3
     },
     {
+      "cardId": "RS-660",
+      "count": 3
+    },
+    {
       "cardId": "SX-009",
       "count": 3
     },
@@ -77,10 +81,6 @@
     },
     {
       "cardId": "XG2-087",
-      "count": 3
-    },
-    {
-      "cardId": "XG3-002",
       "count": 3
     },
     {
@@ -156,10 +156,6 @@
       "count": 3
     },
     {
-      "cardId": "XG6-043",
-      "count": 3
-    },
-    {
       "cardId": "XG7-025",
       "count": 3
     },
@@ -174,10 +170,6 @@
     {
       "cardId": "XG7-068",
       "count": 1
-    },
-    {
-      "cardId": "XP-008",
-      "count": 3
     }
   ]
 }

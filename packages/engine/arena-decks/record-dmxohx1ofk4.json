@@ -1,0 +1,95 @@
+{
+  "id": "record-dmxohx1ofk4",
+  "name": "対戦記録のデッキ（ギンガベリック・知恵の樹モーク・黒騎士ブルブラック）",
+  "source": "本番の対戦記録 custom:dmxohx1ofk4",
+  "entries": [
+    {
+      "cardId": "RS-376",
+      "count": 1
+    },
+    {
+      "cardId": "RS-377",
+      "count": 1
+    },
+    {
+      "cardId": "RS-379",
+      "count": 1
+    },
+    {
+      "cardId": "RS-380",
+      "count": 1
+    },
+    {
+      "cardId": "RS-466",
+      "count": 2
+    },
+    {
+      "cardId": "RS-467",
+      "count": 2
+    },
+    {
+      "cardId": "RS-468",
+      "count": 2
+    },
+    {
+      "cardId": "RS-469",
+      "count": 3
+    },
+    {
+      "cardId": "RS-470",
+      "count": 2
+    },
+    {
+      "cardId": "RS-687",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-025",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-027",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-010",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-011",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-012",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-013",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-014",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-008",
+      "count": 2
+    }
+  ]
+}

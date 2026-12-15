@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxn7r25ioz",
+  "name": "対戦記録のデッキ（バーロ兵・仮面ライダーザビーMF・ゾル大佐）",
+  "source": "本番の対戦記録 custom:dmxn7r25ioz",
+  "entries": [
+    {
+      "cardId": "RK-056",
+      "count": 3
+    },
+    {
+      "cardId": "RK-091",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-242",
+      "count": 3
+    },
+    {
+      "cardId": "RS-130",
+      "count": 1
+    },
+    {
+      "cardId": "RS-185",
+      "count": 1
+    },
+    {
+      "cardId": "RS-298",
+      "count": 17
+    },
+    {
+      "cardId": "RS-411",
+      "count": 2
+    },
+    {
+      "cardId": "RS-519",
+      "count": 3
+    },
+    {
+      "cardId": "RS-586",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-012",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 2
+    }
+  ]
+}

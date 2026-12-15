@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxnnur3a19",
+  "name": "対戦記録のデッキ（仮面ライダー蛮鬼・ガライ・ロブスターオルフェノク）",
+  "source": "本番の対戦記録 custom:dmxnnur3a19",
+  "entries": [
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-191",
+      "count": 3
+    },
+    {
+      "cardId": "RK-290",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-536",
+      "count": 3
+    },
+    {
+      "cardId": "RS-638",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-015",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-059",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxo8iom9ye",
+  "name": "対戦記録のデッキ（勇気の魔法・大帝ラー・デウス・魔法猫スモーキー）",
+  "source": "本番の対戦記録 custom:dmxo8iom9ye",
+  "entries": [
+    {
+      "cardId": "RS-029",
+      "count": 3
+    },
+    {
+      "cardId": "RS-203",
+      "count": 3
+    },
+    {
+      "cardId": "RS-326",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
+      "cardId": "RS-441",
+      "count": 3
+    },
+    {
+      "cardId": "RS-444",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-017",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-025",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-028",
+      "count": 3
+    }
+  ]
+}

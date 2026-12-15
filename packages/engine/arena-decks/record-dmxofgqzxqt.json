@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxofgqzxqt",
+  "name": "対戦記録のデッキ（隠流忍術・マジブルー・バイオハンター・シルバ）",
+  "source": "本番の対戦記録 custom:dmxofgqzxqt",
+  "entries": [
+    {
+      "cardId": "RK-191",
+      "count": 2
+    },
+    {
+      "cardId": "RS-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-026",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-079",
+      "count": 3
+    },
+    {
+      "cardId": "RS-205",
+      "count": 2
+    },
+    {
+      "cardId": "RS-224",
+      "count": 3
+    },
+    {
+      "cardId": "RS-453",
+      "count": 2
+    },
+    {
+      "cardId": "RS-454",
+      "count": 3
+    },
+    {
+      "cardId": "RS-527",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 2
+    }
+  ]
+}

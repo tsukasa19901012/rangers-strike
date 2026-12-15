@@ -1,10 +1,10 @@
 {
   "id": "record-dmxmlnnc7ig",
-  "name": "対戦記録のデッキ（ブレイバックル・ラウズカード・仮面ライダーカリス）",
+  "name": "対戦記録のデッキ（ギギの腕輪・ラウズカード・仮面ライダーカリス）",
   "source": "本番の対戦記録 custom:dmxmlnnc7ig",
   "entries": [
     {
-      "cardId": "BK-015",
+      "cardId": "RK-004",
       "count": 3
     },
     {
@@ -13,6 +13,10 @@
     },
     {
       "cardId": "RK-125",
+      "count": 2
+    },
+    {
+      "cardId": "RK-126",
       "count": 2
     },
     {
@@ -25,11 +29,11 @@
     },
     {
       "cardId": "RK-130",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-133",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-211",
@@ -37,7 +41,7 @@
     },
     {
       "cardId": "RK-215",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-217",
@@ -52,8 +56,16 @@
       "count": 3
     },
     {
+      "cardId": "XG1-057",
+      "count": 2
+    },
+    {
       "cardId": "XG1-059",
       "count": 1
+    },
+    {
+      "cardId": "XG2-059",
+      "count": 2
     },
     {
       "cardId": "XG2-075",
