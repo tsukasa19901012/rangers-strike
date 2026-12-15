@@ -1,5 +1,5 @@
 import { zordSendPart } from "../log/zordMaterialLog";
-import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd, queueMissedXg6OnesevenLeaves, resetXg6OnesevenLeaveNotes } from "../rules/xg6/xg6Hooks";
 import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
@@ -1262,6 +1262,8 @@ function applyActionWithRng(
   // RS-359【最後の手段】: 山札の候補をラッシュエリアに置いた状態で、手札からのラッシュの手続きを始める
   // （rules/legend1/icyLastResort.ts。手続きが終わったら settleIcyPhantoms で片付ける）。
   const icyState = applyActionDepth === 0 ? icyStateForAction(state, action, isLegalActionBase) : null;
+  // 【最後の手段】で山札の候補を仮に置く前の盤面（場を離れたカードを見るときに、仮に置いたカードを数えない）。
+  const stateBeforeIcy = state;
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
@@ -1270,6 +1272,7 @@ function applyActionWithRng(
   if (applyActionDepth === 0) {
     resetDestroyTracker();
     resetEffectScope();
+    resetXg6OnesevenLeaveNotes();
   }
   // この操作の間にその場で記録した移動の始め（log/effectScope.ts）。
   const resultSeqAtStart = effectResultSeq();
@@ -1435,6 +1438,8 @@ function applyActionWithRng(
   next = continueDeferredStrike(next);
   // 選択の後ろで待っていた別のカードの選択を、効果の処理で落としていたら付け直す（rules/waitingChoices.ts）。
   if (applyActionDepth === 0) next = keepWaitingChoices(state, next);
+  // XG6-062 戦闘ワンセブンの※: 離場のイベントを出さない移動（手札・山札・パワー・除外）で場を離れたときも（rules/xg6/xg6cEffects.ts）。
+  if (applyActionDepth === 0) next = queueMissedXg6OnesevenLeaves(stateBeforeIcy, next);
   // ルール: R-TIME-01 — 先の段階の効果（選択）が解決し終えたら、待たせていた撃破の誘発を段階の順に解決する。
   {
     const beforeDrain = next;

@@ -95,6 +95,13 @@ describe("XP-006 侍合体", () => {
     expect(zoneOf(s, "player1", "RS-382:vr")).toBe("rush");
   });
 
+  it("XP-006: 「表記された合体ユニット」には（または～）の別の組み合わせの部品も入る — キラーアバレンオー（XG6-003）にティラノ・トリケラ・トップゲイラーの3体で、自軍ユニットをすべて捨札にする（出典: atwiki/page-1556「見せたカードに表記された合体ユニットが、自軍エリアに3体以上」・XP-006 の関連カード一覧のキラーアバレンオー・2026-12-15 X の報告の横展開）", () => {
+    const s = resolveAll(pick(used([inst("RS-051", "ty"), inst("RS-052", "tr"), inst("RS-227", "tg")], [inst("XG6-003", "ka")]), "XG6-003:ka"));
+    expect(zoneOf(s, "player1", "RS-051:ty")).toBe("discard");
+    expect(zoneOf(s, "player1", "RS-052:tr")).toBe("discard");
+    expect(zoneOf(s, "player1", "RS-227:tg")).toBe("discard");
+  });
+
   it("XP-006: 表記された合体ユニットが自軍エリアに3体未満（同名は1体と数える）なら何もしない（自軍ユニットは捨札にならない）（出典: atwiki/page-1556「3体以上（同名ユニットは1体と数える）あれば」）", () => {
     const s = resolveAll(pick(used([inst("RS-383", "rl"), inst("RS-383", "rl2"), inst("RS-384", "bs"), inst("SPEC-BIG4", "b")]), "RS-382:vr"));
     expect(zoneOf(s, "player1", "RS-383:rl")).toBe("rush");

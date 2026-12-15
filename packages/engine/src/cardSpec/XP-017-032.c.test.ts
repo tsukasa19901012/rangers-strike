@@ -123,6 +123,49 @@ describe("XP-027 ダイノミッション", () => {
     expect(zoneOf(s, "player1", "RS-286:dj")).toBe("rush");
     expect(zoneOf(s, "player1", "XP-027:dm")).not.toBe("discard");
   });
+
+  // 2026-12-15 X の報告: ダイノミッションでキラーアバレンオーを出そうとしたら空打ちになった。
+  // キラーアバレンオー（XG6-003）は「合体―アバレンオー（またはティラノ＋トリケラ＋プテラ）＋キラーオー（またはトップゲイラー＋ステゴ）」。
+  // 5体以上は合体の組み合わせ（ルート）で数える。2体のルート（アバレンオー＋キラーオー）は使えない（atwiki/page-2370 コメント
+  // 「5体以上の組み合わせの場合はそれを全部用意する必要がある」）。
+  const killer = (p1: Partial<GameState["players"]["player1"]>) =>
+    rushPhase({ hand: [inst("XP-027", "dm"), inst("XG6-003", "ka")], command: releasedCat("WB", 1), power: powerCards(5), ...p1 });
+  const castKiller = (s0: GameState, discardIds: string[]) => {
+    let s = playOp(s0, "player1", "XP-027:dm").state;
+    expect(choiceIds(s)).toContain("XG6-003:ka");
+    s = pick(s, "XG6-003:ka");
+    for (const id of discardIds) if (choiceIds(s).includes(id)) s = pick(s, id);
+    return settle(s);
+  };
+
+  it("XP-027: キラーアバレンオー（XG6-003）を5体のルートで出せる — アバレッド×ティラノ（XG7-012。「爆竜ティラノサウルス」として使える）・トリケラ・プテラを捨札にし、捨札にトップゲイラー・ステゴ（出典: atwiki/page-2370 関連カード「キラーアバレンオー」・2026-12-15 X の報告）", () => {
+    const s = castKiller(
+      killer({ rush: [inst("XG7-012", "rt"), inst("RS-052", "tr"), inst("RS-053", "pt")], discard: [inst("RS-227", "tg"), inst("RS-228", "sg")] }),
+      ["XG7-012:rt", "RS-052:tr", "RS-053:pt"],
+    );
+    expect(zoneOf(s, "player1", "XG6-003:ka")).toBe("rush");
+  });
+
+  it("XP-027: 公式Q&A — 自軍 L ユニットがなければ、アバレキラー（XG6-018）をトップゲイラー＋ステゴの代わりに使ってキラーアバレンオーを出せる（出典: atwiki/page-2370 コメント「自軍Lユニットがなければ可能」・XG6-018「…としてつかえる」）", () => {
+    const s = castKiller(
+      killer({ rush: [inst("RS-051", "ty"), inst("RS-052", "tr"), inst("RS-053", "pt")], discard: [inst("XG6-018", "ak")] }),
+      ["RS-051:ty", "RS-052:tr", "RS-053:pt"],
+    );
+    expect(zoneOf(s, "player1", "XG6-003:ka")).toBe("rush");
+  });
+
+  it("XP-027: 自軍 L ユニットがあれば、アバレキラー（XG6-018）はトップゲイラー＋ステゴの代わりにならない（出典: XG6-018「※自軍Lユニットがなければ…としてつかえる」・atwiki/page-2370 コメント）", () => {
+    const s = castKiller(
+      killer({ rush: [inst("RS-051", "ty"), inst("RS-052", "tr"), inst("RS-053", "pt")], battle: [inst("XG2-032", "big")], discard: [inst("XG6-018", "ak")] }),
+      ["RS-051:ty", "RS-052:tr", "RS-053:pt"],
+    );
+    expect(zoneOf(s, "player1", "XG6-003:ka")).toBe("hand");
+  });
+
+  it("XP-027: 2体のルート（アバレンオー＋キラーオー）が捨札にあるだけでは、キラーアバレンオーは出ない（出典: atwiki/page-2370 コメント「シンケンオー＋恐竜折神のような2体合体の方は使えない」）", () => {
+    const s = castKiller(killer({ discard: [inst("RS-050", "ao"), inst("RS-226", "ko")] }), []);
+    expect(zoneOf(s, "player1", "XG6-003:ka")).toBe("hand");
+  });
 });
 
 // ===========================================================================

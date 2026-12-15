@@ -8,6 +8,12 @@ export type SuperBrainDrawResult = {
   pending?: boolean;
 };
 
+/**
+ * ドローフェイズのドロー（RS-008 超頭脳があれば2枚ひいて1枚を捨札）。
+ * 自軍ラッシュエリアの RS-122 ゴーゴーマリン【海底探査】で開く「上か下か」の選択の発動カードは、海底探査を持つ RS-122
+ * （rules/pendingChoices.ts tryStartSeabedDrawChoice の既定）。以前は "RS-014"（ファイブテクター）を渡していて、海底探査の
+ * 選択にファイブテクターのカードとテキストが出ていた（2026-12-15 X の報告）。
+ */
 export function applySuperBrainDraw(
   state: GameState,
   playerId: PlayerId,
@@ -30,7 +36,6 @@ export function applySuperBrainDraw(
     }
     const result = requestDrawFromDeck(state, playerId, phasePlayerId, {
       count: 1,
-      sourceCardId: "RS-014",
       seabedResume,
     });
     if (result.pending) {
@@ -42,7 +47,6 @@ export function applySuperBrainDraw(
   const result = requestDrawFromDeck(state, playerId, phasePlayerId, {
     count: 2,
     superBrainDiscardSecond: true,
-    sourceCardId: "RS-014",
     seabedResume,
   });
   if (result.pending) {

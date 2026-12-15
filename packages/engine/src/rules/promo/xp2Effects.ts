@@ -8,7 +8,7 @@ import { commandCategoriesOf, cardCategories, effectiveBp, effectiveCommandCateg
 import { opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
+import { resolveZordFusionPartnerSlots, resolveZordFusionRoutes } from "../../dsl/zordBridge";
 import { unitFeatures } from "../addedFeatures";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -19,7 +19,7 @@ import { patchPlayer } from "../playerPatches";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { base, close, ctxBase, fieldUnits, genericPick, logFor, moveFieldUnit, openAfter, openNext, proceed, selectableEnemy, shuffleDeck, simpleSkip } from "../rm/rm1Effects";
 import { registerPromoAfterAction, registerPromoBpBonus, registerPromoChoice, registerPromoFieldAbility, registerPromoKeyword, registerPromoKeywordGrant, registerPromoStayOnLeave, registerPromoTurnEnd, swapsBeforePromoChoice } from "./promoRegistry";
-import { fillsSlot } from "./xpEffects";
+import { fillsSlot, multiAliasSlotIndexes } from "./xpEffects";
 import { registerPromoAttackerBpBonus, registerPromoOperationCostReduction } from "./promoHooks";
 import { returnToDeckInOrder } from "../deckOrder";
 import { gateReveal } from "../revealGate";
@@ -603,7 +603,10 @@ registerPromoKeyword("XP-031::medal_ticket", (state) => ({ state, detail: `${MED
 //  自軍ユニットまたは自軍ビークルを好きな数選び捨札にしてもよい。その後、見せたカードの５体以上の合体に必要な、ユニットまたはビークルのカードが
 //  自軍捨札にすべてあれば、見せたカードをこのカードに重ねて自軍ラッシュエリアに出す。重ねたユニットがユニットでなくなるとき、このカードを
 //  捨札にしてその場に留める。」（atwiki/page-2370）
-// - 「合体が必要な」は合体―行の枠（resolveZordFusionPartnerSlots）を持つカード。「5体以上」は枠が5つ以上。
+// - 「合体が必要な」は合体―行の枠（resolveZordFusionPartnerSlots）を持つカード。「5体以上」は合体―行の組み合わせ（「X（または A＋B＋…）」の
+//   どちらを選ぶか）の体数で決まり、5体以上になる組み合わせのパーツが捨札にそろっていなければならない（page-2370 コメント:
+//   キラーアバレンオーは対象。シンケンオー＋恐竜折神の2体合体では使えない。アバレキラー(XG6)は自軍Lユニットがなければ
+//   トップゲイラー＋ステゴスライドンのかわりになる）。
 // - 捨札にするのは1体ずつ選ぶ（見送れば次へ。選べるものがなくなれば次へ）。捨札は「撃破」ではない。
 // - 出すのは効果のラッシュ（必要パワー・追加条件は問わない。page-2370 カード評価）。このカードは出したユニットの下に重ねる
 //   （rules/resolvingOperations.ts は重ねたカードを置き場所ありとして捨札にしない）。
@@ -616,11 +619,16 @@ function needsFusion(cardId: string): boolean {
   return resolveZordFusionPartnerSlots(cardId).length > 0;
 }
 
+/** 5体以上になる合体―行の組み合わせ（枠の並び）。 */
+function dinoRoutes(cardId: string): string[][][] {
+  return resolveZordFusionRoutes(cardId).filter((route) => route.length >= 5);
+}
+
 function dinoCandidates(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].hand
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
-      return d?.type === "unit" && !(d.features ?? []).includes("メカ") && resolveZordFusionPartnerSlots(c.cardId).length >= 5;
+      return d?.type === "unit" && !(d.features ?? []).includes("メカ") && dinoRoutes(c.cardId).length > 0;
     })
     .map((c) => c.instanceId);
 }
@@ -640,17 +648,24 @@ function dinoDiscardIds(state: GameState, playerId: PlayerId): string[] {
 }
 
 function dinoAllInDiscard(state: GameState, playerId: PlayerId, shownCardId: string): boolean {
-  const used = new Set<string>();
-  for (const slot of resolveZordFusionPartnerSlots(shownCardId)) {
-    const hit = state.players[playerId].discard.find((c) => {
-      if (used.has(c.instanceId)) return false;
-      const t = getDefinition(state.definitions, c.cardId)?.type;
-      return (t === "unit" || t === "vehicle") && fillsSlot(state, playerId, c, slot);
-    });
-    if (!hit) return false;
-    used.add(hit.instanceId);
-  }
-  return true;
+  const pool = state.players[playerId].discard.filter((c) => {
+    const t = getDefinition(state.definitions, c.cardId)?.type;
+    return t === "unit" || t === "vehicle";
+  });
+  // 枠ごとに捨札のカードを1枚ずつ当てる（「A＋B としてつかえる」1枚は A・B の枠をまとめて埋められる）。
+  const fill = (route: string[][], covered: Set<number>, used: Set<string>): boolean => {
+    const i = route.findIndex((_, k) => !covered.has(k));
+    if (i < 0) return true;
+    for (const c of pool) {
+      if (used.has(c.instanceId)) continue;
+      const nextUsed = new Set(used).add(c.instanceId);
+      const multi = multiAliasSlotIndexes(state, playerId, c, route, covered);
+      if (multi.includes(i) && fill(route, new Set([...covered, ...multi]), nextUsed)) return true;
+      if (fillsSlot(state, playerId, c, route[i]!) && fill(route, new Set(covered).add(i), nextUsed)) return true;
+    }
+    return false;
+  };
+  return dinoRoutes(shownCardId).some((route) => fill(route, new Set(), new Set()));
 }
 
 function dinoFinish(state: GameState, pending: PendingEffectChoice, playerId: PlayerId): GameState {
