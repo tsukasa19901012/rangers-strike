@@ -1432,9 +1432,9 @@ describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush a
 describe("choosing the fusion materials of XG6-003 キラーアバレンオー (2026-12-16 request)", () => {
   // 「合体を必要とするユニットを出す場合、素材は選択できるようにしたい。正しく合体できるものが選択されてるかのチェックもお願い。」
   // アバレンオーと、そのかわりのティラノ・トリケラ・プテラが両方いる盤面: 素材の組み合わせは2通り。
-  function board(): AppController {
-    // A PC-sized window: all five cards fit in the selection window without scrolling.
-    const app = new AppController({ platform: testPlatform(), viewport: { width: 1280, height: 800 }, cpuDelayFrames: 0, seed: () => 5, gui: true });
+  function board(viewport = { width: 1280, height: 800 }): AppController {
+    // A PC-sized window by default: all five cards fit in the selection window without scrolling.
+    const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true });
     app.dispatch(input.select(3, true));
     app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg6-003-fusion-pick.json", import.meta.url), "utf8")))!);
     return app;
@@ -1467,6 +1467,20 @@ describe("choosing the fusion materials of XG6-003 キラーアバレンオー (
     expect(rushIds(app)).toContain("XG6-003-90");
     expect(rushIds(app)).toContain("RS-050-91");
     for (const id of ["RS-051-92", "RS-052-93", "RS-053-94", "RS-226-95"]) expect(rushIds(app)).not.toContain(id);
+  });
+
+  it("on a phone-sized screen (iPhone 16 Pro, 402x874) every candidate can be reached in the window", () => {
+    const app = board({ width: 402, height: 874 });
+    app.dropCard("XG6-003-90", { zone: "player1:rush" });
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
+    const seen = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      const dialog = app.view().gui!.dialog!;
+      for (const c of dialog.cards) if (c.instanceId) seen.add(c.instanceId);
+      if (dialog.moreRight === 0) break;
+      app.dispatch(input.scroll("cards", 1));
+    }
+    expect([...seen].sort()).toEqual(["RS-050-91", "RS-051-92", "RS-052-93", "RS-053-94", "RS-226-95"].sort());
   });
 });
 
