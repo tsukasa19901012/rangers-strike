@@ -24,20 +24,12 @@
       "count": 3
     },
     {
-      "cardId": "RS-324",
-      "count": 3
-    },
-    {
       "cardId": "XG1-071",
       "count": 2
     },
     {
       "cardId": "XG1-076",
       "count": 3
-    },
-    {
-      "cardId": "XG2-071",
-      "count": 2
     },
     {
       "cardId": "XG2-074",
@@ -56,11 +48,19 @@
       "count": 3
     },
     {
-      "cardId": "XG4-094",
+      "cardId": "XG6-042",
       "count": 3
     },
     {
-      "cardId": "XG6-042",
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-056",
       "count": 2
     }
   ]

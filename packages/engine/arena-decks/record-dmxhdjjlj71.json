@@ -4,14 +4,6 @@
   "source": "本番の対戦記録 custom:dmxhdjjlj71",
   "entries": [
     {
-      "cardId": "BK-009",
-      "count": 1
-    },
-    {
-      "cardId": "BK-010",
-      "count": 1
-    },
-    {
       "cardId": "RK-027",
       "count": 1
     },
@@ -22,6 +14,10 @@
     {
       "cardId": "RK-246",
       "count": 3
+    },
+    {
+      "cardId": "RK-251",
+      "count": 2
     },
     {
       "cardId": "RK-261",

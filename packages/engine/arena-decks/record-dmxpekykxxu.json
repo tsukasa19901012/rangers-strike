@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxpekykxxu",
+  "name": "対戦記録のデッキ（仮面ライダーイクサBM・マジブルー・デカピンク）",
+  "source": "本番の対戦記録 custom:dmxpekykxxu",
+  "entries": [
+    {
+      "cardId": "RK-319",
+      "count": 3
+    },
+    {
+      "cardId": "RS-029",
+      "count": 2
+    },
+    {
+      "cardId": "RS-057",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-421",
+      "count": 3
+    },
+    {
+      "cardId": "SX-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-003",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-008",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-003",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 3
+    }
+  ]
+}
