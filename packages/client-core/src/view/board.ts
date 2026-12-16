@@ -336,6 +336,20 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     };
   }
   // 合体ユニットの素材を選ぶ窓（engine rules/fusionMaterialPick.ts。2026-12-16 の要望）。選べるのは、選んだカードと合わせて合体がそろうカードだけ。
+  if (choice && choice.effectId === "fusion_material_pick" && choice.fusionPickMeta?.payment) {
+    // 追加条件で2枚以上のカードを選ぶラッシュ（2026-12-17 クウガUF）: 選べるのは、選んだカードと合わせて追加条件がそろうカードだけ。
+    const selected = choice.selectedInstanceIds?.length ?? 0;
+    const name = cardName(state, choice.sourceCardId);
+    const need = choice.multiPick?.limit ?? 0;
+    const hint = choice.mayConfirm ? "確定できます" : selected === 0 ? "追加条件で使うカードを選ぶ" : "追加条件がそろうまで選ぶ";
+    const def = state.definitions[choice.sourceCardId];
+    return {
+      actor: who(choice.playerId),
+      title: `「${name}」をラッシュ: 追加条件のカードを選ぶ（${selected}/${need}枚・${hint}）`,
+      source: name,
+      detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
+    };
+  }
   if (choice && choice.effectId === "fusion_material_pick") {
     const selected = choice.selectedInstanceIds?.length ?? 0;
     const name = cardName(state, choice.sourceCardId);

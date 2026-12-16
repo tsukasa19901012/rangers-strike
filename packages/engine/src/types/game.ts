@@ -1,5 +1,5 @@
 import type { CardDefinition, Category } from "@rangers-strike/cards";
-import type { ZordMaterialDestination } from "./actions";
+import type { GameAction, ZordMaterialDestination } from "./actions";
 import type { PendingChase } from "./keywords";
 import type { PlayerCostWindows } from "./costWindow";
 import type { ScopedModifier } from "./scopedModifiers";
@@ -912,6 +912,11 @@ export type PendingEffectChoice = {
     candidates?: string[];
     /** 効果で合体ユニットを出すとき（rules/effectRush.ts）の窓。確定すると効果のラッシュを続け、やめるとそのカードは出さない。 */
     effectRush?: true;
+    /**
+     * 追加条件で2枚以上のカードを選ぶラッシュの窓（合体ユニットでない。rules/fusionMaterialPick.ts paymentMaterialSets）:
+     * 組み合わせ（zordMaterialInstanceIds）のほかは同じラッシュの手。確定すると、選んだ組み合わせのその手を行う。
+     */
+    payment?: GameAction;
   };
   /** スペシャルメタルエディション RM-001〜RM-021 の選択の続き（rules/rm/rm1Effects.ts）。 */
   rm1Meta?: {

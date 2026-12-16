@@ -175,7 +175,7 @@ export class GameSession {
         (a) =>
           (a as { playerId?: PlayerId }).playerId === HUMAN &&
           !isDuplicateSelfHoldPayment(this.state, a, legal) &&
-          !isReplacedByFusionPick(a, legal),
+          !isReplacedByFusionPick(a, legal, this.state),
       )
       .map((action) => ({ action, label: describeAction(this.state, action, index) }));
     this.cachedOptions = { version: this.version, options };

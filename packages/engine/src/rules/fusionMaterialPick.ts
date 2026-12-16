@@ -17,6 +17,12 @@
  *
  * 2026-12-16「対人戦にも入れて」: 対人戦（match/match.ts）は、サーバーが選べる手に pick_fusion_materials を足し
  * （matchLegalActions）、盤面の fusionPickPlayers を両者にする。それより前に作った部屋は自動のまま（操作の記録を作り直せるように）。
+ *
+ * 2026-12-17 の報告「クウガUFをラッシュしようとした際、通常の窓ではなく選択行の一覧が出てくる」: 追加条件で2枚以上のカードを
+ * 選ぶラッシュ（SK-004 クウガUF の「常駐置き場のカードを4枚選び捨札にする」など）は、組み合わせ1通りごとに1行の手
+ * （zordMaterialInstanceIds の違うラッシュ）になっていて、35行の一覧になっていた。こうしたラッシュも、組み合わせが2通り以上あれば
+ * 同じ窓でカードを選ぶ（追加条件の窓。fusionPickMeta.payment に、組み合わせのほかは同じラッシュの手を持つ）。確定すると、
+ * 選んだカードの組み合わせのラッシュの手（合法手そのもの）を行う。合法手の一覧から作るので、CPU や getLegalActions は変わらない。
  */
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
@@ -54,6 +60,61 @@ function findRushingCard(state: GameState, playerId: PlayerId, instanceId: strin
   return undefined;
 }
 
+/**
+ * 追加条件で2枚以上のカードを選ぶラッシュ（組み合わせごとに zordMaterialInstanceIds が違う手）の、組み合わせとひな形。
+ * そのカードのラッシュの手がすべて「2枚以上の組み合わせ」で、組み合わせのほかは同じ（支払いの種類や行き先などが同じ）で、
+ * 組み合わせが2通り以上あるときだけ返す（そうでなければ今までどおり一覧で選ぶ）。
+ */
+export function paymentMaterialSets(
+  legal: readonly GameAction[],
+  playerId: PlayerId,
+  instanceId: string,
+): { sets: string[][]; template: GameAction } | null {
+  // 追加条件のカードを2枚以上選ぶ手だけを集める。パワーで払う手・ゾードラッシュ準備など、素材を持たない手は一覧に残す。
+  const forCard = legal.filter(
+    (a) =>
+      (a as { playerId?: PlayerId }).playerId === playerId &&
+      rushSourceId(a) === instanceId &&
+      ((a as { zordMaterialInstanceIds?: string[] }).zordMaterialInstanceIds?.length ?? 0) >= 2,
+  );
+  if (forCard.length < 2) return null;
+  let key: string | undefined;
+  let template: GameAction | undefined;
+  const seen = new Set<string>();
+  const sets: string[][] = [];
+  for (const action of forCard) {
+    const ids = (action as { zordMaterialInstanceIds?: string[] }).zordMaterialInstanceIds!;
+    const { zordMaterialInstanceIds: _ids, ...rest } = action as GameAction & { zordMaterialInstanceIds?: string[] };
+    const k = JSON.stringify(rest);
+    if (key === undefined) {
+      key = k;
+      template = rest as GameAction;
+    } else if (k !== key) return null;
+    const sorted = [...ids].sort().join(",");
+    if (seen.has(sorted)) continue;
+    seen.add(sorted);
+    sets.push([...ids]);
+  }
+  return sets.length >= 2 ? { sets, template: template! } : null;
+}
+
+/** 確定した追加条件の窓: 選んだカードの組み合わせのラッシュの手（合法手そのもの）。 */
+export function paymentActionForPick(legal: readonly GameAction[], state: GameState, playerId: PlayerId): GameAction | null {
+  const pending = state.pendingEffectChoice;
+  const payment = pending?.fusionPickMeta?.payment;
+  if (!pending || !payment || pending.effectId !== FUSION_PICK_EFFECT_ID || pending.playerId !== playerId || !pending.mayConfirm) return null;
+  const want = [...(pending.selectedInstanceIds ?? [])].sort().join(",");
+  const key = JSON.stringify(payment);
+  return (
+    legal.find((a) => {
+      const ids = (a as { zordMaterialInstanceIds?: string[] }).zordMaterialInstanceIds;
+      if (!ids || [...ids].sort().join(",") !== want) return false;
+      const { zordMaterialInstanceIds: _ids, ...rest } = a as GameAction & { zordMaterialInstanceIds?: string[] };
+      return JSON.stringify(rest) === key;
+    }) ?? null
+  );
+}
+
 function materialSets(state: GameState, playerId: PlayerId, instanceId: string): string[][] {
   const player = state.players[playerId];
   const card = findRushingCard(state, playerId, instanceId);
@@ -78,7 +139,7 @@ export function fusionPickActionsFrom(
     if (!id || !playerId || seen.has(id)) continue;
     seen.add(id);
     if (!state.players[playerId].hand.some((c) => c.instanceId === id)) continue;
-    if (materialSets(state, playerId, id).length < 2) continue;
+    if (materialSets(state, playerId, id).length < 2 && !paymentMaterialSets(legal, playerId, id)) continue;
     out.push({ type: "pick_fusion_materials", playerId, instanceId: id });
   }
   return out;
@@ -105,15 +166,21 @@ function refreshPick(state: GameState, pending: PendingEffectChoice, selected: s
   return { ...pending, selectedInstanceIds: selected, validInstanceIds: valid, mayConfirm: complete || undefined };
 }
 
-/** 素材を選ぶ窓を開く。組み合わせが2通り以上なければ null。 */
+/**
+ * 素材を選ぶ窓を開く。組み合わせが2通り以上なければ null。合体ユニットでないときは、legal（いまの合法手）から
+ * 追加条件で選ぶカードの組み合わせを探して、追加条件の窓を開く（paymentMaterialSets）。
+ */
 export function openFusionMaterialPick(
   state: GameState,
   playerId: PlayerId,
   instanceId: string,
-  opts: { effectRush?: boolean; optional?: boolean } = {},
+  opts: { effectRush?: boolean; optional?: boolean; legal?: readonly GameAction[] } = {},
 ): GameState | null {
   const sets = materialSets(state, playerId, instanceId);
-  if (sets.length < 2) return null;
+  if (sets.length < 2) {
+    const payment = !opts.effectRush && opts.legal ? paymentMaterialSets(opts.legal, playerId, instanceId) : null;
+    return payment ? openPaymentPick(state, playerId, instanceId, payment) : null;
+  }
   const card = findRushingCard(state, playerId, instanceId)!;
   const candidates = fusionPickCandidates(state.players[playerId], state.definitions, card.cardId, instanceId);
   const large = fusionPickIsLarge(candidates);
@@ -142,6 +209,35 @@ export function openFusionMaterialPick(
   const player = state.players[playerId];
   const { fusionMaterialPick: _drop, ...rest } = player;
   return { ...state, players: { ...state.players, [playerId]: rest }, pendingEffectChoice: pending };
+}
+
+function openPaymentPick(
+  state: GameState,
+  playerId: PlayerId,
+  instanceId: string,
+  payment: { sets: string[][]; template: GameAction },
+): GameState | null {
+  const card = findRushingCard(state, playerId, instanceId);
+  if (!card) return null;
+  const max = Math.max(...payment.sets.map((s) => s.length));
+  const pending: PendingEffectChoice = refreshPick(
+    state,
+    {
+      playerId,
+      phasePlayerId: state.activePlayer,
+      effectId: FUSION_PICK_EFFECT_ID,
+      sourceCardId: card.cardId,
+      sourceInstanceId: instanceId,
+      kind: "select_unit",
+      validInstanceIds: [],
+      selectCount: 1,
+      multiPick: { limit: max },
+      optional: true,
+      fusionPickMeta: { sets: payment.sets, payment: payment.template },
+    },
+    [],
+  );
+  return { ...state, pendingEffectChoice: pending };
 }
 
 /**
