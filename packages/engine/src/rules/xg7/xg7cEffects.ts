@@ -728,7 +728,7 @@ function applyRevolver(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumberOf(state, c.cardId);
+      const n = costNumberOf(state, c);
       return Number.isFinite(n) && n <= police && selectableEnemy(state, playerId, "XG7-064", c);
     })
     .map((c) => c.instanceId);
@@ -763,7 +763,7 @@ function applyCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordRe
 CHOICE_RESOLVERS[CANNON_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const vehicle = findField(state, playerId, instanceId);
-  const n = vehicle ? costNumberOf(state, vehicle.cardId) : 0;
+  const n = vehicle ? costNumberOf(state, vehicle) : 0;
   let next = close(state, pending);
   const selfId = pending.sourceInstanceId;
   if (selfId && Number.isFinite(n) && n > 0) next = boostBp(next, playerId, selfId, 1000 * n);

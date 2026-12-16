@@ -65,7 +65,7 @@ export function effectChoiceButton(
   const homing = homingBulletButton(state, action, index);
   if (homing) return homing;
   // 「山札を見て…」で選べるカードがなかった窓（engine rules/deckLook.ts）: 見るだけなので「見終わる」。
-  if (pending.effectId === "deck_look" && action.type === "skip_effect_choice") return "見終わる";
+  if ((pending.effectId === "deck_look" || pending.effectId === "hand_look") && action.type === "skip_effect_choice") return "見終わる";
   const answer = action.type === "confirm_effect_choice" || action.type === "skip_effect_choice";
   const own = EFFECT_BUTTONS[pending.effectId];
   if (own && answer) return action.type === "confirm_effect_choice" ? own[0] : own[1];

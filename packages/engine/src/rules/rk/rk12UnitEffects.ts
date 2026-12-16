@@ -44,6 +44,7 @@ import {
   surviveCount,
 } from "./rk12Fields";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -206,8 +207,8 @@ function categoriesOfCard(state: Pick<GameState, "definitions">, cardId: string)
   return Array.isArray(c) ? c : c ? [c] : [];
 }
 
-function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function hasNumber(state: Pick<GameState, "definitions">, cardId: string): boolean {
@@ -385,11 +386,11 @@ CHOICE_RESOLVERS[HYPER_KICK_PLACE_EFFECT_ID] = (state, playerId, instanceId) => 
   if (!card) return { error: "invalid_target" };
   let next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId) }));
   next = toPowerFaceUp(next, playerId, card);
-  const n = costNumber(next, card.cardId);
+  const n = costNumber(next, card);
   const limit = Number.isFinite(n) ? n : 0;
   const ids = fieldUnits(next, playerId)
     .filter((c) => {
-      const cost = costNumber(next, c.cardId);
+      const cost = costNumber(next, c);
       return Number.isFinite(cost) && cost <= limit && selectableEnemy(next, owner, "RK-233", c);
     })
     .map((c) => c.instanceId);
@@ -620,7 +621,7 @@ function afterSelfHold(state: GameState, playerId: PlayerId, cardId: string, pen
     const handCount = state.players[playerId].hand.length;
     const ids = state.players[enemyId].battle
       .filter((c) => {
-        const n = costNumber(state, c.cardId);
+        const n = costNumber(state, c);
         return isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && Number.isFinite(n) && n <= handCount && selectableEnemy(state, playerId, "RK-312", c);
       })
       .map((c) => c.instanceId);
@@ -631,7 +632,7 @@ function afterSelfHold(state: GameState, playerId: PlayerId, cardId: string, pen
   const handCount = state.players[enemyId].hand.length;
   const ids = state.players[enemyId].battle
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && Number.isFinite(n) && n <= handCount && selectableEnemy(state, playerId, "RK-246", c);
     })
     .map((c) => c.instanceId);
@@ -984,7 +985,7 @@ function oretachiTargets(state: GameState, playerId: PlayerId, count: number): s
   return (["player1", "player2"] as const).flatMap((pid) =>
     fieldUnits(state, pid)
       .filter((c) => {
-        const n = costNumber(state, c.cardId);
+        const n = costNumber(state, c);
         return rk1IsSmallNow(state, c) && Number.isFinite(n) && n <= count && (pid === playerId || selectableEnemy(state, playerId, "RK-240", c));
       })
       .map((c) => c.instanceId),

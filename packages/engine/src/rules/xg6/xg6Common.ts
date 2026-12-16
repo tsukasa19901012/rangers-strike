@@ -12,6 +12,7 @@ import { getDefinition } from "../../core/catalog";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { type ChoiceOutcome, close, logFor, proceed, skipLog } from "../rm/rm1Effects";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 export type { ChoiceOutcome };
 
@@ -57,11 +58,11 @@ export function isCard(cardId: string, id: string): boolean {
 }
 
 /** 必要パワーの数字（「+」「-」を除く。数字がなければ 0）。 */
-export function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  const raw = getDefinition(state.definitions, cardId)?.powerCost;
-  if (typeof raw === "number") return raw;
+export function costNumber(state: Pick<GameState, "definitions">, card: CardRef): number {
+  const raw = getDefinition(state.definitions, refCardId(card))?.powerCost;
+  if (typeof raw === "number") return withFieldCost(state, card, raw);
   const m = String(raw ?? "").match(/\d+/);
-  return m ? Number(m[0]) : 0;
+  return withFieldCost(state, card, m ? Number(m[0]) : 0);
 }
 
 /** 場（ラッシュ・バトルエリア）のカードを書き換える。 */

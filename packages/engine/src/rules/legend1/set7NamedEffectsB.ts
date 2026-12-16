@@ -22,7 +22,6 @@ import { applyDamageToPlayer } from "../damagePayment";
 import { grantSp1ToBattleUnit, markBattleNcEffect } from "../namedUnitEffects";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { bounceToHandAuto } from "../bounce";
-import { flowerBombPowerCostOverride } from "./coreGapEffects";
 import { isSmallUnitNow, turnPlayerOf, zubaanIsLarge } from "./set6NamedEffectsB";
 import { strikeDamageFor } from "../combo";
 import { beginDestroyTriggerHold, releaseDestroyTriggerHold } from "../destroyTriggerQueue";
@@ -32,6 +31,8 @@ import { registerOptionalEffect, openOptionalEffectConfirm } from "../optionalEf
 import type { ComboOutcome } from "../comboTypes";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
 import { optionalApplyWithSwaps } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
+import { fieldUnitPowerCost } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -154,9 +155,8 @@ function currentUnitSize(state: GameState, card: CardInstance): CardDefinition["
  * （atwiki/page-823「すべての敵軍Sユニットの必要パワーは宣言した数字になる」）。
  */
 export function unitPowerCostNumber(state: GameState, ownerId: PlayerId, card: Pick<CardInstance, "cardId">): number {
-  const override = flowerBombPowerCostOverride(state, ownerId, card.cardId);
-  if (override !== null) return override;
-  return parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost);
+  // 花忍者ラン・ガンツ先生・ゴーグルブルーの効果を含む（rules/fieldUnitPowerCost.ts）。
+  return fieldUnitPowerCost(state, ownerId, card);
 }
 
 /** 本文の「SP」欄が空欄か（印刷「－」）。効果で SP を得ていれば空欄ではない（atwiki/page-800 コメント）。 */
@@ -813,7 +813,11 @@ export const TAKE_DAMAGE_OPTION = "take_damage";
 /** 相手の選択肢: 撃破のかわりに自分自身の手札を1枚捨札にする（RS-463）。 */
 export const DISCARD_HAND_OPTION = "discard_hand";
 
-type ShowVariant = { effectId: string; matches: (state: GameState, shown: CardDefinition | undefined, ownerId: PlayerId, unit: CardInstance) => boolean; penalty: string };
+type ShowVariant = {
+  effectId: string;
+  matches: (state: GameState, shown: CardDefinition | undefined, ownerId: PlayerId, unit: CardInstance, shownCard: CardInstance) => boolean;
+  penalty: string;
+};
 
 const SHOW_VARIANTS: Record<string, ShowVariant> = {
   "RS-462": {
@@ -826,8 +830,9 @@ const SHOW_VARIANTS: Record<string, ShowVariant> = {
   },
   "RS-463": {
     effectId: "meru",
-    matches: (state, shown, ownerId, unit) =>
-      shown !== undefined && parsePowerCost(shown.powerCost) === unitPowerCostNumber(state, ownerId, unit),
+    // 見せた手札のユニットカードは RS-375 レッドレーサー（2nd）の※で必要パワーが増えることがある（powerCostOf）。
+    matches: (state, shown, ownerId, unit, shownCard) =>
+      shown !== undefined && powerCostOf(state, shownCard) === unitPowerCostNumber(state, ownerId, unit),
     penalty: DISCARD_HAND_OPTION,
   },
 };
@@ -864,7 +869,7 @@ CHOICE_RESOLVERS[SHOW_HAND] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, pending.sourceCardId, `${SHOW_HAND}:${cardName(state.definitions, shownCard.cardId)}`);
   const enemyId = opponent(playerId);
   const candidates = fieldUnits(state, enemyId)
-    .filter((c) => isUnitCard(state, c.cardId) && variant.matches(state, shown, enemyId, c))
+    .filter((c) => isUnitCard(state, c.cardId) && variant.matches(state, shown, enemyId, c, shownCard))
     .map((c) => c.instanceId);
   if (candidates.length === 0) return { state: finish(state, pending), log };
   const options = [...candidates];
@@ -1027,7 +1032,7 @@ export function openBlueMoonSlash(state: GameState, chargingPlayerId: PlayerId):
     if (!m) continue;
     const max = Number(m[1]);
     const valid = next.players[chargingPlayerId].power
-      .filter((c) => !c.faceDown && parsePowerCost(getDefinition(next.definitions, c.cardId)?.powerCost) <= max)
+      .filter((c) => !c.faceDown && powerCostOf(next, c) <= max)
       .map((c) => c.instanceId);
     if (valid.length === 0) continue;
     const choice: PendingEffectChoice = {

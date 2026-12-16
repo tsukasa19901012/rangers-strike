@@ -44,6 +44,7 @@ import {
   rk11TurnPayloads,
 } from "./rk11Fields";
 import { swapsBeforeConfirm } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -202,8 +203,8 @@ function categoriesOfCard(state: Pick<GameState, "definitions">, cardId: string)
   return Array.isArray(c) ? c : c ? [c] : [];
 }
 
-function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 /** カテゴリが同じか（一方が他方をすべて含めば同じ。R-CAT-04、2026-12-12 確定）。 */
@@ -337,7 +338,7 @@ CHOICE_RESOLVERS[LIGHTNING_EFFECT_ID] = accumulate(2, (state, playerId, pending,
   const power = countAvailablePower(cleared, enemyId);
   const ids = fieldUnits(cleared, enemyId)
     .filter((c) => {
-      const n = costNumber(cleared, c.cardId);
+      const n = costNumber(cleared, c);
       return Number.isFinite(n) && n > power && selectableEnemy(cleared, playerId, "RK-211", c);
     })
     .map((c) => c.instanceId);
@@ -442,7 +443,7 @@ function applyGravitySlash(state: GameState, ctx: GrantKeywordContext): GrantKey
   const kinds = new Set(enemy.command.flatMap((c) => effectiveCommandCategories(enemy, state.definitions, c)));
   const ids = enemy.battle
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return isUnitCard(state, c.cardId) && Number.isFinite(n) && n <= kinds.size && selectableEnemy(state, ctx.playerId, "RK-213", c);
     })
     .map((c) => c.instanceId);
@@ -619,7 +620,7 @@ export function openRk11UndeadMasterOnRush(state: GameState, rusherId: PlayerId,
   const count = fieldUnits(state, rusherId).filter((c) => isAlbiroach(state, c.cardId)).length;
   const enemyId = opponent(rusherId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => costNumber(state, c.cardId) === count && selectableEnemy(state, rusherId, "RK-220", c))
+    .filter((c) => costNumber(state, c) === count && selectableEnemy(state, rusherId, "RK-220", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
   let next = state;
@@ -818,7 +819,7 @@ function applyIchigeki(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return Number.isFinite(n) && n <= count && selectableEnemy(state, ctx.playerId, "RK-227", c);
     })
     .map((c) => c.instanceId);

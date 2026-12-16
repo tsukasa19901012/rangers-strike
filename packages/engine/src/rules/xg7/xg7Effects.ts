@@ -109,8 +109,8 @@ export function tryXg7OnEnterBattle(state: GameState, playerId: PlayerId, card: 
 }
 
 /** アタックして敵軍ユニットを撃破したとき（rules/operationCounters.ts resolveBattlePendingCore）。before はバトルの直前の state。 */
-export function xg7OnAttackWin(state: GameState, before: GameState, attackerId: PlayerId, attackerInstanceId: string, defenderOwner: PlayerId, defenderInstanceId: string, defenderBp: number): GameState {
-  return xg7bOnAttackWin(state, before, attackerId, attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
+export function xg7OnAttackWin(state: GameState, before: GameState, attackerId: PlayerId, attackerInstanceId: string, defenderOwner: PlayerId, defenderInstanceId: string, defenderBp: number, destroyedEvenIfStayed = false): GameState {
+  return xg7bOnAttackWin(state, before, attackerId, attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp, destroyedEvenIfStayed);
 }
 
 /** 場を離れたとき（rules/operationCounters.ts finalizeLeavePending）。before は離れる前の state。 */

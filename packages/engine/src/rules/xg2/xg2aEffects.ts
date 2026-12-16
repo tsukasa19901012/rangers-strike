@@ -180,7 +180,7 @@ registerXg2Choice(ALPHA_CONFIRM_EFFECT_ID, {
     const cleared = patchPlayer(close(state, pending), enemyId, (p) => ({ ...p, command: p.command.map((c) => (c.commandHeld ? { ...c, commandHeld: false } : c)) }));
     const ids = enemyUnits(cleared, playerId, "XG2-005")
       .filter((c) => {
-        const n = costNumber(cleared, c.cardId);
+        const n = costNumber(cleared, c);
         return Number.isFinite(n) && n <= count;
       })
       .map((c) => c.instanceId);

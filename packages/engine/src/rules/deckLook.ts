@@ -83,10 +83,40 @@ export function openDeckLook(state: GameState, ctx: LookCtx, sourceCardId: strin
   return choice ? openAfter(state, choice) : state;
 }
 
-/** 見るだけの窓を閉じて、効果の続きに戻る。 */
+// ---------------------------------------------------------------------------
+// 「相手の手札を見て、…があれば1枚選び」（RS-185 カーナビック、RS-588 大いなる獣 レイ【術魂】、RS-590 クエスター・レイ
+// 【グレイボンバー】）で選べるカードがなかったときの、相手の手札を見るだけの窓（ユーザー報告 2026-12-16「RS-185 のカーナビックで
+// 相手の手札を確認できない」）。山札を見るだけの窓と同じく「見終わる」（選ばない）で閉じ、効果の続きに戻る。見せる順はカード ID 順。
+
+export const HAND_LOOK_EFFECT_ID = "hand_look";
+
+/** 相手の手札を見るだけの窓。手札が空なら null。 */
+export function handLookChoice(state: GameState, ctx: LookCtx, sourceCardId: string, handOwner: PlayerId): PendingEffectChoice | null {
+  const hand = state.players[handOwner].hand;
+  if (hand.length === 0) return null;
+  return {
+    playerId: ctx.playerId,
+    phasePlayerId: ctx.phasePlayerId,
+    sourceCardId,
+    sourceInstanceId: ctx.sourceInstanceId,
+    effectId: HAND_LOOK_EFFECT_ID,
+    kind: "select_hand",
+    validInstanceIds: [],
+    viewedInstanceIds: [...hand].sort(byCardId).map((c) => c.instanceId),
+    selectCount: 1,
+    optional: true,
+  };
+}
+
+/** 山札・手札を見るだけの窓か。 */
+export function isLookOnlyEffect(effectId: string | undefined): boolean {
+  return effectId === DECK_LOOK_EFFECT_ID || effectId === HAND_LOOK_EFFECT_ID;
+}
+
+/** 見るだけの窓（山札・相手の手札）を閉じて、効果の続きに戻る。 */
 export function skipDeckLook(state: GameState, playerId: PlayerId): ReturnType<ReturnType<typeof simpleSkip>> | null {
   const pending = state.pendingEffectChoice;
-  if (!pending || pending.effectId !== DECK_LOOK_EFFECT_ID) return null;
+  if (!pending || !isLookOnlyEffect(pending.effectId)) return null;
   return simpleSkip()(state, playerId);
 }
 

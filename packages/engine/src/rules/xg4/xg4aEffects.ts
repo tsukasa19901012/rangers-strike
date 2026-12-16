@@ -50,13 +50,14 @@ import {
   printedFeatures,
 } from "./xg4Common";
 import { DRAGON_ARMOR_CARD_ID, XG4_HARIKEN_RULE, XG4_RUSH_DISCARD_RULE as RUSH_DISCARD_RULE_ID } from "./xg4Fields";
+import { type CardRef } from "../fieldUnitPowerCost";
 
 function ownTurn(state: GameState, playerId: PlayerId): boolean {
   return state.activePlayer === playerId;
 }
 
-function costNumber(state: GameState, cardId: string): number {
-  return rm1CostNumber(state, cardId);
+function costNumber(state: GameState, card: CardRef): number {
+  return rm1CostNumber(state, card);
 }
 
 // ---------------------------------------------------------------------------
@@ -124,7 +125,7 @@ XG4_KEYWORDS["XG4-005::bakibaki"] = (state, ctx) => {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return Number.isFinite(n) && n <= 3 && selectableEnemy(state, ctx.playerId, "XG4-005", c);
     })
     .map((c) => c.instanceId);
@@ -536,12 +537,12 @@ XG4_RESOLVERS[DV_L_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = close(state, pending);
   const own = findField(next, playerId, instanceId);
-  const limit = own ? costNumber(next, own.cardId) : Number.NaN;
+  const limit = own ? costNumber(next, own) : Number.NaN;
   const enemyId = opponent(playerId);
   const ids = next.players[enemyId].battle
     .filter((c) => {
       if (defOf(next, c.cardId)?.type !== "unit") return false;
-      const n = costNumber(next, c.cardId);
+      const n = costNumber(next, c);
       return Number.isFinite(n) && n <= limit && selectableEnemy(next, playerId, "XG4-016", c);
     })
     .map((c) => c.instanceId);
@@ -590,7 +591,7 @@ XG4_KEYWORDS["XG4-018::hakugin"] = (state, ctx) => {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return rk1IsSmallNow(state, c) && Number.isFinite(n) && n <= beasts && selectableEnemy(state, ctx.playerId, "XG4-018", c);
     })
     .map((c) => c.instanceId);
@@ -726,10 +727,10 @@ export function xg4aOnBattleDestroy(
   // XG4-017【ガオハスラーロッド・スナイパーモード】: 撃破したユニットの必要パワーの数字以下の敵軍コマンド。
   if (isCard(winner.cardId, "XG4-017") && hasTurnRecordFor(next, winnerId, SNIPER_RULE, winnerInstanceId)) {
     const defeated = [...next.players[defeatedOwnerId].discard, ...next.players[defeatedOwnerId].power, ...next.players[defeatedOwnerId].command].find((c) => c.instanceId === defeatedInstanceId);
-    const limit = defeated ? costNumber(next, defeated.cardId) : Number.NaN;
+    const limit = defeated ? costNumber(next, defeated) : Number.NaN;
     const ids = next.players[defeatedOwnerId].command
       .filter((c) => {
-        const n = costNumber(next, c.cardId);
+        const n = costNumber(next, c);
         return Number.isFinite(n) && n <= limit;
       })
       .map((c) => c.instanceId);

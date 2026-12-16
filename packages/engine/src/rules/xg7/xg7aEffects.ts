@@ -365,7 +365,7 @@ function dinoGutsSource(state: GameState, intent: PendingLeave): CardInstance | 
   const ownerId = intent.ownerPlayerId;
   const unit = state.players[ownerId][intent.fromZone].find((c) => c.instanceId === intent.instanceId);
   if (!unit || !isUnitCard(state, unit.cardId)) return undefined;
-  const n = costNumberOf(state, unit.cardId);
+  const n = costNumberOf(state, unit);
   const need = Number.isFinite(n) ? n : 0;
   if (state.players[ownerId].deck.length < need) return undefined;
   return state.players[ownerId].battle.find((c) => isCard(c.cardId, "XG7-012") && !hasFlag(state, DINO_GUTS_EFFECT_ID, ownerId, c.instanceId));
@@ -434,7 +434,7 @@ CHOICE_RESOLVERS[DINO_GUTS_EFFECT_ID] = (state, playerId) => {
   const intent = pending.xg7Meta?.intent;
   if (!intent) return { error: "invalid_choice" };
   const unit = state.players[playerId][intent.fromZone].find((c) => c.instanceId === intent.instanceId);
-  const n = unit ? costNumberOf(state, unit.cardId) : 0;
+  const n = unit ? costNumberOf(state, unit) : 0;
   const need = Number.isFinite(n) ? n : 0;
   let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
   next = patchPlayer(next, playerId, (p) => ({ ...p, deck: p.deck.slice(need), discard: [...p.discard, ...p.deck.slice(0, need).map(stripForZone)] }));
@@ -488,7 +488,7 @@ function applyGyroShuriken(state: GameState, ctx: GrantKeywordContext): GrantKey
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumberOf(state, c.cardId);
+      const n = costNumberOf(state, c);
       return Number.isFinite(n) && n <= position && selectableEnemy(state, ctx.playerId, "XG7-011", c);
     })
     .map((c) => c.instanceId);
@@ -576,7 +576,7 @@ function ourRoadCandidates(state: GameState, playerId: PlayerId, exclude: string
   return state.players[playerId].hand
     .filter((c) => {
       if (exclude.includes(c.instanceId) || !isUnitCard(state, c.cardId) || unitSizeOf(state.definitions, c) !== "M") return false;
-      const n = costNumberOf(state, c.cardId);
+      const n = costNumberOf(state, c);
       return Number.isFinite(n) && n <= 5 && categoriesOf(state, c.cardId).includes("WB");
     })
     .map((c) => c.instanceId);
@@ -734,7 +734,7 @@ const GIRLS_ENEMY_EFFECT_ID = "xg7021_girls_in_trouble_enemy";
 
 function sUnitPowerCards(state: GameState, playerId: PlayerId, cost?: number): string[] {
   return faceUpPower(state, playerId)
-    .filter((c) => isUnitCard(state, c.cardId) && unitSizeOf(state.definitions, c) === "S" && (cost === undefined || costNumberOf(state, c.cardId) === cost))
+    .filter((c) => isUnitCard(state, c.cardId) && unitSizeOf(state.definitions, c) === "S" && (cost === undefined || costNumberOf(state, c) === cost))
     .map((c) => c.instanceId);
 }
 
@@ -756,7 +756,7 @@ CHOICE_RESOLVERS[GIRLS_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!card) return { error: "invalid_target" };
   const next = powerToHand(close(state, pending), playerId, instanceId);
   const enemyId = opponent(playerId);
-  const ids = sUnitPowerCards(next, enemyId, costNumberOf(state, card.cardId));
+  const ids = sUnitPowerCards(next, enemyId, costNumberOf(state, card));
   const log = logFor(state, playerId, "XG7-021", `${GIRLS_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return {
@@ -784,11 +784,11 @@ function twinkleReveal(state: GameState, ctx: DeckRevealStepCtx): GrantKeywordRe
   if (!top) return { state, detail: "xg7022:no_deck" };
   let next = patchPlayer(state, ctx.playerId, (p) => ({ ...p, deck: p.deck.slice(1), hand: [...p.hand, stripForZone(top)] }));
   next = recordReveal(next, { playerId: ctx.playerId, ownerId: ctx.playerId, sourceCardId: "XG7-022", effectLabel: "トゥインクルイリュージョン", from: "deck_top", cards: revealedCards([top], "hand") });
-  const cost = costNumberOf(state, top.cardId);
+  const cost = costNumberOf(state, top);
   const enemyId = opponent(ctx.playerId);
   const ids = Number.isFinite(cost)
     ? fieldUnits(next, enemyId)
-        .filter((c) => rk1IsSmallNow(next, c) && costNumberOf(next, c.cardId) === cost && selectableEnemy(next, ctx.playerId, "XG7-022", c))
+        .filter((c) => rk1IsSmallNow(next, c) && costNumberOf(next, c) === cost && selectableEnemy(next, ctx.playerId, "XG7-022", c))
         .map((c) => c.instanceId)
     : [];
   const detail = `xg7022:reveal:${cardName(state.definitions, top.cardId)}`;

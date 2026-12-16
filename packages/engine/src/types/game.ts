@@ -1375,6 +1375,26 @@ export type PendingRegister = {
   followUpAttackerLeave?: PendingLeave["followUpAttackerLeave"];
   resumePendingStrike?: PendingLeave["resumePendingStrike"];
   discardAsDamage?: boolean;
+  /**
+   * バトルで撃破された（レジストの選択待ち）ときの撃破した側。レジストでホールドして場に残っても「撃破された」事実は残る（R-KW-RESIST-05）ので、
+   * 選択の後に撃破した側の「撃破したとき」「バトルに勝ったとき」を処理する（rules/operationCounters.ts resolveAttackerEffectsAfterRegister）。
+   */
+  battleDestroyedBy?: RegisterBattleDestroyContext;
+};
+
+export type RegisterBattleDestroyContext = {
+  attackerId: PlayerId;
+  attackerInstanceId: string;
+  defenderOwner: PlayerId;
+  defenderCard: CardInstance;
+  defenderBp: number;
+  defenderSpBlank: boolean;
+  focusedBreakthroughQualifies: boolean;
+  /** BP の比べ合いで撃破したか（効果の撃破を含まない）。 */
+  destroyedByBpCompare: boolean;
+  /** 「アタックしてバトルに勝ったとき」も処理するか（攻撃側が残り、効果のバトルではない）。 */
+  attackWin: boolean;
+  phasePlayerId: PlayerId;
 };
 
 export type EffectStackFrameKind =

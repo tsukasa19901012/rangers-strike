@@ -509,7 +509,7 @@ function finishSpike(state: GameState, pending: PendingEffectChoice, discarded: 
   let next = close(state, pending);
   const total = discarded.reduce((sum, id) => {
     const card = next.players[playerId].discard.find((c) => c.instanceId === id);
-    return sum + (card ? costNumber(next, card.cardId) : 0);
+    return sum + (card ? costNumber(next, card) : 0);
   }, 0);
   const log = logFor(state, playerId, "XG6-038", `${SPIKE}:total:${total}`);
   const selfId = pending.sourceInstanceId;
@@ -519,7 +519,7 @@ function finishSpike(state: GameState, pending: PendingEffectChoice, discarded: 
   }
   const enemyId = opponent(playerId);
   const ids = next.players[enemyId].battle
-    .filter((c) => isUnitDef(next, c.cardId) && costNumber(next, c.cardId) <= total && selectableEnemy(next, playerId, "XG6-038", c))
+    .filter((c) => isUnitDef(next, c.cardId) && costNumber(next, c) <= total && selectableEnemy(next, playerId, "XG6-038", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, genericPick(pendingBase(pending), "XG6-038", SPIKE_TARGET, ids, false, "discard")), log };

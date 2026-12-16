@@ -232,7 +232,7 @@ XG4_KEYWORDS["XG4-068::magnum"] = (state, ctx) => {
   if (!ownTurn(ctx)) return { state, detail: "xg4068:not_own_turn" };
   const ids = (["player1", "player2"] as const)
     .flatMap((pid) => state.players[pid].operation ?? [])
-    .filter((c) => rm1CostNumber(state, c.cardId) <= 3)
+    .filter((c) => rm1CostNumber(state, c) <= 3)
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg4068:no_targets" };
   return { state: openAfter(state, { ...base(ctxBase(ctx), "XG4-068"), effectId: MAGNUM_EFFECT_ID, kind: "pick_effect_branch", validInstanceIds: ids, selectCount: 1, optional: true }), detail: MAGNUM_EFFECT_ID };
@@ -324,9 +324,9 @@ XG4_RESOLVERS[FANG_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const selected = [...(pending.selectedInstanceIds ?? []), instanceId];
   const card = findField(state, opponent(playerId), selected[0]!);
-  const cost = card ? rm1CostNumber(state, card.cardId) : Number.NaN;
+  const cost = card ? rm1CostNumber(state, card) : Number.NaN;
   const rest = fangTargets(state, playerId)
-    .filter((c) => !selected.includes(c.instanceId) && rm1CostNumber(state, c.cardId) === cost)
+    .filter((c) => !selected.includes(c.instanceId) && rm1CostNumber(state, c) === cost)
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG4-069", `${FANG_PICK_EFFECT_ID}:${instanceId}`);
   if (selected.length >= FANG_MAX || rest.length === 0) return { state: fangFinish(state, pending, playerId, selected), log };

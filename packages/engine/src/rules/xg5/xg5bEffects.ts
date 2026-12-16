@@ -144,7 +144,7 @@ const KNUCKLE = "xg5_022_knuckle_cannon";
 XG5_KEYWORDS["XG5-022::knuckle_cannon"] = (state, ctx) => {
   const p = state.players[ctx.playerId];
   if (p.command.length > 3) return { state, detail: "xg5_022:command_over_3" };
-  const ids = p.discard.filter((c) => defOf(state, c.cardId)?.type === "operation" && printedCostNumber(state, c.cardId) <= 2).map((c) => c.instanceId);
+  const ids = p.discard.filter((c) => defOf(state, c.cardId)?.type === "operation" && printedCostNumber(state, c) <= 2).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_022:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-022", KNUCKLE, ids, true)), detail: KNUCKLE };
 };
@@ -282,7 +282,7 @@ XG5_KEYWORDS["XG5-028::thirty_sentai_soul"] = (state, ctx) => {
   const count = state.players[pid].discard.filter((c) => isSentaiWork(state, c.cardId) && !printedCategories(state, c.cardId).includes("DA")).length;
   const enemyId = opp(pid);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => xg5CostNumber(state, pid, enemyId, c.cardId) <= count && selectableEnemy(state, pid, "XG5-028", c))
+    .filter((c) => xg5CostNumber(state, pid, enemyId, c) <= count && selectableEnemy(state, pid, "XG5-028", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_028:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-028", SENTAI_SOUL, ids, true)), detail: SENTAI_SOUL };
@@ -419,10 +419,10 @@ XG5_KEYWORDS["XG5-033::fuuin"] = (state, ctx) => {
 CHOICE_RESOLVERS[FUUIN_REVEAL] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
-  const n = printedCostNumber(state, card.cardId);
+  const n = printedCostNumber(state, card);
   const enemyId = opp(playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => !defOf(state, c.cardId)?.rushAdditionalCondition && xg5CostNumber(state, playerId, enemyId, c.cardId) === n && selectableEnemy(state, playerId, "XG5-033", c))
+    .filter((c) => !defOf(state, c.cardId)?.rushAdditionalCondition && xg5CostNumber(state, playerId, enemyId, c) === n && selectableEnemy(state, playerId, "XG5-033", c))
     .map((c) => c.instanceId);
   const cleared = close(state, pending);
   const log = logFor(state, playerId, "XG5-033", `${FUUIN_REVEAL}:${instanceId}`);
@@ -548,7 +548,7 @@ function enemyCommandTo(state: GameState, enemyId: PlayerId, instanceId: string,
 XG5_KEYWORDS["XG5-039::blue_check"] = (state, ctx) => {
   const h = state.players[ctx.playerId].hand.length;
   const ids = state.players[opp(ctx.playerId)].command
-    .filter((c) => defOf(state, c.cardId)?.type === "unit" && printedCostNumber(state, c.cardId) >= h)
+    .filter((c) => defOf(state, c.cardId)?.type === "unit" && printedCostNumber(state, c) >= h)
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_039:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-039", BLUE_CHECK, ids, false)), detail: BLUE_CHECK };

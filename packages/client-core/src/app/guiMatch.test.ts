@@ -891,6 +891,107 @@ describe("cards an effect shows", () => {
     expect(session.state.pendingEffectChoice).toBeFalsy();
   });
 
+  // 2026-12-16 report 「RS-185 のカーナビックで相手の手札を確認できない」: the window showed the enemy hand face down (the counters
+  // it offered) or not at all (no counter). engine rules/deckLook.ts handLookChoice opens a look-only window when nothing can be picked.
+  function withEnemyHand(app: AppController, cards: { instanceId: string; cardId: string }[], choice: Record<string, unknown>): void {
+    const session = app.session!;
+    const p2 = session.state.players.player2;
+    session.state = {
+      ...session.state,
+      activePlayer: "player1",
+      phase: "rush",
+      players: { ...session.state.players, player2: { ...p2, hand: cards } },
+      pendingEffectChoice: { playerId: "player1", phasePlayerId: "player1", selectCount: 1, ...choice } as never,
+    };
+    session.version++;
+  }
+
+  it("shows the enemy hand face up when RS-185 カーナビック finds no counter (look-only window hand_look)", () => {
+    const app = startGui(5);
+    const hand = [
+      { instanceId: "TST-OP-h1", cardId: "RS-186" },
+      { instanceId: "TST-OP-h2", cardId: "RS-001" },
+    ];
+    withEnemyHand(app, hand, {
+      effectId: "hand_look",
+      sourceCardId: "RS-185",
+      kind: "select_hand",
+      validInstanceIds: [],
+      viewedInstanceIds: hand.map((c) => c.instanceId),
+      optional: true,
+    });
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.instanceId).sort()).toEqual(["TST-OP-h1", "TST-OP-h2"]);
+    expect(dialog.cards.every((c) => !c.actionable && c.kind !== "hidden")).toBe(true);
+    expect(dialog.cards.every((c) => c.caption === "対象外")).toBe(true);
+    expect(JSON.stringify(dialog.titleLines)).toContain("相手の手札を見る");
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["見終わる"]);
+    const version = app.session!.version;
+    app.dispatch(input.cancel);
+    app.dispatch(input.confirm);
+    expect(app.session!.version).not.toBe(version);
+    expect(app.session!.state.pendingEffectChoice).toBeFalsy();
+  });
+
+  it("shows the counter RS-185 カーナビック can pick face up, and the rest of the enemy hand to look at", () => {
+    const app = startGui(5);
+    const hand = [
+      { instanceId: "RS-184-x", cardId: "RS-184" },
+      { instanceId: "RS-001-y", cardId: "RS-001" },
+    ];
+    withEnemyHand(app, hand, {
+      effectId: "kanabiku_counter_to_damage",
+      sourceCardId: "RS-185",
+      kind: "select_hand",
+      validInstanceIds: ["RS-184-x"],
+      viewedInstanceIds: hand.map((c) => c.instanceId),
+      optional: false,
+    });
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.instanceId)).toEqual(["RS-184-x", "RS-001-y"]);
+    expect(dialog.cards[0]).toMatchObject({ actionable: true });
+    expect(dialog.cards[1]).toMatchObject({ actionable: false, caption: "対象外" });
+    expect(dialog.cards.every((c) => c.kind !== "hidden")).toBe(true);
+  });
+
+  it("shows the enemy hand cards RS-594 ガンパード picked and both players looked at face up when choosing the S unit", () => {
+    const app = startGui(5);
+    const hand = [
+      { instanceId: "RS-001-s", cardId: "RS-001" },
+      { instanceId: "RS-186-o", cardId: "RS-186" },
+      { instanceId: "RS-184-x", cardId: "RS-184" },
+    ];
+    withEnemyHand(app, hand, {
+      effectId: "rs594_gunpard_gun_place",
+      sourceCardId: "RS-594",
+      kind: "select_hand",
+      validInstanceIds: ["RS-001-s"],
+      viewedInstanceIds: ["RS-001-s", "RS-186-o"],
+      optional: false,
+    });
+    const cards = app.view().gui!.dialog!.cards;
+    expect(cards.map((c) => c.instanceId)).toEqual(["RS-001-s", "RS-186-o"]);
+    expect(cards.every((c) => c.kind !== "hidden")).toBe(true);
+  });
+
+  it("keeps enemy hand cards picked without looking face down (RK-228 「相手の手札を見ないで1枚選んで」)", () => {
+    const app = startGui(5);
+    const hand = [
+      { instanceId: "RS-184-x", cardId: "RS-184" },
+      { instanceId: "RS-001-y", cardId: "RS-001" },
+    ];
+    withEnemyHand(app, hand, {
+      effectId: "blind_pick_for_test",
+      sourceCardId: "RK-228",
+      kind: "select_hand",
+      validInstanceIds: hand.map((c) => c.instanceId),
+      optional: true,
+    });
+    const cards = app.view().gui!.dialog?.cards ?? [];
+    expect(cards.length).toBe(2);
+    expect(cards.every((c) => c.kind === "hidden")).toBe(true);
+  });
+
   it("captions every card of a deck look with no target 「対象外」 (XG3-063 ドレイクMF【キャストオフ】, shared board PV34qCqV)", () => {
     // ドレイクMF's キャストオフ looks at the deck for 「仮面ライダードレイクRF」; this deck has none, so the window shows
     // the whole deck with only 「選ばない」. The cards were captioned 「選択対象」 and looked like they could all be picked.

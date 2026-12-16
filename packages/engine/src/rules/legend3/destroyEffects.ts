@@ -20,6 +20,7 @@ import {
   clearBakiBakiExtraAttackModifier,
   hasBakiBakiExtraAttack,
 } from "../turnModifierBridge";
+import { fieldUnitPowerCost } from "../fieldUnitPowerCost";
 
 export type BattleWinOutcome = {
   state: GameState;
@@ -36,7 +37,9 @@ export function resolveLegend3OnBattleWin(
 ): BattleWinOutcome {
   const attackerId = pending.attackerPlayerId;
   const ownTurn = state.activePlayer === attackerId;
-  const attacker = findInZone(state.players[attackerId], "battle", pending.attackerInstanceId);
+  const attacker =
+    findInZone(state.players[attackerId], "battle", pending.attackerInstanceId) ??
+    findInZone(state.players[attackerId], "rush", pending.attackerInstanceId); // ウイングはラッシュエリアからアタックする
   if (!attacker) return { state, logs: [] };
 
   let nextState = state;
@@ -51,9 +54,7 @@ export function resolveLegend3OnBattleWin(
 
   const sagas = getConditionalNamedEffect(attacker.card.cardId);
   if (ownTurn && sagas?.effectId === "sagas_sniper") {
-    const destroyedCost = parsePowerCost(
-      getDefinition(state.definitions, defender.cardId)?.powerCost ?? 99,
-    );
+    const destroyedCost = fieldUnitPowerCost(state, defenderOwnerId, defender, 99);
     const withChoice = startSagasSniperChoice(nextState, {
       playerId: attackerId,
       sourceCardId: attacker.card.cardId,

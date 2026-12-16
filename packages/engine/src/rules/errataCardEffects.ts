@@ -43,6 +43,7 @@ import { applyMultipleZordDownMaterials, collectZordDownMaterials } from "./zord
 import { applyExtendedZordPayment, applyMultipleFieldZordMaterials, applyOpponentDrawCost, collectExtendedZordMaterials } from "./zordExtended";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { swapsBeforeResolve } from "./promo/promoRegistry";
+import { powerCostOf } from "./fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -383,7 +384,7 @@ function resolveImaginPower(
       const targets = fieldUnitsNow(next, opponent(playerId))
         .filter((c) => {
           const def = getDefinition(next.definitions, c.cardId);
-          return def?.type === "unit" && parsePowerCost(def.powerCost) <= limit;
+          return def?.type === "unit" && powerCostOf(next, c) <= limit;
         })
         .map((c) => c.instanceId);
       if (targets.length > 0) {
@@ -1261,7 +1262,7 @@ export function errataBattleEntryBlocked(
       (c) => (c.cardId === "RK-140" || c.cardId === "RK-334") && c.instanceId !== unit.instanceId,
     ),
   );
-  if (lock && parsePowerCost(def.powerCost) <= 2) return true;
+  if (lock && powerCostOf(state, unit) <= 2) return true;
   if (unit.cardId === "RS-288" && needsBeastSwordHold(state, playerId, unit)) {
     return releasedBeastSword(state, playerId) === undefined;
   }

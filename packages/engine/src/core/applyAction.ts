@@ -411,6 +411,7 @@ import {
   getCounterEffectId,
   hasBattleCounterReactions,
   finalizeLeaveReaction,
+  resolveAttackerEffectsAfterRegister,
   finalizeRushPending,
   tryLeaveField,
 } from "../rules/operationCounters";
@@ -4235,7 +4236,9 @@ function applyActionCore(
       const pending = state.pendingRegister;
       if (!pending) return fail("no_pending_register");
       if (playerId !== pending.ownerPlayerId) return fail("wrong_player");
-      const nextState = applyRegisterHold(state, pending);
+      let nextState = applyRegisterHold(state, pending);
+      // 撃破した側の「撃破したとき」等（ホールドして残っても撃破された事実は残る。R-KW-RESIST-05）。
+      if (pending.battleDestroyedBy) nextState = resolveAttackerEffectsAfterRegister(nextState, state, pending.battleDestroyedBy);
       if (pending.followUpAttackerLeave) {
         const followUp = tryLeaveField(nextState, {
           ...pending.followUpAttackerLeave,
@@ -4260,6 +4263,7 @@ function applyActionCore(
       if (!pending) return fail("no_pending_register");
       if (playerId !== pending.ownerPlayerId) return fail("wrong_player");
       let nextState = finalizeRegisterDiscard(state, pending);
+      if (pending.battleDestroyedBy) nextState = resolveAttackerEffectsAfterRegister(nextState, state, pending.battleDestroyedBy);
       if (pending.followUpAttackerLeave) {
         const followUp = tryLeaveField(nextState, {
           ...pending.followUpAttackerLeave,

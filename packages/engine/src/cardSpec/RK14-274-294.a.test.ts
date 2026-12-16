@@ -312,6 +312,15 @@ describe("RK-276 ズ・バヅー・バ", () => {
     expect(zoneOf(s, "player2", "TST-OP:e0")).toBe("hand");
   });
 
+  // 2026-12-16「RS-185 のカーナビックで相手の手札を確認できない」の横展開: 「お互いに見て」は両プレイヤーへの公開として記録する。
+  it("RK-276: 選んだカードはお互いに見る — S ユニットでなく手札に残るカードも公開として記録する（出典: atwiki/page-1391「選んだカードをお互いに見て」・2026-12-16 RS-185 報告の横展開）", () => {
+    const s = settle(pick(jumper(), "TST-OP:ho"));
+    const reveal = [...(s.lastReveal?.earlier ?? []), s.lastReveal].find((n) => n?.sourceCardId === "RK-276");
+    expect(reveal?.from).toBe("hand");
+    expect(reveal?.ownerId).toBe("player2");
+    expect(reveal?.cards).toEqual([{ instanceId: "TST-OP:ho", cardId: "TST-OP", destination: "stay" }]);
+  });
+
   it("RK-276: 選ばなければ相手はドローしない（出典: atwiki/page-1391「選んでもよい。そうしたとき」・コメント欄）", () => {
     const s = settle(skip(jumper()));
     expect(zoneOf(s, "player2", "TST-OP:e0")).toBe("deck");

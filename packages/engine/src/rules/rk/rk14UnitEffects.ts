@@ -39,6 +39,8 @@ import { applyMajikiStack } from "../legend1/otherLinesNamedEffects";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { RK14_DELTA_MOVER_RULE, rk14ActsAsVehicle } from "./rk14Fields";
 import { gateReveal } from "../revealGate";
+import { recordReveal, revealedCards } from "../revealNotice";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -198,8 +200,8 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
   return { instanceId: card.instanceId, cardId: card.cardId };
 }
 
-function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {
@@ -445,7 +447,8 @@ CHOICE_RESOLVERS[BAZU_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!card) return { error: "invalid_target" };
   const d = getDefinition(state.definitions, card.cardId);
   const isS = d?.type === "unit" && unitSizeOf(state.definitions, card) === "S";
-  let next = close(state, pending);
+  // 「選んだカードをお互いに見て」— 両プレイヤーに公開する（Sユニットでなければ手札に残る。2026-12-16 RS-185 報告の横展開）。
+  let next = recordReveal(close(state, pending), { playerId, ownerId: enemyId, sourceCardId: "RK-276", effectLabel: "キョクギンジャンママ", from: "hand", cards: revealedCards([card], isS ? "rush" : "stay") });
   if (isS) {
     next = patchPlayer(next, enemyId, (p) => ({
       ...p,
@@ -599,7 +602,7 @@ CHOICE_CONFIRMERS[VISOR_CARDS_EFFECT_ID] = (state, playerId) => {
   const selected = pending.selectedInstanceIds ?? [];
   const budget = selected.reduce((sum, id) => {
     const card = state.players[playerId].discard.find((c) => c.instanceId === id);
-    const n = card ? costNumber(state, card.cardId) : 0;
+    const n = card ? costNumber(state, card) : 0;
     return sum + (Number.isFinite(n) ? n : 0);
   }, 0);
   const next = close(state, pending);
@@ -666,7 +669,7 @@ function cancerIds(state: GameState, playerId: PlayerId, cost: number): string[]
   return state.players[playerId].command
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
-      return d?.type === "unit" && unitSizeOf(state.definitions, c) === "S" && costNumber(state, c.cardId) === cost;
+      return d?.type === "unit" && unitSizeOf(state.definitions, c) === "S" && costNumber(state, c) === cost;
     })
     .map((c) => c.instanceId);
 }
@@ -698,7 +701,7 @@ export function applyRk14OnUnitLeft(state: GameState, event: Rk14LeaveEvent): Ga
   let next = state;
   // RK-283（自軍エリアのボルキャンサー1体ごと）。
   if (rk1ZoneCardFeatures(next, owner, event.cardId).includes("ミラーライダー")) {
-    const cost = costNumber(next, event.cardId);
+    const cost = costNumber(next, event);
     if (Number.isFinite(cost)) {
       for (const cancer of fieldCards(next, owner).filter((c) => isSameCardIdentity(c.cardId, "RK-283"))) {
         const choice = cancerChoice(next, [owner, opponent(owner)], cost, turnPlayer, cancer.instanceId);
@@ -774,7 +777,7 @@ function applyBattleReset(state: GameState, ctx: GrantKeywordContext): GrantKeyw
     const power = state.players[pid].power.length;
     return fieldUnits(state, pid)
       .filter((c) => {
-        const n = costNumber(state, c.cardId);
+        const n = costNumber(state, c);
         return Number.isFinite(n) && n > power;
       })
       .map((c) => c.instanceId);

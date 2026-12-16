@@ -42,6 +42,7 @@ import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { RK10_GARAI_SP1_RULE, rk10HasInstancePayload, rk10UnitHasResist } from "./rk10Fields";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -200,8 +201,8 @@ function categoriesOfCard(state: Pick<GameState, "definitions">, cardId: string)
   return Array.isArray(c) ? c : c ? [c] : [];
 }
 
-function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {
@@ -326,11 +327,11 @@ function fogMotherReveal(state: GameState, pending: PendingEffectChoice): Choice
   }
   if (shown.length < 2) return { state: proceed(reshuffleDeck(next, playerId), pending), log };
   const cats = categoriesOfCard(next, shown[0]!.cardId);
-  const num = costNumber(next, shown[1]!.cardId);
+  const num = costNumber(next, shown[1]!);
   const shownIds = shown.map((c) => c.instanceId);
   const ids = deck
     .filter((c) => !shownIds.includes(c.instanceId) && isUnitCard(next, c.cardId))
-    .filter((c) => sameCategories(categoriesOfCard(next, c.cardId), cats) && Number.isFinite(num) && costNumber(next, c.cardId) === num)
+    .filter((c) => sameCategories(categoriesOfCard(next, c.cardId), cats) && Number.isFinite(num) && costNumber(next, c) === num)
     .map((c) => c.instanceId);
   // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
   if (ids.length === 0) return { state: proceed(openDeckLook(reshuffleDeck(next, playerId), pending, "RK-190"), pending), log };
@@ -479,7 +480,7 @@ function applyGx05(state: GameState, ctx: GrantKeywordContext): GrantKeywordResu
   if (state.players[enemyId].command.length >= COMMAND_ZONE_MAX) return { state, detail: "rk194:command_full" };
   const held = fieldUnits(state, ctx.playerId).filter((c) => c.commandHeld).length;
   const ids = state.players[enemyId].battle
-    .filter((c) => isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && costNumber(state, c.cardId) <= held && selectableEnemy(state, ctx.playerId, "RK-194", c))
+    .filter((c) => isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && costNumber(state, c) <= held && selectableEnemy(state, ctx.playerId, "RK-194", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk194:no_targets" };
   return {
@@ -839,7 +840,7 @@ export const ACCEL_MODE_EFFECT_ID = "rk203_accel_mode";
 
 export function rk10OnAttackWin(state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId): GameState {
   if (phasePlayerId !== attackerId) return state;
-  const self = state.players[attackerId].battle.find((c) => c.instanceId === attackerInstanceId);
+  const self = (state.players[attackerId].battle.find((c) => c.instanceId === attackerInstanceId) ?? state.players[attackerId].rush.find((c) => c.instanceId === attackerInstanceId));
   if (!self || !isSameCardIdentity(self.cardId, "RK-203")) return state;
   const ids = state.players[attackerId].operation.flatMap((op) => (op.stackedCards ?? []).map((c) => c.instanceId));
   if (ids.length === 0) return state;
@@ -953,11 +954,11 @@ CHOICE_CONFIRMERS[SAIGA_EFFECT_ID] = (state, playerId) => {
   const nums = paid
     .map((id) => next.players[playerId].command.find((c) => c.instanceId === id))
     .filter((c): c is CardInstance => !!c)
-    .map((c) => costNumber(next, c.cardId))
+    .map((c) => costNumber(next, c))
     .filter((n) => Number.isFinite(n));
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => rk1IsSmallNow(next, c) && nums.includes(costNumber(next, c.cardId)) && selectableEnemy(next, playerId, "RK-205", c))
+    .filter((c) => rk1IsSmallNow(next, c) && nums.includes(costNumber(next, c)) && selectableEnemy(next, playerId, "RK-205", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, { ...pending, effectId: SAIGA_PICK_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectedInstanceIds: [], selectCount: 1, optional: false, mayConfirm: undefined }), log };
@@ -1169,7 +1170,7 @@ CHOICE_CONFIRMERS[ELASMO_EFFECT_ID] = (state, playerId) => {
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
-      const n = costNumber(next, c.cardId);
+      const n = costNumber(next, c);
       return Number.isFinite(n) && n <= own.length;
     })
     .map((c) => c.instanceId);
@@ -1210,7 +1211,7 @@ CHOICE_RESOLVERS[BURNING_SHOT_EFFECT_ID] = (state, playerId, instanceId) => {
   }
   const hand = state.players[playerId].hand;
   const shown = selected.map((id) => hand.find((c) => c.instanceId === id)).filter((c): c is CardInstance => !!c);
-  const lined = consecutiveCosts(shown.map((c) => costNumber(state, c.cardId)));
+  const lined = consecutiveCosts(shown.map((c) => costNumber(state, c)));
   const log = logFor(state, playerId, "RK-210", `${BURNING_SHOT_EFFECT_ID}:${shown.map((c) => cardName(state.definitions, c.cardId)).join(",")}`);
   const cleared = close(state, pending);
   if (!lined) return { state: proceed(cleared, pending), log };

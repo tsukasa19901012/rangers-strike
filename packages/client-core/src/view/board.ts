@@ -2,7 +2,7 @@
 // returned lines; nothing here depends on screen size except the wrap width.
 import type { EngineApi, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
-import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeckIds, indexInstances, instanceName } from "../text/labels";
+import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeckIds, choiceViewedHandIds, indexInstances, instanceName } from "../text/labels";
 import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
@@ -259,6 +259,15 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: sourceText(choice.sourceCardId),
     };
   }
+  // 「相手の手札を見て…」で選べるカードがなかった: 相手の手札を見るだけの窓（engine rules/deckLook.ts handLookChoice）。
+  if (choice?.effectId === "hand_look") {
+    return {
+      actor: who(choice.playerId),
+      title: `相手の手札を見る「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: 選べるカードはありません`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(choice.sourceCardId),
+    };
+  }
   // 「好きな順で山札の上（下）に戻す」の順番の選択（engine rules/deckOrder.ts）。カードを選ぶ選択の直後に同じカードの名前・
   // テキストで開くので、「効果の選択」の題では効果がもう1回発動したように見えた（RS-186 プロバイダーベース、2026-11-05）。
   const order = choice?.deckOrderMeta;
@@ -424,7 +433,8 @@ export function pendingLines(view: PendingView | null, wrap: WrapOptions, maxDet
 export function viewedCardIds(state: GameState): string[] {
   const choice = state.pendingEffectChoice;
   if (!choice || choice.playerId !== HUMAN) return [];
-  return choiceViewedDeckIds(state, choice);
+  // 相手の手札で見ているカード（RS-185 カーナビックなど。text/labels.ts choiceViewedHandIds）も、山札のカードの後に並べる。
+  return [...choiceViewedDeckIds(state, choice), ...choiceViewedHandIds(state, choice)];
 }
 
 

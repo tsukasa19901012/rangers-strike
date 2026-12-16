@@ -34,6 +34,7 @@ import { rk14ActsAsVehicle } from "./rk14Fields";
 import { applySelfHold, isRk12SelfHoldCard, openRk12SelfHold } from "./rk12UnitEffects";
 import { RK15_APEX_RULE, RK15_DARK_KICK_RULE, RK15_KINTAROS_RULE, rk15IsWormPupa } from "./rk15Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -189,8 +190,8 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
   return { instanceId: card.instanceId, cardId: card.cardId };
 }
 
-function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function printedBp(state: Pick<GameState, "definitions">, cardId: string): number {
@@ -295,7 +296,7 @@ function kickTargets(state: GameState, playerId: PlayerId, budget: number, exclu
   return state.players[opponent(playerId)].battle
     .filter((c) => {
       if (exclude.includes(c.instanceId) || !isUnitCard(state, c.cardId) || rk14ActsAsVehicle(state.players[opponent(playerId)], c)) return false;
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return Number.isFinite(n) && n <= budget && selectableEnemy(state, playerId, "RK-296", c);
     })
     .map((c) => c.instanceId);
@@ -319,7 +320,7 @@ CHOICE_RESOLVERS[KICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = findField(state, opponent(playerId), instanceId);
   if (!card) return { error: "invalid_target" };
-  const budget = (pending.rk15Meta?.budget ?? 0) - costNumber(state, card.cardId);
+  const budget = (pending.rk15Meta?.budget ?? 0) - costNumber(state, card);
   const selected = [...(pending.selectedInstanceIds ?? []), instanceId];
   const rest = kickTargets(state, playerId, budget, selected);
   const log = logFor(state, playerId, "RK-296", `${KICK_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
@@ -348,7 +349,7 @@ function applyRiderPunch(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const limit = onlyHoppers(state, ctx.playerId) ? 4 : 2;
   const ids = state.players[opponent(ctx.playerId)].power
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return !c.faceDown && Number.isFinite(n) && n <= limit && selectableZoneCard(c.cardId);
     })
     .map((c) => c.instanceId);
@@ -566,7 +567,7 @@ function applyWildShot(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].rush
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c) && Number.isFinite(n) && n <= 3 && selectableEnemy(state, ctx.playerId, "RK-307", c);
     })
     .map((c) => c.instanceId);
@@ -616,9 +617,9 @@ CHOICE_RESOLVERS[SPECIAL_SECOND_EFFECT_ID] = (state, playerId, commandId) => {
   if (!cmd) return { error: "invalid_target" };
   const next = releaseCommands(close(state, pending), enemyId, [commandId]);
   const categories = pending.rk15Meta?.categories ?? [];
-  const cost = costNumber(state, cmd.cardId);
+  const cost = costNumber(state, cmd);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => rk1IsSmallNow(next, c) && costNumber(next, c.cardId) === cost && printedCategories(next, c.cardId).some((k) => categories.includes(k)))
+    .filter((c) => rk1IsSmallNow(next, c) && costNumber(next, c) === cost && printedCategories(next, c.cardId).some((k) => categories.includes(k)))
     .map((c) => c.instanceId);
   const destroyed = destroyAll(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: pending.sourceInstanceId }, "RK-305", "rk305_special_destroy", ids, pending.resumeChoice);
   return { state: destroyed, log: logFor(state, playerId, "RK-305", `${SPECIAL_SECOND_EFFECT_ID}:${categories.join("/")}:${cost}:destroy=${ids.length}`) };

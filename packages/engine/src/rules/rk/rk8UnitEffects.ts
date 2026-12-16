@@ -38,6 +38,7 @@ import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { sameCardName } from "../../core/cardNames";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { rk1ResidentLeaving } from "./rk1NamedEffects";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -658,10 +659,10 @@ export function openRk8JaguarOnEnemyRush(state: GameState, rusherPlayerId: Playe
   const def = getDefinition(state.definitions, rushed.cardId);
   if (!def || resolveRushAdditionalCondition(rushed.cardId, def as never)) return state;
   if (!releasedDaCommand(state, defenderId)) return state;
-  const cost = parsePowerCost(def.powerCost);
+  const cost = powerCostOf(state, rushed);
   if (!Number.isFinite(cost)) return state;
   const ids = state.players[defenderId].hand
-    .filter((c) => isUnitCard(state, c.cardId) && categoriesOfCard(state, c.cardId).includes("DA") && parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost) === cost)
+    .filter((c) => isUnitCard(state, c.cardId) && categoriesOfCard(state, c.cardId).includes("DA") && powerCostOf(state, c) === cost)
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
   return openOrQueue(state, {

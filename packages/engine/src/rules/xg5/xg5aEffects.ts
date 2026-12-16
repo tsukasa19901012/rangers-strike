@@ -229,7 +229,7 @@ HAND_ACTIVATIONS.push({
     const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
     if (!card || !isSameCardIdentity(card.cardId, "XG5-006")) return null;
     const next = patchPlayer(state, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId), discard: [...p.discard, stripForZone(card)] }));
-    const ids = next.players[playerId].discard.filter((c) => printedCostNumber(next, c.cardId) <= 4).map((c) => c.instanceId);
+    const ids = next.players[playerId].discard.filter((c) => printedCostNumber(next, c) <= 4).map((c) => c.instanceId);
     if (ids.length === 0) return next;
     return openAfter(next, selectOne({ playerId, phasePlayerId: playerId, sourceInstanceId: instanceId }, "XG5-006", ROBO_PICK, ids, true));
   },
@@ -588,7 +588,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     if (pid === turnPlayer) continue;
     if (fieldUnits(before, pid).length === 0 || fieldUnits(after, pid).length > 0) continue;
     const voyager = after.players[pid].command.find(
-      (c) => isSameCardIdentity(c.cardId, "XG5-018") && countAvailablePower(after, pid) >= printedCostNumber(after, c.cardId),
+      (c) => isSameCardIdentity(c.cardId, "XG5-018") && countAvailablePower(after, pid) >= printedCostNumber(after, c),
     );
     if (!voyager) continue;
     next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayer, sourceInstanceId: voyager.instanceId }, "XG5-018", UNDOCK));

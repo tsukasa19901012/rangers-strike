@@ -51,6 +51,7 @@ import type {
   PendingStrike,
   PlayerId,
   PlayerState,
+  RegisterBattleDestroyContext,
 } from "../types/game";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { unitFeatures } from "./addedFeatures";
@@ -160,6 +161,7 @@ import { applySet8BAfterUnitLeft } from "./legend1/set8NamedEffectsB";
 import { registerBattlePendingResolver } from "../events/listeners/battleDeclaredListener";
 import { promoOnBattleDestroy, promoStayOnLeave } from "./promo/promoRegistry";
 import { fieldUnitSpBlank } from "./legend3/fieldEffects";
+import { fieldUnitPowerCost } from "./fieldUnitPowerCost";
 
 function isEnemyTurn(state: GameState, counterPlayerId: PlayerId): boolean {
   return state.activePlayer !== counterPlayerId;
@@ -554,7 +556,7 @@ function openInazumaTonfaChoice(
   strikerInstanceId: string,
 ): GameState {
   // アタックしたユニット側の処理なので、常に自軍ターン中（アタックするのはターンプレイヤー）。
-  const striker = state.players[strikerPlayerId].battle.find((c) => c.instanceId === strikerInstanceId);
+  const striker = (state.players[strikerPlayerId].battle.find((c) => c.instanceId === strikerInstanceId) ?? state.players[strikerPlayerId].rush.find((c) => c.instanceId === strikerInstanceId));
   if (!striker || striker.cardId !== "RS-211" || !hasBattleNcEffect(striker, "chikara_tonfua")) return state;
   const enemyId = opponent(strikerPlayerId);
   const commandIds = state.players[enemyId].command.map((c) => c.instanceId);
@@ -1247,8 +1249,8 @@ export function applyDinoGutsCounter(
     };
   }
 
-  const leavingDef = getDefinition(discarded.state.definitions, leavingCardId);
-  const drawCost = parsePowerCost(leavingDef?.powerCost ?? 0);
+  // エリアを離れるユニットのいまの必要パワーの数字（RS-460【忍法花爆弾】等。rules/fieldUnitPowerCost.ts）。
+  const drawCost = fieldUnitPowerCost(discarded.state, ownerId, { cardId: leavingCardId }, 0);
   // ルール: R-START-05, R-WIN-03 — ひくべきときにひけなければ敗北（公式FAQ RS-027 Q4）。
   // RS-122【海底探査】があれば下からひくことを選べる（faq-card-2 RS-122 Q1）。
   return {
@@ -1325,6 +1327,7 @@ export function processMutualDestruction(
         ctx.attackerInstanceId,
         ctx.defenderOwner,
         ctx.defenderCard,
+        ctx.attackerCardId,
       );
       next = { ...bc.state, log: [...bc.state.log, ...bc.logs] };
     }
@@ -1525,9 +1528,8 @@ function applySagasSniperOnMutualDestruction(state: GameState, ctx: MutualDestru
   if (state.pendingEffectChoice || state.winner) return state;
   if (state.activePlayer !== ctx.attackerPlayerId) return state;
   if (getConditionalNamedEffect(ctx.attackerCardId)?.effectId !== "sagas_sniper") return state;
-  const destroyedCost = parsePowerCost(
-    getDefinition(state.definitions, ctx.defenderCard.cardId)?.powerCost ?? 99,
-  );
+  // 撃破したユニットの、撃破されたときの必要パワーの数字（RS-460【忍法花爆弾】等。rules/fieldUnitPowerCost.ts）。
+  const destroyedCost = fieldUnitPowerCost(state, ctx.defenderOwner, ctx.defenderCard, 99);
   const withChoice = startSagasSniperChoice(state, {
     playerId: ctx.attackerPlayerId,
     sourceCardId: ctx.attackerCardId,
@@ -2004,6 +2006,29 @@ function resolveBattlePendingCoreImpl(
         // PM-001【真っ向両断】等（rules/promo）。
         withAttacker = promoOnBattleDestroy(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, refreshedDefenderFound.card.cardId);
       }
+      if (!withAttacker.pendingLeave && withAttacker.pendingRegister?.instanceId === defenderInstanceId) {
+        // レジストの選択待ち: ホールドして残っても撃破された事実は残る（R-KW-RESIST-05）。撃破した側の「撃破したとき」等は選択の後に処理する
+        // （core/applyAction.ts use_register・pass_register → resolveAttackerEffectsAfterRegister）。
+        // 2026-12-16: XG7-037 カイザ×ファイズ・RS-685 ブラックコンドルがレジスト持ちを撃破してもダメージを与えなかった。
+        withAttacker = {
+          ...withAttacker,
+          pendingRegister: {
+            ...withAttacker.pendingRegister,
+            battleDestroyedBy: {
+              attackerId,
+              attackerInstanceId: pending.attackerInstanceId,
+              defenderOwner,
+              defenderCard: refreshedDefenderFound.card,
+              defenderBp,
+              defenderSpBlank: defenderSpBlankAtBattle,
+              focusedBreakthroughQualifies,
+              destroyedByBpCompare: destroyDefender,
+              attackWin: !finalDestroyAttacker && !pending.effectBattle,
+              phasePlayerId: pending.phasePlayerId,
+            },
+          },
+        };
+      }
       if (!withAttacker.pendingLeave && !withAttacker.pendingRegister) {
         // 撃破は済み、別の選択が開いている — RS-226（段階 1）を先に、RS-212（段階 4）は段階の順に処理する。
         withAttacker = queueMirageKnuckle(withAttacker, attackerId, pending.attackerInstanceId, pending.phasePlayerId);
@@ -2108,6 +2133,7 @@ function resolveBattlePendingCoreImpl(
         pending.attackerInstanceId,
         defenderOwner,
         refreshedDefenderFound.card,
+        refreshedAttackerFound.card.cardId,
       );
       nextState = bc.state;
       extraLogs = [...extraLogs, ...bc.logs];
@@ -2195,6 +2221,61 @@ function resolveBattlePendingCoreImpl(
 }
 
 registerBattlePendingResolver(resolveBattlePendingCore);
+
+/**
+ * レジストの選択（ホールドして残る／捨札にする）の後で、撃破した側の「撃破したとき」「アタックしてバトルに勝ったとき」を処理する。
+ * ルール: R-KW-RESIST-05 — レジストで場に留まっても撃破された事実は残る。before は選択前の state（撃破されたユニットがまだ並びにある）。
+ * バトルの解決（resolveBattlePendingCore）で撃破がすぐ済んだときと同じ効果を、同じ順に処理する。
+ */
+export function resolveAttackerEffectsAfterRegister(
+  state: GameState,
+  before: GameState,
+  ctx: RegisterBattleDestroyContext,
+): GameState {
+  let next = state;
+  let logs: string[] = [];
+  const attackerCard =
+    next.players[ctx.attackerId].battle.find((c) => c.instanceId === ctx.attackerInstanceId) ??
+    next.players[ctx.attackerId].rush.find((c) => c.instanceId === ctx.attackerInstanceId);
+  if (attackerCard?.cardId === "RS-065") {
+    const fb = resolveFocusedBreakthroughDamage(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderOwner, ctx.defenderCard, ctx.focusedBreakthroughQualifies);
+    next = fb.state;
+    logs = [...logs, ...fb.logs];
+  }
+  if (attackerCard) {
+    next = openInazumaTonfaChoice(next, ctx.attackerId, ctx.attackerInstanceId);
+    if (ctx.destroyedByBpCompare) next = openMiracleKikoudanChoice(next, ctx.attackerId, attackerCard.cardId);
+  }
+  next = queueMirageKnuckle(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
+  next = openDeathStingerChoice(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderBp, ctx.phasePlayerId);
+  next = openRaigekiZanChoice(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderCard, ctx.phasePlayerId);
+  if (attackerCard) {
+    const dd = resolveDestroyerDamageByText(next, ctx.attackerId, attackerCard.cardId, ctx.defenderCard.cardId);
+    next = dd.state;
+    logs = [...logs, ...dd.logs];
+    const dynamo = applyRk1DestroyerDamage(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderCard.cardId, ctx.defenderSpBlank);
+    next = dynamo.state;
+    logs = [...logs, ...dynamo.logs];
+    if (attackerCard.cardId === "RS-685") {
+      const bc = resolveBlackCondorDestroyDamage(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderOwner, ctx.defenderCard, attackerCard.cardId);
+      next = bc.state;
+      logs = [...logs, ...bc.logs];
+    }
+  }
+  if (ctx.attackWin && attackerCard) {
+    next = openDaiganganKen(next, ctx.attackerId, ctx.attackerInstanceId);
+    next = rk4OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderCard, ctx.defenderOwner);
+    next = rk9OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId);
+    next = rk10OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
+    next = rk13OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
+    next = applyXg5AttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId, ctx.defenderCard.instanceId);
+    next = xg7OnAttackWin(next, before, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderOwner, ctx.defenderCard.instanceId, ctx.defenderBp, true);
+    next = xg6OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId);
+    next = xg4OnAttackWin(next, { attackerPlayerId: ctx.attackerId, attackerInstanceId: ctx.attackerInstanceId }, ctx.defenderBp);
+  }
+  next = drainDeferredDestroyTriggers(next);
+  return logs.length > 0 ? { ...next, log: [...next.log, ...logs] } : next;
+}
 
 /** `BattleDeclared` イベント経由でバトルを解決する（後方互換 API）。 */
 export function resolveBattlePending(

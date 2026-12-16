@@ -41,6 +41,7 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -653,7 +654,7 @@ function heavyPressureTargets(state: GameState, playerId: PlayerId): string[] {
   const damage = state.players[enemyId].damage;
   return fieldUnits(state, enemyId)
     .filter((c) => {
-      const cost = parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost);
+      const cost = powerCostOf(state, c);
       return Number.isFinite(cost) && cost <= damage;
     })
     .map((c) => c.instanceId);

@@ -6,7 +6,7 @@
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
 import { isUnitNow } from "../unitNow";
-import { lookCtx, openDeckLook } from "../deckLook";
+import { handLookChoice, lookCtx, openDeckLook } from "../deckLook";
 import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { bounceToHand } from "../bounce";
@@ -544,7 +544,11 @@ function beginCarNavic(state: GameState, ctx: GrantKeywordContext): GameState | 
     // 見て選ぶので、「相手に選ばれない」を持つカードは選べない（ユーザー決定 2026-10-19。docs/rules/README.md §5.7 j）。
     .filter((c) => isCounterOperation(getDefinition(state.definitions, c.cardId)) && !cardNotSelectableByOpponent(c.cardId))
     .map((c) => c.instanceId);
-  if (ids.length === 0) return null;
+  if (ids.length === 0) {
+    // 選べるカードがなくても、相手の手札を見る（見るだけの窓。rules/deckLook.ts handLookChoice。2026-12-16 報告）。
+    const look = handLookChoice(state, { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.operationInstanceId }, "RS-185", enemyId);
+    return look ? openEffectChoice(state, look) : null;
+  }
   return openEffectChoice(state, {
     playerId: ctx.playerId,
     effectId: CAR_NAVIC_EFFECT_ID,

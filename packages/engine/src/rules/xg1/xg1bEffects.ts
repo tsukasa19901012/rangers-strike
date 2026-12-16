@@ -215,7 +215,7 @@ XG1_RESOLVERS[DORUDORU_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!card) return { error: "invalid_target" };
   const n = numericComboNumber(state, card.cardId) ?? 0;
   const returned = moveFieldUnit(close(state, pending), playerId, instanceId, pending.phasePlayerId, "hand");
-  const ids = enemySUnits(returned, playerId, "XG1-031", (c) => costNumber(returned, c.cardId) <= n);
+  const ids = enemySUnits(returned, playerId, "XG1-031", (c) => costNumber(returned, c) <= n);
   const log = logFor(state, playerId, "XG1-031", `${DORUDORU_EFFECT_ID}:${instanceId}:${n}`);
   if (ids.length === 0) return { state: proceed(returned, pending), log };
   return { state: openNext(returned, pending, pickOne(pendingCtx(pending), "XG1-031", DORUDORU_TARGET_EFFECT_ID, ids, false)), log };

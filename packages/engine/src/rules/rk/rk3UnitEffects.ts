@@ -31,6 +31,7 @@ import { noEntryOnRushTurn, unconditionalNoEntryText } from "../restrictions";
 import { resolveBattlePending } from "../operationCounters";
 import { errataBattleEntryBlocked } from "../errataCardEffects";
 import { applyDestroyOnEnterBattle } from "../destroyOnEnterBattle";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -236,7 +237,7 @@ CHOICE_RESOLVERS[TODOROKI_TARGET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const target = state.players[opponent(playerId)].battle.find((c) => c.instanceId === instanceId);
   if (!target) return { error: "invalid_target" };
-  const need = parsePowerCost(getDefinition(state.definitions, target.cardId)?.powerCost) + 1;
+  const need = powerCostOf(state, target) + 1;
   const released = state.players[playerId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
   const log = logFor(state, playerId, "RK-047", `${TODOROKI_TARGET_EFFECT_ID}:${target.cardId}`);
   if (!Number.isFinite(need) || released.length < need) return { state: proceed(close(state, pending), pending), log };
@@ -341,7 +342,7 @@ function battleDefender(state: GameState, pending: PendingBattle): CardInstance 
 export function tryOpenRk3BattleChoice(state: GameState, pending: PendingBattle): GameState | null {
   if (pending.rk050Mode || pending.effectBattle) return null;
   const attackerOwner = pending.attackerPlayerId;
-  const attacker = state.players[attackerOwner].battle.find((c) => c.instanceId === pending.attackerInstanceId);
+  const attacker = (state.players[attackerOwner].battle.find((c) => c.instanceId === pending.attackerInstanceId) ?? state.players[attackerOwner].rush.find((c) => c.instanceId === pending.attackerInstanceId));
   if (!attacker || attacker.cardId !== "RK-050") return null;
   if (!turnPayloads<{ instanceId: string }>(state.players[attackerOwner], SABAKI_RULE).some((p) => p.instanceId === attacker.instanceId)) return null;
   const defender = battleDefender(state, pending);
@@ -374,7 +375,7 @@ CHOICE_RESOLVERS[SABAKI_EFFECT_ID] = (state, playerId, instanceId) => {
 export function rk3BattleValues(state: GameState, pending: PendingBattle): { attacker: number; defender: number } | null {
   const mode = pending.rk050Mode;
   if (!mode || mode === "bp") return null;
-  const attacker = state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId);
+  const attacker = (state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId) ?? state.players[pending.attackerPlayerId].rush.find((c) => c.instanceId === pending.attackerInstanceId));
   const defender = battleDefender(state, pending);
   if (!attacker || !defender) return null;
   if (mode === "number") {
@@ -383,8 +384,8 @@ export function rk3BattleValues(state: GameState, pending: PendingBattle): { att
     if (a === undefined || d === undefined) return null;
     return { attacker: a, defender: d };
   }
-  const a = parsePowerCost(getDefinition(state.definitions, attacker.cardId)?.powerCost);
-  const d = parsePowerCost(getDefinition(state.definitions, defender.cardId)?.powerCost);
+  const a = powerCostOf(state, attacker);
+  const d = powerCostOf(state, defender);
   return { attacker: Number.isFinite(a) ? a : 0, defender: Number.isFinite(d) ? d : 0 };
 }
 

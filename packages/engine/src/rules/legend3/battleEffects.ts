@@ -17,6 +17,7 @@ import {
 } from "../pendingChoices";
 import type { ComboOutcome } from "../comboTypes";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 export function legend3AttackerBpBonus(
   state: GameState,
@@ -178,8 +179,7 @@ export function resolveLegend3EnterBattle(
       // ビークルはユニットではない（rules/unitNow.ts。2026-12-10 報告）。
       const targets = fieldUnitsNow(state, enemyId)
         .filter((c) => {
-          const cost = getDefinition(state.definitions, c.cardId)?.powerCost ?? 99;
-          const n = typeof cost === "number" ? cost : parsePowerCost(cost);
+          const n = powerCostOf(state, c, 99);
           return n <= maxBp;
         })
         .map((c) => c.instanceId)

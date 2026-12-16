@@ -28,6 +28,8 @@ import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../o
 import { turnPlayerOf } from "./set6NamedEffectsB";
 import { set8DNamedTextNegated } from "./set8NamedEffectsD";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
+import { fieldUnitPowerCost } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -134,15 +136,16 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
 
 /** 【宇宙忍法・重力無秩序】で置きかわったナンバー（対象外なら undefined）。 */
 export function gravityComboNumber(
-  state: Pick<GameState, "players">,
-  card: Pick<CardInstance, "spOverride" | "spModifier">,
+  state: Pick<GameState, "players" | "definitions">,
+  card: Pick<CardInstance, "spOverride" | "spModifier" | "cardId"> & Partial<Pick<CardInstance, "instanceId">>,
   definition: CardDefinition,
 ): number | undefined {
   if (typeof definition.comboNumber !== "number") return undefined;
   if (definition.sp !== undefined && definition.sp !== null) return undefined;
   if (card.spOverride !== undefined || (card.spModifier ?? 0) > 0) return undefined;
   if (!anyFieldHas(state, "RS-495")) return undefined;
-  return parsePowerCost(definition.powerCost);
+  // エリアのユニットは、花忍者ラン【忍法花爆弾】等で変わった必要パワーの数字（rules/fieldUnitPowerCost.ts）。
+  return powerCostOf(state, card, parsePowerCost(definition.powerCost));
 }
 
 /**
@@ -244,7 +247,8 @@ export const MULTI_DESTROY_EFFECT_ID = "set7d_multi_destroy";
 
 function measureOf(state: GameState, ownerId: PlayerId, card: CardInstance, measure: "bp" | "power_cost"): number {
   if (measure === "bp") return effectiveBp(state, ownerId, card);
-  return parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost);
+  // 花忍者ラン【忍法花爆弾】等で変わった必要パワーの数字（2026-12-16 報告。rules/fieldUnitPowerCost.ts）。
+  return fieldUnitPowerCost(state, ownerId, card);
 }
 
 function multiDestroyCandidates(state: GameState, pending: PendingEffectChoice): string[] {
@@ -732,7 +736,7 @@ CHOICE_RESOLVERS[RACING_BULLET_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
-  const cost = parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost);
+  const cost = powerCostOf(state, card);
   let next = patchPlayer(state, playerId, (p) => ({
     ...p,
     hand: p.hand.filter((c) => c.instanceId !== instanceId),
@@ -743,7 +747,7 @@ CHOICE_RESOLVERS[RACING_BULLET_EFFECT_ID] = (state, playerId, instanceId) => {
   const targets = fieldUnits(next, enemyId)
     .filter((c) => {
       const def = getDefinition(next.definitions, c.cardId);
-      return def?.type === "unit" && unitSizeOf(next.definitions, c) === "S" && parsePowerCost(def.powerCost) === cost;
+      return def?.type === "unit" && unitSizeOf(next.definitions, c) === "S" && powerCostOf(next, c) === cost;
     })
     .map((c) => c.instanceId);
   if (targets.length === 0) return { state: finish(next, pending), log };
@@ -939,8 +943,8 @@ CHOICE_RESOLVERS[GO_ON_SWORD_EFFECT_ID] = (state, playerId, instanceId) => {
     if (own) ownRevealed.push(own);
     if (enemy) enemyRevealed.push(enemy);
     if (!own || !enemy) break;
-    const a = parsePowerCost(getDefinition(state.definitions, own.cardId)?.powerCost);
-    const b = parsePowerCost(getDefinition(state.definitions, enemy.cardId)?.powerCost);
+    const a = powerCostOf(state, own);
+    const b = powerCostOf(state, enemy);
     results.push(a > b ? "win" : a < b ? "lose" : "draw");
   }
   let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
@@ -1144,11 +1148,11 @@ export function pickSet7DCpuChoice(state: GameState, pending: PendingEffectChoic
       const enemyCosts = new Set(
         fieldUnits(state, opponent(me))
           .filter((c) => isSmallUnit(state.definitions, c))
-          .map((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost)),
+          .map((c) => powerCostOf(state, c)),
       );
       const hit = picks.find((a) => {
         const card = state.players[me].hand.find((c) => c.instanceId === a.instanceId);
-        return card && enemyCosts.has(parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost));
+        return card && enemyCosts.has(powerCostOf(state, card));
       });
       return hit ?? skip ?? null;
     }

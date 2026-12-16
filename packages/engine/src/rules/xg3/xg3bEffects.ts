@@ -19,6 +19,7 @@ import { rk1IsSmallNow } from "../rk/rk1Features";
 import { base, close, ctxBase, destroyAll, fieldUnits, findField, isUnitCard, logFor, moveFieldUnit, openAfter, openNext, pendingBase, proceed, selectableEnemy, shuffleDeck, stripForZone } from "../rm/rm1Effects";
 import { AFTER_ACTION_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, ENTER_BATTLE_HOOKS, FIELD_ABILITIES, HOLD_COMPLETERS, KEYWORDS, ZONE_ACTIVATIONS } from "./xg3Registry";
 import { fieldCategories, holdCommands, holdThen, nameIs, printedCategories, printedFeatures, releasedCommandIds, skipThen } from "./xg3Common";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of ["XG3-023::max_field", "XG3-028::araburu", "XG3-029::urzard_note", "XG3-033::nanashi", "XG3-024::torinoid", "XG3-025::giganoid", "XG3-041::toorisugari"]) {
@@ -67,7 +68,7 @@ KEYWORDS["XG3-022::abareizer"] = (state, ctx) => {
     .filter((c) => {
       const cost = getDefinition(state.definitions, c.cardId)?.powerCost;
       if (cost === undefined) return false;
-      const n = parsePowerCost(cost);
+      const n = powerCostOf(state, c);
       return Number.isFinite(n) && n <= dinos && selectableEnemy(state, ctx.playerId, "XG3-022", c);
     })
     .map((c) => c.instanceId);

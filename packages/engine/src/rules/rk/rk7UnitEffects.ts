@@ -36,6 +36,7 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { isUnitNow } from "../unitNow";
 import { registerDeckRevealContinuation, startDeckTopSwaps, swapsBeforeConfirm } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -246,7 +247,7 @@ CHOICE_RESOLVERS[CHALICE_ARROW_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const picked = pickShown(state, playerId, instanceId);
   if (!picked.shown) return { state: picked.state };
-  const costs = picked.shown.map((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost));
+  const costs = picked.shown.map((c) => powerCostOf(state, c));
   const same = costs.every((n) => Number.isFinite(n) && n === costs[0]);
   const log = logFor(state, playerId, "RK-127", `${CHALICE_ARROW_EFFECT_ID}:${picked.shown.map((c) => cardName(state.definitions, c.cardId)).join(",")}`);
   const cleared = close(state, pending);
@@ -721,7 +722,7 @@ function applyRiderShooting(state: GameState, ctx: GrantKeywordContext): GrantKe
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (!def || resolveRushAdditionalCondition(c.cardId, def as never)) return false;
-      return parsePowerCost(def.powerCost) <= limit && selectableEnemy(state, ctx.playerId, "RK-136", c);
+      return powerCostOf(state, c) <= limit && selectableEnemy(state, ctx.playerId, "RK-136", c);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk136:no_targets" };
@@ -891,9 +892,9 @@ function applyDenebicBuster(state: GameState, ctx: GrantKeywordContext): GrantKe
 function denebicReveal(state: GameState, actorId: PlayerId, pending: PendingEffectChoice, meta: NonNullable<PendingEffectChoice["rk7Meta"]>): { state: GameState; choice?: PendingEffectChoice } {
   const top = state.players[actorId].deck[0];
   if (!top) return { state };
-  const cost = parsePowerCost(getDefinition(state.definitions, top.cardId)?.powerCost);
+  const cost = powerCostOf(state, top);
   const ids = fieldUnits(state, actorId)
-    .filter((c) => Number.isFinite(cost) && parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost) === cost)
+    .filter((c) => Number.isFinite(cost) && powerCostOf(state, c) === cost)
     .map((c) => c.instanceId);
   // オモテにしたカードは公開情報。撃破する（必ず選ぶ）なら捨札、撃破しなかったら手札に加える。
   state = recordReveal(state, {

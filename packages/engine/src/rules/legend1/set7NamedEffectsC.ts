@@ -28,6 +28,7 @@ import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { fireAkaRedSoulNc } from "./set6AuditFixes";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -258,10 +259,10 @@ CHOICE_RESOLVERS[REVOLVER_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!picked) return { error: "invalid_target" };
   // すべてオモテにする。
   let next = patchPlayer(state, justiceOwner, (p) => ({ ...p, discard: p.discard.map(strip) }));
-  const limit = parsePowerCost(getDefinition(state.definitions, picked.cardId)?.powerCost ?? 0);
+  const limit = powerCostOf(state, picked, 0);
   // 相手（選んだプレイヤー）のユニットのうち、必要パワーの数字が limit 以下のもの。
   const ids = fieldUnits(next, playerId)
-    .filter((c) => parsePowerCost(getDefinition(next.definitions, c.cardId)?.powerCost ?? 0) <= limit)
+    .filter((c) => powerCostOf(next, c, 0) <= limit)
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RS-475", `${REVOLVER_PICK_EFFECT_ID}:${cardName(state.definitions, picked.cardId)}:${limit}`);
   if (ids.length === 0) return { state: finish(next, pending), log };
@@ -1198,7 +1199,7 @@ CHOICE_RESOLVERS[QUIZ_DECLARE_EFFECT_ID] = (state, playerId, instanceId) => {
   const revealedId = pending.selectedInstanceIds?.[0] ?? "";
   const card = state.players[ownerId].power.find((c) => c.instanceId === revealedId);
   if (!card) return { error: "invalid_target" };
-  const actual = parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost ?? 0);
+  const actual = powerCostOf(state, card, 0);
   // オモテにする。
   let next = patchPlayer(state, ownerId, (p) => ({
     ...p,

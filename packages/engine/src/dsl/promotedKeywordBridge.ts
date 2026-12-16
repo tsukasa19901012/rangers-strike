@@ -634,7 +634,9 @@ export function promotedDefenderBlocksAttack(
   defenderPlayerId: PlayerId,
   defenderInstanceId: string,
 ): boolean {
-  const attacker = findInZone(state.players[attackerPlayerId], "battle", attackerInstanceId);
+  const attacker =
+    findInZone(state.players[attackerPlayerId], "battle", attackerInstanceId) ??
+    findInZone(state.players[attackerPlayerId], "rush", attackerInstanceId); // ウイングはラッシュエリアからアタックする
   const defender =
     findInZone(state.players[defenderPlayerId], "battle", defenderInstanceId) ??
     findInZone(state.players[defenderPlayerId], "rush", defenderInstanceId);
@@ -736,7 +738,9 @@ export function promotedAttackerCannotTarget(
   defenderPlayerId: PlayerId,
   defenderInstanceId: string,
 ): boolean {
-  const attacker = findInZone(state.players[attackerPlayerId], "battle", attackerInstanceId);
+  const attacker =
+    findInZone(state.players[attackerPlayerId], "battle", attackerInstanceId) ??
+    findInZone(state.players[attackerPlayerId], "rush", attackerInstanceId); // ウイングはラッシュエリアからアタックする
   const defender =
     findInZone(state.players[defenderPlayerId], "battle", defenderInstanceId) ??
     findInZone(state.players[defenderPlayerId], "rush", defenderInstanceId);

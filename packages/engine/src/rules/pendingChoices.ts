@@ -6,7 +6,6 @@ import { deckLookChoice, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
 import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
-import { redRacerPowerCostBonus } from "../core/power";
 import { isSet6LowChoiceEffect, tryResolveSet6LowChoice, trySkipSet6LowChoice } from "./legend1/set6NamedEffects348";
 import {
   beginDestroyTriggerHold,
@@ -295,6 +294,7 @@ import {
   applyMegasuringuEnemyRushSBpDebuff,
 } from "./batch06FieldEffects";
 import { gateReveal } from "./revealGate";
+import { powerCostOf } from "./fieldUnitPowerCost";
 
 export type RequestDrawResult =
   | { state: GameState; pending: false; drawn: boolean }
@@ -1083,7 +1083,7 @@ export function startEnterHoldEnemyPowerLeDamageChoice(
       if (!isSelectableByOpponentEffect(state, params.playerId, card.instanceId, params.sourceCardId)) continue;
       const def = getDefinition(state.definitions, card.cardId);
       if (def?.type !== "unit") continue;
-      if (parsePowerCost(def.powerCost ?? 99) <= maxCost) {
+      if (powerCostOf(state, card, 99) <= maxCost) {
         valid.push(card.instanceId);
       }
     }
@@ -2020,7 +2020,7 @@ export function startSagasSniperChoice(
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit") return false;
-      return parsePowerCost(def.powerCost ?? 99) <= params.maxPowerCost;
+      return powerCostOf(state, c, 99) <= params.maxPowerCost;
     })
     .map((c) => c.instanceId);
 
@@ -4953,11 +4953,11 @@ export function applyEffectChoiceSelect(
             findInZone(owner, "rush", instanceId)?.card;
           if (!card) return { error: "invalid_target" };
           const def = getDefinition(state.definitions, card.cardId);
-          const maxPowerCost = parsePowerCost(def?.powerCost ?? 99);
+          const maxPowerCost = powerCostOf(state, card, 99);
           const enemyId = opponent(pending.playerId);
           const enemyTargets = state.players[enemyId].battle
             .filter((c) => isSmallUnit(state.definitions, c))
-            .filter((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost ?? 99) <= maxPowerCost)
+            .filter((c) => powerCostOf(state, c, 99) <= maxPowerCost)
             .filter((c) => isSelectableByOpponentEffect(state, pending.playerId, c.instanceId, pending.sourceCardId, pending.playerId))
             .map((c) => c.instanceId);
           if (enemyTargets.length === 0) {
@@ -5432,10 +5432,8 @@ export function applyEffectChoiceSelect(
             "no_discard",
           );
         }
-        // RS-375 レッドレーサー（2nd）: 自軍エリアにあれば、パワーゾーンから捨札にしたユニットカードの必要パワーは1増えたものとして参照する。
-        const powerCost =
-          parsePowerCost(getDefinition(state.definitions, discarded.cardId)?.powerCost ?? 99) +
-          redRacerPowerCostBonus(state, pending.playerId, discarded.cardId);
+        // RS-375 レッドレーサー（2nd）: 自軍エリアにあれば、パワーゾーンから捨札にしたユニットカードの必要パワーは1増えたものとして参照する（powerCostOf が足す）。
+        const powerCost = powerCostOf(state, discarded, 99);
         const enemyId = opponent(pending.playerId);
         const targets = findEnemySWithPowerCost(state, enemyId, powerCost).map(
           (c) => c.instanceId,

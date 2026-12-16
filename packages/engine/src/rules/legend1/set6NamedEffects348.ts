@@ -32,6 +32,7 @@ import { registerOptionalEffect } from "../optionalEffects";
 import { afterCommandCardsLeft, commandLeaveRefillWouldOpen, registerCommandLeaveRefillSelfHandled } from "../commandLeaveRefill";
 import { rk16NamedTextNegated } from "../rk/rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 type ChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -246,7 +247,7 @@ function beginTwinCamCrash(state: GameState, ctx: GrantKeywordContext): GameStat
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit") return false;
-      return def.bp === 2000 || parsePowerCost(def.powerCost) === 2 || hasComboNumber(c.cardId, state, 2);
+      return def.bp === 2000 || powerCostOf(state, c) === 2 || hasComboNumber(c.cardId, state, 2);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
@@ -271,7 +272,7 @@ CHOICE_SKIPPERS[TWIN_CAM_CRASH_EFFECT_ID] = skipChoice("RS-375", TWIN_CAM_CRASH_
 // RS-356 デンジイエロー【ハンマーパンチ】（NC: CN5）
 // 「次の相手ターン、必要パワーの数字が3以下の敵軍ユニットは、ターンが終わるまでバトルエリアに出られない。」（atwiki/page-544）
 // 相手側に「次のターン」のルール修飾子を置く（相手のターンに turn へ繰り上がり、そのターンの終わりに消える）。
-// 場のユニットの必要パワーは RS-375 の※を受けない（faq-card-6 RS-375 Q）— 印刷値で判定する。
+// 場のユニットの必要パワーは RS-375 の※を受けない（faq-card-6 RS-375 Q）。花忍者ラン【忍法花爆弾】等で変わった数字は読む（rules/fieldUnitPowerCost.ts）。
 
 const HAMMER_PUNCH_RULE = "rs356_hammer_punch";
 
@@ -280,7 +281,7 @@ export function hammerPunchBlocksEntry(state: GameState, playerId: PlayerId, uni
   if (!hasTurnRuleModifier(state.players[playerId], HAMMER_PUNCH_RULE)) return false;
   const def = getDefinition(state.definitions, unit.cardId);
   if (!def || def.powerCost === undefined) return false;
-  return parsePowerCost(def.powerCost) <= 3;
+  return powerCostOf(state, unit) <= 3;
 }
 
 function applyHammerPunch(state: GameState, ctx: GrantKeywordContext): GameState {
@@ -331,7 +332,7 @@ export function openDaidenjinBoomerangIfReady(state: GameState, phasePlayerId: P
     const ids = fieldUnits(next, enemyId)
       .filter((c) => {
         const def = getDefinition(next.definitions, c.cardId);
-        return def?.type === "unit" && def.powerCost !== undefined && parsePowerCost(def.powerCost) <= entry!.cost;
+        return def?.type === "unit" && def.powerCost !== undefined && powerCostOf(next, c) <= entry!.cost;
       })
       .map((c) => c.instanceId);
     if (ids.length === 0) continue;

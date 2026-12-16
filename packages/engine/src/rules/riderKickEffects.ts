@@ -20,6 +20,7 @@ import { opponent, updatePlayer } from "../core/helpers";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { openEffectChoice } from "./pendingChoices";
 import { legend3EffectiveSp } from "./legend3/fieldEffects";
+import { powerCostOf } from "./fieldUnitPowerCost";
 
 /** 敵軍 S ユニット（バトル + ラッシュ）を列挙。 */
 function enemyStackUnits(state: GameState, playerId: PlayerId) {
@@ -42,7 +43,7 @@ function hasSp1(state: GameState, ownerId: PlayerId, instance: CardInstance): bo
 function hasPowerOneTwoThree(state: GameState, playerId: PlayerId): boolean {
   const faceUp = state.players[playerId].power.filter((c) => !c.faceDown);
   const digits = new Set(
-    faceUp.map((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost)),
+    faceUp.map((c) => powerCostOf(state, c)),
   );
   return digits.has(1) && digits.has(2) && digits.has(3);
 }
@@ -90,7 +91,7 @@ function beginRiderSlash(state: GameState, ctx: GrantKeywordContext): GameState 
   const targets = enemyStackUnits(state, ctx.playerId).filter((c) => {
     const d = getDefinition(state.definitions, c.cardId);
     return (
-      parsePowerCost(d?.powerCost) === 1 ||
+      powerCostOf(state, c) === 1 ||
       d?.comboNumber === 1 ||
       hasSp1(state, opponent(ctx.playerId), c)
     );
@@ -144,7 +145,7 @@ function beginRiderKickDiscardPowerSp1(
   if (!selfId || !hasPowerOneTwoThree(state, ctx.playerId)) return null;
   const faceUp = state.players[ctx.playerId].power.filter((c) => {
     if (c.faceDown) return false;
-    const digit = parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost);
+    const digit = powerCostOf(state, c);
     return digit === 1 || digit === 2 || digit === 3;
   });
   if (faceUp.length === 0) return null;

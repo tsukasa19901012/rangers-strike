@@ -523,6 +523,28 @@ export function choiceViewedDeckIds(state: GameState, choice: PendingChoice): st
   return [...new Set(ids)].filter((id) => inDeck.has(id) && !options.has(id));
 }
 
+/**
+ * Cards in the other player's hand that an effect choice shows its chooser besides the cards it offers: 「相手の手札を見て…」
+ * (RS-185 カーナビック, RS-588/RS-590, and the look-only window engine rules/deckLook.ts handLookChoice), and the cards picked
+ * without looking that both players then see (RS-594 ガンパード). Report 2026-12-16 「RS-185 のカーナビックで相手の手札を確認
+ * できない」: the window showed only the deck cards it viewed. Cards picked without looking (RK-228 「見ないで1枚選んで」) are
+ * not in viewedInstanceIds, so they stay hidden.
+ */
+export function choiceViewedHandIds(state: GameState, choice: PendingChoice): string[] {
+  if (choice.revealGate || !state.players?.player1 || !state.players.player2) return [];
+  const other = choice.playerId === "player1" ? "player2" : "player1";
+  const inHand = new Set(state.players[other].hand.map((c) => c.instanceId));
+  const options = new Set(choice.validInstanceIds);
+  return [...new Set(choice.viewedInstanceIds ?? [])].filter((id) => inHand.has(id) && !options.has(id));
+}
+
+/** Whether the chooser of an effect choice looks at this card of the other player's hand (drawn face up in the window). */
+export function choiceSeesHandCard(state: GameState, choice: PendingChoice, instanceId: string): boolean {
+  if (choice.revealGate || !state.players?.player1 || !state.players.player2) return false;
+  const other = choice.playerId === "player1" ? "player2" : "player1";
+  return (choice.viewedInstanceIds ?? []).includes(instanceId) && state.players[other].hand.some((c) => c.instanceId === instanceId);
+}
+
 /** Whose deck a card is in, if it is in a deck. */
 export function deckOwnerOf(state: GameState, instanceId: string): PlayerId | undefined {
   return (["player1", "player2"] as const).find((p) => state.players?.[p]?.deck.some((c: { instanceId: string }) => c.instanceId === instanceId));

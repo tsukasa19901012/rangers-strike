@@ -28,6 +28,7 @@ import { filterEffectRushCandidates, startEffectRush } from "../effectRush";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -236,10 +237,10 @@ export function openRk4BeforeFlip(state: GameState, damagedPlayerId: PlayerId, f
   const costs = new Set(
     state.players[damagedPlayerId].power
       .filter((c) => flipIds.includes(c.instanceId))
-      .map((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost)),
+      .map((c) => powerCostOf(state, c)),
   );
   const ids = fieldUnits(state, damagedPlayerId)
-    .filter((c) => costs.has(parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost)) && selectableEnemy(state, strikerId, "RK-066", c))
+    .filter((c) => costs.has(powerCostOf(state, c)) && selectableEnemy(state, strikerId, "RK-066", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return null;
   return openEffectChoice(state, {
@@ -283,7 +284,7 @@ function venoCrashTargets(state: GameState, playerId: PlayerId): string[] {
   return enemy.command
     .filter((c) => {
       if (!isUnitCard(state, c.cardId)) return false;
-      const cost = parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost);
+      const cost = powerCostOf(state, c);
       return Number.isFinite(cost) && cost <= enemy.damage;
     })
     .map((c) => c.instanceId);
@@ -434,7 +435,7 @@ function applyKickHopper(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const enemyId = opponent(ctx.playerId);
   const count = state.players[enemyId].rush.filter((c) => isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c)).length;
   const ids = smallFieldUnits(state, enemyId)
-    .filter((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost) === count && selectableEnemy(state, ctx.playerId, "RK-071", c))
+    .filter((c) => powerCostOf(state, c) === count && selectableEnemy(state, ctx.playerId, "RK-071", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk071:no_targets" };
   return {
