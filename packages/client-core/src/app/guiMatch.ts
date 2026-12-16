@@ -15,7 +15,7 @@ import { CPU, HUMAN } from "../engineApi";
 import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
 import type { ActionOption, GameSession, StepResult } from "../session/session";
-import { ACTION_LABELS, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
+import { ACTION_LABELS, choiceSeesHandCard, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
 import { TYPE_LABELS, cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
@@ -1921,8 +1921,11 @@ export class GuiMatch {
           const at = locateInstance(state, item.id)!;
           const viewing = item.items.length === 0;
           const viewNote = sideCaption(at) ?? viewNoteOf(item.id);
-          // A card the human is looking at is face up to them, even from the enemy deck.
-          const tile = cardTile(this.engine, state, viewing ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
+          // A card the human is looking at is face up to them, even from the enemy deck. So is a card of the enemy hand that the
+          // choice lets them look at and pick (RS-185 カーナビック's counters: they were drawn face down, 2026-12-16 report).
+          const pendingChoice = state.pendingEffectChoice;
+          const seesHand = !!pendingChoice && pendingChoice.playerId === HUMAN && choiceSeesHandCard(state, pendingChoice, item.id);
+          const tile = cardTile(this.engine, state, viewing || seesHand ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           const index = this.dialogOffset + slot;
           const rect = { x: base.x + 4 + (slot % per) * (g.tileW + g.tileGap), y: y + Math.floor(slot / per) * (g.tileH + g.lineHeight + 2), w: g.tileW, h: g.tileH };
           cards.push({

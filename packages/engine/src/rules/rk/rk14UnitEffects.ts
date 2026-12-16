@@ -39,6 +39,7 @@ import { applyMajikiStack } from "../legend1/otherLinesNamedEffects";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { RK14_DELTA_MOVER_RULE, rk14ActsAsVehicle } from "./rk14Fields";
 import { gateReveal } from "../revealGate";
+import { recordReveal, revealedCards } from "../revealNotice";
 import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
@@ -446,7 +447,8 @@ CHOICE_RESOLVERS[BAZU_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!card) return { error: "invalid_target" };
   const d = getDefinition(state.definitions, card.cardId);
   const isS = d?.type === "unit" && unitSizeOf(state.definitions, card) === "S";
-  let next = close(state, pending);
+  // 「選んだカードをお互いに見て」— 両プレイヤーに公開する（Sユニットでなければ手札に残る。2026-12-16 RS-185 報告の横展開）。
+  let next = recordReveal(close(state, pending), { playerId, ownerId: enemyId, sourceCardId: "RK-276", effectLabel: "キョクギンジャンママ", from: "hand", cards: revealedCards([card], isS ? "rush" : "stay") });
   if (isS) {
     next = patchPlayer(next, enemyId, (p) => ({
       ...p,

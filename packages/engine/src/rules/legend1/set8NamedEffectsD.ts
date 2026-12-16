@@ -6,7 +6,7 @@
  * - 継続効果（SP・BP・アタックの制限・効果名を持つテキストの無効・「可能ならバトルエリアに出る」の無効）。
  * 構成は rules/legend1/set7NamedEffectsD.ts と同じ。
  */
-import { openDeckLook } from "../deckLook";
+import { handLookChoice, openDeckLook } from "../deckLook";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { canAttackDefender } from "../legend3/restrictions";
@@ -478,6 +478,8 @@ function finishGunpardPick(state: GameState, pending: PendingEffectChoice, selec
   let next = patchPlayer(close(state, pending), enemyId, (p) =>
     addNextTurnRuleModifier(p, `${GUNPARD_RETURN_RULE_PREFIX}${pending.sourceInstanceId ?? "rs594"}:${state.turn}`, { sourceCardId: "RS-594" }),
   );
+  // 「選んだカードをお互いで見る」— 両プレイヤーに公開する（S ユニットがなくても見せる。2026-12-16 RS-185 報告の横展開）。
+  next = recordReveal(next, { playerId: pending.playerId, ownerId: enemyId, sourceCardId: "RS-594", effectLabel: "ガンパードガン", from: "hand", cards: revealedCards(shown, "stay") });
   // お互いに見たカードの中から選ぶので、「相手に選ばれない」を持つカードは選べない（ユーザー決定 2026-10-19
   // 「ゾーンだけでなく手札等からでも面（オモテ）状態のカードから選ぶ場合は「相手に選ばれない」が効く」。docs/rules/README.md §5.7 j）。
   // 見ないで選ぶ最初の3枚は外さない（手札を見ていない）。
@@ -870,7 +872,12 @@ CHOICE_RESOLVERS[SOUL_ART_EFFECT_ID] = (state, playerId) => {
     .filter((c) => borrowKinds(state, c.cardId, allowRc).length > 0 && !cardNotSelectableByOpponent(c.cardId))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, pending.sourceCardId, `${SOUL_ART_EFFECT_ID}:look`);
-  if (ids.length === 0) return { state: finish(state, pending), log };
+  if (ids.length === 0) {
+    // 選べるカードがなくても、見た相手の手札を見せる（見るだけの窓。rules/deckLook.ts handLookChoice。2026-12-16 RS-185 の横展開）。
+    const look = handLookChoice(state, pending, pending.sourceCardId, opponent(playerId));
+    if (!look) return { state: finish(state, pending), log };
+    return { state: openEffectChoice(close(state, pending), { ...look, resumeChoice: pending.resumeChoice }), log };
+  }
   return {
     state: openEffectChoice(close(state, pending), {
       ...pending,

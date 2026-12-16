@@ -735,6 +735,35 @@ describe("RS-185 カーナビック", () => {
     expect(s.players.player2.damage).toBe(0);
   });
 
+  // ユーザー報告（2026-12-16）「RS-185 のカーナビックで相手の手札を確認できない」。
+  it("RS-185: カウンターがあるときの選択は、相手の手札の全部を見ているカード（viewedInstanceIds）として持つ（出典: RS-185 本文「相手の手札を見て」・2026-12-16 報告）", () => {
+    const s = playOp(navi([inst("RS-184", "x"), inst("TST-OP", "y")]), "player1", "RS-185:c").state;
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual(["RS-184:x"]);
+    expect([...(s.pendingEffectChoice?.viewedInstanceIds ?? [])].sort()).toEqual(["RS-184:x", "TST-OP:y"]);
+  });
+
+  it("RS-185: カウンターがなくても相手の手札を見る窓が開き、「見終わる」（選ばない）で閉じる。カードは動かない（出典: RS-185 本文「相手の手札を見て」・2026-12-16 報告）", () => {
+    const r = playOp(navi([inst("TST-OP", "y"), inst("TST-UNIT-0", "u")]), "player1", "RS-185:c");
+    expect(r.ok).toBe(true);
+    const p = r.state.pendingEffectChoice;
+    expect(p?.effectId).toBe("hand_look");
+    expect(p?.playerId).toBe("player1");
+    expect(p?.validInstanceIds).toEqual([]);
+    expect([...(p?.viewedInstanceIds ?? [])].sort()).toEqual(["TST-OP:y", "TST-UNIT-0:u"]);
+    expect(legalOfType(r.state, "skip_effect_choice")).toHaveLength(1);
+    expect(zoneOf(r.state, "player1", "RS-185:c")).toBe("discard");
+    const s = declineEffect(r.state, "player1");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player2.hand.map((c) => c.instanceId).sort()).toEqual(["TST-OP:y", "TST-UNIT-0:u"]);
+    expect(s.players.player2.damage).toBe(0);
+  });
+
+  it("RS-185: 相手の手札が0枚なら、見る窓は開かない（出典: RS-185 本文）", () => {
+    const r = playOp(navi([]), "player1", "RS-185:c");
+    expect(r.ok).toBe(true);
+    expect(r.state.pendingEffectChoice).toBeUndefined();
+  });
+
   // カーナビックはカウンターではないので、自軍ラッシュフェイズに使える（R-RUSHPH-01）。
   it("RS-185: ※カウンターではない — 自軍ラッシュフェイズに使える（出典: atwiki/page-389・R-RUSHPH-01）", () => {
     const s = navi([inst("RS-184", "x")]);

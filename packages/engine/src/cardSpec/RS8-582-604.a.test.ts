@@ -762,6 +762,28 @@ describe("RS-588 大いなる獣　レイ", () => {
     expect(s.players.player1.hand).toHaveLength(0);
     expect(s.players.player2.hand).toHaveLength(2);
   });
+
+  // 2026-12-16「RS-185 のカーナビックで相手の手札を確認できない」の横展開: 見ると選んだら、選べるカードがなくても手札を見せる。
+  it("RS-588: 【術魂】見ると選んで NC を持つ S ユニットがなくても、相手の手札を見る窓が開き、「見終わる」で閉じる（出典: RS-588 本文「相手の手札を見てもよい」・2026-12-16 RS-185 報告の横展開）", () => {
+    const s0 = st({
+      player1: { battle: fill(4), rush: [inst("RS-588", "r")], deck: deckCards(5) },
+      player2: { hand: [inst("TST-OP", "eo"), inst("TST-UNIT-0", "nocn")], deck: deckCards(3, "e") },
+    });
+    let s = pick(enterSeq(s0, ["RS-588:r"]), "RS-588:r");
+    expect(s.pendingEffectChoice?.effectId).toBe("hand_look");
+    expect([...(s.pendingEffectChoice?.viewedInstanceIds ?? [])].sort()).toEqual(["TST-OP:eo", "TST-UNIT-0:nocn"]);
+    expect(choiceIds(s)).toEqual([]);
+    s = resolveAll(skip(s));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player2.hand).toHaveLength(2);
+    expect(s.players.player1.hand).toHaveLength(0);
+  });
+
+  it("RS-588: 【術魂】NC を持つカードがあるときの選択も、相手の手札の全部を見ているカードとして持つ（出典: RS-588 本文「相手の手札を見て」）", () => {
+    const s = pick(enterSeq(board(fill(4)), ["RS-588:r"]), "RS-588:r");
+    expect(choiceIds(s)).toEqual(["RS-059:blue"]);
+    expect([...(s.pendingEffectChoice?.viewedInstanceIds ?? [])].sort()).toEqual(["RS-059:blue", "TST-OP:eo"]);
+  });
 });
 
 // ===========================================================================

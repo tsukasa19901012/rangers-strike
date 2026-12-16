@@ -161,6 +161,18 @@ describe("RS-590 クエスター・レイ", () => {
     expect(s.players.player1.hand).toHaveLength(0);
   });
 
+  // 2026-12-16「RS-185 のカーナビックで相手の手札を確認できない」の横展開。
+  it("RS-590: 【グレイボンバー】見ると選んで選べるカードがなくても、相手の手札を見る窓が開き、「見終わる」で閉じる（出典: RS-590 本文「相手の手札を見てもよい」・2026-12-16 RS-185 報告の横展開）", () => {
+    const b = board(fill(4));
+    const s0 = { ...b, players: { ...b.players, player2: { ...b.players.player2, hand: [inst("XG3-066", "sa"), inst("TST-OP", "eo")] } } };
+    let s = pick(enterSeq(s0, ["RS-590:q"]), "RS-590:q");
+    expect(s.pendingEffectChoice?.effectId).toBe("hand_look");
+    expect([...(s.pendingEffectChoice?.viewedInstanceIds ?? [])].sort()).toEqual(["TST-OP:eo", "XG3-066:sa"]);
+    s = resolveAll(skip(s));
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player2.hand).toHaveLength(2);
+  });
+
   it.todo(
     "RS-590: 【グレイボンバー】RC を持つ S ユニットのカードを選べば、その RC の効果をこのユニットの効果として発動する（出典: atwiki/page-1200「ＮＣかＲＣを持つSユニット」）— RC を持つ S ユニットの RC 効果を手札から借りて発動させたかを公開 API で観測できる組み合わせがないため",
   );
@@ -491,6 +503,24 @@ describe("RS-594 ガンパード", () => {
     const s = resolveAll(enterSeq(s0, ["RS-594:gp"]), ["RK-054:rf", "TST-OP:eo"]);
     expect(zoneOf(s, "player2", "RK-054:rf")).toBe("hand");
     expect(s.players.player2.power).toHaveLength(0);
+  });
+
+  // 2026-12-16「RS-185 のカーナビックで相手の手札を確認できない」の横展開: 「選んだカードをお互いで見る」は両プレイヤーへの公開。
+  it("RS-594: 【ガンパードガン】選んだカードはお互いで見る — S ユニットがなくても公開として記録する（出典: atwiki/page-1203「選んだカードをお互いで見る」・2026-12-16 RS-185 報告の横展開）", () => {
+    const b = ncBoard();
+    const s0 = { ...b, players: { ...b.players, player2: { ...b.players.player2, hand: [inst("TST-OP", "eo"), inst("TST-OP", "eo2")] } } };
+    const s = resolveAll(enterSeq(s0, ["RS-594:gp"]), ["TST-OP:eo", "TST-OP:eo2"]);
+    const reveal = [...(s.lastReveal?.earlier ?? []), s.lastReveal].find((n) => n?.sourceCardId === "RS-594");
+    expect(reveal?.ownerId).toBe("player2");
+    expect(reveal?.cards.map((c) => c.instanceId).sort()).toEqual(["TST-OP:eo", "TST-OP:eo2"]);
+    expect(s.players.player2.hand).toHaveLength(2);
+  });
+
+  it("RS-594: 【ガンパードガン】S ユニットを選ぶ窓は、お互いで見たカードを見ているカードとして持つ（出典: atwiki/page-1203「選んだカードの中からSユニットのカードを1枚選び」）", () => {
+    let s = enterSeq(ncBoard(), ["RS-594:gp"]);
+    s = pick(pick(pick(s, "TST-UNIT-0:es"), "TST-OP:eo"), "TST-UNIT-2:em");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:es"]);
+    expect([...(s.pendingEffectChoice?.viewedInstanceIds ?? [])].sort()).toEqual(["TST-OP:eo", "TST-UNIT-0:es", "TST-UNIT-2:em"]);
   });
 
   it("RS-594: 【ガンパードガン】任意 — 選ばなければ相手の手札は変わらない（出典: atwiki/page-1203「選んでもよい」）", () => {
