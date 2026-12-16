@@ -7,6 +7,7 @@ import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import type { Xg7Flag } from "./xg7Types";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 export type ChoiceOutcome = { state: GameState; log?: string } | { error: string };
 export type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
@@ -61,11 +62,11 @@ export function hasColorFeature(state: Pick<GameState, "definitions">, cardId: s
 }
 
 /** 必要パワーの数字（「+」「-」を除く。数字がなければ NaN）。 */
-export function costNumberOf(state: Pick<GameState, "definitions">, cardId: string): number {
-  const cost = getDefinition(state.definitions, cardId)?.powerCost;
-  if (typeof cost === "number") return cost;
+export function costNumberOf(state: Pick<GameState, "definitions">, card: CardRef): number {
+  const cost = getDefinition(state.definitions, refCardId(card))?.powerCost;
+  if (typeof cost === "number") return withFieldCost(state, card, cost);
   const digits = String(cost ?? "").replace(/[^0-9]/g, "");
-  return digits === "" ? Number.NaN : Number(digits);
+  return withFieldCost(state, card, digits === "" ? Number.NaN : Number(digits));
 }
 
 /** 2枚の特徴のうち同じものの数。 */

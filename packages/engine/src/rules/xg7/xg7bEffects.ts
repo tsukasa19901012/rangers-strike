@@ -132,12 +132,12 @@ function applyChopperDraw(state: GameState, ctx: GrantKeywordContext): GrantKeyw
 }
 
 function bloomCandidates(state: GameState, playerId: PlayerId, entered: CardInstance): string[] {
-  const cost = costNumberOf(state, entered.cardId);
+  const cost = costNumberOf(state, entered);
   if (!Number.isFinite(cost)) return [];
   return state.players[playerId].hand
     .filter((c) => {
       if (!isUnitCard(state, c.cardId) || unitSizeOf(state.definitions, c) !== "M" || !categoriesOf(state, c.cardId).includes("WB")) return false;
-      const n = costNumberOf(state, c.cardId);
+      const n = costNumberOf(state, c);
       return Number.isFinite(n) && n < cost;
     })
     .map((c) => c.instanceId);
@@ -290,13 +290,13 @@ CHOICE_RESOLVERS[DISC_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const own = findField(state, playerId, instanceId);
   if (!own) return { error: "invalid_target" };
-  const cost = costNumberOf(state, own.cardId);
+  const cost = costNumberOf(state, own);
   const next = close(state, pending);
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
       const d = getDefinition(next.definitions, c.cardId);
-      const n = costNumberOf(next, c.cardId);
+      const n = costNumberOf(next, c);
       return !!d && rk1IsSmallNow(next, c) && Number.isFinite(n) && n > cost && !resolveRushAdditionalCondition(c.cardId, d) && selectableEnemy(next, playerId, "XG7-027", c);
     })
     .map((c) => c.instanceId);
@@ -356,7 +356,7 @@ function releaseUltimate(state: GameState, pending: PendingEffectChoice, selecte
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
-      const n = costNumberOf(next, c.cardId);
+      const n = costNumberOf(next, c);
       return Number.isFinite(n) && n <= selected.length && selectableEnemy(next, playerId, "XG7-028", c);
     })
     .map((c) => c.instanceId);
@@ -1068,10 +1068,10 @@ function applyLostSearch(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const numbers = paid
     .map((id) => [...p.command, ...p.battle, ...p.rush].find((c) => c.instanceId === id))
     .filter((c): c is CardInstance => !!c)
-    .map((c) => costNumberOf(state, c.cardId))
+    .map((c) => costNumberOf(state, c))
     .filter((n) => Number.isFinite(n));
   const ids = p.deck
-    .filter((c) => isUnitCard(state, c.cardId) && unitSizeOf(state.definitions, c) === "S" && numbers.includes(costNumberOf(state, c.cardId)))
+    .filter((c) => isUnitCard(state, c.cardId) && unitSizeOf(state.definitions, c) === "S" && numbers.includes(costNumberOf(state, c)))
     .map((c) => c.instanceId);
   // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
   if (ids.length === 0) return { state: openDeckLook(shuffleDeck(state, ctx.playerId), lookCtx(ctx), "XG7-045"), detail: "xg7045:no_targets" };

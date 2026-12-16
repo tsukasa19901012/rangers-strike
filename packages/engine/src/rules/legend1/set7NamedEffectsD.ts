@@ -136,15 +136,16 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
 
 /** 【宇宙忍法・重力無秩序】で置きかわったナンバー（対象外なら undefined）。 */
 export function gravityComboNumber(
-  state: Pick<GameState, "players">,
-  card: Pick<CardInstance, "spOverride" | "spModifier">,
+  state: Pick<GameState, "players" | "definitions">,
+  card: Pick<CardInstance, "spOverride" | "spModifier" | "cardId"> & Partial<Pick<CardInstance, "instanceId">>,
   definition: CardDefinition,
 ): number | undefined {
   if (typeof definition.comboNumber !== "number") return undefined;
   if (definition.sp !== undefined && definition.sp !== null) return undefined;
   if (card.spOverride !== undefined || (card.spModifier ?? 0) > 0) return undefined;
   if (!anyFieldHas(state, "RS-495")) return undefined;
-  return parsePowerCost(definition.powerCost);
+  // エリアのユニットは、花忍者ラン【忍法花爆弾】等で変わった必要パワーの数字（rules/fieldUnitPowerCost.ts）。
+  return powerCostOf(state, card, parsePowerCost(definition.powerCost));
 }
 
 /**

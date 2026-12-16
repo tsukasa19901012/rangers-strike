@@ -14,6 +14,7 @@
 import { getBattleEntryHoldCount, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 /** RK-320: このターンにストライクされた回数（payload: { count }。このターン）。 */
 export const RK16_STRUCK_RULE = "rk320_struck_count";
@@ -34,11 +35,12 @@ function named(state: Defs, cardId: string, name: string): boolean {
 }
 
 /** 必要パワーの数字（「+」「-」を除く）。 */
-export function rk16CostNumber(state: Defs, cardId: string): number {
+export function rk16CostNumber(state: Defs, card: CardRef): number {
+  const cardId = refCardId(card);
   const raw = def(state, cardId)?.powerCost;
-  if (typeof raw === "number") return raw;
+  if (typeof raw === "number") return withFieldCost(state, card, raw);
   const m = String(raw ?? "").match(/\d+/);
-  return m ? Number(m[0]) : Number.NaN;
+  return withFieldCost(state, card, m ? Number(m[0]) : Number.NaN);
 }
 
 function fieldCards(player: Pick<PlayerState, "battle" | "rush">): CardInstance[] {
@@ -130,7 +132,7 @@ export function rk16NamedTextNegated(state: Pick<GameState, "players" | "definit
   if (!isUnit(state, card)) return false;
   const onField = fieldCards(state.players[ownerId]).some((c) => c.instanceId === card.instanceId);
   if (!onField) return false;
-  const n = rk16CostNumber(state, card.cardId);
+  const n = rk16CostNumber(state, card);
   if (!Number.isFinite(n) || n > 2) return false;
   return (["player1", "player2"] as const).some((pid) =>
     fieldCards(state.players[pid]).some((c) => c.instanceId !== card.instanceId && isSameCardIdentity(c.cardId, "RK-334")),
@@ -144,7 +146,7 @@ export function rk16NamedTextNegated(state: Pick<GameState, "players" | "definit
 export function rk16CanDeployFromCommand(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, card: CardInstance): boolean {
   if (!isSameCardIdentity(card.cardId, "RK-320")) return false;
   const costs = new Set(
-    state.players[playerId].command.filter((c) => c.instanceId !== card.instanceId).map((c) => rk16CostNumber(state, c.cardId)),
+    state.players[playerId].command.filter((c) => c.instanceId !== card.instanceId).map((c) => rk16CostNumber(state, c)),
   );
   return costs.has(1) && costs.has(9) && costs.has(3);
 }

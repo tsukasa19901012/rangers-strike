@@ -188,7 +188,7 @@ export function xg1eAfterAction(before: GameState, after: GameState, _action: Ga
 const BLUE_FLASH_EFFECT_ID = "xg1_083_blue_flash";
 
 XG1_KEYWORDS["XG1-083::blue_flash"] = (state, ctx) => {
-  const ids = state.players[opponent(ctx.playerId)].power.filter((c) => !c.faceDown && costNumber(state, c.cardId) <= 3).map((c) => c.instanceId);
+  const ids = state.players[opponent(ctx.playerId)].power.filter((c) => !c.faceDown && costNumber(state, c) <= 3).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg1_083:no_targets" };
   return { state: openAfter(state, pickOne(ctxBase(ctx), "XG1-083", BLUE_FLASH_EFFECT_ID, ids, true)), detail: BLUE_FLASH_EFFECT_ID };
 };
@@ -776,7 +776,7 @@ registerHold(SAITEN_HOLD_EFFECT_ID, (state, pending, holdIds) => {
   const target = pending.xg1Meta?.target;
   const cmd = state.players[pending.playerId].command.find((c) => c.instanceId === holdIds[0]);
   if (!target || !cmd) return proceed(state, pending);
-  const cost = costNumber(state, cmd.cardId);
+  const cost = costNumber(state, cmd);
   const next = patchPlayer(state, pending.playerId, (p) => ({
     ...p,
     modifiers: [...(p.modifiers ?? []), { kind: "rule", ruleId: XG1_099_SAITEN_RULE, scope: "turn", sourceCardId: "XG1-099", payload: { instanceId: target, cost } }],

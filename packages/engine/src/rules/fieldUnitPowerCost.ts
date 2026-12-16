@@ -7,7 +7,7 @@
  * - XG1-099 ガンツ先生【採点】「このターン、選んだユニットの必要パワーの数字は、ホールドした自軍コマンドの必要パワーの数字になる」（rules/xg1/xg1eEffects.ts）
  * - XG5-003 ゴーグルブルー【ブルージェットダッシュ】「このターン、敵軍ユニットの必要パワーの数字は1少なくなる」（0より少なくならない。rules/promotedNcEffects.ts）
  *
- * 手札・山札・パワーゾーン等のカードの必要パワーはこれらの効果を受けない（ラッシュするときの必要パワーは core/power.ts）。
+ * 手札・山札・パワーゾーン等のカードと、エリアのビークルの必要パワーはこれらの効果を受けない（ラッシュするときの必要パワーは core/power.ts）。
  * 依存の輪を作らないよう、記録の ID はここでは文字列で読む（定義はそれぞれのファイル）。
  */
 import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../types/game";
@@ -42,9 +42,11 @@ export function fieldUnitPowerCost(
   const def = getDefinition(state.definitions, card.cardId);
   if (def?.powerCost === undefined && fallback !== undefined) return fallback;
   let cost = parsePowerCost(def?.powerCost);
+  // 「ユニット」はバトルエリアとラッシュエリアにいるユニットカードだけ（2026-12-16 ユーザー指定）。ビークル等は変わらない。
+  if (def?.type !== "unit") return cost;
   const enemyId = otherPlayer(ownerId);
   // RS-460: 宣言したプレイヤーの敵軍の S ユニット。
-  if (def?.type === "unit" && def.size === "S") {
+  if (def.size === "S") {
     const declared = (turnRule(state, enemyId, FLOWER_BOMB_RULE)?.payload as { declaredCost?: unknown } | undefined)?.declaredCost;
     if (typeof declared === "number") cost = declared;
   }
@@ -86,4 +88,17 @@ export function powerCostOf(
   const raw = getDefinition(state.definitions, cardId)?.powerCost;
   if (raw === undefined && fallback !== undefined) return fallback;
   return parsePowerCost(raw);
+}
+
+/** カード ID か、カードそのもの（エリアのユニットならいまの必要パワーを読む）。 */
+export type CardRef = string | (Pick<CardInstance, "cardId"> & Partial<Pick<CardInstance, "instanceId">>);
+export const refCardId = (card: CardRef): string => (typeof card === "string" ? card : card.cardId);
+
+/**
+ * 印刷された必要パワーの数字 printed を、card がエリアのユニットならいまの数字に直す（各弾の costNumber 等から使う）。
+ * カード ID だけのとき・数字が無いとき・players の無い state では printed のまま。
+ */
+export function withFieldCost(state: Pick<GameState, "definitions"> & Partial<Pick<GameState, "players">>, card: CardRef, printed: number): number {
+  if (typeof card === "string" || !card.instanceId || !state.players || !Number.isFinite(printed)) return printed;
+  return powerCostOf(state as View, card, printed);
 }

@@ -95,7 +95,7 @@ function ownRushIdle(state: GameState, playerId: PlayerId): boolean {
 
 /** 必要パワーの数字の大きい順（同じなら今の並び）。 */
 function byCostDesc(state: GameState, cards: CardInstance[]): CardInstance[] {
-  return cards.map((c, i) => ({ c, i })).sort((a, b) => costNumber(state, b.c.cardId) - costNumber(state, a.c.cardId) || a.i - b.i).map((x) => x.c);
+  return cards.map((c, i) => ({ c, i })).sort((a, b) => costNumber(state, b.c) - costNumber(state, a.c) || a.i - b.i).map((x) => x.c);
 }
 
 function hasMorph(state: GameState, cardId: string): boolean {
@@ -393,7 +393,7 @@ function orphnochTargets(state: GameState, playerId: PlayerId, limit: number, pi
   return byCostDesc(
     state,
     state.players[enemyId].battle.filter(
-      (c) => isUnitDef(state, c.cardId) && isSmall(state, c) && costNumber(state, c.cardId) <= limit && !picked.includes(c.instanceId) && selectableEnemy(state, playerId, "XG6-049", c),
+      (c) => isUnitDef(state, c.cardId) && isSmall(state, c) && costNumber(state, c) <= limit && !picked.includes(c.instanceId) && selectableEnemy(state, playerId, "XG6-049", c),
     ),
   ).map((c) => c.instanceId);
 }
@@ -401,7 +401,7 @@ function orphnochTargets(state: GameState, playerId: PlayerId, limit: number, pi
 CHOICE_RESOLVERS[ORPHNOCH_HAND] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
-  const limit = costNumber(state, card.cardId);
+  const limit = costNumber(state, card);
   const next = patchPlayer(close(state, pending), playerId, (p) => ({
     ...p,
     hand: p.hand.filter((c) => c.instanceId !== instanceId),
@@ -464,7 +464,7 @@ function finishTryPick(state: GameState, pending: PendingEffectChoice, ids: stri
   const chooser = pending.playerId;
   const owner = pending.xg6Meta?.targetPlayerId ?? chooser;
   const shown = state.players[chooser].hand.filter((c) => ids.includes(c.instanceId));
-  const sum = shown.reduce((n, c) => n + costNumber(state, c.cardId), 0);
+  const sum = shown.reduce((n, c) => n + costNumber(state, c), 0);
   let next = recordReveal(close(state, pending), { playerId: chooser, ownerId: chooser, sourceCardId: "XG6-050", effectLabel: "試させてもらいますよ", from: "hand", cards: revealedCards(shown, "stay") });
   const log = logFor(state, chooser, "XG6-050", `${TRY_PICK}:sum:${sum}`);
   if (pending.xg6Meta?.step === "owner") {
@@ -675,7 +675,7 @@ function applyToraClaw(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const ids = fieldCards(state, enemyId)
     .filter((c) => {
       const t = def(state, c.cardId)?.type;
-      return (t === "unit" || t === "vehicle") && costNumber(state, c.cardId) > power && selectableEnemy(state, ctx.playerId, "XG6-057", c);
+      return (t === "unit" || t === "vehicle") && costNumber(state, c) > power && selectableEnemy(state, ctx.playerId, "XG6-057", c);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6057:no_target" };
@@ -1013,10 +1013,10 @@ XG6_ACTIVATIONS.push({
 CHOICE_RESOLVERS[FORTRESS_DISCARD] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
-  const limit = costNumber(state, card.cardId);
+  const limit = costNumber(state, card);
   const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c !== card), discard: [...p.discard, stripForZone(card)] }));
   const ids = next.players[playerId].discard
-    .filter((c) => c.instanceId !== instanceId && features(next, c.cardId).includes("メカ") && costNumber(next, c.cardId) <= limit)
+    .filter((c) => c.instanceId !== instanceId && features(next, c.cardId).includes("メカ") && costNumber(next, c) <= limit)
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG6-064", `${FORTRESS_DISCARD}:${instanceId}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };

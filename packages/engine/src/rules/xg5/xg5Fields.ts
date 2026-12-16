@@ -18,6 +18,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../
 import type { Xg5Flag } from "./xg5Types";
 import { hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { fieldUnitPowerCost } from "../fieldUnitPowerCost";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -50,11 +51,11 @@ export function xg5GrantsScrum(state: Pick<GameState, "players" | "definitions" 
 }
 
 /** 必要パワーの数字（「+」「-」を除く）。 */
-export function printedCostNumber(state: Defs, cardId: string): number {
-  const raw = state.definitions[cardId]?.powerCost;
-  if (typeof raw === "number") return raw;
+export function printedCostNumber(state: Defs, card: CardRef): number {
+  const raw = state.definitions[refCardId(card)]?.powerCost;
+  if (typeof raw === "number") return withFieldCost(state, card, raw);
   const m = String(raw ?? "").match(/\d+/);
-  return m ? Number(m[0]) : Number.NaN;
+  return withFieldCost(state, card, m ? Number(m[0]) : Number.NaN);
 }
 
 /**

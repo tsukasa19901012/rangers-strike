@@ -16,6 +16,7 @@ import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { leaveFieldInOrder } from "../fieldLeaveQueue";
 import { patchPlayer } from "../playerPatches";
 import { type ChoiceOutcome, close, findField, moveFieldUnit, proceed, skipLog, stripForZone, zoneOfField } from "../rm/rm1Effects";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 export type { ChoiceOutcome };
 export type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
@@ -370,11 +371,11 @@ export function returnFieldUnitToDeck(state: GameState, ownerId: PlayerId, insta
 }
 
 /** 必要パワーの数字（「3+」は3。数字がなければ NaN）。 */
-export function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  const cost = getDefinition(state.definitions, cardId)?.powerCost;
-  if (typeof cost === "number") return cost;
+export function costNumber(state: Pick<GameState, "definitions">, card: CardRef): number {
+  const cost = getDefinition(state.definitions, refCardId(card))?.powerCost;
+  if (typeof cost === "number") return withFieldCost(state, card, cost);
   const m = /\d+/.exec(String(cost ?? ""));
-  return m ? Number(m[0]) : Number.NaN;
+  return withFieldCost(state, card, m ? Number(m[0]) : Number.NaN);
 }
 
 /** ユニットがラッシュされたとき（rules/onRushUnitEffects.ts applyPassiveRushTriggers）。 */

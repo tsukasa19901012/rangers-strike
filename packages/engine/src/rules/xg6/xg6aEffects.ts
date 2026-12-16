@@ -281,7 +281,7 @@ CHOICE_CONFIRMERS[FIRE_MOUNTAIN_CONFIRM] = (state, playerId) => {
       const d = def(next, c.cardId);
       if (d?.type !== "unit" || d.size === "S") return false;
       if (!categorySetsMatch(printedCats(next, c.cardId), cats)) return false; // R-CAT-04（2026-12-12）
-      if (costNumber(next, c.cardId) - dmg > power) return false;
+      if (costNumber(next, c) - dmg > power) return false;
       return planEffectRush(next, playerId, c, true, true) !== null;
     })
     .map((c) => c.instanceId);
@@ -641,9 +641,9 @@ registerZoneChoiceRefresher(BOUKEN_COMMAND, (state, c) => boukenCommandIds(state
 CHOICE_RESOLVERS[BOUKEN_COMMAND] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].command.find((c) => c.instanceId === instanceId)!;
-  const cost = costNumber(state, card.cardId);
+  const cost = costNumber(state, card);
   let next = moveZoneCard(close(state, pending), playerId, "command", instanceId, "discard");
-  const ids = enemyUnitsWhere(next, playerId, "XG6-006", (c) => costNumber(next, c.cardId) <= cost);
+  const ids = enemyUnitsWhere(next, playerId, "XG6-006", (c) => costNumber(next, c) <= cost);
   const log = logFor(state, playerId, "XG6-006", `${BOUKEN_COMMAND}:${instanceId}:${cost}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   next = openNext(next, pending, genericPick(pendingBase(pending), "XG6-006", BOUKEN_TARGET, ids, false, "discard"));
@@ -745,8 +745,8 @@ function runSword(state: GameState, ctx: BaseCtx): GameState {
     if (!mine || !theirs) break;
     shown[me].push(mine);
     shown[enemyId].push(theirs);
-    const a = costNumber(next, mine.cardId);
-    const b = costNumber(next, theirs.cardId);
+    const a = costNumber(next, mine);
+    const b = costNumber(next, theirs);
     if (a > b) wins++;
     else if (a < b) losses++;
   }
@@ -1017,7 +1017,7 @@ function activateHeritage(state: GameState, playerId: PlayerId, instanceId: stri
       const d = def(state, c.cardId);
       if (d?.type !== "unit" || d.size === "S") return false;
       if (!printedCats(state, c.cardId).includes("OT") || requiresAllFusionPartners(c.cardId)) return false;
-      return costNumber(state, c.cardId) <= power;
+      return costNumber(state, c) <= power;
     })
     .map((c) => c.instanceId);
   const ctx = { playerId, phasePlayerId: playerId, sourceInstanceId: instanceId };
@@ -1201,7 +1201,7 @@ const GANJI = "xg6022_ganjigarame";
 
 function applyGanjigarame(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const limit = xg6MultiCategoryDiscardCount(state, ctx.playerId);
-  const ids = enemyUnitsWhere(state, ctx.playerId, "XG6-022", (c) => costNumber(state, c.cardId) <= limit);
+  const ids = enemyUnitsWhere(state, ctx.playerId, "XG6-022", (c) => costNumber(state, c) <= limit);
   if (ids.length === 0) return { state, detail: "xg6022:no_target" };
   return { state: openAfter(state, choice(ctxBase(ctx), "XG6-022", GANJI, "select_unit", ids, true)), detail: GANJI };
 }

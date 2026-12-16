@@ -98,7 +98,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   const flipped = after.players[enemyId].power.filter((c) => c.faceDown && wasUp.has(c.instanceId));
   let next = after;
   for (const card of flipped) {
-    const n = printedCostNumber(after, card.cardId);
+    const n = printedCostNumber(after, card);
     if (!Number.isFinite(n)) continue;
     const ids = fieldUnits(next, enemyId)
       .filter((c) => isSUnit(next, c) && xg5CostNumber(next, pid, enemyId, c) <= n && selectableEnemy(next, pid, "XG5-081", c))

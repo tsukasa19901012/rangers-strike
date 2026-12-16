@@ -429,7 +429,7 @@ XG5_KEYWORDS["XG5-055::fire_upper"] = (state, ctx) => {
 registerMulti(FIRE_UPPER, (state, pending, ids) => {
   const costs = ids.map((id) => {
     const c = state.players[pending.playerId].hand.find((x) => x.instanceId === id);
-    return c ? printedCostNumber(state, c.cardId) : Number.NaN;
+    return c ? printedCostNumber(state, c) : Number.NaN;
   });
   const both = [...costs].sort((a, b) => a - b).join(",") === "3,6";
   const enemyId = opp(pending.playerId);
@@ -521,9 +521,9 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     const hadInDiscard = new Set(before.players[pid].discard.map((c) => c.instanceId));
     const moved = after.players[pid].discard.filter((c) => hadInHand.has(c.instanceId) && !hadInDiscard.has(c.instanceId));
     for (const card of moved) {
-      const n = printedCostNumber(after, card.cardId);
+      const n = printedCostNumber(after, card);
       if (!Number.isFinite(n)) continue;
-      const ids = after.players[opp(pid)].discard.filter((c) => printedCostNumber(after, c.cardId) === n).map((c) => c.instanceId);
+      const ids = after.players[opp(pid)].discard.filter((c) => printedCostNumber(after, c) === n).map((c) => c.instanceId);
       if (ids.length === 0) continue;
       for (const v of ridden) next = openAfter(next, selectOne({ playerId: pid, phasePlayerId: xg5TurnPlayer(after), sourceInstanceId: v.instanceId }, "XG5-057", FIRE_LAMBUS, ids, true));
     }

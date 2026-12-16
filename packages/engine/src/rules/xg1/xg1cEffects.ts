@@ -217,7 +217,7 @@ export function xg1cOnAttackDeclared(state: GameState, attackerPlayerId: PlayerI
   if (!ika) return { state, cancel: false };
   const top = state.players[attackerPlayerId].deck[0];
   if (!top) return { state, cancel: false };
-  const cancel = costNumber(state, top.cardId) <= 3;
+  const cancel = costNumber(state, top) <= 3;
   const moved = patchPlayer(state, attackerPlayerId, (p) => ({ ...p, deck: [...p.deck.slice(1), top] }));
   const next = recordReveal(moved, { playerId: attackerPlayerId, ownerId: attackerPlayerId, sourceCardId: "XG1-045", effectLabel: "墨攻撃", from: "deck_top", matched: cancel, cards: revealedCards([top], "deck_bottom") });
   return { state: { ...next, log: [...next.log, logFor(next, opponent(attackerPlayerId), "XG1-045", `xg1_045_sumi:${top.cardId}:${cancel ? "no_battle" : "battle"}`)] }, cancel };
@@ -470,13 +470,13 @@ XG1_KEYWORDS["XG1-054::shining_calibur"] = (state, ctx) => {
 /** オモテにした（する）2枚から、範囲内の敵軍ユニットを選ぶ選択（なければ「オモテにする」）。 */
 function caliburChoice(state: GameState, ctx: BaseCtx, optional: boolean): PendingEffectChoice {
   const top = state.players[ctx.playerId].deck.slice(0, 2);
-  const costs = top.map((c) => costNumber(state, c.cardId)).filter((n) => Number.isFinite(n));
+  const costs = top.map((c) => costNumber(state, c)).filter((n) => Number.isFinite(n));
   const enemyId = opponent(ctx.playerId);
   const lo = costs.length > 0 ? Math.min(...costs) : Number.NaN;
   const hi = costs.length > 0 ? Math.max(...costs) : Number.NaN;
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return n >= lo && n <= hi && selectableEnemy(state, ctx.playerId, "XG1-054", c);
     })
     .map((c) => c.instanceId);

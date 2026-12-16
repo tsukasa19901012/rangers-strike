@@ -290,7 +290,7 @@ function openBrokenFang(state: GameState, playerId: PlayerId, self: CardInstance
   const damage = state.players[enemyId].damage;
   const ids = state.players[enemyId].battle
     .filter((c) => {
-      const n = rk16CostNumber(state, c.cardId);
+      const n = rk16CostNumber(state, c);
       return isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && Number.isFinite(n) && n <= damage && selectableEnemy(state, playerId, "RK-318", c);
     })
     .map((c) => c.instanceId);
@@ -345,7 +345,7 @@ CHOICE_RESOLVERS[SWAP_EFFECT_ID] = (state, playerId, commandId) => {
   }));
   const log = logFor(state, playerId, "RK-319", `${SWAP_EFFECT_ID}:${cardName(state.definitions, cmd.cardId)}`);
   const deck = next.players[playerId].deck;
-  const ids = deck.filter((c) => [1, 9, 3].includes(rk16CostNumber(next, c.cardId))).map((c) => c.instanceId);
+  const ids = deck.filter((c) => [1, 9, 3].includes(rk16CostNumber(next, c))).map((c) => c.instanceId);
   // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
   if (ids.length === 0) return { state: proceed(openDeckLook(shuffleDeck(next, playerId), pending, "RK-319"), pending), log };
   return {
@@ -643,10 +643,10 @@ CHOICE_RESOLVERS[POD_PLACE_EFFECT_ID] = (state, playerId, where) => {
     command: p.command.filter((c) => c.instanceId !== id),
     deck: where === DECK_TOP ? [stripForZone(card), ...p.deck] : [...p.deck, stripForZone(card)],
   }));
-  const cost = rk16CostNumber(state, card.cardId);
+  const cost = rk16CostNumber(state, card);
   const enemyId = opponent(playerId);
   const ids = next.players[enemyId].battle
-    .filter((c) => isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && rk16CostNumber(next, c.cardId) === cost && selectableEnemy(next, playerId, "RK-325", c))
+    .filter((c) => isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && rk16CostNumber(next, c) === cost && selectableEnemy(next, playerId, "RK-325", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RK-325", `${POD_PLACE_EFFECT_ID}:${where}`);
   if (!Number.isFinite(cost) || ids.length === 0) return { state: proceed(next, pending), log };
@@ -786,12 +786,12 @@ function openWish(state: GameState, playerId: PlayerId, self: CardInstance, batt
     .filter((c) => c.instanceId !== self.instanceId && isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(p, c))
     .pop();
   if (!prev || !unitFeatures(state, playerId, prev).includes("ドラゴン")) return state;
-  const limit = rk16CostNumber(state, prev.cardId);
+  const limit = rk16CostNumber(state, prev);
   if (!Number.isFinite(limit)) return state;
   const enemyId = opponent(playerId);
   const ids = state.players[enemyId].battle
     .filter((c) => {
-      const n = rk16CostNumber(state, c.cardId);
+      const n = rk16CostNumber(state, c);
       return isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c) && Number.isFinite(n) && n <= limit && selectableEnemy(state, playerId, "RK-332", c);
     })
     .map((c) => c.instanceId);
@@ -826,14 +826,14 @@ function applyDragVisor(state: GameState, ctx: GrantKeywordContext): GrantKeywor
 function visorTarget(state: GameState, pending: PendingEffectChoice, playerId: PlayerId, selected: string[]): GameState {
   const sum = selected.reduce((acc, id) => {
     const card = state.players[playerId].discard.find((c) => c.instanceId === id);
-    const n = card ? rk16CostNumber(state, card.cardId) : Number.NaN;
+    const n = card ? rk16CostNumber(state, card) : Number.NaN;
     return acc + (Number.isFinite(n) ? n : 0);
   }, 0);
   const next = close(state, pending);
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => {
-      const n = rk16CostNumber(next, c.cardId);
+      const n = rk16CostNumber(next, c);
       return Number.isFinite(n) && n <= sum && selectableEnemy(next, playerId, "RK-333", c);
     })
     .map((c) => c.instanceId);

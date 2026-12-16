@@ -91,7 +91,7 @@ function beginRiderSlash(state: GameState, ctx: GrantKeywordContext): GameState 
   const targets = enemyStackUnits(state, ctx.playerId).filter((c) => {
     const d = getDefinition(state.definitions, c.cardId);
     return (
-      parsePowerCost(d?.powerCost) === 1 ||
+      powerCostOf(state, c) === 1 ||
       d?.comboNumber === 1 ||
       hasSp1(state, opponent(ctx.playerId), c)
     );

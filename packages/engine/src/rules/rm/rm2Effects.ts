@@ -496,9 +496,9 @@ function battleFound(state: GameState, instanceId: string): { owner: PlayerId; c
 
 function metalderBonus(state: GameState, ownerId: PlayerId, self: CardInstance, opponentCard: CardInstance | undefined): number {
   if (!isSameCardIdentity(self.cardId, "RM-033") || !opponentCard) return 0;
-  const n = rm2CostNumber(state, opponentCard.cardId);
+  const n = rm2CostNumber(state, opponentCard);
   if (!Number.isFinite(n)) return 0;
-  return 2000 * state.players[ownerId].command.filter((c) => rm2CostNumber(state, c.cardId) === n).length;
+  return 2000 * state.players[ownerId].command.filter((c) => rm2CostNumber(state, c) === n).length;
 }
 
 function daileonLaserBonus(state: GameState, ownerId: PlayerId, defender: CardInstance): number {
@@ -612,10 +612,10 @@ CHOICE_RESOLVERS[TOPGUNDER_HOLD_EFFECT_ID] = (state, playerId, instanceId) => {
   const cmd = state.players[playerId].command.find((c) => c.instanceId === instanceId);
   if (!cmd) return { error: "invalid_target" };
   const next = holdCommands(close(state, pending), playerId, [instanceId]);
-  const n = rm2CostNumber(state, cmd.cardId);
+  const n = rm2CostNumber(state, cmd);
   const enemyId = opponent(playerId);
   const ids = next.players[enemyId].power
-    .filter((c) => !c.faceDown && Number.isFinite(n) && rm2CostNumber(next, c.cardId) === n && selectableEnemyZoneCard(c.cardId))
+    .filter((c) => !c.faceDown && Number.isFinite(n) && rm2CostNumber(next, c) === n && selectableEnemyZoneCard(c.cardId))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RM-034", `${TOPGUNDER_HOLD_EFFECT_ID}:${cardName(state.definitions, cmd.cardId)}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
@@ -945,13 +945,13 @@ CHOICE_RESOLVERS[MIDARE_HAND_EFFECT_ID] = (state, playerId, instanceId) => {
   const hand = state.players[playerId].hand;
   const sum = selected.reduce((acc, id) => {
     const c = hand.find((h) => h.instanceId === id);
-    const n = c ? rm2CostNumber(state, c.cardId) : Number.NaN;
+    const n = c ? rm2CostNumber(state, c) : Number.NaN;
     return acc + (Number.isFinite(n) ? n : 0);
   }, 0);
   const enemyId = opponent(playerId);
   const next = close(state, pending);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => rk1IsSmallNow(next, c) && rm2CostNumber(next, c.cardId) === sum && selectableEnemy(next, playerId, "RM-042", c))
+    .filter((c) => rk1IsSmallNow(next, c) && rm2CostNumber(next, c) === sum && selectableEnemy(next, playerId, "RM-042", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RM-042", `${MIDARE_HAND_EFFECT_ID}:sum:${sum}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };

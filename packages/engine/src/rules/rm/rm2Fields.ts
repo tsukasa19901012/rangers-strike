@@ -13,6 +13,7 @@ import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { rm1ActsAsVehicle } from "./rm1Fields";
 import { xg2ActsAsVehicle } from "../xg2/xg2Fields";
 import { unitSizeOf } from "../../core/catalog";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 export const SCOOPER_CARD_ID = "RM-023";
 export const JASPION_CARD_ID = "RM-029";
@@ -23,11 +24,12 @@ function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): Card
 }
 
 /** 必要パワーの数字（「+」「-」を除く。数字がなければ NaN）。 */
-export function rm2CostNumber(state: Pick<GameState, "definitions">, cardId: string): number {
+export function rm2CostNumber(state: Pick<GameState, "definitions">, card: CardRef): number {
+  const cardId = refCardId(card);
   const raw = state.definitions[cardId]?.powerCost;
-  if (typeof raw === "number") return raw;
+  if (typeof raw === "number") return withFieldCost(state, card, raw);
   const m = String(raw ?? "").match(/\d+/);
-  return m ? Number(m[0]) : Number.NaN;
+  return withFieldCost(state, card, m ? Number(m[0]) : Number.NaN);
 }
 
 /**

@@ -255,3 +255,72 @@ describe("ウイングでアタックするユニットにも、アタックの�
     expect(s.pendingEffectChoice?.effectId).toBe("sagas_sniper");
   });
 });
+
+describe("必要パワーを読む効果の読み漏れ（全量テスト powerCostChangeAllCards で見つけたもの）", () => {
+  const saiten = (s: GameState, instanceId: string, cost: number): GameState => ({
+    ...s,
+    players: {
+      ...s.players,
+      player1: {
+        ...s.players.player1,
+        modifiers: [...(s.players.player1.modifiers ?? []), { kind: "rule", ruleId: "xg1_099_saiten", scope: "turn", sourceCardId: "XG1-099", payload: { instanceId, cost } }],
+      },
+    },
+  });
+
+  it("XG1-005 ダイナレッド【ドリームギャラクシー】: 花忍者ランで「6」を宣言したターンは、印刷が必要パワー2の敵軍 S ユニットも選べない（出典: XG1-005 本文「その数以下の必要パワーの数字を持つ敵軍Sユニット」・RS-460 本文）", () => {
+    const board = (bomb: number | null) => {
+      let s = st(
+        {
+          player1: { battle: fill(2), rush: [inst("XG1-005", "d")], command: [inst("SPEC-C3", "k1", { commandHeld: false } as never)], deck: deckCards(3) },
+          player2: { battle: [inst("SPEC-E500", "a"), inst("SPEC-C3", "b")], deck: deckCards(3, "e") },
+        },
+        DEFS,
+      );
+      if (bomb !== null) s = applyFlowerBombDeclaredNumber(s, "player1", "RS-460", bomb);
+      return enter(s, "XG1-005:d");
+    };
+    // 自軍コマンドのカテゴリは1種類 → 必要パワー1以下。印刷は 2・3 なので選べない。
+    expect(board(null).pendingEffectChoice?.sourceCardId).not.toBe("XG1-005");
+    // 「1」を宣言すると両方とも必要パワー1 → 選べる
+    expect(choiceIds(board(1)).sort()).toEqual(["SPEC-C3:b", "SPEC-E500:a"]);
+  });
+
+  it("XG3-066 仮面ライダーサソードRF【ライダースラッシュ】: 花忍者ランで「1」を宣言したターンは、敵軍 S ユニットが「必要パワーの数字が1」になって選べる（出典: XG3-066 本文「必要パワーの数字が1か…を持つ敵軍Sユニットを1体選び」・RS-460 本文）", () => {
+    let s = st(
+      { player1: { battle: [], rush: [inst("XG3-066", "s")], deck: deckCards(3) }, player2: { battle: [inst("SPEC-C3", "a")], deck: deckCards(3, "e") } },
+      DEFS,
+    );
+    s = applyFlowerBombDeclaredNumber(s, "player1", "RS-460", 1);
+    const r = enter(s, "XG3-066:s");
+    expect(r.pendingEffectChoice?.sourceCardId).toBe("XG3-066");
+    expect(choiceIds(r)).toContain("SPEC-C3:a");
+  });
+
+  it("RS-356 デンジイエロー【ハンマーパンチ】: ガンツ先生【採点】で必要パワーが4になったラッシュエリアのユニットは、必要パワー3以下ではないのでバトルエリアに出られる（出典: RS-356 本文「必要パワーの数字が3以下の敵軍ユニットは…バトルエリアに出られない」・XG1-099 本文）", async () => {
+    const { hammerPunchBlocksEntry } = await import("../rules/legend1/set6NamedEffects348");
+    let s = st({ player1: { rush: [inst("SPEC-C3", "a")], deck: deckCards(3) }, player2: { deck: deckCards(3, "e") } }, DEFS);
+    s = { ...s, players: { ...s.players, player1: addTurnRuleModifier(s.players.player1, "rs356_hammer_punch", { sourceCardId: "RS-356" }) } };
+    const unit = s.players.player1.rush[0]!;
+    expect(hammerPunchBlocksEntry(s, "player1", unit)).toBe(true);
+    expect(hammerPunchBlocksEntry(saiten(s, unit.instanceId, 4), "player1", unit)).toBe(false);
+  });
+
+  it("RS-495 重力忍者オモ・カル【宇宙忍法・重力無秩序】: ナンバーになるのは、花忍者ラン等で変わったあとの必要パワーの数字（出典: RS-495 本文「そのユニットのナンバーの数字は、そのユニットの必要パワーの数字になる」）", async () => {
+    const { gravityComboNumber } = await import("../rules/legend1/set7NamedEffectsD");
+    const NUM = sUnit("SPEC-N2C3", { bp: 1000, sp: undefined, powerCost: 3, comboNumber: 2 } as never);
+    let s = st({ player1: { battle: [inst("RS-495", "o")], deck: deckCards(3) }, player2: { battle: [inst("SPEC-N2C3", "a")], deck: deckCards(3, "e") } }, [...DEFS, NUM]);
+    const unit = s.players.player2.battle[0]!;
+    expect(gravityComboNumber(s, unit, s.definitions["SPEC-N2C3"]!)).toBe(3);
+    s = applyFlowerBombDeclaredNumber(s, "player1", "RS-460", 5);
+    expect(gravityComboNumber(s, unit, s.definitions["SPEC-N2C3"]!)).toBe(5);
+  });
+
+  it("ゴーグルブルー【ブルージェットダッシュ】: 敵軍ラッシュエリアのビークルはユニットではないので、必要パワーは変わらない（出典: 2026-12-16 ユーザー指定「ユニットはバトルエリアとラッシュエリアにいるユニットカードのみ」）", () => {
+    const VEH = { id: "SPEC-V4", name: "SPEC-V4", type: "vehicle", category: "OT", powerCost: 4, size: "S" } as never;
+    let s = st({ player1: { deck: deckCards(3) }, player2: { rush: [inst("SPEC-V4", "v"), inst("SPEC-C3", "a")], deck: deckCards(3, "e") } }, [...DEFS, VEH]);
+    s = { ...s, players: { ...s.players, player1: addTurnRuleModifier(s.players.player1, "enemy_power_cost_minus", { sourceCardId: "XG5-003" }) } };
+    expect(powerCostOf(s, s.players.player2.rush[0]!)).toBe(4);
+    expect(powerCostOf(s, s.players.player2.rush[1]!)).toBe(2);
+  });
+});

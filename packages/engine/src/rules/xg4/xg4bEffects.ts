@@ -42,9 +42,10 @@ import { XG4_CONFIRMERS, XG4_KEYWORDS, XG4_RESOLVERS, XG4_SKIPPERS, addTurnRecor
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { returnToDeckInOrder } from "../deckOrder";
 import { registerDeckRevealStep, revealWithSwaps, swapsBeforeResolve, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { type CardRef } from "../fieldUnitPowerCost";
 
-function costNumber(state: GameState, cardId: string): number {
-  return rm1CostNumber(state, cardId);
+function costNumber(state: GameState, card: CardRef): number {
+  return rm1CostNumber(state, card);
 }
 
 function isUnit(state: Pick<GameState, "definitions">, cardId: string): boolean {
@@ -130,7 +131,7 @@ function sonicHammer(state: GameState, ctx: BaseCtx, optional: boolean): GameSta
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return isUnit(state, c.cardId) && Number.isFinite(n) && n <= count && selectableEnemy(state, ctx.playerId, "XG4-025", c);
     })
     .map((c) => c.instanceId);
@@ -258,10 +259,10 @@ XG4_RESOLVERS[SENZAN_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const held = findField(state, playerId, instanceId);
   let next = holdFieldUnit(close(state, pending), playerId, instanceId);
-  const n = held ? costNumber(state, held.cardId) : Number.NaN;
+  const n = held ? costNumber(state, held) : Number.NaN;
   const enemyId = opponent(playerId);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => rk1IsSmallNow(next, c) && costNumber(next, c.cardId) === n && selectableEnemy(next, playerId, "XG4-030", c))
+    .filter((c) => rk1IsSmallNow(next, c) && costNumber(next, c) === n && selectableEnemy(next, playerId, "XG4-030", c))
     .map((c) => c.instanceId);
   next = destroyAll(next, pendingBase(pending), "XG4-030", SENZAN_DESTROY_EFFECT_ID, ids);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-030", `${SENZAN_EFFECT_ID}:${instanceId}:${ids.length}`) };
@@ -503,7 +504,7 @@ XG4_CONFIRMERS[MOUGYUU_EFFECT_ID] = (state, playerId) => {
   const enemyId = opponent(playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return rk1IsSmallNow(state, c) && Number.isFinite(n) && n <= 2 && selectableEnemy(state, playerId, "XG4-038", c);
     })
     .map((c) => c.instanceId);

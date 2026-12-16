@@ -474,12 +474,12 @@ function stingerIds(state: GameState, playerId: PlayerId, selected: string[]): s
   const enemyId = opponent(playerId);
   const used = selected.reduce((n, id) => {
     const c = findField(state, enemyId, id);
-    return n + (c ? costNumber(state, c.cardId) : 0);
+    return n + (c ? costNumber(state, c) : 0);
   }, 0);
   return sortedIds(
     state.players[enemyId].battle.filter((c) => {
       if (selected.includes(c.instanceId) || !isUnitNow(state, enemyId, c) || !selectableEnemy(state, playerId, "XG2-050", c)) return false;
-      const cost = costNumber(state, c.cardId);
+      const cost = costNumber(state, c);
       return Number.isFinite(cost) && used + cost <= STINGER_BUDGET;
     }),
   );
@@ -632,7 +632,7 @@ function wbReleased(state: GameState, playerId: PlayerId): string[] {
 export function xg2CanDeployFromDiscard(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   if (!isSameCardIdentity(card.cardId, "XG2-054")) return false;
   if (state.phase !== "rush" || state.activePlayer !== playerId) return false;
-  const cost = costNumber(state, card.cardId);
+  const cost = costNumber(state, card);
   if (!Number.isFinite(cost) || state.players[playerId].damage < cost) return false;
   return wbReleased(state, playerId).length >= 2;
 }
@@ -901,7 +901,7 @@ registerXg2Choice(POWER_SHOW_EFFECT_ID, {
     const ids = sortedIds(
       fieldUnits(next, enemyId).filter((c) => {
         if (defOf(next, c.cardId)?.type !== "unit" || !rk1IsSmallNow(next, c) || !selectableEnemy(next, playerId, "XG2-059", c)) return false;
-        const cost = costNumber(next, c.cardId);
+        const cost = costNumber(next, c);
         return Number.isFinite(cost) && cost <= shown;
       }),
     );

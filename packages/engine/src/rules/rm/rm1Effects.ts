@@ -1027,7 +1027,7 @@ function paidCostNumbers(state: GameState, ctx: GrantKeywordContext): number[] {
   return paid
     .map((id) => [...p.command, ...p.battle, ...p.rush].find((c) => c.instanceId === id))
     .filter((c): c is CardInstance => !!c)
-    .map((c) => rm1CostNumber(state, c.cardId))
+    .map((c) => rm1CostNumber(state, c))
     .filter((n) => Number.isFinite(n));
 }
 
@@ -1035,7 +1035,7 @@ function applyInputCardGun(state: GameState, ctx: GrantKeywordContext): GrantKey
   const numbers = paidCostNumbers(state, ctx);
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => rk1IsSmallNow(state, c) && numbers.includes(rm1CostNumber(state, c.cardId)) && selectableEnemy(state, ctx.playerId, "RM-015", c))
+    .filter((c) => rk1IsSmallNow(state, c) && numbers.includes(rm1CostNumber(state, c)) && selectableEnemy(state, ctx.playerId, "RM-015", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rm015:no_targets" };
   return {
@@ -1241,7 +1241,7 @@ function applyVehicleLaunch(state: GameState, ctx: GrantKeywordContext): GrantKe
     .filter((c) => {
       if (c.faceDown) return false;
       const d = getDefinition(state.definitions, c.cardId);
-      const n = rm1CostNumber(state, c.cardId);
+      const n = rm1CostNumber(state, c);
       if (!Number.isFinite(n) || n > 4) return false;
       return (d?.type === "unit" && unitSizeOf(state.definitions, c) === "M") || (d?.type === "vehicle" && unitSizeOf(state.definitions, c) === "S");
     })

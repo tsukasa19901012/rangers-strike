@@ -234,7 +234,7 @@ function commandCategoryKinds(state: GameState, playerId: PlayerId): number {
 
 XG1_KEYWORDS["XG1-005::dream_galaxy"] = (state, ctx) => {
   const n = commandCategoryKinds(state, ctx.playerId);
-  const ids = enemySUnits(state, ctx.playerId, "XG1-005", (c) => costNumber(state, c.cardId) <= n);
+  const ids = enemySUnits(state, ctx.playerId, "XG1-005", (c) => costNumber(state, c) <= n);
   if (ids.length === 0) return { state, detail: "xg1_005:no_targets" };
   return { state: openAfter(state, pickOne(ctxBase(ctx), "XG1-005", DREAM_GALAXY_EFFECT_ID, ids, false)), detail: `${DREAM_GALAXY_EFFECT_ID}:${n}` };
 };
@@ -321,8 +321,8 @@ XG1_RESOLVERS[RED_BAL_EFFECT_ID] = (state, playerId, instanceId) => {
   const card = state.players[playerId].power.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
   const cleared = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId), hand: [...p.hand, stripForZone(card)] }));
-  const n = costNumber(state, card.cardId);
-  const ids = enemySUnits(cleared, playerId, "XG1-008", (c) => costNumber(cleared, c.cardId) === n);
+  const n = costNumber(state, card);
+  const ids = enemySUnits(cleared, playerId, "XG1-008", (c) => costNumber(cleared, c) === n);
   const log = logFor(state, playerId, "XG1-008", `${RED_BAL_EFFECT_ID}:${n}`);
   if (ids.length === 0) return { state: proceed(cleared, pending), log };
   return { state: openNext(cleared, pending, pickOne(pendingBase(pending), "XG1-008", RED_BAL_TARGET_EFFECT_ID, ids, false)), log };

@@ -95,7 +95,7 @@ export function enrichBoard(s: GameState, fill: CommandFill = "categories"): Gam
 }
 
 /** 自軍ターン・チャージ済みの空の盤面に player1 の各ゾーンを置き、enrichBoard する。 */
-function ownTurnBoard(phase: GameState["phase"], zones: Partial<GameState["players"]["player1"]>, powerCount: number): GameState {
+export function ownTurnBoard(phase: GameState["phase"], zones: Partial<GameState["players"]["player1"]>, powerCount: number): GameState {
   const p1 = base.players.player1;
   return enrichBoard({
     ...base,

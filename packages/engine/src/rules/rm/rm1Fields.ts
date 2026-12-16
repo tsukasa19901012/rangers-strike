@@ -14,6 +14,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import { sharesCardName } from "../../core/cardNames";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { rk12ResidentsNegated } from "../rk/rk12Fields";
+import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -34,11 +35,11 @@ function fieldCards(player: Pick<PlayerState, "battle" | "rush">): CardInstance[
 }
 
 /** 必要パワーの数字（「+」「-」を除く）。 */
-export function rm1CostNumber(state: Defs, cardId: string): number {
-  const raw = def(state, cardId)?.powerCost;
-  if (typeof raw === "number") return raw;
+export function rm1CostNumber(state: Defs, card: CardRef): number {
+  const raw = def(state, refCardId(card))?.powerCost;
+  if (typeof raw === "number") return withFieldCost(state, card, raw);
   const m = String(raw ?? "").match(/\d+/);
-  return m ? Number(m[0]) : Number.NaN;
+  return withFieldCost(state, card, m ? Number(m[0]) : Number.NaN);
 }
 
 /** owner の常駐置き場に cardId の常駐が何枚あって有効か（RK-248 で無効なら 0）。 */

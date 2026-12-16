@@ -403,7 +403,7 @@ type StingerValues = { bp: number; cost: number; number: number };
 
 function stingerValues(state: GameState, ownerId: PlayerId, card: CardInstance): StingerValues {
   const n = defOf(state, card.cardId)?.comboNumber;
-  return { bp: effectiveBp(state, ownerId, card), cost: costNumber(state, card.cardId), number: typeof n === "number" ? n : Number.NaN };
+  return { bp: effectiveBp(state, ownerId, card), cost: costNumber(state, card), number: typeof n === "number" ? n : Number.NaN };
 }
 
 function lowerCount(target: StingerValues, self: StingerValues): number {

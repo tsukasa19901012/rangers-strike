@@ -449,7 +449,7 @@ CHOICE_RESOLVERS[ORE] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
   const next = patch(close(state, pending), playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId), discard: [...p.discard, stripForZone(card)] }));
-  const n = printedCostNumber(state, card.cardId);
+  const n = printedCostNumber(state, card);
   const enemyId = opp(playerId);
   const ids = fieldUnits(next, enemyId).filter((c) => xg5CostNumber(next, playerId, enemyId, c) === n && selectableEnemy(next, playerId, "XG5-073", c)).map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG5-073", `${ORE}:${instanceId}`);
@@ -600,7 +600,7 @@ function ffrCards(state: GameState, playerId: PlayerId): string[] {
     .filter((c) => {
       if (c.faceDown) return false;
       const d = defOf(state, c.cardId);
-      return (d?.type === "unit" || d?.type === "vehicle") && sizeOf(state, c) === "S" && printedCostNumber(state, c.cardId) <= power;
+      return (d?.type === "unit" || d?.type === "vehicle") && sizeOf(state, c) === "S" && printedCostNumber(state, c) <= power;
     })
     .map((c) => c.instanceId);
 }
@@ -690,7 +690,7 @@ XG5_KEYWORDS["XG5-080::attack_ride"] = (state, ctx) => {
   if (!self || !findField(state, ctx.playerId, self)) return { state, detail: "xg5_080:no_source" };
   const power = countAvailablePower(state, ctx.playerId);
   const ids = state.players[ctx.playerId].power
-    .filter((c) => !c.faceDown && defOf(state, c.cardId)?.type === "vehicle" && sizeOf(state, c) === "S" && !defOf(state, c.cardId)?.rushAdditionalCondition && printedCostNumber(state, c.cardId) <= power)
+    .filter((c) => !c.faceDown && defOf(state, c.cardId)?.type === "vehicle" && sizeOf(state, c) === "S" && !defOf(state, c.cardId)?.rushAdditionalCondition && printedCostNumber(state, c) <= power)
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_080:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-080", ATTACK_RIDE, ids, true)), detail: ATTACK_RIDE };

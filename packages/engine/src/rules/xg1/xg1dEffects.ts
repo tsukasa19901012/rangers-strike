@@ -141,7 +141,7 @@ XG1_KEYWORDS["XG1-061::spinning_wave"] = (state, ctx) => {
 registerHandShow(SPINNING_WAVE_EFFECT_ID, "XG1-061", 2, (state, pending, shown) => {
   const playerId = pending.playerId;
   const enemyId = opponent(playerId);
-  const costs = handCards(state, playerId, shown).map((c) => costNumber(state, c.cardId)).sort((a, b) => a - b);
+  const costs = handCards(state, playerId, shown).map((c) => costNumber(state, c)).sort((a, b) => a - b);
   let next = holdCommands(state, enemyId, state.players[enemyId].command.map((c) => c.instanceId));
   if (costs[0] !== 3 || costs[1] !== 6) return proceed(next, pending);
   const ids = enemyBattleSUnits(next, playerId, "XG1-061");
@@ -376,9 +376,9 @@ export function openXg1dBeforeFlip(state: GameState, damagedPlayerId: PlayerId, 
   if (resume.pending.strikerPlayerId !== strikerId) return null;
   const striker = state.players[strikerId].battle.find((c) => c.instanceId === resume.pending.strikerInstanceId);
   if (!striker || !isSameCardIdentity(striker.cardId, "XG1-071") || !hasTurnMark(state, strikerId, XG1_071_DEN_O_RULE, striker.instanceId)) return null;
-  const costs = new Set(state.players[damagedPlayerId].power.filter((c) => flipIds.includes(c.instanceId)).map((c) => costNumber(state, c.cardId)).filter((n) => Number.isFinite(n)));
+  const costs = new Set(state.players[damagedPlayerId].power.filter((c) => flipIds.includes(c.instanceId)).map((c) => costNumber(state, c)).filter((n) => Number.isFinite(n)));
   const ids = fieldUnits(state, damagedPlayerId)
-    .filter((c) => costs.has(costNumber(state, c.cardId)) && selectableEnemy(state, strikerId, "XG1-071", c))
+    .filter((c) => costs.has(costNumber(state, c)) && selectableEnemy(state, strikerId, "XG1-071", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return null;
   return openEffectChoice(state, pickOne({ playerId: strikerId, phasePlayerId: resume.pending.battlePhasePlayer, sourceInstanceId: striker.instanceId }, "XG1-071", DECADE_DEN_O_EFFECT_ID, ids, false));
@@ -448,9 +448,9 @@ XG1_RESOLVERS[DARK_KIVA_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const enemyId = opponent(playerId);
   const card = state.players[enemyId].power.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
-  const n = costNumber(state, card.cardId);
+  const n = costNumber(state, card);
   let next = close(state, pending);
-  const targets = Number.isFinite(n) ? enemySUnits(next, playerId, "XG1-075", (c) => costNumber(next, c.cardId) === n) : [];
+  const targets = Number.isFinite(n) ? enemySUnits(next, playerId, "XG1-075", (c) => costNumber(next, c) === n) : [];
   if (targets.length > 0) {
     next = destroyAll(next, pendingBase(pending), "XG1-075", `${DARK_KIVA_PICK_EFFECT_ID}_destroy`, targets);
     next = patchPlayer(next, enemyId, (p) => {

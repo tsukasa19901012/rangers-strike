@@ -134,7 +134,7 @@ const KISHIN_EFFECT_ID = "xg2_062_kishin_kakusei";
 function applyKishin(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (!ownTurn(state, ctx.playerId)) return { state, detail: "xg2_062:not_own_turn" };
   if (!sourceCard(state, ctx)) return { state, detail: "xg2_062:no_source" };
-  const ids = sortedIds(enemyUnits(state, ctx.playerId, "XG2-062", (c) => costNumber(state, c.cardId) <= 4));
+  const ids = sortedIds(enemyUnits(state, ctx.playerId, "XG2-062", (c) => costNumber(state, c) <= 4));
   if (ids.length === 0) return { state, detail: "xg2_062:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG2-062", KISHIN_EFFECT_ID, ids, true)), detail: KISHIN_EFFECT_ID };
 }
