@@ -99,6 +99,8 @@ function openSwanWingOrderChoice(
     phasePlayerId,
     validInstanceIds: remaining,
     selectedInstanceIds: ordered,
+    // 選んだ順が処理の順（GUI は番号を付け、残り1体には最後の番号が付く。2026-12-16）。
+    orderedPicks: true,
     optional: false,
   });
 }

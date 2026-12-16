@@ -149,7 +149,12 @@ type MenuItem = { option: ActionOption; index: number; payWith?: string; checkTo
  * a copy of the state; the session gets them only when a button is pressed.
  * `open`: the choice is still open after the picks (false: the last pick ended it, as a pick up to the limit does).
  */
-type CheckDraft = { version: number; picks: string[]; actions: GameAction[]; state: GameState; open: boolean };
+/**
+ * `numbered`: the picks as the window shows them. In an order window (orderedPicks) that takes every card it offers, the engine
+ * places the last card by itself once one is left (SK-004【凄まじき戦士】, RK-087): that card gets the last number, as in the
+ * deck-bottom order window, so the window reads 「この順で確定（4枚）」 and not 3 (2026-12-16 report).
+ */
+type CheckDraft = { version: number; picks: string[]; numbered: string[]; actions: GameAction[]; state: GameState; open: boolean };
 
 /** The same effect choice, still asking for cards out of the ones it offered (a pick that opens another question is not). */
 function sameChoice(next: GameState["pendingEffectChoice"], base: NonNullable<GameState["pendingEffectChoice"]>): boolean {
@@ -649,7 +654,7 @@ export class GuiMatch {
             ...state,
             pendingEffectChoice: {
               ...choice,
-              selectedInstanceIds: this.checkDraft().picks,
+              selectedInstanceIds: this.checkDraft().numbered,
               ...(sameChoice(draftChoice, choice) && draftChoice?.mayConfirm ? { mayConfirm: true } : {}),
             },
           }
@@ -688,6 +693,8 @@ export class GuiMatch {
     if (pending.selectCount !== undefined && pending.selectCount < 2 && !pending.multiPick) return false;
     const picks = this.cardPicks(state);
     if (picks.length < 2) return false;
+    // 順番を選ぶ窓（orderedPicks）は、1枚選ぶと残りの1枚で決まる2枚の窓でも番号を付ける（最後の1枚は自動で最後の番号。2026-12-16）。
+    if (pending.orderedPicks) return true;
     // 最初の候補だけでは決まらない選択もある（RS-439 バトルシャーク: Lユニットを選ぶと1枚で終わり、L・Rナンバーなら2枚まで）。
     return picks.slice(0, 4).some((pick) => {
       const tried = this.engine.applyAction(state, pick);
@@ -725,11 +732,36 @@ export class GuiMatch {
       state = tried.state;
       open = sameChoice(state.pendingEffectChoice, base);
     }
-    return { version: this.session.version, picks: kept, actions, state, open };
+    // The last card of an order window gets its number by itself (as in the deck-bottom order window): the engine either places it
+    // once one is left (SK-004【凄まじき戦士】, RK-087, RS-397, RS-284), or offers it as the only move (XG5-061): then it is tried here.
+    let auto: string | undefined;
+    if (base.orderedPicks && kept.length > 0) {
+      const offered = [...new Set(this.cardPicks(this.state()).map((a) => a.instanceId))];
+      const left = offered.filter((id) => !kept.includes(id));
+      const takesAll = (base.multiPick?.limit ?? base.selectCount ?? offered.length) >= offered.length;
+      if (!open && takesAll && left.length === 1) auto = left[0];
+      if (open && left.length === 1) {
+        const legal = this.engine.getLegalActions(state).filter((a) => (a as { playerId?: string }).playerId === HUMAN);
+        const only = legal.length === 1 && legal[0]!.type === "resolve_effect_choice" ? legal[0] : undefined;
+        const tried = only && (only as { instanceId: string }).instanceId === left[0] ? this.engine.applyAction(state, only) : null;
+        if (tried?.ok && tried.state) {
+          auto = left[0];
+          actions.push(only!);
+          state = tried.state;
+          open = sameChoice(state.pendingEffectChoice, base);
+        }
+      }
+    }
+    return { version: this.session.version, picks: kept, numbered: auto ? [...kept, auto] : kept, actions, state, open };
   }
 
   private toggleCheck(id: string): void {
     const draft = this.checkDraft();
+    // The card numbered by itself: taking its number back takes back the pick before it, so the last two are open again.
+    if (!draft.picks.includes(id) && draft.numbered.includes(id)) {
+      this.draft = this.buildDraft(draft.picks.slice(0, -1));
+      return;
+    }
     this.draft = this.buildDraft(draft.picks.includes(id) ? draft.picks.filter((p) => p !== id) : [...draft.picks, id]);
   }
 
@@ -752,7 +784,7 @@ export class GuiMatch {
     });
     const ids = this.cardPicks(state).map((a) => a.instanceId);
     const cards: DialogItem[] = [...new Set(ids)].map((id) => {
-      const checked = draft.picks.includes(id);
+      const checked = draft.numbered.includes(id);
       return { kind: "card", id, items: checked || pickable.has(id) ? [toggle(id, checked)] : [] };
     });
     const viewed = viewedCardIds(state)
@@ -764,7 +796,7 @@ export class GuiMatch {
     const reset: MenuItem = { option: { label: CHECK_RESET, action: { type: "check_reset" } as unknown as GameAction }, index: -1, checkToggle: "" };
     if (!draft.open) {
       // The last pick ended the choice (the most cards it takes): 確定 sends the picks.
-      const label = this.checkConfirmLabel(draft.picks.length);
+      const label = this.checkConfirmLabel(draft.numbered.length);
       buttons.push({ kind: "button", items: [{ option: { label, action: { type: "confirm_effect_choice" } as unknown as GameAction }, index: -1, commit: picks }] });
     } else {
       // The moves the choice offers after the picks (確定, 選ばない…), each sent after the picks.
@@ -1894,7 +1926,7 @@ export class GuiMatch {
       const fitTile: WrapOptions = { fontPx: g.fontPx, maxWidthPx: g.tileW - 4 };
       const orderChoice = state.pendingEffectChoice?.deckOrderMeta ? state.pendingEffectChoice : undefined;
       // 選んだ順で結果が変わる選択（orderedPicks: RS-108 出す順番など）のチェックは、チェックのかわりに選んだ順の番号（2026-11-21）。
-      const orderedChecks = this.checkMode() && state.pendingEffectChoice?.orderedPicks ? this.checkDraft().picks : null;
+      const orderedChecks = this.checkMode() && state.pendingEffectChoice?.orderedPicks ? this.checkDraft().numbered : null;
       const orderOf = (id: string) => (orderedChecks ?? orderChoice?.selectedInstanceIds ?? []).indexOf(id) + 1;
       const checked = new Set(this.checkMode() && !orderedChecks ? this.checkDraft().picks : []);
       // 選べるカードと一緒に出る、見るだけのカード（「自軍山札を見て…」の山札の残りなど）は「対象外」。選べるカードが
