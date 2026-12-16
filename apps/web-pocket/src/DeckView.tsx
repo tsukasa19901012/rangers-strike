@@ -152,6 +152,67 @@ export function DeckView(props: { view: DeckBuilderView; hot: string | null; foo
 
       <Show when={props.fullText && !v().menu && v().detailFull}>{(full) => <FullTextPanel area={g().grid} full={full()} />}</Show>
 
+      <Show when={!v().menu && v().filterPanel}>
+        {(panel) => (
+          <>
+            <View class="absolute bg-[#020617b0]" style={{ insetL: 0, insetT: 0, width: g().width, height: g().height }} />
+            <View class="absolute rounded-[14] bg-[#0f1a2e] border-[2] border-sky-400 shadow-md" style={at(panel().rect)} />
+            <View class="absolute flex-row items-center" style={at(panel().titleRect)}>
+              <Text class="text-base text-amber-200 font-bold">{panel().title}</Text>
+            </View>
+            <View class="absolute flex-row items-center justify-end" style={at(panel().noteRect)}>
+              <Text class="text-xs text-slate-400">{panel().note}</Text>
+            </View>
+            <Index each={panel().labels}>
+              {(label) => (
+                <View class="absolute flex-row items-center" style={at(label().rect)}>
+                  <Text class="text-sm text-sky-300 font-bold">{label().text}</Text>
+                </View>
+              )}
+            </Index>
+            <Index each={panel().frames}>{(frame) => <View class="absolute rounded-[10] border border-[#475569]" style={at(frame())} />}</Index>
+            <Index each={panel().items}>
+              {(item) => (
+                <View
+                  class={
+                    item().kind === "close"
+                      ? "absolute flex-row items-center justify-center rounded-[8] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-400"
+                      : item().on
+                        ? "absolute flex-row items-center justify-center rounded-[8] bg-sky-700 border border-sky-300"
+                        : "absolute flex-row items-center justify-center rounded-[8] bg-[#1e293b] border border-[#334155]"
+                  }
+                  style={at(item().rect)}
+                >
+                  <Text class={item().on || item().kind === "close" ? "text-sm text-white font-bold" : "text-sm text-slate-200"}>{item().text}</Text>
+                </View>
+              )}
+            </Index>
+            {/* the focused button (keyboard, or the mouse over it) */}
+            <Index each={panel().items.filter((i) => i.focused)}>
+              {(item) => (
+                <View
+                  class="absolute rounded-[10] border-[2] border-white"
+                  style={at({ x: item().rect.x - 2, y: item().rect.y - 2, w: item().rect.w + 4, h: item().rect.h + 4 })}
+                />
+              )}
+            </Index>
+            <Show when={panel().more.up}>
+              <View class="absolute flex-row items-center justify-end" style={at(panel().moreRects.up)}>
+                <Text class="text-xs text-sky-300">▲</Text>
+              </View>
+            </Show>
+            <Show when={panel().more.down}>
+              <View class="absolute flex-row items-center justify-end" style={at(panel().moreRects.down)}>
+                <Text class="text-xs text-sky-300">▼</Text>
+              </View>
+            </Show>
+            <View class="absolute flex-row items-center" style={at(panel().hitRect)}>
+              <Text class="text-base text-amber-300 font-bold">{panel().hit}</Text>
+            </View>
+          </>
+        )}
+      </Show>
+
       <Show when={v().menu}>
         {(menu) => (
           <>

@@ -5,8 +5,8 @@
 //
 // Controls (Vita): D-pad moves over the grid (pages flip at the edges),
 // ○ adds one copy, □ removes one, L switches catalog / deck, R cycles the
-// category filter, △ the type filter, × opens the menu (every filter is under
-// its 絞り込み item). Tapping a filter chip opens that filter's choices.
+// category filter, △ the type filter, × opens the menu (its 絞り込み item opens
+// the filter panel, deckFilterPanel.ts). Tapping a filter chip opens the panel.
 //
 // Free-text search (card number, name, features, effect text) and the deck
 // name are typed in the shell: the web shell puts text fields over
@@ -20,7 +20,30 @@ import { cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFie
 import { detailArtWidth, isWideDetail } from "../view/gui";
 import type { Rect, Viewport } from "../view/layout";
 import { boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
-import { cardFilters, cardSearchText, matchesTerms, searchTerms, type CardFilter, type FilterKey } from "./cardSearch";
+import {
+  cardFilters,
+  cardSearchText,
+  emptySelection,
+  filterSummary,
+  FILTER_KEYS,
+  matchesFilters,
+  matchesTerms,
+  searchTerms,
+  toggleFilterOption,
+  type CardFilter,
+  type FilterKey,
+  type FilterSelection,
+} from "./cardSearch";
+import {
+  filterPanelView,
+  layoutFilterPanel,
+  maxScroll,
+  panelNeighbor,
+  scrollToShow,
+  type DeckFilterPanelView,
+  type FilterPanelLayout,
+  type PanelMetrics,
+} from "./deckFilterPanel";
 
 const FONT_PX = 12;
 const LINE_H = 15;
@@ -29,9 +52,9 @@ const TOAST_FRAMES = 120;
 const MENU_ROWS = 12;
 
 /**
- * What a filter chip does: "view" switches catalog / deck, a filter key opens
- * that filter's choices, "filters" opens the menu of every filter, "clear"
- * resets the filters and the search text.
+ * What a filter chip does: "view" switches catalog / deck, "filters" or a filter
+ * key opens the filter panel (at that filter's row), "clear" resets the filters
+ * and the search text.
  */
 export type DeckChipKey = "view" | FilterKey | "filters" | "clear";
 const DEFAULT_CHIPS: readonly DeckChipKey[] = ["view", "type", "category"];
@@ -53,6 +76,8 @@ export type DeckGeometry = {
   chips: Rect[];
   /** What each chip rect is (default: view, type, category). */
   chipKeys?: readonly DeckChipKey[];
+  /** Where a chip per chosen filter goes (「Sユニット」「コスト0・1・2」), after the fixed chips. */
+  summary?: Rect;
   /** Where the shell shows a text field for free-text search (none on Vita). */
   search?: Rect;
   /** Where the shell shows a text field for the deck name (none on Vita). */
@@ -98,6 +123,8 @@ export type DeckBuilderView = {
   /** Add / remove buttons for the focused card in a phone's detail panel (no right click there). */
   detailButtons: { id: "add" | "remove"; text: string; enabled: boolean; rect: Rect }[];
   menu?: GuiBox;
+  /** The 絞り込み panel, when open. */
+  filterPanel?: DeckFilterPanelView;
   footer: string;
 };
 
@@ -138,8 +165,10 @@ export class DeckBuilder {
   private dirty = false;
   private showDeck = false;
   private readonly filters: CardFilter[];
-  /** Chosen option per filter (0 = all). */
-  private filterIndex: Record<FilterKey, number> = { type: 0, category: 0, set: 0, cost: 0, bp: 0 };
+  /** Chosen options per filter (none = every card). */
+  private selection: FilterSelection = emptySelection();
+  /** The 絞り込み panel: the focused button and how far its rows are scrolled (px). */
+  private panel: { focus: number; scroll: number } | null = null;
   private query = "";
   private terms: string[] = [];
   private searchIndex: Map<string, string> | null = null;
@@ -268,18 +297,15 @@ export class DeckBuilder {
   // ------------------------------------------------------------ list / cursor
 
   private list(): CardDefinition[] {
-    const key = `${this.showDeck}|${Object.values(this.filterIndex).join(",")}|${this.terms.join(" ")}`;
+    const key = `${this.showDeck}|${FILTER_KEYS.map((k) => [...this.selection[k]].join("+")).join(",")}|${this.terms.join(" ")}`;
     if (this.listCache?.key === key) return this.listCache.cards;
     const source = this.showDeck
       ? this.deckEntries().map((e) => this.byId.get(e.cardId)).filter((c): c is CardDefinition => !!c)
       : this.deck.cards;
-    const active = this.filters.map((f) => f.options[this.filterIndex[f.key]]!).filter((o) => o.id !== "all");
+    const active = this.activeFilters() > 0;
     const index = this.terms.length ? this.searchText() : null;
     const cards = source.filter((card) => {
-      if (active.length) {
-        const categories = this.deck.categories(card);
-        if (!active.every((option) => option.test(card, categories))) return false;
-      }
+      if (active && !matchesFilters(card, this.deck.categories(card), this.filters, this.selection)) return false;
       return !index || matchesTerms(index.get(card.id) ?? "", this.terms);
     });
     this.listCache = { key, cards };
@@ -330,50 +356,128 @@ export class DeckBuilder {
     return this.filters.find((f) => f.key === key)!;
   }
 
-  private setFilter(key: FilterKey, index: number): void {
-    this.filterIndex[key] = index;
-    this.resetList();
-  }
-
+  /** Console R / △: one option at a time (a type's sizes are left to the panel), then every card again. */
   private cycleFilter(key: FilterKey): void {
-    this.setFilter(key, (this.filterIndex[key] + 1) % this.filter(key).options.length);
+    const f = this.filter(key);
+    const options = f.options.filter((o) => !o.parent);
+    const chosen = this.selection[key];
+    const at = chosen.size === 1 ? options.findIndex((o) => chosen.has(o.id)) : -1;
+    chosen.clear();
+    const next = options[at + 1];
+    if (next) chosen.add(next.id);
+    this.resetList();
   }
 
   private activeFilters(): number {
-    return this.filters.filter((f) => this.filterIndex[f.key] > 0).length;
+    return this.filters.filter((f) => this.selection[f.key].size > 0).length;
+  }
+
+  private clearSelection(): void {
+    for (const key of FILTER_KEYS) this.selection[key].clear();
+    this.resetList();
   }
 
   private clearFilters(): void {
-    for (const f of this.filters) this.filterIndex[f.key] = 0;
+    this.clearSelection();
     this.query = "";
     this.terms = [];
-    this.resetList();
     this.toast("絞り込みを解除しました");
   }
 
-  private filterChoice(key: FilterKey): string {
-    const f = this.filter(key);
-    const option = f.options[this.filterIndex[key]]!;
-    return option.chip ?? option.label;
+  // ------------------------------------------------------------ filter panel
+
+  private panelMetrics(): PanelMetrics {
+    const g = this.geometry;
+    const base = { width: g.width, height: g.height, fontPx: g.fontPx, lineHeight: g.lineHeight };
+    // A web landscape screen: over the card grid, under the chips. Otherwise a sheet from the bottom.
+    if (g.summary && g.grid.w >= 640) {
+      const chip = g.chips[0]!;
+      return { ...base, top: chip.y + chip.h + 6, bottom: g.footer.y - 6, left: g.grid.x, right: g.grid.x + g.grid.w };
+    }
+    return { ...base, top: g.topBar.y + g.topBar.h + 4, bottom: g.footer.y, left: 0, right: g.width };
   }
 
-  private openFilterChoices(key: FilterKey): void {
-    const f = this.filter(key);
-    this.openMenu(
-      `${f.title}で絞り込む`,
-      f.options.map((option, i) => ({ label: option.label, run: () => this.setFilter(key, i) })),
-    );
-    this.menu!.cursor.move(this.filterIndex[key]);
+  private panelLayout(): FilterPanelLayout {
+    return layoutFilterPanel(this.panelMetrics(), this.filters);
   }
 
-  private openFiltersMenu(): void {
-    const items: MenuItem[] = this.filters.map((f) => ({
-      label: `${f.title}: ${f.options[this.filterIndex[f.key]]!.label}`,
-      run: () => this.openFilterChoices(f.key),
-    }));
-    if (this.query.trim()) items.push({ label: `検索語を消す（${this.query.trim()}）`, run: () => this.setSearch("") });
-    items.push({ label: "絞り込みをすべて解除", run: () => this.clearFilters() }, { label: "閉じる", run: () => {} });
-    this.openMenu("絞り込み", items);
+  /** Opens the panel, focused on the first button of `key`'s row (or the first row). */
+  private openFilterPanel(key?: FilterKey): void {
+    const layout = this.panelLayout();
+    const focus = Math.max(0, key ? layout.items.findIndex((i) => i.kind === "option" && i.key === key) : 0);
+    this.panel = { focus, scroll: scrollToShow(layout, focus, 0) };
+  }
+
+  private focusPanel(focus: number, layout = this.panelLayout()): void {
+    if (!this.panel) return;
+    this.panel.focus = Math.max(0, Math.min(layout.items.length - 1, focus));
+    this.panel.scroll = scrollToShow(layout, this.panel.focus, this.panel.scroll);
+  }
+
+  private pressPanel(index: number, layout = this.panelLayout()): void {
+    const item = layout.items[index];
+    if (!item) return;
+    if (item.kind === "close") this.panel = null;
+    else if (item.kind === "clear") this.clearSelection();
+    else if (item.kind === "option") {
+      toggleFilterOption(this.filter(item.key), this.selection[item.key], item.id);
+      this.resetList();
+    }
+  }
+
+  private panelInput(event: LogicalInput): void {
+    const panel = this.panel!;
+    const layout = this.panelLayout();
+    switch (event.type) {
+      case "prev":
+      case "next":
+        this.focusPanel(panelNeighbor(layout, panel.focus, event.type === "next" ? 1 : -1), layout);
+        return;
+      case "pagePrev":
+      case "pageNext":
+        this.focusPanel(panel.focus + (event.type === "pageNext" ? 1 : -1), layout);
+        return;
+      case "scroll":
+        panel.scroll = Math.max(0, Math.min(maxScroll(layout), panel.scroll + event.direction * layout.step * 2));
+        return;
+      case "select":
+        if (!layout.items[event.row]) return;
+        panel.focus = event.row;
+        if (event.confirm) this.pressPanel(event.row, layout);
+        return;
+      case "confirm":
+        this.pressPanel(panel.focus, layout);
+        return;
+      case "alt":
+        this.clearSelection();
+        return;
+      case "cancel":
+      case "menu":
+        this.panel = null;
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** The chips: the geometry's fixed ones, then one per chosen filter where the geometry has room for them. */
+  private chipList(): { key: DeckChipKey; rect: Rect }[] {
+    const g = this.geometry;
+    const keys = this.chipKeys();
+    const list: { key: DeckChipKey; rect: Rect }[] = g.chips.map((rect, i) => ({ key: keys[i] ?? "filters", rect }));
+    const area = g.summary;
+    if (!area) return list;
+    let x = area.x;
+    for (const f of this.filters) {
+      if (!this.selection[f.key].size) continue;
+      const want = Math.ceil(measureText(filterSummary(f, this.selection[f.key]), g.fontPx)) + 28;
+      const room = area.x + area.w - x;
+      if (room < Math.min(want, 64)) break;
+      const w = Math.min(want, room);
+      list.push({ key: f.key, rect: { x, y: area.y, w, h: area.h } });
+      x += w + 8;
+    }
+    return list;
   }
 
   private chipKeys(): readonly DeckChipKey[] {
@@ -385,9 +489,9 @@ export class DeckBuilder {
     if (key === "view") {
       this.showDeck = !this.showDeck;
       this.resetList();
-    } else if (key === "filters") this.openFiltersMenu();
+    } else if (key === "filters") this.openFilterPanel();
     else if (key === "clear") this.clearFilters();
-    else this.openFilterChoices(key);
+    else this.openFilterPanel(key);
   }
 
   private perPage(): number {
@@ -503,7 +607,7 @@ export class DeckBuilder {
             { label: "共有する（URL・テキスト・QR）", run: () => (this.request = "share") },
           ]
         : []),
-      { label: "絞り込み", run: () => this.openFiltersMenu() },
+      { label: "絞り込み", run: () => this.openFilterPanel() },
       { label: "別のデッキを開く", run: () => this.openStartMenu() },
     ];
     if (this.deckId) {
@@ -528,6 +632,10 @@ export class DeckBuilder {
   // ------------------------------------------------------------ input
 
   dispatch(event: LogicalInput): void {
+    if (this.panel && !this.menu) {
+      this.panelInput(event);
+      return;
+    }
     const menu = this.menu;
     if (menu) {
       switch (event.type) {
@@ -616,7 +724,7 @@ export class DeckBuilder {
         break;
       }
       case "selectTab":
-        this.pressChip(this.chipKeys()[event.tab]);
+        this.pressChip(this.chipList()[event.tab]?.key);
         break;
       default:
         break;
@@ -634,7 +742,7 @@ export class DeckBuilder {
       case "clear":
         return { text: "解除", active: false };
       default:
-        return { text: this.filterChoice(key), active: this.filterIndex[key] > 0 };
+        return { text: filterSummary(this.filter(key), this.selection[key]), active: this.selection[key].size > 0 };
     }
   }
 
@@ -812,8 +920,7 @@ export class DeckBuilder {
       }),
       valid: v.ok,
       toast: this.toastFrames > 0 ? fitLine(this.toastText, { fontPx: g.fontPx, maxWidthPx: g.width * 0.44 }) : "",
-      chips: g.chips.map((rect, i) => {
-        const key = this.chipKeys()[i] ?? "filters";
+      chips: this.chipList().map(({ key, rect }) => {
         const chip = this.chipView(key);
         // Button names only on the default (console) chips.
         const button = g.chipKeys ? undefined : CHIP_BUTTONS[key];
@@ -824,7 +931,7 @@ export class DeckBuilder {
           rect,
         };
       }),
-      textFields: this.menu
+      textFields: this.menu || this.panel
         ? []
         : [
             g.nameField && { id: "name" as const, rect: g.nameField, text: this.deckName, placeholder: "デッキ名", maxLength: DECK_NAME_MAX },
@@ -842,8 +949,11 @@ export class DeckBuilder {
       detailFull,
       detailButtons,
       menu,
+      filterPanel: this.panel && !this.menu ? filterPanelView(this.panelLayout(), this.panelMetrics(), this.selection, this.panel.focus, this.panel.scroll, list.length) : undefined,
       footer: this.menu
         ? "↑↓:選ぶ ○:決定 ×:閉じる"
+        : this.panel
+          ? "↑↓←→:選ぶ ○:選ぶ/外す □:すべて解除 ×:閉じる"
         : "○:1枚入れる □:1枚抜く L:一覧/デッキ △:種類 R:カテゴリ ×:メニュー",
     };
   }

@@ -121,22 +121,32 @@ describe("DeckBuilder", () => {
     expect(app.view().deck!.emptyText).toMatch(/条件に合う/);
     app.setDeckText("search", "");
     expect(total()).toBe(all);
-    // The 絞り込み menu reaches the set / cost / BP filters too.
+    // The menu's 絞り込み opens the panel: the d-pad moves over its buttons, ○ turns one on or off.
     app.dispatch(input.cancel);
     pickMenu(app, /^絞り込み/);
-    pickMenu(app, /^コスト/);
-    pickMenu(app, /コスト3/);
+    const panel = () => app.view().deck!.filterPanel!;
+    expect(panel()).toBeDefined();
+    expect(app.view().deck!.menu).toBeUndefined();
+    const focused = () => panel().items.find((i) => i.focused)!;
+    expect(focused().key).toBe("type");
+    for (let guard = 0; guard < 40 && focused().key !== "cost"; guard++) app.dispatch(input.next);
+    for (let guard = 0; guard < 20 && focused().id !== "0"; guard++) app.dispatch(input.pagePrev);
+    expect(focused().id).toBe("0");
+    for (let i = 0; i < 3; i++) app.dispatch(input.pageNext);
+    expect(focused().id).toBe("3");
+    app.dispatch(input.confirm);
     const cost3 = total();
     expect(cost3).toBeLessThan(all);
-    app.dispatch(input.cancel);
-    pickMenu(app, /^絞り込み/);
-    pickMenu(app, /^弾/);
-    pickMenu(app, /^XG3$/);
-    expect(total()).toBeLessThan(cost3);
-    app.dispatch(input.cancel);
-    pickMenu(app, /^絞り込み/);
-    pickMenu(app, /すべて解除/);
+    expect(panel().items.find((i) => i.id === "3")!.on).toBe(true);
+    // □ clears every choice; × closes the panel.
+    app.dispatch(input.alt);
     expect(total()).toBe(all);
+    app.dispatch(input.cancel);
+    expect(app.view().deck!.filterPanel).toBeUndefined();
+    // R cycles one category at a time on the console.
+    app.dispatch(input.menu);
+    expect(total()).toBeLessThan(all);
+    expect(app.view().deck!.chips[2]!.text).toMatch(/^ET/);
   });
 
   it("names a new deck and renames a saved one", () => {
@@ -182,11 +192,130 @@ describe("DeckBuilder", () => {
     const deck = app.view().deck!;
     expect(deck.textFields.map((f) => f.id)).toEqual(["name", "search"]);
     expect(deck.textFields[0]!.text).toBe("自作デッキ");
-    expect(deck.chips.map((c) => c.key)).toEqual(["view", "type", "category", "set", "cost", "bp", "clear"]);
-    // Tapping a filter chip opens its choices.
-    app.dispatch({ type: "selectTab", tab: 4 });
-    expect(app.view().deck!.menu!.title).toMatch(/コスト/);
+    expect(deck.chips.map((c) => c.key)).toEqual(["view", "filters", "clear"]);
+    // Tapping 絞り込み opens the panel (the text fields hide under it).
+    app.dispatch({ type: "selectTab", tab: 1 });
+    expect(app.view().deck!.filterPanel).toBeDefined();
     expect(app.view().deck!.textFields).toEqual([]);
+  });
+
+  describe("filter panel (2026-12-16 案B: 項目内は複数選択のOR、項目どうしはAND、サイズとレアリティも)", () => {
+    const openWeb = (viewport: { width: number; height: number }) => {
+      const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true, layouts: { deck: computeWebDeckGeometry } });
+      app.openDeckBuilder();
+      pickMenu(app, /空のデッキ/);
+      return app;
+    };
+    const total = (app: AppController) => Number(app.view().deck!.pageText.split(" ")[0]!.split("/")[1] ?? 0);
+    const tap = (app: AppController, key: string, id: string) => {
+      const item = app.view().deck!.filterPanel!.items.find((i) => i.key === key && i.id === id);
+      if (!item) throw new Error(`no ${key}:${id} button in view`);
+      app.dispatch(hitTestDeck(app.view().deck!, { x: item.rect.x + 2, y: item.rect.y + 2 })!);
+    };
+    const tapButton = (app: AppController, kind: "clear" | "close") => {
+      const item = app.view().deck!.filterPanel!.items.find((i) => i.kind === kind)!;
+      app.dispatch(hitTestDeck(app.view().deck!, { x: item.rect.x + 2, y: item.rect.y + 2 })!);
+    };
+    const count = (app: AppController, test: (c: import("../engineApi").CardDefinition) => boolean) => app.deckApi!.cards.filter(test).length;
+    const cost = (c: import("../engineApi").CardDefinition) => (typeof c.powerCost === "number" ? c.powerCost : Number.parseInt(String(c.powerCost), 10));
+
+    it("ORs the choices inside an item and ANDs the items, with sizes, rarity and chips (PC)", () => {
+      const app = openWeb({ width: 1280, height: 800 });
+      const all = total(app);
+      app.dispatch({ type: "selectTab", tab: 1 });
+      const panel = app.view().deck!.filterPanel!;
+      // Every row is in view on a PC, inside the panel, and the titles include レアリティ.
+      expect(panel.more).toEqual({ up: false, down: false });
+      expect(panel.labels.map((l) => l.text)).toEqual(["種類", "カテゴリ", "弾", "コスト", "BP", "レアリティ"]);
+      for (const item of panel.items) {
+        expect(item.rect.x).toBeGreaterThanOrEqual(panel.rect.x);
+        expect(item.rect.x + item.rect.w).toBeLessThanOrEqual(panel.rect.x + panel.rect.w);
+        expect(item.rect.y + item.rect.h).toBeLessThanOrEqual(panel.rect.y + panel.rect.h);
+      }
+      expect(panel.items.filter((i) => i.key === "type").map((i) => i.text)).toEqual(["ユニット全部", "S", "M", "L", "XL", "SC", "オペレーション", "ビークル全部", "S", "M", "L"]);
+      // コスト0・1・2: every card of cost 0, 1 or 2.
+      for (const id of ["0", "1", "2"]) tap(app, "cost", id);
+      const low = count(app, (c) => [0, 1, 2].includes(cost(c)));
+      expect(total(app)).toBe(low);
+      expect(app.view().deck!.filterPanel!.hit).toBe(`${low}枚 が当てはまります`);
+      // And Sユニット: only S units of those costs.
+      tap(app, "type", "unit:S");
+      const lowS = count(app, (c) => [0, 1, 2].includes(cost(c)) && c.type === "unit" && c.size === "S");
+      expect(total(app)).toBe(lowS);
+      expect(lowS).toBeLessThan(low);
+      // ユニット全部 replaces the size; adding ビークル ORs inside 種類.
+      tap(app, "type", "unit");
+      tap(app, "type", "vehicle");
+      expect(total(app)).toBe(count(app, (c) => [0, 1, 2].includes(cost(c)) && (c.type === "unit" || c.type === "vehicle")));
+      tapButton(app, "clear");
+      expect(total(app)).toBe(all);
+      // Rarity: SR or MR.
+      tap(app, "rarity", "SR");
+      tap(app, "rarity", "MR");
+      expect(total(app)).toBe(count(app, (c) => c.rarity === "SR" || c.rarity === "MR"));
+      tap(app, "type", "unit:XL");
+      expect(total(app)).toBe(count(app, (c) => (c.rarity === "SR" || c.rarity === "MR") && c.type === "unit" && c.size === "XL"));
+      // Closing shows a chip per chosen item after 絞り込み(2).
+      tapButton(app, "close");
+      const deck = app.view().deck!;
+      expect(deck.filterPanel).toBeUndefined();
+      expect(deck.chips.map((c) => c.text)).toEqual(["カード一覧", "絞り込み(2)", "解除", "XLユニット", "SR・MR"]);
+      // A chosen item's chip opens the panel at its row; 解除 clears everything.
+      app.dispatch({ type: "selectTab", tab: 4 });
+      expect(app.view().deck!.filterPanel!.items.find((i) => i.focused)!.key).toBe("rarity");
+      app.dispatch(input.cancel);
+      app.dispatch({ type: "selectTab", tab: 2 });
+      expect(total(app)).toBe(all);
+      expect(app.view().deck!.chips).toHaveLength(3);
+      // A short choice still gets its chip.
+      app.dispatch({ type: "selectTab", tab: 1 });
+      tap(app, "rarity", "N");
+      tap(app, "rarity", "R");
+      tapButton(app, "close");
+      expect(app.view().deck!.chips.map((c) => c.text)).toEqual(["カード一覧", "絞り込み(1)", "解除", "N・R"]);
+    });
+
+    it("is a sheet from the bottom on a phone, and scrolls on a small one", () => {
+      const phone = openWeb({ width: 390, height: 844 });
+      phone.dispatch({ type: "selectTab", tab: 1 });
+      const sheet = phone.view().deck!.filterPanel!;
+      expect(sheet.rect.y + sheet.rect.h).toBe(phone.view().deck!.geometry.footer.y);
+      expect(sheet.rect.w).toBe(390);
+      expect(sheet.more).toEqual({ up: false, down: false });
+      expect(sheet.labels).toHaveLength(6);
+      tap(phone, "cost", "0");
+      tap(phone, "cost", "1");
+      expect(phone.view().deck!.chips.find((c) => c.key === "filters")!.text).toBe("絞り込み(1)");
+
+      const se = openWeb({ width: 375, height: 667 });
+      se.dispatch({ type: "selectTab", tab: 1 });
+      const small = () => se.view().deck!.filterPanel!;
+      expect(small().more.down).toBe(true);
+      for (const item of small().items) expect(item.rect.y + item.rect.h).toBeLessThanOrEqual(667);
+      // Swiping (scroll) brings the レアリティ row up; its buttons can be tapped.
+      for (let i = 0; i < 10 && small().more.down; i++) se.dispatch(input.scroll("rows", 1));
+      expect(small().more.down).toBe(false);
+      expect(small().more.up).toBe(true);
+      tap(se, "rarity", "SR");
+      expect(total(se)).toBe(count(se, (c) => c.rarity === "SR"));
+      // A tap outside the sheet closes it.
+      se.dispatch(hitTestDeck(se.view().deck!, { x: 10, y: 5 })!);
+      expect(se.view().deck!.filterPanel).toBeUndefined();
+    });
+
+    it("keeps the focused button in view on the console", () => {
+      const app = openBuilder();
+      pickMenu(app, /空のデッキ/);
+      app.dispatch(input.cancel);
+      pickMenu(app, /^絞り込み/);
+      const panel = () => app.view().deck!.filterPanel!;
+      for (let i = 0; i < 30; i++) {
+        app.dispatch(input.next);
+        const focused = panel().items.find((item) => item.focused);
+        expect(focused).toBeDefined();
+      }
+      expect(panel().items.find((item) => item.focused)!.kind).not.toBe("option");
+    });
   });
 
   it("shows the wiki-style attributes in the detail panel, and the whole card on a phone", () => {

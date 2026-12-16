@@ -246,10 +246,12 @@ export function computeWebDeckGeometry(viewport: Viewport): DeckGeometry {
   const right = width - 8;
   // Top bar: title and count on the left, the deck name field, the menu button (DeckView) on the right.
   const nameField: Rect = { x: 380, y: 6, w: clamp(width - 380 - 184, 200, 360), h: 32 };
-  // Row 1: view and filter chips. Row 2: the search field and "clear".
+  // Row 1: view, 絞り込み, then a chip per chosen filter (summary). Row 2: the search field and "clear".
   const keys = LANDSCAPE_CHIPS;
-  const chipW = Math.min(180, Math.floor((right - left - (keys.length - 1) * 8) / keys.length));
+  const chipW = 140;
   const chips = keys.map((_, i) => ({ x: left + i * (chipW + 8), y: TOP_H + 8, w: chipW, h: 32 }));
+  const summaryX = left + keys.length * (chipW + 8);
+  const summary: Rect = { x: summaryX, y: TOP_H + 8, w: right - summaryX, h: 32 };
   const clearW = 96;
   const searchY = TOP_H + 8 + 32 + 8;
   const search: Rect = { x: left, y: searchY, w: right - left - clearW - 8, h: 32 };
@@ -273,6 +275,7 @@ export function computeWebDeckGeometry(viewport: Viewport): DeckGeometry {
     detail,
     chips,
     chipKeys: [...keys, "clear"],
+    summary,
     search,
     nameField,
     grid,
@@ -284,7 +287,7 @@ export function computeWebDeckGeometry(viewport: Viewport): DeckGeometry {
   };
 }
 
-const LANDSCAPE_CHIPS: readonly DeckChipKey[] = ["view", "type", "category", "set", "cost", "bp"];
+const LANDSCAPE_CHIPS: readonly DeckChipKey[] = ["view", "filters"];
 
 //   [top bar: count                  menu]
 //   [deck name field          list/deck ]

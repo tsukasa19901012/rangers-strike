@@ -139,10 +139,18 @@ export function hitTestGui(view: GuiView, point: Point): LogicalInput | null {
   return null;
 }
 
-/** Touch on the deck builder: menu rows, the filter chips, and grid tiles (tap a focused tile to add a copy). */
+/** Touch on the deck builder: menu rows, the filter panel's buttons, the filter chips, and grid tiles (tap a focused tile to add a copy). */
 export function hitTestDeck(view: DeckBuilderView, point: Point): LogicalInput | null {
   const inside = (r: { x: number; y: number; w: number; h: number }) =>
     point.x >= r.x && point.x < r.x + r.w && point.y >= r.y && point.y < r.y + r.h;
+  const panel = !view.menu ? view.filterPanel : undefined;
+  if (panel) {
+    const item = panel.items.find((i) => inside(i.rect));
+    if (item) return { type: "select", row: item.index, confirm: true };
+    if (panel.more.up && inside(panel.moreRects.up)) return { type: "scroll", area: "rows", direction: -1 };
+    if (panel.more.down && inside(panel.moreRects.down)) return { type: "scroll", area: "rows", direction: 1 };
+    return inside(panel.rect) ? null : { type: "cancel" };
+  }
   if (view.menu) {
     const mark = view.menu.marks?.find((m) => inside(m.rect));
     if (mark) return { type: "scroll", area: mark.area, direction: mark.direction };
