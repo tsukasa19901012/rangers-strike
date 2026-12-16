@@ -47,10 +47,13 @@ export type GameRecord = {
   actions: GameAction[];
 };
 
-/** The record of the session's match, or null when it cannot be replayed (a shared board, autoplay, not over). */
+/**
+ * The record of the session's match, or null when it cannot be replayed (a shared board, autoplay, not over)
+ * or 巻き戻し was used (2026-12-16: such matches are not recorded).
+ */
 export function buildGameRecord(session: GameSession, at: number, player?: string): GameRecord | null {
   const o = session.options;
-  if (!session.actions || o.humanLevel || !session.winner) return null;
+  if (!session.actions || o.humanLevel || !session.winner || session.rewound) return null;
   const ids = (cards: typeof o.humanCards) => cards?.map((c) => c.id);
   return {
     v: GAME_RECORD_VERSION,

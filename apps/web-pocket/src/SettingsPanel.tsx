@@ -1,5 +1,6 @@
 // The automatic-move settings (自動進行, the start phase and its step order),
-// opened from the title screen and from the match screen. Drawn at fixed
+// opened from the title screen and from the match screen. In a CPU match it also
+// holds 巻き戻し (back to the turn's start phase, a debugging aid; pressed twice). Drawn at fixed
 // rectangles; the app hit-tests clicks against them (settingsHit), so it works
 // the same over the match, whose input is not focus-based.
 import { Index, Show } from "solid-js";
@@ -7,28 +8,47 @@ import { Text, View } from "@pocketjs/framework/solid/components";
 import { START_ORDERS, START_STEP_LABELS, startOrder, type AppController, type Settings, type StartStep } from "@rangers-strike/client-core";
 import { at, inside, type Box } from "./ui";
 
-export type SettingsAction = { type: "assist" } | { type: "start" } | { type: "order"; order: readonly StartStep[] } | { type: "close" };
+export type SettingsAction = { type: "assist" } | { type: "start" } | { type: "order"; order: readonly StartStep[] } | { type: "rewind" } | { type: "close" };
 
-type Row = { rect: Box; label: string; note?: string; on?: boolean; selected?: boolean; dimmed?: boolean; action: SettingsAction };
+type Row = { rect: Box; label: string; note?: string; on?: boolean; selected?: boolean; dimmed?: boolean; armed?: boolean; action: SettingsAction };
 
-export type SettingsLayout = { frame: Box; title: Box; orderTitle: Box; rows: Row[]; close: Box };
+export type SettingsLayout = { frame: Box; title: Box; orderTitle: Box; rows: Row[]; close: Box; rewindTitle?: Box };
+
+/** 巻き戻し in the panel: the turn it goes back to, and whether it was pressed once (the next press goes back). */
+export type RewindRow = { turn: number; armed: boolean };
 
 const TOGGLE_H = 48;
 const ORDER_H = 38;
 
-export function settingsLayout(width: number, height: number, settings: Readonly<Settings>): SettingsLayout {
+export function settingsLayout(width: number, height: number, settings: Readonly<Settings>, rewind?: RewindRow | null): SettingsLayout {
   const w = Math.min(520, width - 24);
-  const h = 16 + 30 + (TOGGLE_H + 8) * 2 + 30 + START_ORDERS.length * (ORDER_H + 4) + 12 + 40 + 16;
+  const rewindH = rewind ? 30 + TOGGLE_H + 14 : 0;
+  const h = 16 + rewindH + 30 + (TOGGLE_H + 8) * 2 + 30 + START_ORDERS.length * (ORDER_H + 4) + 12 + 40 + 16;
   const frame: Box = { x: Math.round((width - w) / 2), y: Math.max(8, Math.round((height - h) / 2)), w, h };
   const x = frame.x + 16;
   const iw = w - 32;
   let y = frame.y + 16;
+  // 巻き戻し first: on a phone held sideways the panel runs past the screen's bottom.
+  const rewindTitle: Box | undefined = rewind ? { x, y, w: iw, h: 26 } : undefined;
+  const rewindRows: Row[] = rewind
+    ? [
+        {
+          rect: { x, y: y + 30, w: iw, h: TOGGLE_H },
+          label: rewind.armed ? "もう一度押すと戻します" : `ターン${rewind.turn}のスタートフェイズに戻す`,
+          note: "山札の順番はそのまま。この対戦は記録されません",
+          armed: rewind.armed,
+          action: { type: "rewind" },
+        },
+      ]
+    : [];
+  y += rewindH;
   const title: Box = { x, y, w: iw, h: 26 };
   y += 30;
   const assist = settings.autoAssist ?? true;
   const start = settings.autoStart ?? true;
   const current = startOrder(settings.startOrder);
   const rows: Row[] = [
+    ...rewindRows,
     { rect: { x, y, w: iw, h: TOGGLE_H }, label: "自動進行", note: "何もないフェイズ・1通りの支払いを自動で", on: assist, action: { type: "assist" } },
     {
       rect: { x, y: y + TOGGLE_H + 8, w: iw, h: TOGGLE_H },
@@ -53,7 +73,7 @@ export function settingsLayout(width: number, height: number, settings: Readonly
   });
   y += START_ORDERS.length * (ORDER_H + 4) + 12;
   const close: Box = { x: frame.x + Math.round((w - 160) / 2), y, w: 160, h: 40 };
-  return { frame, title, orderTitle, rows, close };
+  return { frame, title, orderTitle, rows, close, ...(rewindTitle ? { rewindTitle } : {}) };
 }
 
 /** What a click at `p` does: a row, the close button, or (outside the panel) closing it. */
@@ -68,6 +88,7 @@ export function applySettingsAction(controller: AppController, action: SettingsA
   if (action.type === "assist") controller.updateSettings({ autoAssist: !(s.autoAssist ?? true) });
   else if (action.type === "start") controller.updateSettings({ autoStart: !(s.autoStart ?? true) });
   else if (action.type === "order") controller.updateSettings({ startOrder: [...action.order] });
+  // 巻き戻し needs two presses: the app keeps the first (armed) and calls rewindTurn on the second.
 }
 
 export function SettingsPanel(props: { layout: SettingsLayout; width: number; height: number; hot: number; playerId?: string }) {
@@ -81,6 +102,13 @@ export function SettingsPanel(props: { layout: SettingsLayout; width: number; he
         {/* The anonymous player id that game records carry (so the owner can tell their own records apart). */}
         <Show when={props.playerId}>{(id) => <Text class="text-xs text-slate-500">{`ID ${id()}`}</Text>}</Show>
       </View>
+      <Show when={l().rewindTitle}>
+        {(box) => (
+          <View class="absolute flex-row items-center" style={at(box())}>
+            <Text class="text-sm text-slate-300 font-bold">巻き戻し（確認用）</Text>
+          </View>
+        )}
+      </Show>
       <View class="absolute flex-row items-center" style={at(l().orderTitle)}>
         <Text class="text-sm text-slate-300 font-bold">スタートフェイズの順番</Text>
       </View>
@@ -88,7 +116,9 @@ export function SettingsPanel(props: { layout: SettingsLayout; width: number; he
         {(row, i) => (
           <View
             class={
-              row().selected
+              row().armed
+                ? "absolute flex-row items-center justify-between px-[14] rounded-[10] bg-rose-700 border border-rose-400"
+                : row().selected
                 ? "absolute flex-row items-center justify-between px-[14] rounded-[10] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300"
                 : props.hot === i
                   ? "absolute flex-row items-center justify-between px-[14] rounded-[10] bg-[#13203a] border border-sky-400"

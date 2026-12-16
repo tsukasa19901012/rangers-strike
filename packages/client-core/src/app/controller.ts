@@ -20,7 +20,7 @@ import { DeckBuilder, type DeckBuilderView, type DeckGeometry, type DeckShellReq
 import { sameDeckEntries } from "./deckShare";
 import type { GuiGeometry } from "../view/gui";
 import { CUSTOM_DECK_PREFIX, FIRST_PLAYER_SETTINGS } from "../platform/settings";
-import { buildSharePayload, type SharePayload } from "./share";
+import { buildSharePayload, sharedTurnStart, type SharePayload } from "./share";
 import { buildGameRecord } from "./gameRecord";
 
 export type Row = { text: string; selected: boolean };
@@ -537,6 +537,36 @@ export class AppController {
   }
 
   /**
+   * 巻き戻し (CPU games only, a debugging aid): the turn number it would go back to, or null when it cannot
+   * (対人戦, autoplay, outside a match, the match over). See GameSession.rewindTarget.
+   */
+  rewindTurnNumber(): number | null {
+    const session = this.session;
+    if (this.screen !== "match" || !session || session instanceof RemoteSession || session.options.humanLevel) return null;
+    return session.rewindTarget()?.turn ?? null;
+  }
+
+  /**
+   * Goes back to the start phase of the turn (rewindTurnNumber): the same deck order and random state, and the
+   * match is no longer recorded. The selection window, the replay and the turn band start over.
+   */
+  rewindTurn(): boolean {
+    const session = this.session;
+    if (this.rewindTurnNumber() === null || !session) return false;
+    const turn = session.rewindTurn();
+    if (turn === null) return false;
+    this.gui = this.guiEnabled ? new GuiMatch(session.engine, session, this.viewport, this.cardArt, this.layouts.match) : null;
+    if (this.gui) this.gui.assist = assistSettings(this.settings);
+    this.replay?.clear();
+    this.turnCutIn?.reset();
+    this.framesSinceCpu = 0;
+    this.tab = 1;
+    this.message = `ターン${turn}のスタートフェイズに戻しました`;
+    this.afterStateChange();
+    return true;
+  }
+
+  /**
    * Starts a match from a shared board: the same state, with the CPU on the
    * other side at the sharer's level. The decks on the title screen are not used.
    */
@@ -623,7 +653,14 @@ export class AppController {
         log: this.platform.log,
       });
       this.sharedMatch = !!shared;
-      if (shared) this.session.loadState({ ...shared.state, definitions: this.session.state.definitions } as GameSession["state"]);
+      if (shared) {
+        const definitions = this.session.state.definitions;
+        const start = sharedTurnStart(shared);
+        this.session.loadState(
+          { ...shared.state, definitions } as GameSession["state"],
+          start ? ({ ...start, definitions } as GameSession["state"]) : undefined,
+        );
+      }
       this.gui = this.guiEnabled ? new GuiMatch(engine, this.session, this.viewport, this.cardArt, this.layouts.match) : null;
       if (this.gui) this.gui.assist = assistSettings(this.settings);
       this.screen = "match";
@@ -751,7 +788,8 @@ export class AppController {
       this.touch();
       return;
     }
-    if (!this.sharedMatch) this.settingsStore.addRecord({
+    // A match that used 巻き戻し is not recorded on this device or sent (2026-12-16).
+    if (!this.sharedMatch && !session.rewound) this.settingsStore.addRecord({
       humanDeck: session.options.humanDeck,
       cpuDeck: session.options.cpuDeck,
       winner: session.winner,
@@ -762,7 +800,7 @@ export class AppController {
       cpuLevel: session.options.cpuLevel,
       ...(session.options.humanLevel ? { autoLevel: session.options.humanLevel } : {}),
     });
-    if (!this.sharedMatch && this.platform.sendGameRecord) {
+    if (!this.sharedMatch && !session.rewound && this.platform.sendGameRecord) {
       const record = buildGameRecord(session, Date.now(), this.settingsStore.playerId());
       if (record) this.platform.sendGameRecord(record);
     }

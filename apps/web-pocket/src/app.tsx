@@ -292,12 +292,19 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [settingsHot, setSettingsHot] = createSignal(-1);
   let settingsPressed: PointerEvent | null = null;
+  // 巻き戻し was pressed once in the panel (the next press goes back); cleared when the panel closes.
+  const [rewindArmed, setRewindArmed] = createSignal(false);
   const openSettings = () => {
     settingsPressed = null;
     setSettingsHot(-1);
+    setRewindArmed(false);
     setSettingsOpen(true);
   };
-  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings));
+  const rewindRow = () => {
+    const turn = controller.rewindTurnNumber();
+    return turn === null ? null : { turn, armed: rewindArmed() };
+  };
+  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings, rewindRow()));
   /** Pointer input while the panel is open: it takes every event (the screen under it waits). */
   function onSettingsPointer(e: PointerEvent): boolean {
     const layout = panelLayout();
@@ -322,7 +329,16 @@ export default function App() {
     const action = settingsHit(layout, p);
     if (!action) return false;
     if (action.type === "close") setSettingsOpen(false);
-    else applySettingsAction(controller, action);
+    else if (action.type === "rewind") {
+      if (!rewindArmed()) setRewindArmed(true);
+      else {
+        setRewindArmed(false);
+        setSettingsOpen(false);
+        setPeek(null);
+        controller.rewindTurn();
+        refresh();
+      }
+    } else applySettingsAction(controller, action);
     return true;
   }
   // Deck sharing: the share panel, a deck opened from a URL, the paste box, the deck as card images (DeckSharePanel).
