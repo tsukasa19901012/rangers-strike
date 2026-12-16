@@ -34,7 +34,7 @@ export function settingsLayout(width: number, height: number, settings: Readonly
     ? [
         {
           rect: { x, y: y + 30, w: iw, h: TOGGLE_H },
-          label: rewind.armed ? "もう一度押すと戻します" : `ターン${rewind.turn}のスタートフェイズに戻す`,
+          label: rewind.armed ? `もう一度押すとターン${rewind.turn}に戻します` : `ターン${rewind.turn}のスタートフェイズに戻す`,
           note: "山札の順番はそのまま。この対戦は記録されません",
           armed: rewind.armed,
           action: { type: "rewind" },
