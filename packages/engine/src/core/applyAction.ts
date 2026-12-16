@@ -1,5 +1,5 @@
 import { zordSendPart } from "../log/zordMaterialLog";
-import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd } from "../rules/xg6/xg6Hooks";
+import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd, queueMissedXg6OnesevenLeaves, resetXg6OnesevenLeaveNotes } from "../rules/xg6/xg6Hooks";
 import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
 import { noteEngineSideEffect } from "./sideEffects";
@@ -68,6 +68,7 @@ import { openLoopPriorityIfNeeded } from "../rules/loopPriority";
 import { activateSet8BHandEffect, clearZordConditionExecuted, markZordConditionExecuted, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
 import { openKibaShotIfReady, queueKibaShot } from "../rules/legend1/set6AuditFixes";
 import { icyStateForAction, isIcyPhantom, settleIcyPhantoms } from "../rules/legend1/icyLastResort";
+import { settleStackedOnUnitLeft } from "../rules/stackedLeaveSettle";
 import { applySpecialExtinguisher, beginLionArmor, lionArmorAvailable, openDaidenjinBoomerangIfReady, openPantherClawIfReady, queueDaidenjinBoomerang, queuePantherClaw, settleDarkArmor } from "../rules/legend1/set6NamedEffects348";
 import { settleResolvingOperations, trackResolvingOperations } from "../rules/resolvingOperations";
 import {
@@ -203,7 +204,7 @@ import {
   rushReactorId,
   updatePlayer,
 } from "./helpers";
-import { isLegalAction, isLegalActionBase, withUniqueExtraCommandHolds } from "./legalActions";
+import { getLegalActions, isLegalAction, isLegalActionBase, withUniqueExtraCommandHolds } from "./legalActions";
 import { completeDeferredPowerFlip, resolveDamagePaymentSelect, startNextQueuedDamage } from "../rules/damagePayment";
 import {
   battlePositionAfterMove,
@@ -1196,6 +1197,31 @@ function playMagiTicketOperation(
   return { ...played, state: { ...played.state, xg7: { ...played.state.xg7, flags: [...kept, ...(played.state.xg7?.flags ?? [])] } } };
 }
 
+import {
+  FUSION_PICK_EFFECT_ID,
+  confirmFusionMaterialPick,
+  openFusionMaterialPick,
+  withoutFusionPickCollapse,
+} from "../rules/fusionMaterialPick";
+
+/**
+ * 合体の素材を選んで確定したあと、そのカードのラッシュを続ける（rules/fusionMaterialPick.ts）。素材はプレイヤーが選んだものだけを使う。
+ * ラッシュの手順が複数あれば、ラッシュの窓（GUI のドラッグ）と同じ順（そのままラッシュ → ゾードラッシュ準備 → コマンドの支払い）で選ぶ。
+ */
+function continueFusionRushAfterPick(state: GameState, playerId: PlayerId, instanceId: string): ActionResult | null {
+  const legal = withoutFusionPickCollapse(() => getLegalActions(state));
+  const forCard = (a: GameAction) =>
+    (a.type === "rush" && a.instanceId === instanceId) ||
+    (a.type === "begin_zord_setup" && a.zordInstanceId === instanceId) ||
+    (a.type === "initiate_command_payment" && a.kind === "category_use" && a.sourceInstanceId === instanceId);
+  const candidates = legal.filter((a) => (a as { playerId?: PlayerId }).playerId === playerId && forCard(a));
+  const order = ["rush", "begin_zord_setup", "initiate_command_payment"];
+  candidates.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  const chosen = candidates.find((a) => !(a as { prismSubstitute?: boolean }).prismSubstitute) ?? candidates[0];
+  if (!chosen) return null;
+  return applyActionCore(state, chosen, { trustLegality: true });
+}
+
 export function applyAction(
   state: GameState,
   action: GameAction,
@@ -1237,6 +1263,8 @@ function applyActionWithRng(
   // RS-359【最後の手段】: 山札の候補をラッシュエリアに置いた状態で、手札からのラッシュの手続きを始める
   // （rules/legend1/icyLastResort.ts。手続きが終わったら settleIcyPhantoms で片付ける）。
   const icyState = applyActionDepth === 0 ? icyStateForAction(state, action, isLegalActionBase) : null;
+  // 【最後の手段】で山札の候補を仮に置く前の盤面（場を離れたカードを見るときに、仮に置いたカードを数えない）。
+  const stateBeforeIcy = state;
   // RS-571【ソードトルネード】: このアクションの間に山札がシャッフルされたか（core/deckShuffle.ts）。
   const shuffleEpochAtStart = currentShuffleEpoch();
   if (icyState) state = icyState;
@@ -1245,6 +1273,7 @@ function applyActionWithRng(
   if (applyActionDepth === 0) {
     resetDestroyTracker();
     resetEffectScope();
+    resetXg6OnesevenLeaveNotes();
   }
   // この操作の間にその場で記録した移動の始め（log/effectScope.ts）。
   const resultSeqAtStart = effectResultSeq();
@@ -1410,6 +1439,8 @@ function applyActionWithRng(
   next = continueDeferredStrike(next);
   // 選択の後ろで待っていた別のカードの選択を、効果の処理で落としていたら付け直す（rules/waitingChoices.ts）。
   if (applyActionDepth === 0) next = keepWaitingChoices(state, next);
+  // XG6-062 戦闘ワンセブンの※: 離場のイベントを出さない移動（手札・山札・パワー・除外）で場を離れたときも（rules/xg6/xg6cEffects.ts）。
+  if (applyActionDepth === 0) next = queueMissedXg6OnesevenLeaves(stateBeforeIcy, next);
   // ルール: R-TIME-01 — 先の段階の効果（選択）が解決し終えたら、待たせていた撃破の誘発を段階の順に解決する。
   {
     const beforeDrain = next;
@@ -1440,6 +1471,8 @@ function applyActionWithRng(
   // RS-623【翼合体】・RS-647【ソウルバード】・RS-650 等: 重ねたユニットがユニットでなくなったら、重ねたカードは捨札になる
   // （rules/stackOntoLargeUnit.ts）。
   if (applyActionDepth === 0) next = settleStackOntoLargeCards(state, next);
+  // 重ねたカードの「ユニットでなくなるとき」を、除外・コマンドゾーン・パワーゾーン等どの離れ方でも処理する（rules/stackedLeaveSettle.ts）。
+  if (applyActionDepth === 0) next = settleStackedOnUnitLeft(state, next);
   // RS-628【メガキャプチャー】: このターン、次に自軍コマンドゾーンにカードが置かれたとき（rules/legend1/set9NamedEffectsB.ts）。
   if (applyActionDepth === 0) next = openMegaCaptureIfReady(queueMegaCapture(state, next));
   // RS-385【特殊消化弾】: 自軍コマンドゾーンにホールド状態で置くカードは、かわりにリリース状態で置く。
@@ -2027,6 +2060,13 @@ function applyActionCore(
         { ...state, pendingCommandPayment: pending },
         buildSimpleLogEntry(playerId, "command_payment_pending"),
       );
+    }
+
+    case "pick_fusion_materials": {
+      if (state.phase !== "rush") return fail("wrong_phase");
+      const opened = openFusionMaterialPick(state, playerId, action.instanceId);
+      if (!opened) return fail("no_fusion_material_choice");
+      return ok(opened, buildSimpleLogEntry(playerId, "pick_fusion_materials"));
     }
 
     case "begin_zord_setup": {
@@ -3667,6 +3707,17 @@ function applyActionCore(
     }
 
     case "confirm_effect_choice": {
+      // 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 選んだ素材を記録して、そのままラッシュする。
+      if (state.pendingEffectChoice?.effectId === FUSION_PICK_EFFECT_ID) {
+        const effectRush = !!state.pendingEffectChoice.fusionPickMeta?.effectRush;
+        const confirmed = confirmFusionMaterialPick(state, playerId);
+        if (!confirmed) return fail("no_selection");
+        // 効果で出すとき: 選んだ素材で、止めていた効果のラッシュを続ける（rules/effectRush.ts）。
+        if (effectRush) return ok(continuePendingEffectRush(confirmed.state), buildSimpleLogEntry(playerId, "confirm_effect_choice"));
+        const rushed = continueFusionRushAfterPick(confirmed.state, playerId, confirmed.instanceId);
+        if (!rushed?.ok) return rushed ?? fail("cannot_rush");
+        return rushed;
+      }
       // RK-208【迎撃の毒矢】: 相手が「ラッシュしたとき」の発動を宣言したら、実行する前にクレインの窓を開く（rules/rk/rk10UnitEffects.ts）。
       {
         const crane = rk10CraneIntercept(state, playerId, action);

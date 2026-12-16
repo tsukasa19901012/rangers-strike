@@ -11,6 +11,8 @@
  * 判断の記録: docs/verification/unverified/XG6-judgments.md、不具合の一覧: docs/verification/unverified/XG6-gaps.md。
  */
 import { describe, expect, it } from "vitest";
+import { applyAction } from "../core/applyAction";
+import { getFusionPickActions, getLegalActions } from "../core/legalActions";
 import type { CardInstance, GameState } from "../types/game";
 import {
   DEFS,
@@ -277,6 +279,87 @@ describe("XG6-003 キラーアバレンオー", () => {
 
   it(`XG6-003: 追加条件 — 自軍に L ユニット（アバレンオー）があるときは、アバレキラーを「爆竜トップゲイラー＋爆竜ステゴスライドン」として使えない（出典: atwiki/page-2334「※自軍Lユニットがなければ」・同 Q3（L ユニットがあれば合体ユニットとして扱えない））`, () => {
     expect(rushWith([inst("RS-050", "a"), inst("XG6-018", "ak")]).ok).toBe(false);
+  });
+
+  describe("合体の素材を選ぶ（2026-12-16 の要望「合体を必要とするユニットを出す場合、素材は選択できるようにしたい。正しく合体できるものが選択されてるかのチェックもお願い。」）", () => {
+    // アバレンオーと、そのかわりのティラノ・トリケラ・プテラの両方がいる: 素材の組み合わせは2通り。
+    const twoRoutes = () =>
+      rushBoard(
+        {
+          hand: [inst("XG6-003", "k")],
+          rush: [inst("RS-050", "a"), inst("RS-051", "t"), inst("RS-052", "c"), inst("RS-053", "p"), inst("RS-226", "ko")],
+          command: releasedCat("WB", 1),
+          power: powerCards(7),
+        },
+        {},
+      );
+    const pickAction = { type: "pick_fusion_materials", playerId: "player1", instanceId: "XG6-003:k" } as const;
+    const choose = (s: GameState, id: string) => applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: id });
+
+    it("XG6-003: 素材の組み合わせが2通り以上あれば、素材を選ぶ窓を開ける。候補は合体の素材になるカードだけ", () => {
+      const s = twoRoutes();
+      expect(getFusionPickActions(s)).toContainEqual(pickAction);
+      // CPU・シミュレーションの合法手には入れない（素材はこれまでどおり自動で決める）。
+      expect(getLegalActions(s).some((a) => a.type === "pick_fusion_materials")).toBe(false);
+      const opened = applyAction(s, pickAction);
+      expect(opened.ok).toBe(true);
+      expect(opened.state!.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
+      expect([...opened.state!.pendingEffectChoice!.validInstanceIds].sort()).toEqual(
+        ["RS-050:a", "RS-051:t", "RS-052:c", "RS-053:p", "RS-226:ko"].sort(),
+      );
+    });
+
+    it("XG6-003: ティラノを選ぶと、アバレンオーは選べなくなる（同じ枠を2回は満たせない）。そろうまで確定できない", () => {
+      const opened = applyAction(twoRoutes(), pickAction).state!;
+      const afterT = choose(opened, "RS-051:t").state!;
+      expect([...afterT.pendingEffectChoice!.validInstanceIds].sort()).toEqual(["RS-052:c", "RS-053:p", "RS-226:ko"].sort());
+      expect(getLegalActions(afterT).some((a) => a.type === "confirm_effect_choice")).toBe(false);
+      expect(choose(afterT, "RS-050:a").ok).toBe(false);
+    });
+
+    it("XG6-003: ティラノ・トリケラ・プテラ・キラーオーを選んで確定すると、その4体を捨札にしてラッシュする。アバレンオーは残る", () => {
+      let s = applyAction(twoRoutes(), pickAction).state!;
+      for (const id of ["RS-051:t", "RS-052:c", "RS-053:p", "RS-226:ko"]) s = choose(s, id).state!;
+      expect(getLegalActions(s)).toContainEqual({ type: "confirm_effect_choice", playerId: "player1" });
+      let r = applyAction(s, { type: "confirm_effect_choice", playerId: "player1" });
+      expect(r.ok).toBe(true);
+      for (let i = 0; i < 4 && r.state!.pendingCommandPayment; i++) {
+        const p = r.state!.pendingCommandPayment!;
+        r = applyAction(r.state!, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: p.validInstanceIds.slice(0, p.totalNeeded) });
+      }
+      const done = settle(r.state!);
+      expect(zoneOf(done, "player1", "XG6-003:k")).toBe("rush");
+      for (const id of ["RS-051:t", "RS-052:c", "RS-053:p", "RS-226:ko"]) expect(zoneOf(done, "player1", id)).toBe("discard");
+      expect(zoneOf(done, "player1", "RS-050:a")).toBe("rush");
+      expect(done.players.player1.fusionMaterialPick).toBeUndefined();
+    });
+
+    it("XG6-003: アバレンオーとキラーオーを選んでも確定できる（ティラノ・トリケラ・プテラは残る）", () => {
+      let s = applyAction(twoRoutes(), pickAction).state!;
+      for (const id of ["RS-050:a", "RS-226:ko"]) s = choose(s, id).state!;
+      expect(s.pendingEffectChoice!.validInstanceIds).toEqual([]);
+      let r = applyAction(s, { type: "confirm_effect_choice", playerId: "player1" });
+      for (let i = 0; i < 4 && r.state!.pendingCommandPayment; i++) {
+        const p = r.state!.pendingCommandPayment!;
+        r = applyAction(r.state!, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: p.validInstanceIds.slice(0, p.totalNeeded) });
+      }
+      const done = settle(r.state!);
+      expect(zoneOf(done, "player1", "RS-050:a")).toBe("discard");
+      for (const id of ["RS-051:t", "RS-052:c", "RS-053:p"]) expect(zoneOf(done, "player1", id)).toBe("rush");
+    });
+
+    it("XG6-003: やめると、ラッシュせず手札に残る", () => {
+      const s = applyAction(twoRoutes(), pickAction).state!;
+      const r = applyAction(s, { type: "skip_effect_choice", playerId: "player1" });
+      expect(r.ok).toBe(true);
+      expect(r.state!.pendingEffectChoice).toBeUndefined();
+      expect(zoneOf(r.state!, "player1", "XG6-003:k")).toBe("hand");
+    });
+
+    it("XG6-003: 素材の組み合わせが1通りなら、窓は出ない（これまでどおり自動で素材を決める）", () => {
+      const s = rushBoard({ hand: [inst("XG6-003", "k")], rush: [inst("RS-050", "a"), inst("RS-226", "ko")], command: releasedCat("WB", 1), power: powerCards(7) }, {});
+      expect(getFusionPickActions(s).some((a) => a.type === "pick_fusion_materials")).toBe(false);
+    });
   });
 
   wingTests("XG6-003", PAGE);

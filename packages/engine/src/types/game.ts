@@ -129,6 +129,11 @@ export type CardInstance = {
 };
 
 export type PlayerState = {
+  /**
+   * 合体ユニットのラッシュで、プレイヤーが選んだ素材（rules/fusionMaterialPick.ts）。そのカードのラッシュでは、この素材だけを使う。
+   * ラッシュが終わるか、フェイズが変わると消える。
+   */
+  fusionMaterialPick?: { instanceId: string; materialInstanceIds: string[] };
   id: PlayerId;
   deck: CardInstance[];
   hand: CardInstance[];
@@ -391,8 +396,11 @@ export type PendingLeave = {
    * deck_bottom: 持ち主の山札の下（RS-489【宇宙忍法・箱次元】等。R-MOVE-01）。
    * battle: 効果でラッシュエリアからバトルエリアへ移される（ピットインダイブ。R-MOVE-01 — 移動も「場を離れる」）。
    * hand: 持ち主の手札に戻す（rules/bounce.ts。「ユニットでなくなるとき」その場に留まる効果があるときだけここを通る）。
+   * exile: ゲームから除外する（rules/fieldLeaveQueue.ts exileFieldUnit。留まる効果があるときだけここを通る）。
    */
-  toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle" | "hand";
+  toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle" | "hand" | "exile";
+  /** toZone が power のとき、ウラ向きにしてダメージとして置く（効果のパワー送りでダメージになるもの。留まる効果を見送ったとき）。 */
+  powerDamage?: boolean;
   leavingCardId: string;
   phasePlayerId: PlayerId;
   /** レジスト選択をスキップして捨札へ。 */
@@ -897,6 +905,14 @@ export type PendingEffectChoice = {
   xg2Meta?: Xg2Meta;
   /** プロモーションカードの選択の続き（rules/promo。カードごとの値をモジュール側で読む）。 */
   promoMeta?: Readonly<Record<string, unknown>>;
+  /** 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 素材にできるカードの組み合わせ。 */
+  fusionPickMeta?: {
+    sets: string[][];
+    /** 候補が多いとき（sets は2組だけ）: 素材にできそうなカード。選べるかはその都度確かめる（rules/zord.ts fusionPickStep）。 */
+    candidates?: string[];
+    /** 効果で合体ユニットを出すとき（rules/effectRush.ts）の窓。確定すると効果のラッシュを続け、やめるとそのカードは出さない。 */
+    effectRush?: true;
+  };
   /** スペシャルメタルエディション RM-001〜RM-021 の選択の続き（rules/rm/rm1Effects.ts）。 */
   rm1Meta?: {
     /** RM-006: 選べる数（「メカ」「人型」の自軍ユニットの数）。 */
@@ -1426,6 +1442,11 @@ export type GameState = {
    * 山札のシャッフルや無作為な選択はこれから作る乱数で行い、同じ状態・同じアクションなら同じ結果になる。
    */
   rngState?: number;
+  /**
+   * 効果で合体ユニットを出すとき、素材の組み合わせが2通り以上なら素材を選ぶ窓を開くプレイヤー（rules/fusionMaterialPick.ts）。
+   * CPU 戦の人の側だけ（client-core の GameSession が入れる）。CPU と対人戦は入れず、これまで通り素材を自動で決める。
+   */
+  fusionPickPlayers?: PlayerId[];
   /** ストライク宣言後の守り側応答ウィンドウ。 */
   pendingStrike?: PendingStrike;
   /** 攻撃宣言後の守り側応答ウィンドウ。 */

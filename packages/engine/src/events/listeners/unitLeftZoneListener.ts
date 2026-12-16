@@ -9,6 +9,41 @@ import { applyRk13OnUnitLeft } from "../../rules/rk/rk13UnitEffects";
 import { applyRk14OnUnitLeft } from "../../rules/rk/rk14UnitEffects";
 import { applyRk15OnUnitLeft } from "../../rules/rk/rk15UnitEffects";
 import { applyXg2OnUnitLeftZone } from "../../rules/xg2/xg2Effects";
+import type { GameState, PendingEffectChoice } from "../../types/game";
+
+const choiceKey = (c: PendingEffectChoice) => `${c.effectId}|${c.sourceInstanceId ?? ""}|${c.playerId}`;
+
+function chainOf(choice: PendingEffectChoice | undefined): PendingEffectChoice[] {
+  const out: PendingEffectChoice[] = [];
+  for (let c = choice; c; c = c.resumeChoice) out.push(c);
+  return out;
+}
+
+/**
+ * 「ユニットでなくなったとき」等の誘発（XG6-062 戦闘ワンセブンの※ ほか）は、効果の選択を解決している途中でユニットが場を離れると、
+ * 開いている選択の写しの後ろ（resumeChoice）に積まれる（rules/rm/rm1Effects.ts openAfter 等）。解決中の効果は元の選択を閉じるので、
+ * 写しに積まれた誘発は効果ごとの閉じ方によっては消えていた（【強襲】RS-136・【忍法折鶴之舞】RS-458 等で戦闘ワンセブンが離れても
+ * 要塞ワンセブンを出せなかった。2026-12-15 X の報告）。
+ * 開いていた選択はそのまま戻し、新しく積まれた誘発は撃破の誘発の待ち行列に移す。開いている選択が済んだあとに順に開く
+ * （rules/destroyTriggerQueue.ts drainDeferredDestroyTriggers。core/applyAction.ts の後処理）。
+ */
+function detachTriggersFromOpenChoice(before: PendingEffectChoice | undefined, state: GameState): GameState {
+  const after = state.pendingEffectChoice;
+  if (!before || !after || after === before || choiceKey(after) !== choiceKey(before)) return state;
+  const oldChain = chainOf(before);
+  const newChain = chainOf(after);
+  if (newChain.length <= oldChain.length) return state;
+  if (oldChain.some((c, i) => choiceKey(c) !== choiceKey(newChain[i]!))) return state;
+  const added = newChain.slice(oldChain.length).map((c) => ({ ...c, resumeChoice: undefined }));
+  return {
+    ...state,
+    pendingEffectChoice: before,
+    deferredDestroyTriggers: [
+      ...(state.deferredDestroyTriggers ?? []),
+      ...added.map((pending) => ({ kind: "open_choice" as const, step: "after_discard" as const, pending })),
+    ],
+  };
+}
 
 export const unitLeftZoneListener: EventListener = (event, state) => {
   const leaveEvent = event as UnitLeftZoneEvent;
@@ -47,6 +82,7 @@ export const unitLeftZoneListener: EventListener = (event, state) => {
   // 撃破に限らず、【グラビトン攻撃】で捨札にしたときや手札・山札に戻ったときも）。以前は撃破のときしか呼ばず、グラビトン攻撃で捨札になっても
   // 要塞ワンセブンが戻らなかった（2026-12-12 X の報告。rules/xg6/xg6Hooks.ts）。
   nextState = applyXg6OnUnitLeft(nextState, leaveEvent);
+  nextState = detachTriggersFromOpenChoice(state.pendingEffectChoice, nextState);
   return {
     state: nextState,
     logs: result.logs.length > 0 ? result.logs : undefined,

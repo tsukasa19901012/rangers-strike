@@ -4,6 +4,7 @@
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
+import { deferFieldLeaveForStay } from "../fieldLeaveQueue";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
@@ -90,6 +91,9 @@ export function addTurnCross(state: GameState, playerId: PlayerId, instanceId: s
 
 /** 場のユニットを持ち主の山札の上に戻す（離場の処理を通す）。 */
 export function moveFieldUnitToDeckTop(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
+  // 「ユニットでなくなるとき…その場に留まる」効果があれば離場の処理（山札の上）を通す（rules/fieldLeaveQueue.ts。2026-12-16）。
+  const deferred = deferFieldLeaveForStay(state, ownerId, instanceId, phasePlayerId, "deck_top");
+  if (deferred) return deferred;
   const moved = moveFieldUnit(state, ownerId, instanceId, phasePlayerId, "deck_bottom");
   return patchPlayer(moved, ownerId, (p) => {
     const card = p.deck.find((c) => c.instanceId === instanceId);

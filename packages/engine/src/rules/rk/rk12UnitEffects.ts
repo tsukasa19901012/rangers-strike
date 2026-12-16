@@ -874,7 +874,7 @@ function namesOf(state: GameState, ownerId: PlayerId, cardId: string): string[] 
   const d = getDefinition(state.definitions, cardId);
   if (!d) return [];
   const names = [d.name];
-  const m = (d.text ?? "").match(/※(?:自軍Lユニットがなければ、)?これは「([^」]+)」としてつかえる/);
+  const m = (d.text ?? "").match(/※(?:自軍Lユニットが(?:なければ|無ければ)、)?これは「([^」]+)」として(?:つかえる|使える)/);
   if (m) {
     const ownL = fieldUnits(state, ownerId).some((c) => unitOnlySize(state.definitions, c) === "L");
     if (!(fusionMaterialAliasRequiresNoOwnL(d.text) && ownL)) names.push(...m[1]!.split(/[＋+]/));

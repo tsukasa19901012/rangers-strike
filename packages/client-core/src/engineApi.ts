@@ -49,6 +49,8 @@ export interface EngineApi {
     firstPlayer?: PlayerId;
   }): GameState;
   getLegalActions(state: GameState): GameAction[];
+  /** 合体ユニットの素材を選ぶ窓を開く手（engine の getFusionPickActions）。人の操作にだけ足す（CPU は素材を自動で決める）。 */
+  getFusionPickActions?(state: GameState): GameAction[];
   applyAction(state: GameState, action: GameAction): ActionResult;
   getActionPlayerId(state: GameState): PlayerId;
   isCpuTurn(state: GameState, cpuPlayer?: PlayerId): boolean;

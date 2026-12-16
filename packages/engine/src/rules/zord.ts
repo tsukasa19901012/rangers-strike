@@ -35,6 +35,13 @@ export type ZordMaterialZone = "rush" | "battle" | "hand";
 const ZORD_MATERIAL_ZONES: ZordMaterialZone[] = ["rush", "battle"];
 
 /**
+ * 合体の素材をプレイヤーが選んだとき（rules/fusionMaterialPick.ts）、素材を探す範囲をそのカードだけにする。
+ * null なら制限しない（ふだんは自動で素材を決める）。
+ */
+let fusionPool: Set<string> | null = null;
+const inPool = (card: CardInstance): boolean => !fusionPool || fusionPool.has(card.instanceId);
+
+/**
  * RK-217 イーグルアンデッド・RK-218 ピーコックアンデッドの※「これが自分の手札にある間、自分が「X JF」をラッシュするとき、これを捨札にすれば、
  * 自軍「X」1体を捨札にしたことにできる。」— 「自軍「X」1体を捨札にする」の追加条件の素材として、手札のこれを選べる（rules/rk/rk11Fields.ts）。
  */
@@ -170,7 +177,7 @@ function findPartnerInstance(
   for (const zone of zones) {
     for (let index = 0; index < player[zone].length; index++) {
       const card = player[zone][index]!;
-      if (card.instanceId === rushingInstanceId || usedInstanceIds.has(card.instanceId)) continue;
+      if (card.instanceId === rushingInstanceId || usedInstanceIds.has(card.instanceId) || !inPool(card)) continue;
       if (zone === "command" && card.commandHeld) continue;
       if (fieldCardMatchesPartner(definitions, card, partnerCardId, player)) {
         return { zone, index, card };
@@ -212,7 +219,7 @@ function discardThresholdFusionMaterial(
   for (const zone of ZORD_MATERIAL_ZONES) {
     for (let index = 0; index < player[zone].length; index++) {
       const card = player[zone][index]!;
-      if (card.instanceId === rushingInstanceId) continue;
+      if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
       const def = getDefinition(definitions, card.cardId);
       if (def?.type === "unit" && canonicalCardName(def.name) === name) return [{ zone, index, card }];
     }
@@ -234,7 +241,7 @@ function namedOrFusionMaterial(
   for (const zone of ZORD_MATERIAL_ZONES) {
     for (let index = 0; index < player[zone].length; index++) {
       const card = player[zone][index]!;
-      if (card.instanceId === rushingInstanceId) continue;
+      if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
       const def = getDefinition(definitions, card.cardId);
       if (def?.type === "unit" && canonicalCardName(def.name) === name) return [{ zone, index, card }];
     }
@@ -264,7 +271,7 @@ function discardThresholdFusionChange(
     for (const zone of ZORD_MATERIAL_ZONES) {
       for (let index = 0; index < player[zone].length && !hit; index++) {
         const card = player[zone][index]!;
-        if (card.instanceId === rushingInstanceId || used.has(card.instanceId)) continue;
+        if (card.instanceId === rushingInstanceId || used.has(card.instanceId) || !inPool(card)) continue;
         const def = getDefinition(definitions, card.cardId);
         if (def?.type === "unit" && canonicalCardName(def.name) === name) hit = { zone, index, card };
       }
@@ -278,7 +285,231 @@ function discardThresholdFusionChange(
 }
 
 /** ゾードカードに列挙された全合体パートナー（例: RS-050 → 051/052/053）。 */
+/**
+ * 合体の素材（自軍の場等のユニット）。プレイヤーが素材を選んだラッシュでは（rules/fusionMaterialPick.ts。2026-12-16 の要望
+ * 「合体を必要とするユニットを出す場合、素材は選択できるようにしたい」）、選んだカードだけで、すべてを素材にしてそろうときだけ素材が決まる。
+ */
 export function collectRequiredFusionMaterials(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+): FusionMaterialFound[] | null {
+  const picked = player.fusionMaterialPick;
+  if (picked && picked.instanceId === rushingInstanceId) {
+    return collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, picked.materialInstanceIds);
+  }
+  return collectRequiredFusionMaterialsAuto(player, definitions, rushingCardId, rushingInstanceId);
+}
+
+/** ids のカードだけを使い、そのすべてを素材にして合体がそろえば、その素材。そろわない・余るなら null。 */
+export function collectFusionMaterialsFrom(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  ids: readonly string[],
+): FusionMaterialFound[] | null {
+  const previous = fusionPool;
+  fusionPool = new Set(ids);
+  try {
+    const found = collectRequiredFusionMaterialsAuto(player, definitions, rushingCardId, rushingInstanceId);
+    if (!found || found.length !== fusionPool.size) return null;
+    return found.every((f) => fusionPool!.has(f.card.instanceId)) ? found : null;
+  } finally {
+    fusionPool = previous;
+  }
+}
+
+/** 全ての部分集合を確かめる候補の数の上限（これより多ければ、枠ごとの割り当てで組を作る）。 */
+const FUSION_PICK_CANDIDATE_LIMIT = 12;
+
+/**
+ * 合体の素材にできるカードの組み合わせをすべて列挙する（それぞれ、その組のカードだけで合体がそろう）。
+ * 「X（または、A＋B＋…）」の別の組み合わせ（XG6-003 キラーアバレンオー）や、1枚で複数の合体ユニットとしてつかえるカード（XG6-018）、
+ * XG4-008 の手札・RS-347 のコマンドゾーンのカードも、素材を探す処理（collectRequiredFusionMaterialsAuto）と同じ判定で含む。
+ */
+export function listFusionMaterialSets(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+): string[][] {
+  const candidates = fusionPickCandidates(player, definitions, rushingCardId, rushingInstanceId);
+  if (candidates.length > FUSION_PICK_CANDIDATE_LIMIT) {
+    // 候補が多いとき（2組の素材がそろっている PR-013 スーパーダイボウケン等）は、組を全部は作らない（数が多すぎる）。
+    // 素材を選ぶ窓は fusionPickStep で、選んだカードを含む組があるかをその都度確かめる。ここは窓を開くか（2通り以上か）のための2組まで。
+    const first = findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, []);
+    if (!first) return [];
+    const other = candidates.find((id) => !first.includes(id) && findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, [id]));
+    if (!other) return [first];
+    return [first, findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, [other])!];
+  }
+  const sets: string[][] = [];
+  // 候補が少なければ、全ての部分集合を素材を探す処理で確かめる（手札・コマンドゾーンの特別な素材もそのまま見られる）。
+  for (let mask = 1; mask < 1 << candidates.length; mask++) {
+    const ids = candidates.filter((_, bit) => (mask >> bit) & 1);
+    if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) sets.push(ids);
+  }
+  return sets.sort((a, b) => a.length - b.length);
+}
+
+/** 合体の素材にできそうなカード（場・コマンドゾーン、XG4-008 のための手札のユニット）。 */
+export function fusionPickCandidates(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+): string[] {
+  if (!requiresAllFusionPartners(rushingCardId)) return [];
+  const slots = resolveZordFusionPartnerSlots(rushingCardId);
+  const printed = [...new Set([...slots.flat(), ...[...resolveZordFusionSlotAlternatives(rushingCardId).values()].flat(2)])];
+  const extraNames = fusionExtraMaterialNames(definitions, rushingCardId);
+  const zones: PartnerZone[] = ["rush", "battle", "command"];
+  const candidates: string[] = [];
+  const consider = (card: CardInstance) => {
+    if (card.instanceId === rushingInstanceId || candidates.includes(card.instanceId)) return;
+    const def = getDefinition(definitions, card.cardId);
+    if (!def) return;
+    const matches =
+      printed.some((id) => fieldCardMatchesPartner(definitions, card, id, player)) ||
+      multiFusionAliasNames(def).length > 0 ||
+      extraNames.has(canonicalCardName(def.name));
+    if (matches) candidates.push(card.instanceId);
+  };
+  for (const zone of zones) for (const card of player[zone]) consider(card);
+  for (const card of player.hand) if (getDefinition(definitions, card.cardId)?.type === "unit") consider(card);
+  return candidates;
+}
+
+/** 候補がこれより多いか（素材を選ぶ窓で、組を全部は作らずに fusionPickStep で確かめるか）。 */
+export function fusionPickIsLarge(candidates: readonly string[]): boolean {
+  return candidates.length > FUSION_PICK_CANDIDATE_LIMIT;
+}
+
+/**
+ * 素材を選ぶ窓（候補が多いとき）: いま選んだカード selected に足して選べるカードと、selected だけで合体がそろうか。
+ * 選べるのは、selected と合わせて合体がそろう組があるカードだけ。
+ */
+export function fusionPickStep(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  candidates: readonly string[],
+  selected: readonly string[],
+): { valid: string[]; complete: boolean } {
+  const valid = candidates.filter(
+    (id) => !selected.includes(id) && !!findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, [...selected, id]),
+  );
+  const complete = selected.length > 0 && !!collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, selected);
+  return { valid, complete };
+}
+
+/** required のカードをすべて含んで合体がそろう組を1つ探す（なければ null）。 */
+function findFusionSetWith(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  candidates: readonly string[],
+  required: readonly string[],
+): string[] | null {
+  if (required.length > 0 && collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, required)) return [...required];
+  for (const ids of fusionSlotAssignments(player, definitions, rushingCardId, rushingInstanceId, candidates, required)) {
+    if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) return ids;
+  }
+  return null;
+}
+
+/** 作る組の上限（同じ名前のカードが多いときに数えすぎない）。 */
+const FUSION_ASSIGNMENT_LIMIT = 512;
+
+/**
+ * 合体―行の枠（「X（または、A＋B＋…）」のかわりの枠も）に、候補のカードを1枚ずつ割り当てた組を作る。1枚で複数の枠を満たすカード
+ * （XG3-006 ビクトリーウォーカー等）も、その名前の枠をまとめて満たす。合体の枠のほかの素材（fusionExtraMaterialNames）は1枚だけの組。
+ */
+function fusionSlotAssignments(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  candidates: readonly string[],
+  required: readonly string[] = [],
+): string[][] {
+  // 必ず含めるカード（required）を先に試す（その組がなければ早く分かる）。
+  const ordered = [...required.filter((id) => candidates.includes(id)), ...candidates.filter((id) => !required.includes(id))];
+  const cards = ordered
+    .map((id) => [...player.rush, ...player.battle, ...player.command, ...player.hand].find((c) => c.instanceId === id))
+    .filter((c): c is CardInstance => Boolean(c));
+  const slots = resolveZordFusionPartnerSlots(rushingCardId);
+  const alternatives = resolveZordFusionSlotAlternatives(rushingCardId);
+  const altIndexes = [...alternatives.keys()];
+  const out: string[][] = [];
+  for (let mask = 0; mask < 1 << altIndexes.length; mask++) {
+    const flat = slots.flatMap((slot, i) => {
+      const bit = altIndexes.indexOf(i);
+      return bit >= 0 && (mask >> bit) & 1 ? alternatives.get(i)! : [slot];
+    });
+    const fill = (slotIndex: number, covered: Set<number>, used: string[]) => {
+      if (out.length >= FUSION_ASSIGNMENT_LIMIT) return;
+      if (slotIndex >= flat.length) {
+        if (required.every((id) => used.includes(id))) out.push([...used]);
+        return;
+      }
+      // 残りの枠より、まだ使っていない必ず含めるカードが多ければ、この先に組はない。
+      const missing = required.filter((id) => !used.includes(id)).length;
+      let open = 0;
+      for (let i = slotIndex; i < flat.length; i++) if (!covered.has(i)) open++;
+      if (missing > open) return;
+      if (covered.has(slotIndex)) {
+        fill(slotIndex + 1, covered, used);
+        return;
+      }
+      for (const card of cards) {
+        if (used.includes(card.instanceId)) continue;
+        const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
+        if (names.length > 0) {
+          // 1枚で複数の枠: この枠を含めて、名前の合う枠をまとめて満たす。
+          const take = new Set<number>();
+          for (const name of names) {
+            const i = flat.findIndex((slot, j) => j >= slotIndex && !covered.has(j) && !take.has(j) && slot.some((id) => partnerNamesForId(definitions, id).has(name)));
+            if (i < 0) break;
+            take.add(i);
+          }
+          if (take.size === names.length && take.has(slotIndex)) {
+            fill(slotIndex + 1, new Set([...covered, ...take]), [...used, card.instanceId]);
+          }
+        }
+        if (flat[slotIndex]!.some((id) => fieldCardMatchesPartner(definitions, card, id, player))) {
+          fill(slotIndex + 1, covered, [...used, card.instanceId]);
+        }
+      }
+    };
+    fill(0, new Set(), []);
+  }
+  const extraNames = fusionExtraMaterialNames(definitions, rushingCardId);
+  for (const card of cards) {
+    const def = getDefinition(definitions, card.cardId);
+    if (def && extraNames.has(canonicalCardName(def.name)) && required.every((id) => id === card.instanceId)) out.push([card.instanceId]);
+  }
+  return out;
+}
+
+/** 合体の枠のほかに素材になりうるカード名（「自軍「X」1体を捨札にする」に変わる※等）。 */
+function fusionExtraMaterialNames(definitions: Record<string, CardDefinition>, rushingCardId: string): Set<string> {
+  const names = new Set<string>();
+  const def = getDefinition(definitions, rushingCardId);
+  const threshold = def?.text?.match(DISCARD_THRESHOLD_CONDITION_RE);
+  if (threshold) names.add(canonicalCardName(threshold[2]!));
+  const changed = def?.text?.match(DISCARD_THRESHOLD_FUSION_RE);
+  if (changed) for (const n of changed[2]!.split(/[＋+]/)) if (n) names.add(canonicalCardName(n));
+  const namedOr = def?.rushAdditionalCondition?.text?.match(NAMED_OR_FUSION_RE);
+  if (namedOr) names.add(canonicalCardName(namedOr[1]!));
+  return names;
+}
+
+function collectRequiredFusionMaterialsAuto(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
   rushingCardId: string,
@@ -303,7 +534,7 @@ export function collectRequiredFusionMaterials(
   for (const zone of aliasZones) {
     for (let index = 0; index < player[zone].length; index++) {
       const card = player[zone][index]!;
-      if (card.instanceId === rushingInstanceId) continue;
+      if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
       if (zone === "command" && card.commandHeld) continue;
       const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
       if (names.length === 0) continue;
@@ -337,7 +568,7 @@ export function collectRequiredFusionMaterials(
     for (const zone of aliasZones) {
       for (let index = 0; index < player[zone].length; index++) {
         const card = player[zone][index]!;
-        if (card.instanceId === rushingInstanceId) continue;
+        if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
         if (zone === "command" && card.commandHeld) continue;
         const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
         if (names.length === 0 || !fusionAliasUsable(definitions, card.cardId, player)) continue;
@@ -452,6 +683,7 @@ function matchFusionCombination(
         (c) =>
           c.instanceId !== rushingInstanceId &&
           !usedInstanceIds.has(c.instanceId) &&
+          inPool(c) &&
           getDefinition(definitions, c.cardId)?.type === "unit" &&
           fieldCardMatchesPartner(definitions, c, partnerId, player),
       );
@@ -500,7 +732,7 @@ function findMultiAliasForParts(
   for (const zone of ZORD_MATERIAL_ZONES) {
     for (let index = 0; index < player[zone].length; index++) {
       const card = player[zone][index]!;
-      if (card.instanceId === rushingInstanceId || usedInstanceIds.has(card.instanceId)) continue;
+      if (card.instanceId === rushingInstanceId || usedInstanceIds.has(card.instanceId) || !inPool(card)) continue;
       const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
       if (names.length !== parts.length || !fusionAliasUsable(definitions, card.cardId, player)) continue;
       const covered = new Set<number>();
@@ -563,6 +795,12 @@ export function applyAllZordFusionMaterials(
 
   // XG4-008【I.N.E.T.特別開発班チーフ】で手札のカードを合体ユニットにした数だけ、ET の自軍コマンドをホールドする（rules/xg4/xg4Fields.ts）。
   for (let i = 0; i < handSubstitutes; i++) nextPlayer = xg4HoldForHandSubstitute(nextPlayer, definitions);
+
+  // 選んだ素材の記録（rules/fusionMaterialPick.ts）は、このラッシュで使い終わる。
+  if (nextPlayer.fusionMaterialPick) {
+    const { fusionMaterialPick: _used, ...rest } = nextPlayer;
+    nextPlayer = rest;
+  }
 
   if (toPower) {
     // 「追加条件：自軍合体ユニットをパワーゾーンに送る」— 素材はパワーゾーンにオモテ向きで置く。

@@ -219,6 +219,7 @@ const DROP_ZONES: Record<string, (action: GameAction) => boolean> = {
   [`${HUMAN}:rush`]: (a) =>
     a.type === "rush" ||
     a.type === "begin_zord_setup" ||
+    a.type === "pick_fusion_materials" ||
     a.type === "self_rush_from_zone" ||
     (a.type === "initiate_command_payment" && a.kind === "category_use"),
   // ライド: ビークルのカードに落とすほか、バトルエリアの帯に落としても始める（ビークルが複数なら一覧から選ぶ）。
@@ -640,7 +641,19 @@ export class GuiMatch {
     const state = this.state();
     const choice = state.pendingEffectChoice;
     // A check window counts the checked cards (the session has none picked yet).
-    const shown = choice && this.checkMode() ? { ...state, pendingEffectChoice: { ...choice, selectedInstanceIds: this.checkDraft().picks } } : state;
+    // A choice whose checks can already be confirmed (合体の素材: the set is complete) says so in its title.
+    const draftChoice = choice && this.checkMode() ? this.checkDraft().state.pendingEffectChoice : undefined;
+    const shown =
+      choice && this.checkMode()
+        ? {
+            ...state,
+            pendingEffectChoice: {
+              ...choice,
+              selectedInstanceIds: this.checkDraft().picks,
+              ...(sameChoice(draftChoice, choice) && draftChoice?.mayConfirm ? { mayConfirm: true } : {}),
+            },
+          }
+        : state;
     const pending = buildPendingView(this.engine, shown);
     if (pending) return pending;
     if (this.options().some((o) => o.action.type === "bonus_draw")) {

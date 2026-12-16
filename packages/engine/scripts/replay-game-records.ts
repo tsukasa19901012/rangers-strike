@@ -22,6 +22,8 @@ type GameRecord = {
   /** 対人戦（player1 = 部屋を作った人、player2 = 参加した人）。 */
   pvp?: boolean;
   firstPlayer?: PlayerId;
+  /** 人が効果の合体の素材を選んだ記録（client-core gameRecord.ts。GameState.fusionPickPlayers = ["player1"]）。 */
+  fusionPick?: true;
   reason?: string;
   at: number;
   seed: number;
@@ -66,6 +68,7 @@ function replay(r: GameRecord): Replay {
     seed: r.seed,
     ...(r.firstPlayer ? { firstPlayer: r.firstPlayer } : {}),
   });
+  if (r.fusionPick) state = { ...state, fusionPickPlayers: ["player1"] };
   const states: GameState[] = [];
   for (let i = 0; i < r.actions.length; i++) {
     states.push(state);

@@ -15,7 +15,7 @@ import { patchPlayer } from "../playerPatches";
 import { type LoopConflict, registerLoopDetector } from "../loopPriority";
 import { saimaLoopKey } from "../hellSaturn";
 import { unitFeatures } from "../addedFeatures";
-import { moveToExile } from "../exile";
+import { exileFieldUnit } from "../fieldLeaveQueue";
 import { grantSp1ToBattleUnit, hasBattleNcEffect, markBattleNcEffect } from "../namedUnitEffects";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { loseDamageThreshold } from "../../core/createGame";
@@ -354,17 +354,7 @@ function applyNijin(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
 }
 
 export function xg2ExileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
-  const from = zoneOfField(state, ownerId, instanceId);
-  const card = findField(state, ownerId, instanceId);
-  if (!from || !card) return state;
-  let next = patchPlayer(state, ownerId, (p) => {
-    const unmount = (cards: CardInstance[]) => cards.map((c) => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c));
-    return { ...p, rush: unmount(p.rush), battle: unmount(p.battle), discard: [...p.discard, ...(card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }))] };
-  });
-  next = moveToExile(next, ownerId, from, instanceId);
-  next = patchPlayer(next, ownerId, (p) => ({ ...p, exile: (p.exile ?? []).map((c) => (c.instanceId === instanceId ? { instanceId: c.instanceId, cardId: c.cardId } : c)) }));
-  const left = emitUnitLeftZoneAndResolve(next, { ownerPlayerId: ownerId, instanceId, cardId: card.cardId, fromZone: from, toZone: "exile", phasePlayerId, destroyed: false });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
+  return exileFieldUnit(state, ownerId, instanceId, phasePlayerId);
 }
 
 registerXg2Choice(NIJIN_EFFECT_ID, {
@@ -522,16 +512,18 @@ function detachFaceDown(state: GameState, ownerId: PlayerId, instanceId: string)
 xg2Hook("afterUnitLeft", (state, left) => {
   const isDragon = isSameCardIdentity(left.card.cardId, "XG2-028");
   const isTree = isSameCardIdentity(left.card.cardId, "XG2-029");
-  if ((!isDragon && !isTree) || xg2FaceDownStacked(left.card).length === 0) return state;
+  const faceDownIds = xg2FaceDownStacked(left.card).map((c) => c.instanceId);
+  if ((!isDragon && !isTree) || faceDownIds.length === 0) return state;
   if (findField(state, left.ownerPlayerId, left.card.instanceId)) return state;
+  // 離れ方によっては（手札・コマンド・山札・除外）下のカードがすでに捨札に置かれている。まだ下に残っているものを捨札にし、
+  // 捨札にあるウラ向きだったカードから選ぶ（2026-12-16: 手札・コマンドに戻ったとき XG2-029 で手札に加えられなかった）。
   const detached = detachFaceDown(state, left.ownerPlayerId, left.card.instanceId);
-  if (detached.cards.length === 0) return state;
-  if (isDragon) {
-    return patchPlayer(detached.state, left.ownerPlayerId, (p) => ({ ...p, discard: [...p.discard, ...detached.cards] }));
-  }
   const parked = patchPlayer(detached.state, left.ownerPlayerId, (p) => ({ ...p, discard: [...p.discard, ...detached.cards] }));
+  if (isDragon) return parked;
+  const inDiscard = faceDownIds.filter((id) => parked.players[left.ownerPlayerId].discard.some((c) => c.instanceId === id));
+  if (inDiscard.length === 0) return parked;
   return openAfter(parked, {
-    ...selectOne({ playerId: left.ownerPlayerId, phasePlayerId: left.phasePlayerId }, "XG2-029", SAIMA_LEAVE_EFFECT_ID, detached.cards.map((c) => c.instanceId), false),
+    ...selectOne({ playerId: left.ownerPlayerId, phasePlayerId: left.phasePlayerId }, "XG2-029", SAIMA_LEAVE_EFFECT_ID, inDiscard, false),
     kind: "select_unit",
   });
 });

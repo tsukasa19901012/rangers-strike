@@ -20,6 +20,7 @@ import { promoteDeferredBattleEntry } from "../battleEntry";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { moveToExile } from "../exile";
+import { exileFieldUnit } from "../fieldLeaveQueue";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import {
   type BaseCtx,
@@ -638,7 +639,7 @@ registerXg2Choice(BLADE_EFFECT_ID, {
     const enemyId = opponent(playerId);
     let next = close(state, pending);
     const zone = zoneOfField(next, enemyId, instanceId);
-    if (metaOf<{ decade: boolean }>(pending).decade && zone) next = moveToExile(next, enemyId, zone, instanceId);
+    if (metaOf<{ decade: boolean }>(pending).decade && zone) next = exileFieldUnit(next, enemyId, instanceId, pending.phasePlayerId);
     else next = destroyAll(next, pendingBase(pending), "XG2-075", `${BLADE_EFFECT_ID}_destroy`, [instanceId]);
     return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-075", `${BLADE_EFFECT_ID}:${instanceId}`) };
   },

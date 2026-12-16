@@ -3062,6 +3062,12 @@ function finishChoice(
   // 効果の処理中（撃破・離場）に別の選択が開いた（「撃破されて捨札になったとき、パワーゾーンに置いてもよい」RS-670 等）:
   // その選択を消さずに残し、中断していた元の効果の選択はその後に再開する。
   const opened = state.pendingEffectChoice;
+  // 処理中に起きた誘発（「ユニットでなくなったとき」XG6-062 等）は、開いている元の選択の後ろ（resumeChoice）に積まれる
+  // （rules/rm/rm1Effects.ts openAfter）。元の選択の写しにだけ積まれているので、それを引き継ぐ。以前は引き継がずに消していて、
+  // 【強襲】でコマンドゾーンに置かれた戦闘ワンセブンの※が発動しなかった（2026-12-15 X の報告）。
+  if (opened && opened !== pending && opened.effectId === pending.effectId && opened.sourceInstanceId === pending.sourceInstanceId && opened.resumeChoice && opened.resumeChoice !== pending.resumeChoice) {
+    pending = { ...pending, resumeChoice: opened.resumeChoice };
+  }
   if (opened && opened !== pending && (opened.effectId !== pending.effectId || opened.sourceInstanceId !== pending.sourceInstanceId)) {
     return {
       state: pending.resumeChoice ? { ...state, pendingEffectChoice: appendResumeChoice(opened, pending.resumeChoice) } : state,

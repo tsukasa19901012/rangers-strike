@@ -154,7 +154,8 @@ export function resolveUnitLeftZoneEffectsImpl(
 
   if (
     (ctx.fromZone === "rush" || ctx.fromZone === "battle") &&
-    (ctx.toZone === "discard" || ctx.toZone === "power") &&
+    // 「ユニットでなくなるとき」はエリアを離れるとき全て（手札・コマンド・山札・除外も。2026-12-16）。
+    ctx.toZone !== "rush" && ctx.toZone !== "battle" &&
     ctx.cardId === "RS-580"
   ) {
     nextState = applyHungerGodCeaseShuffle(nextState, [ctx.instanceId]);

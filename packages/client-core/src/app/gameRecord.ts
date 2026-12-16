@@ -37,6 +37,11 @@ export type GameRecord = {
   player?: string;
   /** Who took the first turn (records before 2026-12 have none: player1, the human, went first). */
   firstPlayer?: PlayerId;
+  /**
+   * The person picked 合体 materials when an effect brought out a fusion unit (engine GameState.fusionPickPlayers,
+   * from 2026-12-16). A replay sets the same before the first action; records without it decided them automatically.
+   */
+  fusionPick?: true;
   winner: PlayerId | null;
   turns: number;
   actions: GameAction[];
@@ -60,6 +65,7 @@ export function buildGameRecord(session: GameSession, at: number, player?: strin
     ...(o.cpuCards && deckName(o.cpuDeckName) ? { cpuDeckName: deckName(o.cpuDeckName) } : {}),
     ...(player ? { player } : {}),
     firstPlayer: session.state.firstPlayer,
+    ...(session.state.fusionPickPlayers?.length ? { fusionPick: true as const } : {}),
     winner: session.winner,
     turns: session.state.turn,
     actions: session.actions,

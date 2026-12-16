@@ -504,7 +504,8 @@ const STYRIZER = "xg5_015_styrizer";
 XG5_KEYWORDS["XG5-015::styrizer"] = (state, ctx) => {
   const ids = fieldUnits(state, ctx.playerId).filter((c) => unitOnlySize(state.definitions, c) === "S").map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_015:no_targets" };
-  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-015", STYRIZER, ids, false)), detail: STYRIZER };
+  // 対象を指定して使ったとき triggerSourceInstanceId は選んだユニットになるので、重ねるこのカードは operationInstanceId で持つ。
+  return { state: openAfter(state, selectOne({ ...ctxBase(ctx), sourceInstanceId: ctx.operationInstanceId ?? ctx.triggerSourceInstanceId }, "XG5-015", STYRIZER, ids, false)), detail: STYRIZER };
 };
 CHOICE_RESOLVERS[STYRIZER] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

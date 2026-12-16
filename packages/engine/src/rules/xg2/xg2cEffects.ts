@@ -22,10 +22,9 @@ import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../o
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
-import { moveToExile } from "../exile";
 import { markRushedThisTurn } from "../turnModifiers";
 import { rk12PlacesHeldOnRush } from "../rk/rk12Fields";
-import { sendFieldCardsToCommandOrDiscard } from "../fieldLeaveQueue";
+import { exileFieldUnit, sendFieldCardsToCommandOrDiscard } from "../fieldLeaveQueue";
 import { collectXg3TurnEndQueue, openXg3TurnEndEntry } from "../xg3/xg3Effects";
 import { applyDamageToPlayer } from "../damagePayment";
 import { filthyAirActive } from "../legend1/otherLinesNamedEffects";
@@ -941,7 +940,7 @@ registerXg2Choice(SPADE_EFFECT_ID, {
     const id = pending.sourceInstanceId;
     const zone = id ? zoneOfField(next, playerId, id) : undefined;
     if (id && zone) {
-      next = moveToExile(next, playerId, zone, id);
+      next = exileFieldUnit(next, playerId, id, pending.phasePlayerId);
       next = patchPlayer(next, playerId, (p) => addTurnRuleModifier(p, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG2-060" }));
       next = patchPlayer(next, opponent(playerId), (p) => addNextTurnRuleModifier(p, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG2-060" }));
     }

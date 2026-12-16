@@ -93,6 +93,7 @@ import {
   listZordUpRushPaymentVariants,
 } from "../rules/mothership";
 import { collectZordMaterials, requiresAllFusionPartners } from "../rules/zord";
+import { fusionPickActionsFrom } from "../rules/fusionMaterialPick";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
 import { isZordUpCost, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import { rushAdditionalConditionApplies } from "../rules/bkOperationTurnRules";
@@ -2782,6 +2783,16 @@ function wingHoldHasAttackTarget(state: GameState, playerId: PlayerId, instanceI
   );
 }
 
+/**
+ * 合体ユニットの素材を選ぶ窓を開く手（pick_fusion_materials）。素材の組み合わせが2通り以上あり、そのカードをいまラッシュできるときだけ。
+ * getLegalActions には入れない（CPU・シミュレーションはこれまでどおり素材を自動で決める）。GUI（packages/client-core の
+ * GameSession.humanOptions）が合法手に足して、そのカードのラッシュのかわりに使う（2026-12-16 の要望）。
+ */
+export function getFusionPickActions(state: GameState): Extract<GameAction, { type: "pick_fusion_materials" }>[] {
+  if (state.winner || state.phase !== "rush") return [];
+  return fusionPickActionsFrom(state, getLegalActions(state));
+}
+
 export function isLegalAction(state: GameState, action: GameAction): boolean {
   if (isLegalActionBase(state, action)) return true;
   // RS-359【最後の手段】: 山札の候補を加えればラッシュを始められる（rules/legend1/icyLastResort.ts）。
@@ -2791,6 +2802,11 @@ export function isLegalAction(state: GameState, action: GameAction): boolean {
 /** 【最後の手段】を考えない合法判定。 */
 export function isLegalActionBase(state: GameState, action: GameAction): boolean {
   if (state.winner) return false;
+
+  // 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: getLegalActions には入れない（CPU は素材を自動で決める）。
+  if (action.type === "pick_fusion_materials") {
+    return getFusionPickActions(state).some((a) => a.playerId === action.playerId && a.instanceId === action.instanceId);
+  }
 
   if (action.type === "initiate_command_payment") {
     const reactionActor = getReactionChooserPlayerId(state);

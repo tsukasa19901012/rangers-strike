@@ -991,6 +991,12 @@ describe("RS-122 ゴーゴーマリン", () => {
     expect(zoneIds(s, "player1", "deck")).toEqual(["TST-UNIT-0:top", "TST-UNIT-0:mid"]);
   });
 
+  it("RS-122: ドローフェイズの海底探査の選択は、発動カードがゴーゴーマリン（RS-122）になる。ファイブテクター（RS-014）にはならない（出典: atwiki/page-296【海底探査】・2026-12-15 X の報告「テキストや発動カードがファイブテクターとなっている」）", () => {
+    const s = act(drawState("rush"), { type: "draw", playerId: "player1" });
+    expect(s.pendingEffectChoice?.effectId).toBe("seabed_survey");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-122");
+  });
+
   it("RS-122: 上からひくことも選べる（任意）（出典: atwiki/page-296「ひいてもよい」）", () => {
     let s = act(drawState("rush"), { type: "draw", playerId: "player1" });
     s = act(s, { type: "resolve_seabed_draw", playerId: "player1", placement: "top" });

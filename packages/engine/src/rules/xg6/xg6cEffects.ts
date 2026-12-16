@@ -872,14 +872,55 @@ CHOICE_RESOLVERS[VENDOR_MAKE_ROOM] = (state, playerId, instanceId) => {
 const FORTRESS_CALL = "xg6062_fortress_call";
 const GRAVITON = "xg6062_graviton";
 
+/** この操作の間に UnitLeftZone で処理した戦闘ワンセブン（core/applyAction.ts で操作の始めに空にする）。 */
+const ONESEVEN_LEAVES_NOTED = new Set<string>();
+export function resetXg6OnesevenLeaveNotes(): void {
+  ONESEVEN_LEAVES_NOTED.clear();
+}
+
+function fortressCall(state: GameState, owner: PlayerId, instanceId: string, phasePlayerId: PlayerId): PendingEffectChoice | null {
+  const ids = state.players[owner].discard.filter((c) => def(state, c.cardId)?.name === "要塞ワンセブン").map((c) => c.instanceId);
+  if (ids.length === 0) return null;
+  return choice({ playerId: owner, phasePlayerId, sourceInstanceId: instanceId }, "XG6-062", FORTRESS_CALL, "select_hand", ids, false);
+}
+
 XG6_UNIT_LEFT.push((state, event) => {
   if (!isCard(event.cardId, "XG6-062") || (event.fromZone !== "battle" && event.fromZone !== "rush")) return state;
   if (event.toZone === "battle" || event.toZone === "rush") return state;
-  const owner = event.ownerPlayerId;
-  const ids = state.players[owner].discard.filter((c) => def(state, c.cardId)?.name === "要塞ワンセブン").map((c) => c.instanceId);
-  if (ids.length === 0) return state;
-  return openAfter(state, choice({ playerId: owner, phasePlayerId: event.phasePlayerId ?? turnPlayer(state), sourceInstanceId: event.instanceId }, "XG6-062", FORTRESS_CALL, "select_hand", ids, false));
+  ONESEVEN_LEAVES_NOTED.add(event.instanceId);
+  const call = fortressCall(state, event.ownerPlayerId, event.instanceId, event.phasePlayerId ?? turnPlayer(state));
+  return call ? openAfter(state, call) : state;
 });
+
+/** 場（バトル・ラッシュエリア）のどこか（重ねたカードの中も含む）にそのカードがあるか。 */
+function onField(state: GameState, instanceId: string): boolean {
+  const needle = JSON.stringify(instanceId);
+  return (["player1", "player2"] as const).some((pid) => {
+    const p = state.players[pid];
+    return JSON.stringify(p.battle).includes(needle) || JSON.stringify(p.rush).includes(needle);
+  });
+}
+
+/**
+ * ※「これがユニットでなくなったとき」は、撃破に限らず場を離れるとき全て（ユーザー裁定 2026-12-15「ユニットで無くなるのは
+ * エリアを離れる時全てを指す」）。手札に戻す・パワーゾーンや山札に送る・除外する等、離場のイベントを出さない移動が
+ * 多いので、操作の前後で場から消えた戦闘ワンセブンを見て、イベントで処理していなければここで要塞ワンセブンの選択を開く。
+ * 開いている選択があれば、それが済んだあとに開く（撃破の誘発の待ち行列。rules/destroyTriggerQueue.ts）。
+ */
+export function queueMissedXg6OnesevenLeaves(before: GameState, after: GameState): GameState {
+  let next = after;
+  for (const pid of ["player1", "player2"] as const) {
+    const p = before.players[pid];
+    for (const card of [...p.battle, ...p.rush]) {
+      if (!isCard(card.cardId, "XG6-062") || ONESEVEN_LEAVES_NOTED.has(card.instanceId) || onField(next, card.instanceId)) continue;
+      ONESEVEN_LEAVES_NOTED.add(card.instanceId);
+      const call = fortressCall(next, pid, card.instanceId, turnPlayer(next));
+      if (!call) continue;
+      next = { ...next, deferredDestroyTriggers: [...(next.deferredDestroyTriggers ?? []), { kind: "open_choice", step: "after_discard", pending: call }] };
+    }
+  }
+  return next;
+}
 
 CHOICE_RESOLVERS[FORTRESS_CALL] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

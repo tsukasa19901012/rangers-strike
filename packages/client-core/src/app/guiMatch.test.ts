@@ -1429,6 +1429,64 @@ describe("dropping a zord-rush L unit (XG6-006 ダイタンケン) on the rush a
   });
 });
 
+describe("choosing the fusion materials of XG6-003 キラーアバレンオー (2026-12-16 request)", () => {
+  // 「合体を必要とするユニットを出す場合、素材は選択できるようにしたい。正しく合体できるものが選択されてるかのチェックもお願い。」
+  // アバレンオーと、そのかわりのティラノ・トリケラ・プテラが両方いる盤面: 素材の組み合わせは2通り。
+  function board(viewport = { width: 1280, height: 800 }): AppController {
+    // A PC-sized window by default: all five cards fit in the selection window without scrolling.
+    const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true });
+    app.dispatch(input.select(3, true));
+    app.startSharedMatch(parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-xg6-003-fusion-pick.json", import.meta.url), "utf8")))!);
+    return app;
+  }
+  const rushIds = (app: AppController) => app.session!.state.players.player1.rush.map((c) => c.instanceId);
+
+  it("dragging it to the rush area opens a window that checks the materials on the board, and only fitting cards can be checked", () => {
+    const app = board();
+    expect(app.session!.humanOptions().some((o) => o.action.type === "pick_fusion_materials")).toBe(true);
+    // The automatic rush is not offered beside it.
+    expect(app.session!.humanOptions().some((o) => o.action.type === "initiate_command_payment" && o.action.sourceInstanceId === "XG6-003-90")).toBe(false);
+    app.dropCard("XG6-003-90", { zone: "player1:rush" });
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.instanceId).sort()).toEqual(["RS-050-91", "RS-051-92", "RS-052-93", "RS-053-94", "RS-226-95"].sort());
+  });
+
+  it("checking ティラノ・トリケラ・プテラ・キラーオー and confirming rushes with those four; アバレンオー stays", () => {
+    const app = board();
+    app.dropCard("XG6-003-90", { zone: "player1:rush" });
+    const check = (id: string) => {
+      const dialog = app.view().gui!.dialog!;
+      const index = dialog.cards.findIndex((c) => c.instanceId === id);
+      expect(index).toBeGreaterThanOrEqual(0);
+      app.dispatch(input.select(index, true));
+    };
+    check("RS-051-92");
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("合体がそろうまで選ぶ");
+    for (const id of ["RS-052-93", "RS-053-94", "RS-226-95"]) check(id);
+    expect(app.view().gui!.dialog!.titleLines.map((l) => l.text).join("")).toContain("4体選択中・確定できます");
+    pressDialogButton(app, "確定");
+    for (let i = 0; i < 4 && app.session!.state.pendingCommandPayment; i++) app.dispatch(input.confirm);
+    expect(rushIds(app)).toContain("XG6-003-90");
+    expect(rushIds(app)).toContain("RS-050-91");
+    for (const id of ["RS-051-92", "RS-052-93", "RS-053-94", "RS-226-95"]) expect(rushIds(app)).not.toContain(id);
+  });
+
+  it("on a phone-sized screen (iPhone 16 Pro, 402x874) every candidate can be reached in the window", () => {
+    const app = board({ width: 402, height: 874 });
+    app.dropCard("XG6-003-90", { zone: "player1:rush" });
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
+    const seen = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      const dialog = app.view().gui!.dialog!;
+      for (const c of dialog.cards) if (c.instanceId) seen.add(c.instanceId);
+      if (dialog.moreRight === 0) break;
+      app.dispatch(input.scroll("cards", 1));
+    }
+    expect([...seen].sort()).toEqual(["RS-050-91", "RS-051-92", "RS-052-93", "RS-053-94", "RS-226-95"].sort());
+  });
+});
+
 describe("RK-080 超変身 swapping the same two units", () => {
   // A shared board: RK-080 超変身 with RK-103 クウガPF stacked, XG2-073 クウガ and RS-299 VRVマスター in the rush area.
   // Swapping back and forth (1) froze the board: the selection window looked the stacked card up by instance id and found

@@ -30,7 +30,8 @@ import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyConfirmEffectChoice, openEffectChoice } from "../pendingChoices";
 import { deferredForInterrupt } from "../choiceRefreshers";
-import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
+import { deferFieldLeaveForStay, sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
+import { applyXg2AfterUnitLeft } from "../xg2/xg2Core";
 import { patchPlayer } from "../playerPatches";
 import { KIRIGAKURE_RULE_ID, addTurnFeatureModifier, unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
@@ -267,6 +268,16 @@ export function moveFieldUnit(
   to: "command_held" | "hand" | "power_damage" | "power" | "discard" | "deck_bottom",
 ): GameState {
   if (to === "command_held") return sendFieldCardsToCommandHeld(state, ownerId, [instanceId], phasePlayerId);
+  // 「ユニットでなくなるとき…その場に留まる」効果があれば離場の処理を通す（rules/fieldLeaveQueue.ts。2026-12-16）。
+  const deferred = deferFieldLeaveForStay(
+    state,
+    ownerId,
+    instanceId,
+    phasePlayerId,
+    to === "power_damage" || to === "power" ? "power" : to,
+    to === "power_damage" ? { powerDamage: true } : {},
+  );
+  if (deferred) return deferred;
   const zone = zoneOfField(state, ownerId, instanceId);
   const found = findField(state, ownerId, instanceId);
   if (!zone || !found) return state;
@@ -295,7 +306,9 @@ export function moveFieldUnit(
     phasePlayerId,
     destroyed: false,
   });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
+  // 下に重ねたウラ向きのカードの扱い（XG2-028・XG2-029。離場の処理 finalizeLeavePending と同じ）。
+  const after = applyXg2AfterUnitLeft(left.state, { ownerPlayerId: ownerId, card: found, phasePlayerId });
+  return { ...after, log: [...after.log, ...left.logs] };
 }
 
 /** 山札（等）のカードを効果のラッシュで出す（選んだ1枚。必要パワー・追加条件は問わない）。 */

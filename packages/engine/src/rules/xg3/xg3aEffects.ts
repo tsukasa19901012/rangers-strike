@@ -261,7 +261,8 @@ KEYWORDS["XG3-004::imoyokan"] = (state, ctx) => {
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg3004:no_targets" };
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-004"), effectId: IMOYOKAN_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }),
+    // 対象を指定して使ったとき triggerSourceInstanceId は選んだユニットになるので、重ねるこのカードは operationInstanceId で持つ。
+    state: openAfter(state, { ...base({ ...ctxBase(ctx), sourceInstanceId: ctx.operationInstanceId ?? ctx.triggerSourceInstanceId }, "XG3-004"), effectId: IMOYOKAN_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }),
     detail: IMOYOKAN_EFFECT_ID,
   };
 };

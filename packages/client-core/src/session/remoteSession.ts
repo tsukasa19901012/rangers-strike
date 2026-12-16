@@ -91,6 +91,8 @@ function remoteEngine(base: EngineApi, current: () => RemoteSession | null): Eng
         return [];
       }
     },
+    // 対人戦では合体の素材はこれまでどおり自動で決める（サーバーの合法手に素材を選ぶ手がないため）。
+    getFusionPickActions: () => [],
     getActionPlayerId(state) {
       const session = live(state);
       if (session) return session.screenActor;
@@ -243,6 +245,11 @@ export class RemoteSession extends GameSession {
 
   override cpuStep(): StepResult {
     return { ok: false, error: "remote" };
+  }
+
+  /** 対人戦: the server decides 合体 materials automatically (the screen's board never asks). */
+  protected override withFusionPickers(state: GameState): GameState {
+    return state;
   }
 
   override loadState(): void {

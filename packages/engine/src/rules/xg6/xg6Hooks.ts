@@ -104,3 +104,4 @@ export function tryXg6CardEffect(state: GameState, ctx: GrantKeywordContext, key
   const handler = XG6_KEYWORDS[keyword.slice(XG6_KEYWORD_PREFIX.length)];
   return handler ? handler(state, ctx) : { state, detail: keyword };
 }
+export { queueMissedXg6OnesevenLeaves, resetXg6OnesevenLeaveNotes } from "./xg6cEffects";

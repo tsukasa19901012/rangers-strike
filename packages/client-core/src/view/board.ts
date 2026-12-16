@@ -326,6 +326,19 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
     };
   }
+  // 合体ユニットの素材を選ぶ窓（engine rules/fusionMaterialPick.ts。2026-12-16 の要望）。選べるのは、選んだカードと合わせて合体がそろうカードだけ。
+  if (choice && choice.effectId === "fusion_material_pick") {
+    const selected = choice.selectedInstanceIds?.length ?? 0;
+    const name = cardName(state, choice.sourceCardId);
+    const line = String(state.definitions[choice.sourceCardId]?.text ?? "").match(/合体[―─-][^※【]*/)?.[0]?.trim();
+    const hint = choice.mayConfirm ? "確定できます" : selected === 0 ? "素材にするカードを選ぶ" : "合体がそろうまで選ぶ";
+    return {
+      actor: who(choice.playerId),
+      title: `「${name}」をラッシュ: 合体の素材を選ぶ（${selected}体選択中・${hint}）`,
+      source: name,
+      detail: line,
+    };
+  }
   if (choice) {
     const selected = choice.selectedInstanceIds?.length ?? 0;
     // multiPick（selectCount は 1 のままの「N枚まで」「好きな数」）は上限があれば「N/上限」、なければ選んだ数。

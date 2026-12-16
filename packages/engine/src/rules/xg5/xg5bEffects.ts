@@ -8,11 +8,10 @@ import { COMMAND_ZONE_MAX } from "../../types/game";
 import { unitOnlySize, cardWorks, effectiveBp } from "../../core/catalog";
 import { patchPlayer } from "../playerPatches";
 import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
-import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
+import { exileFieldUnit, sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { resolveBattlePending } from "../operationCounters";
 import { grantSp1ToBattleUnit } from "../namedUnitEffects";
 import { addBakiBakiExtraAttack } from "../turnModifierBridge";
-import { moveToExile } from "../exile";
 import { ncGateAllows } from "../ncGatedEffects";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import {
@@ -439,7 +438,7 @@ CHOICE_RESOLVERS[FUUIN_TARGET] = (state, playerId, instanceId) => {
   const zone = zoneOfField(next, enemyId, instanceId);
   if (card && zone) {
     next = fieldCategories(next, enemyId, card).includes("DA")
-      ? moveToExile(next, enemyId, zone, instanceId)
+      ? exileFieldUnit(next, enemyId, instanceId, pending.phasePlayerId)
       : moveFieldUnit(next, enemyId, instanceId, pending.phasePlayerId, "deck_bottom");
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-033", `${FUUIN_TARGET}:${instanceId}`) };
