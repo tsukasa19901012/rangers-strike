@@ -109,7 +109,7 @@ export function xg3DefenderBlocksAttack(
  * - XG3-070 ズ・ザイン・ダ【車両への憎悪】「車両」のユニット（ライドしているビークルを含む）にアタックしたとき BP+2000（atwiki/page-1930）。
  */
 export function xg3AttackerBpBonus(state: View, pending: PendingBattle): number {
-  const attacker = state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId);
+  const attacker = (state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId) ?? state.players[pending.attackerPlayerId].rush.find((c) => c.instanceId === pending.attackerInstanceId));
   if (!attacker || !isSameCardIdentity(attacker.cardId, "XG3-070")) return 0;
   const defender = state.players[pending.defenderPlayerId].battle.find((c) => c.instanceId === pending.defenderInstanceId);
   return defender && isCarTarget(state, pending.defenderPlayerId, defender) ? 2000 : 0;

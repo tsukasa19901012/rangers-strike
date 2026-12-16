@@ -17,6 +17,7 @@ import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import type { Xg5Flag } from "./xg5Types";
 import { hasTurnRuleModifier } from "../../core/scopedModifiers";
+import { fieldUnitPowerCost } from "../fieldUnitPowerCost";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -60,12 +61,18 @@ export function printedCostNumber(state: Defs, cardId: string): number {
  * viewerId の効果が見る、ownerId のユニット card の必要パワーの数字。
  * XG5-003【ブルージェットダッシュ】「このターン、敵軍ユニットの必要パワーの数字は1少なくなる」（atwiki/page-2185。0より少なくならない＝Q1）。
  */
-export function xg5CostNumber(state: Pick<GameState, "definitions" | "players">, viewerId: PlayerId, ownerId: PlayerId, cardId: string): number {
+export function xg5CostNumber(
+  state: Pick<GameState, "definitions" | "players">,
+  viewerId: PlayerId,
+  ownerId: PlayerId,
+  card: string | Pick<CardInstance, "cardId" | "instanceId">,
+): number {
+  const cardId = typeof card === "string" ? card : card.cardId;
   const n = printedCostNumber(state, cardId);
   if (!Number.isFinite(n)) return n;
-  // NC の効果そのものは rules/promotedNcEffects.ts（enemy_power_cost_minus のターンのルール）。
-  const minus = ownerId === opp(viewerId) && hasTurnRuleModifier(state.players[viewerId], "enemy_power_cost_minus") ? 1 : 0;
-  return Math.max(0, n - minus);
+  // NC の効果そのものは rules/promotedNcEffects.ts（enemy_power_cost_minus のターンのルール）。ほかの効果（花忍者ランの【忍法花爆弾】・
+  // ガンツ先生の【採点】）で変わった数字も含めて読む（rules/fieldUnitPowerCost.ts）。
+  return fieldUnitPowerCost(state, ownerId, typeof card === "string" ? { cardId } : card);
 }
 
 /** いまのターンのプレイヤー（処理の途中は、その処理のフェイズのプレイヤー）。 */

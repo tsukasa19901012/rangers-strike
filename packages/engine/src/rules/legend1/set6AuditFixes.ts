@@ -29,6 +29,7 @@ import { applyNumberComboEffect } from "../numberComboEffects";
 import { getNumberComboEffect } from "@rangers-strike/cards";
 import { gateReveal } from "../revealGate";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 type ChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -831,7 +832,7 @@ function beginTentenDan(state: GameState, ctx: GrantKeywordContext): GameState |
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit") return false;
       if (!isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, "RS-425")) return false;
-      return parsePowerCost(def.powerCost) <= damage;
+      return powerCostOf(state, c) <= damage;
     })
     .map((c) => c.instanceId);
   if (valid.length === 0) return null;
@@ -901,7 +902,7 @@ function kibaShotTargets(state: GameState, playerId: PlayerId, powerCost: number
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit" || unitSizeOf(state.definitions, c) !== "S") return false;
-      if (parsePowerCost(def.powerCost) !== powerCost) return false;
+      if (powerCostOf(state, c) !== powerCost) return false;
       return isSelectableByOpponentEffect(state, playerId, c.instanceId, "RS-377");
     })
     .map((c) => c.instanceId);

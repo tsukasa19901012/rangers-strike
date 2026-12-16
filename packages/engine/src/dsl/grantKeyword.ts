@@ -176,6 +176,7 @@ import { setGenericSComboFinisher, setBattleDestroyToPower, addComboNumberDelta 
 import { matchRkGrantKeyword } from "../rules/rkEffects";
 import { matchSrGrantKeyword } from "../rules/srEffects";
 import { tryRkBkGrantKeywordFromEffect } from "../rules/rk/rkBkCatchallRuntime";
+import { fieldUnitPowerCost } from "../rules/fieldUnitPowerCost";
 
 export const PASSIVE_GRANT_KEYWORDS = new Set([
   "over_technology_m_bp_plus_on_attacked",
@@ -1412,8 +1413,7 @@ export function applyGrantKeyword(
     }
     case "prevent_leave_with_power_cost": {
       if (!ctx.leavingCardId) return { state };
-      const leavingDef = getDefinition(state.definitions, ctx.leavingCardId);
-      const drawCost = parsePowerCost(leavingDef?.powerCost ?? 0);
+      const drawCost = fieldUnitPowerCost(state, ctx.playerId, { cardId: ctx.leavingCardId }, 0);
       // ルール: R-START-05, R-WIN-03 — ひくべきときにひけなければ敗北（RS-027 Q4）。
       // RS-122【海底探査】があれば下からひくことを選べる（faq-card-2 RS-122 Q1）。
       return {

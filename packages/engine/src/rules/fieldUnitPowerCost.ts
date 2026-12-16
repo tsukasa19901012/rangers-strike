@@ -1,0 +1,89 @@
+/**
+ * エリアにあるユニットの「いまの必要パワーの数字」。
+ *
+ * 必要パワーの数字を変える効果は次の3つ。必要パワーの数字を読む効果（「必要パワーの数字が○以下の敵軍ユニット」等）は、
+ * 印刷された値ではなくこの値を見る（2026-12-16 報告: 花忍者ラン【忍法花爆弾】で宣言した数字が、ゲキバイオレット【狼狼蹴】の合計に使われなかった）。
+ * - RS-460 花忍者ラン【忍法花爆弾】「このターン、すべての敵軍Sユニットの必要パワーは宣言した数字になる」（rules/legend1/coreGapEffects.ts）
+ * - XG1-099 ガンツ先生【採点】「このターン、選んだユニットの必要パワーの数字は、ホールドした自軍コマンドの必要パワーの数字になる」（rules/xg1/xg1eEffects.ts）
+ * - XG5-003 ゴーグルブルー【ブルージェットダッシュ】「このターン、敵軍ユニットの必要パワーの数字は1少なくなる」（0より少なくならない。rules/promotedNcEffects.ts）
+ *
+ * 手札・山札・パワーゾーン等のカードの必要パワーはこれらの効果を受けない（ラッシュするときの必要パワーは core/power.ts）。
+ * 依存の輪を作らないよう、記録の ID はここでは文字列で読む（定義はそれぞれのファイル）。
+ */
+import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../types/game";
+import { getDefinition, parsePowerCost } from "../core/catalog";
+
+const FLOWER_BOMB_RULE = "flower_bomb_power_cost"; // rules/legend1/coreGapEffects.ts FLOWER_BOMB_RULE
+const SAITEN_RULE = "xg1_099_saiten"; // rules/xg1/xg1Fields.ts XG1_099_SAITEN_RULE
+const ENEMY_COST_MINUS_RULE = "enemy_power_cost_minus"; // rules/promotedNcEffects.ts（XG5-003）
+
+type View = Pick<GameState, "players" | "definitions">;
+
+function otherPlayer(id: PlayerId): PlayerId {
+  return id === "player1" ? "player2" : "player1";
+}
+
+function turnRule(state: View, playerId: PlayerId, ruleId: string): Extract<ScopedModifier, { kind: "rule" }> | undefined {
+  return (state.players[playerId]?.modifiers ?? []).find(
+    (m): m is Extract<ScopedModifier, { kind: "rule" }> => m.kind === "rule" && m.ruleId === ruleId && m.scope === "turn",
+  );
+}
+
+/**
+ * ownerId のエリアにあるユニット card のいまの必要パワーの数字。
+ * fallback は必要パワーが印刷されていないカード（ビークル等）のときの値（省略時は parsePowerCost(undefined)）。
+ */
+export function fieldUnitPowerCost(
+  state: View,
+  ownerId: PlayerId,
+  card: Pick<CardInstance, "cardId"> & Partial<Pick<CardInstance, "instanceId">>,
+  fallback?: number,
+): number {
+  const def = getDefinition(state.definitions, card.cardId);
+  if (def?.powerCost === undefined && fallback !== undefined) return fallback;
+  let cost = parsePowerCost(def?.powerCost);
+  const enemyId = otherPlayer(ownerId);
+  // RS-460: 宣言したプレイヤーの敵軍の S ユニット。
+  if (def?.type === "unit" && def.size === "S") {
+    const declared = (turnRule(state, enemyId, FLOWER_BOMB_RULE)?.payload as { declaredCost?: unknown } | undefined)?.declaredCost;
+    if (typeof declared === "number") cost = declared;
+  }
+  // XG1-099: どちらのプレイヤーの記録でも、選んだユニットのもの（あとから発動したものを優先する）。
+  if (card.instanceId) {
+    for (const pid of [ownerId, enemyId] as const) {
+      for (const m of state.players[pid]?.modifiers ?? []) {
+        if (m.kind !== "rule" || m.ruleId !== SAITEN_RULE || m.scope !== "turn") continue;
+        const p = m.payload as { instanceId?: unknown; cost?: unknown } | undefined;
+        if (p?.instanceId === card.instanceId && typeof p.cost === "number" && Number.isFinite(p.cost)) cost = p.cost;
+      }
+    }
+  }
+  // XG5-003: 発動したプレイヤーの敵軍ユニットは1少なくなる。
+  if (Number.isFinite(cost) && turnRule(state, enemyId, ENEMY_COST_MINUS_RULE)) cost = Math.max(0, cost - 1);
+  return cost;
+}
+
+/**
+ * カードの必要パワーの数字。エリアにあるユニット（インスタンスで渡したとき）は fieldUnitPowerCost のいまの値、
+ * それ以外（手札・山札・パワーゾーン・コマンドゾーン等のカード、カード ID だけで渡したとき）は印刷された値。
+ * fallback は必要パワーが印刷されていないときの値。
+ */
+export function powerCostOf(
+  state: View,
+  card: string | (Pick<CardInstance, "cardId"> & Partial<Pick<CardInstance, "instanceId">>),
+  fallback?: number,
+): number {
+  const cardId = typeof card === "string" ? card : card.cardId;
+  if (typeof card !== "string" && card.instanceId && state.players) {
+    for (const pid of ["player1", "player2"] as const) {
+      const p = state.players[pid];
+      if (!p) continue;
+      if (p.battle.some((c) => c.instanceId === card.instanceId) || p.rush.some((c) => c.instanceId === card.instanceId)) {
+        return fieldUnitPowerCost(state, pid, card, fallback);
+      }
+    }
+  }
+  const raw = getDefinition(state.definitions, cardId)?.powerCost;
+  if (raw === undefined && fallback !== undefined) return fallback;
+  return parsePowerCost(raw);
+}

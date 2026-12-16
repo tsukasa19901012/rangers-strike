@@ -18,6 +18,7 @@ import { opponent, updatePlayer } from "../core/helpers";
 import { addNextTurnRuleModifier, hasTurnRuleModifier } from "../core/scopedModifiers";
 import { applyUnitLeave } from "./pendingChoices";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
+import { powerCostOf } from "./fieldUnitPowerCost";
 
 export const BREAK_ACTION_EFFECT_ID = "bureikuakushon";
 export const PINK_BARRIER_RULE_ID = "pink_barrier";
@@ -44,7 +45,7 @@ function unitsMatchingFlippedCost(
   const costs = new Set(
     state.players[flipperId].power
       .filter((c) => flippedIds.includes(c.instanceId))
-      .map((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost)),
+      .map((c) => powerCostOf(state, c)),
   );
   if (costs.size === 0) return [];
   const owner = state.players[ownerId];
@@ -53,7 +54,7 @@ function unitsMatchingFlippedCost(
       // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
       if (!isUnitNow(state, ownerId, c)) return false;
       const def = getDefinition(state.definitions, c.cardId);
-      return !!def && costs.has(parsePowerCost(def.powerCost));
+      return !!def && costs.has(powerCostOf(state, c));
     })
     .map((c) => c.instanceId);
 }

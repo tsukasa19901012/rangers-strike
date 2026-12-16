@@ -780,7 +780,7 @@ export function resolveFocusedBreakthroughDamage(
   qualifiesBeforeLeave?: boolean,
 ): NamedEffectOutcome {
   const striker = state.players[strikerPlayerId];
-  const strikerCard = striker.battle.find((c) => c.instanceId === strikerInstanceId);
+  const strikerCard = (striker.battle.find((c) => c.instanceId === strikerInstanceId) ?? striker.rush.find((c) => c.instanceId === strikerInstanceId));
   if (!strikerCard || strikerCard.cardId !== "RS-065") return { state, logs: [] };
   // ルール: R-ERR-RS065 — 【一点突破】は NC（CN3）が成立しているときだけ有効。
   if (!hasBattleNcEffect(strikerCard, "focused_breakthrough")) return { state, logs: [] };
@@ -911,12 +911,17 @@ export function resolveBlackCondorDestroyDamage(
   strikerInstanceId: string,
   defenderOwner: PlayerId,
   defender: CardInstance,
+  strikerCardIdAtBattle?: string,
 ): NamedEffectOutcome {
   if (state.activePlayer !== strikerPlayerId) return { state, logs: [] };
 
+  // ウイングでアタックしたときはラッシュエリアにいる（2026-12-16 報告: ウイングで BP500 のゲキブルーを撃破しても1点が入らなかった）。
+  // 相打ちでエリアを離れていても撃破した事実は残る（R-BTL-02）ので、バトル時のカード名で判定する。
   const striker = state.players[strikerPlayerId];
-  const strikerCard = striker.battle.find((c) => c.instanceId === strikerInstanceId);
-  if (!strikerCard || strikerCard.cardId !== "RS-685") return { state, logs: [] };
+  const strikerCard =
+    striker.battle.find((c) => c.instanceId === strikerInstanceId) ??
+    striker.rush.find((c) => c.instanceId === strikerInstanceId);
+  if ((strikerCard?.cardId ?? strikerCardIdAtBattle) !== "RS-685") return { state, logs: [] };
 
   const defenderBp = effectiveBp(state, defenderOwner, defender);
   if (bpLastThreeDigits(defenderBp) !== 500) return { state, logs: [] };

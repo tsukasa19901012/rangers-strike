@@ -27,6 +27,7 @@ import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { requiresFusionPartnerReturn } from "@rangers-strike/cards";
 import { shuffleCards, deckShuffledSince } from "../../core/deckShuffle";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -131,8 +132,8 @@ function inOwnField(state: GameState, playerId: PlayerId, instanceId: string): b
   return p.battle.some((c) => c.instanceId === instanceId) || p.rush.some((c) => c.instanceId === instanceId);
 }
 
-function powerNumber(state: GameState, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost ?? 0);
+function powerNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card, 0);
 }
 
 /** 場のユニットの付加情報を書き換える（バトル・ラッシュエリアのどちらにあっても）。 */
@@ -190,9 +191,9 @@ export function set8CAllowsRushAttack(
 ): boolean {
   if (attackerPlayerId === defenderPlayerId) return false;
   if (attacker.cardId === "RS-562") {
-    const cost = powerNumber(state, defender.cardId);
+    const cost = powerNumber(state, defender);
     return state.players[attackerPlayerId].discard.some(
-      (c) => isUnitCard(state, c.cardId) && powerNumber(state, c.cardId) === cost,
+      (c) => isUnitCard(state, c.cardId) && powerNumber(state, c) === cost,
     );
   }
   if (attacker.cardId === "RS-573") return (attacker.activatedNcEffects ?? []).includes(BARI_LANCER_MARK);
@@ -232,7 +233,7 @@ function openRaisingHorn(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const enemyId = opponent(ctx.playerId);
   const limit = state.players[enemyId].damage;
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => powerNumber(state, c.cardId) <= limit)
+    .filter((c) => powerNumber(state, c) <= limit)
     .filter((c) => isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: `${RAISING_HORN_EFFECT_ID}:no_targets` };
@@ -943,7 +944,7 @@ function openSaintHorn(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const limit = state.players[ctx.playerId].damage;
   const ids = fieldUnits(state, enemyId)
     .filter((c) => cardCategories(getDefinition(state.definitions, c.cardId)).includes("DA"))
-    .filter((c) => powerNumber(state, c.cardId) <= limit)
+    .filter((c) => powerNumber(state, c) <= limit)
     .filter((c) => isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: `${SAINT_HORN_EFFECT_ID}:no_targets` };

@@ -18,6 +18,7 @@ import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { afterCommandCardsLeft } from "../commandLeaveRefill";
 import { applyUnitLeave, openEffectChoice, type ChoiceOutcome } from "../pendingChoices";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 type ChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -320,7 +321,7 @@ function resolveZankiTarget(state: GameState, playerId: PlayerId, instanceId: st
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const target = state.players[opponent(playerId)].battle.find((c) => c.instanceId === instanceId);
   if (!target) return { error: "invalid_target" };
-  const need = parsePowerCost(getDefinition(state.definitions, target.cardId)?.powerCost) + 1;
+  const need = powerCostOf(state, target) + 1;
   const held = state.players[playerId].command.filter((c) => c.commandHeld).map((c) => c.instanceId);
   const log = buildLogEntry(playerId, "resolve_effect_choice", "RK-048", state.definitions, `zanki_target:${cardName(state.definitions, target.cardId)}`);
   if (held.length < need) return { state: finish(state, pending.phasePlayerId), log };

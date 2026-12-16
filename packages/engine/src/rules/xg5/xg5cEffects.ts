@@ -146,7 +146,7 @@ for (const id of Object.keys(GREAT_KW)) {
     const count = state.players[pid].discard.filter((c) => kw.test((defOf(state, c.cardId)?.text ?? "").normalize("NFKC"))).length;
     const enemyId = opp(pid);
     const ids = fieldUnits(state, enemyId)
-      .filter((c) => xg5CostNumber(state, pid, enemyId, c.cardId) <= count && selectableEnemy(state, pid, id, c))
+      .filter((c) => xg5CostNumber(state, pid, enemyId, c) <= count && selectableEnemy(state, pid, id, c))
       .map((c) => c.instanceId);
     if (ids.length === 0) return { state, detail: `${id}:no_targets` };
     return { state: openAfter(state, selectOne(ctxBase(ctx), id, GREAT, ids, false)), detail: GREAT };

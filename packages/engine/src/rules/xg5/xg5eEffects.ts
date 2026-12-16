@@ -101,7 +101,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     const n = printedCostNumber(after, card.cardId);
     if (!Number.isFinite(n)) continue;
     const ids = fieldUnits(next, enemyId)
-      .filter((c) => isSUnit(next, c) && xg5CostNumber(next, pid, enemyId, c.cardId) <= n && selectableEnemy(next, pid, "XG5-081", c))
+      .filter((c) => isSUnit(next, c) && xg5CostNumber(next, pid, enemyId, c) <= n && selectableEnemy(next, pid, "XG5-081", c))
       .map((c) => c.instanceId);
     if (ids.length === 0) continue;
     next = openAfter(next, selectOne({ playerId: pid, phasePlayerId: strike.battlePhasePlayer, sourceInstanceId: striker.instanceId }, "XG5-081", DESPAIR, ids, false));

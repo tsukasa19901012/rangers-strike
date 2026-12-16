@@ -35,6 +35,7 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import { MUSIC_BOX_SKIP_BATTLE_RULE } from "../operationCounters";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -70,10 +71,10 @@ function openFollow(state: GameState, pending: PendingEffectChoice, next: Pendin
 }
 
 /** 印刷の必要パワーの数字（数字を持たなければ undefined）。 */
-function costNumber(state: GameState, cardId: string): number | undefined {
-  const cost = getDefinition(state.definitions, cardId)?.powerCost;
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number | undefined {
+  const cost = getDefinition(state.definitions, typeof card === "string" ? card : card.cardId)?.powerCost;
   if (cost === undefined) return undefined;
-  const n = parsePowerCost(cost);
+  const n = powerCostOf(state, card);
   return Number.isFinite(n) ? n : undefined;
 }
 
@@ -160,9 +161,9 @@ ENTER_BATTLE_HOOKS.push((state, playerId, card) => {
   const ownerId = opponent(playerId);
   const centipedes = state.players[ownerId].battle.filter((c) => isSameCardIdentity(c.cardId, "XG3-086"));
   if (centipedes.length === 0) return state;
-  const n = costNumber(state, card.cardId);
+  const n = costNumber(state, card);
   if (n === undefined) return state;
-  const ids = state.players[ownerId].discard.filter((c) => costNumber(state, c.cardId) === n).map((c) => c.instanceId);
+  const ids = state.players[ownerId].discard.filter((c) => costNumber(state, c) === n).map((c) => c.instanceId);
   if (ids.length === 0) return state;
   let next = state;
   for (const centipede of centipedes) {
@@ -322,7 +323,7 @@ KEYWORDS["XG3-091::rc_mark"] = (state, ctx) => ({ state: markPulse(state, ctxBas
 
 BEFORE_BATTLE_HOOKS.push((state, pending) => {
   if (pending.xg3PulseDone || pending.effectBattle || pending.substituteInstanceId) return null;
-  const attacker = state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId);
+  const attacker = (state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId) ?? state.players[pending.attackerPlayerId].rush.find((c) => c.instanceId === pending.attackerInstanceId));
   if (!attacker || !isSameCardIdentity(attacker.cardId, "XG3-091")) return null;
   if (!(state.xg3?.pulseSaber ?? []).some((m) => m.instanceId === attacker.instanceId && m.turn === state.turn)) return null;
   if (!findField(state, pending.defenderPlayerId, pending.defenderInstanceId)) return null;
@@ -382,11 +383,11 @@ CHOICE_RESOLVERS[MAGNUM_EFFECT_ID] = (state, playerId, instanceId) => {
   const command = state.players[playerId].command.find((c) => c.instanceId === instanceId);
   const next = holdCommands(close(state, pending), playerId, [instanceId]);
   const log = logFor(state, playerId, "XG3-092", `${MAGNUM_EFFECT_ID}:${instanceId}`);
-  const n = command ? costNumber(next, command.cardId) : undefined;
+  const n = command ? costNumber(next, command) : undefined;
   if (n === undefined) return { state: proceed(next, pending), log };
   const enemyId = opponent(playerId);
   const ids = next.players[enemyId].battle
-    .filter((c) => isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && costNumber(next, c.cardId) === n && selectableEnemy(next, playerId, "XG3-092", c))
+    .filter((c) => isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && costNumber(next, c) === n && selectableEnemy(next, playerId, "XG3-092", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openFollow(next, pending, { ...base(pendingBase(pending), "XG3-092"), effectId: MAGNUM_PICK_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }), log };
@@ -547,10 +548,10 @@ BEFORE_BATTLE_HOOKS.push((state, pending) => {
   if (!size || size !== unitSizeOf(state.definitions, defender)) return null;
   const top = state.players[attackerId].deck[0];
   if (!top) return null;
-  const n = costNumber(state, top.cardId);
+  const n = costNumber(state, top);
   let values: { attacker: number; defender: number } | undefined;
   if (n === 1 || n === 3 || n === 5) {
-    values = { attacker: costNumber(state, attacker.cardId) ?? 0, defender: costNumber(state, defender.cardId) ?? 0 };
+    values = { attacker: costNumber(state, attacker) ?? 0, defender: costNumber(state, defender) ?? 0 };
   } else if (n === 2 || n === 4 || n === 6) {
     values = { attacker: unitFeatures(state, attackerId, attacker).length, defender: unitFeatures(state, defenderOwner, defender).length };
   }

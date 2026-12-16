@@ -33,6 +33,7 @@ import { addSet8Category, addSet8NumberDelta } from "./set8TurnGrants";
 import type { ComboOutcome } from "../comboTypes";
 import { listZordFusionPartnerIds, lookupByCardIdentity } from "@rangers-strike/cards";
 import { canonicalCardIdAmong } from "../promo/cardIdentity";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -141,8 +142,8 @@ function isUnitCard(state: GameState, cardId: string): boolean {
 }
 
 /** 必要パワーの数字（「7+」「5-」は 7・5）。 */
-function powerCostNumber(state: GameState, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function powerCostNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function ncLog(state: GameState, playerId: PlayerId, cardId: string, detail: string): string {
@@ -429,7 +430,7 @@ function openDragonAttack(state: GameState, playerId: PlayerId, card: CardInstan
   if (count < 1) return state;
   const enemy = state.players[opponent(playerId)];
   const ids = [...enemy.battle, ...enemy.rush]
-    .filter((c) => isUnitCard(state, c.cardId) && powerCostNumber(state, c.cardId) === count && selectableEnemy(state, playerId, c, card.cardId))
+    .filter((c) => isUnitCard(state, c.cardId) && powerCostNumber(state, c) === count && selectableEnemy(state, playerId, c, card.cardId))
     .map((c) => c.instanceId);
   return openPowerDamageChoice(state, playerId, card, DRAGON_ATTACK_EFFECT_ID, ids);
 }
@@ -467,7 +468,7 @@ function openGriffonMagma(state: GameState, playerId: PlayerId, card: CardInstan
       (c) =>
         isUnitCard(state, c.cardId) &&
         isSmallUnitNow(state, enemyId, c) &&
-        powerCostNumber(state, c.cardId) === handCount &&
+        powerCostNumber(state, c) === handCount &&
         selectableEnemy(state, playerId, c, card.cardId),
     )
     .map((c) => c.instanceId);
@@ -627,7 +628,7 @@ export function applyThunderboltSword(state: GameState, playerId: PlayerId, sour
   const numbers: number[] = [];
   for (const c of state.players[playerId].command) {
     if (!commandCategoriesOf(state, playerId, c).includes("MA")) continue;
-    const n = powerCostNumber(state, c.cardId);
+    const n = powerCostNumber(state, c);
     if (!numbers.includes(n)) numbers.push(n);
   }
   if (numbers.length === 0) return state;
@@ -635,7 +636,7 @@ export function applyThunderboltSword(state: GameState, playerId: PlayerId, sour
   let next = state;
   let moved = 0;
   for (const n of numbers) {
-    const targets = next.players[enemyId].command.filter((c) => powerCostNumber(next, c.cardId) === n);
+    const targets = next.players[enemyId].command.filter((c) => powerCostNumber(next, c) === n);
     if (targets.length === 0) continue;
     const ids = new Set(targets.map((c) => c.instanceId));
     moved += targets.length;

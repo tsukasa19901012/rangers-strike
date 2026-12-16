@@ -62,6 +62,7 @@ import {
   registerPromoKeywordGrant,
   runDeckRevealContinuation,
 } from "./promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 function onField(state: GameState, playerId: PlayerId, unit: Pick<CardInstance, "instanceId">): boolean {
   const p = state.players[playerId];
@@ -182,7 +183,7 @@ function fjActiveAgainst(state: GameState, ownerId: PlayerId): boolean {
 registerPromoUnnamedTextNegation((state, ownerId) => fjActiveAgainst(state, ownerId));
 
 registerPromoAttackerBpBonus((state, battle) => {
-  const attacker = state.players[battle.attackerPlayerId].battle.find((c) => c.instanceId === battle.attackerInstanceId);
+  const attacker = (state.players[battle.attackerPlayerId].battle.find((c) => c.instanceId === battle.attackerInstanceId) ?? state.players[battle.attackerPlayerId].rush.find((c) => c.instanceId === battle.attackerInstanceId));
   return attacker && isSameCardIdentity(attacker.cardId, "SX-003") ? 3000 : 0;
 });
 registerPromoDefenderBpBonus((_state, _ownerId, unit) => (isSameCardIdentity(unit.cardId, "SX-003") ? 3000 : 0));
@@ -281,7 +282,7 @@ registerPromoKeyword("SX-006::time_police", (state, ctx) => {
     for (const c of [...state.players[pid].battle, ...state.players[pid].rush]) {
       const d = getDefinition(state.definitions, c.cardId);
       if (!d || (d.type !== "unit" && d.type !== "vehicle") || unitSizeOf(state.definitions, c) !== "S") continue;
-      if (parsePowerCost(d.powerCost) <= power) continue;
+      if (powerCostOf(state, c) <= power) continue;
       if (pid !== ctx.playerId && !selectableEnemy(state, ctx.playerId, ctx.sourceCardId, c)) continue;
       if (pid !== ctx.playerId) {
         const paid = payMirrorWorldTarget(next, ctx.playerId, c.instanceId);

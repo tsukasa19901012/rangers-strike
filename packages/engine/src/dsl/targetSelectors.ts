@@ -8,6 +8,7 @@ import { findOwnUnit } from "../core/modifiers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { zubaanIsLarge } from "../rules/legend1/set6NamedEffectsB";
 import { isUnitNow } from "../rules/unitNow";
+import { powerCostOf } from "../rules/fieldUnitPowerCost";
 
 type FieldZone = keyof Pick<PlayerState, "hand" | "discard" | "power" | "command" | "rush" | "battle">;
 
@@ -61,7 +62,7 @@ function matchesFilter(
   // 効果でサイズが変わったユニット（RS-255 巨大化爆弾を重ねたユニットは「Lユニット」、「自分か相手のLユニットがあれば、
   // これはLユニットになり」RS-420・RS-672 等）は変わったサイズで判定する。
   if (filter.size && currentSize(state, card) !== filter.size) return false;
-  if (filter.maxPowerCost !== undefined && parsePowerCost(def?.powerCost ?? 99) > filter.maxPowerCost) {
+  if (filter.maxPowerCost !== undefined && powerCostOf(state, card, 99) > filter.maxPowerCost) {
     return false;
   }
   if (filter.maxBp !== undefined && (def?.bp ?? 0) > filter.maxBp) return false;

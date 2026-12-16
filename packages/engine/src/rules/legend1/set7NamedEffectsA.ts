@@ -43,6 +43,7 @@ import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import type { ComboOutcome } from "../comboTypes";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { fusionMaterialAliasNames, resolvePlayableCard, resolveRushAdditionalCondition } from "@rangers-strike/cards";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -301,11 +302,11 @@ function placeTopAsHeldCommand(state: GameState, pending: PendingEffectChoice): 
     deck: p.deck.slice(1),
     command: [...p.command, { ...strip(top), commandHeld: true }],
   }));
-  const number = parsePowerCost(getDefinition(state.definitions, top.cardId)?.powerCost);
+  const number = powerCostOf(state, top);
   const enemyId = opponent(playerId);
   // ビークルはユニットではない（rules/unitNow.ts。2026-12-10 報告「ダイナイエローでも選べた」）。
   const ids = fieldUnitsNow(placed, enemyId)
-    .filter((c) => parsePowerCost(getDefinition(placed.definitions, c.cardId)?.powerCost) === number)
+    .filter((c) => powerCostOf(placed, c) === number)
     .filter((c) => isSelectableByOpponentEffect(placed, playerId, c.instanceId, "RS-448"))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RS-448", `${YELLOW_BIG_BALL_EFFECT_ID}:${cardName(state.definitions, top.cardId)}`);

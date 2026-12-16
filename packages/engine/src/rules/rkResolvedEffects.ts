@@ -1,4 +1,4 @@
-import type { GameState, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PlayerId } from "../types/game";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import { canonicalCardName } from "@rangers-strike/cards";
 import { getDslEffectById } from "../dsl/effectLookup";
@@ -25,6 +25,7 @@ import {
 } from "./pendingChoices";
 import { classifyRkEffectText, type RkFamily } from "@rangers-strike/cards/pipeline/rkClassify";
 import { tryRkBkGrantKeywordFromEffect } from "./rk/rkBkCatchallRuntime";
+import { powerCostOf } from "./fieldUnitPowerCost";
 
 function parsePromotedFxKeyword(keyword: string): { cardId: string; effectId: string } | null {
   const m = keyword.match(/^(?:rk|rm|pr)_fx::((?:RK|RM|PR)-\d+)::(.+)$/);
@@ -55,12 +56,12 @@ function openChoice(
 function collectEnemyBattleUnits(
   state: GameState,
   playerId: PlayerId,
-  filter?: (cardId: string) => boolean,
+  filter?: (cardId: string, card: CardInstance) => boolean,
   sourceCardId?: string,
 ): string[] {
   const enemyId = opponent(playerId);
   return state.players[enemyId].battle
-    .filter((c) => !filter || filter(c.cardId))
+    .filter((c) => !filter || filter(c.cardId, c))
     .filter((c) => isSelectableByOpponentEffect(state, playerId, c.instanceId, sourceCardId))
     .map((c) => c.instanceId);
 }
@@ -71,10 +72,10 @@ function collectEnemyBattleS(
   maxPower?: number,
   sourceCardId?: string,
 ): string[] {
-  return collectEnemyBattleUnits(state, playerId, (cardId) => {
+  return collectEnemyBattleUnits(state, playerId, (cardId, card) => {
     if (!isSmallUnit(state.definitions, cardId)) return false;
     if (maxPower === undefined) return true;
-    return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost ?? 99) <= maxPower;
+    return powerCostOf(state, card, 99) <= maxPower;
   }, sourceCardId);
 }
 
@@ -157,7 +158,7 @@ function applyPowerZoneFaceupCountToPower(
     const card = state.players[owner].battle.find((c) => c.instanceId === id);
     if (!card) return false;
     const def = getDefinition(state.definitions, card.cardId);
-    return parsePowerCost(def?.powerCost ?? 99) <= maxPower;
+    return powerCostOf(state, card, 99) <= maxPower;
   });
   if (valid.length === 0) return null;
   return openChoice(state, ctx, {

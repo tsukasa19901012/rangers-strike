@@ -1014,7 +1014,7 @@ export const DAIGANGAN_EFFECT_ID = "rs422_daigangan_ken";
 
 export function openDaiganganKen(state: GameState, attackerId: PlayerId, attackerInstanceId: string): GameState {
   if (state.pendingEffectChoice || state.pendingLeave) return state;
-  const attacker = state.players[attackerId].battle.find((c) => c.instanceId === attackerInstanceId);
+  const attacker = (state.players[attackerId].battle.find((c) => c.instanceId === attackerInstanceId) ?? state.players[attackerId].rush.find((c) => c.instanceId === attackerInstanceId));
   if (!attacker || !isSameCardIdentity(attacker.cardId, "RS-422")) return state;
   // RK-116 マグナギガ【そびえる巨体】: 敵軍バトルエリアにあれば、このユニットの効果ではホールドされない（atwiki/page-645。rules/rk/rk6Fields.ts）。
   // ホールドできなければ「そうしたとき」の追加アタックも得ない。

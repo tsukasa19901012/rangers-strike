@@ -46,6 +46,7 @@ import { namedTextNegated } from "./set6NamedEffects348";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -755,7 +756,7 @@ function finishFullPower(state: GameState, pending: PendingEffectChoice, selecte
   const log = logFor(state, pending.playerId, "RS-601", `${FULL_POWER_EFFECT_ID}:release:${selected.length}`);
   const ids = fieldUnits(next, enemyId)
     .filter((c) => getDefinition(next.definitions, c.cardId)?.type === "unit")
-    .filter((c) => parsePowerCost(getDefinition(next.definitions, c.cardId)?.powerCost) <= selected.length)
+    .filter((c) => powerCostOf(next, c) <= selected.length)
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   next = openEffectChoice(next, {

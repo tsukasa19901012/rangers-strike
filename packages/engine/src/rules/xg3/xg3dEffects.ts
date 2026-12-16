@@ -23,6 +23,7 @@ import { AFTER_ACTION_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, FIELD_ABILITIES,
 import { holdCommands, nameIs, printedFeatures, skipThen } from "./xg3Common";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -53,10 +54,10 @@ function openFollow(state: GameState, pending: PendingEffectChoice, next: Pendin
 }
 
 /** 印刷の必要パワーの数字（数字を持たなければ undefined）。 */
-function costNumber(state: GameState, cardId: string): number | undefined {
-  const cost = getDefinition(state.definitions, cardId)?.powerCost;
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number | undefined {
+  const cost = getDefinition(state.definitions, typeof card === "string" ? card : card.cardId)?.powerCost;
   if (cost === undefined) return undefined;
-  const n = parsePowerCost(cost);
+  const n = powerCostOf(state, card);
   return Number.isFinite(n) ? n : undefined;
 }
 
@@ -68,7 +69,7 @@ function hasAdditionalCondition(state: GameState, cardId: string): boolean {
 function costAtMostEnemies(state: GameState, playerId: PlayerId, sourceCardId: string, n: number): string[] {
   return fieldUnits(state, opponent(playerId))
     .filter((c) => {
-      const m = costNumber(state, c.cardId);
+      const m = costNumber(state, c);
       return m !== undefined && m <= n && !hasAdditionalCondition(state, c.cardId) && selectableEnemy(state, playerId, sourceCardId, c);
     })
     .map((c) => c.instanceId);
@@ -298,7 +299,7 @@ function kanbuReady(state: GameState, playerId: PlayerId, instanceId: string): b
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
   if (!card) return false;
   if (fieldUnits(state, playerId).some((c) => unitOnlySize(state.definitions, c) === "L")) return false;
-  const cost = costNumber(state, card.cardId) ?? 0;
+  const cost = costNumber(state, card) ?? 0;
   return countAvailablePower(state, playerId) >= cost;
 }
 

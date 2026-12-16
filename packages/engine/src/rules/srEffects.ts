@@ -16,6 +16,7 @@ import {
 import { spBecomesInZone } from "./fractionalSp";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { openEffectChoice } from "./pendingChoices";
+import { powerCostOf } from "./fieldUnitPowerCost";
 
 const BIG_BATON_FEATURES = ["レッド", "ブルー", "グリーン", "ピンク"] as const;
 
@@ -222,7 +223,7 @@ export function findEnemySWithPowerCost(
   for (const zone of ["rush", "battle"] as const) {
     for (const card of state.players[enemyId][zone]) {
       if (!isSmallUnit(state.definitions, card)) continue;
-      const cost = parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost ?? 99);
+      const cost = powerCostOf(state, card, 99);
       if (cost === powerCost) matches.push(card);
     }
   }

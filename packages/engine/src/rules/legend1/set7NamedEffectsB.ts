@@ -22,7 +22,6 @@ import { applyDamageToPlayer } from "../damagePayment";
 import { grantSp1ToBattleUnit, markBattleNcEffect } from "../namedUnitEffects";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { bounceToHandAuto } from "../bounce";
-import { flowerBombPowerCostOverride } from "./coreGapEffects";
 import { isSmallUnitNow, turnPlayerOf, zubaanIsLarge } from "./set6NamedEffectsB";
 import { strikeDamageFor } from "../combo";
 import { beginDestroyTriggerHold, releaseDestroyTriggerHold } from "../destroyTriggerQueue";
@@ -32,6 +31,8 @@ import { registerOptionalEffect, openOptionalEffectConfirm } from "../optionalEf
 import type { ComboOutcome } from "../comboTypes";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
 import { optionalApplyWithSwaps } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
+import { fieldUnitPowerCost } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -154,9 +155,8 @@ function currentUnitSize(state: GameState, card: CardInstance): CardDefinition["
  * （atwiki/page-823「すべての敵軍Sユニットの必要パワーは宣言した数字になる」）。
  */
 export function unitPowerCostNumber(state: GameState, ownerId: PlayerId, card: Pick<CardInstance, "cardId">): number {
-  const override = flowerBombPowerCostOverride(state, ownerId, card.cardId);
-  if (override !== null) return override;
-  return parsePowerCost(getDefinition(state.definitions, card.cardId)?.powerCost);
+  // 花忍者ラン・ガンツ先生・ゴーグルブルーの効果を含む（rules/fieldUnitPowerCost.ts）。
+  return fieldUnitPowerCost(state, ownerId, card);
 }
 
 /** 本文の「SP」欄が空欄か（印刷「－」）。効果で SP を得ていれば空欄ではない（atwiki/page-800 コメント）。 */
@@ -1027,7 +1027,7 @@ export function openBlueMoonSlash(state: GameState, chargingPlayerId: PlayerId):
     if (!m) continue;
     const max = Number(m[1]);
     const valid = next.players[chargingPlayerId].power
-      .filter((c) => !c.faceDown && parsePowerCost(getDefinition(next.definitions, c.cardId)?.powerCost) <= max)
+      .filter((c) => !c.faceDown && powerCostOf(next, c) <= max)
       .map((c) => c.instanceId);
     if (valid.length === 0) continue;
     const choice: PendingEffectChoice = {

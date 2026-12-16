@@ -44,6 +44,7 @@ import {
   rk13TurnPayloads,
 } from "./rk13Fields";
 import { fieldUnitSpBlank } from "../legend3/fieldEffects";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -206,8 +207,8 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
   return { instanceId: card.instanceId, cardId: card.cardId };
 }
 
-function costNumber(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {
@@ -428,7 +429,7 @@ function applyUltraCyclone(state: GameState, ctx: GrantKeywordContext): GrantKey
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
     .filter((c) => {
-      const n = costNumber(state, c.cardId);
+      const n = costNumber(state, c);
       return isUnitCard(state, c.cardId) && Number.isFinite(n) && n <= 3 && selectableEnemy(state, ctx.playerId, "RK-255", c);
     })
     .map((c) => c.instanceId);
@@ -702,7 +703,7 @@ export const TITAN_DESTROY_EFFECT_ID = "rk260_magma_destroy";
 function titanTargets(state: GameState, ownerId: PlayerId, cost: number): string[] {
   const enemyId = opponent(ownerId);
   return fieldUnits(state, enemyId)
-    .filter((c) => rk1IsSmallNow(state, c) && costNumber(state, c.cardId) === cost && selectableEnemy(state, ownerId, "RK-260", c))
+    .filter((c) => rk1IsSmallNow(state, c) && costNumber(state, c) === cost && selectableEnemy(state, ownerId, "RK-260", c))
     .map((c) => c.instanceId);
 }
 
@@ -775,7 +776,7 @@ function settleTitans(prev: GameState, next: GameState): GameState {
       });
       const turnPlayer = turnPlayerOf(prev);
       if (turnPlayer !== ownerId) {
-        out = openTitanDestroy(out, ownerId, turnPlayer, under.map((c) => costNumber(out, c.cardId)).filter((n) => Number.isFinite(n)));
+        out = openTitanDestroy(out, ownerId, turnPlayer, under.map((c) => costNumber(out, c)).filter((n) => Number.isFinite(n)));
       }
     }
   }
@@ -804,7 +805,7 @@ function tarotReveal(state: GameState, ctx: GrantKeywordContext): GameState {
   const id = ctx.triggerSourceInstanceId;
   const top = state.players[ctx.playerId].deck[0];
   if (!id || !top) return state;
-  const n = costNumber(state, top.cardId);
+  const n = costNumber(state, top);
   let next = patchPlayer(state, ctx.playerId, (p) => ({ ...p, deck: [...p.deck.slice(1), p.deck[0]!] }));
   // オモテにしたカードは公開情報。山札の下に戻す。
   next = recordReveal(next, {

@@ -36,6 +36,7 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { APOLLO_SP_RULE, BLAST_PEGASUS_RULE } from "./rk5Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -168,8 +169,8 @@ function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId:
   return [...p.battle, ...p.rush].filter((c) => isUnitCard(state, c.cardId));
 }
 
-function costOf(state: Pick<GameState, "definitions">, cardId: string): number {
-  return parsePowerCost(getDefinition(state.definitions, cardId)?.powerCost);
+function costOf(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {
+  return powerCostOf(state, card);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {
@@ -233,7 +234,7 @@ export function rk5BattleCounterConditionMet(state: GameState, defenderId: Playe
 /** アタックされたユニットの必要パワーの数字（バトルを行わない前に見る）。 */
 export function rk5GuardVentCost(state: GameState, battle: BattleRef): number {
   const defender = fieldUnits(state, battle.defenderPlayerId).find((c) => c.instanceId === battle.defenderInstanceId);
-  return defender ? costOf(state, defender.cardId) : Number.NaN;
+  return defender ? costOf(state, defender) : Number.NaN;
 }
 
 /** バトルを行わなかったあと、撃破する敵軍ユニットの選択を開く（候補がなければ何もしない）。 */
@@ -242,7 +243,7 @@ export function openRk5GuardVent(state: GameState, defenderId: PlayerId, battle:
   const enemyId = opponent(defenderId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costOf(state, c.cardId);
+      const n = costOf(state, c);
       return Number.isFinite(n) && n <= cost && selectableEnemy(state, defenderId, GUARD_VENT_CARD_ID, c);
     })
     .map((c) => c.instanceId);
@@ -823,7 +824,7 @@ function applySplashDragon(state: GameState, ctx: GrantKeywordContext): GrantKey
   const limit = residentCardCount(state, enemyId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
-      const n = costOf(state, c.cardId);
+      const n = costOf(state, c);
       return Number.isFinite(n) && n <= limit && selectableEnemy(state, ctx.playerId, "RK-102", c);
     })
     .map((c) => c.instanceId);
@@ -882,7 +883,7 @@ function halberdTargets(state: GameState, playerId: PlayerId, selected: string[]
   return fieldUnits(state, enemyId)
     .filter((c) => {
       if (selected.includes(c.instanceId)) return false;
-      const n = costOf(state, c.cardId);
+      const n = costOf(state, c);
       return Number.isFinite(n) && n <= remaining && selectableEnemy(state, playerId, "RK-105", c);
     })
     .map((c) => c.instanceId);
@@ -924,7 +925,7 @@ CHOICE_RESOLVERS[HALBERD_EFFECT_ID] = (state, playerId, instanceId) => {
   const selected = [...(pending.selectedInstanceIds ?? []), instanceId];
   const used = selected.reduce((n, id) => {
     const card = fieldUnits(state, opponent(playerId)).find((c) => c.instanceId === id);
-    return n + (card ? costOf(state, card.cardId) : 0);
+    return n + (card ? costOf(state, card) : 0);
   }, 0);
   const ids = halberdTargets(state, playerId, selected, HALBERD_LIMIT - used);
   const log = logFor(state, playerId, pending.sourceCardId, `${HALBERD_EFFECT_ID}:pick:${instanceId}`);

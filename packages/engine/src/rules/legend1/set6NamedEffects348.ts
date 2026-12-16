@@ -32,6 +32,7 @@ import { registerOptionalEffect } from "../optionalEffects";
 import { afterCommandCardsLeft, commandLeaveRefillWouldOpen, registerCommandLeaveRefillSelfHandled } from "../commandLeaveRefill";
 import { rk16NamedTextNegated } from "../rk/rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 type ChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -246,7 +247,7 @@ function beginTwinCamCrash(state: GameState, ctx: GrantKeywordContext): GameStat
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit") return false;
-      return def.bp === 2000 || parsePowerCost(def.powerCost) === 2 || hasComboNumber(c.cardId, state, 2);
+      return def.bp === 2000 || powerCostOf(state, c) === 2 || hasComboNumber(c.cardId, state, 2);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
@@ -331,7 +332,7 @@ export function openDaidenjinBoomerangIfReady(state: GameState, phasePlayerId: P
     const ids = fieldUnits(next, enemyId)
       .filter((c) => {
         const def = getDefinition(next.definitions, c.cardId);
-        return def?.type === "unit" && def.powerCost !== undefined && parsePowerCost(def.powerCost) <= entry!.cost;
+        return def?.type === "unit" && def.powerCost !== undefined && powerCostOf(next, c) <= entry!.cost;
       })
       .map((c) => c.instanceId);
     if (ids.length === 0) continue;

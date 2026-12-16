@@ -59,6 +59,7 @@ import {
   rk9HachiOnField,
   rk9HasInstancePayload,
 } from "./rk9Fields";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -419,11 +420,11 @@ export function rk9BattleCounterConditionMet(state: GameState, defenderId: Playe
 /** ルリオオカミの効果（使ったカードを捨札にするのは呼び出し側）。手札に1枚以上加えたら cancel。 */
 export function applyRk9RuriOokami(state: GameState, defenderId: PlayerId, battle: BattleRef): { state: GameState; cancel: boolean; detail: string } {
   const attacker = fieldCards(state, battle.attackerPlayerId).find((c) => c.instanceId === battle.attackerInstanceId);
-  const threshold = attacker ? parsePowerCost(getDefinition(state.definitions, attacker.cardId)?.powerCost) : Number.NaN;
+  const threshold = attacker ? powerCostOf(state, attacker) : Number.NaN;
   const deck = state.players[defenderId].deck;
   const revealed = deck.slice(0, 3);
   const taken = revealed.filter((c) => {
-    const n = parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost);
+    const n = powerCostOf(state, c);
     return Number.isFinite(threshold) && Number.isFinite(n) && n >= threshold;
   });
   const takenIds = new Set(taken.map((c) => c.instanceId));

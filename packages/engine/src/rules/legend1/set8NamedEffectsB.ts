@@ -29,6 +29,7 @@ import { blockRushAreaEntry } from "./set5NamedEffects";
 import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { openMultiDestroy } from "./set7NamedEffectsD";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -506,13 +507,13 @@ function triceraCandidates(state: GameState, pending: PendingEffectChoice): stri
   const enemyId = opponent(pending.playerId);
   const used = state.players[enemyId].battle
     .filter((c) => selected.includes(c.instanceId))
-    .reduce((sum, c) => sum + parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost), 0);
+    .reduce((sum, c) => sum + powerCostOf(state, c), 0);
   const budget = meta.budget ?? 0;
   return state.players[enemyId].battle
     .filter((c) => !selected.includes(c.instanceId) && !c.commandHeld)
     .filter((c) => isUnitCard(state, c.cardId) && isSmallUnitNow(state, enemyId, c))
     .filter((c) => isSelectableByOpponentEffect(state, pending.playerId, c.instanceId, pending.sourceCardId))
-    .filter((c) => used + parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost) <= budget)
+    .filter((c) => used + powerCostOf(state, c) <= budget)
     .map((c) => c.instanceId);
 }
 
@@ -613,7 +614,7 @@ function applyFlyingBeam(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const ids = selectableEnemyUnits(
     state,
     ctx.playerId,
-    (c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost) > count,
+    (c) => powerCostOf(state, c) > count,
     ctx.sourceCardId,
   );
   return openEnemyUnitChoice(state, ctx, "rs554_flying_beam", ids, "power");
@@ -934,7 +935,7 @@ export function pickSet8BCpuChoice(state: GameState, pending: PendingEffectChoic
   if (picks.length === 0) return skip ?? null;
   const costOf = (id: string): number => {
     const c = fieldUnits(state, opponent(pending.playerId)).find((x) => x.instanceId === id);
-    return c ? parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost) : 0;
+    return c ? powerCostOf(state, c) : 0;
   };
   switch (pending.effectId) {
     case TRICERA_LANCE_EFFECT_ID:

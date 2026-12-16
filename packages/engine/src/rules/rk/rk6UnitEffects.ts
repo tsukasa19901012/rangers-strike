@@ -30,6 +30,7 @@ import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
 import { rk1IsSmallNow } from "./rk1Features";
 import { EXA_BUSTER_RULE } from "./rk6Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -761,7 +762,7 @@ CHOICE_RESOLVERS[GAREN_SHOW_EFFECT_ID] = (state, playerId, instanceId) => {
   }
   const hand = state.players[playerId].hand;
   const shown = selected.map((id) => hand.find((c) => c.instanceId === id)).filter((c): c is CardInstance => !!c);
-  const lined = consecutiveCosts(shown.map((c) => parsePowerCost(getDefinition(state.definitions, c.cardId)?.powerCost)));
+  const lined = consecutiveCosts(shown.map((c) => powerCostOf(state, c)));
   const log = logFor(state, playerId, "RK-126", `${GAREN_SHOW_EFFECT_ID}:${shown.map((c) => cardName(state.definitions, c.cardId)).join(",")}`);
   const cleared = close(state, pending);
   const enemyId = opponent(playerId);

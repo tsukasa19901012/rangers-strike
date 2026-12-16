@@ -282,7 +282,7 @@ XG5_KEYWORDS["XG5-028::thirty_sentai_soul"] = (state, ctx) => {
   const count = state.players[pid].discard.filter((c) => isSentaiWork(state, c.cardId) && !printedCategories(state, c.cardId).includes("DA")).length;
   const enemyId = opp(pid);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => xg5CostNumber(state, pid, enemyId, c.cardId) <= count && selectableEnemy(state, pid, "XG5-028", c))
+    .filter((c) => xg5CostNumber(state, pid, enemyId, c) <= count && selectableEnemy(state, pid, "XG5-028", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_028:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-028", SENTAI_SOUL, ids, true)), detail: SENTAI_SOUL };
@@ -422,7 +422,7 @@ CHOICE_RESOLVERS[FUUIN_REVEAL] = (state, playerId, instanceId) => {
   const n = printedCostNumber(state, card.cardId);
   const enemyId = opp(playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => !defOf(state, c.cardId)?.rushAdditionalCondition && xg5CostNumber(state, playerId, enemyId, c.cardId) === n && selectableEnemy(state, playerId, "XG5-033", c))
+    .filter((c) => !defOf(state, c.cardId)?.rushAdditionalCondition && xg5CostNumber(state, playerId, enemyId, c) === n && selectableEnemy(state, playerId, "XG5-033", c))
     .map((c) => c.instanceId);
   const cleared = close(state, pending);
   const log = logFor(state, playerId, "XG5-033", `${FUUIN_REVEAL}:${instanceId}`);

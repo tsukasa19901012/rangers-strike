@@ -39,6 +39,7 @@ import { J_POWER_CARD_ID, hasJPower, isStackedUnderUnitOperation, rk1AddedUnitFe
 import { rk2FeaturesStripped } from "./rk2Features";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 export { J_POWER_CARD_ID, hasJPower, rk1AddedUnitFeatures, rk1IsSmallNow, rk1ZoneCardFeatures };
 
@@ -774,10 +775,10 @@ function settleHybridRevealed(state: GameState): GameState {
 
 export const THIRD_EYE_EFFECT_ID = "rk011_third_eye";
 
-function powerNumber(state: Pick<GameState, "definitions">, cardId: string): number | null {
-  const cost = getDefinition(state.definitions, cardId)?.powerCost;
+function powerNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number | null {
+  const cost = getDefinition(state.definitions, typeof card === "string" ? card : card.cardId)?.powerCost;
   if (cost === undefined || cost === null || String(cost).trim() === "") return null;
-  const n = parsePowerCost(cost);
+  const n = powerCostOf(state, card);
   return Number.isFinite(n) ? n : null;
 }
 
@@ -793,10 +794,10 @@ export function rk1ThirdEyeIntercept(
   if (!eye) return null;
   const counter = state.players[counterUserId].hand.find((c) => c.instanceId === action.instanceId);
   if (!counter) return null;
-  const need = powerNumber(state, counter.cardId) ?? 0;
+  const need = powerNumber(state, counter) ?? 0;
   const ids = state.players[eyeOwner].hand
     .filter((c) => {
-      const n = powerNumber(state, c.cardId);
+      const n = powerNumber(state, c);
       return n !== null && n >= need;
     })
     .map((c) => c.instanceId);

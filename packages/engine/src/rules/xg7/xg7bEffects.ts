@@ -201,10 +201,11 @@ registerDestroyPick(WINGS_EFFECT_ID);
 // 「これがアタックして、BPの下三桁が500の敵軍Sユニットを撃破したとき、相手に1点ダメージを与える。」（バトルの BP で見る）
 
 /** アタックして敵軍ユニットを撃破したとき（rules/operationCounters.ts resolveBattlePendingCore）。before はバトルの直前の state。 */
-export function xg7bOnAttackWin(state: GameState, before: GameState, attackerId: PlayerId, attackerInstanceId: string, defenderOwner: PlayerId, defenderInstanceId: string, defenderBp: number): GameState {
+export function xg7bOnAttackWin(state: GameState, before: GameState, attackerId: PlayerId, attackerInstanceId: string, defenderOwner: PlayerId, defenderInstanceId: string, defenderBp: number, destroyedEvenIfStayed = false): GameState {
   const attacker = findField(state, attackerId, attackerInstanceId);
   const defender = findField(before, defenderOwner, defenderInstanceId);
-  if (!attacker || !defender || findField(state, defenderOwner, defenderInstanceId)) return state;
+  // destroyedEvenIfStayed: レジストでホールドして残っても撃破した事実は残る（R-KW-RESIST-05）。
+  if (!attacker || !defender || (!destroyedEvenIfStayed && findField(state, defenderOwner, defenderInstanceId))) return state;
   let next = state;
   if (isCard(attacker.cardId, "XG7-037") && rk1IsSmallNow(before, defender) && defenderBp % 1000 === 500) {
     next = applyDamageToPlayer(next, defenderOwner, 1, { kind: "none", activePlayer: turnPlayerOf(next) });

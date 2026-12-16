@@ -22,6 +22,7 @@ import { AFTER_ACTION_HOOKS, BATTLE_DESTROY_HOOKS, CHOICE_RESOLVERS, CHOICE_SKIP
 import { nameIs, printedFeatures, skipThen } from "./xg3Common";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { swapsBeforeResolve, registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of ["XG3-043::pluton", "XG3-051::matsuri", "XG3-052::kaiwan", "XG3-054::uketomeru", "XG3-057::ongekiko", "XG3-058::zanki_note", "XG3-058::yomigaeru"]) {
@@ -46,10 +47,10 @@ function discardFromHand(state: GameState, playerId: PlayerId, instanceId: strin
 }
 
 /** 印刷の必要パワーの数字（数字を持たなければ undefined）。 */
-function costNumber(state: GameState, cardId: string): number | undefined {
-  const cost = getDefinition(state.definitions, cardId)?.powerCost;
+function costNumber(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number | undefined {
+  const cost = getDefinition(state.definitions, typeof card === "string" ? card : card.cardId)?.powerCost;
   if (cost === undefined) return undefined;
-  const n = parsePowerCost(cost);
+  const n = powerCostOf(state, card);
   return Number.isFinite(n) ? n : undefined;
 }
 
@@ -224,7 +225,7 @@ KEYWORDS["XG3-046::kingstone"] = (state, ctx) => {
 CHOICE_RESOLVERS[KINGSTONE_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
-  const n = card ? costNumber(state, card.cardId) : undefined;
+  const n = card ? costNumber(state, card) : undefined;
   const next = discardFromHand(close(state, pending), playerId, instanceId);
   const log = logFor(state, playerId, "XG3-046", `${KINGSTONE_EFFECT_ID}:${instanceId}`);
   const enemyId = opponent(playerId);
@@ -233,7 +234,7 @@ CHOICE_RESOLVERS[KINGSTONE_EFFECT_ID] = (state, playerId, instanceId) => {
       ? []
       : fieldUnits(next, enemyId)
           .filter((c) => {
-            const m = costNumber(next, c.cardId);
+            const m = costNumber(next, c);
             return rk1IsSmallNow(next, c) && m !== undefined && m <= n && selectableEnemy(next, playerId, "XG3-046", c);
           })
           .map((c) => c.instanceId);
@@ -469,7 +470,7 @@ KEYWORDS["XG3-056::ongeki"] = (state, ctx) => {
   if (!isOwnTurn(state, ctx.playerId)) return { state, detail: "xg3056:enemy_turn" };
   const n = state.players[ctx.playerId].battle.filter((c) => isUnitCard(state, c.cardId) && printedFeatures(state, c.cardId).includes("猛士")).length;
   const enemyId = opponent(ctx.playerId);
-  const ids = state.players[enemyId].battle.filter((c) => isUnitCard(state, c.cardId) && costNumber(state, c.cardId) === n && selectableEnemy(state, ctx.playerId, "XG3-056", c)).map((c) => c.instanceId);
+  const ids = state.players[enemyId].battle.filter((c) => isUnitCard(state, c.cardId) && costNumber(state, c) === n && selectableEnemy(state, ctx.playerId, "XG3-056", c)).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg3056:no_targets" };
   return {
     state: openAfter(state, { ...base(ctxBase(ctx), "XG3-056"), effectId: ONGEKI_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
