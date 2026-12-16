@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFieldLines, cardKindLabel, effectParagraphs } from "./cardFields";
+import { cardFieldLines, cardKindLabel, effectParagraphs, rarityLabel } from "./cardFields";
 
 describe("effectParagraphs", () => {
   it("starts each ※ and 【】 effect on its own line", () => {
@@ -22,6 +22,19 @@ describe("cardFieldLines", () => {
   it("lists each work of a card from two works (SX-009) on its own line", () => {
     const def = { id: "X-2", name: "X", type: "unit", category: ["MA"], powerCost: 0, works: ["天装戦隊ゴセイジャー", "海賊戦隊ゴーカイジャー"] } as never;
     expect(cardFieldLines(def).filter((l) => l.startsWith("作品"))).toEqual(["作品：天装戦隊ゴセイジャー", "作品：海賊戦隊ゴーカイジャー"]);
+  });
+});
+
+describe("rarity", () => {
+  // 2026-12-16: the card detail views now show the rarity, as atwiki lists it (before 作品).
+  it("lists the rarity by name with its mark, before the works", () => {
+    const def = { id: "X-4", name: "X", type: "operation", category: ["ET"], powerCost: 8, rarity: "R", works: ["秘密戦隊ゴレンジャー"] } as never;
+    expect(cardFieldLines(def).slice(-2)).toEqual(["レアリティ：レア（R）", "作品：秘密戦隊ゴレンジャー"]);
+  });
+
+  it("names every rarity", () => {
+    const names = (["N", "R", "SR", "NR", "SC", "PR", "MR", "LR"] as const).map((rarity) => rarityLabel({ rarity }));
+    expect(names).toEqual(["ノーマル（N）", "レア（R）", "スーパーレア（SR）", "ノーマルレア（NR）", "シークレットレア（SC）", "プロモーション（PR）", "メモリアルレア（MR）", "リミテッドレア（LR）"]);
   });
 });
 
