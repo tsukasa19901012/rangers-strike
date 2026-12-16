@@ -97,6 +97,7 @@ def main():
     ap.add_argument("--arch", default="board", choices=["board", "action"], help="board: p1（指した直後の盤面だけ、.pol.f32）。action: p2（指す前の盤面 + 手、.pol2.f32、scripts/nn/policy_action.py）")
     ap.add_argument("--head-hidden", default="128", help="--arch action の手の塔の幅")
     ap.add_argument("--noprog-penalty", type=float, default=0.0, help="--arch action: 盤面が進まない手で選ばれなかったものの確率への罰則の重み")
+    ap.add_argument("--keep-duplicates", action="store_true", help="--arch action: 盤面の上で区別できない候補をまとめずに使う（既定はまとめる）")
     ap.add_argument("--dump-val", type=int, default=0, help="--arch action: 検証の最初の N 決定の生の入力と logit を <out>.val.json に書く（ai/policyNet.ts との突き合わせ用）")
     args = ap.parse_args()
     if args.arch == "action":

@@ -220,6 +220,8 @@ scripts/cpu-arena-par.sh --a 6 --b 6 --mirror --pa .cache/nn/policy-p2.json \
   --oa '{"policyPlan":{"candidates":64,"mode":"prior","top":7}}' --games 920 --decks rstournament
 ```
 
+盤面の上で区別できない候補（指した後の盤面・カード・手の特徴がすべて同じ。同じカードの別の 1 枚など）は 1 つにまとめてから学習する
+（読みはどれか 1 つを選ぶので、まとめないと正解が揺れる。Kaggle PTCG コンペの解法を参考に。`--keep-duplicates` で無効）。
 検証では top-1 のほか、深い読みの手が方策の上位 3・7 手に入る割合（prior で読む候補に入るか）を出す。
 `--dump-val N` で検証の最初の N 決定の生の入力と logit を `<out>.val.json` に書き、ゲーム側の計算と突き合わせられる。
 教師データのファイル（`shard-*.pol*.f32`）は、価値ネットワークの学習（`train.py`）と `check_data.py` では読まない。
