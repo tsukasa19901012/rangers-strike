@@ -1,7 +1,7 @@
 // The match screen: draws GuiView (client-core) at the rectangles of the web
 // geometry (computeWebGuiGeometry). Every element sits where the core put it,
 // so the core's hit test (hitTestGui) matches what is on screen. No game logic.
-import { Index, Show } from "solid-js";
+import { createSignal, Index, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
 import {
   cardFieldLines,
@@ -674,23 +674,86 @@ function PeekPanel(props: { g: GuiGeometry; peek: PilePeek; avoid?: Box | null }
 }
 
 /** The whole card in the detail panel (attributes and text), over `area`, when the panel left some out (a phone). */
+/**
+ * How far the open whole-card text (FullTextPanel, CardSheet) is scrolled, in text lines, and the most it can be
+ * (set by the open panel's layout). The wheel or a vertical swipe moves it; opening a card starts it at the top.
+ */
+const [textScroll, setTextScroll] = createSignal(0);
+let textScrollMax = 0;
+export function scrollCardText(lines: number): void {
+  setTextScroll((s) => Math.max(0, Math.min(textScrollMax, s + lines)));
+}
+export function resetCardText(): void {
+  setTextScroll(0);
+}
+
+/** A scroll bar beside `box` for `shown` of `total` lines from `first`. */
+function scrollBar(box: Box, first: number, shown: number, total: number): { track: Box; thumb: Box } | null {
+  if (total <= shown || box.h <= 0) return null;
+  const thumbH = Math.max(16, Math.round((box.h * shown) / total));
+  const y = box.y + Math.round(((box.h - thumbH) * first) / Math.max(1, total - shown));
+  return { track: box, thumb: { x: box.x, y, w: box.w, h: thumbH } };
+}
+
+function ScrollBar(props: { bar: { track: Box; thumb: Box } | null }) {
+  return (
+    <Show when={props.bar}>
+      {(bar) => (
+        <>
+          <View class="absolute rounded-[3] bg-slate-700" style={at(bar().track)} />
+          <View class="absolute rounded-[3] bg-sky-400" style={at(bar().thumb)} />
+        </>
+      )}
+    </Show>
+  );
+}
+
+/** The bottom line of an open card: where it is in a long text, and that a tap closes it. */
+function textHint(first: number, shown: number, total: number): string {
+  return total > shown ? `スクロールで続き（${first + shown}/${total}行）・タップで閉じる` : "タップで閉じる";
+}
+
+/**
+ * The whole card over `area`, when the detail panel left some out: the name, the attributes in two
+ * columns (one on a narrow screen), and the text, which scrolls when it is longer than the room left.
+ */
 export function FullTextPanel(props: { area: Box; full: { name: string; fields: string[]; text: string } }) {
   const layout = () => {
     const area = props.area;
-    const w = Math.min(area.w - 16, 520);
-    const wrap = { fontPx: 14, maxWidthPx: w - 24 };
-    const lines = [
-      ...wrapText(props.full.name, wrap).map((text) => ({ text, cls: "text-base text-amber-200 font-bold" })),
-      ...props.full.fields.flatMap((field) => wrapText(field, wrap).map((text) => ({ text, cls: "text-sm text-sky-200" }))),
-      ...wrapText(props.full.text, wrap).map((text) => ({ text, cls: "text-sm text-slate-100" })),
-      { text: "タップで閉じる", cls: "text-xs text-slate-400" },
-    ];
-    const lineH = 20;
-    const h = Math.min(area.h - 8, lines.length * lineH + 20);
+    const w = Math.min(area.w - 16, 560);
     const x = area.x + Math.round((area.w - w) / 2);
     const y = area.y + 4;
-    const rows = lines.map((l, i) => ({ ...l, rect: { x: x + 12, y: y + 10 + i * lineH, w: w - 24, h: lineH } }));
-    return { panel: { x, y, w, h }, lines: rows.filter((l) => l.rect.y + lineH <= y + h) };
+    const lineH = 20;
+    const inner = w - 24 - 10;
+    const twoCols = inner >= 300;
+    const colW = twoCols ? Math.floor((inner - 12) / 2) : inner;
+    const rows: { text: string; cls: string; rect: Box }[] = [];
+    let top = y + 10;
+    for (const text of wrapText(props.full.name, { fontPx: 14, maxWidthPx: inner })) {
+      rows.push({ text, cls: "text-base text-amber-200 font-bold", rect: { x: x + 12, y: top, w: inner, h: lineH } });
+      top += lineH;
+    }
+    const fieldWrap = { fontPx: 13, maxWidthPx: colW };
+    const fields = props.full.fields;
+    for (let i = 0; i < fields.length; i += twoCols ? 2 : 1) {
+      const left = wrapText(fields[i]!, fieldWrap);
+      const right = twoCols && fields[i + 1] !== undefined ? wrapText(fields[i + 1]!, fieldWrap) : [];
+      left.forEach((text, j) => rows.push({ text, cls: "text-sm text-sky-200", rect: { x: x + 12, y: top + j * lineH, w: colW, h: lineH } }));
+      right.forEach((text, j) => rows.push({ text, cls: "text-sm text-sky-200", rect: { x: x + 12 + colW + 12, y: top + j * lineH, w: colW, h: lineH } }));
+      top += Math.max(left.length, right.length) * lineH;
+    }
+    top += 6;
+    const text = wrapText(props.full.text, { fontPx: 14, maxWidthPx: inner });
+    const footerH = 26;
+    const room = Math.max(1, Math.floor((area.y + area.h - 4 - footerH - 6 - top) / lineH));
+    textScrollMax = Math.max(0, text.length - room);
+    const first = Math.min(textScroll(), textScrollMax);
+    const shown = text.slice(first, first + room);
+    shown.forEach((t, i) => rows.push({ text: t, cls: "text-sm text-slate-100", rect: { x: x + 12, y: top + i * lineH, w: inner, h: lineH } }));
+    const textBox = { x: x + w - 14, y: top, w: 5, h: shown.length * lineH };
+    const bottom = top + shown.length * lineH + 4;
+    rows.push({ text: textHint(first, shown.length, text.length), cls: "text-xs text-slate-400", rect: { x: x + 12, y: bottom, w: inner, h: 20 } });
+    return { panel: { x, y, w, h: bottom + footerH - y }, lines: rows, bar: scrollBar(textBox, first, shown.length, text.length) };
   };
   return (
     <>
@@ -702,6 +765,7 @@ export function FullTextPanel(props: { area: Box; full: { name: string; fields: 
           </View>
         )}
       </Index>
+      <ScrollBar bar={layout().bar} />
     </>
   );
 }
@@ -741,8 +805,12 @@ function CardSheet(props: { g: GuiGeometry; state: GameState; cardId: string }) 
     y = Math.max(y, 24 + artH) + 12;
     const textW = w - 32;
     const text = wrapText(effectParagraphs(def?.text ?? ""), { fontPx: 16, maxWidthPx: textW });
-    const room = Math.max(0, Math.floor((g.height - cardSheetTop(g) - y - 36) / 24));
-    push(text.length > room ? [...text.slice(0, Math.max(0, room - 1)), "…"] : text, "text-base text-slate-100", x + 16, textW, 24);
+    const room = Math.max(1, Math.floor((g.height - cardSheetTop(g) - y - 36) / 24));
+    textScrollMax = Math.max(0, text.length - room);
+    const first = Math.min(textScroll(), textScrollMax);
+    const shown = text.slice(first, first + room);
+    const textTop = y;
+    push(shown, "text-base text-slate-100", x + 16, textW - 10, 24);
     const h = y + 36;
     const top = g.height - h;
     const move = (r: Box) => ({ ...r, y: r.y + top });
@@ -752,6 +820,8 @@ function CardSheet(props: { g: GuiGeometry; state: GameState; cardId: string }) 
       art: { x: x + 16, y: top + 24, w: artW, h: artH },
       lines: lines.map((l) => ({ ...l, rect: move(l.rect) })),
       hint: { x, y: g.height - 28, w, h: 22 },
+      hintText: textHint(first, shown.length, text.length),
+      bar: scrollBar(move({ x: x + w - 14, y: textTop, w: 5, h: shown.length * 24 }), first, shown.length, text.length),
     };
   };
   return (
@@ -768,8 +838,9 @@ function CardSheet(props: { g: GuiGeometry; state: GameState; cardId: string }) 
         )}
       </Index>
       <View class="absolute flex-row items-center justify-center" style={at(layout().hint)}>
-        <Text class="text-xs text-slate-400">タップで閉じる</Text>
+        <Text class="text-xs text-slate-400">{layout().hintText}</Text>
       </View>
+      <ScrollBar bar={layout().bar} />
     </>
   );
 }
