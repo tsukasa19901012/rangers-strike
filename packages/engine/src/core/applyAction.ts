@@ -68,6 +68,7 @@ import { openLoopPriorityIfNeeded } from "../rules/loopPriority";
 import { activateSet8BHandEffect, clearZordConditionExecuted, markZordConditionExecuted, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
 import { openKibaShotIfReady, queueKibaShot } from "../rules/legend1/set6AuditFixes";
 import { icyStateForAction, isIcyPhantom, settleIcyPhantoms } from "../rules/legend1/icyLastResort";
+import { settleStackedOnUnitLeft } from "../rules/stackedLeaveSettle";
 import { applySpecialExtinguisher, beginLionArmor, lionArmorAvailable, openDaidenjinBoomerangIfReady, openPantherClawIfReady, queueDaidenjinBoomerang, queuePantherClaw, settleDarkArmor } from "../rules/legend1/set6NamedEffects348";
 import { settleResolvingOperations, trackResolvingOperations } from "../rules/resolvingOperations";
 import {
@@ -1470,6 +1471,8 @@ function applyActionWithRng(
   // RS-623【翼合体】・RS-647【ソウルバード】・RS-650 等: 重ねたユニットがユニットでなくなったら、重ねたカードは捨札になる
   // （rules/stackOntoLargeUnit.ts）。
   if (applyActionDepth === 0) next = settleStackOntoLargeCards(state, next);
+  // 重ねたカードの「ユニットでなくなるとき」を、除外・コマンドゾーン・パワーゾーン等どの離れ方でも処理する（rules/stackedLeaveSettle.ts）。
+  if (applyActionDepth === 0) next = settleStackedOnUnitLeft(state, next);
   // RS-628【メガキャプチャー】: このターン、次に自軍コマンドゾーンにカードが置かれたとき（rules/legend1/set9NamedEffectsB.ts）。
   if (applyActionDepth === 0) next = openMegaCaptureIfReady(queueMegaCapture(state, next));
   // RS-385【特殊消化弾】: 自軍コマンドゾーンにホールド状態で置くカードは、かわりにリリース状態で置く。

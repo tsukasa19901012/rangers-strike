@@ -4,6 +4,8 @@ import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/g
 import { getDefinition } from "../core/catalog";
 import { findInZone, removeAt, turnPlayerOf, updatePlayer } from "../core/helpers";
 import { openUnitStayOnHandReturn } from "./operationCounters";
+import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
+import { applyXg2AfterUnitLeft } from "./xg2/xg2Core";
 import { isStackedUnderUnitOperation } from "./rk/rk1Features";
 import { DRAGON_ARMOR_CARD_ID } from "./xg4/xg4Fields";
 
@@ -129,19 +131,30 @@ export function bounceToHand(
   const [, rest] = removeAt(player[request.fromZone], found.index);
   const split = fromField ? splitStackedOnHandReturn(found.card) : { card: found.card, toDiscard: [] };
   const card = sanitizeBouncedCard(split.card, request.fromZone);
-
-  return {
-    state: {
-      ...state,
-      ...updatePlayer(state, request.playerId, {
-        ...player,
-        [request.fromZone]: rest,
-        hand: [...player.hand, card],
-        ...(split.toDiscard.length > 0 ? { discard: [...player.discard, ...split.toDiscard] } : {}),
-      }),
-    },
-    bounced: card,
+  const moved: GameState = {
+    ...state,
+    ...updatePlayer(state, request.playerId, {
+      ...player,
+      [request.fromZone]: rest,
+      hand: [...player.hand, card],
+      ...(split.toDiscard.length > 0 ? { discard: [...player.discard, ...split.toDiscard] } : {}),
+    }),
   };
+  if (!fromField || getDefinition(state.definitions, found.card.cardId)?.type !== "unit") return { state: moved, bounced: card };
+  // 手札に戻すのもユニットでなくなる移動: 「ユニットでなくなるとき」の効果（RS-580 の捨札を山札に戻す・XG2-029 の下のカードを手札に
+  // 加える等）を通す（2026-12-16: 手札に戻したときだけ発動しなかった。撃破ではない）。
+  const phasePlayerId = turnPlayerOf(state);
+  const left = emitUnitLeftZoneAndResolve(moved, {
+    ownerPlayerId: request.playerId,
+    instanceId: request.instanceId,
+    cardId: found.card.cardId,
+    fromZone: request.fromZone as "rush" | "battle",
+    toZone: "hand",
+    phasePlayerId,
+    destroyed: false,
+  });
+  const after = applyXg2AfterUnitLeft(left.state, { ownerPlayerId: request.playerId, card: found.card, phasePlayerId });
+  return { state: { ...after, log: [...after.log, ...left.logs] }, bounced: card };
 }
 
 /** ゾーン内の条件一致カードをすべて手札へバウンス。 */
@@ -171,10 +184,21 @@ export function bounceAllFromZone(
     return { state, bounced: null };
   }
 
+  if (fromZone === "rush" || fromZone === "battle") {
+    // 場からは1枚ずつ戻す。ユニットには「ユニットでなくなるとき」の効果（留まる・RS-580 等）を通す（bounceToHand。2026-12-16）。
+    let next = state;
+    let first: CardInstance | null = null;
+    for (const c of toBounce) {
+      const out = bounceToHand(next, { playerId, fromZone, instanceId: c.instanceId });
+      next = out.state;
+      first ??= out.bounced;
+    }
+    return { state: next, bounced: first ?? (next !== state ? toBounce[0]! : null) };
+  }
+
   const bounceIds = new Set(toBounce.map((c) => c.instanceId));
   const remaining = player[fromZone].filter((c) => !bounceIds.has(c.instanceId));
-  const fromField = fromZone === "rush" || fromZone === "battle";
-  const splits = toBounce.map((c) => (fromField ? splitStackedOnHandReturn(c) : { card: c, toDiscard: [] as CardInstance[] }));
+  const splits = toBounce.map((c) => ({ card: c, toDiscard: [] as CardInstance[] }));
   const bouncedCards = splits.map((x) => sanitizeBouncedCard(x.card, fromZone));
   const stackedToDiscard = splits.flatMap((x) => x.toDiscard);
 

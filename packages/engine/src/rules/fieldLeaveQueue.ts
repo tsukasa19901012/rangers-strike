@@ -8,8 +8,12 @@
  * 複数枚をまとめて移す効果（「すべて…置く」）は並び順に1枚ずつ処理する。チェイス等の応答で止まったら、残りは待ち行列
  * （GameState.queuedFieldLeaves）に置き、その応答の解決後（core/applyAction.ts の後処理）に続ける。
  */
-import type { GameState, PendingLeave, PlayerId } from "../types/game";
-import { tryLeaveField } from "./operationCounters";
+import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/game";
+import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
+import { moveToExile } from "./exile";
+import { openUnitStayOnHandReturn, tryLeaveField } from "./operationCounters";
+import { patchPlayer } from "./playerPatches";
+import { applyXg2AfterUnitLeft } from "./xg2/xg2Core";
 
 function fieldZoneOf(state: Pick<GameState, "players">, ownerId: PlayerId, instanceId: string): "battle" | "rush" | null {
   const p = state.players[ownerId];
@@ -24,7 +28,7 @@ export function fieldMoveIntent(
   ownerId: PlayerId,
   instanceId: string,
   phasePlayerId: PlayerId,
-  toZone: "command" | "discard" | "hand",
+  toZone: PendingLeave["toZone"],
 ): PendingLeave | undefined {
   const fromZone = fieldZoneOf(state, ownerId, instanceId);
   if (!fromZone) return undefined;
@@ -58,7 +62,7 @@ export function drainQueuedFieldLeaves(state: GameState): GameState {
     if (leaveBlocked(next)) return next;
     const [head, ...rest] = queue;
     next = { ...next, queuedFieldLeaves: rest.length > 0 ? rest : undefined };
-    const intent = fieldMoveIntent(next, head!.ownerPlayerId, head!.instanceId, head!.phasePlayerId, head!.toZone as "command" | "discard" | "hand");
+    const intent = fieldMoveIntent(next, head!.ownerPlayerId, head!.instanceId, head!.phasePlayerId, head!.toZone);
     if (!intent) continue;
     next = tryLeaveField(next, { ...head!, fromZone: intent.fromZone, leavingCardId: intent.leavingCardId }).state;
   }
@@ -102,4 +106,48 @@ export function sendFieldCardsToCommandOrDiscard(
     ...toDiscard.map((id) => fieldMoveIntent(state, ownerId, id, phasePlayerId, "discard")),
   ].filter((i): i is PendingLeave => !!i);
   return leaveFieldInOrder(state, intents);
+}
+
+/**
+ * 効果で場のユニットを撃破ではない移動で送るとき（パワー・山札・捨札・手札・除外）、「ユニットでなくなるとき…その場に留まる」効果
+ * （XG2-042・XP-005・XG6-031・XG7-058・RK-250 サバイブ・RK-277 等）があれば、離場の処理（tryLeaveField）を通す待ち行列に置いた
+ * state を返す。留まる効果がなければ null（呼び出し元がそのまま移す）。
+ * ルール: 「ユニットでなくなる」はエリアを離れるとき全てを指す（2026-12-15 ユーザー確認）。2026-12-16: パワー送り・山札の上・除外で
+ * 留まる効果の選択が出なかった（rules/bounce.ts の手札に戻すときと同じ形にした）。
+ */
+export function deferFieldLeaveForStay(
+  state: GameState,
+  ownerId: PlayerId,
+  instanceId: string,
+  phasePlayerId: PlayerId,
+  toZone: PendingLeave["toZone"],
+  extra: Partial<PendingLeave> = {},
+): GameState | null {
+  const intent = fieldMoveIntent(state, ownerId, instanceId, phasePlayerId, toZone);
+  if (!intent) return null;
+  const full = { ...intent, ...extra };
+  if (!openUnitStayOnHandReturn({ ...state, pendingEffectChoice: undefined }, full)) return null;
+  return { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), full] };
+}
+
+/**
+ * 場のユニットをゲームから除外する（撃破ではない）。下に重ねていたカードは捨札、これに乗っていたユニットはライドしていない状態になる。
+ * 「ユニットでなくなるとき」の効果（留まる・下のカードの扱い・RS-580 等）を通す。
+ * 2026-12-16: 除外では離場のイベントが出ず、下に重ねたカードが除外ゾーンのユニットの下に残り、留まる効果も出なかった。
+ */
+export function exileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
+  const deferred = deferFieldLeaveForStay(state, ownerId, instanceId, phasePlayerId, "exile");
+  if (deferred) return deferred;
+  const from = fieldZoneOf(state, ownerId, instanceId);
+  if (!from) return state;
+  const card = state.players[ownerId][from].find((c) => c.instanceId === instanceId)!;
+  let next = patchPlayer(state, ownerId, (p) => {
+    const unmount = (cards: CardInstance[]) => cards.map((c) => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c));
+    return { ...p, rush: unmount(p.rush), battle: unmount(p.battle), discard: [...p.discard, ...(card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }))] };
+  });
+  next = moveToExile(next, ownerId, from, instanceId);
+  next = patchPlayer(next, ownerId, (p) => ({ ...p, exile: (p.exile ?? []).map((c) => (c.instanceId === instanceId ? { instanceId: c.instanceId, cardId: c.cardId } : c)) }));
+  const left = emitUnitLeftZoneAndResolve(next, { ownerPlayerId: ownerId, instanceId, cardId: card.cardId, fromZone: from, toZone: "exile", phasePlayerId, destroyed: false });
+  const after = applyXg2AfterUnitLeft(left.state, { ownerPlayerId: ownerId, card, phasePlayerId });
+  return { ...after, log: [...after.log, ...left.logs] };
 }

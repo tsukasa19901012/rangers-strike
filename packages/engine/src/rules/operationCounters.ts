@@ -2351,6 +2351,31 @@ export function finalizeLeavePending(
       hand: [...owner.hand, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
       discard: [...owner.discard, ...stacked],
     };
+  } else if (pending.toZone === "exile") {
+    // ゲームから除外する（rules/fieldLeaveQueue.ts exileFieldUnit。「ユニットでなくなるとき」その場に留まる効果を見送ったとき）。
+    // 下に重ねていたカードは捨札になり、これに乗っていたユニットはライドしていない状態になる（手札に戻すときと同じ）。
+    const unmount = (cards: typeof fromCards) =>
+      cards.map((c) => {
+        if (c.mountedOnInstanceId !== leavingCard.instanceId) return c;
+        const { mountedOnInstanceId: _m, ...rest } = c;
+        return rest as typeof c;
+      });
+    const stacked = (found.card.stackedCards ?? []).map((c) => ({ instanceId: c.instanceId, cardId: c.cardId }));
+    nextOwner = {
+      ...owner,
+      rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
+      battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
+      exile: [...(owner.exile ?? []), { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
+      discard: [...owner.discard, ...stacked],
+    };
+  } else if (pending.toZone === "power" && pending.powerDamage) {
+    // 効果でパワーゾーンにダメージとして送る（rules/rm/rm1Effects.ts moveFieldUnit の power_damage。留まる効果を見送ったとき）。
+    nextOwner = {
+      ...owner,
+      [pending.fromZone]: fromCards,
+      power: [...owner.power, { ...leavingCard, faceDown: true }],
+      damage: owner.damage + 1,
+    };
   } else if (pending.toZone === "command") {
     // 持ち主のコマンドゾーンにホールド状態で置く（置けなければ捨札。R-ZONE-08）。場の状態は持ち込まない。下に重ねていたカードは
     // 捨札になり、これにライドしていたユニットはライドしていない状態になる（rules/fieldLeaveQueue.ts。R-KW-CHASE-01）。

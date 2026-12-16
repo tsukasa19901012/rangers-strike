@@ -12,6 +12,7 @@ import { startEffectRush, filterEffectRushCandidates } from "../effectRush";
 import { applyDamageToPlayer } from "../damagePayment";
 import { requestDrawFromDeck } from "../drawFromDeck";
 import { moveToExile } from "../exile";
+import { exileFieldUnit } from "../fieldLeaveQueue";
 import { applyUnitLeave } from "../pendingChoices";
 import { isPermanentOperationCard, placePermanentOperation } from "../permanentOperation";
 import { strikeDamageFor } from "../combo";
@@ -566,7 +567,7 @@ CHOICE_RESOLVERS[ROYAL] = (state, playerId, instanceId) => {
   const enemyId = opp(playerId);
   let next = close(state, pending);
   const zone = zoneOfField(next, enemyId, instanceId);
-  if (zone) next = moveToExile(next, enemyId, zone, instanceId);
+  if (zone) next = exileFieldUnit(next, enemyId, instanceId, pending.phasePlayerId);
   next = discardRevealed(next, playerId, pending.xg5Meta?.ids ?? []);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-058", `${ROYAL}:${instanceId}`) };
 };
