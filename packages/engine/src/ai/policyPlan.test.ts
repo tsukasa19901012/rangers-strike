@@ -4,7 +4,7 @@ import { getLegalActions, isLegalAction } from "../core/legalActions";
 import { createStarterGame } from "../verticalSlice/createStarterGame";
 import type { GameState, PlayerId } from "../types/game";
 import { pickCpuAction } from "./level1";
-import { setDeepPlanObserver, setPolicyEvaluator, type DeepPlanCandidate } from "./simulation";
+import { setDeepPlanObserver, setPolicyEvaluator, setTurnPlanObserver, type DeepPlanCandidate } from "./simulation";
 import { getCpuLevelConfig } from "./types";
 
 /** 方策ネットワークの代わり: 手札の枚数が多い盤面ほど高い点（決まった好みで選ぶかを見る）。 */
@@ -31,6 +31,7 @@ function playGame(options: Parameters<typeof pickCpuAction>[2], seed: number, ma
 afterEach(() => {
   setPolicyEvaluator(null);
   setDeepPlanObserver(null);
+  setTurnPlanObserver(null);
 });
 
 describe("方策ネットワーク（policyPlan）", () => {
@@ -68,5 +69,34 @@ describe("方策ネットワーク（policyPlan）", () => {
       const best = Math.max(...candidates.map((c) => c.score));
       expect(candidates[chosen]!.score).toBe(best);
     }
+  }, 120_000);
+
+  it("prior（p2）: 方策は読む候補を選ぶだけで、指す前の盤面と手も受け取り、対戦を最後まで進められる", () => {
+    let withCtx = 0;
+    setPolicyEvaluator((after, p, ctx) => {
+      if (ctx.before && ctx.action && ctx.action.playerId === p) withCtx++;
+      return after.players[p].hand.length;
+    });
+    const { state } = playGame({ ...getCpuLevelConfig(6), policyPlan: { candidates: 64, mode: "prior", top: 7 } }, 15);
+    expect(state.winner).toBeDefined();
+    expect(withCtx).toBeGreaterThan(0);
+  }, 120_000);
+
+  it("ターン単位の読みの決定ごとに、読んだ候補と選んだ手（点が一番高い手）を渡す", () => {
+    const seen: { candidates: DeepPlanCandidate[]; chosen: number }[] = [];
+    setTurnPlanObserver((_s, _p, candidates, chosen) => seen.push({ candidates, chosen }));
+    playGame(getCpuLevelConfig(6), 16, 300);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const { candidates, chosen } of seen) {
+      expect(candidates.length).toBeGreaterThan(1);
+      expect(candidates[chosen]!.score).toBe(Math.max(...candidates.map((c) => c.score)));
+    }
+  }, 120_000);
+
+  it("教師データを記録しても指し手は変わらない（自己対戦の価値データが同じになる）", () => {
+    const a = playGame(getCpuLevelConfig(6), 17, 300);
+    setTurnPlanObserver(() => {});
+    const b = playGame(getCpuLevelConfig(6), 17, 300);
+    expect(b.state.log).toEqual(a.state.log);
   }, 120_000);
 });

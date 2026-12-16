@@ -11,6 +11,7 @@ import { arenaDeck, resolveDeckList } from "./arenaDecks";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
 import { setPolicyEvaluator } from "../src/ai/simulation";
+import { createPolicyNet } from "../src/ai/policyNet";
 import { createValueNet, heuristicEvaluate, pickCpuAction, setCpuLevelOverrides, setEvalWeights, setValueEvaluator, type CpuLevelConfig, type EvalWeights } from "../src/ai/index";
 import type { CpuLevel } from "../src/ai/types";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
@@ -57,7 +58,13 @@ const netB = loadNet("nnb");
 const loadPolicy = (flag: string) => {
   const path = process.argv.includes(`--${flag}`) ? arg(flag, "") : "";
   if (!path) return null;
-  const net = createValueNet(JSON.parse(readFileSync(path, "utf8")));
+  const weights = JSON.parse(readFileSync(path, "utf8"));
+  // p2（--arch action）: 指す前の盤面と手も見る。
+  if (weights.kind === "action") {
+    const p2 = createPolicyNet(weights);
+    return (after: GameState, p: PlayerId, ctx: { before: GameState; action: GameAction }) => p2.logit(ctx.before, ctx.action, after, p);
+  }
+  const net = createValueNet(weights);
   return (s: GameState, p: PlayerId) => net.evaluate(s, p) / 5_000; // evaluate は logit × 5000
 };
 const policyA = loadPolicy("pa");

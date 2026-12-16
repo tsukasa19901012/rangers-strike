@@ -499,6 +499,14 @@ let deepPlanObserver: DeepPlanObserver | null = null;
 export function setDeepPlanObserver(observer: DeepPlanObserver | null): void {
   deepPlanObserver = observer;
 }
+let turnPlanObserver: DeepPlanObserver | null = null;
+/**
+ * ターン単位の読み（turnPlanSteps）の決定ごとに、読んだ候補（点はターンの終わりの評価）と選んだ手を受け取る
+ * （scripts/selfplay.ts --policy-out --policy-source turn。深い読みより安い教師）。null で外す。
+ */
+export function setTurnPlanObserver(observer: DeepPlanObserver | null): void {
+  turnPlanObserver = observer;
+}
 
 /** チャージなど、ターン単位の読みを使わない決定で方策ネットワークの一番の手を選ぶ（無ければ null）。 */
 export function pickBestByPolicy(state: GameState, playerId: PlayerId, candidates: GameAction[], policy: PolicyPlan): GameAction | null {
@@ -540,9 +548,16 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
  * candidates: 点をつける候補の数の上限（教師データと同じく深い読みと同じ候補の並び）。
  * mode "pick": 方策の点が一番高い手をそのまま指す（読まない）。
  * mode "bonus": 方策の点の高い順に並べた上位をいつものターン単位の読みで比べ、読みの点に weight × 方策の logit × 5000 を足す。
+ * mode "prior"（p2 用、2026-12-16）: 読む候補を選ぶだけに使う。いつもの読みの一番の手（先頭）に、方策の上位 top 手を足して
+ *   ターン単位の読みで比べる（読みの点は足さない。weight があれば bonus と同じく足す）。方策の手をそのまま指さないので、
+ *   p1 の pick のように間違いが積み重なってループすることがない。
  */
-export type PolicyPlan = { candidates: number; mode: "pick" | "bonus"; weight?: number; top?: number };
-type PolicyEvaluator = (state: GameState, playerId: PlayerId) => number;
+export type PolicyPlan = { candidates: number; mode: "pick" | "bonus" | "prior"; weight?: number; top?: number };
+/**
+ * 方策の点。p1（ai/valueNet.ts で読む）は指した直後の盤面 `after` だけを見る。
+ * p2（ai/policyNet.ts）は指す前の盤面と手（ctx）も見る。
+ */
+type PolicyEvaluator = (after: GameState, playerId: PlayerId, ctx: { before: GameState; action: GameAction }) => number;
 let policyEvaluator: PolicyEvaluator | null = null;
 /** 方策ネットワークの点（指した直後の盤面の logit）。null で外す。 */
 export function setPolicyEvaluator(evaluator: PolicyEvaluator | null): void {
@@ -559,7 +574,7 @@ function rankByPolicy(state: GameState, playerId: PlayerId, ordered: GameAction[
     const result = applyAction(state, action);
     if (!result.ok) continue;
     const after = result.state;
-    const logit = after.winner ? (after.winner === playerId ? 1e6 : -1e6) : policyEvaluator!(after, playerId);
+    const logit = after.winner ? (after.winner === playerId ? 1e6 : -1e6) : policyEvaluator!(after, playerId, { before: state, action });
     scored.push({ action, logit });
   }
   return scored.sort((a, b) => b.logit - a.logit);
@@ -587,8 +602,15 @@ export function pickBestByTurnPlan(
     if (all.length <= 1) return all[0] ?? null;
     const ranked = rankByPolicy(state, playerId, all, policy.candidates);
     if (policy.mode === "pick") return ranked[0]?.action ?? all[0]!;
-    pool = ranked.slice(0, policy.top ?? maxCandidates).map((r) => r.action);
-    bonus = new Map(ranked.map((r) => [r.action, (policy.weight ?? 1) * Math.max(-20, Math.min(20, r.logit)) * 5_000]));
+    pool = ranked.slice(0, policy.top ?? (policy.mode === "prior" ? maxCandidates - 1 : maxCandidates)).map((r) => r.action);
+    if (policy.mode === "prior") {
+      // いつもの読みの一番の手（candidates の先頭）は必ず読む。
+      const head = all[0]!;
+      pool = [head, ...pool.filter((a) => a !== head)];
+      if (policy.weight) bonus = new Map(ranked.map((r) => [r.action, policy.weight! * Math.max(-20, Math.min(20, r.logit)) * 5_000]));
+    } else {
+      bonus = new Map(ranked.map((r) => [r.action, (policy.weight ?? 1) * Math.max(-20, Math.min(20, r.logit)) * 5_000]));
+    }
   }
   const deduped = dedupeActions(pool).filter((a) => a.playerId === playerId);
   // フェイズを終える手は読みが短いので先に比べる（予算を使い切って、比べないまま他の手を選んでいた）。
@@ -597,17 +619,27 @@ export function pickBestByTurnPlan(
   const budget = { steps: budgetSteps };
   let best: GameAction | null = ordered[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
+  const seen: DeepPlanCandidate[] | null = turnPlanObserver ? [] : null;
+  let chosen = -1;
+  let complete = true;
   for (const action of ordered) {
     const result = applyAction(state, action);
     if (!result.ok) continue;
     // 候補の手でターンが終わったら、そこで止める（相手のターンまで指し進めて、ターンを終える手だけ相手の攻撃を受けた盤面で比べていた）。
     const end = playOutTurn(result.state, playerId, ownPolicy, budget, state.turn);
-    if (!end) break;
+    if (!end) {
+      complete = false;
+      break;
+    }
     const score = evaluateState(end, playerId) + (action.type === "end_phase" ? stopBias(state.phase) : 0) + (bonus?.get(action) ?? 0);
+    seen?.push({ action, after: result.state, score });
     if (score > bestScore) {
       bestScore = score;
       best = action;
+      chosen = (seen?.length ?? 0) - 1;
     }
   }
+  // 予算が尽きて読めなかった候補がある決定は、教師にしない（読まなかった手を悪い手として教えてしまう）。
+  if (turnPlanObserver && seen && complete && seen.length > 1 && chosen >= 0) turnPlanObserver(state, playerId, seen, chosen);
   return best;
 }

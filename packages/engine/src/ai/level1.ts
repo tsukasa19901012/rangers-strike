@@ -746,7 +746,7 @@ function pickCpuActionInner(
           // 好み、使い道のないパワーを 10 枚以上溜めたり、後でラッシュできるユニットをコマンドに置いたりしていた。
           if (self.power.length >= deckProfile(state, playerId).maxPowerCost) return heuristicCharge;
         }
-        if (options.policyPlan && !options.deepPlan) {
+        if (options.policyPlan && options.policyPlan.mode !== "prior" && !options.deepPlan) {
           const policyPick = pickBestByPolicy(state, playerId, heuristicCharge ? [heuristicCharge, ...choices] : choices, options.policyPlan);
           if (policyPick) return policyPick;
         }

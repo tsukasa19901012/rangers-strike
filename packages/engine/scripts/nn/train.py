@@ -64,7 +64,8 @@ def load_runs(tops, arch=None, embed=False):
             cols, version = here, (3 if backfill else run_version)
         elif here != cols:
             raise SystemExit(f"{d}: 特徴の列が他のデータと違います（FEATURE_VERSION {run_version} と {version}）")
-        for f in sorted(glob.glob(os.path.join(d, "shard-*.f32"))):
+        # 方策ネットワークの教師データ（shard-*.pol.f32 / .pol2.f32、--policy-out）は別の形なので読まない。
+        for f in sorted(x for x in glob.glob(os.path.join(d, "shard-*.f32")) if ".pol" not in os.path.basename(x)):
             raw = np.fromfile(f, dtype=np.float32)
             # 途中で止めたシャードは最後の行が欠けていることがあるので、行の幅で切り詰める。
             a = raw[: len(raw) // len(run_cols) * len(run_cols)].reshape(-1, len(run_cols))

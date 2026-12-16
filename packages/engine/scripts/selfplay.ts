@@ -10,16 +10,20 @@
 //   <out>/shard-<k>.f32   Float32 の行。1 行 = [label, game, turn, ...features]（列名は features.json）
 //   <out>/shard-<k>.jsonl 1 試合 1 行のメタ情報（デッキ・レベル・勝者・手数）
 //   <out>/features.json   列名と FEATURE_VERSION
-// --policy-out を付けると、深い読み（deepPlan）の決定ごとに、比べた候補を指した直後の盤面を書く（方策ネットワークの教師データ）:
-//   <out>/shard-<k>.pol.f32  1 行 = [group, game, turn, score, chosen, ...features]（group はシャード内の決定の番号、
-//                            score は深い読みの点、chosen は選んだ手なら 1）。特徴は手番の側から見たもの。
-//   <out>/shard-<k>.pol.ids  その行のカードの枠（.ids と同じ形）
+// --policy-out を付けると、読みの決定ごとに、比べた候補を書く（方策ネットワーク p2 の教師データ、scripts/nn/train_policy.py）:
+//   <out>/shard-<k>.pol2.f32  1 行 = [group, game, turn, score, chosen, ...手の特徴（ai/actionFeatures.ts）, ...盤面の特徴]
+//                             決定ごとに、まず指す前の盤面の行（chosen = -1、手の特徴は 0）、続けて候補ごとに指した直後の盤面の行
+//                             （score は読みの点、chosen は選んだ手なら 1）。特徴は手番の側から見たもの。
+//   <out>/shard-<k>.pol2.ids  その行のカードの枠（.ids と同じ形）+ 動かすカード・対象のカードの語彙番号（2 個）
+//   --policy-source deep（既定）: 深い読み（deepPlan）の決定。turn: ターン単位の読み（turnPlanSteps）の決定（安い教師）。
+//   --policy-rate r: 決定をこの割合だけ書く（turn は決定が多いので間引く。既定 1）。
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
 import { createValueNet, pickCpuAction, setCpuLevelOverrides, setValueEvaluator } from "../src/ai/index";
-import { setDeepPlanObserver } from "../src/ai/simulation";
+import { setDeepPlanObserver, setTurnPlanObserver } from "../src/ai/simulation";
+import { ACTION_EXTRA_COLUMNS, ACTION_FEATURE_DIM, ACTION_TYPES, encodeAction } from "../src/ai/actionFeatures";
 import type { CpuLevel } from "../src/ai/types";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
 import { CARD_SLOT_COUNT, CARD_ZONES, encodeCardSlots } from "../src/ai/cardSlots";
@@ -66,6 +70,8 @@ setCpuLevelOverrides({
   ...(process.argv.includes("--o6") ? { 6: JSON.parse(arg("o6", "{}")) } : {}),
 });
 const policyOut = process.argv.includes("--policy-out");
+const policySource = arg("policy-source", "deep");
+const policyRate = Number(arg("policy-rate", "1"));
 
 const MAX_STEPS = 6_000;
 
@@ -120,34 +126,50 @@ const vocabIndex = new Map(cardVocab.map((id, i) => [id, i + 1]));
 const indexOf = (id: string) => vocabIndex.get(id) ?? 0;
 writeFileSync(
   join(outDir, "features.json"),
-  JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab }, null, 1),
+  JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab, actionTypes: ACTION_TYPES, actionExtra: ACTION_EXTRA_COLUMNS }, null, 1),
 );
 const binFd = openSync(join(outDir, `shard-${shard}.f32`), "w");
 const idsFd = openSync(join(outDir, `shard-${shard}.ids`), "w");
 const metaFd = openSync(join(outDir, `shard-${shard}.jsonl`), "w");
 const width = 3 + FEATURE_DIM;
-const polWidth = 5 + FEATURE_DIM;
-const polFd = policyOut ? openSync(join(outDir, `shard-${shard}.pol.f32`), "w") : -1;
-const polIdsFd = policyOut ? openSync(join(outDir, `shard-${shard}.pol.ids`), "w") : -1;
+const polWidth = 5 + ACTION_FEATURE_DIM + FEATURE_DIM;
+const polIdsWidth = CARD_SLOT_COUNT + 2;
+const polFd = policyOut ? openSync(join(outDir, `shard-${shard}.pol2.f32`), "w") : -1;
+const polIdsFd = policyOut ? openSync(join(outDir, `shard-${shard}.pol2.ids`), "w") : -1;
 let polGroup = 0, polRows = 0;
-/** 今の試合の深い読みの決定（試合が終わってから書く）。 */
+/** 今の試合の読みの決定（試合が終わってから書く）。 */
 let pending: { f: Float32Array; ids: Uint16Array }[] = [];
 let currentGame = 0;
+/** 決定を間引く乱数（試合の乱数とは別。指し手には影響しない）。 */
+const polRand = rng(seed0 * 7_919 + shard + 17);
 if (policyOut) {
-  setDeepPlanObserver((_state, playerId, candidates, chosen) => {
+  const observer = (before: GameState, playerId: PlayerId, candidates: { action: import("../src/types/actions").GameAction; after: GameState; score: number }[], chosen: number) => {
+    if (policyRate < 1 && polRand() >= policyRate) return;
     const group = polGroup++;
-    for (let c = 0; c < candidates.length; c++) {
-      const { after, score } = candidates[c]!;
+    const row = (state: GameState, score: number, pick: number, act: Float32Array | null, actor: string, target: string) => {
       const f = new Float32Array(polWidth);
       f[0] = group;
       f[1] = currentGame;
-      f[2] = after.turn;
+      f[2] = state.turn;
       f[3] = score;
-      f[4] = c === chosen ? 1 : 0;
-      f.set(encodeState(after, playerId), 5);
-      pending.push({ f, ids: encodeCardSlots(after, playerId, indexOf) });
+      f[4] = pick;
+      if (act) f.set(act, 5);
+      f.set(encodeState(state, playerId), 5 + ACTION_FEATURE_DIM);
+      const ids = new Uint16Array(polIdsWidth);
+      ids.set(encodeCardSlots(state, playerId, indexOf), 0);
+      ids[CARD_SLOT_COUNT] = actor ? indexOf(actor) : 0;
+      ids[CARD_SLOT_COUNT + 1] = target ? indexOf(target) : 0;
+      pending.push({ f, ids });
+    };
+    row(before, 0, -1, null, "", "");
+    for (let c = 0; c < candidates.length; c++) {
+      const { action, after, score } = candidates[c]!;
+      const enc = encodeAction(before, action, playerId);
+      row(after, score, c === chosen ? 1 : 0, enc.features, enc.actorCardId, enc.targetCardId);
     }
-  });
+  };
+  if (policySource === "turn") setTurnPlanObserver(observer);
+  else setDeepPlanObserver(observer);
 }
 
 const started = performance.now();
@@ -181,10 +203,10 @@ for (let g = 0; g < games; g++) {
   // 決着しなかった試合（同じ局面を繰り返して手数の上限に届いたものが多い）の決定は、似た決定ばかりになるので書かない。
   if (policyOut && pending.length > 0 && r.winner) {
     const fb = new Float32Array(pending.length * polWidth);
-    const ib = new Uint16Array(pending.length * CARD_SLOT_COUNT);
+    const ib = new Uint16Array(pending.length * polIdsWidth);
     pending.forEach((p, i) => {
       fb.set(p.f, i * polWidth);
-      ib.set(p.ids, i * CARD_SLOT_COUNT);
+      ib.set(p.ids, i * polIdsWidth);
     });
     writeSync(polFd, new Uint8Array(fb.buffer));
     writeSync(polIdsFd, new Uint8Array(ib.buffer));

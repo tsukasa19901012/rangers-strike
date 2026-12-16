@@ -1,5 +1,10 @@
 """深い読みの手を真似る方策ネットワークを学習する（scripts/selfplay.ts --policy-out の出力から）。
 
+    p2（2026-12-16、手そのものに点を付ける形。説明は scripts/nn/policy_action.py）:
+    python3 scripts/nn/train_policy.py .cache/selfplay/run18pol --arch action --init .cache/nn/value-v14m.json --temp 2500 --noprog-penalty 0.5 --out .cache/nn/policy-p2.json
+
+    以下は p1（指した直後の盤面だけで採点する形、--arch board）の説明:
+
     python3 scripts/nn/train_policy.py .cache/selfplay/run15 --init .cache/nn/value-v12m.json --out .cache/nn/policy-p1.json
 
 - 1 つの決定 = 深い読みで比べた候補の手。行は「その候補を指した直後の盤面」の特徴（手番の側から見たもの）。
@@ -89,7 +94,14 @@ def main():
     ap.add_argument("--patience", type=int, default=4)
     ap.add_argument("--temp", type=float, default=0.0, help="0 なら選んだ手だけを正解にする。>0 なら softmax(点/temp) を正解の分布にする（点は evaluateState の単位）")
     ap.add_argument("--min-gap", type=float, default=1.0, help="一番の手と二番の手の点の差がこれ未満の決定は使わない（同点はどちらでもよい）")
+    ap.add_argument("--arch", default="board", choices=["board", "action"], help="board: p1（指した直後の盤面だけ、.pol.f32）。action: p2（指す前の盤面 + 手、.pol2.f32、scripts/nn/policy_action.py）")
+    ap.add_argument("--head-hidden", default="128", help="--arch action の手の塔の幅")
+    ap.add_argument("--noprog-penalty", type=float, default=0.0, help="--arch action: 盤面が進まない手で選ばれなかったものの確率への罰則の重み")
+    ap.add_argument("--dump-val", type=int, default=0, help="--arch action: 検証の最初の N 決定の生の入力と logit を <out>.val.json に書く（ai/policyNet.ts との突き合わせ用）")
     args = ap.parse_args()
+    if args.arch == "action":
+        from policy_action import run
+        return run(args)
 
     cols, x, id_str, group, game, score, chosen, zones = load(args.runs)
     n_groups = int(group.max()) + 1
