@@ -37,6 +37,8 @@ export type CpuLevelConfig = {
   skipIdleEntry?: boolean;
   /** 深い読みの試作（自己対戦の教師用、遅い。Lv6 には入れていない）: ターン単位の読みを、相手の次のターンまで・手札を配り直して読む深い読みにする（ai/simulation.ts DeepPlan）。 */
   deepPlan?: { samples: number; candidates: number; steps: number; charge?: boolean };
+  /** 方策ネットワーク（深い読みの手を真似たもの、ai/simulation.ts PolicyPlan）をターン単位の読みの決定とチャージで使う。 */
+  policyPlan?: { candidates: number; mode: "pick" | "bonus"; weight?: number; top?: number };
 };
 
 let overrides: Partial<Record<CpuLevel, Partial<CpuLevelConfig>>> = {};
@@ -64,9 +66,11 @@ const LEVEL_CONFIG: Record<CpuLevel, CpuLevelConfig> = {
   // NC の並べ方の先出しと、あとから出すユニットにできることが増える先出し（コンビネーション等）は残す。何もしない進入 -36%、
   // skipIdleEntry なしに同デッキ戦でスターター 58.0%（368 試合）・共有デッキ 50.3%（736 試合。先出しを残す前は 42.7%）（2026-11-10）。
   5: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true },
-  // Lv6 = Lv5 の読み＋カードの埋め込みつきの価値ネットワーク v12m（weights/valueNetV2.ts。見えているカードの ID をゾーンごとに覚えたもの）。
+  // Lv6 = Lv5 の読み＋カードの埋め込みつきの価値ネットワーク（weights/valueNetV2.ts。見えているカードの ID をゾーンごとに覚えたもの）。
   // 同梱 v9r の Lv5 に、各 2 seed: スターター 46.4%（1,840 局）・利用者のデッキ（記録・共有）55.4%（3,680 局）・
   // 学習に使っていない大会デッキ 51.5%（1,840 局）。1 手の平均の思考は約 1 割増え約 20 ms（2026-12-06、ユーザーの判断で Lv6 として追加）。
+  // 2026-12-16 重みを v14m に替えた（利用者のデッキが 32→186 個に増えたので、今の Lv6 の自己対戦 10 万局 run16 を足して学び直し）。
+  // 前の Lv6（v12m）に: 利用者のデッキ 51.7%（6 seed・5,504 局、±1.3%）、大会デッキ 49.6%・スターター 49.3%（各 1,840 局）、思考時間は同じ。
   6: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true },
 };
 

@@ -46,7 +46,7 @@ import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
-import { dedupeActions, pickBestByDeepPlan, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type SearchOptions } from "./simulation";
+import { dedupeActions, getPolicyEvaluator, pickBestByDeepPlan, pickBestByPolicy, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type PolicyPlan, type SearchOptions } from "./simulation";
 
 export type PickCpuActionOptions = {
   /** false のとき相手応答シミュレーションをスキップ（再帰回避の内部用）。 */
@@ -85,6 +85,8 @@ export type PickCpuActionOptions = {
   skipIdleEntry?: boolean;
   /** 試作 Lv6: ターン単位の読みを深い読みにする（ai/simulation.ts DeepPlan）。 */
   deepPlan?: DeepPlan;
+  /** ターン単位の読みの決定（とチャージ）で、方策ネットワーク（ai/simulation.ts setPolicyEvaluator）を使う。 */
+  policyPlan?: PolicyPlan;
   /**
    * false のとき、空撃ち（山札から探すものが無いのに、手札などの代償を払って山札を見るだけで終わる手。ai/dryFire.ts）を
    * 外さない。既定（省略）は外す。空撃ちの判定の中で続きの選択を指すときに使う。
@@ -365,8 +367,9 @@ function pickByTurnPlan(
 ): GameAction | null {
   const { pick, rest } = searchWithRemaining(state, playerId, candidates, actions, options, cpuOptions);
   // 深い読み（試作 Lv6）は、Lv5 が候補から外した手（フェイズを終える手など）も含めて全部比べる。
-  const ordered = [pick, rest, ...candidates, ...(cpuOptions.deepPlan ? actions : [])].filter((a): a is GameAction => a !== null);
-  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan) ?? pick;
+  // 方策ネットワークも、深い読み（教師）と同じ候補の並びで比べる。
+  const ordered = [pick, rest, ...candidates, ...(cpuOptions.deepPlan || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions : [])].filter((a): a is GameAction => a !== null);
+  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan) ?? pick;
 }
 
 function collectRushCandidates(
@@ -696,7 +699,7 @@ function pickCpuActionInner(
         ...actions.filter((a) => a.type === "pass_battle_entry"),
       ];
       const searched = pickBestBySearch(state, playerId, candidates, simTactical(actions));
-      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan) ?? searched;
+      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan, options.policyPlan) ?? searched;
       if (searched) return searched;
     }
 
@@ -742,6 +745,10 @@ function pickCpuActionInner(
           // デッキで一番重いカードの必要パワーに届いたら、先読みせず簡易判断に従う。先読みは手札を減らす手を
           // 好み、使い道のないパワーを 10 枚以上溜めたり、後でラッシュできるユニットをコマンドに置いたりしていた。
           if (self.power.length >= deckProfile(state, playerId).maxPowerCost) return heuristicCharge;
+        }
+        if (options.policyPlan && !options.deepPlan) {
+          const policyPick = pickBestByPolicy(state, playerId, heuristicCharge ? [heuristicCharge, ...choices] : choices, options.policyPlan);
+          if (policyPick) return policyPick;
         }
         if (options.deepPlan?.charge) {
           const deepChoices = dedupeActions(heuristicCharge ? [heuristicCharge, ...choices] : choices).filter((a) => a.playerId === playerId);
