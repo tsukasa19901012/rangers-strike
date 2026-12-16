@@ -55,6 +55,19 @@ export type SessionOptions = {
 
 export type StepResult = { ok: true; label: string } | { ok: false; error: string };
 
+/** The board when a turn began (its start phase; turn 1 begins at the charge phase), for 巻き戻し. */
+export type TurnStart = {
+  turn: number;
+  /** Whose turn it is. */
+  player: PlayerId;
+  state: GameState;
+  /** How many of `actions` had been applied (null when the session has no action list: a shared board). */
+  actions: number | null;
+};
+
+/** Turn starts kept for 巻き戻し (older ones are dropped). */
+const TURN_STARTS_KEPT = 30;
+
 export class GameSession {
   readonly engine: EngineApi;
   readonly options: SessionOptions;
@@ -88,6 +101,14 @@ export class GameSession {
    * the whole match (app/gameRecord.ts). null after loadState (a shared board has no history from the start).
    */
   actions: GameAction[] | null = [];
+  /**
+   * The board at the start of each turn seen in this session, oldest first (巻き戻し in CPU games, a debugging aid:
+   * rewindTurn). A shared board starts with the start of its turn when the share carried it; an older share
+   * has none, so its turn cannot be rewound (unless the board is itself at the start phase).
+   */
+  private turnStarts: TurnStart[] = [];
+  /** 巻き戻し was used: the match is no longer one game played through, so it is not recorded (2026-12-16). */
+  rewound = false;
 
   constructor(options: SessionOptions) {
     this.engine = options.engine;
@@ -105,6 +126,7 @@ export class GameSession {
     );
     this.syncLog();
     this.sampleMemory();
+    if (!options.initialState) this.turnStarts.push(this.turnStartOf(this.state));
     if (!options.initialState) {
       options.log?.(`match start: ${options.humanDeck} vs ${options.cpuDeck} seed=${options.seed} cpu=Lv${options.cpuLevel}`);
     }
@@ -288,9 +310,18 @@ export class GameSession {
    * Continues from another match's state (a shared board): the log is rebuilt
    * from the loaded state's entries and the CPU timings start over.
    */
-  loadState(next: GameState): void {
+  loadState(next: GameState, turnStart?: GameState): void {
     this.state = this.withFusionPickers(next);
     this.actions = null;
+    // The start of the loaded turn when the share carried it (shares made from 2026-12-16). An older share has
+    // none: its turn is not rewound (2026-12-16: an error message, nothing changes), unless it is at the start phase.
+    const start =
+      turnStart && turnStart.turn === next.turn && turnStart.activePlayer === next.activePlayer
+        ? this.withFusionPickers(turnStart)
+        : next.phase === "start"
+          ? this.state
+          : null;
+    this.turnStarts = start ? [this.turnStartOf(start)] : [];
     this.lastError = null;
     this.version++;
     this.cachedOptions = null;
@@ -302,12 +333,74 @@ export class GameSession {
     this.syncLog();
   }
 
+  private turnStartOf(state: GameState): TurnStart {
+    return { turn: state.turn, player: state.activePlayer, state, actions: this.actions ? this.actions.length : null };
+  }
+
+  /** The start of the turn being played now (null when the session never saw it start). */
+  currentTurnStart(): TurnStart | null {
+    const last = this.turnStarts[this.turnStarts.length - 1];
+    return last && last.turn === this.state.turn ? last : null;
+  }
+
+  /**
+   * Where 巻き戻し goes: the start phase of the turn being played. In the CPU's turn, the start of the
+   * person's turn before it (back at the CPU's own start, the CPU would only make the same moves again);
+   * a shared board loaded in the CPU's turn has only that turn's start. Null after the match ended, and when the
+   * session never saw that turn start (a board from an older share).
+   */
+  rewindTarget(): TurnStart | null {
+    if (this.state.winner) return null;
+    const current = this.currentTurnStart();
+    if (this.state.activePlayer === HUMAN) return current;
+    for (let i = this.turnStarts.length - 1; i >= 0; i--) {
+      const start = this.turnStarts[i]!;
+      if (start.player === HUMAN && start.turn < this.state.turn) return start;
+    }
+    return current;
+  }
+
+  /**
+   * 巻き戻し: back to rewindTarget's board, the same deck order and the same random state, so the same moves
+   * play out the same (a debugging aid, 2026-12-16). The match is then not recorded (rewound). Returns the turn
+   * it went back to, or null when there is nowhere to go.
+   */
+  rewindTurn(): number | null {
+    const target = this.rewindTarget();
+    if (!target) return null;
+    const index = this.turnStarts.indexOf(target);
+    this.turnStarts = this.turnStarts.slice(0, index + 1);
+    if (this.actions) {
+      if (target.actions === null) this.actions = null;
+      else this.actions.length = target.actions;
+    }
+    this.rewound = true;
+    this.state = target.state;
+    this.lastError = null;
+    this.version++;
+    this.cachedOptions = null;
+    this.logDropped += this.log.length;
+    this.log.length = 0;
+    this.loggedEntries = 0;
+    this.loggedTurnEnds = 0;
+    this.heldStartPhase = null;
+    this.turnMoves = { turn: -1, count: 0 };
+    this.replayBuffer.length = 0;
+    this.syncLog();
+    this.note(`↩ ターン${target.turn}のスタートフェイズに戻しました`);
+    return target.turn;
+  }
+
   /** `mover`: who made the move, when `action` does not say (a poll in 対人戦). */
   protected commit(next: GameState, action: GameAction | null, mover?: PlayerId): void {
     if (action) this.actions?.push(action);
     const prev = this.state;
     const added = next.log.slice(this.loggedEntries);
     this.state = next;
+    if (next.turn !== prev.turn) {
+      this.turnStarts.push(this.turnStartOf(next));
+      if (this.turnStarts.length > TURN_STARTS_KEPT) this.turnStarts.splice(0, this.turnStarts.length - TURN_STARTS_KEPT);
+    }
     if (added.length) {
       this.replayBuffer.push(...replayEvents(this.engine, prev, next, added, this.labels, action?.playerId ?? mover));
       // Nobody takes them on a screen without the replay (Vita, tests): keep only the newest.
