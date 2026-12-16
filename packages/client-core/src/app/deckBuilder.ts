@@ -470,8 +470,10 @@ export class DeckBuilder {
     let x = area.x;
     for (const f of this.filters) {
       if (!this.selection[f.key].size) continue;
-      const w = Math.min(Math.ceil(measureText(filterSummary(f, this.selection[f.key]), g.fontPx)) + 28, area.x + area.w - x);
-      if (w < 64) break;
+      const want = Math.ceil(measureText(filterSummary(f, this.selection[f.key]), g.fontPx)) + 28;
+      const room = area.x + area.w - x;
+      if (room < Math.min(want, 64)) break;
+      const w = Math.min(want, room);
       list.push({ key: f.key, rect: { x, y: area.y, w, h: area.h } });
       x += w + 8;
     }

@@ -267,6 +267,12 @@ describe("DeckBuilder", () => {
       app.dispatch({ type: "selectTab", tab: 2 });
       expect(total(app)).toBe(all);
       expect(app.view().deck!.chips).toHaveLength(3);
+      // A short choice still gets its chip.
+      app.dispatch({ type: "selectTab", tab: 1 });
+      tap(app, "rarity", "N");
+      tap(app, "rarity", "R");
+      tapButton(app, "close");
+      expect(app.view().deck!.chips.map((c) => c.text)).toEqual(["カード一覧", "絞り込み(1)", "解除", "N・R"]);
     });
 
     it("is a sheet from the bottom on a phone, and scrolls on a small one", () => {
