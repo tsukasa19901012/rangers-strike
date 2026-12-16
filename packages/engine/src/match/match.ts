@@ -27,7 +27,7 @@ import { pickCpuAction } from "../ai/index";
 import { applyAction } from "../core/applyAction";
 import { createGame } from "../core/createGame";
 import { turnPlayerOf } from "../core/helpers";
-import { getActionPlayerId, getLegalActions } from "../core/legalActions";
+import { getActionPlayerId, getFusionPickActions, getLegalActions } from "../core/legalActions";
 import type { GameAction } from "../types/actions";
 import type { GameState, PlayerId } from "../types/game";
 import {
@@ -108,6 +108,12 @@ export type MatchState = {
   lastSeq: Record<PlayerId, number>;
   result?: MatchResult;
   finishedAt?: number;
+  /**
+   * 合体の素材を選ぶ窓を両者に出す対戦（2026-12-16 ユーザー「対人戦にも入れて」より後に作った部屋）。盤面の
+   * GameState.fusionPickPlayers を両者にする（効果で合体ユニットを出すときも窓を開く。rules/fusionMaterialPick.ts）。
+   * それより前の部屋は印がなく、操作の記録を作り直しても同じ対戦になるよう、これまでどおり自動で決める。
+   */
+  fusionPick?: true;
   /** 今の盤面（保存しない。serializeMatch が外し、deserializeMatch が作り直す）。 */
   game?: GameState;
 };
@@ -143,14 +149,25 @@ export function resolveDeck(spec: DeckSpec): CardDefinition[] {
   throw new MatchError("bad_deck", "deck spec");
 }
 
-function buildGame(m: MatchState): GameState {
+function buildGame(m: Pick<MatchState, "decks" | "seed" | "firstPlayer" | "fusionPick">): GameState {
   if (!m.decks.player2 || m.seed === undefined || !m.firstPlayer) throw new MatchError("not_started");
-  return createGame({
+  const game = createGame({
     player1Deck: resolveDeck(m.decks.player1),
     player2Deck: resolveDeck(m.decks.player2),
     firstPlayer: m.firstPlayer,
     seed: m.seed,
   });
+  return m.fusionPick ? { ...game, fusionPickPlayers: [...PLAYERS] } : game;
+}
+
+/**
+ * プレイヤーが選べる手。getLegalActions に、合体の素材を選ぶ窓を開く手（getFusionPickActions。素材の組み合わせが2通り以上の
+ * 合体ユニットのラッシュ）を足したもの。窓を出すのは fusionPick の部屋だけ。時間切れの自動進行は getLegalActions だけを使う
+ * （素材は自動で決める）。
+ */
+export function matchLegalActions(m: Pick<MatchState, "fusionPick">, game: GameState): GameAction[] {
+  const legal = getLegalActions(game);
+  return m.fusionPick ? [...legal, ...getFusionPickActions(game)] : legal;
 }
 
 export type CreateMatchOptions = {
@@ -180,6 +197,7 @@ export function createMatch(options: CreateMatchOptions): MatchState {
     logs: { player1: [], player2: [] },
     timeouts: { player1: 0, player2: 0 },
     lastSeq: { player1: 0, player2: 0 },
+    fusionPick: true,
   };
 }
 
@@ -263,7 +281,8 @@ function applyReal(m: MatchState, action: GameAction, at: number, auto: boolean,
 function commit(m: MatchState, deps: Pick<MatchDeps, "newAliasBody">): void {
   m.version += 1;
   if (!m.game) return;
-  for (const p of PLAYERS) viewFor(m.game, p, { aliases: m.aliases[p], newAliasBody: deps.newAliasBody });
+  for (const p of PLAYERS)
+    viewFor(m.game, p, { aliases: m.aliases[p], newAliasBody: deps.newAliasBody, ...(m.fusionPick ? { extraLegal: getFusionPickActions } : {}) });
 }
 
 /**
@@ -393,7 +412,7 @@ export function matchAct(m: MatchState, player: PlayerId, request: ActRequest, d
   const resolved = resolveViewAction(request.action, m.aliases[player]);
   if (!resolved) return { ok: false, reason: "unknown_card" };
   const key = canonical(resolved);
-  const legal = getLegalActions(game).find((a) => a.playerId === player && canonical(a) === key);
+  const legal = matchLegalActions(m, game).find((a) => a.playerId === player && canonical(a) === key);
   if (!legal) return { ok: false, reason: "illegal" };
   if (!applyReal(m, legal, deps.now, false)) {
     const error = applyAction(game, legal);
@@ -452,7 +471,16 @@ export function matchView(m: MatchState, player: PlayerId, deps: Pick<MatchDeps,
           },
         }
       : {}),
-    ...(m.game ? { view: viewFor(m.game, player, { aliases: m.aliases[player], newAliasBody: deps.newAliasBody, log: m.logs[player] }) } : {}),
+    ...(m.game
+      ? {
+          view: viewFor(m.game, player, {
+            aliases: m.aliases[player],
+            newAliasBody: deps.newAliasBody,
+            log: m.logs[player],
+            ...(m.fusionPick ? { extraLegal: getFusionPickActions } : {}),
+          }),
+        }
+      : {}),
   };
 }
 
@@ -500,6 +528,8 @@ export type MatchRecord = {
   reason: MatchEndReason;
   turns: number;
   actions: GameAction[];
+  /** 両者が合体の素材を選んだ対戦（MatchState.fusionPick。再生では GameState.fusionPickPlayers を両者にする）。 */
+  fusionPick?: true;
 };
 
 /**
@@ -527,6 +557,7 @@ export function matchRecord(m: MatchState, at: number): MatchRecord | null {
     reason: m.result.reason,
     turns: m.game?.turn ?? 0,
     actions: [...m.actions],
+    ...(m.fusionPick ? { fusionPick: true as const } : {}),
   };
 }
 
@@ -539,10 +570,10 @@ export function serializeMatch(m: MatchState): string {
 }
 
 /** シードと操作の記録から盤面を作り直す（エンジンの版が変わったとき）。できなければ null。 */
-export function replayMatch(m: Pick<MatchState, "decks" | "seed" | "firstPlayer" | "actions">): GameState | null {
+export function replayMatch(m: Pick<MatchState, "decks" | "seed" | "firstPlayer" | "actions" | "fusionPick">): GameState | null {
   let game: GameState;
   try {
-    game = buildGame(m as MatchState);
+    game = buildGame(m);
   } catch {
     return null;
   }

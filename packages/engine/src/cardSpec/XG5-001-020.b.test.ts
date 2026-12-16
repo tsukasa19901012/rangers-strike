@@ -214,7 +214,7 @@ describe("XG5-009 ゴーグルダンプ", () => {
     expect(damageOf(done, "player2")).toBe(1);
   });
 
-  it("XG5-009: NC【ゴーゴーチェンジ】— CPU や対人戦（fusionPickPlayers がない）では、2通りあっても自動で合体する", () => {
+  it("XG5-009: NC【ゴーゴーチェンジ】— CPU（fusionPickPlayers がない。対人戦は窓を入れる前に作った部屋も）では、2通りあっても自動で合体する", () => {
     const s = gogoChange({ pickers: false });
     expect(s.pendingEffectChoice?.effectId).not.toBe("fusion_material_pick");
     const done = resolveAll(s);

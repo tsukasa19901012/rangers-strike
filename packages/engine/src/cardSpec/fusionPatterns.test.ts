@@ -110,7 +110,7 @@ function effectRushPicksExtra(unitId: string, base: string[], extra: string[]): 
   );
 }
 
-/** 効果で出すとき、窓を出さずに素材を自動で決めて出す（組み合わせが1通り、または CPU・対人戦）。 */
+/** 効果で出すとき、窓を出さずに素材を自動で決めて出す（組み合わせが1通り、または CPU）。 */
 function effectRushAuto(unitId: string, base: string[], extra: string[], pickers: ("player1" | "player2")[]): { ok: boolean; why?: string } {
   const s = effectRushBoard(unitId, base, extra, pickers);
   if (s.pendingEffectChoice?.effectId === "fusion_material_pick") return { ok: false, why: "pick window opened" };
@@ -280,7 +280,7 @@ describe("全ての合体ユニットの合体の組み合わせ", () => {
       it("効果で出すとき、同じ素材がもう1組あれば素材を選ぶ窓を出し、選んだ組だけを使う", () => {
         expect(effectRushPicksExtra(unitId, basePattern, basePattern)).toEqual({ ok: true });
       });
-      it("効果で出すとき、CPU・対人戦（素材を選ぶ側でない）は、素材がもう1組あっても自動で決める", () => {
+      it("効果で出すとき、CPU（素材を選ぶ側でない）は、素材がもう1組あっても自動で決める", () => {
         expect(effectRushAuto(unitId, basePattern, basePattern, [])).toEqual({ ok: true });
       });
       for (const p of [...patterns(unitId).slice(1), ...multiAliasPatterns(unitId).filter((x) => x.expected)]) {

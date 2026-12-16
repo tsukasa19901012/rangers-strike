@@ -42,6 +42,11 @@ export type ViewOptions = {
   newAliasBody: () => string;
   /** このプレイヤー用に伏せ済みのログ（redactNewLogLines で貯めたもの）。省略時は空。 */
   log?: string[];
+  /**
+   * getLegalActions に足して渡す手（対人戦の合体の素材を選ぶ窓を開く手 getFusionPickActions。match/match.ts matchLegalActions）。
+   * このプレイヤーが操作番のときだけ使う。
+   */
+  extraLegal?: (state: GameState) => GameAction[];
 };
 
 export type PlayerView = {
@@ -281,7 +286,8 @@ const byCardId = (a: CardInstance, b: CardInstance) => (a.cardId < b.cardId ? -1
 /** 1人のプレイヤーに渡す盤面・見えているカード・合法手。aliases は書き足される。 */
 export function viewFor(state: GameState, viewer: PlayerId, options: ViewOptions): PlayerView {
   const actionPlayerId = getActionPlayerId(state);
-  const legal = actionPlayerId === viewer ? getLegalActions(state) : [];
+  const legal =
+    actionPlayerId === viewer ? [...getLegalActions(state), ...(options.extraLegal?.(state) ?? []).filter((a) => (a as { playerId?: PlayerId }).playerId === viewer)] : [];
   const visible = visibleInstanceIds(state, viewer, legal);
   forgetHiddenAliases(state, viewer, options.aliases, visible);
   const ctx: Ctx = {

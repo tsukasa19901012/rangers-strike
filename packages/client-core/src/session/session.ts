@@ -272,7 +272,8 @@ export class GameSession {
   /**
    * The person picks 合体 materials when a card's effect brings out a fusion unit and the materials fit
    * two or more ways (engine GameState.fusionPickPlayers; 2026-12-16 「効果の合体でも出す」). Only the person's
-   * side in a CPU match: the CPU, autoplay (humanLevel) and 対人戦 (RemoteSession) keep picking automatically.
+   * side in a CPU match: the CPU and autoplay (humanLevel) keep picking automatically. 対人戦 (RemoteSession) takes
+   * the server's board, where both players pick (engine match.ts, 2026-12-16 「対人戦にも入れて」).
    */
   protected withFusionPickers(state: GameState): GameState {
     if (this.options.humanLevel) {

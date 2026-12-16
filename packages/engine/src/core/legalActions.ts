@@ -2786,7 +2786,8 @@ function wingHoldHasAttackTarget(state: GameState, playerId: PlayerId, instanceI
 /**
  * 合体ユニットの素材を選ぶ窓を開く手（pick_fusion_materials）。素材の組み合わせが2通り以上あり、そのカードをいまラッシュできるときだけ。
  * getLegalActions には入れない（CPU・シミュレーションはこれまでどおり素材を自動で決める）。GUI（packages/client-core の
- * GameSession.humanOptions）が合法手に足して、そのカードのラッシュのかわりに使う（2026-12-16 の要望）。
+ * GameSession.humanOptions）が合法手に足して、そのカードのラッシュのかわりに使う（2026-12-16 の要望）。対人戦はサーバーが
+ * 選べる手に足す（match/match.ts matchLegalActions。2026-12-16「対人戦にも入れて」）。
  */
 export function getFusionPickActions(state: GameState): Extract<GameAction, { type: "pick_fusion_materials" }>[] {
   if (state.winner || state.phase !== "rush") return [];

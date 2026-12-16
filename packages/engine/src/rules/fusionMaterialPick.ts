@@ -13,7 +13,10 @@
  *
  * 2026-12-16「効果の合体でも出す」「1通りしか無い場合は自動でオッケー」: 効果で合体ユニットを出すとき（パーツキャリアー等。
  * rules/effectRush.ts continuePendingEffectRush）も、組み合わせが2通り以上なら同じ窓を開く（openEffectRushFusionPick）。
- * 効果の処理の途中で開くので、開くのは GameState.fusionPickPlayers のプレイヤー（CPU 戦の人の側）だけ。CPU と対人戦は自動のまま。
+ * 効果の処理の途中で開くので、開くのは GameState.fusionPickPlayers のプレイヤー（CPU 戦の人の側、対人戦の両者）だけ。CPU は自動のまま。
+ *
+ * 2026-12-16「対人戦にも入れて」: 対人戦（match/match.ts）は、サーバーが選べる手に pick_fusion_materials を足し
+ * （matchLegalActions）、盤面の fusionPickPlayers を両者にする。それより前に作った部屋は自動のまま（操作の記録を作り直せるように）。
  */
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
