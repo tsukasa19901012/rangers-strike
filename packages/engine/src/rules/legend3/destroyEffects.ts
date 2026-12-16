@@ -37,7 +37,9 @@ export function resolveLegend3OnBattleWin(
 ): BattleWinOutcome {
   const attackerId = pending.attackerPlayerId;
   const ownTurn = state.activePlayer === attackerId;
-  const attacker = findInZone(state.players[attackerId], "battle", pending.attackerInstanceId);
+  const attacker =
+    findInZone(state.players[attackerId], "battle", pending.attackerInstanceId) ??
+    findInZone(state.players[attackerId], "rush", pending.attackerInstanceId); // ウイングはラッシュエリアからアタックする
   if (!attacker) return { state, logs: [] };
 
   let nextState = state;

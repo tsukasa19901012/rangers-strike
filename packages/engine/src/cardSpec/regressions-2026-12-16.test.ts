@@ -226,3 +226,32 @@ describe("レジストを持つユニットを撃破しても「撃破したと�
     expect(choiceIds(after).sort()).toEqual(["SPEC-E500:e0", "SPEC-E500:e2"]);
   });
 });
+
+describe("ウイングでアタックするユニットにも、アタックの制限が働く（全量テストで見つけた不具合）", () => {
+  const W_S = sUnit("SPEC-WS", { bp: 5000, sp: undefined, powerCost: 2, keywords: ["wing"] } as never);
+  const canAttack = (s: GameState, attacker: string, defender: string): boolean =>
+    legal(s).some((a) => a.type === "battle" && a.attackerInstanceId === attacker && a.defenderInstanceId === defender);
+
+  it("RS-224 トータスハンマー: ウイングの S ユニットでもアタックできない（出典: RS-224 本文「※これはSユニットにアタックされない」）", () => {
+    let s = st({ phase: "battle", turn: 3, player1: { rush: [inst("SPEC-WS", "w")], deck: deckCards(3) }, player2: { battle: [inst("RS-224", "t"), inst("SPEC-E500", "e")], deck: deckCards(3, "e") } }, [...DEFS, W_S]);
+    s = act(s, { type: "hold_for_wing", playerId: "player1", instanceId: "SPEC-WS:w" });
+    expect(canAttack(s, "SPEC-WS:w", "RS-224:t")).toBe(false);
+    expect(canAttack(s, "SPEC-WS:w", "SPEC-E500:e")).toBe(true);
+  });
+
+  it("RS-405 デカブレイク: ウイングでアタックしても BP1000 以下のユニットにはアタックできない（出典: RS-405 本文「※これはBP1000以下のユニットにアタックできない」）", () => {
+    const wingDeka = { ...(st({}).definitions["RS-405"] as object), keywords: ["wing"] } as never;
+    let s = st({ phase: "battle", turn: 3, player1: { rush: [inst("RS-405", "d")], deck: deckCards(3) }, player2: { battle: [inst("SPEC-E1000", "e"), inst("SPEC-B2000", "b")], deck: deckCards(3, "e") } }, [...DEFS, wingDeka, sUnit("SPEC-B2000", { bp: 2000, sp: undefined, powerCost: 2 } as never)]);
+    s = act(s, { type: "hold_for_wing", playerId: "player1", instanceId: "RS-405:d" });
+    expect(canAttack(s, "RS-405:d", "SPEC-E1000:e")).toBe(false);
+    expect(canAttack(s, "RS-405:d", "SPEC-B2000:b")).toBe(true);
+  });
+
+  it("RS-178 サーガス: ウイングで撃破しても【サガスナイパー】の山札を見る選択が開く（出典: RS-178 本文・全量テスト wingDestroyParity）", () => {
+    const wingSagas = { ...(st({}).definitions["RS-178"] as object), keywords: ["wing"] } as never;
+    let s = st({ phase: "battle", turn: 3, player1: { rush: [inst("RS-178", "g")], deck: deckCards(3) }, player2: { battle: [inst("SPEC-E500", "e")], deck: deckCards(3, "e") } }, [...DEFS, wingSagas]);
+    s = act(s, { type: "hold_for_wing", playerId: "player1", instanceId: "RS-178:g" });
+    s = settle(attack(s, "RS-178:g", "SPEC-E500:e"));
+    expect(s.pendingEffectChoice?.effectId).toBe("sagas_sniper");
+  });
+});
