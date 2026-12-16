@@ -58,9 +58,10 @@ export function layoutFilterPanel(m: PanelMetrics, filters: readonly CardFilter[
   const wide = m.right - m.left >= 640;
   const btnH = Math.round(m.lineHeight * 1.34);
   const gap = Math.max(3, Math.round(m.fontPx * 0.43));
-  const padX = Math.max(4, Math.round(m.fontPx * (wide ? 0.7 : 0.43)));
+  const padX = Math.max(4, Math.round(m.fontPx * (wide ? 0.55 : 0.43)));
   const pad = Math.max(6, Math.round(m.fontPx * 1.0));
-  const checkW = measureText(CHECK, m.fontPx);
+  // Room for the ✓ a chosen button gets (the glyph is narrower than measureText's full-width guess).
+  const checkW = Math.round(m.fontPx * 0.9);
   const rect: Rect = wide
     ? { x: m.left, y: m.top, w: m.right - m.left, h: 0 }
     : { x: 0, y: m.top, w: m.width, h: m.bottom - m.top };
