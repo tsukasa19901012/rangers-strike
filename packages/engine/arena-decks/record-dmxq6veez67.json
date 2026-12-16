@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxq6veez67",
+  "name": "対戦記録のデッキ（オメデトロフィー・マジブルー・レッドホーク）",
+  "source": "本番の対戦記録 custom:dmxq6veez67",
+  "entries": [
+    {
+      "cardId": "PR-019",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-241",
+      "count": 2
+    },
+    {
+      "cardId": "RS-280",
+      "count": 3
+    },
+    {
+      "cardId": "RS-335",
+      "count": 1
+    },
+    {
+      "cardId": "RS-345",
+      "count": 2
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "RS-537",
+      "count": 2
+    },
+    {
+      "cardId": "RS-676",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-023",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 2
+    }
+  ]
+}

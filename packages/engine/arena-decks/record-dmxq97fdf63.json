@@ -1,0 +1,151 @@
+{
+  "id": "record-dmxq97fdf63",
+  "name": "対戦記録のデッキ（蒸着・赤射・焼結）",
+  "source": "本番の対戦記録 custom:dmxq97fdf63",
+  "entries": [
+    {
+      "cardId": "RM-001",
+      "count": 3
+    },
+    {
+      "cardId": "RM-002",
+      "count": 3
+    },
+    {
+      "cardId": "RM-003",
+      "count": 3
+    },
+    {
+      "cardId": "RM-018",
+      "count": 3
+    },
+    {
+      "cardId": "RM-019",
+      "count": 3
+    },
+    {
+      "cardId": "RM-020",
+      "count": 1
+    },
+    {
+      "cardId": "RM-021",
+      "count": 2
+    },
+    {
+      "cardId": "RM-022",
+      "count": 3
+    },
+    {
+      "cardId": "RM-023",
+      "count": 3
+    },
+    {
+      "cardId": "RM-024",
+      "count": 3
+    },
+    {
+      "cardId": "RM-025",
+      "count": 3
+    },
+    {
+      "cardId": "RM-026",
+      "count": 3
+    },
+    {
+      "cardId": "RM-027",
+      "count": 3
+    },
+    {
+      "cardId": "RM-028",
+      "count": 3
+    },
+    {
+      "cardId": "RM-029",
+      "count": 3
+    },
+    {
+      "cardId": "RM-030",
+      "count": 3
+    },
+    {
+      "cardId": "RM-031",
+      "count": 3
+    },
+    {
+      "cardId": "RM-032",
+      "count": 3
+    },
+    {
+      "cardId": "SM-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-082",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-085",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-086",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-082",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-094",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-085",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-086",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-087",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-068",
+      "count": 3
+    }
+  ]
+}
