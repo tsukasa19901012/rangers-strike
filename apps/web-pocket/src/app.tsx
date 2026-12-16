@@ -903,12 +903,16 @@ export default function App() {
         return true;
       }
       const chip = deck.chips.findIndex((c) => inside(c.rect, p));
-      const spot = deck.menu ? null : inside(b.menu, p) ? "menu" : inside(b.prev, p) ? "prev" : inside(b.next, p) ? "next" : chip >= 0 ? `chip${chip}` : null;
+      const panel = !deck.menu ? deck.filterPanel : undefined;
+      const spot = deck.menu || panel ? null : inside(b.menu, p) ? "menu" : inside(b.prev, p) ? "prev" : inside(b.next, p) ? "next" : chip >= 0 ? `chip${chip}` : null;
       setHot(spot);
       let hover: LogicalInput | null = null;
       if (deck.menu) {
         const row = deck.menu.rows.findIndex((r) => inside(r.rect, p));
         if (row >= 0) hover = input.select(row, false);
+      } else if (panel) {
+        const item = panel.items.find((i) => inside(i.rect, p));
+        if (item) hover = input.select(item.index, false);
       } else {
         const tile = tileAt();
         if (tile) hover = input.focusTile(tile.row, tile.slot, false);
@@ -920,6 +924,7 @@ export default function App() {
       return dispatch(hover) || true;
     }
     if (e.kind === "wheel") {
+      if (!deck.menu && deck.filterPanel) return dispatch(input.scroll("rows", (e.dy ?? 0) > 0 ? 1 : -1));
       if (deck.menu) return dispatch((e.dy ?? 0) > 0 ? input.next : input.prev);
       return dispatch((e.dy ?? 0) > 0 ? input.next : input.prev);
     }
@@ -930,12 +935,13 @@ export default function App() {
     const down = pressed;
     pressed = null;
     // A vertical swipe over a long menu (the start menu's starter decks) pages it: a phone has no wheel.
-    if (down && deck.menu && inside(deck.menu.rect, down) && Math.abs(down.y - e.y) > 30 && Math.abs(down.y - e.y) > Math.abs(down.x - e.x)) {
+    const swipeArea = deck.menu?.rect ?? deck.filterPanel?.body;
+    if (down && swipeArea && inside(swipeArea, down) && Math.abs(down.y - e.y) > 30 && Math.abs(down.y - e.y) > Math.abs(down.x - e.x)) {
       return dispatch(input.scroll("rows", down.y > e.y ? 1 : -1));
     }
     if (!down || Math.abs(down.x - e.x) + Math.abs(down.y - e.y) > 12) return false;
     hoverKey = "";
-    if (deck.menu) return dispatch(e.button === 2 ? input.cancel : hitTestDeck(deck, p));
+    if (deck.menu || deck.filterPanel) return dispatch(e.button === 2 ? input.cancel : hitTestDeck(deck, p));
     // Any tap closes the whole card text; a tap on a detail panel that left some out opens it.
     if (fullText()) {
       setFullText(false);
