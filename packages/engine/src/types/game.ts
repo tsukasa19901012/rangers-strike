@@ -906,7 +906,13 @@ export type PendingEffectChoice = {
   /** プロモーションカードの選択の続き（rules/promo。カードごとの値をモジュール側で読む）。 */
   promoMeta?: Readonly<Record<string, unknown>>;
   /** 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 素材にできるカードの組み合わせ。 */
-  fusionPickMeta?: { sets: string[][] };
+  fusionPickMeta?: {
+    sets: string[][];
+    /** 候補が多いとき（sets は2組だけ）: 素材にできそうなカード。選べるかはその都度確かめる（rules/zord.ts fusionPickStep）。 */
+    candidates?: string[];
+    /** 効果で合体ユニットを出すとき（rules/effectRush.ts）の窓。確定すると効果のラッシュを続け、やめるとそのカードは出さない。 */
+    effectRush?: true;
+  };
   /** スペシャルメタルエディション RM-001〜RM-021 の選択の続き（rules/rm/rm1Effects.ts）。 */
   rm1Meta?: {
     /** RM-006: 選べる数（「メカ」「人型」の自軍ユニットの数）。 */
@@ -1436,6 +1442,11 @@ export type GameState = {
    * 山札のシャッフルや無作為な選択はこれから作る乱数で行い、同じ状態・同じアクションなら同じ結果になる。
    */
   rngState?: number;
+  /**
+   * 効果で合体ユニットを出すとき、素材の組み合わせが2通り以上なら素材を選ぶ窓を開くプレイヤー（rules/fusionMaterialPick.ts）。
+   * CPU 戦の人の側だけ（client-core の GameSession が入れる）。CPU と対人戦は入れず、これまで通り素材を自動で決める。
+   */
+  fusionPickPlayers?: PlayerId[];
   /** ストライク宣言後の守り側応答ウィンドウ。 */
   pendingStrike?: PendingStrike;
   /** 攻撃宣言後の守り側応答ウィンドウ。 */

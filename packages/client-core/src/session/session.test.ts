@@ -20,6 +20,16 @@ function newSession(seed: number, lines: string[] = []) {
 }
 
 describe("GameSession", () => {
+  it("lets only the person pick 合体 materials for effect fusion (2026-12-16 「効果の合体でも出す」); autoplay keeps it automatic", () => {
+    const session = newSession(1);
+    expect(session.state.fusionPickPlayers).toEqual([HUMAN]);
+    const { fusionPickPlayers: _drop, ...shared } = session.state;
+    session.loadState(shared as typeof session.state);
+    expect(session.state.fusionPickPlayers).toEqual([HUMAN]);
+    const auto = new GameSession({ engine: testEngine, humanDeck: "abarenoh", cpuDeck: "dekaranger", seed: 1, cpuLevel: 1, humanLevel: 1, clock: () => 0 });
+    expect(auto.state.fusionPickPlayers).toBeUndefined();
+  });
+
   it("lists only the human's legal actions with Japanese labels", () => {
     const session = newSession(1);
     const owner = session.turnOwner();

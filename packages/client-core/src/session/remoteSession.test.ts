@@ -116,6 +116,8 @@ describe("RemoteSession: 同じプロセスのサーバーと最後まで", () =
   it.each([0, 1, 2, 3])("試合 %i: 両者の画面がサーバーと同じ盤面のまま決着まで進む", async (g) => {
     const { server, sessions, problems, moves } = await playRemote(g, { roundTrip: g % 2 === 1 });
     expect(problems).toEqual([]);
+    // 対人戦では合体の素材は自動で決める（効果の合体の素材を選ぶ窓は CPU 戦の人の側だけ）。
+    for (const s of sessions) expect(s.state.fusionPickPlayers).toBeUndefined();
     expect(server.match.status).toBe("finished");
     expect(server.match.result?.reason).toBe("win");
     expect(moves).toBeGreaterThan(50);

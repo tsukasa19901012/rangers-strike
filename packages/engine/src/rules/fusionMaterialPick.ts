@@ -10,10 +10,14 @@
  *   カードは選べない）。
  * - 確定できるのは、選んだカードがちょうど合体がそろう組み合わせになったときだけ。
  * - 確定すると、選んだ素材を PlayerState.fusionMaterialPick に記録してラッシュする（ラッシュの処理は記録した素材だけを使う）。
+ *
+ * 2026-12-16「効果の合体でも出す」「1通りしか無い場合は自動でオッケー」: 効果で合体ユニットを出すとき（パーツキャリアー等。
+ * rules/effectRush.ts continuePendingEffectRush）も、組み合わせが2通り以上なら同じ窓を開く（openEffectRushFusionPick）。
+ * 効果の処理の途中で開くので、開くのは GameState.fusionPickPlayers のプレイヤー（CPU 戦の人の側）だけ。CPU と対人戦は自動のまま。
  */
 import type { GameAction } from "../types/actions";
-import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { listFusionMaterialSets, requiresAllFusionPartners } from "./zord";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
+import { fusionPickCandidates, fusionPickIsLarge, fusionPickStep, listFusionMaterialSets, requiresAllFusionPartners } from "./zord";
 import { registerPromoChoice } from "./promo/promoRegistry";
 
 export const FUSION_PICK_EFFECT_ID = "fusion_material_pick";
@@ -37,9 +41,19 @@ function rushSourceId(action: GameAction): string | undefined {
   return undefined;
 }
 
+/** 出すカード（手札。効果で出すときは山札・コマンドゾーン・パワーゾーン・捨札のこともある）。 */
+function findRushingCard(state: GameState, playerId: PlayerId, instanceId: string): CardInstance | undefined {
+  const player = state.players[playerId];
+  for (const zone of ["hand", "deck", "command", "power", "discard"] as const) {
+    const card = player[zone].find((c) => c.instanceId === instanceId);
+    if (card) return card;
+  }
+  return undefined;
+}
+
 function materialSets(state: GameState, playerId: PlayerId, instanceId: string): string[][] {
   const player = state.players[playerId];
-  const card = player.hand.find((c) => c.instanceId === instanceId);
+  const card = findRushingCard(state, playerId, instanceId);
   if (!card || !requiresAllFusionPartners(card.cardId)) return [];
   return listFusionMaterialSets(player, state.definitions, card.cardId, instanceId);
 }
@@ -67,8 +81,21 @@ export function fusionPickActionsFrom(
   return out;
 }
 
-function refreshPick(pending: PendingEffectChoice, selected: string[]): PendingEffectChoice {
-  const sets = pending.fusionPickMeta!.sets;
+function refreshPick(state: GameState, pending: PendingEffectChoice, selected: string[]): PendingEffectChoice {
+  const meta = pending.fusionPickMeta!;
+  if (meta.candidates) {
+    // 候補が多いとき（組を全部は作れない）: 選んだカードと合わせて合体がそろう組があるかを、その都度確かめる。
+    const { valid, complete } = fusionPickStep(
+      state.players[pending.playerId],
+      state.definitions,
+      pending.sourceCardId!,
+      pending.sourceInstanceId!,
+      meta.candidates,
+      selected,
+    );
+    return { ...pending, selectedInstanceIds: selected, validInstanceIds: valid, mayConfirm: complete || undefined };
+  }
+  const sets = meta.sets;
   const fits = sets.filter((set) => selected.every((id) => set.includes(id)));
   const valid = [...new Set(fits.flat())].filter((id) => !selected.includes(id));
   const complete = fits.some((set) => set.length === selected.length);
@@ -76,12 +103,20 @@ function refreshPick(pending: PendingEffectChoice, selected: string[]): PendingE
 }
 
 /** 素材を選ぶ窓を開く。組み合わせが2通り以上なければ null。 */
-export function openFusionMaterialPick(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {
+export function openFusionMaterialPick(
+  state: GameState,
+  playerId: PlayerId,
+  instanceId: string,
+  opts: { effectRush?: boolean; optional?: boolean } = {},
+): GameState | null {
   const sets = materialSets(state, playerId, instanceId);
   if (sets.length < 2) return null;
-  const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId)!;
-  const max = Math.max(...sets.map((s) => s.length));
+  const card = findRushingCard(state, playerId, instanceId)!;
+  const candidates = fusionPickCandidates(state.players[playerId], state.definitions, card.cardId, instanceId);
+  const large = fusionPickIsLarge(candidates);
+  const max = large ? candidates.length : Math.max(...sets.map((s) => s.length));
   const pending: PendingEffectChoice = refreshPick(
+    state,
     {
       playerId,
       phasePlayerId: state.activePlayer,
@@ -92,14 +127,29 @@ export function openFusionMaterialPick(state: GameState, playerId: PlayerId, ins
       validInstanceIds: [],
       selectCount: 1,
       multiPick: { limit: max },
-      optional: true,
-      fusionPickMeta: { sets },
+      optional: opts.optional ?? true,
+      fusionPickMeta: {
+        sets,
+        ...(large ? { candidates } : {}),
+        ...(opts.effectRush ? { effectRush: true as const } : {}),
+      },
     },
     [],
   );
   const player = state.players[playerId];
   const { fusionMaterialPick: _drop, ...rest } = player;
   return { ...state, players: { ...state.players, [playerId]: rest }, pendingEffectChoice: pending };
+}
+
+/**
+ * 効果で合体ユニットを出す直前（rules/effectRush.ts）: そのプレイヤーが素材を選ぶ側（GameState.fusionPickPlayers）で、
+ * まだ素材を選んでおらず、組み合わせが2通り以上あれば、素材を選ぶ窓を開いた状態を返す。それ以外は null（素材は自動で決める）。
+ * 窓を閉じるまで、効果のラッシュは止まる（窓は効果の処理を止める選択として扱われる）。
+ */
+export function openEffectRushFusionPick(state: GameState, playerId: PlayerId, instanceId: string, forced: boolean): GameState | null {
+  if (!state.fusionPickPlayers?.includes(playerId)) return null;
+  if (state.players[playerId].fusionMaterialPick?.instanceId === instanceId) return null;
+  return openFusionMaterialPick(state, playerId, instanceId, { effectRush: true, optional: !forced });
 }
 
 /** 確定: 選んだ素材を記録して窓を閉じる。ラッシュは呼び出し側（core/applyAction.ts）が行う。 */
@@ -127,10 +177,18 @@ registerPromoChoice(
     const pending = state.pendingEffectChoice!;
     if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
     const selected = [...(pending.selectedInstanceIds ?? []), instanceId];
-    return { state: { ...state, pendingEffectChoice: refreshPick(pending, selected) } };
+    return { state: { ...state, pendingEffectChoice: refreshPick(state, pending, selected) } };
   },
-  // 選ぶのをやめる: ラッシュしない（カードは手札のまま）。
-  (state) => ({ state: { ...state, pendingEffectChoice: undefined } }),
+  // 選ぶのをやめる: ラッシュしない（カードは手札のまま）。効果で出すときは、そのカードを出す予定から外す。
+  (state) => {
+    const pending = state.pendingEffectChoice!;
+    const rush = state.pendingEffectRush;
+    if (pending.fusionPickMeta?.effectRush && rush) {
+      const queue = rush.queue.filter((id) => id !== pending.sourceInstanceId);
+      return { state: { ...state, pendingEffectChoice: undefined, pendingEffectRush: { ...rush, queue } } };
+    }
+    return { state: { ...state, pendingEffectChoice: undefined } };
+  },
   // 確定は core/applyAction.ts（ラッシュまで続ける）。ここは確定できるかの判定（canConfirmPromoChoice）のための登録。
   () => ({ error: "fusion_pick_confirm_in_apply_action" }),
 );

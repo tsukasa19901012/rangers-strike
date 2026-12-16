@@ -14,6 +14,7 @@ import { getCardDocument } from "../dsl/dslCatalog";
 import { parseZordFusionLine } from "../../../cards/src/pipeline/fusionPartners";
 import { applyAction } from "../core/applyAction";
 import { resolveZordFusionRoutes } from "../dsl/zordBridge";
+import { startEffectRush } from "../rules/effectRush";
 import { DEFS, choiceIds, inst, pick, playOp, powerCards, releasedCat, rushBoard, rushFromHand, settle, sUnit, zoneOf, type Cat } from "./XG6-001-022.helpers";
 
 type Def = { name: string; type: string; category: string | string[]; powerCost: string | number; size?: string; text?: string; rushAdditionalCondition?: { conditionId?: string } };
@@ -51,6 +52,74 @@ function rushes(unitId: string, materials: string[]): { ok: boolean; why?: strin
   if (at !== "rush" && at !== "battle") return { ok: false, why: `unit in ${at}` };
   const left = materials.map((id, i) => [id, zoneOf(r.state, "player1", `${id}:m${i}`)] as const).filter(([, z]) => z === "rush" || z === "battle");
   if (left.length) return { ok: false, why: `still on field: ${left.map(([id]) => id).join(",")}` };
+  return { ok: true };
+}
+
+/**
+ * 効果で（必要パワーと追加条件を満たして）手札の unitId を出す（パーツキャリアー・ゴーゴーチェンジ等。rules/effectRush.ts）。
+ * pickers: 素材を選ぶ窓を開くプレイヤー（GameState.fusionPickPlayers。CPU 戦の人の側）。
+ */
+function effectRushBoard(unitId: string, base: string[], extra: string[], pickers: ("player1" | "player2")[]): GameState {
+  const s = { ...board(unitId, base, extra), fusionPickPlayers: pickers };
+  return startEffectRush(s, {
+    playerId: "player1",
+    phasePlayerId: "player1",
+    effectId: "test_effect_rush",
+    sourceCardId: unitId,
+    fromZone: "hand",
+    candidates: [`${unitId}:u`],
+    maxCount: 1,
+    requireConditions: true,
+    mandatory: true,
+    forced: true,
+  });
+}
+
+/** 効果で出したあとの結果: 出したユニットがラッシュエリアにいて、used の素材だけがフィールドを離れたか。 */
+function effectRushResult(s: GameState, unitId: string, used: string[], kept: string[]): { ok: boolean; why?: string } {
+  const done = settle(s);
+  // 出したユニットの「ラッシュしたとき」の窓（天雷旋風神の並べ替え等）は開いていてよい。素材を選ぶ窓だけは閉じていること。
+  if (done.pendingEffectChoice?.effectId === "fusion_material_pick") return { ok: false, why: "pick window still open" };
+  if (zoneOf(done, "player1", `${unitId}:u`) !== "rush") return { ok: false, why: `unit in ${zoneOf(done, "player1", `${unitId}:u`)}` };
+  const onField = (iid: string) => ["rush", "battle"].includes(zoneOf(done, "player1", iid) ?? "");
+  const stay = used.filter(onField);
+  const gone = kept.filter((iid) => !onField(iid));
+  if (stay.length || gone.length) return { ok: false, why: `not used ${stay.join(",")} / used ${gone.join(",")}` };
+  return { ok: true };
+}
+
+/** 効果で出すとき、素材を選ぶ窓で extra の組を選んで確定すると、extra の素材だけを使って出す（2026-12-16「効果の合体でも出す」）。 */
+function effectRushPicksExtra(unitId: string, base: string[], extra: string[]): { ok: boolean; why?: string } {
+  let s = effectRushBoard(unitId, base, extra, ["player1"]);
+  if (s.pendingEffectChoice?.effectId !== "fusion_material_pick") return { ok: false, why: "no pick window" };
+  if (s.pendingEffectChoice.optional) return { ok: false, why: "forced effect rush should not be skippable" };
+  for (const [i, id] of extra.entries()) {
+    const iid = `${id}:n${i}`;
+    if (!s.pendingEffectChoice?.validInstanceIds.includes(iid)) return { ok: false, why: `${iid} not selectable` };
+    const r = applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: iid });
+    if (!r.ok) return { ok: false, why: `choose ${iid}: ${r.error}` };
+    s = r.state!;
+  }
+  const r = applyAction(s, { type: "confirm_effect_choice", playerId: "player1" });
+  if (!r.ok) return { ok: false, why: `confirm: ${r.error}` };
+  return effectRushResult(
+    r.state!,
+    unitId,
+    extra.map((id, i) => `${id}:n${i}`),
+    base.map((id, i) => `${id}:m${i}`),
+  );
+}
+
+/** 効果で出すとき、窓を出さずに素材を自動で決めて出す（組み合わせが1通り、または CPU・対人戦）。 */
+function effectRushAuto(unitId: string, base: string[], extra: string[], pickers: ("player1" | "player2")[]): { ok: boolean; why?: string } {
+  const s = effectRushBoard(unitId, base, extra, pickers);
+  if (s.pendingEffectChoice?.effectId === "fusion_material_pick") return { ok: false, why: "pick window opened" };
+  const done = settle(s);
+  if (zoneOf(done, "player1", `${unitId}:u`) !== "rush") return { ok: false, why: `unit in ${zoneOf(done, "player1", `${unitId}:u`)}` };
+  const onField = (iid: string) => ["rush", "battle"].includes(zoneOf(done, "player1", iid) ?? "");
+  const all = [...base.map((id, i) => `${id}:m${i}`), ...extra.map((id, i) => `${id}:n${i}`)];
+  const used = all.filter((iid) => !onField(iid)).length;
+  if (used !== base.length) return { ok: false, why: `used ${used} materials, expected ${base.length}` };
   return { ok: true };
 }
 
@@ -205,6 +274,15 @@ describe("全ての合体ユニットの合体の組み合わせ", () => {
         });
       }
       const basePattern = patterns(unitId)[0]!.materials;
+      it("効果で出すとき（追加条件を満たして）、組み合わせが1通りなら窓を出さずに素材を自動で決める", () => {
+        expect(effectRushAuto(unitId, basePattern, [], ["player1"])).toEqual({ ok: true });
+      });
+      it("効果で出すとき、同じ素材がもう1組あれば素材を選ぶ窓を出し、選んだ組だけを使う", () => {
+        expect(effectRushPicksExtra(unitId, basePattern, basePattern)).toEqual({ ok: true });
+      });
+      it("効果で出すとき、CPU・対人戦（素材を選ぶ側でない）は、素材がもう1組あっても自動で決める", () => {
+        expect(effectRushAuto(unitId, basePattern, basePattern, [])).toEqual({ ok: true });
+      });
       for (const p of [...patterns(unitId).slice(1), ...multiAliasPatterns(unitId).filter((x) => x.expected)]) {
         it(`基本の素材もあるとき、素材を選ぶ窓で選んだ組だけを使う（${p.name}）`, () => {
           expect(picksExtra(unitId, basePattern, p.materials)).toEqual({ ok: true });

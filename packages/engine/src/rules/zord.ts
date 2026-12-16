@@ -335,6 +335,32 @@ export function listFusionMaterialSets(
   rushingCardId: string,
   rushingInstanceId: string,
 ): string[][] {
+  const candidates = fusionPickCandidates(player, definitions, rushingCardId, rushingInstanceId);
+  if (candidates.length > FUSION_PICK_CANDIDATE_LIMIT) {
+    // 候補が多いとき（2組の素材がそろっている PR-013 スーパーダイボウケン等）は、組を全部は作らない（数が多すぎる）。
+    // 素材を選ぶ窓は fusionPickStep で、選んだカードを含む組があるかをその都度確かめる。ここは窓を開くか（2通り以上か）のための2組まで。
+    const first = findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, []);
+    if (!first) return [];
+    const other = candidates.find((id) => !first.includes(id) && findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, [id]));
+    if (!other) return [first];
+    return [first, findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, [other])!];
+  }
+  const sets: string[][] = [];
+  // 候補が少なければ、全ての部分集合を素材を探す処理で確かめる（手札・コマンドゾーンの特別な素材もそのまま見られる）。
+  for (let mask = 1; mask < 1 << candidates.length; mask++) {
+    const ids = candidates.filter((_, bit) => (mask >> bit) & 1);
+    if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) sets.push(ids);
+  }
+  return sets.sort((a, b) => a.length - b.length);
+}
+
+/** 合体の素材にできそうなカード（場・コマンドゾーン、XG4-008 のための手札のユニット）。 */
+export function fusionPickCandidates(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+): string[] {
   if (!requiresAllFusionPartners(rushingCardId)) return [];
   const slots = resolveZordFusionPartnerSlots(rushingCardId);
   const printed = [...new Set([...slots.flat(), ...[...resolveZordFusionSlotAlternatives(rushingCardId).values()].flat(2)])];
@@ -353,24 +379,47 @@ export function listFusionMaterialSets(
   };
   for (const zone of zones) for (const card of player[zone]) consider(card);
   for (const card of player.hand) if (getDefinition(definitions, card.cardId)?.type === "unit") consider(card);
-  const sets: string[][] = [];
-  if (candidates.length <= FUSION_PICK_CANDIDATE_LIMIT) {
-    // 候補が少なければ、全ての部分集合を素材を探す処理で確かめる（手札・コマンドゾーンの特別な素材もそのまま見られる）。
-    for (let mask = 1; mask < 1 << candidates.length; mask++) {
-      const ids = candidates.filter((_, bit) => (mask >> bit) & 1);
-      if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) sets.push(ids);
-    }
-  } else {
-    // 候補が多いとき（2組の素材がそろっている PR-013 スーパーダイボウケン等）は、枠ごとに当てはまるカードを1枚ずつ割り当てた組だけを
-    // 作って確かめる（全ての部分集合だと数が多すぎる。以前は候補を12枚で打ち切っていたので、13枚目からの素材を選べなかった）。
-    const order = new Map(candidates.map((id, i) => [id, i]));
-    for (const ids of fusionSlotAssignments(player, definitions, rushingCardId, rushingInstanceId, candidates)) {
-      const sorted = [...ids].sort((a, b) => order.get(a)! - order.get(b)!);
-      if (sets.some((set) => set.length === sorted.length && set.every((id, i) => id === sorted[i]))) continue;
-      if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, sorted)) sets.push(sorted);
-    }
+  return candidates;
+}
+
+/** 候補がこれより多いか（素材を選ぶ窓で、組を全部は作らずに fusionPickStep で確かめるか）。 */
+export function fusionPickIsLarge(candidates: readonly string[]): boolean {
+  return candidates.length > FUSION_PICK_CANDIDATE_LIMIT;
+}
+
+/**
+ * 素材を選ぶ窓（候補が多いとき）: いま選んだカード selected に足して選べるカードと、selected だけで合体がそろうか。
+ * 選べるのは、selected と合わせて合体がそろう組があるカードだけ。
+ */
+export function fusionPickStep(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  candidates: readonly string[],
+  selected: readonly string[],
+): { valid: string[]; complete: boolean } {
+  const valid = candidates.filter(
+    (id) => !selected.includes(id) && !!findFusionSetWith(player, definitions, rushingCardId, rushingInstanceId, candidates, [...selected, id]),
+  );
+  const complete = selected.length > 0 && !!collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, selected);
+  return { valid, complete };
+}
+
+/** required のカードをすべて含んで合体がそろう組を1つ探す（なければ null）。 */
+function findFusionSetWith(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  candidates: readonly string[],
+  required: readonly string[],
+): string[] | null {
+  if (required.length > 0 && collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, required)) return [...required];
+  for (const ids of fusionSlotAssignments(player, definitions, rushingCardId, rushingInstanceId, candidates, required)) {
+    if (collectFusionMaterialsFrom(player, definitions, rushingCardId, rushingInstanceId, ids)) return ids;
   }
-  return sets.sort((a, b) => a.length - b.length);
+  return null;
 }
 
 /** 作る組の上限（同じ名前のカードが多いときに数えすぎない）。 */
@@ -386,8 +435,11 @@ function fusionSlotAssignments(
   rushingCardId: string,
   rushingInstanceId: string,
   candidates: readonly string[],
+  required: readonly string[] = [],
 ): string[][] {
-  const cards = candidates
+  // 必ず含めるカード（required）を先に試す（その組がなければ早く分かる）。
+  const ordered = [...required.filter((id) => candidates.includes(id)), ...candidates.filter((id) => !required.includes(id))];
+  const cards = ordered
     .map((id) => [...player.rush, ...player.battle, ...player.command, ...player.hand].find((c) => c.instanceId === id))
     .filter((c): c is CardInstance => Boolean(c));
   const slots = resolveZordFusionPartnerSlots(rushingCardId);
@@ -402,9 +454,14 @@ function fusionSlotAssignments(
     const fill = (slotIndex: number, covered: Set<number>, used: string[]) => {
       if (out.length >= FUSION_ASSIGNMENT_LIMIT) return;
       if (slotIndex >= flat.length) {
-        out.push([...used]);
+        if (required.every((id) => used.includes(id))) out.push([...used]);
         return;
       }
+      // 残りの枠より、まだ使っていない必ず含めるカードが多ければ、この先に組はない。
+      const missing = required.filter((id) => !used.includes(id)).length;
+      let open = 0;
+      for (let i = slotIndex; i < flat.length; i++) if (!covered.has(i)) open++;
+      if (missing > open) return;
       if (covered.has(slotIndex)) {
         fill(slotIndex + 1, covered, used);
         return;
@@ -434,7 +491,7 @@ function fusionSlotAssignments(
   const extraNames = fusionExtraMaterialNames(definitions, rushingCardId);
   for (const card of cards) {
     const def = getDefinition(definitions, card.cardId);
-    if (def && extraNames.has(canonicalCardName(def.name))) out.push([card.instanceId]);
+    if (def && extraNames.has(canonicalCardName(def.name)) && required.every((id) => id === card.instanceId)) out.push([card.instanceId]);
   }
   return out;
 }

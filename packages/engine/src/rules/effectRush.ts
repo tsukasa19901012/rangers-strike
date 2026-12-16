@@ -37,6 +37,7 @@ import {
 } from "../events/emitUnitRushed";
 import { rushAdditionalConditionApplies } from "./bkOperationTurnRules";
 import { promoteDeferredBattleEntry } from "./battleEntry";
+import { openEffectRushFusionPick } from "./fusionMaterialPick";
 import { appendResumeChoice, openEffectChoice, suppressesDeployedUnitEffects } from "./pendingChoices";
 import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../dsl/zordBridge";
 import {
@@ -897,6 +898,9 @@ export function continuePendingEffectRush(state: GameState): GameState {
       return openMothershipHold(withHold, plan.holdIds, plan.needed);
     }
     if (plan.kind === "fusion") {
+      // 素材の組み合わせが2通り以上なら、人の側は素材を選ぶ（rules/fusionMaterialPick.ts。確定するとこのカードからまた進める）。
+      const picking = openEffectRushFusionPick(next, pending.playerId, head!, !!pending.forced);
+      if (picking) return withPending(picking, { ...picking.pendingEffectRush!, queue: [head!, ...rest] });
       const applied = applyAllZordFusionMaterials(
         owner,
         next.definitions,

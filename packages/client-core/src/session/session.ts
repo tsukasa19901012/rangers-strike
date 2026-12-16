@@ -92,7 +92,7 @@ export class GameSession {
   constructor(options: SessionOptions) {
     this.engine = options.engine;
     this.options = options;
-    this.state =
+    this.state = this.withFusionPickers(
       options.initialState ??
       options.engine.createStarterGame({
         player1Starter: options.humanDeck,
@@ -101,7 +101,8 @@ export class GameSession {
         player2Deck: options.cpuCards,
         seed: options.seed,
         ...(options.firstPlayer ? { firstPlayer: options.firstPlayer } : {}),
-      });
+      }),
+    );
     this.syncLog();
     this.sampleMemory();
     if (!options.initialState) {
@@ -269,11 +270,25 @@ export class GameSession {
   }
 
   /**
+   * The person picks 合体 materials when a card's effect brings out a fusion unit and the materials fit
+   * two or more ways (engine GameState.fusionPickPlayers; 2026-12-16 「効果の合体でも出す」). Only the person's
+   * side in a CPU match: the CPU, autoplay (humanLevel) and 対人戦 (RemoteSession) keep picking automatically.
+   */
+  protected withFusionPickers(state: GameState): GameState {
+    if (this.options.humanLevel) {
+      if (!state.fusionPickPlayers) return state;
+      const { fusionPickPlayers: _drop, ...rest } = state;
+      return rest as GameState;
+    }
+    return state.fusionPickPlayers?.length === 1 && state.fusionPickPlayers[0] === HUMAN ? state : { ...state, fusionPickPlayers: [HUMAN] };
+  }
+
+  /**
    * Continues from another match's state (a shared board): the log is rebuilt
    * from the loaded state's entries and the CPU timings start over.
    */
   loadState(next: GameState): void {
-    this.state = next;
+    this.state = this.withFusionPickers(next);
     this.actions = null;
     this.lastError = null;
     this.version++;

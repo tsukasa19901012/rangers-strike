@@ -247,6 +247,11 @@ export class RemoteSession extends GameSession {
     return { ok: false, error: "remote" };
   }
 
+  /** 対人戦: the server decides 合体 materials automatically (the screen's board never asks). */
+  protected override withFusionPickers(state: GameState): GameState {
+    return state;
+  }
+
   override loadState(): void {
     // A remote match is the server's: a shared board cannot be loaded into it.
   }

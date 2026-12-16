@@ -3709,8 +3709,11 @@ function applyActionCore(
     case "confirm_effect_choice": {
       // 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 選んだ素材を記録して、そのままラッシュする。
       if (state.pendingEffectChoice?.effectId === FUSION_PICK_EFFECT_ID) {
+        const effectRush = !!state.pendingEffectChoice.fusionPickMeta?.effectRush;
         const confirmed = confirmFusionMaterialPick(state, playerId);
         if (!confirmed) return fail("no_selection");
+        // 効果で出すとき: 選んだ素材で、止めていた効果のラッシュを続ける（rules/effectRush.ts）。
+        if (effectRush) return ok(continuePendingEffectRush(confirmed.state), buildSimpleLogEntry(playerId, "confirm_effect_choice"));
         const rushed = continueFusionRushAfterPick(confirmed.state, playerId, confirmed.instanceId);
         if (!rushed?.ok) return rushed ?? fail("cannot_rush");
         return rushed;

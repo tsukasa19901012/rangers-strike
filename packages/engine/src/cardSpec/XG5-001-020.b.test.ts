@@ -171,6 +171,65 @@ describe("XG5-009 ゴーグルダンプ", () => {
     for (const p of ["XG5-007:j", "XG5-008:t", "XG5-009:d"]) expect(zoneOf(s, "player1", p)).toBe("discard");
     expect(damageOf(s, "player2")).toBe(1);
   });
+
+  // 2026-12-16「効果の合体でも出す」「1通りしか無い場合は自動でオッケー」: 効果で出すときも、素材の組み合わせが2通り以上なら
+  // 素材を選ぶ窓（rules/fusionMaterialPick.ts）を出す。窓を出すのは GameState.fusionPickPlayers の側（CPU 戦の人）だけ。
+  /** ジェット2体（j・j2）・タンク・ダンプで、ダンプの NC でコマンドゾーンのゴーグルロボを選ぶところまで。 */
+  const gogoChange = (opts: { secondJet?: boolean; pickers?: boolean } = {}) => {
+    let s = battle({
+      rush: [inst("XG5-007", "j"), ...(opts.secondJet === false ? [] : [inst("XG5-007", "j2")]), inst("XG5-008", "t"), inst("XG5-009", "d")],
+      command: [released("XG5-006", "robo")],
+      power: powerCards(5),
+    });
+    if (opts.pickers !== false) s = { ...s, fusionPickPlayers: ["player1"] };
+    s = enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
+    s = enter(passEntry(resolveAll(s)), "XG5-009:d");
+    expectChoiceFrom(s, "player1", "XG5-009");
+    return pick(s, "XG5-006:robo");
+  };
+
+  it("XG5-009: NC【ゴーゴーチェンジ】でゴーグルロボを合体で出すとき、同じ素材（ジェット）が2体いれば素材を選ぶ窓を出し、選んだ組（j2・タンク・ダンプ）だけを捨札にする（2026-12-16 要望「効果の合体でも出す」）", () => {
+    let s = gogoChange();
+    expect(s.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
+    expect(s.pendingEffectChoice?.sourceInstanceId).toBe("XG5-006:robo");
+    expect([...(s.pendingEffectChoice?.validInstanceIds ?? [])].sort()).toEqual(["XG5-007:j", "XG5-007:j2", "XG5-008:t", "XG5-009:d"]);
+    expect(s.pendingEffectChoice?.mayConfirm).toBeFalsy();
+    s = pick(s, "XG5-007:j2");
+    // ジェットを1体選んだら、もう1体のジェットは選べない（正しく合体できる組だけ選べる）。
+    expect(s.pendingEffectChoice?.validInstanceIds).not.toContain("XG5-007:j");
+    s = pick(pick(s, "XG5-008:t"), "XG5-009:d");
+    expect(s.pendingEffectChoice?.mayConfirm).toBe(true);
+    s = resolveAll(confirm(s));
+    expect(zoneOf(s, "player1", "XG5-006:robo")).toBe("rush");
+    for (const p of ["XG5-007:j2", "XG5-008:t", "XG5-009:d"]) expect(zoneOf(s, "player1", p)).toBe("discard");
+    expect(zoneOf(s, "player1", "XG5-007:j")).not.toBe("discard");
+    expect(damageOf(s, "player2")).toBe(1);
+  });
+
+  it("XG5-009: NC【ゴーゴーチェンジ】— 素材の組み合わせが1通りなら窓は出さず、自動で合体する（2026-12-16「1通りしか無い場合は自動でオッケー」）", () => {
+    const s = gogoChange({ secondJet: false });
+    expect(s.pendingEffectChoice?.effectId).not.toBe("fusion_material_pick");
+    const done = resolveAll(s);
+    expect(zoneOf(done, "player1", "XG5-006:robo")).toBe("rush");
+    expect(damageOf(done, "player2")).toBe(1);
+  });
+
+  it("XG5-009: NC【ゴーゴーチェンジ】— CPU や対人戦（fusionPickPlayers がない）では、2通りあっても自動で合体する", () => {
+    const s = gogoChange({ pickers: false });
+    expect(s.pendingEffectChoice?.effectId).not.toBe("fusion_material_pick");
+    const done = resolveAll(s);
+    expect(zoneOf(done, "player1", "XG5-006:robo")).toBe("rush");
+    expect(done.players.player1.discard.filter((c) => c.cardId === "XG5-007")).toHaveLength(1);
+    expect(damageOf(done, "player2")).toBe(1);
+  });
+
+  it("XG5-009: NC【ゴーゴーチェンジ】— 素材を選ぶ窓でやめると、ゴーグルロボは出さない（コマンドゾーンのまま。ゴーゴーチェンジは任意）", () => {
+    const s0 = gogoChange();
+    expect(canSkip(s0)).toBe(true);
+    const s = resolveAll(skip(s0));
+    expect(zoneOf(s, "player1", "XG5-006:robo")).toBe("command");
+    expect(damageOf(s, "player2")).toBe(0);
+  });
 });
 
 // ===========================================================================
