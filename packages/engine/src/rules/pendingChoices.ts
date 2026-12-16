@@ -6,7 +6,6 @@ import { deckLookChoice, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
 import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
-import { redRacerPowerCostBonus } from "../core/power";
 import { isSet6LowChoiceEffect, tryResolveSet6LowChoice, trySkipSet6LowChoice } from "./legend1/set6NamedEffects348";
 import {
   beginDestroyTriggerHold,
@@ -5433,10 +5432,8 @@ export function applyEffectChoiceSelect(
             "no_discard",
           );
         }
-        // RS-375 レッドレーサー（2nd）: 自軍エリアにあれば、パワーゾーンから捨札にしたユニットカードの必要パワーは1増えたものとして参照する。
-        const powerCost =
-          powerCostOf(state, discarded, 99) +
-          redRacerPowerCostBonus(state, pending.playerId, discarded.cardId);
+        // RS-375 レッドレーサー（2nd）: 自軍エリアにあれば、パワーゾーンから捨札にしたユニットカードの必要パワーは1増えたものとして参照する（powerCostOf が足す）。
+        const powerCost = powerCostOf(state, discarded, 99);
         const enemyId = opponent(pending.playerId);
         const targets = findEnemySWithPowerCost(state, enemyId, powerCost).map(
           (c) => c.instanceId,

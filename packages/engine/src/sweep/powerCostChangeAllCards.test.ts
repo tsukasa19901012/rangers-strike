@@ -269,6 +269,85 @@ describe("必要パワーを変える効果 × 必要パワーを読む効果（
   });
 });
 
+/**
+ * RS-375 レッドレーサー（2nd）の※「これが自軍エリアにある間、自分のユニットカードの必要パワーの数字は1増える。」（atwiki/page-552）
+ * 対象は「ユニットカード」（手札・山札・パワーゾーン・コマンドゾーン・捨札・除外等）で、エリアのユニットには及ばない（faq-card-6 RS-375 Q2/Q4/Q5）。
+ *   A: RS-375 を自軍（または敵軍）ラッシュエリアに置いた盤面
+ *   B: 本文の無い RS-375 の写しを置き、その軍のエリア外のユニットカードを、必要パワーが1多く印刷されたカードに置き換えた盤面
+ * で、上と同じように本文に「必要パワー」を持つ全カードの効果を使い、結果が同じになることを確かめる。
+ */
+const RED_RACER = "RS-375";
+const OFF_FIELD = ["hand", "deck", "power", "command", "discard", "exile", "operation"] as const;
+type RedRacerCase = { name: string; side: PlayerId };
+const RED_RACER_CASES: RedRacerCase[] = [
+  { name: "RS-375 レッドレーサー（2nd）が自軍エリアにある（自分のユニットカードの必要パワー +1）", side: "player1" },
+  { name: "RS-375 レッドレーサー（2nd）が敵軍エリアにある（相手のユニットカードの必要パワー +1）", side: "player2" },
+];
+const RED_RACER_INSTANCE = "SPEC-REDRACER";
+function withRedRacer(side: PlayerId, cardId: string): Tweak {
+  return (s) => {
+    const p = s.players[side];
+    return { ...s, players: { ...s.players, [side]: { ...p, rush: [...p.rush, { instanceId: RED_RACER_INSTANCE, cardId }] } } } as GameState;
+  };
+}
+const redRacerEffect = (rc: RedRacerCase): Tweak => withRedRacer(rc.side, RED_RACER);
+/** B: 本文の無い写しを置き、エリア外のユニットカード（使うカード自身を除く）を必要パワー +1 の写しに置き換える。 */
+function redRacerPrinted(rc: RedRacerCase, reader: CardDefinition): Tweak {
+  return (s) => {
+    const definitions = { ...s.definitions } as Record<string, CardDefinition>;
+    const blankId = `SPEC-PCN-${RED_RACER}`;
+    definitions[blankId] ??= { ...definitions[RED_RACER]!, id: blankId, text: "", keywords: [] } as CardDefinition;
+    const swap = (c: CardInstance): CardInstance => {
+      const def = definitions[c.cardId];
+      if (!def || def.type !== "unit" || c.cardId === reader.id) return c;
+      const n = parsePowerCost(def.powerCost) + 1;
+      const id = `${c.cardId}@pc${n}`;
+      const raw = String(def.powerCost ?? "");
+      definitions[id] ??= { ...def, id, powerCost: (/\d+/.test(raw) ? raw.replace(/\d+/, String(n)) : String(n)) as never } as CardDefinition;
+      return { ...c, cardId: id };
+    };
+    const p = { ...s.players[rc.side] } as Record<string, unknown>;
+    for (const z of OFF_FIELD) p[z] = ((p[z] as CardInstance[] | undefined) ?? []).map(swap);
+    return withRedRacer(rc.side, blankId)({ ...s, definitions, players: { ...s.players, [rc.side]: p } } as GameState);
+  };
+}
+
+/** RS-375 の網羅で A と B が違うのが正しいカード（理由つき）。 */
+const RED_RACER_DIFFERS: Record<string, string> = {
+  "RS-249":
+    "Vコマンダーは「必要パワーは満たさなくてもよい」で必要パワーを読まない。B では山札のカードの ID を写しに変えるので、山札から出した守護獣プテラノドンの【プテラビーム】だけが出ない（盤面の作りによる違い）",
+};
+
+describe("RS-375 レッドレーサー（2nd）の※ × 必要パワーを読む効果（本文に「必要パワー」を持つ全カード）", () => {
+  let sinceYield = 0;
+  const sensitive = new Set<string>();
+  for (const card of READERS) {
+    it(`${card.id} ${card.name}`, { timeout: 120_000 }, async () => {
+      if (++sinceYield % 10 === 0) await new Promise((r) => setImmediate(r));
+      const diffs: string[] = [];
+      for (const rc of RED_RACER_CASES) {
+        const na = normalize(run(card, redRacerEffect(rc)));
+        const nb = normalize(run(card, redRacerPrinted(rc, card)));
+        const blank = normalize(run(card, withRedRacer(rc.side, `SPEC-PCN-${RED_RACER}`)));
+        if (JSON.stringify(na) !== JSON.stringify(blank)) sensitive.add(card.id);
+        for (let i = 0; i < Math.max(na.length, nb.length); i++) {
+          if (JSON.stringify(na[i]) !== JSON.stringify(nb[i])) {
+            diffs.push(`${rc.name} / ${na[i]?.where ?? nb[i]?.where}`);
+            if (process.env.PC_DEBUG) console.log(card.id, rc.name, "\nA", JSON.stringify(na[i]), "\nB", JSON.stringify(nb[i]));
+          }
+        }
+      }
+      if (RED_RACER_DIFFERS[card.id]) expect(diffs.length, RED_RACER_DIFFERS[card.id]).toBeGreaterThan(0);
+      else expect(diffs).toEqual([]);
+    });
+  }
+  it("RS-375 で結果が変わるカードがある（この盤面でエリア外のユニットカードの必要パワーを読んだカード）", () => {
+    if (sensitive.size === 0) return;
+    console.log(`RS-375 で結果が変わったカード ${sensitive.size} 枚: ${[...sensitive].join(" ")}`);
+    expect(sensitive.size).toBeGreaterThan(0);
+  });
+});
+
 describe("必要パワーを変える効果は、バトルエリアとラッシュエリアのユニットだけに効く", () => {
   const unitDef = Object.values(base.definitions).find((d) => d.type === "unit" && d.size === "S" && parsePowerCost(d.powerCost) === 3)!;
   const vehicleDef = Object.values(base.definitions).find((d) => d.type === "vehicle" && /\d/.test(String(d.powerCost ?? "")))!;

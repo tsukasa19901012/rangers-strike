@@ -8,6 +8,8 @@
  * - XG5-003 ゴーグルブルー【ブルージェットダッシュ】「このターン、敵軍ユニットの必要パワーの数字は1少なくなる」（0より少なくならない。rules/promotedNcEffects.ts）
  *
  * 手札・山札・パワーゾーン等のカードと、エリアのビークルの必要パワーはこれらの効果を受けない（ラッシュするときの必要パワーは core/power.ts）。
+ * 逆に RS-375 レッドレーサー（2nd）の※「自分のユニットカードの必要パワーの数字は1増える」は、エリアの外のユニットカードだけに効き、
+ * エリアのユニットには効かない（faq-card-6 RS-375 Q2/Q4）。これも powerCostOf で読む。
  * 依存の輪を作らないよう、記録の ID はここでは文字列で読む（定義はそれぞれのファイル）。
  */
 import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../types/game";
@@ -67,7 +69,8 @@ export function fieldUnitPowerCost(
 
 /**
  * カードの必要パワーの数字。エリアにあるユニット（インスタンスで渡したとき）は fieldUnitPowerCost のいまの値、
- * それ以外（手札・山札・パワーゾーン・コマンドゾーン等のカード、カード ID だけで渡したとき）は印刷された値。
+ * 手札・山札・パワーゾーン・コマンドゾーン・捨札・除外等のユニットカード（インスタンスで渡したとき）は、印刷された値に RS-375 の※の分を足した値
+ * （ラッシュ等で払うときの必要パワーは core/power.ts。こちらは効果が読む数字）。カード ID だけで渡したときは印刷された値。
  * fallback は必要パワーが印刷されていないときの値。
  */
 export function powerCostOf(
@@ -85,9 +88,35 @@ export function powerCostOf(
       }
     }
   }
-  const raw = getDefinition(state.definitions, cardId)?.powerCost;
+  const def = getDefinition(state.definitions, cardId);
+  const raw = def?.powerCost;
   if (raw === undefined && fallback !== undefined) return fallback;
-  return parsePowerCost(raw);
+  const printed = parsePowerCost(raw);
+  // RS-375 レッドレーサー（2nd）の※: 持ち主の自軍エリアにある数だけ、エリアの外のユニットカードの必要パワーが増える。
+  if (typeof card !== "string" && card.instanceId && state.players && def?.type === "unit" && Number.isFinite(printed)) {
+    for (const pid of ["player1", "player2"] as const) {
+      const p = state.players[pid] as unknown as Record<string, CardInstance[] | undefined> | undefined;
+      if (!p) continue;
+      if (OFF_FIELD_ZONES.some((z) => (p[z] ?? []).some((c) => c.instanceId === card.instanceId))) {
+        return printed + redRacerCount(state, pid);
+      }
+    }
+  }
+  return printed;
+}
+
+/** エリアの外で、カードとして扱うゾーン（RS-375 の※「自分のユニットカード」が及ぶところ。faq-card-6 RS-375 Q1/Q3）。 */
+const OFF_FIELD_ZONES = ["hand", "deck", "power", "command", "discard", "exile", "operation"] as const;
+const RED_RACER = "RS-375";
+
+/**
+ * RS-375 レッドレーサー（2nd）「※これが自軍エリアにある間、自分のユニットカードの必要パワーの数字は1増える。」（atwiki/page-552）
+ * ownerId の自軍エリア（バトルエリア・ラッシュエリア）にある RS-375 の数（重複する。R-CONT-01）。core/power.ts redRacerPowerCostBonus と同じ。
+ */
+function redRacerCount(state: View, ownerId: PlayerId): number {
+  const p = state.players[ownerId];
+  if (!p) return 0;
+  return [...p.battle, ...p.rush].filter((c) => c.cardId === RED_RACER).length;
 }
 
 /** カード ID か、カードそのもの（エリアのユニットならいまの必要パワーを読む）。 */
@@ -95,7 +124,8 @@ export type CardRef = string | (Pick<CardInstance, "cardId"> & Partial<Pick<Card
 export const refCardId = (card: CardRef): string => (typeof card === "string" ? card : card.cardId);
 
 /**
- * 印刷された必要パワーの数字 printed を、card がエリアのユニットならいまの数字に直す（各弾の costNumber 等から使う）。
+ * 印刷された必要パワーの数字 printed を、card がエリアのユニットならいまの数字に、エリアの外のユニットカードなら RS-375 の分を足した数字に直す
+ * （各弾の costNumber 等から使う）。
  * カード ID だけのとき・数字が無いとき・players の無い state では printed のまま。
  */
 export function withFieldCost(state: Pick<GameState, "definitions"> & Partial<Pick<GameState, "players">>, card: CardRef, printed: number): number {

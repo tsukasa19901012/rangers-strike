@@ -813,7 +813,11 @@ export const TAKE_DAMAGE_OPTION = "take_damage";
 /** 相手の選択肢: 撃破のかわりに自分自身の手札を1枚捨札にする（RS-463）。 */
 export const DISCARD_HAND_OPTION = "discard_hand";
 
-type ShowVariant = { effectId: string; matches: (state: GameState, shown: CardDefinition | undefined, ownerId: PlayerId, unit: CardInstance) => boolean; penalty: string };
+type ShowVariant = {
+  effectId: string;
+  matches: (state: GameState, shown: CardDefinition | undefined, ownerId: PlayerId, unit: CardInstance, shownCard: CardInstance) => boolean;
+  penalty: string;
+};
 
 const SHOW_VARIANTS: Record<string, ShowVariant> = {
   "RS-462": {
@@ -826,8 +830,9 @@ const SHOW_VARIANTS: Record<string, ShowVariant> = {
   },
   "RS-463": {
     effectId: "meru",
-    matches: (state, shown, ownerId, unit) =>
-      shown !== undefined && parsePowerCost(shown.powerCost) === unitPowerCostNumber(state, ownerId, unit),
+    // 見せた手札のユニットカードは RS-375 レッドレーサー（2nd）の※で必要パワーが増えることがある（powerCostOf）。
+    matches: (state, shown, ownerId, unit, shownCard) =>
+      shown !== undefined && powerCostOf(state, shownCard) === unitPowerCostNumber(state, ownerId, unit),
     penalty: DISCARD_HAND_OPTION,
   },
 };
@@ -864,7 +869,7 @@ CHOICE_RESOLVERS[SHOW_HAND] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, pending.sourceCardId, `${SHOW_HAND}:${cardName(state.definitions, shownCard.cardId)}`);
   const enemyId = opponent(playerId);
   const candidates = fieldUnits(state, enemyId)
-    .filter((c) => isUnitCard(state, c.cardId) && variant.matches(state, shown, enemyId, c))
+    .filter((c) => isUnitCard(state, c.cardId) && variant.matches(state, shown, enemyId, c, shownCard))
     .map((c) => c.instanceId);
   if (candidates.length === 0) return { state: finish(state, pending), log };
   const options = [...candidates];

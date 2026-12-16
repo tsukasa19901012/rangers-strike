@@ -24,7 +24,6 @@ import {
   effectiveBp,
   effectiveCommandCategories,
   getDefinition,
-  parsePowerCost,
   unitEffectiveCategories,
 } from "../../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../../core/helpers";
@@ -42,6 +41,7 @@ import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { optionalApplyWithSwaps, swapsBeforeResolve } from "../promo/promoRegistry";
+import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -358,9 +358,10 @@ function resolveHomerunReveal(state: GameState, playerId: PlayerId, instanceId: 
   const enemyId = opponent(playerId);
   const top = state.players[enemyId].deck.find((c) => c.instanceId === instanceId);
   if (!top) return { error: "invalid_target" };
-  const cost = parsePowerCost(defOf(state, top.cardId)?.powerCost);
+  // 山札・コマンドゾーンのユニットカードは RS-375 レッドレーサー（2nd）の※で必要パワーが増えることがある（powerCostOf）。
+  const cost = powerCostOf(state, top);
   const matching = state.players[playerId].command
-    .filter((c) => !c.commandHeld && parsePowerCost(defOf(state, c.cardId)?.powerCost) === cost)
+    .filter((c) => !c.commandHeld && powerCostOf(state, c) === cost)
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RS-257", `${HOMERUN_REVEAL_EFFECT_ID}:${cardName(state.definitions, top.cardId)}`);
   if (matching.length === 0) {
