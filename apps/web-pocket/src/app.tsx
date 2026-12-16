@@ -44,7 +44,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, matchButtons, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, matchButtons, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ResultView } from "./ResultView";
@@ -147,15 +147,15 @@ function dropTarget(view: GuiView, p: { x: number; y: number }): { instanceId?: 
 
 function matchFooter(v: GuiView): string {
   if (isPortrait(v.geometry)) return touchFooter(v);
-  if (v.startPhase) return "クリック: 決定 / マウスを乗せると詳細 / 右クリック・Esc: 閉じて盤面を見る";
+  if (v.startPhase) return "クリック: 決定 / マウスを乗せると詳細 / 長押し: 全文 / 右クリック・Esc: 閉じて盤面を見る";
   if (v.battleEntry) return "クリック: 決定 / 光っている敵ユニットをクリック: そのままアタック / 右クリック・Esc: 閉じて盤面を見る";
   if (v.list || v.popup) return "クリック: 決定 / 右クリック・Esc: 閉じる / ホイール・↑↓: 選ぶ";
-  if (v.dialog) return "カードかボタンをクリックして選ぶ / L・枠の外をクリック: 盤面を見る / Tab: すべての操作";
+  if (v.dialog) return "カードかボタンをクリックして選ぶ / 長押し: 全文 / L・枠の外をクリック: 盤面を見る / Tab: すべての操作";
   if (v.footer.startsWith("「可能なら出る」")) return `${v.footer} / 終了ボタン・Space: 出すユニットを選ぶ`;
   if (v.footerAccent) return `${v.footer.replace(/（[^）]*）$/, "")}（クリック: 決定 / 右クリック・Esc: やめる）`;
   if (v.footer.startsWith("盤面を確認中")) return "盤面を確認中（L・Esc・Space で選択ウィンドウに戻る）";
-  if (v.footer.endsWith(" の手番")) return `${v.footer}です…`;
-  return "マウスを乗せると詳細 / クリック: 操作 / ドラッグ: ラッシュ・移動・アタック / Space: フェイズ終了 / Tab: すべての操作 / L: ログ";
+  if (v.footer.endsWith(" の手番")) return `${v.footer}です… / 長押し: カードの全文`;
+  return "マウスを乗せると詳細 / 長押し: 全文 / クリック: 操作 / ドラッグ: ラッシュ・移動・アタック / Space: フェイズ終了 / Tab: すべての操作 / L: ログ";
 }
 
 /** Phone (portrait) hints: no mouse, no keyboard. */
@@ -615,11 +615,23 @@ export default function App() {
       return true;
     }
     if (e.kind === "up" || e.kind === "leave") turnHoldAt = null;
-    if (sheet()) {
+    // An open whole card (the long-press sheet, or the full text): the wheel or a vertical swipe scrolls its text,
+    // a tap closes it, and the pointer moving over the board behind it changes nothing.
+    if (sheet() || fullText()) {
+      if (e.kind === "wheel") {
+        scrollCardText((e.dy ?? 0) > 0 ? 3 : -3);
+        return true;
+      }
       if (e.kind === "down") pressed = e;
       if (e.kind !== "up") return false;
+      const down = pressed;
       pressed = null;
+      if (down && Math.abs(down.y - e.y) > 12) {
+        scrollCardText(Math.round((down.y - e.y) / 22));
+        return true;
+      }
       setSheet(null);
+      setFullText(false);
       return true;
     }
     const buttons = matchButtons(gui.geometry);
@@ -730,8 +742,9 @@ export default function App() {
     }
     if (e.kind === "down") {
       pressed = e;
-      // A phone has no detail panel and no hover: a long press shows a card instead.
-      pressCard = e.button === 0 && isPortrait(gui.geometry) ? cardUnder(gui, p) : null;
+      // A long press shows a card whole: on a phone (no detail panel, no hover) and on a PC too, where the detail
+      // panel can cut a long text and moving the mouse to it passes over other cards.
+      pressCard = e.button === 0 ? cardUnder(gui, p) : null;
       pressFrames = 0;
       turnHoldAt = e.button === 0 && controller.canRewind() && onTurnBadge(gui, p) ? webPlatform.clock() : null;
       swipeRow = scrollableRow(gui, p);
@@ -809,6 +822,7 @@ export default function App() {
     // (the ログ button toggles it below, so a tap there is left to it).
     if (isPortrait(gui.geometry) && gui.logShown && !covering && !inside(buttons.log, p)) return dispatch(input.toggleLog);
     if (!isPortrait(gui.geometry) && gui.detailFull && inside(gui.geometry.detail, p) && !covering) {
+      resetCardText();
       setFullText(true);
       return true;
     }
@@ -816,7 +830,7 @@ export default function App() {
     const tappedShown = !covering ? peekCard() : null;
     if (tappedShown) {
       // A phone has no detail panel: the card opens whole.
-      if (isPortrait(gui.geometry)) setSheet(tappedShown.cardId);
+      if (isPortrait(gui.geometry)) { resetCardText(); setSheet(tappedShown.cardId); }
       else inspect(tappedShown.cardId);
       peekPinned = true;
       return true;
@@ -891,6 +905,23 @@ export default function App() {
 
   function onDeckPointer(e: PointerEvent, deck: DeckBuilderView): boolean {
     const p = { x: e.x, y: e.y };
+    // The whole card's text open: the wheel or a vertical swipe scrolls it, a tap closes it.
+    if (fullText()) {
+      if (e.kind === "wheel") {
+        scrollCardText((e.dy ?? 0) > 0 ? 3 : -3);
+        return true;
+      }
+      if (e.kind === "down") pressed = e;
+      if (e.kind !== "up") return false;
+      const down = pressed;
+      pressed = null;
+      if (down && Math.abs(down.y - e.y) > 12) {
+        scrollCardText(Math.round((down.y - e.y) / 22));
+        return true;
+      }
+      setFullText(false);
+      return true;
+    }
     const g = deck.geometry;
     const b = deckButtons(g);
     const tileAt = () => {
@@ -944,6 +975,7 @@ export default function App() {
     const button = e.button === 0 ? deck.detailButtons.find((b) => inside(b.rect, p)) : undefined;
     if (button) return button.enabled && dispatch(button.id === "add" ? input.confirm : input.alt);
     if (e.button === 0 && deck.detailFull && inside(g.detail, p)) {
+      resetCardText();
       setFullText(true);
       return true;
     }
@@ -1040,6 +1072,7 @@ export default function App() {
     if (open && ((open.kind !== "open" && !controller.view().deck) || (open.kind === "open" && controller.view().screen !== "title"))) setDeckPanel(null);
     // A press held still on a card shows it whole (the drag it might have started is dropped).
     if (pressed && pressCard && !longPressed && ++pressFrames >= LONG_PRESS_FRAMES) {
+      resetCardText();
       setSheet(pressCard.cardId);
       // A short buzz says the press took (phones with a vibration motor; iPhone Safari has none to call).
       vibrate(LONG_PRESS_BUZZ_MS);

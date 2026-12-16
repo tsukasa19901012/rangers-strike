@@ -3,7 +3,7 @@
   "name": "デンジマシーン",
   "type": "operation",
   "category": "OT",
-  "rarity": "R",
+  "rarity": "MR",
   "expansion": "legend1",
   "powerCost": 4,
   "effectId": "denji_machine",

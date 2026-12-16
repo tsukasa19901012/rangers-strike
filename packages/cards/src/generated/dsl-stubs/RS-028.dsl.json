@@ -3,7 +3,7 @@
   "name": "ジャッジメント",
   "type": "operation",
   "category": "OT",
-  "rarity": "R",
+  "rarity": "MR",
   "expansion": "legend1",
   "powerCost": 5,
   "effectId": "judgment",

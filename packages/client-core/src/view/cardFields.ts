@@ -1,5 +1,5 @@
 // The card's attributes as the wiki lists them (種類, カテゴリ, BP, SP, 必要パワー,
-// 追加条件, CN, 特徴, 作品), one "label：value" line each, for card detail views.
+// 追加条件, CN, 特徴, レアリティ, 作品), one "label：value" line each, for card detail views.
 import type { CardDefinition } from "../engineApi";
 
 /** Card type names (unit, operation, vehicle, commander). */
@@ -27,6 +27,25 @@ export const CATEGORY_NAMES: Record<string, string> = {
   DA: "ダークアライアンス",
 };
 
+/** Rarity names as atwiki and the cards write them. */
+export const RARITY_NAMES: Record<string, string> = {
+  N: "ノーマル",
+  R: "レア",
+  SR: "スーパーレア",
+  NR: "ノーマルレア",
+  SC: "シークレットレア",
+  PR: "プロモーション",
+  MR: "メモリアルレア",
+  LR: "リミテッドレア",
+};
+
+/** The rarity's name with its mark (「スーパーレア（SR）」), or "" when the card has none. */
+export function rarityLabel(def: Pick<CardDefinition, "rarity">): string {
+  if (!def.rarity) return "";
+  const name = RARITY_NAMES[def.rarity];
+  return name ? `${name}（${def.rarity}）` : def.rarity;
+}
+
 export function cardFieldLines(def: CardDefinition): string[] {
   const categories = ([] as string[]).concat(def.category ?? []);
   const field = def.type === "unit" || def.type === "vehicle";
@@ -39,6 +58,7 @@ export function cardFieldLines(def: CardDefinition): string[] {
   if (field) lines.push(`追加条件：${def.rushAdditionalCondition?.text ?? "なし"}`);
   if (def.comboNumber !== undefined && def.comboNumber !== null) lines.push(`CN：${def.comboNumber}`);
   if (def.features?.length) lines.push(`特徴：${def.features.join("/")}`);
+  if (def.rarity) lines.push(`レアリティ：${rarityLabel(def)}`);
   // A card from two works (SX-009) lists both, one line each: a title can contain "/" itself (仮面ライダーオーズ/OOO).
   for (const work of def.works ?? []) lines.push(`作品：${work}`);
   return lines;

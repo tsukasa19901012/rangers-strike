@@ -3,7 +3,7 @@
   "name": "クルマジックパワー",
   "type": "operation",
   "category": "OT",
-  "rarity": "R",
+  "rarity": "MR",
   "expansion": "legend1",
   "powerCost": 0,
   "effectId": "place_in_power",

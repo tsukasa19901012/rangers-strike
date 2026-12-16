@@ -3,7 +3,7 @@
   "name": "オーラパワー",
   "type": "operation",
   "category": "MA",
-  "rarity": "R",
+  "rarity": "MR",
   "expansion": "legend1",
   "powerCost": 2,
   "effectId": "aura_power",
