@@ -157,6 +157,38 @@ def run(args):
     score, chosen, group = score[keep_c], chosen[keep_c], gmap[group[keep_c]]
     n_groups = len(bx)
     F, A = len(cols), len(types) + len(extra)
+    if not args.keep_duplicates:
+        # 盤面の上で区別できない候補（同じカードの別の 1 枚を出すなど: 指した後の盤面・カード・手の特徴がすべて同じ）を 1 つにまとめる。
+        # 読みはどれか 1 つを選ぶので、まとめないと同じ手なのに正解が揺れる（Kaggle PTCG コンペ 56 位の解法で一致率 62% → 75%）。
+        key = np.concatenate([group[:, None].astype(np.float32).view(np.uint8), cx.view(np.uint8), cids.astype(np.uint16).view(np.uint8), act.view(np.uint8), ac.astype(np.uint16).view(np.uint8)], axis=1)
+        _, first_idx, inv = np.unique(np.ascontiguousarray(key).view(np.dtype((np.void, key.shape[1]))).ravel(), return_index=True, return_inverse=True)
+        inv = inv.ravel()
+        dup = len(group) - len(first_idx)
+        best_score = np.full(len(first_idx), -np.inf)
+        np.maximum.at(best_score, inv, score)
+        any_chosen = np.zeros(len(first_idx))
+        np.maximum.at(any_chosen, inv, chosen)
+        keep_rows = np.sort(first_idx)
+        pos = np.empty(len(first_idx), dtype=np.int64)
+        pos[np.argsort(first_idx)] = np.arange(len(first_idx))  # unique 番号 → keep_rows の位置
+        rows_of_unique = keep_rows[pos]
+        score2, chosen2 = score.copy(), chosen.copy()
+        score2[rows_of_unique] = best_score
+        chosen2[rows_of_unique] = any_chosen
+        cx, cids, act, ac = cx[keep_rows], cids[keep_rows], act[keep_rows], ac[keep_rows]
+        score, chosen, group = score2[keep_rows], chosen2[keep_rows], group[keep_rows]
+        ncand = np.bincount(group, minlength=n_groups)
+        groups_dup = int((np.bincount(inv, minlength=len(first_idx)) > 1).sum())
+        print(f"merged {dup} indistinguishable candidates ({groups_dup} sets); decisions left with 1 candidate: {int((ncand == 1).sum())} (dropped)")
+        ok = ncand > 1
+        if not ok.all():
+            gm = np.full(n_groups, -1)
+            gm[ok] = np.arange(int(ok.sum()))
+            kr = ok[group]
+            cx, cids, act, ac, score, chosen = cx[kr], cids[kr], act[kr], ac[kr], score[kr], chosen[kr]
+            group = gm[group[kr]]
+            bx, bids, game = bx[ok], bids[ok], game[ok]
+            n_groups = len(bx)
 
     init = json.load(open(args.init)) if args.init else None
     vocab_all = D["vocab_all"]
