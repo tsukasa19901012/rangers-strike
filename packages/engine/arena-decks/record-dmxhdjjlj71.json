@@ -1,26 +1,22 @@
 {
   "id": "record-dmxhdjjlj71",
-  "name": "対戦記録のデッキ（仮面ライダーアギトGF・仮面ライダーキバGF・アクロバッター）",
+  "name": "対戦記録のデッキ（仮面ライダーキバGF・デスガロン・ガンギブソン）",
   "source": "本番の対戦記録 custom:dmxhdjjlj71",
   "entries": [
     {
+      "cardId": "BK-009",
+      "count": 1
+    },
+    {
+      "cardId": "BK-010",
+      "count": 1
+    },
+    {
       "cardId": "RK-027",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RK-028",
-      "count": 2
-    },
-    {
-      "cardId": "RK-108",
-      "count": 2
-    },
-    {
-      "cardId": "RK-162",
-      "count": 3
-    },
-    {
-      "cardId": "RK-191",
       "count": 2
     },
     {
@@ -28,7 +24,23 @@
       "count": 3
     },
     {
+      "cardId": "RK-261",
+      "count": 1
+    },
+    {
+      "cardId": "RK-262",
+      "count": 2
+    },
+    {
+      "cardId": "RK-263",
+      "count": 2
+    },
+    {
       "cardId": "RK-264",
+      "count": 2
+    },
+    {
+      "cardId": "RK-268",
       "count": 3
     },
     {
@@ -37,18 +49,18 @@
     },
     {
       "cardId": "SK-001",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG1-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-046",
       "count": 2
     },
     {
       "cardId": "XG3-048",
-      "count": 3
-    },
-    {
-      "cardId": "XG3-072",
       "count": 2
     },
     {
@@ -56,15 +68,15 @@
       "count": 3
     },
     {
-      "cardId": "XG4-080",
-      "count": 2
-    },
-    {
-      "cardId": "XG4-082",
+      "cardId": "XG5-077",
       "count": 2
     },
     {
       "cardId": "XG6-053",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-056",
       "count": 3
     }
   ]

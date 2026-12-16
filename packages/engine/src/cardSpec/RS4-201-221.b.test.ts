@@ -567,6 +567,21 @@ describe("RS-211 オーブルー", () => {
     expect(zoneOf(s, "player2", "TST-OP-DA:c1")).toBe("command");
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（コマンドからパワーゾーンのダメージへ）。
+  it("RS-211: ホールド状態のコマンドを選んでも、ダメージ（ウラ向き）としてホールドの印なしで置く（R-HOLD-02・R-ZONE-04）", () => {
+    let s = st({
+      player1: { battle: fillers(2), rush: [inst("RS-211", "b")] },
+      player2: { battle: [inst("TST-UNIT-0", "e")], command: [{ ...held("TST-OP-MA", "c2"), paymentHeld: true, mothershipHold: true }], power: powerCards(2, "e") },
+    }, [E3000]);
+    s = attack(enter(s, "RS-211:b"), "RS-211:b", "TST-UNIT-0:e");
+    s = pick(s, "player2", "TST-OP-MA:c2");
+    const card = s.players.player2.power.find((c) => c.instanceId === "TST-OP-MA:c2");
+    expect(card?.faceDown).toBe(true);
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RS-211: NC 不成立（1番目）ではバトルに勝っても何も起きない／3番目なら起きる（出典: atwiki/page-112、R-CN-02）", () => {
     const first = ohBlueAttack(1);
     expect(zoneOf(first, "player2", "TST-UNIT-0:e")).toBe("discard");
@@ -778,6 +793,19 @@ describe("RS-213 オーイエロー", () => {
     expect(targets).not.toContain("TST-UNIT-0:er1");
     s = settle(attack(s, "RS-213:y", "TST-UNIT-0:er2"));
     expect(zoneOf(s, "player2", "TST-UNIT-0:er2")).toBe("discard");
+  });
+
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-213: 【炸裂超力バトン】相手は自分自身のラッシュエリアのビークル（RS-393 コマンドアタッカー）を選べない（出典: atwiki/page-114「ラッシュエリアからユニットを1体選ぶ」・2026-12-14 横展開）", () => {
+    const s = enter(
+      st({
+        player1: { battle: fillers(1), rush: [inst("RS-213", "y")] },
+        player2: { battle: fillers(1, "e"), rush: [inst("RS-393", "atk"), inst("TST-UNIT-0", "er1")] },
+      }),
+      "RS-213:y",
+    );
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:er1"]);
   });
 
   it("RS-213: NC 不成立（1番目）ではラッシュエリアのユニットにアタックできない／2番目ならできる（出典: atwiki/page-114、R-CN-02）", () => {

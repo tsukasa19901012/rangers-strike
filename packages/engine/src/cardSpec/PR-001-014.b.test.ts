@@ -101,6 +101,16 @@ describe("PR-006 デカレッド", () => {
     expect(zoneOf(s, "player2", "SPEC-E4K:c")).toBe("rush");
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("PR-006: 【ジュウクンドー】敵軍ラッシュエリアのビークル（RK-028 バトルホッパー・RS-393 コマンドアタッカー。BP の表記なし）は選べない（出典: atwiki/page-1004「敵軍ラッシュエリアにあるユニットを」）", () => {
+    let s = redFirst({ rush: [inst("SPEC-E1K", "a"), inst("RK-028", "veh"), inst("RS-393", "ca")] });
+    expect(canJuu(s)).toBe(true);
+    s = act(s, { type: "use_juu_kun_do", playerId: "player1", attackerInstanceId: "PR-006:dr" });
+    expect(choiceIds(s)).toContain("SPEC-E1K:a");
+    expect(choiceIds(s)).not.toContain("RK-028:veh");
+    expect(choiceIds(s)).not.toContain("RS-393:ca");
+  });
+
   it("PR-006: 【ジュウクンドー】合計が 3000 を超えるユニットは選べない（出典: atwiki/page-1004「合計が3000以下になるように」）", () => {
     let s = redFirst({ rush: [inst("SPEC-E2K", "a"), inst("SPEC-E4K", "c")] });
     expect(canJuu(s)).toBe(true);

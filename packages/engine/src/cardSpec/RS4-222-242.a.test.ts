@@ -115,6 +115,24 @@ describe("RS-222 タイムピンク", () => {
     expect(s.pendingEffectChoice?.effectId).toBe("dolphin_arrow");
   });
 
+  // 2026-12-14 RS-121 遺跡発掘の報告の横展開（RS-139【ドルフィンアロー】: ホールド状態の敵軍コマンドをパワーゾーンへ）。
+  it("RS-139: 【ドルフィンアロー】ホールド状態の敵軍コマンドをパワーゾーンに送ると、オモテ向きでホールドの印なしで置く（R-HOLD-02・R-ZONE-04）", () => {
+    const marked = (suf: string) => ({ ...held("TST-OP", suf), paymentHeld: true, mothershipHold: true });
+    let s = pinkThen("RS-139", { p2: { command: ["h0", "h1", "h2", "h3"].map(marked) } });
+    s = confirm(s);
+    expect(s.pendingEffectChoice?.effectId).toBe("dolphin_arrow");
+    // 【戦闘指揮】でリリースされずにホールド状態で残ったコマンドを選ぶ。
+    const target = s.pendingEffectChoice!.validInstanceIds[0]!;
+    expect(s.players.player2.command.find((c) => c.instanceId === target)?.paymentHeld).toBe(true);
+    s = pick(s, target);
+    expect(zoneOf(s, "player2", target)).toBe("power");
+    const card = s.players.player2.power.find((c) => c.instanceId === target);
+    expect(card?.faceDown ?? false).toBe(false);
+    expect(card?.commandHeld ?? false).toBe(false);
+    expect(card?.paymentHeld).toBeUndefined();
+    expect(card?.mothershipHold).toBeUndefined();
+  });
+
   it("RS-222: 発動しないことを選べる（任意。敵軍コマンドはリリースされず NC も発動しない）（出典: atwiki/page-414「発動できる」）", () => {
     let s = pinkThen("RS-139");
     expect(canSkip(s)).toBe(true);
@@ -597,6 +615,16 @@ describe("RS-226 キラーオー", () => {
     return settle(s);
   }
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークル（BP なし）はユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-226: 【爆竜必殺デススティンガー】相手は自分自身のビークル（RK-028 バトルホッパー・RS-393 コマンドアタッカー）を選べない（出典: atwiki/page-376「ユニットの中から1体選び」・2026-12-14 横展開）", () => {
+    const s = killerAttack({
+      battle: [inst("SPEC-E5", "t"), inst("RK-028", "veh")],
+      rush: [inst("SPEC-E3", "r3"), inst("RS-393", "atk")],
+    });
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toEqual(["SPEC-E3:r3"]);
+  });
+
   // 「これがバトルで撃破したユニットよりBPの低いユニットを、相手は自分自身のユニットの中から1体選び撃破する」
   it("RS-226: バトルで撃破したとき、相手は撃破されたユニットより BP の低い自分のユニット（バトルエリア・ラッシュエリア）から1体選んで撃破する（出典: atwiki/page-376）", () => {
     let s = killerAttack({
@@ -915,6 +943,12 @@ describe("RS-228 爆竜ステゴスライドン", () => {
   it("RS-228: 「2つホールドしなければ」と書かれたユニット（ブラキオサウルス）は選べない（出典: atwiki/page-1285「コマンドを1つホールドしなければ」）", () => {
     const s = stego([inst("RS-229", "br"), inst("RS-227", "g")]);
     expect(choiceIds(s)).not.toContain("RS-229:br");
+  });
+
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-228: 同じ文が書かれたビークル（RS-468 ギンガリラ）は選べない（出典: atwiki/page-1285「…と書かれている自軍ユニットを1体選んでもよい」）", () => {
+    const s = stego([inst("RS-468", "gr"), inst("RS-227", "g")]);
+    expect(choiceIds(s)).toEqual(["RS-227:g"]);
   });
 
   it("RS-228: 無効になるのは「このターン」だけ（次の自軍ターンにはホールドが必要）（出典: atwiki/page-1285「このターン」）", () => {

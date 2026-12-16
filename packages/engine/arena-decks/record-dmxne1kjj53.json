@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxne1kjj53",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・ソルインジケーター・オメデトロフィー）",
+  "source": "本番の対戦記録 custom:dmxne1kjj53",
+  "entries": [
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RM-010",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RM-051",
+      "count": 3
+    },
+    {
+      "cardId": "RM-052",
+      "count": 2
+    },
+    {
+      "cardId": "RM-053",
+      "count": 2
+    },
+    {
+      "cardId": "RM-054",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-010",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    }
+  ]
+}

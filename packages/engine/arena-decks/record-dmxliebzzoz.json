@@ -1,0 +1,99 @@
+{
+  "id": "record-dmxliebzzoz",
+  "name": "対戦記録のデッキ（ガライ・マシンボクサー・ジェットラス）",
+  "source": "本番の対戦記録 custom:dmxliebzzoz",
+  "entries": [
+    {
+      "cardId": "RK-191",
+      "count": 3
+    },
+    {
+      "cardId": "RK-231",
+      "count": 2
+    },
+    {
+      "cardId": "RS-203",
+      "count": 1
+    },
+    {
+      "cardId": "RS-255",
+      "count": 1
+    },
+    {
+      "cardId": "RS-285",
+      "count": 1
+    },
+    {
+      "cardId": "RS-405",
+      "count": 2
+    },
+    {
+      "cardId": "RS-406",
+      "count": 3
+    },
+    {
+      "cardId": "RS-460",
+      "count": 1
+    },
+    {
+      "cardId": "RS-462",
+      "count": 1
+    },
+    {
+      "cardId": "RS-509",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-517",
+      "count": 1
+    },
+    {
+      "cardId": "RS-600",
+      "count": 2
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-088",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-097",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-040",
+      "count": 3
+    }
+  ]
+}

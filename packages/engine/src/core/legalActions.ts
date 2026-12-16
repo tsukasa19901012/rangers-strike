@@ -2020,8 +2020,27 @@ function appendDamagePaymentActions(
 }
 
 /** 現在アクションを取るべきプレイヤー（pending 優先）。 */
+/**
+ * getLegalActionsCore が最初に返す窓（レジスト → チェイス → ライドオフの選択）の選ぶプレイヤー。
+ * これらは効果の選択や支払いと同時に開いていても先に聞く（getLegalActionsCore の順）ので、手番の判定もこれを先に見る。
+ * 2026-12-14「BLACK（XG3）に同値 BP のレジスト持ちでアタックしたら、レジストの画面が出なかった」: BLACK の撃破時の選択（CPU）と
+ * アタックしたユニットのレジスト（人）が同時に開き、効果の選択を先に見た isCpuTurn が CPU の番と判断して人のレジストを CPU が選んでいた。
+ */
+export function getPriorityWindowPlayerId(state: GameState): PlayerId | undefined {
+  if (state.pendingRegister) return state.pendingRegister.ownerPlayerId;
+  if (state.pendingChase) return state.pendingChase.chaserPlayerId;
+  if (state.pendingRideOffChoice) {
+    if (state.pendingDamagePayment && peekEffectStackTop(state)?.kind === "damage_payment") {
+      return damagePaymentChoosingPlayer(state.pendingDamagePayment);
+    }
+    return state.pendingRideOffChoice.playerId;
+  }
+  return undefined;
+}
+
 export function getActionPlayerId(state: GameState): PlayerId {
   return (
+    getPriorityWindowPlayerId(state) ??
     state.pendingCommandPayment?.playerId ??
     (state.pendingDamagePayment
       ? damagePaymentChoosingPlayer(state.pendingDamagePayment)

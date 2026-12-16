@@ -1,4 +1,5 @@
 import { collectCallLeadFieldUnits } from "./callLead";
+import { isUnitNow } from "./unitNow";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
 import { applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
@@ -69,7 +70,7 @@ import {
   parsePowerCost,
 } from "../core/catalog";
 import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
-import { findInZone, opponent, removeAt, takeFromDeckTop, updatePlayer, turnPlayerOf } from "../core/helpers";
+import { findInZone, leaveCommandZone, opponent, removeAt, takeFromDeckTop, turnPlayerOf, updatePlayer } from "../core/helpers";
 import { drawToDiscardFromDeck } from "./pendingChoices";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { resolveDestroyedFactEffects } from "./leaveEffects";
@@ -664,8 +665,7 @@ export function applyMechanicNinjaCounter(
     const found = findInZone(defender, "command", recruitInstanceId);
     if (found) {
       const [, command] = removeAt(defender.command, found.index);
-      const recruit = { ...found.card };
-      delete recruit.commandHeld;
+      const recruit = leaveCommandZone(found.card);
       defender = { ...defender, command, rush: [...defender.rush, recruit] };
       recruited = true;
       // 効果の結果のログ（log/effectScope.ts）。バトルの処理の途中で使うカウンターなので、差分では書けなかった。
@@ -1081,6 +1081,8 @@ export function collectHiddenNinjaSubstitutes(
     const player = state.players[pid];
     for (const card of [...player.rush, ...player.battle]) {
       if (excluded.has(card.instanceId)) continue;
+      // 「ユニットを…1体選んで」— ビークル（ビークルとして扱っているユニットも）は選べない（2026-12-14 報告: RK-129 ブルースペイダーがバトルさせられた）。
+      if (!isUnitNow(state, pid, card)) continue;
       results.push({ playerId: pid, instanceId: card.instanceId });
     }
   }

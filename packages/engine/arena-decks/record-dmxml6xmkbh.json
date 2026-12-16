@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxml6xmkbh",
+  "name": "対戦記録のデッキ（ファイズドライバー・トライチェイサー・仮面ライダーG3MILD）",
+  "source": "本番の対戦記録 custom:dmxml6xmkbh",
+  "entries": [
+    {
+      "cardId": "BK-014",
+      "count": 3
+    },
+    {
+      "cardId": "RK-017",
+      "count": 2
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-031",
+      "count": 3
+    },
+    {
+      "cardId": "RK-045",
+      "count": 3
+    },
+    {
+      "cardId": "RK-046",
+      "count": 2
+    },
+    {
+      "cardId": "RK-064",
+      "count": 3
+    },
+    {
+      "cardId": "RK-167",
+      "count": 3
+    },
+    {
+      "cardId": "RK-288",
+      "count": 3
+    },
+    {
+      "cardId": "RS-067",
+      "count": 3
+    },
+    {
+      "cardId": "RS-434",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-056",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-031",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 2
+    }
+  ]
+}

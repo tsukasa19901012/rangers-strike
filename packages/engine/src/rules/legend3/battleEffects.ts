@@ -1,4 +1,4 @@
-import { fieldUnitsNow } from "../unitNow";
+import { fieldUnitsNow, isUnitNow } from "../unitNow";
 import { canonicalCardName, getJointLNamedEffect } from "@rangers-strike/cards";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEffects";
 import { activeOnAttackNamedEffect } from "../ncGatedEffects";
@@ -266,7 +266,8 @@ export function tryStartLegend3ConditionalChoice(
 
   switch (effectId) {
     case "string_fist": {
-      const targets = state.players[enemyId].battle.map((c) => c.instanceId);
+      // 「敵軍バトルエリアからユニットを1体選んで」— ビークルは選べない（2026-12-14 横展開）。
+      const targets = state.players[enemyId].battle.filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
       if (targets.length === 0) return null;
       return {
         ...state,

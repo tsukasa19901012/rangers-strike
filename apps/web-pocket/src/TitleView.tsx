@@ -10,6 +10,8 @@ import { OnlineView } from "./OnlineView";
 
 const PICKER_PAGE = 12;
 
+type DeckKind = "starter" | "custom";
+
 /** CPU戦の先攻・後攻（設定に保存。初期値はランダム）。 */
 const FIRST_PLAYER_CHOICES: [FirstPlayerSetting, string][] = [
   ["human", "自分が先攻"],
@@ -57,11 +59,21 @@ function assistSummary(s: Readonly<Settings>): string {
 export function TitleView(props: Props) {
   const c = props.controller;
   const [picking, setPicking] = createSignal<"humanDeck" | "cpuDeck" | null>(null);
+  /** The picker's first step chooses スターター or 自作デッキ; the list of that kind follows. */
+  const [kind, setKind] = createSignal<DeckKind | null>(null);
   const [page, setPage] = createSignal(0);
   const settings = () => (props.view(), c.matchSettings);
   const choices = () => (props.view(), c.deckChoices());
   const nameOf = (id: string) => choices().find((d) => d.id === id)?.name ?? id;
-  const pages = () => Math.max(1, Math.ceil(choices().length / PICKER_PAGE));
+  const ofKind = (k: DeckKind) => choices().filter((d) => d.custom === (k === "custom"));
+  const listed = () => (kind() ? ofKind(kind()!) : []);
+  const pages = () => Math.max(1, Math.ceil(listed().length / PICKER_PAGE));
+  /** The kind of the deck now chosen for the open picker (marks its button). */
+  const currentKind = (): DeckKind | null => {
+    const which = picking();
+    const deck = which ? choices().find((d) => d.id === settings()[which]) : undefined;
+    return deck ? (deck.custom ? "custom" : "starter") : null;
+  };
   const records = () => (props.view(), c.matchRecords().slice(0, 4));
   // Fixed widths for a desktop window, narrowed to fit a phone held upright.
   const panelW = () => Math.min(480, props.width - 32);
@@ -69,9 +81,15 @@ export function TitleView(props: Props) {
   const deckW = () => (pickerW() < 600 ? pickerW() - 40 : 356);
 
   const openPicker = (which: "humanDeck" | "cpuDeck") => {
-    const index = choices().findIndex((d) => d.id === settings()[which]);
-    setPage(Math.max(0, Math.floor(index / PICKER_PAGE)));
+    setKind(null);
+    setPage(0);
     setPicking(which);
+  };
+  const openKind = (k: DeckKind) => {
+    const which = picking();
+    const index = which ? ofKind(k).findIndex((d) => d.id === settings()[which]) : -1;
+    setPage(Math.max(0, Math.floor(index / PICKER_PAGE)));
+    setKind(k);
   };
   const pick = (deck: DeckChoice) => {
     const which = picking();
@@ -211,10 +229,10 @@ export function TitleView(props: Props) {
         />
       </Show>
 
-      {/* deck picker */}
+      {/* deck picker: スターター or 自作デッキ first, then that list */}
       <Show when={picking()}>
         <View class="absolute flex-col items-center justify-center bg-[#020617d0]" style={{ insetL: 0, insetT: 0, width: props.width, height: props.height }}>
-          <View class="flex-col gap-3 p-[20] rounded-[16] bg-[#111a2e] border-[2] border-sky-500 shadow-lg" style={{ width: pickerW() }}>
+          <View class="flex-col gap-3 p-[20] rounded-[16] bg-[#111a2e] border-[2] border-sky-500 shadow-lg" style={{ width: kind() ? pickerW() : panelW() }}>
             <View class="flex-row items-center justify-between">
               <Text class="text-base text-sky-300 font-bold">{picking() === "humanDeck" ? "あなたのデッキを選ぶ" : "CPUのデッキを選ぶ"}</Text>
               <View
@@ -226,51 +244,98 @@ export function TitleView(props: Props) {
                 <Text class="text-sm text-slate-200">閉じる</Text>
               </View>
             </View>
-            <View class="flex-row flex-wrap gap-2">
-              <For each={choices().slice(page() * PICKER_PAGE, (page() + 1) * PICKER_PAGE)}>
-                {(deck) => {
-                  const current = () => picking() !== null && settings()[picking()!] === deck.id;
-                  return (
-                    <View
-                      focusable
-                      onPress={() => pick(deck)}
-                      class={
-                        current()
-                          ? "flex-row items-center gap-2 px-[12] h-[44] rounded-[10] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300"
-                          : "flex-row items-center gap-2 px-[12] h-[44] rounded-[10] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
-                      }
-                      style={{ width: deckW() }}
-                    >
-                      <Show when={deck.custom}>
-                        <View class="flex-row items-center px-[6] h-[20] rounded-[4] bg-amber-500">
-                          <Text class="text-xs text-slate-950 font-bold">自作</Text>
+            <Show
+              when={kind()}
+              fallback={
+                <View class="flex-col gap-3">
+                  <Text class="text-xs text-slate-400">{`今のデッキ: ${fitLine(picking() ? nameOf(settings()[picking()!]) : "", { fontPx: 12, maxWidthPx: panelW() - 40 - 72 })}`}</Text>
+                  <For each={[["starter", "スターター", `${ofKind("starter").length}種`], ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"]] as [DeckKind, string, string][]}>
+                    {([k, label, count]) => {
+                      const empty = () => k === "custom" && ofKind("custom").length === 0;
+                      const current = () => currentKind() === k;
+                      return (
+                        <View
+                          focusable={!empty()}
+                          onPress={() => !empty() && openKind(k)}
+                          class={
+                            empty()
+                              ? "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-[#0b1220] border border-[#1e293b]"
+                              : current()
+                                ? "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300 focus:border-white"
+                                : "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
+                          }
+                          style={{ width: panelW() - 40 }}
+                        >
+                          <View class="flex-row items-center gap-2">
+                            <Show when={k === "custom"}>
+                              <View class="flex-row items-center px-[6] h-[20] rounded-[4] bg-amber-500">
+                                <Text class="text-xs text-slate-950 font-bold">自作</Text>
+                              </View>
+                            </Show>
+                            <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
+                          </View>
+                          <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() ? count : `${count} ›`}</Text>
                         </View>
-                      </Show>
-                      <Text class={current() ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{deck.custom ? deck.name.replace(/^自作: /, "") : deck.name}</Text>
-                    </View>
-                  );
-                }}
-              </For>
-            </View>
-            <View class="flex-row items-center justify-between">
-              <View
-                focusable
-                onPress={() => setPage(Math.max(0, page() - 1))}
-                class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
-                style={{ width: 120 }}
-              >
-                <Text class="text-sm text-slate-200">‹ 前へ</Text>
+                      );
+                    }}
+                  </For>
+                </View>
+              }
+            >
+              <View class="flex-row items-center gap-3">
+                <View
+                  focusable
+                  onPress={() => setKind(null)}
+                  class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
+                  style={{ width: 96 }}
+                >
+                  <Text class="text-sm text-slate-200">‹ 戻る</Text>
+                </View>
+                <Text class="text-sm text-slate-300 font-bold">{kind() === "custom" ? `自作デッキ（${listed().length}件）` : `スターター（${listed().length}種）`}</Text>
               </View>
-              <Text class="text-sm text-slate-400">{`${page() + 1} / ${pages()}`}</Text>
-              <View
-                focusable
-                onPress={() => setPage(Math.min(pages() - 1, page() + 1))}
-                class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
-                style={{ width: 120 }}
-              >
-                <Text class="text-sm text-slate-200">次へ ›</Text>
+              <View class="flex-row flex-wrap gap-2">
+                <For each={listed().slice(page() * PICKER_PAGE, (page() + 1) * PICKER_PAGE)}>
+                  {(deck) => {
+                    const current = () => picking() !== null && settings()[picking()!] === deck.id;
+                    return (
+                      <View
+                        focusable
+                        onPress={() => pick(deck)}
+                        class={
+                          current()
+                            ? "flex-row items-center gap-2 px-[12] h-[44] rounded-[10] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300"
+                            : "flex-row items-center gap-2 px-[12] h-[44] rounded-[10] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
+                        }
+                        style={{ width: deckW() }}
+                      >
+                        <Text class={current() ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{deck.custom ? deck.name.replace(/^自作: /, "") : deck.name}</Text>
+                      </View>
+                    );
+                  }}
+                </For>
               </View>
-            </View>
+              <Show when={pages() > 1}>
+                <View class="flex-row items-center justify-between">
+                  <View
+                    focusable
+                    onPress={() => setPage(Math.max(0, page() - 1))}
+                    class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
+                    style={{ width: 120 }}
+                  >
+                    <Text class="text-sm text-slate-200">‹ 前へ</Text>
+                  </View>
+                  <Text class="text-sm text-slate-400">{`${page() + 1} / ${pages()}`}</Text>
+                  <View
+                    focusable
+                    onPress={() => setPage(Math.min(pages() - 1, page() + 1))}
+                    class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
+                    style={{ width: 120 }}
+                  >
+                    <Text class="text-sm text-slate-200">次へ ›</Text>
+                  </View>
+                </View>
+              </Show>
+            </Show>
           </View>
         </View>
       </Show>

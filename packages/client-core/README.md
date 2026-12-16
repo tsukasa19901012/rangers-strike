@@ -56,7 +56,7 @@ DOM・Node・PocketJS には依存しません（`lib` は ES2022、`types` な�
 
 ## 対人戦の画面（RemoteSession）
 
-対人戦（オンライン、仕様: 対人戦（C案）仕様書）では、盤面はサーバーが持ち、画面は自分に見える表示（engine `matchView` / `viewFor`）だけを受け取ります。対戦画面（`GuiMatch`）は CPU 戦と同じものを使います。
+対人戦（オンライン、仕様: [docs/architecture/pvp-spec.md](../../docs/architecture/pvp-spec.md)）では、盤面はサーバーが持ち、画面は自分に見える表示（engine `matchView` / `viewFor`）だけを受け取ります。対戦画面（`GuiMatch`）は CPU 戦と同じものを使います。
 
 - 画面は「自分 = player1」で作られているので、自分がサーバーの player2 のときは表示の中の `player1` と `player2` を全部入れ替えて描き（`swapPlayers`。キー・値・ログの行。カード定義は入れ替えない）、選んだ手は入れ替え直して送ります。エンジンは左右対称なので、入れ替えた盤面でも合法手と結果が入れ替えたものと同じになります（`remoteView.test.ts` で CPU 同士の対戦の毎手に確かめる）。
 - 「山札を見て」などで見えている山札・相手の手札のカード（`revealedCards` / `revealedFrom`）は、その置き場の裏面のカードと置き換えて描きます（`materializeView`。山札の中の位置は分からないので上から）。

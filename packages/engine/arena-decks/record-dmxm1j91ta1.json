@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxm1j91ta1",
+  "name": "対戦記録のデッキ（マジブルー・トータスハンマー・ネコマル）",
+  "source": "本番の対戦記録 custom:dmxm1j91ta1",
+  "entries": [
+    {
+      "cardId": "PR-012",
+      "count": 2
+    },
+    {
+      "cardId": "RS-026",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-224",
+      "count": 3
+    },
+    {
+      "cardId": "RS-433",
+      "count": 3
+    },
+    {
+      "cardId": "RS-453",
+      "count": 3
+    },
+    {
+      "cardId": "RS-454",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-457",
+      "count": 3
+    },
+    {
+      "cardId": "RS-458",
+      "count": 3
+    },
+    {
+      "cardId": "RS-482",
+      "count": 3
+    },
+    {
+      "cardId": "RS-485",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 3
+    }
+  ]
+}

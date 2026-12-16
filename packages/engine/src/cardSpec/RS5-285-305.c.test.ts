@@ -258,6 +258,15 @@ describe("RS-301 Vレックスロボ", () => {
   });
 
   // faq-card-5 RS-301 Q1「はい、できます。」
+
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-301: 【リボルバーミサイル】敵軍のビークル（バトルエリアの RK-028 バトルホッパー・ラッシュエリアの RS-393 コマンドアタッカー）は選べない（出典: atwiki/page-445「敵軍ユニットを1体選び」）", () => {
+    const s = roboEnters({ battle: [inst("TST-UNIT-0", "e"), inst("RK-028", "veh")], rush: [inst("RS-393", "atk")], power: powerCards(2, "ep") });
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-301");
+    expect(choiceIds(s)).toContain("TST-UNIT-0:e");
+    expect(choiceIds(s)).not.toContain("RK-028:veh");
+    expect(choiceIds(s)).not.toContain("RS-393:atk");
+  });
   it("RS-301: 公式Q&A — 敵軍パワーゾーンのダメージになっているカードも選べる（出典: grnrngr/faq-card-5 RS-301 Q1）", () => {
     let s = roboEnters({ battle: [inst("TST-UNIT-0", "e")], power: damageCards(1, "dm"), damage: 1 });
     s = pick(s, "TST-UNIT-0:e");
@@ -458,6 +467,16 @@ describe("RS-303 タイムファイヤー", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-303");
     expect(zoneOf(s, "player1", "RS-303:tf")).toBe("discard");
     expect(zoneOf(s, "player1", "RS-298:a")).toBe("battle");
+  });
+
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-303: 【シティガーディアンズ隊長】特徴「戦闘員」を持つビークル（XG4-048 ウガッツバイク）は、かわりに捨札にするユニットに選べない（出典: atwiki/page-443「特徴「戦闘員」を持つ自軍ユニットを2体選び」）", () => {
+    const s = tfAttacked([inst("RS-298", "a"), inst("XG4-048", "bike"), inst("RS-300", "b")]);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-303");
+    expect(choiceIds(s)).toEqual(["RS-298:a", "RS-300:b"]);
+    // 「戦闘員」のユニットが1体とビークルだけなら、かわりにできない
+    const one = tfAttacked([inst("RS-298", "a"), inst("XG4-048", "bike")]);
+    expect(one.pendingEffectChoice?.sourceCardId).not.toBe("RS-303");
   });
 });
 

@@ -485,7 +485,8 @@ export function describeAction(
 }
 
 // Fields of an effect choice's card-specific metadata that hold the deck card(s) the chooser is looking at
-// (RM-017 rm1Meta.topInstanceId, RK-270 rk13Meta.target, XG6-045 xg6Meta.ids, ...).
+// (RM-017 rm1Meta.topInstanceId, RK-270 rk13Meta.target, XG6-045 xg6Meta.ids, ...). Keep in step with engine
+// rules/choiceViewedMeta.ts: PvP viewFor gives the chooser exactly these deck cards.
 const VIEWED_META_KEYS = new Set(["top", "topId", "topInstanceId", "revealedId", "revealedInstanceIds", "picked", "remainingIds", "target", "ids"]);
 
 /** The deck cards an effect choice shows its chooser (whoever that is), besides the cards it offers. */

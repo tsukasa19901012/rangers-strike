@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxn3xrmjvi",
+  "name": "対戦記録のデッキ（仮面ライダーガイ・ライドシューター・仮面ライダーカリス）",
+  "source": "本番の対戦記録 custom:dmxn3xrmjvi",
+  "entries": [
+    {
+      "cardId": "RK-038",
+      "count": 3
+    },
+    {
+      "cardId": "RK-039",
+      "count": 1
+    },
+    {
+      "cardId": "RK-043",
+      "count": 3
+    },
+    {
+      "cardId": "RK-112",
+      "count": 1
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-186",
+      "count": 1
+    },
+    {
+      "cardId": "RK-284",
+      "count": 1
+    },
+    {
+      "cardId": "RK-285",
+      "count": 1
+    },
+    {
+      "cardId": "RS-041",
+      "count": 1
+    },
+    {
+      "cardId": "RS-079",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-380",
+      "count": 3
+    },
+    {
+      "cardId": "RS-549",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-013",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-017",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    }
+  ]
+}

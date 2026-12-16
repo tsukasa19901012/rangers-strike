@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxjut4sbvs",
+  "name": "対戦記録のデッキ（クルマジックパワー・ブルーレーサー・グリーンレーサー）",
+  "source": "本番の対戦記録 custom:dmxjut4sbvs",
+  "entries": [
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-048",
+      "count": 3
+    },
+    {
+      "cardId": "RS-049",
+      "count": 3
+    },
+    {
+      "cardId": "RS-084",
+      "count": 3
+    },
+    {
+      "cardId": "RS-085",
+      "count": 3
+    },
+    {
+      "cardId": "RS-086",
+      "count": 3
+    },
+    {
+      "cardId": "RS-087",
+      "count": 3
+    },
+    {
+      "cardId": "RS-088",
+      "count": 3
+    },
+    {
+      "cardId": "RS-089",
+      "count": 3
+    },
+    {
+      "cardId": "RS-090",
+      "count": 2
+    },
+    {
+      "cardId": "RS-149",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-185",
+      "count": 1
+    },
+    {
+      "cardId": "RS-299",
+      "count": 3
+    },
+    {
+      "cardId": "RS-375",
+      "count": 1
+    }
+  ]
+}

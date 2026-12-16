@@ -1,6 +1,6 @@
 {
   "id": "record-dmxegcmno7p",
-  "name": "対戦記録のデッキ（仮面ライダー電王SF・共同戦線・トライチェイサー）",
+  "name": "対戦記録のデッキ（ファイズドライバー・仮面ライダー電王SF・トライチェイサー）",
   "source": "本番の対戦記録 custom:dmxegcmno7p",
   "entries": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "cardId": "BK-014",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "PK-004",
@@ -21,10 +21,6 @@
     },
     {
       "cardId": "RK-014",
-      "count": 2
-    },
-    {
-      "cardId": "RK-015",
       "count": 1
     },
     {
@@ -37,7 +33,7 @@
     },
     {
       "cardId": "RK-045",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RK-046",
@@ -53,11 +49,11 @@
     },
     {
       "cardId": "RK-065",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RK-142",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RK-178",
@@ -66,10 +62,6 @@
     {
       "cardId": "RK-238",
       "count": 1
-    },
-    {
-      "cardId": "RK-332",
-      "count": 2
     },
     {
       "cardId": "XG1-064",
@@ -168,16 +160,8 @@
       "count": 2
     },
     {
-      "cardId": "XG4-073",
-      "count": 1
-    },
-    {
       "cardId": "XG4-078",
-      "count": 1
-    },
-    {
-      "cardId": "XG4-081",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "XG5-054",

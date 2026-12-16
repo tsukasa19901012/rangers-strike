@@ -1,0 +1,59 @@
+{
+  "id": "record-dmxnh7o10e0",
+  "name": "対戦記録のデッキ（ライオトルーパー・ウガッツバイク・宏のオルゴール時計）",
+  "source": "本番の対戦記録 custom:dmxnh7o10e0",
+  "entries": [
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RK-044",
+      "count": 21
+    },
+    {
+      "cardId": "RK-091",
+      "count": 3
+    },
+    {
+      "cardId": "RK-092",
+      "count": 1
+    },
+    {
+      "cardId": "RS-014",
+      "count": 3
+    },
+    {
+      "cardId": "RS-023",
+      "count": 3
+    },
+    {
+      "cardId": "RS-242",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
+      "cardId": "RS-586",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-048",
+      "count": 6
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-045",
+      "count": 3
+    }
+  ]
+}

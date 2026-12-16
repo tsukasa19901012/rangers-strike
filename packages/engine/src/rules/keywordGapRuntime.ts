@@ -13,7 +13,7 @@ import { grantKeywordActiveOnCard } from "./ncGatedEffects";
 import { getDefinition, isSmallUnit, unitEffectiveCategories } from "../core/catalog";
 import { rk1IsSmallNow } from "./rk/rk1Features";
 import { unitFeatures } from "./addedFeatures";
-import { updatePlayer } from "../core/helpers";
+import { leaveCommandZone, updatePlayer } from "../core/helpers";
 import { cardHasGrantKeyword, listCardGrantKeywords } from "../dsl/promotedKeywordBridge";
 import { applyUnitLeave, openEffectChoice } from "./pendingChoices";
 import { countLogicalBattleSlots } from "./battleLine";
@@ -269,7 +269,7 @@ export function applySelfRushFromZone(
   const player = state.players[playerId];
   const card = player[zone].find((c) => c.instanceId === instanceId);
   if (!card) return null;
-  const { faceDown: _fd, commandHeld: _ch, ...clean } = card;
+  const { faceDown: _fd, ...clean } = leaveCommandZone(card);
   const nextPlayer = {
     ...player,
     [zone]: player[zone].filter((c) => c.instanceId !== instanceId),

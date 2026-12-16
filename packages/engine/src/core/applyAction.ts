@@ -360,6 +360,7 @@ import {
   markRushedThisTurn,
   wasRushedThisTurn,
   dropUnitTurnMarksOffField,
+  refreshUnitsReturnedToRush,
 } from "../rules/turnModifiers";
 import { applyPassChase, applyResolveChase, listValidChaseVehicleIds } from "../keywords/chase";
 import {
@@ -405,6 +406,7 @@ import {
   applySuperShieldSubstitute,
   canExecuteHandCounter,
   canPlayHandCounter,
+  collectHiddenNinjaSubstitutes,
   getCounterEffectId,
   hasBattleCounterReactions,
   finalizeLeaveReaction,
@@ -1007,10 +1009,14 @@ function applyAutoBattleEntryOnRush(
   playerId: PlayerId,
   instanceId: string,
 ): GameState {
-  let state = initialState;
+  let state = dropDeferredAutoBattleEntry(initialState, instanceId);
   const found = findInZone(state.players[playerId], "rush", instanceId);
   if (!found || !hasAutoBattleEntryOnRushNote(found.card.cardId)) return state;
-  if (state.pendingCommandPayment || state.pendingEffectChoice || state.pendingRush) return state;
+  // 「ラッシュしたとき」の効果の選択（XG4-037【荒ぶる折神】等）・支払い・窓が先に開いているときは、それが終わってから置く。
+  // 以前はここで何もせず戻り、選択のあとバトルエリアに置く経路がなかった（2026-12-14 報告）。
+  if (hasPendingPromptBlockingEffectRush(state) || state.effectRushTriggerQueue?.length) {
+    return { ...state, deferredAutoBattleEntry: [...(state.deferredAutoBattleEntry ?? []), { playerId, instanceId }] };
+  }
   // 直接バトルエリアにラッシュする効果なので、【ゼニボム】の「新しくラッシュエリアに出たユニット」にあたらない
   // （atwiki/page-308 Q2・page-303 Q1「（2010/10/25修正）」、docs/rules/README.md §1.2 例外2）。
   // 出られずラッシュエリアに置かれたときは目印を付けない（そのユニットはラッシュエリアに出たユニット）。
@@ -1045,6 +1051,26 @@ function applyAutoBattleEntryOnRush(
 }
 
 registerAutoBattleEntryOnRush(applyAutoBattleEntryOnRush);
+
+function dropDeferredAutoBattleEntry(state: GameState, instanceId: string): GameState {
+  const queue = state.deferredAutoBattleEntry;
+  if (!queue) return state;
+  const rest = queue.filter((e) => e.instanceId !== instanceId);
+  if (rest.length === queue.length) return state;
+  return { ...state, deferredAutoBattleEntry: rest.length > 0 ? rest : undefined };
+}
+
+/** 操作待ちで遅らせた「ラッシュするとき可能ならバトルエリアに置く」を、操作待ちがすべて終わった時点で行う。 */
+function resumeDeferredAutoBattleEntry(initialState: GameState): GameState {
+  let state = initialState;
+  for (let guard = 0; guard < 8; guard += 1) {
+    const head = state.deferredAutoBattleEntry?.[0];
+    if (!head) break;
+    if (hasPendingPromptBlockingEffectRush(state) || state.effectRushTriggerQueue?.length || state.deferredRushReaction) break;
+    state = applyAutoBattleEntryOnRush(state, head.playerId, head.instanceId);
+  }
+  return state;
+}
 
 function fieldInstanceIds(state: GameState): Set<string> {
   const ids = new Set<string>();
@@ -1240,6 +1266,8 @@ function applyActionWithRng(
   let next = clearRegisterHoldOffField(result.state);
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
   next = dropUnitTurnMarksOffField(next);
+  // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
+  next = refreshUnitsReturnedToRush(state, next);
   next = settleEffectRushes(state, next);
   // XG7-044【風都の護り手】: 効果でラッシュエリアに出た（手札以外からラッシュされた）ユニットにも発動する（rules/xg7/xg7bEffects.ts）。
   if (applyActionDepth === 0) {
@@ -1256,6 +1284,16 @@ function applyActionWithRng(
   }
   // バトル進入の効果（RS-572【ディーソード・ベガ】等）の選択のあとにダメージの支払いなどが挟まると、中断したバトル進入
   // （deferredBattleEntry）を再開する経路がなかった。操作待ちがすべて終わった時点でここから再開する（2026-11-12）。
+  // 「ラッシュするとき可能ならバトルエリアに置く」: ラッシュしたときの選択などで遅らせた分を、操作待ちが終わったら行う。
+  // 手札からのラッシュの中で置くときと同じく、入れ子の操作として行う（効果の結果の記録を消さない）。
+  if (applyActionDepth === 0 && next.deferredAutoBattleEntry?.length) {
+    applyActionDepth += 1;
+    try {
+      next = resumeDeferredAutoBattleEntry(next);
+    } finally {
+      applyActionDepth -= 1;
+    }
+  }
   if (applyActionDepth === 0) next = resumeDeferredBattleEntryWhenIdle(next);
   // RS-660【SPインカム】: このターン、場の外からラッシュエリアに出たユニットを記録する（rules/legend1/set9NamedEffectsC.ts）。
   next = trackSpIncomeEntries(state, next);
@@ -2878,9 +2916,8 @@ function applyActionCore(
         ...(zordSend ? [zordSend] : []),
       ].join("|");
 
-      if (!rushFinal.counterPending) {
-        nextState = applyAutoBattleEntryOnRush(nextState, playerId, handFound.card.instanceId);
-      }
+      // カウンターの窓が開いたときは、窓が閉じてから置く（pass_rush_reaction・カウンターを使ったときは後処理の resumeDeferredAutoBattleEntry）。
+      nextState = applyAutoBattleEntryOnRush(nextState, playerId, handFound.card.instanceId);
 
       return ok(nextState, mainLog);
     }
@@ -3366,6 +3403,9 @@ function applyActionCore(
         }
         if (effectId === "hidden_ninja") {
           if (!action.substituteInstanceId) return fail("target_required");
+          if (!collectHiddenNinjaSubstitutes(state, [pending.defenderInstanceId, pending.attackerInstanceId]).some((c) => c.instanceId === action.substituteInstanceId)) {
+            return fail("invalid_target");
+          }
           const result = applyHiddenNinjaCounter(
             state,
             playerId,
@@ -4351,9 +4391,10 @@ function applyActionCore(
 
     case "battle": {
       if (state.phase !== "battle") return fail("wrong_phase");
-      // RS-167 の追加アタック権はこのアタックで使う（勝てばまた得る）。
+      // RS-167 の追加アタック権はこのアタックで使う（勝てばまた得る）。権利を消すのは、アタックできるかを確かめたあと
+      // （ウイングでラッシュエリアからアタックできるか・アタック先を選べるかは権利のある状態で見る。以前は先に消していたので、
+      // XG4-060【フォトンブレイカー】のウイングの追加アタックが合法手に出るのに wing_attack_not_allowed で断られた: 2026-12-14 報告）。
       const bakiBakiExtra = hasBakiBakiExtraAttackOnly(state, playerId, action.attackerInstanceId);
-      state = clearBakiBakiExtraAttack(state, playerId, action.attackerInstanceId);
       if (state.pendingBattle) return fail("pending_battle");
       if (
         state.pendingBattleEntry &&
@@ -4403,6 +4444,7 @@ function applyActionCore(
       ) {
         return fail("invalid_target");
       }
+      state = clearBakiBakiExtraAttack(state, playerId, action.attackerInstanceId);
 
       const miragePrep = prepareMirageBeamForBattle(
         state,

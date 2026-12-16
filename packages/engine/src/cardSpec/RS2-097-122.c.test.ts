@@ -929,6 +929,18 @@ describe("RS-121 ゴーゴードーザー", () => {
     expect(choiceIds(s)).toContain("TST-UNIT-0:hs");
   });
 
+  // 2026-12-14 報告（share Kxtz4AoX）: ホールド状態のコマンドから出した仮面ライダーアクセルがホールドのままラッシュエリアにあった。
+  it("RS-121: ホールド状態のコマンドから出したユニットは、ラッシュエリアにリリース状態で置く（コマンドゾーンのホールドを持ち込まない。R-HOLD-02・R-ZONE-04）", () => {
+    let s = dozerEnters({ command: [{ ...held("TST-UNIT-0", "hs"), paymentHeld: true, mothershipHold: true }] });
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "TST-UNIT-0:hs" });
+    s = settle(drain(s, "player2"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:hs")).toBe("rush");
+    const card = s.players.player2.rush.find((c) => c.instanceId === "TST-UNIT-0:hs")!;
+    expect(card.commandHeld ?? false).toBe(false);
+    expect(card.paymentHeld).toBeUndefined();
+    expect(card.mothershipHold).toBeUndefined();
+  });
+
   // faq-card-2 RS-121 Q5「はい、その通りです。」（レッドレーサーはラッシュエリアに置く）
   it("RS-121: 公式Q&A — 遺跡発掘で出したレッドレーサーはバトルエリアでなくラッシュエリアに置く（出典: grnrngr/faq-card-2 RS-121 Q5）", () => {
     let s = dozerEnters({ command: [released("RS-090", "red"), released("TST-OP-OT", "ot")] });

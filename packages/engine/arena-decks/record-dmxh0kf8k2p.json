@@ -1,11 +1,15 @@
 {
   "id": "record-dmxh0kf8k2p",
-  "name": "対戦記録のデッキ（デカピンク・ガンマジン・超・電王トリロジー）",
+  "name": "対戦記録のデッキ（マジブルー・デカピンク・ガンマジン）",
   "source": "本番の対戦記録 custom:dmxh0kf8k2p",
   "entries": [
     {
-      "cardId": "RS-059",
+      "cardId": "RK-133",
       "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
     },
     {
       "cardId": "RS-110",
@@ -16,20 +20,12 @@
       "count": 3
     },
     {
-      "cardId": "RS-605",
-      "count": 2
-    },
-    {
-      "cardId": "SX-007",
-      "count": 2
-    },
-    {
-      "cardId": "SX-008",
-      "count": 3
-    },
-    {
       "cardId": "SX-009",
       "count": 3
+    },
+    {
+      "cardId": "XG1-071",
+      "count": 1
     },
     {
       "cardId": "XG1-076",
@@ -44,6 +40,10 @@
       "count": 3
     },
     {
+      "cardId": "XG4-032",
+      "count": 1
+    },
+    {
       "cardId": "XG4-042",
       "count": 2
     },
@@ -52,16 +52,12 @@
       "count": 3
     },
     {
-      "cardId": "XG5-037",
-      "count": 1
-    },
-    {
       "cardId": "XG6-043",
       "count": 3
     },
     {
-      "cardId": "XG7-022",
-      "count": 2
+      "cardId": "XG6-049",
+      "count": 1
     },
     {
       "cardId": "XG7-025",
@@ -70,6 +66,10 @@
     {
       "cardId": "XG7-033",
       "count": 1
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 3
     }
   ]
 }

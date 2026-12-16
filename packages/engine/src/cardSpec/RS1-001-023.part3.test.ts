@@ -8,6 +8,7 @@
  * 期待値は出典に従う。エンジンが違えば it.fails（既知の不具合）として残す。
  * RS-018 は atwiki の Q 番号（Q1〜Q13）を使う（公式 card_1.html の同じ問いは本文で併記）。
  */
+import { applyAction } from "../core/applyAction";
 import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import {
@@ -207,6 +208,33 @@ describe("RS-018 隠流忍術", () => {
     const subs = substitutes(s);
     expect(subs).toContain(ally.instanceId);
     expect(subs).toContain(myRush.instanceId);
+  });
+
+  // 2026-12-14 報告「ドラゴンレンジャーのアタックに隠流忍術を使われて、ビークルのブルースペイダーがバトルさせられた」（share MrJ2xy7p）。
+  // ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-018: ビークル（RK-129 ブルースペイダー・RK-028 バトルホッパー、敵味方・バトルエリア／ラッシュエリア）はかわりにバトルさせる対象に選べず、指定しても使えない（出典: errata RS-018「ユニットを…１体選んで」・2026-12-14 報告）", () => {
+    const atk = inst("CS-M", "atk");
+    const def = inst("CS-S1", "def");
+    const ally = inst("CS-S1", "ally");
+    const s = attack(
+      ninjaState({
+        ids: ["RK-129", "RK-028"],
+        p1Battle: [atk, ally, inst("RK-129", "v1b")],
+        p1Rush: [inst("RK-028", "v1r")],
+        p2Battle: [def, inst("RK-129", "v2b")],
+        p2Rush: [inst("RK-028", "v2r")],
+      }),
+      atk.instanceId,
+      def.instanceId,
+    );
+    const subs = substitutes(s);
+    expect(subs).toContain(ally.instanceId);
+    for (const v of ["RK-129:v1b", "RK-028:v1r", "RK-129:v2b", "RK-028:v2r"]) expect(subs).not.toContain(v);
+    // 合法手に無い対象を直接指定しても通らない
+    const paid = legal(s).find((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RS-018:n");
+    const n = paid ? act(s, paid) : s;
+    const r = applyAction(n, { type: "play_counter", playerId: "player2", instanceId: "RS-018:n", substituteInstanceId: "RK-129:v2b" });
+    expect(r.ok).toBe(false);
   });
 
   it("RS-018: atwiki Q&A（公式）— アタックしてきたユニットは選べない（出典: atwiki/page-242 Q13、grnrngr/faq-card-1 RS-018）", () => {

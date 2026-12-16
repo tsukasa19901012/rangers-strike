@@ -1,0 +1,167 @@
+{
+  "id": "shared-PEnbf3zt",
+  "name": "龍騎デッキ",
+  "source": "共有デッキ /?d=PEnbf3zt",
+  "entries": [
+    {
+      "cardId": "RK-016",
+      "count": 3
+    },
+    {
+      "cardId": "RK-033",
+      "count": 3
+    },
+    {
+      "cardId": "RK-034",
+      "count": 3
+    },
+    {
+      "cardId": "RK-035",
+      "count": 3
+    },
+    {
+      "cardId": "RK-036",
+      "count": 3
+    },
+    {
+      "cardId": "RK-037",
+      "count": 3
+    },
+    {
+      "cardId": "RK-038",
+      "count": 3
+    },
+    {
+      "cardId": "RK-039",
+      "count": 3
+    },
+    {
+      "cardId": "RK-040",
+      "count": 3
+    },
+    {
+      "cardId": "RK-041",
+      "count": 3
+    },
+    {
+      "cardId": "RK-042",
+      "count": 3
+    },
+    {
+      "cardId": "RK-043",
+      "count": 13
+    },
+    {
+      "cardId": "RK-067",
+      "count": 3
+    },
+    {
+      "cardId": "RK-068",
+      "count": 2
+    },
+    {
+      "cardId": "RK-069",
+      "count": 2
+    },
+    {
+      "cardId": "RK-112",
+      "count": 3
+    },
+    {
+      "cardId": "RK-113",
+      "count": 3
+    },
+    {
+      "cardId": "RK-115",
+      "count": 2
+    },
+    {
+      "cardId": "RK-116",
+      "count": 3
+    },
+    {
+      "cardId": "RK-117",
+      "count": 3
+    },
+    {
+      "cardId": "RK-118",
+      "count": 3
+    },
+    {
+      "cardId": "RK-119",
+      "count": 4
+    },
+    {
+      "cardId": "RK-163",
+      "count": 2
+    },
+    {
+      "cardId": "RK-198",
+      "count": 3
+    },
+    {
+      "cardId": "RK-199",
+      "count": 3
+    },
+    {
+      "cardId": "RK-200",
+      "count": 4
+    },
+    {
+      "cardId": "RK-201",
+      "count": 3
+    },
+    {
+      "cardId": "RK-243",
+      "count": 3
+    },
+    {
+      "cardId": "RK-280",
+      "count": 2
+    },
+    {
+      "cardId": "RK-282",
+      "count": 3
+    },
+    {
+      "cardId": "RK-283",
+      "count": 3
+    },
+    {
+      "cardId": "RK-284",
+      "count": 3
+    },
+    {
+      "cardId": "RK-285",
+      "count": 3
+    },
+    {
+      "cardId": "RK-286",
+      "count": 2
+    },
+    {
+      "cardId": "RK-287",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-051",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-057",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-068",
+      "count": 2
+    }
+  ]
+}

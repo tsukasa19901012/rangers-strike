@@ -125,6 +125,14 @@ describe("XG3-009 ミント", () => {
     expect(canSkip(s)).toBe(true);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("XG3-009:【戦いの記録】— 効果名つきの「これをラッシュしたとき」を持つビークル（RM-024 ギャビオン）は選べない（出典: atwiki/page-1890「…と書かれたユニットを1体選んでもよい」）", () => {
+    let s = startBoard({ rush: [inst("XG3-009", "m"), inst("RS-383", "rl"), inst("RM-024", "gv"), inst("TST-UNIT-0", "f")] });
+    s = s.pendingEffectChoice?.sourceCardId === "XG3-009" && s.pendingEffectChoice.kind !== "select_unit" ? pick(s, s.pendingEffectChoice.validInstanceIds[0]!) : s;
+    expectChoiceFrom(s, "player1", "XG3-009");
+    expect(choiceIds(s)).toEqual(["RS-383:rl"]);
+  });
+
   it("XG3-009:【戦いの記録】— 選んだユニットの「ラッシュしたとき」の効果（RS-383 レッドラダー【救出作業】自軍捨札の S ユニットを手札に）を発動する（出典: atwiki/page-1890「そのラッシュしたときの効果を発動する」・カード評価「ユニットをラッシュしたときの効果を再利用する」）", () => {
     const s = resolveAll(startBoard(), ["accept", "RS-383:rl", "TST-UNIT-0:d1", "TST-UNIT-0:d2"]);
     expect(zoneOf(s, "player1", "XG3-009:m")).toBe("discard");

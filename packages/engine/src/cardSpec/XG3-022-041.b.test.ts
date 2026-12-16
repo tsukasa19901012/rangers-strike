@@ -342,6 +342,14 @@ describe("XG3-034 恐竜折神", () => {
     expect(canSkip(s)).toBe(true);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("XG3-034:【キョウリュウマル】— 敵軍バトルエリアのビークル（RK-028 バトルホッパー・RK-045 オートバジンVM。BP の表記なし）は選べない（出典: atwiki/page-1907「敵軍バトルエリアのユニットを」）", () => {
+    const s0 = line(["XG3-034:k", "SPEC-SAM:s"], {}, { battle: [inst("SPEC-E1000", "a"), inst("RK-028", "veh"), inst("RK-045", "vm")] });
+    const s = use(s0, "SPEC-SAM:s");
+    expectChoiceFrom(s, "player1", "XG3-034");
+    expect(choiceIds(s)).toEqual(["SPEC-E1000:a"]);
+  });
+
   it("XG3-034:【キョウリュウマル】— 合計が BP 以下の範囲で好きな数を撃破する（BP1000 を2体選べば、残りの BP3000 は選べない）（出典: atwiki/page-1907「BPの合計がこのユニットのBP以下になるように好きな数選び、撃破してもよい」）", () => {
     let s = use(jc(), "SPEC-SAM:s");
     s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "SPEC-E1000:a" });

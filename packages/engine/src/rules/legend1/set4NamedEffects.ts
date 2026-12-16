@@ -5,6 +5,7 @@
  * - `tryResolveSet4Choice` / `trySkipSet4Choice` / `tryConfirmSet4Choice`: このモジュールが開いた選択の解決。
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
+import { isUnitNow } from "../unitNow";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
@@ -162,7 +163,8 @@ export function beginChikaraBaton(state: GameState, ctx: GrantKeywordContext): G
   const attackerInstanceId = ctx.triggerSourceInstanceId;
   if (!attackerInstanceId) return null;
   const enemyId = opponent(ctx.playerId);
-  const ids = state.players[enemyId].rush.map((c) => c.instanceId);
+  // 「ラッシュエリアからユニットを1体選ぶ」— ビークルは選べない（2026-12-14 横展開）。
+  const ids = state.players[enemyId].rush.filter((c) => isUnitNow(state, enemyId, c)).map((c) => c.instanceId);
   if (ids.length === 0) return null;
   return openEffectChoice(state, {
     playerId: enemyId,
@@ -318,8 +320,9 @@ export function openDeathStingerChoice(
   const striker = fieldUnits(state, attackerId).find((c) => c.instanceId === attackerInstanceId);
   if (!striker || striker.cardId !== "RS-226") return state;
   const enemyId = opponent(attackerId);
+  // 「BPの低いユニット」— ビークルは選べない（2026-12-14 横展開）。
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => effectiveBp(state, enemyId, c) < destroyedBattleBp)
+    .filter((c) => isUnitNow(state, enemyId, c) && effectiveBp(state, enemyId, c) < destroyedBattleBp)
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
   // 「撃破したとき」— R-TIME-01 の段階 1。撃破されたユニットの「撃破されたとき」（段階 2）・
@@ -344,7 +347,7 @@ export function openDeathStingerChoice(
 registerChoiceRefresher(DEATH_STINGER_EFFECT_ID, (state, choice) => {
   const bp = choice.refreshOnOpen?.destroyedBattleBp ?? 0;
   const ids = fieldUnits(state, choice.playerId)
-    .filter((c) => effectiveBp(state, choice.playerId, c) < bp)
+    .filter((c) => isUnitNow(state, choice.playerId, c) && effectiveBp(state, choice.playerId, c) < bp)
     .map((c) => c.instanceId);
   return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
 });
@@ -775,8 +778,9 @@ const ONE_HOLD_ENTRY_TEXT = "これは自軍コマンドを1つホールドし�
 
 function beginSliderEvolution(state: GameState, ctx: GrantKeywordContext): GameState | null {
   if (ctx.phasePlayerId !== ctx.playerId) return null;
+  // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ids = fieldUnits(state, ctx.playerId)
-    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId)
+    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnitNow(state, ctx.playerId, c))
     .filter((c) => (getDefinition(state.definitions, c.cardId)?.text ?? "").includes(ONE_HOLD_ENTRY_TEXT))
     .map((c) => c.instanceId);
   if (ids.length === 0) return null;

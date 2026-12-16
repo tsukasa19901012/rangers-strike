@@ -11,6 +11,7 @@
  *   オモテにしてもよい。そうしたとき、元のダメージの数と同じになるまで、自軍パワーゾーンのカードを選び
  *   ダメージにする（atwiki/page-408）。
  */
+import { isUnitNow } from "./unitNow";
 import type { DamagePaymentResume, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { getDefinition, parsePowerCost } from "../core/catalog";
 import { opponent, updatePlayer } from "../core/helpers";
@@ -49,6 +50,8 @@ function unitsMatchingFlippedCost(
   const owner = state.players[ownerId];
   return [...owner.battle, ...owner.rush]
     .filter((c) => {
+      // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
+      if (!isUnitNow(state, ownerId, c)) return false;
       const def = getDefinition(state.definitions, c.cardId);
       return !!def && costs.has(parsePowerCost(def.powerCost));
     })

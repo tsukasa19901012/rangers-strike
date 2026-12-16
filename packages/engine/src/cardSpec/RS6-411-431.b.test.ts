@@ -132,6 +132,13 @@ describe("RS-419 聖剣ズバーン", () => {
     expect(s.players.player2.power.find((c) => c.instanceId === "TST-UNIT-0:e1")?.faceDown).toBe(true);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-419: 【ゴールデンクラッシュ】敵軍のビークル（バトルエリアの RK-028 バトルホッパー・ラッシュエリアの RK-045 オートバジンVM）は選べない（出典: atwiki/page-571「敵軍ユニットを1体選び」）", () => {
+    const s = crush("RS-340:gr", { p2: { battle: [inst("TST-UNIT-0", "e1"), inst("RK-028", "veh")], rush: [inst("RK-045", "vm")] } });
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-419");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:e1"]);
+  });
+
   it("RS-419: 【ゴールデンクラッシュ】「発動できる」— 発動しないことを選べる（出典: atwiki/page-571「次の効果を発動できる」）", () => {
     let s = crush("RS-340:gr");
     if (s.pendingEffectChoice?.sourceCardId === "RS-419") {

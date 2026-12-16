@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxoxnu0hdk",
+  "name": "対戦記録のデッキ（ガオジュラフ・ファルコンサモナー・ガオイカロス）",
+  "source": "本番の対戦記録 custom:dmxoxnu0hdk",
+  "entries": [
+    {
+      "cardId": "RS-157",
+      "count": 3
+    },
+    {
+      "cardId": "RS-160",
+      "count": 1
+    },
+    {
+      "cardId": "RS-162",
+      "count": 2
+    },
+    {
+      "cardId": "RS-163",
+      "count": 1
+    },
+    {
+      "cardId": "RS-164",
+      "count": 1
+    },
+    {
+      "cardId": "RS-607",
+      "count": 3
+    },
+    {
+      "cardId": "RS-648",
+      "count": 3
+    },
+    {
+      "cardId": "RS-649",
+      "count": 3
+    },
+    {
+      "cardId": "RS-650",
+      "count": 3
+    },
+    {
+      "cardId": "RS-651",
+      "count": 3
+    },
+    {
+      "cardId": "RS-652",
+      "count": 3
+    },
+    {
+      "cardId": "RS-654",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-017",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-018",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-056",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 1
+    }
+  ]
+}

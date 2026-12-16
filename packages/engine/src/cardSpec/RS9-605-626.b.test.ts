@@ -114,6 +114,17 @@ describe("RS-613 ダイヤジャック", () => {
     expect(choiceIds(s)).toEqual(["SPEC-BP7000:e7", "TST-UNIT-0:e1"]);
   });
 
+  // 2026-12-14、「ユニット」を選ぶ効果のうち sweep が選択画面まで届かなかったカードのコード確認で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-613: 【ダイヤソード】敵軍のビークル（RK-028 バトルホッパー・RK-045 オートバジンVM。BP の表記なし）は選べない（出典: atwiki/page-1452「敵軍ユニットを1体選び」）", () => {
+    const b = swordBoard();
+    let s: GameState = { ...b, players: { ...b.players, player2: { ...b.players.player2, battle: [...b.players.player2.battle, inst("RK-028", "veh")], rush: [inst("RK-045", "vm")] } } };
+    s = passEntry(enter(s, "RS-613:dj"));
+    s = enter(s, "RK-322:rei");
+    for (let i = 0; i < 3 && s.pendingEffectChoice?.sourceCardId === "RK-322"; i++) s = pick(s, "RK-322:rei");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-613");
+    expect(choiceIds(s)).toEqual(["SPEC-BP7000:e7", "TST-UNIT-0:e1"]);
+  });
+
   it("RS-613: 【ダイヤソード】NC が成立しない（2番目）ときは発動しない（出典: R-CN-02）", () => {
     const s = resolveAll(passEntry(enter(swordBoard("fill"), "RS-613:dj")));
     expect(s.players.player2.battle).toHaveLength(3);

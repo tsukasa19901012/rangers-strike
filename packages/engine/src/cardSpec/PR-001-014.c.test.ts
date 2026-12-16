@@ -281,8 +281,11 @@ describe("PR-013 スーパーダイボウケン", () => {
   });
 
   it("PR-013: 【ダブルアームクラッシュ】ストライクした後にアタックもできる（出典: atwiki/page-991）", () => {
-    const s = settle(strike(onField(), "PR-013:sdb"));
+    let s = settle(strike(onField(), "PR-013:sdb"));
     expect(legal(s).some((a) => a.type === "battle" && a.attackerInstanceId === "PR-013:sdb")).toBe(true);
+    // そのアタックは実際に通る（2026-12-14 再アタック・再ストライク系の横展開）。
+    s = settle(attack(s, "PR-013:sdb", "TST-UNIT-0:e"));
+    expect(zoneOf(s, "player2", "TST-UNIT-0:e")).toBe("discard");
   });
 
   it("PR-013: 公式Q&A（RS-236 と同じ本文）— 魔法猫スモーキーで出したダイボウケンを素材にしたスーパーダイボウケンは、ターンを終えるとき捨札にならない（出典: grnrngr/faq-card-4 RS-236 Q1）", () => {

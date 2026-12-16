@@ -261,6 +261,15 @@ describe("RS-277 ガロア艦長", () => {
     expect(zoneOf(s, "player2", "SPEC-RED:pr")).toBe("rush");
   });
 
+  it("RS-277: 【古傷の因縁】ホールド状態の敵軍コマンドから出したユニットは、敵軍ラッシュエリアにリリース状態で置く（R-HOLD-02・R-ZONE-04）", () => {
+    let s = galoaEnter({ command: [{ ...held("RS-280", "rh"), paymentHeld: true }] });
+    s = pick(s, "RS-280:rh");
+    expect(zoneOf(s, "player2", "RS-280:rh")).toBe("rush");
+    const card = s.players.player2.rush.find((c) => c.instanceId === "RS-280:rh")!;
+    expect(card.commandHeld ?? false).toBe(false);
+    expect(card.paymentHeld).toBeUndefined();
+  });
+
   it("RS-277: 【古傷の因縁】「出してもよい」ので見送れる（出典: atwiki/page-438「出してもよい」）", () => {
     let s = galoaEnter({ command: [held("RS-280", "rh")] });
     expect(canSkip(s)).toBe(true);

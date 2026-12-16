@@ -106,6 +106,14 @@ describe("RS-369 ブルーマスク", () => {
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:r1", "TST-UNIT-2:r2"]);
   });
 
+  // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
+  it("RS-369: 【双手剣】敵軍ラッシュエリアのビークル（RS-393 コマンドアタッカー）は選べない（相手が選ぶときも自分が選ぶときも）（出典: atwiki/page-565「ラッシュエリアからユニットを1体選ぶ」・2026-12-14 横展開）", () => {
+    for (const dmg of [3, 4]) {
+      const s = ncEnter("RS-369", 3, { power: damageCards(dmg) }, { rush: [inst("RS-393", "atk"), inst("TST-UNIT-0", "r1")], battle: [inst("TST-UNIT-0", "b")] });
+      expect(choiceIds(s)).toEqual(["TST-UNIT-0:r1"]);
+    }
+  });
+
   it("RS-369: 【双手剣】自軍ダメージ4点以上なら自分が選ぶ（出典: atwiki/page-565「自軍ダメージが4点以上あれば自分が選ぶ」）", () => {
     const s = ncEnter("RS-369", 3, { power: damageCards(4) }, { rush: [inst("TST-UNIT-0", "r1"), inst("TST-UNIT-2", "r2")] });
     expect(s.pendingEffectChoice?.playerId).toBe("player1");

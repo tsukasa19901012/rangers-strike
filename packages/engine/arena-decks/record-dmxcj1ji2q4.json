@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxcj1ji2q4",
+  "name": "対戦記録のデッキ（仮面ライダー1号・電波人間タックル・トライチェイサー）",
+  "source": "本番の対戦記録 custom:dmxcj1ji2q4",
+  "entries": [
+    {
+      "cardId": "RK-005",
+      "count": 2
+    },
+    {
+      "cardId": "RK-023",
+      "count": 3
+    },
+    {
+      "cardId": "RK-025",
+      "count": 3
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-031",
+      "count": 3
+    },
+    {
+      "cardId": "RK-097",
+      "count": 1
+    },
+    {
+      "cardId": "RK-101",
+      "count": 3
+    },
+    {
+      "cardId": "RK-269",
+      "count": 2
+    },
+    {
+      "cardId": "RK-274",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-074",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-032",
+      "count": 3
+    },
+    {
+      "cardId": "XP-024",
+      "count": 3
+    }
+  ]
+}

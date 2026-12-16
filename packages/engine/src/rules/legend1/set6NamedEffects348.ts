@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP 補正、ターン終了時の撃破など）。
  * 型・構成は rules/legend1/set5NamedEffectsA.ts と同じ。
  */
+import { isUnitNow } from "../unitNow";
 import { set8DNamedTextNegated } from "./set8NamedEffectsD";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -190,7 +191,8 @@ function beginSoushuken(state: GameState, ctx: GrantKeywordContext): GameState {
   if (!attackerId) return state;
   let next = grantSp1ToBattleUnit(state, ctx.playerId, attackerId);
   const enemyId = opponent(ctx.playerId);
-  const ids = next.players[enemyId].rush.map((c) => c.instanceId);
+  // 「ラッシュエリアからユニットを1体選ぶ」— ビークルは選べない（2026-12-14 横展開）。
+  const ids = next.players[enemyId].rush.filter((c) => isUnitNow(next, enemyId, c)).map((c) => c.instanceId);
   if (ids.length === 0) return next;
   const chooser = ownDamage(next, ctx.playerId) >= 4 ? ctx.playerId : enemyId;
   next = openEffectChoice(next, {

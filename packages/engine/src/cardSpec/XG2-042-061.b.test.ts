@@ -176,6 +176,16 @@ describe("XG2-050 仮面ライダーエクシードギルス", () => {
     expect(cardIn(s, "player1", "XG2-050:x")?.commandHeld ?? false).toBe(false);
     expect(damageOf(s, "player2")).toBe(0);
   });
+
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("XG2-050: 【ギルススティンガー】敵軍バトルエリアのビークル（RK-028 バトルホッパー・RK-045 オートバジンVM）は選べない（出典: atwiki/page-1856「敵軍バトルエリアのユニットを…選び」）", () => {
+    const s = settle(
+      accept(enter(p1Battle({ rush: [inst("XG2-050", "x")] }, { battle: [inst("TST-UNIT-0", "a"), inst("RK-028", "veh"), inst("RK-045", "vm")] }, EXTRA), "XG2-050:x")),
+    );
+    expect(choiceIds(s)).toContain("TST-UNIT-0:a");
+    expect(choiceIds(s)).not.toContain("RK-028:veh");
+    expect(choiceIds(s)).not.toContain("RK-045:vm");
+  });
 });
 
 // ===========================================================================

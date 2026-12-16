@@ -16,10 +16,10 @@ import type { CardDefinition, DeckApi, DeckEntry, EngineApi } from "../engineApi
 import { ListCursor, type LogicalInput } from "../input/actions";
 import type { CustomDeck } from "../platform/settings";
 import { fitLine, measureText, wrapText, type WrapOptions } from "../text/wrap";
-import { cardFieldLines, effectParagraphs } from "../view/cardFields";
+import { cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { detailArtWidth, isWideDetail } from "../view/gui";
 import type { Rect, Viewport } from "../view/layout";
-import { TYPE_LABELS, boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
+import { boxMarks, type GuiBox, type MenuRowView, type PanelLine, type PanelTone } from "./guiMatch";
 import { cardFilters, cardSearchText, matchesTerms, searchTerms, type CardFilter, type FilterKey } from "./cardSearch";
 
 const FONT_PX = 12;
@@ -145,7 +145,7 @@ export class DeckBuilder {
   private searchIndex: Map<string, string> | null = null;
   private index = 0;
   private page = 0;
-  private menu: { title: string; items: MenuItem[]; cursor: ListCursor } | null = null;
+  private menu: { title: string; items: MenuItem[]; cursor: ListCursor; back?: () => void } | null = null;
   private toastText = "";
   private toastFrames = 0;
   private listCache: { key: string; cards: CardDefinition[] } | null = null;
@@ -419,19 +419,16 @@ export class DeckBuilder {
 
   // ------------------------------------------------------------ menus
 
-  private openMenu(title: string, items: MenuItem[]): void {
+  /** Opens a menu; `back` is where cancelling it goes (a sub-list goes back to the menu it came from). */
+  private openMenu(title: string, items: MenuItem[], back?: () => void): void {
     const cursor = new ListCursor();
     cursor.reset(items.length, MENU_ROWS);
-    this.menu = { title, items, cursor };
+    this.menu = { title, items, cursor, back };
   }
 
+  /** The start menu: four ways to begin. 「スターターを元にする」「自作デッキを元にする」 open that list. */
   private openStartMenu(): void {
-    const starters = Object.values(this.engine.starterDecks).sort((a, b) => a.name.localeCompare(b.name, "ja"));
     const items: MenuItem[] = [
-      ...this.saved().map((deck) => ({
-        label: `編集: ${deck.name}`,
-        run: () => this.load(deck.entries, deck.name, deck.id),
-      })),
       { label: "空のデッキから作る", run: () => this.load([], this.nextName("自作デッキ"), null) },
       ...(this.sharing
         ? [
@@ -445,13 +442,45 @@ export class DeckBuilder {
             },
           ]
         : []),
-      ...starters.map((deck) => ({
-        label: `元にする: ${deck.name}`,
-        run: () => this.load(deck.entries, this.nextName(`${deck.name}改`), null),
-      })),
+      { label: "スターターを元にする", run: () => this.openStarterList() },
+      { label: "自作デッキを元にする", run: () => this.openSavedList() },
       { label: "やめる（タイトルへ）", run: () => (this.result = { kind: "closed" }) },
     ];
     this.openMenu("デッキ構築: 始め方を選ぶ", items);
+  }
+
+  /** The starter decks; picking one starts a new, unsaved deck from it. */
+  private openStarterList(): void {
+    const starters = Object.values(this.engine.starterDecks).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    const back = () => this.openStartMenu();
+    this.openMenu(
+      "スターターを元にする",
+      [
+        ...starters.map((deck) => ({
+          label: deck.name,
+          run: () => this.load(deck.entries, this.nextName(`${deck.name}改`), null),
+        })),
+        { label: "‹ 戻る", run: back },
+      ],
+      back,
+    );
+  }
+
+  /** The saved decks; picking one opens it for editing (saving updates that deck). */
+  private openSavedList(): void {
+    const saved = this.saved();
+    const back = () => this.openStartMenu();
+    this.openMenu(
+      saved.length ? "自作デッキを元にする" : "自作デッキを元にする（保存したデッキはまだありません）",
+      [
+        ...saved.map((deck) => ({
+          label: deck.name,
+          run: () => this.load(deck.entries, deck.name, deck.id),
+        })),
+        { label: "‹ 戻る", run: back },
+      ],
+      back,
+    );
   }
 
   private nextName(base: string, except: string | null = null): string {
@@ -529,8 +558,9 @@ export class DeckBuilder {
           this.runMenu();
           return;
         case "cancel":
-          // The start menu has no deck behind it to return to.
-          if (this.loaded) this.menu = null;
+          // A sub-list goes back to its menu; the start menu has no deck behind it to return to.
+          if (menu.back) menu.back();
+          else if (this.loaded) this.menu = null;
           else this.result = { kind: "closed" };
           return;
         default:
@@ -670,7 +700,7 @@ export class DeckBuilder {
     if (card) {
       const stats = [
         card.id,
-        TYPE_LABELS[card.type] ?? card.type,
+        cardKindLabel(card),
         card.powerCost !== undefined ? `P${card.powerCost}` : "",
         card.bp !== undefined ? `BP${card.bp}` : "",
         this.deck.categories(card).join("/"),
@@ -704,13 +734,14 @@ export class DeckBuilder {
         push("accent", wrapText(countLine, { ...wrap, maxLines: 1 }));
         push("body", wrapText(text, wrap));
       } else if (this.cardArt) {
-        // Beside the image: number, type and size; under it the name, the wiki-style attributes and the text.
+        // Beside the image: the number; under it the name, the wiki-style attributes (the kind, Sユニット,
+        // Mビークル, オペレーション, first, above the categories) and the text.
         const artW = Math.round(g.detail.w * 0.5);
         const rect = { x: g.detail.x + 4, y, w: artW, h: Math.round(artW * CARD_ASPECT) };
         detailArt = { cardId: card.id, hidden: false, rect };
         const sideX = rect.x + rect.w + 4;
         const sideW = g.detail.x + g.detail.w - sideX - 2;
-        const tokens = [card.id, TYPE_LABELS[card.type] ?? card.type, card.size ? `サイズ：${card.size}` : ""].filter(Boolean);
+        const tokens = [card.id];
         tokens.slice(0, Math.floor(rect.h / g.lineHeight)).forEach((token, i) =>
           detailLines.push({
             text: fitLine(token, { fontPx: g.fontPx, maxWidthPx: sideW }),

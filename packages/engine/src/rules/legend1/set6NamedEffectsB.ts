@@ -886,7 +886,8 @@ export function trySet6BOnComboEnter(
   if (!cats.some((c) => c !== "DA")) return state;
   const fromBp = effectiveBp(state, playerId, from);
   const enemyId = opponent(playerId);
-  const ids = fieldUnits(state, enemyId)
+  // ビークルはユニットではない（2026-12-14、カードごとの盤面の sweep で見つかった。rules/unitNow.ts）。
+  const ids = fieldUnitsNow(state, enemyId)
     .filter((c) => effectiveBp(state, enemyId, c) < fromBp)
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;

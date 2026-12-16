@@ -46,7 +46,9 @@ function legalDeck(app: AppController) {
 describe("DeckBuilder", () => {
   it("starts from a starter, edits, saves and plays the custom deck", () => {
     const app = openBuilder();
-    pickMenu(app, /元にする/);
+    pickMenu(app, /スターターを元にする/);
+    expect(app.view().deck!.menu!.title).toMatch(/^スターターを元にする/);
+    app.dispatch(input.confirm);
     let deck = app.view().deck!;
     expect(deck.menu).toBeUndefined();
     expect(deck.topBar).toMatch(/40枚 対戦可/);
@@ -88,7 +90,8 @@ describe("DeckBuilder", () => {
 
   it("keeps tiles and detail inside the screen", () => {
     const app = openBuilder();
-    pickMenu(app, /元にする/);
+    pickMenu(app, /スターターを元にする/);
+    app.dispatch(input.confirm);
     const deck = app.view().deck!;
     expect(deck.tiles.length).toBe(deck.geometry.cols * deck.geometry.rows);
     for (const t of deck.tiles) {
@@ -145,7 +148,8 @@ describe("DeckBuilder", () => {
     pickMenu(app, /保存して戻る/);
     expect(app.deckChoices().find((d) => d.custom)!.name).toBe("自作: 赤単アグロ");
     app.openDeckBuilder();
-    pickMenu(app, /編集: 赤単アグロ/);
+    pickMenu(app, /自作デッキを元にする/);
+    pickMenu(app, /^赤単アグロ$/);
     app.setDeckText("name", "新しい名前");
     app.dispatch(input.cancel);
     pickMenu(app, /保存して戻る/);
@@ -153,7 +157,8 @@ describe("DeckBuilder", () => {
     expect(custom.map((d) => d.name)).toEqual(["自作: 新しい名前"]);
     // An empty name saves as a default one; clearing it does not lose the open deck.
     app.openDeckBuilder();
-    pickMenu(app, /編集: 新しい名前/);
+    pickMenu(app, /自作デッキを元にする/);
+    pickMenu(app, /^新しい名前$/);
     app.setDeckText("name", "");
     app.dispatch(input.cancel);
     expect(app.currentScreen).toBe("deck");
@@ -198,7 +203,15 @@ describe("DeckBuilder", () => {
     const phone = open({ width: 390, height: 844 });
     expect(phone.detailLines.some((l) => l.text.startsWith("カテゴリ："))).toBe(false);
     expect(phone.detailLines.at(-1)!.text).toMatch(/▼ タップで(詳細|全文)/);
-    expect(phone.detailFull!.fields[0]).toMatch(/^カテゴリ：/);
+    expect(phone.detailFull!.fields[0]).toMatch(/^種類：/);
+    expect(phone.detailFull!.fields[1]).toMatch(/^カテゴリ：/);
+    // The kind shows once on a PC, just above the categories (not beside the image), and in the stats line on a phone.
+    const kind = phone.detailFull!.fields[0]!.slice("種類：".length);
+    const kindAt = lines.indexOf(`種類：${kind}`);
+    expect(kindAt).toBeGreaterThan(0);
+    expect(lines[kindAt + 1]).toMatch(/^カテゴリ：/);
+    expect(lines).not.toContain(kind);
+    expect(phone.detailLines.some((l) => l.text.split(" ").includes(kind))).toBe(true);
     expect(pc.detailButtons).toEqual([]);
     expect(phone.detailButtons.map((b) => [b.id, b.enabled])).toEqual([["add", true], ["remove", false]]);
   });
@@ -218,9 +231,10 @@ describe("DeckBuilder", () => {
     expect(app.view().deck!.tiles[1]!.count).toBe(0);
   });
 
-  it("reaches every starter deck in the start menu by tapping ▼次へ (a phone has no wheel)", () => {
+  it("reaches every starter deck in the スターター list by tapping ▼次へ (a phone has no wheel)", () => {
     const app = new AppController({ platform: testPlatform(), viewport: { width: 360, height: 640 }, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true, layouts: { deck: computeWebDeckGeometry } });
     app.openDeckBuilder();
+    pickMenu(app, /スターターを元にする/);
     const center = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
     const menu = () => app.view().deck!.menu!;
     const g = app.view().deck!.geometry;
@@ -237,10 +251,10 @@ describe("DeckBuilder", () => {
     }
     const starters = Object.values(starterDecks).length;
     // Every starter has its own row, and rows of one product stay apart when cut (「（type A：…」 kept).
-    expect([...seen].filter((t) => t.startsWith("元にする")).length).toBe(starters);
+    expect([...seen].filter((t) => t !== "‹ 戻る").length).toBe(starters);
     expect(menu().marks!.map((m) => m.text)).toEqual([expect.stringMatching(/^▲ 前へ/)]);
     // The last starter row opens that deck; ▲前へ goes back.
-    const lastStarter = [...menu().rows].reverse().find((r) => r.text.startsWith("元にする"))!;
+    const lastStarter = [...menu().rows].reverse().find((r) => r.text !== "‹ 戻る")!;
     app.dispatch(hitTestDeck(app.view().deck!, center(menu().marks![0]!.rect)));
     expect(menu().marks!.some((m) => m.direction > 0)).toBe(true);
     for (let guard = 0; guard < 50 && menu().marks!.some((m) => m.direction > 0); guard++) app.dispatch(input.scroll("rows", 1));
@@ -249,6 +263,36 @@ describe("DeckBuilder", () => {
     expect(deck.menu).toBeUndefined();
     const lastName = Object.values(starterDecks).map((d) => d.name).sort((a, b) => a.localeCompare(b, "ja")).at(-1)!;
     expect(deck.textFields.find((f) => f.id === "name")!.text).toBe(`${lastName}改`);
+  });
+
+  it("starts with four choices, and the starter / saved-deck rows open their own lists", () => {
+    const app = new AppController({ platform: testPlatform(), viewport: VITA, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true, deckSharing: true });
+    app.dispatch(input.select(4, true));
+    const rows = () => app.view().deck!.menu!.rows.map((r) => r.text);
+    expect(rows()).toEqual(["空のデッキから作る", "テキストから取り込む", "スターターを元にする", "自作デッキを元にする", "やめる（タイトルへ）"]);
+    // No saved deck yet: the list says so and only goes back.
+    pickMenu(app, /自作デッキを元にする/);
+    expect(app.view().deck!.menu!.title).toMatch(/まだありません/);
+    expect(rows()).toEqual(["‹ 戻る"]);
+    app.dispatch(input.confirm);
+    expect(app.view().deck!.menu!.title).toMatch(/始め方/);
+    // Cancel in the starter list comes back to the four choices, not to the title.
+    pickMenu(app, /スターターを元にする/);
+    expect(rows()).not.toContain("空のデッキから作る");
+    app.dispatch(input.cancel);
+    expect(app.currentScreen).toBe("deck");
+    expect(app.view().deck!.menu!.title).toMatch(/始め方/);
+    // Save a deck; it then shows in the saved-deck list and opens for editing.
+    pickMenu(app, /空のデッキ/);
+    app.setDeckText("name", "青の守り");
+    app.dispatch(input.cancel);
+    pickMenu(app, /保存して戻る/);
+    app.openDeckBuilder();
+    pickMenu(app, /自作デッキを元にする/);
+    expect(rows()).toEqual(["青の守り", "‹ 戻る"]);
+    pickMenu(app, /^青の守り$/);
+    expect(app.view().deck!.menu).toBeUndefined();
+    expect(app.builderDeck()!.name).toBe("青の守り");
   });
 
   it("shares and imports decks when the shell can (web), and hides the rows on Vita", () => {

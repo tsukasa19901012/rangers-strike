@@ -1,3 +1,4 @@
+import { applyAction } from "../core/applyAction";
 /**
  * cardSpec: 英雄の再誕 RS-001〜RS-008
  *
@@ -685,6 +686,24 @@ describe("RS-007 ダイナマイトパワー", () => {
     const { s: s0, op } = dynState(t, { enemyCommand: 5 });
     const s = playOp(s0, op.instanceId, { targetInstanceId: t.instanceId });
     expect(zoneOf(s, "player2", t.instanceId)).toBe("discard");
+  });
+
+  // 2026-12-14、「ユニット」を選ぶ全カードの sweep で見つかった（ビークルはユニットではない。R-TGT-01・rules/unitNow.ts）。
+  it("RS-007: 敵軍のビークル（バトルエリアの RK-028 バトルホッパー・ラッシュエリアの RS-393 コマンドアタッカー）は選べない（出典: atwiki/page-251「敵軍ユニットを1体選ぶ」）", () => {
+    const t = inst("CS-S1", "t");
+    const op = inst("RS-007", "op");
+    const s = specState(["RS-007", "RK-028", "RS-393"], {
+      phase: "rush",
+      player1: { hand: [op], power: powerCards(6), command: [held("TST-OP-ET", "c1")] },
+      player2: { battle: [t, inst("RK-028", "veh")], rush: [inst("RS-393", "atk")] },
+    });
+    const targets = legalOfType(s, "play_operation")
+      .filter((a) => a.instanceId === op.instanceId)
+      .map((a) => a.targetInstanceId);
+    expect(targets).toContain(t.instanceId);
+    expect(targets).not.toContain("RK-028:veh");
+    expect(targets).not.toContain("RS-393:atk");
+    expect(applyAction(s, { type: "play_operation", playerId: "player1", instanceId: op.instanceId, targetInstanceId: "RK-028:veh" }).ok).toBe(false);
   });
 });
 

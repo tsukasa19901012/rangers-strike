@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxn8xahlpp",
+  "name": "対戦記録のデッキ（乗車拒否・デネブ・ゼロライナーナギナタ）",
+  "source": "本番の対戦記録 custom:dmxn8xahlpp",
+  "entries": [
+    {
+      "cardId": "RK-089",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-151",
+      "count": 3
+    },
+    {
+      "cardId": "RK-155",
+      "count": 3
+    },
+    {
+      "cardId": "RS-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-046",
+      "count": 2
+    },
+    {
+      "cardId": "RS-216",
+      "count": 2
+    },
+    {
+      "cardId": "RS-386",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-622",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-052",
+      "count": 3
+    }
+  ]
+}
