@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxpi0sp3h3",
+  "name": "対戦記録のデッキ（隠流忍術・天空大聖者マジエル・ネコマル）",
+  "source": "本番の対戦記録 custom:dmxpi0sp3h3",
+  "entries": [
+    {
+      "cardId": "RS-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-433",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-449",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-457",
+      "count": 3
+    },
+    {
+      "cardId": "RS-485",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 3
+    },
+    {
+      "cardId": "RS-531",
+      "count": 3
+    },
+    {
+      "cardId": "RS-532",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    }
+  ]
+}
