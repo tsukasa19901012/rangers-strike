@@ -541,9 +541,17 @@ export class AppController {
    * (対人戦, autoplay, outside a match, the match over). See GameSession.rewindTarget.
    */
   rewindTurnNumber(): number | null {
+    if (!this.canRewind()) return null;
+    return this.session!.rewindTarget()?.turn ?? null;
+  }
+
+  /**
+   * 巻き戻し is offered at all: a CPU game being played (not 対人戦, autoplay or the result). rewindTurnNumber is
+   * still null when the turn's start is not known (a board from an older share): the app says so and does nothing.
+   */
+  canRewind(): boolean {
     const session = this.session;
-    if (this.screen !== "match" || !session || session instanceof RemoteSession || session.options.humanLevel) return null;
-    return session.rewindTarget()?.turn ?? null;
+    return this.screen === "match" && !!session && !(session instanceof RemoteSession) && !session.options.humanLevel && !session.state.winner;
   }
 
   /**

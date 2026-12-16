@@ -136,7 +136,7 @@ describe("巻き戻し", () => {
     expect(json(other.state)).toBe(json(starts.get(6)!));
   });
 
-  it("a share made before the turn start was carried (or a bad one) goes back to the shared board itself", () => {
+  it("a share made before the turn start was carried (or a bad one) cannot go back in that turn, and nothing changes", () => {
     const s = newSession();
     playUntil(s, (x) => x.state.turn === 5 && x.state.activePlayer === HUMAN && x.state.phase === "rush");
     const { turnStart: _drop, ...old } = buildSharePayload(s);
@@ -148,9 +148,16 @@ describe("巻き戻し", () => {
     const definitions = other.state.definitions;
     other.loadState({ ...payload.state, definitions } as GameState);
     const loaded = json(other.state);
-    playUntil(other, (x) => x.actions === null && x.state.phase === "battle");
-    expect(other.rewindTurn()).toBe(5);
+    expect(other.rewindTarget()).toBeNull();
+    expect(other.rewindTurn()).toBeNull();
     expect(json(other.state)).toBe(loaded);
+    expect(other.rewound).toBe(false);
+    // In the CPU's turn after it there is still no turn of the person's to go back to.
+    playUntil(other, (x) => x.state.activePlayer === CPU);
+    expect(other.rewindTarget()?.turn).toBe(6);
+    // From the next turn on, the session saw the turn start: the person's turn goes back to it.
+    playUntil(other, (x) => x.state.turn === 7 && x.state.activePlayer === HUMAN && x.state.phase === "rush");
+    expect(other.rewindTarget()?.turn).toBe(7);
   });
 });
 
@@ -177,6 +184,20 @@ describe("巻き戻し in the app", () => {
     expect(sent).toHaveLength(0);
     expect(app.matchRecords()).toHaveLength(0);
     expect(app.rewindTurnNumber()).toBeNull();
+  });
+
+  it("a board from an older share is offered 巻き戻し but has no turn start to go back to (the app says so)", () => {
+    const s = newSession();
+    playUntil(s, (x) => x.state.turn === 5 && x.state.activePlayer === HUMAN && x.state.phase === "rush");
+    const { turnStart: _drop, ...old } = buildSharePayload(s);
+    const app = new AppController({ platform: testPlatform(), viewport: { width: 480, height: 272 }, cpuDelayFrames: 0, seed: () => 5 });
+    app.startSharedMatch(parseSharePayload(JSON.parse(JSON.stringify(old)))!);
+    expect(app.canRewind()).toBe(true);
+    expect(app.rewindTurnNumber()).toBeNull();
+    const before = json(app.session!.state);
+    expect(app.rewindTurn()).toBe(false);
+    expect(json(app.session!.state)).toBe(before);
+    expect(app.session!.rewound).toBe(false);
   });
 });
 

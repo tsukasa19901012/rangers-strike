@@ -110,6 +110,12 @@ const LONG_PRESS_FRAMES = 27;
 /** Frames a press is held before the card lifts (a tap is over by then, so taps never flicker). */
 const LIFT_FRAMES = 6;
 const LONG_PRESS_BUZZ_MS = 15;
+/** Holding the turn badge (「ターン7 あなたのターン」) this long turns it into the 巻き戻し button (CPU games, 2026-12-16). */
+const REWIND_HOLD_MS = 5000;
+/** The hold bar shows only after this, so a tap or a short press on the badge shows nothing. */
+const REWIND_HOLD_SHOW_MS = 400;
+/** When the turn's start is not known (a board from a share made before 2026-12-16), nothing changes. */
+const REWIND_MISSING = "このターンのはじめの盤面がないので、戻せません";
 /** A swipe over a row released within this many ms is a flick: it pages the row at least a screenful. */
 const FLICK_MS = 300;
 
@@ -284,6 +290,17 @@ export default function App() {
   // The board row a press started on, when it hides some cards: a sideways swipe over it moves its cards
   // with the finger (`swiping` once it has gone sideways), from the first card shown at the press.
   let swipeRow = -1;
+  // 巻き戻し: a press on the turn badge (when it began, by the clock); held REWIND_HOLD_MS it turns the badge into
+  // the button (`rewind`, armed after one press; the second press goes back). `turnHeld`: the hold took, its release does nothing.
+  let turnHoldAt: number | null = null;
+  let turnHeld = false;
+  const [turnHold, setTurnHold] = createSignal<number | null>(null);
+  const [rewind, setRewind] = createSignal<{ armed: boolean } | null>(null);
+  const rewindView = () => {
+    const r = rewind();
+    const turn = r ? controller.rewindTurnNumber() : null;
+    return r && turn !== null ? { turn, armed: r.armed } : null;
+  };
   let swiping = false;
   let swipeStart = { offset: 0, at: 0 };
   /** A drag over the open log scrolls it: the lines it has moved so far (-1 = not scrolling the log). */
@@ -292,19 +309,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [settingsHot, setSettingsHot] = createSignal(-1);
   let settingsPressed: PointerEvent | null = null;
-  // 巻き戻し was pressed once in the panel (the next press goes back); cleared when the panel closes.
-  const [rewindArmed, setRewindArmed] = createSignal(false);
   const openSettings = () => {
     settingsPressed = null;
     setSettingsHot(-1);
-    setRewindArmed(false);
     setSettingsOpen(true);
   };
-  const rewindRow = () => {
-    const turn = controller.rewindTurnNumber();
-    return turn === null ? null : { turn, armed: rewindArmed() };
-  };
-  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings, rewindRow()));
+  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings));
   /** Pointer input while the panel is open: it takes every event (the screen under it waits). */
   function onSettingsPointer(e: PointerEvent): boolean {
     const layout = panelLayout();
@@ -329,16 +339,7 @@ export default function App() {
     const action = settingsHit(layout, p);
     if (!action) return false;
     if (action.type === "close") setSettingsOpen(false);
-    else if (action.type === "rewind") {
-      if (!rewindArmed()) setRewindArmed(true);
-      else {
-        setRewindArmed(false);
-        setSettingsOpen(false);
-        setPeek(null);
-        controller.rewindTurn();
-        refresh();
-      }
-    } else applySettingsAction(controller, action);
+    else applySettingsAction(controller, action);
     return true;
   }
   // Deck sharing: the share panel, a deck opened from a URL, the paste box, the deck as card images (DeckSharePanel).
@@ -592,6 +593,12 @@ export default function App() {
     }
     return faceUp([...gui.rows.flatMap((row) => row.tiles)].reverse().find((t) => inside(t.rect, p)));
   }
+  /** The turn badge's part of the top bar (not the buttons on it, nor a window over it). */
+  function onTurnBadge(gui: GuiView, p: { x: number; y: number }): boolean {
+    if (!inside(gui.geometry.topBar, p)) return false;
+    if (Object.values(matchButtons(gui.geometry)).some((b) => inside(b, p))) return false;
+    return ![gui.list?.rect, gui.popup?.rect, gui.dialog?.rect].some((r) => r && inside(r, p));
+  }
   function onMatchPointer(e: PointerEvent, gui: GuiView): boolean {
     const p = { x: e.x, y: e.y };
     // The release of a long press only ends it; while the sheet is up, a tap closes it.
@@ -600,6 +607,14 @@ export default function App() {
       pressed = null;
       return true;
     }
+    // The release of the hold on the turn badge only ends it (a hold that showed its bar is not a tap either).
+    if (e.kind === "up" && (turnHeld || (turnHoldAt !== null && webPlatform.clock() - turnHoldAt >= REWIND_HOLD_SHOW_MS))) {
+      turnHeld = false;
+      turnHoldAt = null;
+      pressed = null;
+      return true;
+    }
+    if (e.kind === "up" || e.kind === "leave") turnHoldAt = null;
     if (sheet()) {
       if (e.kind === "down") pressed = e;
       if (e.kind !== "up") return false;
@@ -640,7 +655,10 @@ export default function App() {
         if (hit || !peekPinned) inspect(single);
       }
     }
-    if (e.kind === "move" && pressed && Math.abs(pressed.x - e.x) + Math.abs(pressed.y - e.y) > 12) pressCard = null;
+    if (e.kind === "move" && pressed && Math.abs(pressed.x - e.x) + Math.abs(pressed.y - e.y) > 12) {
+      pressCard = null;
+      turnHoldAt = null;
+    }
     // Up and down over the open log scrolls it, the lines following the finger (down = older lines).
     if (e.kind === "move" && pressed && logDrag >= 0) {
       const want = Math.round((e.y - pressed.y) / gui.geometry.lineHeight);
@@ -715,6 +733,7 @@ export default function App() {
       // A phone has no detail panel and no hover: a long press shows a card instead.
       pressCard = e.button === 0 && isPortrait(gui.geometry) ? cardUnder(gui, p) : null;
       pressFrames = 0;
+      turnHoldAt = e.button === 0 && controller.canRewind() && onTurnBadge(gui, p) ? webPlatform.clock() : null;
       swipeRow = scrollableRow(gui, p);
       swiping = false;
       logDrag = gui.logShown && !gui.popup && !gui.list && inside(gui.geometry.detail, p) ? 0 : -1;
@@ -761,6 +780,24 @@ export default function App() {
     hoverKey = "";
     if (e.button === 2) return dispatch(input.cancel);
     if (e.button !== 0) return false;
+    // The 巻き戻し button (the held turn badge): the first press arms it, the second goes back.
+    // A tap anywhere else puts the badge back and does what it would have done.
+    if (rewind()) {
+      if (onTurnBadge(gui, p)) {
+        if (!rewind()!.armed) setRewind({ armed: true });
+        else {
+          setRewind(null);
+          if (controller.rewindTurnNumber() === null) showNotice(REWIND_MISSING);
+          else {
+            setPeek(null);
+            setSheet(null);
+            controller.rewindTurn();
+          }
+        }
+        return true;
+      }
+      setRewind(null);
+    }
     // Any tap closes the whole card text; a tap on a detail panel that cut its text opens it
     // (unless a popup or window drawn over the panel takes the tap).
     if (fullText()) {
@@ -1012,6 +1049,31 @@ export default function App() {
       setDrag(null);
       changed = true;
     }
+    // The turn badge held REWIND_HOLD_MS becomes the 巻き戻し button (or says why it cannot go back).
+    if (turnHoldAt !== null && (!controller.view().gui || replayHoldsInput(controller.replayView()) || !controller.canRewind())) turnHoldAt = null;
+    if (turnHoldAt !== null) {
+      const held = webPlatform.clock() - turnHoldAt;
+      if (held >= REWIND_HOLD_MS) {
+        turnHoldAt = null;
+        turnHeld = true;
+        vibrate(LONG_PRESS_BUZZ_MS);
+        if (controller.rewindTurnNumber() === null) showNotice(REWIND_MISSING);
+        else setRewind({ armed: false });
+        changed = true;
+      }
+      const progress = turnHoldAt !== null && held >= REWIND_HOLD_SHOW_MS ? Math.min(1, (held - REWIND_HOLD_SHOW_MS) / (REWIND_HOLD_MS - REWIND_HOLD_SHOW_MS)) : null;
+      if (progress !== turnHold()) {
+        setTurnHold(progress);
+        changed = true;
+      }
+    } else if (turnHold() !== null) {
+      setTurnHold(null);
+      changed = true;
+    }
+    if (rewind() && !controller.canRewind()) {
+      setRewind(null);
+      changed = true;
+    }
     // The held card lifts and its ring fills only once the press is clearly not a tap.
     const lifting = pressed && pressCard && !longPressed && pressFrames >= LIFT_FRAMES ? pressCard : null;
     const shown = press();
@@ -1085,6 +1147,8 @@ export default function App() {
             clock={controller.remoteSession ? clock() : undefined}
             replay={replay()}
             cutIn={cutIn()}
+            turnHold={turnHold()}
+            rewind={rewindView()}
           />
         )}
       </Match>

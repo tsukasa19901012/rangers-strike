@@ -800,6 +800,10 @@ export function MatchView(props: {
   replay?: ReplayView | null;
   /** The turn-change band 「CPUのターン」 / 「あなたのターン」 (TurnLayer). */
   cutIn?: TurnCutInView | null;
+  /** The turn badge held down to bring up 巻き戻し: how far the hold has gone (0..1), shown as a bar under it. */
+  turnHold?: number | null;
+  /** The turn badge turned into the 巻き戻し button (held 5 s, CPU games): `armed` after its first press. */
+  rewind?: { turn: number; armed: boolean } | null;
 }) {
   const v = () => props.view;
   // Where a selection-window card is ("自コマンド"), unclipped: the 12px caption fits the tile.
@@ -839,7 +843,19 @@ export function MatchView(props: {
   const topBarText = () =>
     !props.clock ? v().topBarFull : portrait() ? `${v().topBarFull.replace(/\s*\S+のターン$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBarFull}　${props.clock}`;
   // The badge (a dot and its padding) takes 34 px of the bar.
-  const topBarFit = () => fitTopBar(topBarText(), (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34);
+  const rewindText = () => {
+    const r = props.rewind;
+    return r ? (r.armed ? `もう一度押すとターン${r.turn}に戻します` : `ターン${r.turn}のスタートフェイズに戻す`) : null;
+  };
+  const topBarFit = () => fitTopBar(rewindText() ?? topBarText(), (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34);
+  // The hold bar runs under the badge: its width is the badge's (text, dot and padding).
+  const holdBar = () => {
+    const hold = props.turnHold;
+    if (hold === null || hold === undefined) return null;
+    const bar = g().topBar;
+    const badge = measureText(topBarFit().text, topBarFit().px) + 41;
+    return { x: bar.x + (portrait() ? 10 : 16), y: bar.y + bar.h - 5, w: Math.max(2, Math.round(badge * hold)), h: 4 };
+  };
   const turnTwoLines = () => portrait() && measureText("ターン終了", 14) > buttons().turn.w - 8;
   return (
     <View class="w-full h-full bg-gradient-to-b from-[#0b1426] to-[#04070d]" style={{ translateX: replayShake(props.replay ?? null), translateY: replayShake(props.replay ?? null) * 0.5 }}>
@@ -848,15 +864,21 @@ export function MatchView(props: {
         {/* the turn's badge: red on the other side's turn, blue on the person's */}
         <View
           class={
-            v().turnMine
-              ? "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-sky-600 to-blue-800 border border-sky-300"
-              : "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-red-600 to-red-800 border border-rose-300"
+            props.rewind
+              ? props.rewind.armed
+                ? "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-rose-500 to-rose-700 border border-rose-200"
+                : "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-amber-500 to-amber-700 border border-amber-200"
+              : v().turnMine
+                ? "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-sky-600 to-blue-800 border border-sky-300"
+                : "flex-row items-center px-[12] py-[3] rounded-[999] bg-gradient-to-r from-red-600 to-red-800 border border-rose-300"
           }
         >
           <View class="w-[7] h-[7] mr-[6] rounded-[999] bg-white" />
           <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
         </View>
       </View>
+      {/* the hold that turns the badge into 巻き戻し fills a bar under it */}
+      <Show when={holdBar()}>{(bar: () => Box) => <View class="absolute rounded-[2] bg-amber-300" style={at(bar())} />}</Show>
 
       <View
         class={

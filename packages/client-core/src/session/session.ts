@@ -103,7 +103,8 @@ export class GameSession {
   actions: GameAction[] | null = [];
   /**
    * The board at the start of each turn seen in this session, oldest first (巻き戻し in CPU games, a debugging aid:
-   * rewindTurn). A shared board starts with the start of its turn when the share carried it, else the loaded board.
+   * rewindTurn). A shared board starts with the start of its turn when the share carried it; an older share
+   * has none, so its turn cannot be rewound (unless the board is itself at the start phase).
    */
   private turnStarts: TurnStart[] = [];
   /** 巻き戻し was used: the match is no longer one game played through, so it is not recorded (2026-12-16). */
@@ -312,9 +313,15 @@ export class GameSession {
   loadState(next: GameState, turnStart?: GameState): void {
     this.state = this.withFusionPickers(next);
     this.actions = null;
-    // The start of the loaded turn when the share carried it (shares made from 2026-12-16), else the loaded board itself.
-    const start = turnStart && turnStart.turn === next.turn && turnStart.activePlayer === next.activePlayer ? this.withFusionPickers(turnStart) : this.state;
-    this.turnStarts = [this.turnStartOf(start)];
+    // The start of the loaded turn when the share carried it (shares made from 2026-12-16). An older share has
+    // none: its turn is not rewound (2026-12-16: an error message, nothing changes), unless it is at the start phase.
+    const start =
+      turnStart && turnStart.turn === next.turn && turnStart.activePlayer === next.activePlayer
+        ? this.withFusionPickers(turnStart)
+        : next.phase === "start"
+          ? this.state
+          : null;
+    this.turnStarts = start ? [this.turnStartOf(start)] : [];
     this.lastError = null;
     this.version++;
     this.cachedOptions = null;
@@ -339,7 +346,8 @@ export class GameSession {
   /**
    * Where 巻き戻し goes: the start phase of the turn being played. In the CPU's turn, the start of the
    * person's turn before it (back at the CPU's own start, the CPU would only make the same moves again);
-   * a shared board loaded in the CPU's turn has only that turn's start. Null after the match ended.
+   * a shared board loaded in the CPU's turn has only that turn's start. Null after the match ended, and when the
+   * session never saw that turn start (a board from an older share).
    */
   rewindTarget(): TurnStart | null {
     if (this.state.winner) return null;
