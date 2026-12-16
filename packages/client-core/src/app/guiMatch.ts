@@ -142,7 +142,13 @@ export type GuiView = {
  * `checkToggle`: checks / unchecks that card in a choose-any-number window (no move of its own until 確定).
  * `commit`: the moves a check window sends when a button is pressed (the checked picks, then the button's move).
  */
-type MenuItem = { option: ActionOption; index: number; payWith?: string; checkToggle?: string; commit?: GameAction[] };
+type MenuItem = { option: ActionOption; index: number; payWith?: string; checkToggle?: string; commit?: GameAction[]; variantToggle?: string; variantCancel?: boolean };
+
+/**
+ * 行の一覧のかわりに出す、カードを選ぶ窓（2026-12-17 試作）: 同じ操作の選び方が、選ぶカードだけ違うとき。
+ * `items`: 選び方。`rest`: 窓の下に並べるほかのボタン（エンジンの窓の「やめる」など）。`cancel`: 「やめる」を付けるか。
+ */
+type VariantPick = { title: string; items: MenuItem[]; rest: MenuItem[]; cancel: boolean };
 
 /**
  * A choose-any-number window (「好きな枚数選び」: RK-080 超変身 等) the human is checking cards in. The picks are tried on
@@ -375,6 +381,9 @@ export class GuiMatch {
   private draft: CheckDraft | null = null;
   /** The コール unit whose selection window (the cards it can pay the rush of) is open. */
   private callPick: string | null = null;
+  private variantPick: VariantPick | null = null;
+  private variantChecked: string[] = [];
+  private autoVariantCache: { version: number; pick: VariantPick | null } | null = null;
 
   /**
    * コール（※コールMA 等）: units on the human's field that can be held to pay a rush, with the rushes they pay.
@@ -411,6 +420,8 @@ export class GuiMatch {
     this.syncedVersion = this.session.version;
     this.callRushCache = null;
     this.callPick = null;
+    this.variantPick = null;
+    this.variantChecked = [];
     this.draft = null;
     this.rows = buildGuiRows(this.engine, this.state(), this.geometry, this.options().map((o) => o.action), this.callRushItems().keys());
     this.mode = { kind: "board" };
@@ -625,7 +636,7 @@ export class GuiMatch {
   /** The engine waits on a decision (effect choice, payment, reaction) the human must answer. */
   private dialogActive(): boolean {
     if (!this.humanActive()) return false;
-    if (this.callPick) return true;
+    if (this.callPick || this.variantPick) return true;
     const options = this.options();
     // The human's own battle entry is played on the board (attack targeting, strike, pass).
     if (options.some((o) => BOARD_MOVES.has(o.action.type))) return false;
@@ -638,6 +649,14 @@ export class GuiMatch {
    * the end button and easy to miss (more so once the draw before it is automatic).
    */
   private pendingView(): { title: string; source?: string; detail?: string } | null {
+    const variant = this.activeVariant();
+    if (variant && (this.variantPick || variant.items.length > 0)) {
+      const model = this.variantModel(variant.items);
+      const hint = model?.multi ? `カードを選んで確定（${this.variantChecked.length}枚選択中）` : "カードを選ぶ";
+      if (this.variantPick) return { title: `${variant.title}: ${hint}` };
+      const base = buildPendingView(this.engine, this.state());
+      if (base) return { ...base, title: `${base.title}（${hint}）` };
+    }
     if (this.callPick) {
       const unit = locateInstance(this.state(), this.callPick)?.card;
       const name = unit ? this.cardName(unit.cardId) : "";
@@ -686,7 +705,7 @@ export class GuiMatch {
   }
 
   private detectCheck(): boolean {
-    if (!this.humanActive() || this.callPick) return false;
+    if (!this.humanActive() || this.callPick || this.variantPick) return false;
     const state = this.state();
     const pending = state.pendingEffectChoice;
     if (!pending || pending.playerId !== HUMAN || pending.deckOrderMeta || pending.mayConfirm || pending.revealGate) return false;
@@ -908,6 +927,8 @@ export class GuiMatch {
 
   private dialogItems(): DialogItem[] {
     if (this.callPick) return this.callPickItems();
+    const variant = this.activeVariant();
+    if (variant) return this.variantItems(variant);
     if (this.checkMode()) return this.checkItems();
     const cards = new Map<string, MenuItem[]>();
     const buttons: DialogItem[] = [];
@@ -1208,6 +1229,7 @@ export class GuiMatch {
       this.setFocus(targets[0]!.row, targets[0]!.index);
       return null;
     }
+    if (this.openVariantPick(verb.label, verb.items)) return null;
     this.openList(verb.label, verb.items, true);
     return null;
   }
@@ -1243,6 +1265,16 @@ export class GuiMatch {
       this.openList(this.unitFirstPicks() ? `「${title}」の送り先を選ぶ` : title, items);
       return null;
     }
+    if (first?.variantToggle !== undefined) {
+      if (first.variantToggle === "") this.variantChecked = [];
+      else this.variantChecked = this.variantChecked.includes(first.variantToggle) ? this.variantChecked.filter((id) => id !== first.variantToggle) : [...this.variantChecked, first.variantToggle];
+      return null;
+    }
+    if (first?.variantCancel) {
+      this.variantPick = null;
+      this.variantChecked = [];
+      return null;
+    }
     if (items[0]?.index === -1) {
       // 「コールをやめる」 (the only move that is not the engine's).
       this.callPick = null;
@@ -1252,8 +1284,91 @@ export class GuiMatch {
     // Variants that differ only in extra fields (material, substitute...) are listed by their full labels.
     const distinct = new Set(items.map((i) => actionExtrasKey(i.option.action)));
     if (distinct.size <= 1) return this.execute(items[0]!);
+    if (this.openVariantPick(title, items)) return null;
     this.openList(title, items, true);
     return null;
+  }
+
+  // ------------------------------------------------------------ variant windows (rows → window, 2026-12-17 試作)
+
+  /** Per item, the cards it names that not every item names (what the player picks), or null when one is not on the field. */
+  private variantModel(items: MenuItem[]): { diff: string[][]; multi: boolean } | null {
+    if (items.length < 2) return null;
+    const sets = items.map((i) => [...new Set(actionInstanceIds(i.option.action))]);
+    const common = sets[0]!.filter((id) => sets.every((set) => set.includes(id)));
+    const diff = sets.map((set) => set.filter((id) => !common.includes(id)));
+    const state = this.state();
+    if (diff.some((d) => d.some((id) => !locateInstance(state, id)))) return null;
+    return { diff, multi: diff.some((d) => d.length >= 2) };
+  }
+
+  /** Opens the card window in place of the rows; false when the variants are not told apart by cards on the field. */
+  private openVariantPick(title: string, items: MenuItem[]): boolean {
+    if (!this.variantModel(items)) return false;
+    this.mode = { kind: "board" };
+    this.variantPick = { title, items, rest: [], cancel: true };
+    this.variantChecked = [];
+    this.dialogCursor = 0;
+    this.dialogOffset = 0;
+    this.dialogHidden = false;
+    return true;
+  }
+
+  /** The variant window open now: one the player opened, or the engine's payment window whose combos pick several cards. */
+  private activeVariant(): VariantPick | null {
+    if (this.variantPick) return this.variantPick;
+    if (!this.humanActive() || this.callPick) return null;
+    const version = this.session.version;
+    if (this.autoVariantCache?.version !== version) this.autoVariantCache = { version, pick: this.detectAutoVariant() };
+    return this.autoVariantCache.pick;
+  }
+
+  /** 選択の窓の中で、同じ種類の手が複数枚の組み合わせで違う（コマンド2つのホールドなど）: 組み合わせを窓で選ぶ。 */
+  private detectAutoVariant(): VariantPick | null {
+    const state = this.state();
+    const payment = state.pendingCommandPayment;
+    if (!payment || this.options().length === 0) return null;
+    const all = this.allItems();
+    const byType = new Map<string, MenuItem[]>();
+    for (const item of all) byType.set(item.option.action.type, [...(byType.get(item.option.action.type) ?? []), item]);
+    for (const [, group] of byType) {
+      const model = this.variantModel(group);
+      if (!model?.multi) continue;
+      return { title: "", items: group, rest: all.filter((i) => !group.includes(i)), cancel: false };
+    }
+    return null;
+  }
+
+  private variantItems(pick: VariantPick): DialogItem[] {
+    const model = this.variantModel(pick.items)!;
+    const order: string[] = [];
+    for (const d of model.diff) for (const id of d) if (!order.includes(id)) order.push(id);
+    const name = (id: string) => this.instanceName(id);
+    const cards: DialogItem[] = [];
+    const buttons: DialogItem[] = [];
+    if (!model.multi) {
+      for (const id of order) cards.push({ kind: "card", id, items: pick.items.filter((_, k) => model.diff[k]![0] === id) });
+    } else {
+      const checked = this.variantChecked;
+      for (const id of order) {
+        const on = checked.includes(id);
+        const fits = on || model.diff.some((d) => [...checked, id].every((x) => d.includes(x)));
+        const toggle: MenuItem = { option: { label: `${on ? "チェックを外す" : "チェックする"}: ${name(id)}`, action: { type: "variant_toggle" } as unknown as GameAction }, index: -1, variantToggle: id };
+        cards.push({ kind: "card", id, items: fits ? [toggle] : [] });
+      }
+      const matches = checked.length === 0 ? [] : pick.items.filter((_, k) => model.diff[k]!.length === checked.length && checked.every((x) => model.diff[k]!.includes(x)));
+      if (matches.length > 0) buttons.push({ kind: "button", items: matches.map((m) => ({ ...m, option: { ...m.option, label: `この組み合わせで確定（${checked.length}枚）` } })) });
+      if (checked.length > 0) buttons.push({ kind: "button", items: [{ option: { label: CHECK_RESET, action: { type: "variant_reset" } as unknown as GameAction }, index: -1, variantToggle: "" }] });
+    }
+    const seen = new Set<string>();
+    pick.items.forEach((item, k) => {
+      if (model.diff[k]!.length > 0 || seen.has(item.option.label)) return;
+      seen.add(item.option.label);
+      buttons.push({ kind: "button", items: [item] });
+    });
+    for (const item of pick.rest) buttons.push({ kind: "button", items: [item] });
+    if (pick.cancel) buttons.push({ kind: "button", items: [{ option: { label: "やめる（盤面に戻る）", action: { type: "cancel_variant_pick" } as unknown as GameAction }, index: -1, variantCancel: true }] });
+    return [...cards, ...buttons];
   }
 
   private execute(item: MenuItem): StepResult {
@@ -1368,7 +1483,7 @@ export class GuiMatch {
    * button), or null. Nothing happens while a popup, list or targeting is open.
    */
   private autoItem(): { item: MenuItem; endTurn: boolean } | null {
-    if (!this.humanActive() || this.mode.kind !== "board" || this.callPick) return null;
+    if (!this.humanActive() || this.mode.kind !== "board" || this.callPick || this.variantPick) return null;
     const options = this.options();
     if (this.endTurnOn !== null) {
       const index = this.state().turn === this.endTurnOn ? endTurnMove(this.state(), options) : null;
@@ -1928,7 +2043,7 @@ export class GuiMatch {
       // 選んだ順で結果が変わる選択（orderedPicks: RS-108 出す順番など）のチェックは、チェックのかわりに選んだ順の番号（2026-11-21）。
       const orderedChecks = this.checkMode() && state.pendingEffectChoice?.orderedPicks ? this.checkDraft().numbered : null;
       const orderOf = (id: string) => (orderedChecks ?? orderChoice?.selectedInstanceIds ?? []).indexOf(id) + 1;
-      const checked = new Set(this.checkMode() && !orderedChecks ? this.checkDraft().picks : []);
+      const checked = new Set(this.activeVariant() ? this.variantChecked : this.checkMode() && !orderedChecks ? this.checkDraft().picks : []);
       // 選べるカードと一緒に出る、見るだけのカード（「自軍山札を見て…」の山札の残りなど）は「対象外」。選べるカードが
       // ない窓のうち、山札の上の1枚を見て上か下かを選ぶ窓では、見ているカードが「選択対象」。「自軍山札を見て…を選び」で
       // 選べるカードがない窓（engine rules/deckLook.ts、XG3-063 ドレイクMF【キャストオフ】でドレイクRFがない）は山札が
