@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxq8gfa6wb",
+  "name": "対戦記録のデッキ（ダークレイダー・仮面ライダーオーズ・タトバコンボ・仮面ライダーオーズ・ガタキリバコンボ）",
+  "source": "本番の対戦記録 custom:dmxq8gfa6wb",
+  "entries": [
+    {
+      "cardId": "RK-129",
+      "count": 1
+    },
+    {
+      "cardId": "RK-179",
+      "count": 1
+    },
+    {
+      "cardId": "RK-280",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-063",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-057",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-058",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-054",
+      "count": 3
+    },
+    {
+      "cardId": "XP-030",
+      "count": 3
+    }
+  ]
+}

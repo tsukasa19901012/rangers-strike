@@ -1,10 +1,10 @@
 {
   "id": "record-dmxne1kjj53",
-  "name": "対戦記録のデッキ（仮面ライダーカリス・ソルインジケーター・オメデトロフィー）",
+  "name": "対戦記録のデッキ（仮面ライダーギャレン・ソルインジケーター・オメデトロフィー）",
   "source": "本番の対戦記録 custom:dmxne1kjj53",
   "entries": [
     {
-      "cardId": "RK-127",
+      "cardId": "RK-126",
       "count": 3
     },
     {
@@ -36,6 +36,10 @@
       "count": 3
     },
     {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
       "cardId": "XG1-088",
       "count": 3
     },
@@ -45,10 +49,6 @@
     },
     {
       "cardId": "XG1-097",
-      "count": 2
-    },
-    {
-      "cardId": "XG2-097",
       "count": 3
     },
     {

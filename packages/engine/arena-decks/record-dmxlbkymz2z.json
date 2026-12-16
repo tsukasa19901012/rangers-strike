@@ -1,6 +1,6 @@
 {
   "id": "record-dmxlbkymz2z",
-  "name": "対戦記録のデッキ（超電子頭脳・爆竜ブラキオサウルス・Vコマンダー）",
+  "name": "対戦記録のデッキ（超電子頭脳・爆竜トリケラトプス・爆竜プテラノドン）",
   "source": "本番の対戦記録 custom:dmxlbkymz2z",
   "entries": [
     {
@@ -13,11 +13,11 @@
     },
     {
       "cardId": "RS-052",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-053",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-130",
@@ -25,14 +25,6 @@
     },
     {
       "cardId": "RS-167",
-      "count": 2
-    },
-    {
-      "cardId": "RS-227",
-      "count": 2
-    },
-    {
-      "cardId": "RS-228",
       "count": 2
     },
     {
@@ -45,14 +37,6 @@
     },
     {
       "cardId": "RS-438",
-      "count": 3
-    },
-    {
-      "cardId": "XG2-064",
-      "count": 3
-    },
-    {
-      "cardId": "XG2-066",
       "count": 3
     },
     {
@@ -78,6 +62,14 @@
     {
       "cardId": "XG6-016",
       "count": 2
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 3
     },
     {
       "cardId": "XG7-009",
