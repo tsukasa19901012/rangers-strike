@@ -74,6 +74,8 @@ import { clearZordConditionExecuted, markZordConditionExecuted } from "./legend1
 import { canUseMothershipForZordRush } from "./mothership";
 import { buildEffectHoldPayment } from "./commandPayment";
 import { markBattleBlocked } from "./turnModifiers";
+import { rk11IsHandSubstitute } from "./rk/rk11Fields";
+import { applyDeusGeneOnRush } from "./rs4NcEffects";
 
 export const EFFECT_RUSH_PICK = "effect_rush_pick";
 export const EFFECT_RUSH_MATERIAL = "effect_rush_material";
@@ -621,6 +623,61 @@ function placeUnit(state: GameState, instanceId: string, executedCondition = fal
   };
 }
 
+/**
+ * 効果のラッシュで追加条件を実行したときの記録（手札からのラッシュ core/applyAction.ts と同じ）。
+ * - lastZordDiscard: 「この追加条件で捨札にしたカード」（SK-004【凄まじき戦士】・RK-277【究極の闇をもたらす者】・RS-437 白熱する実況）
+ * - lastZordExecuted: 追加条件で使った素材（ログの対象）
+ * - zordMaterialCardId: 追加条件で捨札にしたカード（RS-625【シルバー専用機】）
+ * 常駐の置き換え（RK-022・RK-080・RK-082。rules/errataCardEffects.ts executeSwap）も置き換えはラッシュなので同じ記録を付ける。
+ * 2026-12-16: アークルで常駐置き場から出したクウガUFが、4枚捨札にしても「0枚重ねた」扱いになり、他の自軍ユニットが捨札になって
+ * 除去耐性も働かなかった（X の不具合報告）。効果のラッシュではこの記録を付けていなかった。
+ */
+export function recordEffectZordMaterials(state: GameState, before: PlayerState, after: PlayerState, card: CardInstance, chosen: string[]): PlayerState {
+  const discardBefore = new Set(before.discard.map((c) => c.instanceId));
+  const discarded = after.discard
+    .filter((c) => !discardBefore.has(c.instanceId))
+    .filter((c) => !rk11IsHandSubstitute(state, before.hand, c, card.cardId))
+    .map((c) => c.instanceId);
+  const { lastZordDiscard: _d, lastZordExecuted: _e, ...rest } = after;
+  let next = rest as PlayerState;
+  if (discarded.length > 0) next = { ...next, lastZordDiscard: { rushedInstanceId: card.instanceId, instanceIds: discarded } };
+  const executed = chosen.filter((id) => {
+    const fromHand = before.hand.find((c) => c.instanceId === id);
+    return !fromHand || !rk11IsHandSubstitute(state, before.hand, fromHand, card.cardId);
+  });
+  if (executed.length > 0) next = { ...next, lastZordExecuted: { rushedInstanceId: card.instanceId, instanceIds: executed } };
+  const firstMaterial = chosen.map((id) => findAnyCard(before, id)).find((c): c is CardInstance => !!c);
+  if (firstMaterial) next = withMaterialCardId(next, card.instanceId, firstMaterial.cardId);
+  return next;
+}
+
+/** 素材のカード（どのゾーンからでも。重ねたカードも探す）。 */
+function findAnyCard(player: PlayerState, instanceId: string): CardInstance | undefined {
+  const zones = ["hand", "rush", "battle", "operation", "command", "power", "discard", "deck"] as const;
+  for (const z of zones) {
+    for (const c of player[z] as CardInstance[]) {
+      if (c.instanceId === instanceId) return c;
+      const s = (c.stackedCards ?? []).find((x) => x.instanceId === instanceId);
+      if (s) return s;
+    }
+  }
+  return undefined;
+}
+
+/** 出すユニット（まだ元のゾーンにある。重ねたカードのこともある）に zordMaterialCardId を付ける。 */
+function withMaterialCardId(player: PlayerState, unitId: string, materialCardId: string): PlayerState {
+  const mark = (c: CardInstance): CardInstance =>
+    c.instanceId === unitId
+      ? { ...c, zordMaterialCardId: materialCardId }
+      : c.stackedCards?.some((x) => x.instanceId === unitId)
+      ? { ...c, stackedCards: c.stackedCards.map((x) => (x.instanceId === unitId ? { ...x, zordMaterialCardId: materialCardId } : x)) }
+      : c;
+  const zones = ["hand", "rush", "battle", "operation", "command", "power", "discard", "deck"] as const;
+  const out: PlayerState = { ...player };
+  for (const z of zones) (out as Record<string, unknown>)[z] = (player[z] as CardInstance[]).map(mark);
+  return out;
+}
+
 /** 選んだ素材で追加条件を実行して出す。 */
 function executeConditionAndPlace(state: GameState): GameState {
   const pending = state.pendingEffectRush!;
@@ -658,7 +715,14 @@ function executeConditionAndPlace(state: GameState): GameState {
             : (current.destination ?? "discard"),
         );
   if (!applied) return continuePendingEffectRush(next);
-  next = { ...next, ...updatePlayer(next, pending.playerId, applied) };
+  next = { ...next, ...updatePlayer(next, pending.playerId, recordEffectZordMaterials(state, owner, applied, found.card, current.chosen)) };
+  // RS-203【デウス遺伝子】: 効果のラッシュでも、追加条件で捨札にしたユニットのカードの特徴を追加する（手札からのラッシュと同じ）。
+  next = applyDeusGeneOnRush(
+    next,
+    pending.playerId,
+    found.card.cardId,
+    current.chosen.map((id) => applied.discard.find((c) => c.instanceId === id)?.cardId).filter((id): id is string => !!id),
+  );
   // デンジ犬アイシーで「捨札にしたことにした」素材を使ったら、追加条件を実行したことにならない（grnrngr/faq-card-8 RS-558 Q2）。
   return continueAfterPlacement(placeUnit(next, current.instanceId, (current.icyCount ?? 0) === 0));
 }
@@ -908,7 +972,12 @@ export function continuePendingEffectRush(state: GameState): GameState {
         found.card.instanceId,
       );
       if (!applied) continue;
-      next = placeUnit({ ...next, ...updatePlayer(next, pending.playerId, applied) }, head!, true);
+      // 合体の素材（場から離れたユニット）も「この追加条件で捨札にしたカード」として記録する（RS-437 白熱する実況）。
+      const field = (p: PlayerState) => [...p.rush, ...p.battle].map((c) => c.instanceId);
+      const stillThere = new Set(field(applied));
+      const materials = field(owner).filter((id) => id !== head && !stillThere.has(id));
+      next = { ...next, ...updatePlayer(next, pending.playerId, recordEffectZordMaterials(next, owner, applied, found.card, materials)) };
+      next = placeUnit(next, head!, true);
       continue;
     }
 

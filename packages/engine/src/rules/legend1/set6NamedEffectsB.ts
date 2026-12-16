@@ -618,6 +618,8 @@ export function openReorderEnemyBattle(state: GameState, playerId: PlayerId, sou
     phasePlayerId: playerId,
     validInstanceIds: [REORDER_REVERSE_OPTION, ...groups.map((g) => g[0]!.instanceId)],
     selectedInstanceIds: [],
+    // 選んだ順が並びになる（GUI は番号を付け、残り1体には最後の番号が付く。2026-12-16）。
+    orderedPicks: true,
     optional: true,
   });
 }

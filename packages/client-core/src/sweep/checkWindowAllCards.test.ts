@@ -7,7 +7,8 @@
  * - 1枚チェックしても、まだ何も送らない（カードは窓に残り、チェックが付く）。
  * - 「選択を確定（N枚）」を押すと、チェックしたカードを送って、その選択が閉じる（同じ選択が残って止まらない）。
  * - 選んだ順で結果が変わる選択（出す順番・好きな順・1体目/2体目。orderedPicks）は、チェックのかわりに選んだ順の番号（1, 2, …）が付き、
- *   「この順で確定（N枚）」で送る（山札に戻す順番の窓と同じ見た目。2026-11-21 ユーザー提案）。
+ *   「この順で確定（N枚）」で送る（山札に戻す順番の窓と同じ見た目。2026-11-21 ユーザー提案）。全部を並べる窓は残り1枚に最後の番号が
+ *   自動で付き、確定は全部の枚数（2026-12-16。app/orderWindowAutoLast.test.ts）。
  */
 import { describe, expect, it } from "vitest";
 import { applyAction, getLegalActions, type GameState } from "@rangers-strike/engine";
@@ -155,6 +156,9 @@ describe("N枚まで選ぶ選択はチェック式の窓", () => {
       // 「選ばない」で選び終える選択（チェックしたカードは残る）は、チェックした後は「選択を確定」だけ。
       if (STOP_BY_SKIP.has(c.effectId) && after.buttons.some((b) => b.text === "選ばない")) wrong.push(`${where}: チェックしたのに「選ばない」が残る`);
       const picks = Number(/（(\d+)枚）/.exec(after.buttons[confirm]!.text)?.[1] ?? 0);
+      // 全部を順に並べる窓（SK-004 重ねる順・RK-087）は、残り1枚に最後の番号が自動で付き、確定は全部の枚数（2026-12-16 報告）。
+      const offered = new Set(getLegalActions(state).flatMap((x) => (x.type === "resolve_effect_choice" && x.playerId === "player1" ? [x.instanceId] : []))).size;
+      if (ordered && (c.multiPick?.limit ?? c.selectCount ?? offered) >= offered && picks !== offered) wrong.push(`${where}: 確定が${picks}枚（${offered}枚を並べる窓）`);
       const logBefore = app.session!.state.log.length;
       pressButton(after, confirm);
       const next = app.session!.state.pendingEffectChoice;

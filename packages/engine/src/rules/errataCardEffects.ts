@@ -37,7 +37,8 @@ import {
   type ChoiceOutcome,
 } from "./pendingChoices";
 import { recordReveal, revealedCards } from "./revealNotice";
-import { PAY_MODE_POWER, PAY_MODE_ZORD_DOWN, planEffectRush } from "./effectRush";
+import { PAY_MODE_POWER, PAY_MODE_ZORD_DOWN, planEffectRush, recordEffectZordMaterials } from "./effectRush";
+import { applyDeusGeneOnRush } from "./rs4NcEffects";
 import { collectZordMaterials } from "./zord";
 import { applyMultipleZordDownMaterials, collectZordDownMaterials } from "./zordDown";
 import { applyExtendedZordPayment, applyMultipleFieldZordMaterials, applyOpponentDrawCost, collectExtendedZordMaterials } from "./zordExtended";
@@ -1829,7 +1830,14 @@ function executeSwap(state: GameState, playerId: PlayerId, op: CardInstance, pha
     applied = applyMultipleFieldZordMaterials(owner, state.definitions, card.cardId, card.instanceId, meta.chosen, meta.destination ?? "discard");
   }
   if (!applied) return state;
-  const paid = { ...state, ...updatePlayer(state, playerId, applied) };
+  // 置き換えはラッシュ（atwiki/page-1413）。「この追加条件で捨札にしたカード」（SK-004【凄まじき戦士】等）・RS-203【デウス遺伝子】の記録
+  // （効果のラッシュ rules/effectRush.ts と同じ。2026-12-16 クウガUF の不具合報告の横展開）。
+  const recorded = meta.plan === "hold" ? applied : recordEffectZordMaterials(state, owner, applied, card, meta.chosen);
+  let paid: GameState = { ...state, ...updatePlayer(state, playerId, recorded) };
+  if (meta.plan !== "hold") {
+    const discardedCardIds = meta.chosen.map((id) => applied!.discard.find((c) => c.instanceId === id)?.cardId).filter((id): id is string => !!id);
+    paid = applyDeusGeneOnRush(paid, playerId, card.cardId, discardedCardIds);
+  }
   const currentOp = paid.players[playerId].operation.find((c) => c.instanceId === op.instanceId);
   if (!currentOp) return state;
   return performSwap(paid, playerId, currentOp, meta.unitId, meta.cardInstanceId) ?? state;
