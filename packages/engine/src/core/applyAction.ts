@@ -1202,6 +1202,7 @@ import {
   FUSION_PICK_EFFECT_ID,
   confirmFusionMaterialPick,
   openFusionMaterialPick,
+  paymentActionForPick,
   withoutFusionPickCollapse,
 } from "../rules/fusionMaterialPick";
 
@@ -2065,7 +2066,9 @@ function applyActionCore(
 
     case "pick_fusion_materials": {
       if (state.phase !== "rush") return fail("wrong_phase");
-      const opened = openFusionMaterialPick(state, playerId, action.instanceId);
+      const opened = openFusionMaterialPick(state, playerId, action.instanceId, {
+        legal: withoutFusionPickCollapse(() => getLegalActions(state)),
+      });
       if (!opened) return fail("no_fusion_material_choice");
       return ok(opened, buildSimpleLogEntry(playerId, "pick_fusion_materials"));
     }
@@ -3710,6 +3713,13 @@ function applyActionCore(
     case "confirm_effect_choice": {
       // 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 選んだ素材を記録して、そのままラッシュする。
       if (state.pendingEffectChoice?.effectId === FUSION_PICK_EFFECT_ID) {
+        // 追加条件のカードを選ぶ窓: 窓を閉じて、選んだ組み合わせのラッシュの手を行う。
+        if (state.pendingEffectChoice.fusionPickMeta?.payment) {
+          const closed = { ...state, pendingEffectChoice: undefined };
+          const chosen = paymentActionForPick(withoutFusionPickCollapse(() => getLegalActions(closed)), state, playerId);
+          if (!chosen) return fail("no_selection");
+          return applyActionCore(closed, chosen, { trustLegality: true });
+        }
         const effectRush = !!state.pendingEffectChoice.fusionPickMeta?.effectRush;
         const confirmed = confirmFusionMaterialPick(state, playerId);
         if (!confirmed) return fail("no_selection");
