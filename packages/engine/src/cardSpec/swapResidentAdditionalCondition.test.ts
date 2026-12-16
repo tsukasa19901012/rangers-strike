@@ -183,11 +183,18 @@ describe("置き換えの常駐: そのほかの追加条件", () => {
     const others = (n: number) => Array.from({ length: n }, (_, i) => inst("RK-104", `x${i}`));
     // 重ねたほかのカード（クウガTF）とは置き換えられるが、SK-004 は素材が3枚しかないので選べない。
     expect(cardChoices(swapBoard("RK-080", [inst("RK-103", "pf")], [inst("SK-004", "uf"), ...others(3)], 7), "RK-103:pf")).toEqual(others(3).map((c) => c.instanceId));
-    const s = swap(swapBoard("RK-080", [inst("RK-103", "pf")], [inst("SK-004", "uf"), ...others(4)], 7), "RK-103:pf", "SK-004:uf");
+    let s = swap(swapBoard("RK-080", [inst("RK-103", "pf")], [inst("SK-004", "uf"), ...others(4)], 7), "RK-103:pf", "SK-004:uf");
     expect(zoneOf(s, "player1", "SK-004:uf")).toBe("rush");
     expect(s.players.player1.operation.map((c) => c.instanceId)).toEqual(["RK-080:op"]);
     expect(s.players.player1.operation[0]!.stackedCards?.map((c) => c.instanceId)).toEqual(["RK-103:pf"]);
-    expect(s.players.player1.discard.map((c) => c.instanceId).sort()).toEqual(others(4).map((c) => c.instanceId).sort());
+    // 置き換えはラッシュ（atwiki/page-1413）なので【凄まじき戦士】で、この追加条件で捨札にした4枚をウラ向きで重ねる
+    // （2026-12-16 不具合報告: 0枚として扱い、何も重ねなかった）。
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("SK-004");
+    for (const c of others(4)) if (s.pendingEffectChoice?.validInstanceIds.includes(c.instanceId)) s = pick(s, c.instanceId);
+    const uf = s.players.player1.rush.find((c) => c.instanceId === "SK-004:uf")!;
+    expect(uf.stackedCards?.map((c) => c.instanceId).sort()).toEqual(others(4).map((c) => c.instanceId).sort());
+    expect(uf.stackedCards?.every((c) => c.faceDown)).toBe(true);
+    expect(s.players.player1.discard).toEqual([]);
   });
 });
 
