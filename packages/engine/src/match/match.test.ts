@@ -430,6 +430,8 @@ describe("対戦の記録", () => {
       seed: r.seed,
       firstPlayer: r.firstPlayer,
     });
+    // 対人戦に合体の素材を選ぶ窓を入れた後の部屋（MatchRecord.fusionPick）は両者が選ぶ。
+    if (r.fusionPick) state = { ...state, fusionPickPlayers: ["player1", "player2"] };
     for (const action of r.actions) {
       const out = applyAction(state, action);
       if (!out.ok) throw new Error(`replay failed: ${JSON.stringify(action)}`);

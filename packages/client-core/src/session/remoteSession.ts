@@ -91,7 +91,8 @@ function remoteEngine(base: EngineApi, current: () => RemoteSession | null): Eng
         return [];
       }
     },
-    // 対人戦では合体の素材はこれまでどおり自動で決める（サーバーの合法手に素材を選ぶ手がないため）。
+    // 合体の素材を選ぶ窓を開く手は、サーバーが合法手に入れて送る（engine match.ts matchLegalActions。2026-12-16
+    // 「対人戦にも入れて」）。画面の盤面の合法手（screenLegal）にもう入っているので、ここでは足さない。
     getFusionPickActions: () => [],
     getActionPlayerId(state) {
       const session = live(state);
@@ -247,7 +248,10 @@ export class RemoteSession extends GameSession {
     return { ok: false, error: "remote" };
   }
 
-  /** 対人戦: the server decides 合体 materials automatically (the screen's board never asks). */
+  /**
+   * 対人戦: the server decides who picks 合体 materials (engine match.ts: both players in rooms made after
+   * 2026-12-16 「対人戦にも入れて」). The screen keeps the board as the server sent it.
+   */
   protected override withFusionPickers(state: GameState): GameState {
     return state;
   }
