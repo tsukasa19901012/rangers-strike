@@ -7,6 +7,15 @@
  */
 import type { Rarity } from "../schema";
 
+/**
+ * atwiki より優先するレアリティ（持ち主の指定）。atwiki ではレア等と書かれているが、メモリアルレアとして扱う。
+ * 2026-12-16: RK-021 と RS-001〜RS-030 を MR に。
+ */
+export const RARITY_OVERRIDES: Readonly<Record<string, Rarity>> = Object.fromEntries([
+  "RK-021",
+  ...Array.from({ length: 30 }, (_, i) => `RS-${String(i + 1).padStart(3, "0")}`),
+].map((id) => [id, "MR" as Rarity]));
+
 /** atwiki の表記 → カタログのレアリティ。長い表記を先に照合する（「ノーマルレア」は「ノーマル」より先）。 */
 const LABELS: Array<[RegExp, Rarity]> = [
   [/^ノーマルレア/, "NR"],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getCardById } from "../index";
-import { parseAtwikiRarities, rarityFromAtwikiLabel, resolveCatalogRarity } from "./atwikiRarity";
+import { parseAtwikiRarities, RARITY_OVERRIDES, rarityFromAtwikiLabel, resolveCatalogRarity } from "./atwikiRarity";
 
 describe("atwiki のレアリティ表記", () => {
   it("表記をカタログのレアリティに変換する（ノーマルレアはノーマルより先に照合）", () => {
@@ -26,5 +26,15 @@ describe("atwiki のレアリティ表記", () => {
     expect(getCardById("RS-194")?.rarity).toBe("R");
     expect(getCardById("RS-527")?.rarity).toBe("NR");
     expect(getCardById("SR-001")?.rarity).toBe("SC");
+  });
+
+  // 2026-12-16: 持ち主の指定で RK-021 と RS-001〜RS-030 はメモリアルレア（atwiki はレア等）。
+  it("指定したカードは atwiki よりも指定のレアリティになる", () => {
+    const ids = Object.keys(RARITY_OVERRIDES);
+    expect(ids).toHaveLength(31);
+    expect(ids).toContain("RK-021");
+    expect(ids).toContain("RS-030");
+    for (const id of ids) expect(getCardById(id)?.rarity, id).toBe("MR");
+    expect(getCardById("RS-031")?.rarity).not.toBe("MR");
   });
 });

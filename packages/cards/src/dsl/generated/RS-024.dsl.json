@@ -3,7 +3,7 @@
   "name": "圧縮冷凍",
   "type": "operation",
   "category": "OT",
-  "rarity": "R",
+  "rarity": "MR",
   "expansion": "legend1",
   "powerCost": 6,
   "effectId": "compression_freeze",

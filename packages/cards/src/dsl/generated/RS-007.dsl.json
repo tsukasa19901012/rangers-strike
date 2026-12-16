@@ -3,7 +3,7 @@
   "name": "ダイナマイトパワー",
   "type": "operation",
   "category": "ET",
-  "rarity": "R",
+  "rarity": "MR",
   "expansion": "legend1",
   "powerCost": 6,
   "effectId": "dynamite_power",
