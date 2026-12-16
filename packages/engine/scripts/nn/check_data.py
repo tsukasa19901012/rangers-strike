@@ -16,7 +16,7 @@ import numpy as np
 
 def load(run_dir):
     cols = json.load(open(os.path.join(run_dir, "features.json")))["columns"]
-    raws = [np.fromfile(f, dtype=np.float32) for f in sorted(glob.glob(os.path.join(run_dir, "shard-*.f32")))]
+    raws = [np.fromfile(f, dtype=np.float32) for f in sorted(glob.glob(os.path.join(run_dir, "shard-*.f32"))) if ".pol" not in os.path.basename(f)]
     # 途中で止めたシャードは最後の行が欠けていることがあるので、行の幅で切り詰める。
     parts = [r[: len(r) // len(cols) * len(cols)].reshape(-1, len(cols)) for r in raws]
     return cols, np.concatenate(parts)

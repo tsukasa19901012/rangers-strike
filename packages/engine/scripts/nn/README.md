@@ -193,6 +193,37 @@ scripts/cpu-arena-par.sh --a 6 --b 6 --mirror --pa .cache/nn/policy-p1.json \
 書き出す JSON は価値ネットワークと同じ形なので、ゲーム側は `createValueNet` で読み、logit を手の点に使う
 （`ai/simulation.ts` の `setPolicyEvaluator`、`CpuLevelConfig.policyPlan`）。決着しなかった試合の決定は書かない。
 
+結果（2026-12-12）: p1 は深い読みとの一致率 65% まで上がったが、pick で Lv6 に 28%（同じ局面をくり返す引き分けが多い）、
+bonus でも 42% と大きく負けた。
+
+### p2: 手そのものに点を付ける（2026-12-16〜試し）
+
+DeNA のポケポケ RL 講演（CEDEC 2026）を参考に、p1 の弱点（盤面が変わらない手を見分けられない、選んだ 1 手だけを教える、
+方策の手をそのまま指すと間違いが積み重なる）を直したもの。中身は `scripts/nn/policy_action.py` の先頭の説明を参照。
+
+- **手の特徴**: 手の種類と、動かすカード・対象のカード（`ai/actionFeatures.ts`）。指す前の盤面を「盤面の塔」で 1 回読み、
+  候補ごとに [盤面の塔の出力, 手の特徴, カードの埋め込み, 盤面の変化] を「手の塔」で採点する（ゲーム側 `ai/policyNet.ts`）。
+- **教師**: 読みの点を `softmax(点/temp)` にした分布（`--temp`）。点は「その手のあと読みの終わりまで指し進めた点」なので、
+  支払いの開始など途中の手にも、手が完了したときの伸びがそのまま付く。
+- **罰則**: 盤面が進まない手（特徴もカードも変わらない、フェイズを終える手以外）で選ばれなかったものの確率に罰則（`--noprog-penalty`）。
+- **使い方** `policyPlan.mode = "prior"`: 方策の手をそのまま指さず、いつもの読みの一番の手に方策の上位 `top` 手を足して
+  ターン単位の読みで比べる（読む候補を選ぶだけ）。
+
+```bash
+# 教師データ（.pol2.f32 / .pol2.ids）。--policy-source deep（既定）は深い読みの決定、turn はターン単位の読みの決定（安い）
+SELFPLAY_PROCS=10 scripts/selfplay-par.sh --games 500 --mix 6:6=1 \
+  --o6 '{"deepPlan":{"samples":2,"candidates":16,"steps":200,"charge":true}}' --policy-out \
+  --decks starters=1,arena=1,livedoor=1,blog2=1,shared=1,records=1 --out .cache/selfplay/run18pol/chunk-0
+python3 scripts/nn/train_policy.py .cache/selfplay/run18pol --arch action --init .cache/nn/value-v14m.json \
+  --temp 2500 --noprog-penalty 0.5 --out .cache/nn/policy-p2.json
+scripts/cpu-arena-par.sh --a 6 --b 6 --mirror --pa .cache/nn/policy-p2.json \
+  --oa '{"policyPlan":{"candidates":64,"mode":"prior","top":7}}' --games 920 --decks rstournament
+```
+
+検証では top-1 のほか、深い読みの手が方策の上位 3・7 手に入る割合（prior で読む候補に入るか）を出す。
+`--dump-val N` で検証の最初の N 決定の生の入力と logit を `<out>.val.json` に書き、ゲーム側の計算と突き合わせられる。
+教師データのファイル（`shard-*.pol*.f32`）は、価値ネットワークの学習（`train.py`）と `check_data.py` では読まない。
+
 ## ゲームに同梱する
 
 Lv5 は、手書きの評価に同梱のネットの評価を 0.5 倍して足す（`ai/types.ts` の `valueNetBlend`）。重みを入れ替えるときは:
