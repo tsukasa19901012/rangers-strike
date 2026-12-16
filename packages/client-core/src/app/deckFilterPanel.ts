@@ -47,6 +47,7 @@ export type FilterPanelLayout = {
   /** One scroll step (a line of buttons). */
   step: number;
   wide: boolean;
+  pad: number;
 };
 
 export type PanelMetrics = { width: number; height: number; fontPx: number; lineHeight: number; top: number; bottom: number; left: number; right: number };
@@ -59,9 +60,10 @@ export function layoutFilterPanel(m: PanelMetrics, filters: readonly CardFilter[
   const btnH = Math.round(m.lineHeight * 1.34);
   const gap = Math.max(3, Math.round(m.fontPx * 0.43));
   const padX = Math.max(4, Math.round(m.fontPx * (wide ? 0.55 : 0.43)));
-  const pad = Math.max(6, Math.round(m.fontPx * 1.0));
-  // Room for the ✓ a chosen button gets (the glyph is narrower than measureText's full-width guess).
-  const checkW = Math.round(m.fontPx * 0.9);
+  const pad = Math.max(6, Math.round(m.fontPx * (wide ? 1.0 : 0.7)));
+  // Room for the ✓ a chosen button gets (the glyph is narrower than measureText's full-width guess). A narrow
+  // sheet has no room for it: a chosen button there shows by its colour alone.
+  const checkW = wide ? Math.round(m.fontPx * 0.9) : 0;
   const rect: Rect = wide
     ? { x: m.left, y: m.top, w: m.right - m.left, h: 0 }
     : { x: 0, y: m.top, w: m.width, h: m.bottom - m.top };
@@ -114,7 +116,7 @@ export function layoutFilterPanel(m: PanelMetrics, filters: readonly CardFilter[
     { kind: "clear", text: "すべて解除", rect: { x: x1 - closeW - gap * 2 - clearW, y: footY, w: clearW, h: btnH }, line },
     { kind: "close", text: "閉じる", rect: { x: x1 - closeW, y: footY, w: closeW, h: btnH }, line },
   );
-  return { rect, body, items, labels, contentH, step: btnH + gap, wide };
+  return { rect, body, items, labels, contentH, step: btnH + gap, wide, pad };
 }
 
 /** The panel as drawn: content shifted by the scroll, buttons outside the rows' area left out. */
@@ -127,7 +129,7 @@ export function filterPanelView(
   hitCount: number,
 ): DeckFilterPanelView {
   const { rect, body } = layout;
-  const pad = Math.max(6, Math.round(m.fontPx * 1.0));
+  const pad = layout.pad;
   const shown = (r: Rect) => r.y >= 0 && r.y + r.h <= body.h + 1;
   const toScreen = (r: Rect) => ({ ...r, y: body.y + r.y - scroll });
   const items: DeckFilterPanelView["items"] = [];
@@ -137,7 +139,7 @@ export function filterPanelView(
       const r = { ...item.rect, y: item.rect.y - scroll };
       if (!shown(r)) return;
       const on = selection[item.key].has(item.id);
-      items.push({ index, kind: "option", key: item.key, id: item.id, text: on ? `${CHECK}${item.text}` : item.text, on, focused: index === focus, rect: toScreen(item.rect) });
+      items.push({ index, kind: "option", key: item.key, id: item.id, text: on && layout.wide ? `${CHECK}${item.text}` : item.text, on, focused: index === focus, rect: toScreen(item.rect) });
       if (item.parent) {
         const k = `${item.key}|${item.parent}|${item.line}`;
         const s = toScreen(item.rect);

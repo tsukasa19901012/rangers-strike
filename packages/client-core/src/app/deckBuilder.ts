@@ -394,7 +394,7 @@ export class DeckBuilder {
       const chip = g.chips[0]!;
       return { ...base, top: chip.y + chip.h + 6, bottom: g.footer.y - 6, left: g.grid.x, right: g.grid.x + g.grid.w };
     }
-    return { ...base, top: g.topBar.y + g.topBar.h + 4, bottom: g.height, left: 0, right: g.width };
+    return { ...base, top: g.topBar.y + g.topBar.h + 4, bottom: g.footer.y, left: 0, right: g.width };
   }
 
   private panelLayout(): FilterPanelLayout {

@@ -279,7 +279,7 @@ describe("DeckBuilder", () => {
       const phone = openWeb({ width: 390, height: 844 });
       phone.dispatch({ type: "selectTab", tab: 1 });
       const sheet = phone.view().deck!.filterPanel!;
-      expect(sheet.rect.y + sheet.rect.h).toBe(844);
+      expect(sheet.rect.y + sheet.rect.h).toBe(phone.view().deck!.geometry.footer.y);
       expect(sheet.rect.w).toBe(390);
       expect(sheet.more).toEqual({ up: false, down: false });
       expect(sheet.labels).toHaveLength(6);
