@@ -843,11 +843,17 @@ export function MatchView(props: {
   const topBarText = () =>
     !props.clock ? v().topBarFull : portrait() ? `${v().topBarFull.replace(/\s*\S+のターン$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBarFull}　${props.clock}`;
   // The badge (a dot and its padding) takes 34 px of the bar.
+  const topBarRoom = () => (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34;
+  // The 巻き戻し button's words: the longest that fits the bar (a phone has room for about nine letters).
   const rewindText = () => {
     const r = props.rewind;
-    return r ? (r.armed ? `もう一度押すとターン${r.turn}に戻します` : `ターン${r.turn}のスタートフェイズに戻す`) : null;
+    if (!r) return null;
+    const words = r.armed
+      ? [`もう一度押すとターン${r.turn}に戻します`, "もう一度押すと戻ります", "もう一度押すと戻る", "もう一度で戻す"]
+      : [`ターン${r.turn}のスタートフェイズに戻す`, "スタートフェイズに戻す", `ターン${r.turn}のはじめに戻す`, `ターン${r.turn}に戻す`];
+    return words.find((w) => measureText(w, 14) <= topBarRoom()) ?? words[words.length - 1]!;
   };
-  const topBarFit = () => fitTopBar(rewindText() ?? topBarText(), (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34);
+  const topBarFit = () => fitTopBar(rewindText() ?? topBarText(), topBarRoom());
   // The hold bar runs under the badge: its width is the badge's (text, dot and padding).
   const holdBar = () => {
     const hold = props.turnHold;
