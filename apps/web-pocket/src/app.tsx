@@ -147,15 +147,15 @@ function dropTarget(view: GuiView, p: { x: number; y: number }): { instanceId?: 
 
 function matchFooter(v: GuiView): string {
   if (isPortrait(v.geometry)) return touchFooter(v);
-  if (v.startPhase) return "クリック: 決定 / マウスを乗せると詳細 / 右クリック・Esc: 閉じて盤面を見る";
+  if (v.startPhase) return "クリック: 決定 / マウスを乗せると詳細 / 長押し: 全文 / 右クリック・Esc: 閉じて盤面を見る";
   if (v.battleEntry) return "クリック: 決定 / 光っている敵ユニットをクリック: そのままアタック / 右クリック・Esc: 閉じて盤面を見る";
   if (v.list || v.popup) return "クリック: 決定 / 右クリック・Esc: 閉じる / ホイール・↑↓: 選ぶ";
-  if (v.dialog) return "カードかボタンをクリックして選ぶ / L・枠の外をクリック: 盤面を見る / Tab: すべての操作";
+  if (v.dialog) return "カードかボタンをクリックして選ぶ / 長押し: 全文 / L・枠の外をクリック: 盤面を見る / Tab: すべての操作";
   if (v.footer.startsWith("「可能なら出る」")) return `${v.footer} / 終了ボタン・Space: 出すユニットを選ぶ`;
   if (v.footerAccent) return `${v.footer.replace(/（[^）]*）$/, "")}（クリック: 決定 / 右クリック・Esc: やめる）`;
   if (v.footer.startsWith("盤面を確認中")) return "盤面を確認中（L・Esc・Space で選択ウィンドウに戻る）";
-  if (v.footer.endsWith(" の手番")) return `${v.footer}です…`;
-  return "マウスを乗せると詳細 / クリック: 操作 / ドラッグ: ラッシュ・移動・アタック / Space: フェイズ終了 / Tab: すべての操作 / L: ログ";
+  if (v.footer.endsWith(" の手番")) return `${v.footer}です… / 長押し: カードの全文`;
+  return "マウスを乗せると詳細 / 長押し: 全文 / クリック: 操作 / ドラッグ: ラッシュ・移動・アタック / Space: フェイズ終了 / Tab: すべての操作 / L: ログ";
 }
 
 /** Phone (portrait) hints: no mouse, no keyboard. */
@@ -742,8 +742,9 @@ export default function App() {
     }
     if (e.kind === "down") {
       pressed = e;
-      // A phone has no detail panel and no hover: a long press shows a card instead.
-      pressCard = e.button === 0 && isPortrait(gui.geometry) ? cardUnder(gui, p) : null;
+      // A long press shows a card whole: on a phone (no detail panel, no hover) and on a PC too, where the detail
+      // panel can cut a long text and moving the mouse to it passes over other cards.
+      pressCard = e.button === 0 ? cardUnder(gui, p) : null;
       pressFrames = 0;
       turnHoldAt = e.button === 0 && controller.canRewind() && onTurnBadge(gui, p) ? webPlatform.clock() : null;
       swipeRow = scrollableRow(gui, p);
