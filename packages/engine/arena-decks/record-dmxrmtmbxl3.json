@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxrmtmbxl3",
+  "name": "対戦記録のデッキ（レッドル・守護獣プテラノドン・アバレブルー）",
+  "source": "本番の対戦記録 custom:dmxrmtmbxl3",
+  "entries": [
+    {
+      "cardId": "RM-057",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-164",
+      "count": 3
+    },
+    {
+      "cardId": "RS-245",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-437",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-020",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-021",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-051",
+      "count": 3
+    }
+  ]
+}

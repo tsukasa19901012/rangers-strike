@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxqvhqr26s",
+  "name": "対戦記録のデッキ（オメデトロフィー・仮面ライダーW・CJX・超・電王トリロジー）",
+  "source": "本番の対戦記録 custom:dmxqvhqr26s",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 2
+    },
+    {
+      "cardId": "RS-413",
+      "count": 2
+    },
+    {
+      "cardId": "RS-504",
+      "count": 2
+    },
+    {
+      "cardId": "SX-003",
+      "count": 2
+    },
+    {
+      "cardId": "SX-005",
+      "count": 3
+    },
+    {
+      "cardId": "SX-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-079",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-080",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-041",
+      "count": 1
+    },
+    {
+      "cardId": "XP-015",
+      "count": 1
+    }
+  ]
+}

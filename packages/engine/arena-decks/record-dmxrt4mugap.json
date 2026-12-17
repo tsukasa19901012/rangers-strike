@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxrt4mugap",
+  "name": "対戦記録のデッキ（ギンガブルー・ギンガグリーン・牛折神）",
+  "source": "本番の対戦記録 custom:dmxrt4mugap",
+  "entries": [
+    {
+      "cardId": "XG1-032",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-013",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-040",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-024",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-030",
+      "count": 3
+    }
+  ]
+}

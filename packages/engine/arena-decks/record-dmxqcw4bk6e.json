@@ -1,6 +1,6 @@
 {
   "id": "record-dmxqcw4bk6e",
-  "name": "対戦記録のデッキ（オメデトロフィー・ゴーゴーミキサー・バルパンサー）",
+  "name": "対戦記録のデッキ（オメデトロフィー・バルパンサー・バトルシャーク）",
   "source": "本番の対戦記録 custom:dmxqcw4bk6e",
   "entries": [
     {
@@ -12,16 +12,12 @@
       "count": 2
     },
     {
-      "cardId": "RS-021",
-      "count": 1
-    },
-    {
       "cardId": "RS-171",
       "count": 2
     },
     {
       "cardId": "RS-173",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-363",
@@ -45,7 +41,7 @@
     },
     {
       "cardId": "RS-628",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-629",
@@ -53,11 +49,11 @@
     },
     {
       "cardId": "RS-630",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-631",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "RS-632",
@@ -65,7 +61,7 @@
     },
     {
       "cardId": "XG4-008",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG5-020",

@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxroxcxbvm",
+  "name": "対戦記録のデッキ（デカグリーン・デカピンク・ピンクレーサー）",
+  "source": "本番の対戦記録 custom:dmxroxcxbvm",
+  "entries": [
+    {
+      "cardId": "RS-046",
+      "count": 2
+    },
+    {
+      "cardId": "RS-106",
+      "count": 2
+    },
+    {
+      "cardId": "RS-108",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-318",
+      "count": 3
+    },
+    {
+      "cardId": "RS-357",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-570",
+      "count": 3
+    },
+    {
+      "cardId": "RS-572",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-015",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 3
+    }
+  ]
+}

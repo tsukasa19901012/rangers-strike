@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxqvuokkf4",
+  "name": "対戦記録のデッキ（バトルホッパー・仮面ライダー蛮鬼・超電子レーダー）",
+  "source": "本番の対戦記録 custom:dmxqvuokkf4",
+  "entries": [
+    {
+      "cardId": "RK-028",
+      "count": 3
+    },
+    {
+      "cardId": "RK-086",
+      "count": 2
+    },
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 2
+    },
+    {
+      "cardId": "RS-124",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-068",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-069",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-071",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-062",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-070",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-073",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-080",
+      "count": 3
+    }
+  ]
+}
