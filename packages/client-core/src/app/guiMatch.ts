@@ -96,13 +96,19 @@ export type GuiDialogView = {
   /** `note`: a caption that is not where the card is (「選択対象」 / 「対象外」, a revealed card's destination); the card can't be picked. */
   /** `order`: the number the card got in a deck-bottom order choice. `checked`: checked in a choose-any-number window. */
   /** `label`: the caption unclipped when it is not where the card is (「選択可能」「選択対象」), for a shell with room for it. */
-  cards: (GuiTile & { rect: Rect; focused: boolean; caption: string; captionRect: Rect; note?: string; order?: number; checked?: boolean; label?: string })[];
+  /** `pile`: an RS-580 pile drawn as one face-down card (`open`: its cards are shown, as `pileView`). */
+  cards: (GuiTile & { rect: Rect; focused: boolean; caption: string; captionRect: Rect; note?: string; order?: number; checked?: boolean; label?: string; pile?: { index: 0 | 1; open: boolean } })[];
   buttons: MenuRowView[];
   /** Index of the first visible button among all buttons. */
   buttonOffset: number;
   moreLeft: number;
   moreRight: number;
   marks: ScrollMark[];
+  /**
+   * RS-580: the cards of the pile opened by a tap on its face-down card, for a shell to show enlarged like a pile zone
+   * (`anchor`: that card). A shell without card art gets them in `cards` instead.
+   */
+  pileView?: { index: 0 | 1; title: string; cardIds: string[]; anchor: Rect };
 };
 
 export type GuiView = {
@@ -255,7 +261,18 @@ type Mode =
 /** 送り先の前に素材を選ぶ窓（unitFirstPicks）: 素材のカードごとの「送り先 → 素材」の組と、その代わりに隠すエンジンの手。 */
 type UnitFirstPicks = { byCard: Map<string, MenuItem[]>; handled: Set<number> };
 
-type DialogItem = { kind: "card"; id: string; items: MenuItem[] } | { kind: "button"; items: MenuItem[] };
+/** `pile`: RS-580 の束（0 = 束1, 1 = 束2）を裏向き1枚で表すカード。選ぶと、その束の中身の一覧を開く・閉じる。 */
+type DialogItem = { kind: "card"; id: string; items: MenuItem[]; pile?: 0 | 1 } | { kind: "button"; items: MenuItem[] };
+
+/** Which RS-580 split a choice is (the first card of each pile). */
+function pileKey(piles: [string[], string[]]): string {
+  return `${piles[0][0]}|${piles[1][0]}`;
+}
+
+/** 「束1（5枚）」: the pile's name as the buttons give it. */
+function pileName(index: 0 | 1, piles: [string[], string[]]): string {
+  return `束${index + 1}（${piles[index].length}枚）`;
+}
 
 const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_battle", "end_phase", "charge_power", "rush"]);
 const PASS_LIKE = /^(pass_|skip_|cancel_|end_phase$)/;
@@ -417,6 +434,11 @@ export class GuiMatch {
   private draft: CheckDraft | null = null;
   /** The コール unit whose selection window (the cards it can pay the rush of) is open. */
   private callPick: string | null = null;
+  /**
+   * RS-580【全てを飲み込む飢餓】の窓で中身を開いている束（2026-12-17「裏向きのカードを2枚並べて、タップで山札一覧を
+   * パワーゾーン等のように表示」）。`key` はその選択の束（違う選択になったら閉じている扱い）。
+   */
+  private pileOpen: { key: string; index: 0 | 1 } | null = null;
   private variantPick: VariantPick | null = null;
   private variantChecked: string[] = [];
   private autoVariantCache: { version: number; pick: VariantPick | null } | null = null;
@@ -969,6 +991,12 @@ export class GuiMatch {
     return { byCard, handled };
   }
 
+  /** The RS-580 pile whose cards are shown (the choice it was opened in is still the open one). */
+  private openPile(): 0 | 1 | null {
+    const piles = this.state().pendingEffectChoice?.deckPiles;
+    return piles && this.pileOpen && this.pileOpen.key === pileKey(piles) ? this.pileOpen.index : null;
+  }
+
   private dialogItems(): DialogItem[] {
     if (this.callPick) return this.callPickItems();
     const variant = this.activeVariant();
@@ -997,10 +1025,21 @@ export class GuiMatch {
     const viewed = viewedCardIds(this.state())
       .filter((id) => !cards.has(id))
       .map((id) => ({ kind: "card" as const, id, items: [] as MenuItem[] }));
-    const items = [...[...cards].map(([id, items]) => ({ kind: "card" as const, id, items })), ...viewed];
+    // RS-580: the two piles are one face-down card each (a tap shows the pile's cards). A shell without card art (Vita) has no
+    // enlarged view, so the open pile's cards follow the two piles in the window itself.
+    const piles = this.state().pendingEffectChoice?.deckPiles;
+    const open = this.openPile();
+    const shownViewed: DialogItem[] = piles
+      ? [
+          { kind: "card", id: piles[0][0]!, items: [], pile: 0 },
+          { kind: "card", id: piles[1][0]!, items: [], pile: 1 },
+          ...(open !== null && !this.cardArt ? piles[open].map((id) => ({ kind: "card" as const, id, items: [] as MenuItem[] })) : []),
+        ]
+      : viewed;
+    const items: DialogItem[] = [...[...cards].map(([id, items]) => ({ kind: "card" as const, id, items })), ...shownViewed];
     // Choosing the order to put cards on the deck bottom: the cards keep their places as they get numbers.
     const orderIds = this.state().pendingEffectChoice?.deckOrderMeta?.ids;
-    if (orderIds) items.sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id));
+    if (orderIds) items.sort((a, b) => orderIds.indexOf((a as { id: string }).id) - orderIds.indexOf((b as { id: string }).id));
     return [...items, ...buttons, ...pass];
   }
 
@@ -1784,6 +1823,12 @@ export class GuiMatch {
   }
 
   private pickDialog(item: DialogItem | undefined): StepResult | null {
+    // An RS-580 pile: open its cards (or close them when it is the open one).
+    if (item?.kind === "card" && item.pile !== undefined) {
+      const piles = this.state().pendingEffectChoice?.deckPiles;
+      if (piles) this.pileOpen = this.openPile() === item.pile ? null : { key: pileKey(piles), index: item.pile };
+      return null;
+    }
     if (!item || item.items.length === 0) return null;
     const title = item.kind === "card" ? this.instanceName(item.id) : item.items[0]!.option.label;
     return this.runItems(item.items, title);
@@ -2112,20 +2157,45 @@ export class GuiMatch {
       // （2026-12-02 XG2-048 の横展開）。片方だけなら窓の題が「（敵軍山札のカード）」などと言う。
       const deckSides = new Set(cardItems.map((i) => locateInstance(state, i.id)).filter((at) => at?.zone === "deck").map((at) => at!.player));
       const sideCaption = (at: { player: string; zone: string }) => (deckSides.size > 1 && at.zone === "deck" ? `${at.player === HUMAN ? "自" : "敵"}山札` : undefined);
+      // RS-580【全てを飲み込む飢餓】: 2つの束を見て選ぶ窓では、カードの下にどちらの束か（束1・束2。ボタンと同じ呼び名）。
+      const piles = state.pendingEffectChoice?.deckPiles;
+      const pileCaption = (id: string) => (piles ? (piles[0].includes(id) ? "束1" : piles[1].includes(id) ? "束2" : undefined) : undefined);
+      const openPile = this.openPile();
+      let pileView: GuiDialogView["pileView"];
       if (cardItems.length > 0) {
         y += 2;
         const shown = cardItems.slice(this.dialogOffset, this.dialogOffset + visible);
         shown.forEach((item, slot) => {
           const at = locateInstance(state, item.id)!;
+          const index = this.dialogOffset + slot;
+          const rect = { x: base.x + 4 + (slot % per) * (g.tileW + g.tileGap), y: y + Math.floor(slot / per) * (g.tileH + g.lineHeight + 2), w: g.tileW, h: g.tileH };
+          if (item.pile !== undefined && piles) {
+            // One face-down card for the pile, captioned with its name and size (the buttons' 「束1（5枚）」).
+            const name = pileName(item.pile, piles);
+            // Under the card, 「束1 30枚」: 「束1（30枚）」 is wider than a tile and was cut (2026-12-17).
+            const short = `束${item.pile + 1} ${piles[item.pile].length}枚`;
+            const tile = cardTile(this.engine, state, CPU, "deck", at.card, fitTile);
+            const isOpen = openPile === item.pile;
+            cards.push({
+              ...tile,
+              rect,
+              focused: index === this.dialogCursor,
+              caption: clipLine(short, fitTile),
+              label: short,
+              pile: { index: item.pile, open: isOpen },
+              captionRect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.lineHeight },
+            });
+            if (isOpen) pileView = { index: item.pile, title: `${name}の中身`, cardIds: piles[item.pile].map((id) => locateInstance(state, id)?.card.cardId ?? id), anchor: rect };
+            if (index === this.dialogCursor) detailCard = { cardId: null, hidden: true };
+            return;
+          }
           const viewing = item.items.length === 0;
-          const viewNote = sideCaption(at) ?? viewNoteOf(item.id);
+          const viewNote = pileCaption(item.id) ?? sideCaption(at) ?? viewNoteOf(item.id);
           // A card the human is looking at is face up to them, even from the enemy deck. So is a card of the enemy hand that the
           // choice lets them look at and pick (RS-185 カーナビック's counters: they were drawn face down, 2026-12-16 report).
           const pendingChoice = state.pendingEffectChoice;
           const seesHand = !!pendingChoice && pendingChoice.playerId === HUMAN && choiceSeesHandCard(state, pendingChoice, item.id);
           const tile = cardTile(this.engine, state, viewing || seesHand ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
-          const index = this.dialogOffset + slot;
-          const rect = { x: base.x + 4 + (slot % per) * (g.tileW + g.tileGap), y: y + Math.floor(slot / per) * (g.tileH + g.lineHeight + 2), w: g.tileW, h: g.tileH };
           cards.push({
             ...tile,
             rect,
@@ -2188,6 +2258,7 @@ export class GuiMatch {
         moreLeft: this.dialogOffset,
         moreRight: Math.max(0, cardItems.length - this.dialogOffset - visible),
         marks,
+        ...(pileView ? { pileView } : {}),
       };
     }
 

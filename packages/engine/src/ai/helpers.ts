@@ -1466,6 +1466,14 @@ export function pickEffectChoice(
     return actions.find((a) => a.type === "confirm_effect_choice") ?? skip ?? null;
   }
 
+  // RS-580 絶対神ン・マ【全てを飲み込む飢餓】: 2つの束のどちらを山札にするか。枚数の多い束（同じなら1つ目）を残す
+  // （山札が尽きると負けるので。以前は束の選択がなく、この選び方に自動で決まっていた）。
+  if (pending.deckPiles) {
+    const keep = pending.deckPiles[1].length > pending.deckPiles[0].length ? "pile_2" : "pile_1";
+    const action = actions.find((a) => a.type === "resolve_effect_choice" && a.instanceId === keep);
+    if (action) return action;
+  }
+
   // 必要パワー「－」のカードを必要パワーを満たした状態で効果で出す: 追加条件を使う（素材を送って必要パワー0）か使わないか
   // （rules/effectRush.ts EFFECT_RUSH_PAY_MODE・rules/castoff.ts）。どちらも出せるので、出した後の局面を比べて選ぶ
   // （素材をパワーゾーンに送るとパワーが増えるが、場のユニットが減る）。

@@ -126,7 +126,7 @@ import {
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { checkWinner, advancePhase } from "./createGame";
 import { drainDeferredDestroyTriggers } from "../rules/destroyTriggerQueue";
-import { drainQueuedFieldLeaves } from "../rules/fieldLeaveQueue";
+import { drainQueuedFieldLeaves, emitMaterialsLeftField } from "../rules/fieldLeaveQueue";
 import { applyStrikeDamageDealtDslTriggers } from "../rules/strikeDamageTriggers";
 import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
 import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, openXg2OnBattlePhaseStart, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
@@ -2932,6 +2932,8 @@ function applyActionCore(
           .filter((id): id is string => !!id);
         nextState = applyDeusGeneOnRush(nextState, playerId, found.card.cardId, discardedMaterials);
       }
+      // 追加条件で場から送ったユニットの「ユニットでなくなるとき」（RS-580 の捨札を山札に戻す等。rules/fieldLeaveQueue.ts）。
+      nextState = emitMaterialsLeftField(state, nextState, playerId, playerId, [handFound.card.instanceId]);
 
       const rushFinal = emitUnitRushedAndFinalize(
         nextState,

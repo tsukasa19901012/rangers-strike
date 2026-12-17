@@ -51,8 +51,11 @@ import {
   sUnit,
   zoneOf,
   zordDownTests,
+  settle,
+  tryAct,
 } from "./RS8-560-581.helpers";
 import type { CardInstance, GameState } from "../types/game";
+import { formatGameLog } from "../log/formatLog";
 
 function fill(n: number, prefix = "f"): CardInstance[] {
   return Array.from({ length: n }, (_, i) => inst("TST-UNIT-0", `${prefix}${i}`));
@@ -632,8 +635,70 @@ describe("RS-580 絶対神ン・マ", () => {
     expect(deckIds(t, "player2")).toHaveLength(1);
   });
 
+  // 2026-12-17 X の報告「絶対神ンマで半分にした時、山札どちらか選択できない」（rensto-debug ?s=dGpqvZ39）: 枚数の多い束に自動で決まっていた。
+  const pick = (s: GameState, p: "player1" | "player2", token: string) => {
+    const r = tryAct(s, { type: "resolve_effect_choice", playerId: p, instanceId: token });
+    expect(r.ok, r.error).toBe(true);
+    return settle(r.state);
+  };
+
+  it("RS-580: 【全てを飲み込む飢餓】自分→相手の順に、各自が2つの束を見てどちらか1つを選ぶ（選んだ束が山札、もう1つは捨札）（出典: atwiki/page-1219「次の効果を、自分、相手の順に行う」「2つの束をそれぞれ見て、どちらか1つの束を選び」）", () => {
+    const r = rushVia(rushState(EXOS, 9, [5, 4]), "player1", "RS-580:nm");
+    expect(r.ok).toBe(true);
+    let t = settle(r.state);
+    // 自分の番: 山札の上から交互に振り分けた2つの束（1枚目が1つ目の束）を見て選ぶ。
+    const own = t.pendingEffectChoice!;
+    expect(own.playerId).toBe("player1");
+    expect(own.effectId).toBe("rs580_hunger_pile");
+    expect(own.validInstanceIds).toEqual(["pile_1", "pile_2"]);
+    expect(own.deckPiles).toEqual([
+      ["TST-OP:dk0", "TST-OP:dk2", "TST-OP:dk4"],
+      ["TST-OP:dk1", "TST-OP:dk3"],
+    ]);
+    expect(own.viewedInstanceIds).toEqual(["TST-OP:dk0", "TST-OP:dk2", "TST-OP:dk4", "TST-OP:dk1", "TST-OP:dk3"]);
+    // 少ない方（2つ目の束・2枚）も選べる。
+    t = pick(t, "player1", "pile_2");
+    expect([...deckIds(t, "player1")].sort()).toEqual(["TST-OP:dk1", "TST-OP:dk3"]);
+    expect(t.players.player1.discard.map((c) => c.instanceId)).toEqual(expect.arrayContaining(["TST-OP:dk0", "TST-OP:dk2", "TST-OP:dk4"]));
+    // 次は相手の番。相手は自分の山札の2つの束を見て選ぶ。
+    const enemy = t.pendingEffectChoice!;
+    expect(enemy.playerId).toBe("player2");
+    expect(enemy.deckPiles).toEqual([
+      ["TST-OP:e0", "TST-OP:e2"],
+      ["TST-OP:e1", "TST-OP:e3"],
+    ]);
+    t = pick(t, "player2", "pile_1");
+    expect([...deckIds(t, "player2")].sort()).toEqual(["TST-OP:e0", "TST-OP:e2"]);
+    expect(t.players.player2.discard.map((c) => c.instanceId).sort()).toEqual(["TST-OP:e1", "TST-OP:e3"]);
+    expect(t.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(t, "player1", "RS-580:nm")).toBe("rush");
+  });
+
+  it("RS-580: 【全てを飲み込む飢餓】自分の山札が1枚なら相手だけが選ぶ／相手の山札が1枚なら自分だけが選ぶ（出典: atwiki/page-1219「自分自身の山札の枚数が2枚以上あれば」）", () => {
+    let t = settle(rushVia(rushState(EXOS, 9, [1, 3]), "player1", "RS-580:nm").state);
+    expect(t.pendingEffectChoice?.playerId).toBe("player2");
+    t = pick(t, "player2", "pile_2");
+    expect(deckIds(t, "player1")).toHaveLength(1);
+    expect(deckIds(t, "player2")).toEqual(["TST-OP:e1"]);
+    expect(t.pendingEffectChoice).toBeUndefined();
+
+    let u = settle(rushVia(rushState(EXOS, 9, [3, 1]), "player1", "RS-580:nm").state);
+    expect(u.pendingEffectChoice?.playerId).toBe("player1");
+    u = pick(u, "player1", "pile_2");
+    expect(deckIds(u, "player1")).toEqual(["TST-OP:dk1"]);
+    expect(u.pendingEffectChoice).toBeUndefined();
+    expect(deckIds(u, "player2")).toHaveLength(1);
+  });
+
+  it("RS-580: 【全てを飲み込む飢餓】束の選択は断れない（選ぶ以外の答えは受け付けない）（出典: atwiki/page-1219「どちらか1つの束を選び」）", () => {
+    const t = settle(rushVia(rushState(EXOS, 9, [4, 4]), "player1", "RS-580:nm").state);
+    expect(t.pendingEffectChoice?.optional).toBe(false);
+    expect(tryAct(t, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-OP:dk0" }).ok).toBe(false);
+    expect(tryAct(t, { type: "skip_effect_choice", playerId: "player1" } as never).ok).toBe(false);
+  });
+
   it.todo(
-    "RS-580: 【全てを飲み込む飢餓】効果は自分→相手の順に行い、各自が束を見て選ぶ。ン・マが自軍エリアにある間だけ選んだ束を山札として扱う（出典: atwiki/page-1219「自分、相手の順に行う」「これが自軍エリアにある間、選んだ束を自分自身の山札として扱い」）— 束の中身を見て選ぶ順序と、ン・マが場を離れた後の「山札として扱う」期間の扱いを公開 API で観測できないため",
+    "RS-580: 「これが自軍エリアにある間、選んだ束を自分自身の山札として扱い」— ン・マが場を離れた後の「山札として扱う」期間の扱い（出典: atwiki/page-1219）— 期間の終わりに何が起きるかが出典に無く、公開 API で観測できないため",
   );
 
   /** 敵軍ターン、自軍バトルエリアのン・マが attacker にアタックされる。 */
@@ -664,6 +729,27 @@ describe("RS-580 絶対神ン・マ", () => {
     expect(s.players.player2.discard.map((c) => c.instanceId)).toEqual([`${EXOS}:atk`]);
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("deck");
     expect(zoneOf(s, "player2", "TST-UNIT-0:c")).toBe("deck");
+  });
+
+  const hungerLines = (s: GameState) =>
+    s.log.filter((l) => l.includes("hunger_cease_shuffle")).map((l) => formatGameLog(l, s.definitions));
+
+  it("RS-580: ※ 捨札を山札に戻してシャッフルしたことと、それぞれの枚数をログに出す（2026-12-17 ユーザー要望）", () => {
+    const s = attacked("SPEC-BIG");
+    expect(hungerLines(s)).toEqual(["あなたの「絶対神ン・マ」の効果 → あなたの捨札2枚とCPUの捨札1枚を山札に戻してシャッフル"]);
+  });
+
+  it("RS-580: ※ 相討ちで相手ユニットが捨札に残るとき、ログの枚数にそのユニットを数えない（出典: grnrngr/faq-card-8 RS-580 Q1）", () => {
+    const s = attacked(EXOS);
+    expect(hungerLines(s)).toEqual(["あなたの「絶対神ン・マ」の効果 → あなたの捨札2枚とCPUの捨札1枚を山札に戻してシャッフル"]);
+  });
+
+  it("RS-580: ※ 対人戦の呼び名でも、ン・マの持ち主の捨札を先に書く", () => {
+    const s = attacked("SPEC-BIG");
+    const line = s.log.find((l) => l.includes("hunger_cease_shuffle"))!;
+    expect(formatGameLog(line, s.definitions, { player1: "相手", player2: "あなた" })).toBe(
+      "相手の「絶対神ン・マ」の効果 → 相手の捨札2枚とあなたの捨札1枚を山札に戻してシャッフル",
+    );
   });
 
   it("RS-580: ※ ユニットのまま場に残っていれば捨札は戻らない（出典: atwiki/page-1219「ユニットでなくなるとき」）", () => {

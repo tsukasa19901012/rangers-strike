@@ -1,4 +1,5 @@
 import { collectCallLeadFieldUnits } from "./callLead";
+import { uncountHungerShuffle } from "../log/hungerShuffleLog";
 import { isUnitNow } from "./unitNow";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
@@ -74,6 +75,7 @@ import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
 import { findInZone, leaveCommandZone, opponent, removeAt, takeFromDeckTop, turnPlayerOf, updatePlayer } from "../core/helpers";
 import { drawToDiscardFromDeck } from "./pendingChoices";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
+import { emitMaterialsLeftField } from "./fieldLeaveQueue";
 import { resolveDestroyedFactEffects } from "./leaveEffects";
 import {
   beginDestroyTriggerHold,
@@ -1223,12 +1225,16 @@ export function applyShippuNinjaCounter(
     deck: [{ instanceId: found.card.instanceId, cardId: found.card.cardId }, ...owner.deck],
   };
 
+  const moved: GameState = {
+    ...discarded.state,
+    ...updatePlayer(discarded.state, ownerId, nextOwner),
+    ...(bpZero.length > 0 ? { bpZeroRuleDestroyIds: [...(discarded.state.bpZeroRuleDestroyIds ?? []), ...bpZero] } : {}),
+  };
+  // 山札の上に戻すのもエリアを離れる動き（2026-12-15 ユーザー裁定「ユニットで無くなるのはエリアを離れる時全てを指す。」）。
+  // 以前は山札に移すだけで「ユニットでなくなるとき」を出さず、ラッシュされた RS-580 絶対神ン・マに使っても両者の捨札が
+  // 山札に戻らなかった（2026-12-17 網羅テストで判明）。
   return {
-    state: {
-      ...discarded.state,
-      ...updatePlayer(discarded.state, ownerId, nextOwner),
-      ...(bpZero.length > 0 ? { bpZeroRuleDestroyIds: [...(discarded.state.bpZeroRuleDestroyIds ?? []), ...bpZero] } : {}),
-    },
+    state: emitMaterialsLeftField(discarded.state, moved, ownerId, pending.phasePlayerId),
     log: buildLogEntry(defenderId, "play_counter", discarded.cardId, state.definitions, "shippu_ninja"),
   };
 }
@@ -1516,6 +1522,8 @@ function restoreHungerGodMutualPartner(
         discard: [...owner.discard, inDeck.card],
       }),
     };
+    // ログの「捨札N枚を山札に戻した」からこの1枚を引く（log/hungerShuffleLog.ts）。
+    next = uncountHungerShuffle(next, intent.ownerPlayerId, 1);
   }
   return next;
 }

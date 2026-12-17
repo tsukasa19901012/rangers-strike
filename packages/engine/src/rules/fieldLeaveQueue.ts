@@ -151,3 +151,50 @@ export function exileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: 
   const after = applyXg2AfterUnitLeft(left.state, { ownerPlayerId: ownerId, card, phasePlayerId });
   return { ...after, log: [...after.log, ...left.logs] };
 }
+
+const ZONES_AFTER_LEAVE = ["discard", "power", "command", "hand", "deck", "exile"] as const;
+
+/**
+ * 追加条件（コスト）で場のユニットを捨札・パワーゾーン・コマンドゾーン等に送ったあと、そのユニットの「ユニットでなくなるとき／なくなったとき」
+ * の効果を通す（撃破ではない離場として離場のイベントを出す）。before は支払う前、after は支払ったあとの state。
+ * ルール: 「ユニットでなくなる」はエリアを離れるとき全てを指す（2026-12-15 ユーザー確認）。2026-12-17 X の報告: RS-580 絶対神ン・マを
+ * RS-203 大帝ラー・デウスの追加条件で捨札にしても、捨札が山札に戻らなかった（素材の支払いは離場のイベントを出していなかった）。
+ * 「その場に留まる」効果はコストの支払いでは使わない（留まればコストを払えない）ので、ここでは開かない。
+ */
+export function emitMaterialsLeftField(
+  before: Pick<GameState, "players">,
+  after: GameState,
+  ownerId: PlayerId,
+  phasePlayerId: PlayerId,
+  excludeInstanceIds: readonly string[] = [],
+): GameState {
+  const was = [...before.players[ownerId].rush.map((c) => ({ c, from: "rush" as const })), ...before.players[ownerId].battle.map((c) => ({ c, from: "battle" as const }))];
+  let next = after;
+  for (const { c: card, from } of was) {
+    if (excludeInstanceIds.includes(card.instanceId)) continue;
+    if (fieldZoneOf(next, ownerId, card.instanceId)) continue;
+    const p = next.players[ownerId];
+    const toZone = ZONES_AFTER_LEAVE.find((z) => ((p[z] ?? []) as CardInstance[]).some((x) => x.instanceId === card.instanceId));
+    if (!toZone) continue;
+    // 支払いはカードだけを移し、下に重ねていたカードはどこにも置かない（あとで rules/stackedLeaveSettle.ts が捨札に置く）。
+    // XG2-029「この下に重ねたウラ向きのカードから…1枚選び手札に加えて」などが下のカードを読めるように、離れた先のカードの下に戻しておく。
+    const lost = (card.stackedCards ?? []).filter((x) => !instanceAnywhere(next, x.instanceId));
+    if (lost.length > 0) {
+      next = patchPlayer(next, ownerId, (pl) => ({
+        ...pl,
+        [toZone]: ((pl[toZone] ?? []) as CardInstance[]).map((x) => (x.instanceId === card.instanceId ? { ...x, stackedCards: [...(x.stackedCards ?? []), ...lost] } : x)),
+      }));
+    }
+    const left = emitUnitLeftZoneAndResolve(next, { ownerPlayerId: ownerId, instanceId: card.instanceId, cardId: card.cardId, fromZone: from, toZone, phasePlayerId, destroyed: false });
+    const settled = applyXg2AfterUnitLeft(left.state, { ownerPlayerId: ownerId, card, phasePlayerId });
+    next = { ...settled, log: [...settled.log, ...left.logs] };
+  }
+  return next;
+}
+
+function instanceAnywhere(state: GameState, instanceId: string): boolean {
+  const contains = (cards: readonly CardInstance[] | undefined): boolean => !!cards?.some((c) => c.instanceId === instanceId || contains(c.stackedCards));
+  return (["player1", "player2"] as const).some((pid) =>
+    (["hand", "deck", "discard", "power", "command", "rush", "battle", "operation", "exile"] as const).some((z) => contains(state.players[pid][z] as CardInstance[] | undefined)),
+  );
+}

@@ -7,6 +7,7 @@ import { registerLineText } from "./lineTextRegistry";
 import { formatHomingBulletLine } from "./homingBulletLog";
 import { EFFECT_STEP_MARK, EFFECT_TARGET_PREFIX } from "./effectStep";
 import { formatMorphSwapLine } from "./morphSwapLog";
+import { formatHungerShuffleLine, parseHungerShuffleDetail } from "./hungerShuffleLog";
 import { formatZordSendPart } from "./zordMaterialLog";
 import {
   declaredCategoryNotice,
@@ -251,6 +252,8 @@ function formatGameLogLine(
         return `${player}の「${cardName}」のバトルエリアに出たときの効果`;
       }
       case "named_effect": {
+        const hunger = parseHungerShuffleDetail(detail);
+        if (hunger) return formatHungerShuffleLine(playerId, player, cardName, hunger, labels);
         if (detail === "super_shield") {
           return `${player}の「${cardName}」が超シールド進化を発動（かわりに捨札）`;
         }

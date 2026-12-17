@@ -120,6 +120,17 @@ describe("describeAction option tokens", () => {
     expect(pick("rs566_ultima_storm_order", "commands_first")).toBe("選ぶ: コマンドから先に山札に戻す");
     expect(pick("rs566_ultima_storm_order", "units_first")).toBe("選ぶ: ユニットから先に山札に戻す");
   });
+
+  it("RS-580【全てを飲み込む飢餓】: names each pile with its card count (2026-12-17 report: the player could not choose a pile)", () => {
+    const state = {
+      players: {},
+      definitions: {},
+      pendingEffectChoice: { effectId: "rs580_hunger_pile", deckPiles: [["a", "c", "e"], ["b", "d"]] },
+    } as unknown as Parameters<typeof describeAction>[0];
+    const pick = (instanceId: string) => describeAction(state, { type: "resolve_effect_choice", playerId: "player1", instanceId } as never, new Map());
+    expect(pick("pile_1")).toBe("選ぶ: 束1（3枚）を山札にする");
+    expect(pick("pile_2")).toBe("選ぶ: 束2（2枚）を山札にする");
+  });
 });
 
 describe("describeAction panther claw loop", () => {

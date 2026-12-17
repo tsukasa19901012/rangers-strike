@@ -22,6 +22,7 @@ import { findZordDownMaterial, applyZordDownMaterial } from "./zordDown";
 import { applyZordMaterial, findZordMaterial, needsZordMaterial } from "./zord";
 import { openEffectChoice } from "./pendingChoices";
 import { markRushedThisTurn } from "./turnModifiers";
+import { emitMaterialsLeftField } from "./fieldLeaveQueue";
 
 function shuffleDeck(deck: CardInstance[]): CardInstance[] {
   return shuffleDeckCards(deck);
@@ -377,6 +378,8 @@ export function applyCastoffDeckRush(
     ...state,
     ...updatePlayer(state, playerId, nextPlayer),
   };
+  // 追加条件で送った MF の「ユニットでなくなるとき」（rules/fieldLeaveQueue.ts）。
+  nextState = emitMaterialsLeftField(state, nextState, playerId, phasePlayerId, [deckInstanceId]);
 
   const rushFinal = emitUnitRushedAndFinalize(
     nextState,

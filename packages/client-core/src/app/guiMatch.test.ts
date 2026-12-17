@@ -795,6 +795,75 @@ describe("cards an effect shows", () => {
     expect(dialog.cards.every((c) => c.caption === "選択対象")).toBe(true);
   });
 
+  /** RS-580 の束を選ぶ窓（自分の山札4枚を束1 = 1・3枚目、束2 = 2・4枚目に分けたところ）。 */
+  function openHungerPiles(app: AppController): [string[], string[]] {
+    const session = app.session!;
+    const base = { ...session.state, activePlayer: "player1" as const };
+    const four = base.players.player1.deck.slice(0, 4);
+    const deck = four.map((c) => c.instanceId);
+    const piles: [string[], string[]] = [[deck[0]!, deck[2]!], [deck[1]!, deck[3]!]];
+    session.state = {
+      ...base,
+      players: { ...base.players, player1: { ...base.players.player1, deck: four } },
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "rs580_hunger_pile",
+        sourceCardId: "RS-580",
+        kind: "pick_effect_branch",
+        validInstanceIds: ["pile_1", "pile_2"],
+        viewedInstanceIds: [...piles[0], ...piles[1]],
+        deckPiles: piles,
+        selectCount: 1,
+        optional: false,
+      } as never,
+    };
+    session.version++;
+    return piles;
+  }
+
+  it("RS-580【全てを飲み込む飢餓】: each pile is one face-down card, a tap shows its cards like a pile zone, and a button per pile picks (2026-12-17)", () => {
+    const app = new AppController({ platform: testPlatform(), viewport: { width: 1280, height: 800 }, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true });
+    app.dispatch(input.select(3, true));
+    const session = app.session!;
+    const piles = openHungerPiles(app);
+    const cardIdOf = (id: string) => session.state.players.player1.deck.find((c) => c.instanceId === id)!.cardId;
+    let dialog = app.view().gui!.dialog!;
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 束1（2枚）を山札にする", "選ぶ: 束2（2枚）を山札にする"]);
+    // 裏向きのカード2枚（束1・束2）だけが並び、中身はまだ見えない。
+    expect(dialog.cards.map((c) => [c.label, c.kind, c.pile?.index])).toEqual([["束1 2枚", "hidden", 0], ["束2 2枚", "hidden", 1]]);
+    expect(dialog.pileView).toBeUndefined();
+    // 束2をタップすると、束2の中身が一覧で出る（窓のカードは2枚のまま）。
+    app.dispatch(input.select(1, true));
+    dialog = app.view().gui!.dialog!;
+    expect(dialog.cards).toHaveLength(2);
+    expect(dialog.cards[1]!.pile).toEqual({ index: 1, open: true });
+    expect(dialog.pileView).toMatchObject({ index: 1, title: "束2（2枚）の中身", cardIds: piles[1].map(cardIdOf), anchor: dialog.cards[1]!.rect });
+    // 束1をタップすると束1に切り替わり、もう一度タップすると閉じる。
+    app.dispatch(input.select(0, true));
+    expect(app.view().gui!.dialog!.pileView).toMatchObject({ index: 0, cardIds: piles[0].map(cardIdOf) });
+    app.dispatch(input.select(0, true));
+    expect(app.view().gui!.dialog!.pileView).toBeUndefined();
+    // ボタンで束を選ぶ。自分が選んだら、次は相手が自分の山札の束を選ぶ。
+    pressDialogButton(app, "束2（2枚）を山札にする");
+    expect(session.state.pendingEffectChoice?.playerId).toBe("player2");
+    expect(session.state.players.player1.deck.map((c) => c.instanceId).sort()).toEqual([...piles[1]].sort());
+  });
+
+  it("RS-580: a shell without card art (Vita) shows the tapped pile's cards in the window after the two piles", () => {
+    const app = startGui(5);
+    const piles = openHungerPiles(app);
+    let dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.label)).toEqual(["束1 2枚", "束2 2枚"]);
+    app.dispatch(input.select(0, true));
+    dialog = app.view().gui!.dialog!;
+    expect(dialog.cards.map((c) => c.label)).toEqual(["束1 2枚", "束2 2枚", "束1", "束1"]);
+    expect(dialog.cards.slice(2).map((c) => c.instanceId)).toEqual(piles[0]);
+    expect(dialog.cards.slice(2).every((c) => c.kind !== "hidden")).toBe(true);
+    pressDialogButton(app, "束1（2枚）を山札にする");
+    expect(app.session!.state.players.player1.deck.map((c) => c.instanceId).sort()).toEqual([...piles[0]].sort());
+  });
+
   it("says in the selection window what an optional effect does (XG3-046 撃破されたとき)", () => {
     for (const viewport of [VITA, { width: 390, height: 844 }]) {
       const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true });

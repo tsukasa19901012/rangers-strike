@@ -44,7 +44,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, matchButtons, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ResultView } from "./ResultView";
@@ -580,6 +580,12 @@ export default function App() {
     const faceUp = (card: { cardId: string; hidden?: boolean; kind?: string; rect: { x: number; y: number; w: number; h: number } } | undefined) =>
       card && !card.hidden && card.kind !== "hidden" && card.cardId !== "back" ? { cardId: card.cardId, rect: card.rect, progress: 0 } : null;
     if (gui.dialog && inside(gui.dialog.rect, p)) return faceUp(gui.dialog.cards.find((c) => inside(c.rect, p)));
+    // RS-580: a card of the pile shown enlarged beside the selection window.
+    const pileShown = dialogPilePeek(gui);
+    if (pileShown) {
+      const layout = peekLayout(gui.geometry, pileShown.peek, pileShown.avoid);
+      if (inside(layout.panel, p)) return faceUp(layout.cards.find((c) => inside(c.rect, p)));
+    }
     const shown = peek();
     if (shown && !gui.dialog) {
       const layout = peekLayout(gui.geometry, shown, gui.popup?.rect);
@@ -639,8 +645,10 @@ export default function App() {
     const pileCard = () =>
       gui.menuOpen ? null : pileHit([CPU, HUMAN].map((player) => pileLayout(state, player, webPileRect(gui.geometry, player))), p);
     // A face-up card among the enlarged ones under the pointer (its text goes to the detail panel).
-    const shown = peek();
-    const shownLayout = shown ? peekLayout(gui.geometry, shown, gui.popup?.rect) : null;
+    // RS-580: the pile opened in the selection window is shown enlarged like a pile zone (no other zone is shown under a window).
+    const pileShown = dialogPilePeek(gui);
+    const shown = pileShown?.peek ?? peek();
+    const shownLayout = shown ? peekLayout(gui.geometry, shown, pileShown?.avoid ?? gui.popup?.rect) : null;
     const peekCard = () => (shownLayout ? shownLayout.cards.find((c) => !c.hidden && inside(c.rect, p)) ?? null : null);
     // A tapped zone stays open (a touch ends with a leave) until another tap or hovering another zone.
     if (e.kind === "leave") {
@@ -734,6 +742,11 @@ export default function App() {
       if (gui.logShown && !gui.popup && !gui.list && inside(gui.geometry.detail, p)) {
         return controller.scrollLog((e.dy ?? 0) > 0 ? -3 : 3) || true;
       }
+      // Over the RS-580 pile shown beside the window (a phone scrolls its rows), the wheel scrolls it.
+      if (pileShown && shownLayout?.scroll && inside(shownLayout.panel, p)) {
+        scrollPeek(gui.geometry, pileShown.peek, pileShown.avoid, (e.dy ?? 0) > 0 ? 1 : -1);
+        return true;
+      }
       // Over the selection window's cards the wheel moves through the cards, elsewhere through the rows.
       if (gui.dialog && !gui.popup && !gui.list && swipeArea(gui, p) === "cards") return dispatch((e.dy ?? 0) > 0 ? input.pageNext : input.pagePrev);
       if (gui.popup || gui.list || gui.dialog) return dispatch((e.dy ?? 0) > 0 ? input.next : input.prev);
@@ -782,6 +795,12 @@ export default function App() {
     }
     if (down && from && Math.abs(down.x - e.x) + Math.abs(down.y - e.y) > 12) {
       controller.dropCard(from.instanceId, dropTarget(gui, p));
+      return true;
+    }
+    // A vertical swipe over the RS-580 pile's cards scrolls them: up shows the next rows (a card row is about 100 px).
+    if (down && pileShown && shownLayout?.scroll && inside(shownLayout.panel, down) && Math.abs(down.y - e.y) > 12 && Math.abs(down.y - e.y) > Math.abs(down.x - e.x)) {
+      const rows = Math.max(1, Math.round(Math.abs(down.y - e.y) / 80));
+      scrollPeek(gui.geometry, pileShown.peek, pileShown.avoid, down.y > e.y ? rows : -rows);
       return true;
     }
     // A vertical swipe over a window pages through what it keeps out of view (a phone has no wheel).
@@ -836,6 +855,12 @@ export default function App() {
       return true;
     }
     if (shownLayout && !covering && inside(shownLayout.panel, p)) return true;
+    // A tap off the open pile's cards and off the window puts the pile away (a tap on its card in the window does too).
+    if (pileShown && gui.dialog && !inside(gui.dialog.rect, p)) {
+      const d = gui.dialog;
+      const open = d.cards.findIndex((c) => c.pile?.open);
+      if (open >= 0) return dispatch({ type: "select", row: d.moreLeft + open, confirm: true });
+    }
     inspect(null);
     // A tap on a pile zone opens what its cards can do (self-rush from the power zone, 常駐 effects);
     // with nothing to do it shows them enlarged (phones have no hover). Any other tap hides them.

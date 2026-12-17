@@ -982,6 +982,13 @@ export type PendingEffectChoice = {
    * 「山札を見て…」で選ぶ人が見ている山札のカード（表示だけ。解決には使わない。rules/deckLook.ts）。選べるカードの後ろに並ぶ。
    */
   deckLookInstanceIds?: string[];
+  /**
+   * RS-580 絶対神ン・マ【全てを飲み込む飢餓】: 選ぶ人の山札を上から交互に振り分けた2つの束（[1つ目の束, 2つ目の束]。表示と解決に使う）。
+   * 選択肢 "pile_1" / "pile_2" で選んだ束が山札になり、もう1つの束は捨札になる。
+   */
+  deckPiles?: [string[], string[]];
+  /** RS-580 の効果をラッシュで使ったプレイヤー（自分→相手の順に束を選ぶ。自分が選び終えたら相手の番）。 */
+  hungerRusherId?: PlayerId;
   /** この選択の解決後に続けて開く選択（割り込んだ誘発効果の後で元の効果を再開する。R-TIME-04）。 */
   resumeChoice?: PendingEffectChoice;
   /** 複数対象の撃破で処理済みの対象（離場反応で中断→再開したときに同じユニットを再び処理しない。R-TGT-03）。 */

@@ -22,6 +22,7 @@ import type {
   PlayerState,
 } from "../types/game";
 import { COMMAND_ZONE_MAX } from "../types/game";
+import { emitMaterialsLeftField } from "./fieldLeaveQueue";
 import {
   getDefinition,
   isRushable,
@@ -723,6 +724,8 @@ function executeConditionAndPlace(state: GameState): GameState {
     found.card.cardId,
     current.chosen.map((id) => applied.discard.find((c) => c.instanceId === id)?.cardId).filter((id): id is string => !!id),
   );
+  // 追加条件で場から送ったユニットの「ユニットでなくなるとき」（RS-580 等。rules/fieldLeaveQueue.ts）。
+  next = emitMaterialsLeftField(state, next, pending.playerId, pending.phasePlayerId, [current.instanceId]);
   // デンジ犬アイシーで「捨札にしたことにした」素材を使ったら、追加条件を実行したことにならない（grnrngr/faq-card-8 RS-558 Q2）。
   return continueAfterPlacement(placeUnit(next, current.instanceId, (current.icyCount ?? 0) === 0));
 }
@@ -976,7 +979,9 @@ export function continuePendingEffectRush(state: GameState): GameState {
       const field = (p: PlayerState) => [...p.rush, ...p.battle].map((c) => c.instanceId);
       const stillThere = new Set(field(applied));
       const materials = field(owner).filter((id) => id !== head && !stillThere.has(id));
+      const beforeFusion = next;
       next = { ...next, ...updatePlayer(next, pending.playerId, recordEffectZordMaterials(next, owner, applied, found.card, materials)) };
+      next = emitMaterialsLeftField(beforeFusion, next, pending.playerId, pending.phasePlayerId, [head!]);
       next = placeUnit(next, head!, true);
       continue;
     }

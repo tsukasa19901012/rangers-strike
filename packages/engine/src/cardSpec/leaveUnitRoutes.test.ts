@@ -13,6 +13,10 @@ import { attack, cardIn, choiceIds, deckCards, enter, fillers, inst, pick, playO
 import { toLeave } from "./RM1-001-021.helpers";
 import { accept, settle as settleAll } from "./RK10-190-210.helpers";
 import { drain } from "./RK1-001-021.helpers";
+import { formatGameLog } from "../log/formatLog";
+import { canUse, payAndUse } from "./RS1-024-046.helpers";
+import { legal, tryAct } from "./RS8-560-581.helpers";
+import type { GameAction } from "../types/actions";
 
 type Cat = "WB" | "MA" | "OT" | "ET" | "DA";
 const HOST_ID = "SPEC-HOST";
@@ -322,20 +326,93 @@ describe("下にウラ向きで重ねたカードは、これがどの離れ方�
   it("XG2-029: 少なくとも3通りの離れ方で確かめている", () => expect(reached029).toBeGreaterThanOrEqual(3));
 });
 
+/**
+ * RS-580 絶対神ン・マ（XL・BP8000・必要パワー9+）を離す手段。ROUTES のうち3枚はン・マを選べない
+ * （ガオメインバスター: Sユニットだけ／シグナルキャノン: BP6000以下／ハリケンレッド: 並び順4以下の必要パワー）ので、
+ * ン・マを選べるカードに置き換えて7通りとも確かめる（2026-12-17 ユーザー指定:
+ * 「効果で撃破はファイナルカメンアタックフォームライド、パワーは圧縮冷凍、山札の上は疾風流超忍法」）。
+ * 山札の上は、ラッシュされたン・マに疾風流超忍法（RS-026・RS-247）を使って確かめる。
+ */
+const NMA_ROUTES: Route[] = ROUTES.map((r) =>
+  r.name.startsWith("RS-245")
+    ? { name: "XP-021 ファイナルカメンアタックフォームライド（効果で撃破されて捨札）", to: "discard", run: (s, u, f) => useOp(s, "XP-021", "OT", 25, u, f) }
+    : r.name.startsWith("XG5-016")
+      ? { name: "RS-024 圧縮冷凍（持ち主のパワーゾーンに送られる）", to: "power", run: (s, u, f) => useOp(s, "RS-024", "OT", 6, u, f) }
+      : r,
+).filter((r) => r.to !== "deck"); // 山札の上はラッシュしたときの疾風流超忍法で確かめる（下）
+
+/** player1 が instanceId をラッシュし、相手の反応（カウンター）を待つところで止める。 */
+function rushUntilReaction(s: GameState, instanceId: string): GameState {
+  const a = (legal(s) as unknown as Record<string, unknown>[]).find(
+    (x) => x.type === "initiate_command_payment" && x.kind === "category_use" && x.playerId === "player1" && x.sourceInstanceId === instanceId,
+  );
+  if (!a) throw new Error("no_rush_action");
+  let r = tryAct(s, a as unknown as GameAction);
+  for (let i = 0; i < 6 && r.ok && r.state.pendingCommandPayment?.playerId === "player1"; i += 1) {
+    const p = r.state.pendingCommandPayment;
+    r = tryAct(r.state, { type: "resolve_command_payment", playerId: "player1", commandInstanceIds: p.validInstanceIds.slice(0, p.totalNeeded) });
+  }
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+
+/** ン・マの※のログ行。 */
+const hungerLog = (s: GameState) => s.log.filter((l) => l.includes("hunger_cease_shuffle")).map((l) => formatGameLog(l, s.definitions));
+
 describe("RS-580 絶対神ン・マ: どの離れ方でユニットでなくなっても、両者の捨札を山札に戻す", () => {
-  let reached = 0;
-  for (const route of ROUTES) {
+  for (const route of NMA_ROUTES) {
     it(`RS-580 × ${route.name}`, () => {
       const s0 = st(
         { phase: "rush", activePlayer: "player1", player1: { deck: deckCards(8), discard: deckCards(2, "d1") }, player2: { deck: deckCards(8, "e"), discard: deckCards(2, "d2"), battle: [inst("RS-580", "u")] } },
         EXTRA,
       );
       const s = route.run(s0, "RS-580:u");
-      if (!moved(s, "RS-580:u")) return;
-      reached++;
+      // 7通りとも、ン・マは行き先のゾーンへ移る（黙って飛ばさない）。
+      expect(where(s, OWNER, "RS-580:u")).toBe(route.to);
       expect(["TST-OP:d10", "TST-OP:d11"].map((x) => where(s, "player1", x))).toEqual(["deck", "deck"]);
       expect(["TST-OP:d20", "TST-OP:d21"].map((x) => where(s, "player2", x))).toEqual(["deck", "deck"]);
+      // 戻してシャッフルしたことと枚数をログに出す（2026-12-17 ユーザー要望）。使ったオペレーションは後で捨札に行くので数えない。
+      expect(hungerLog(s)).toEqual(["CPUの「絶対神ン・マ」の効果 → CPUの捨札2枚とあなたの捨札2枚を山札に戻してシャッフル"]);
     });
   }
-  it("RS-580: 少なくとも3通りの離れ方で確かめている", () => expect(reached).toBeGreaterThanOrEqual(3));
+
+  // ラッシュエリアにいるン・マも、効果で離れる5通りすべてで戻す（バトルで撃破されるのはバトルエリアだけ）。
+  for (const route of NMA_ROUTES.filter((r) => !r.name.startsWith("バトルで"))) {
+    it(`RS-580（ラッシュエリア） × ${route.name}`, () => {
+      const s0 = st(
+        { phase: "rush", activePlayer: "player1", player1: { deck: deckCards(8), discard: deckCards(2, "d1") }, player2: { deck: deckCards(8, "e"), discard: deckCards(2, "d2"), rush: [inst("RS-580", "u")] } },
+        EXTRA,
+      );
+      const s = route.run(s0, "RS-580:u");
+      expect(where(s, OWNER, "RS-580:u")).toBe(route.to);
+      expect(["TST-OP:d10", "TST-OP:d11"].map((x) => where(s, "player1", x))).toEqual(["deck", "deck"]);
+      expect(["TST-OP:d20", "TST-OP:d21"].map((x) => where(s, "player2", x))).toEqual(["deck", "deck"]);
+      expect(hungerLog(s)).toEqual(["CPUの「絶対神ン・マ」の効果 → CPUの捨札2枚とあなたの捨札2枚を山札に戻してシャッフル"]);
+    });
+  }
+
+  for (const ninpo of ["RS-026", "RS-247"]) {
+    it(`RS-580 × ${ninpo} 疾風流超忍法（ラッシュされたン・マが持ち主の山札の上に戻る）`, () => {
+      const s0 = st(
+        {
+          phase: "rush",
+          activePlayer: "player1",
+          player1: { hand: [inst("RS-580", "nm")], rush: [inst("RS-216", "exos")], command: releasedCat("DA", 1), power: powerCards(9), deck: deckCards(1), discard: deckCards(2, "d1") },
+          player2: { hand: [inst(ninpo, "ctr")], command: releasedCat("MA", 1, "m"), power: powerCards(3, "p2pw"), deck: deckCards(1, "e"), discard: deckCards(2, "d2") },
+        },
+        EXTRA,
+      );
+      // 追加条件でエグゾスを捨札にしてン・マをラッシュする（山札1枚なので束分けは起きない）。
+      let s = rushUntilReaction(s0, "RS-580:nm");
+      expect(where(s, "player1", "RS-580:nm")).toBe("rush");
+      expect(canUse(s, "player2", `${ninpo}:ctr`)).toBe(true);
+      s = resolveAll(payAndUse(s, "player2", `${ninpo}:ctr`), ["RS-580:nm"]);
+      expect(where(s, "player1", "RS-580:nm")).toBe("deck");
+      // 自分の捨札（2枚＋追加条件のエグゾス）と相手の捨札が山札に戻る。カウンターは使うときに捨札に置く（rules/operationCounters.ts
+      // discardHandCounter）ので、使った疾風流超忍法も相手の捨札として山札に戻る。
+      expect(["TST-OP:d10", "TST-OP:d11", "RS-216:exos"].map((x) => where(s, "player1", x))).toEqual(["deck", "deck", "deck"]);
+      expect(["TST-OP:d20", "TST-OP:d21", `${ninpo}:ctr`].map((x) => where(s, "player2", x))).toEqual(["deck", "deck", "deck"]);
+      expect(hungerLog(s)).toEqual(["あなたの「絶対神ン・マ」の効果 → あなたの捨札3枚とCPUの捨札3枚を山札に戻してシャッフル"]);
+    });
+  }
 });
