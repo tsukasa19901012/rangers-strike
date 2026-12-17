@@ -45,6 +45,7 @@ import {
 } from "./rk12Fields";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -179,7 +180,7 @@ function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): Card
 }
 
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldCards(state, playerId).filter((c) => isUnitCard(state, c.cardId));
+  return fieldCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
 function zoneOfField(state: Pick<GameState, "players">, playerId: PlayerId, instanceId: string): "battle" | "rush" | null {
@@ -1070,10 +1071,11 @@ CHOICE_SKIPPERS[MURIYARI_EFFECT_ID] = simpleSkip();
 //   ナンバーを持たない敵軍Sユニットを1体選び撃破する。」（atwiki/page-1010）。直前に出たユニット（左隣）が「ドラゴン」（R-CN-05）。
 //   ナンバーが RC のユニットはナンバーを持つものとして扱う（cardSpec の it.todo）。
 
-function comboPartner(state: GameState, battleBeforeEnter: CardInstance[]): CardInstance | undefined {
+function comboPartner(state: GameState, playerId: PlayerId, battleBeforeEnter: CardInstance[]): CardInstance | undefined {
   for (let i = battleBeforeEnter.length - 1; i >= 0; i--) {
     const c = battleBeforeEnter[i]!;
-    if (isUnitCard(state, c.cardId)) return c;
+    // ビークルとして扱っているユニットのカード（ホールド状態の RK-281 等）はユニットではない（rules/unitNow.ts）。
+    if (isUnitCard(state, c.cardId) && isUnitNow(state, playerId, c)) return c;
   }
   return undefined;
 }
@@ -1085,7 +1087,7 @@ export function tryRk12OnEnterBattle(state: GameState, playerId: PlayerId, card:
   const dragon = consumeHeldEntry(next, playerId, card.instanceId, DRAGON_KICK_ENTRY_RULE);
   if (dragon.found && next.phase === "battle" && next.activePlayer === playerId) {
     next = dragon.state;
-    const partner = comboPartner(next, battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId));
+    const partner = comboPartner(next, playerId, battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId));
     if (partner && unitFeatures(next, playerId, partner).includes("ドラゴン")) {
       const enemyId = opponent(playerId);
       const ids = next.players[enemyId].battle

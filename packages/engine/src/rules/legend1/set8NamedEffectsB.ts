@@ -7,9 +7,10 @@
  * - 継続効果（L ユニット化、レジストの付与、ナンバーの増加、アタックされない制限、バトルエリアへの進入の強制・禁止）。
  * 判定はできるだけカードの文言（正規化した本文）で行う。構成は rules/legend1/set7NamedEffectsD.ts と同じ。
  */
+import { isLargeUnitOnField } from "../unitNow";
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, isLargeUnit, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
@@ -278,7 +279,7 @@ export function baseLargeNow(state: Pick<GameState, "players" | "definitions">, 
   // （互いに支え合うと、もとの L ユニットが離れても L のままになる）。
   const card = card0.sizeFromSync && hasBecomesLAbility(state, card0.cardId) ? { ...card0, sizeOverride: undefined } : card0;
   // RK-013 Jパワー・RS-255 巨大化爆弾を重ねたユニットも L（core/catalog.ts unitSizeOf）。
-  if (isLargeUnit(state.definitions, card)) return true;
+  if (isLargeUnitOnField(state, card)) return true;
   const ownerId = ownerOf(state, card.instanceId);
   return ownerId !== null && regenGiantLarge(state, ownerId, card);
 }

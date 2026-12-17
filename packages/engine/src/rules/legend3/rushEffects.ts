@@ -1,7 +1,8 @@
+import { isSmallUnitOnField } from "../unitNow";
 import { openDeckLook } from "../deckLook";
 import { getUnitEffectBlock, hasUnnamedRule } from "@rangers-strike/cards";
 import type { GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { getDefinition, isSmallUnit, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { crossReductionFor } from "../../keywords/battleKeywords";
 import {
   battlePositionOneBased,
@@ -99,7 +100,7 @@ export function superRadarAppliesOnRush(
   if (!isSuperRadarActive(state)) return false;
   const rusher = state.players[rusherPlayerId];
   const found = findRushedUnit(rusher, rushedInstanceId);
-  if (!found || !isSmallUnit(state.definitions, found.card)) return false;
+  if (!found || !isSmallUnitOnField(state, found.card)) return false;
   return rusher.power.some((c) => !c.faceDown);
 }
 
@@ -151,7 +152,7 @@ export function applySuperRadarOnRush(
 
   const rusher = state.players[rusherPlayerId];
   const found = findRushedUnit(rusher, rushedInstanceId);
-  if (!found || !isSmallUnit(state.definitions, found.card)) {
+  if (!found || !isSmallUnitOnField(state, found.card)) {
     return { state, logs: [] };
   }
 
@@ -296,7 +297,7 @@ export function resolveLegend3OnRushEffects(
     case "taurus_dive": {
       const enemy = nextState.players[enemyId];
       const toReturn = [...enemy.battle, ...enemy.rush].filter((c) => {
-        if (!isSmallUnit(nextState.definitions, c)) return false;
+        if (!isSmallUnitOnField(nextState, c)) return false;
         const def = getDefinition(nextState.definitions, c.cardId);
         const spValue = resolveInstanceSpValue(def, c);
         const inBattle = enemy.battle.some((u) => u.instanceId === c.instanceId);

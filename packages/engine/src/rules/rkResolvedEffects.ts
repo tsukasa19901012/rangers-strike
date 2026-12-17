@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import { canonicalCardName } from "@rangers-strike/cards";
@@ -5,7 +6,6 @@ import { getDslEffectById } from "../dsl/effectLookup";
 import {
   cardName,
   getDefinition,
-  isSmallUnit,
   parsePowerCost,
 } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
@@ -73,7 +73,7 @@ function collectEnemyBattleS(
   sourceCardId?: string,
 ): string[] {
   return collectEnemyBattleUnits(state, playerId, (cardId, card) => {
-    if (!isSmallUnit(state.definitions, cardId)) return false;
+    if (!isSmallUnitOnField(state, cardId)) return false;
     if (maxPower === undefined) return true;
     return powerCostOf(state, card, 99) <= maxPower;
   }, sourceCardId);
@@ -130,7 +130,7 @@ function applyDestroyChooseEnemyS(
   const enemyId = opponent(ctx.playerId);
   const valid = state.players[enemyId].battle
     .concat(state.players[enemyId].rush)
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .filter((c) => isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId))
     .filter((c) => {
       if (maxBp === undefined) return true;

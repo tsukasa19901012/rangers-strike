@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "../rules/unitNow";
 import { xg2DefenderBlocksAttack } from "../rules/xg2/xg2Fields";
 import { rk8SkipsPromotedSpFloor } from "../rules/rk/rk8UnitEffects";
 import { xg3NoAttackTextDisabled } from "../rules/xg3/xg3Fields";
@@ -5,7 +6,7 @@ import { isDivingOrochi } from "../rules/errataCardEffects";
 import { cardCategories } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { commandCategoriesOf, getDefinition, instanceBp, isSmallUnit, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
+import { commandCategoriesOf, getDefinition, instanceBp, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
 import { findInZone, opponent } from "../core/helpers";
 import { lastBattleProtectsOtherS } from "../rules/promotedNcEffects";
 import { getCardDslDocument } from "./effectLookup";
@@ -257,7 +258,7 @@ export function promotedKeywordBpBonus(
     if (keyword === "bp_per_own_rush_s_1000_own_turn") {
       if (state.activePlayer === playerId) {
         const sCount = state.players[playerId].rush.filter((c) =>
-          isSmallUnit(state.definitions, c),
+          isSmallUnitOnField(state, c),
         ).length;
         bonus += sCount * 1000;
       }
@@ -605,7 +606,7 @@ function riddenVehicleGrantsNoAttackFromS(
   const text = (getDefinition(state.definitions, vehicle.cardId)?.text ?? "").normalize("NFKC");
   const m = text.match(/これにライドしている(S)?ユニットは次の能力を得る⇒これはSユニットにアタックされない/);
   if (!m) return false;
-  return !m[1] || isSmallUnit(state.definitions, rider);
+  return !m[1] || isSmallUnitOnField(state, rider);
 }
 
 function riddenVehicleBlocksNonPlusAttacker(
@@ -654,7 +655,7 @@ export function promotedDefenderBlocksAttack(
   if (xg2DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defender.card)) return true;
 
   if (
-    isSmallUnit(state.definitions, attacker.card) &&
+    isSmallUnitOnField(state, attacker.card) &&
     lastBattleProtectsOtherS(state, defenderPlayerId, defender.card.instanceId)
   ) {
     return true;
@@ -662,7 +663,7 @@ export function promotedDefenderBlocksAttack(
 
   // 「これにライドしているSユニットは次の能力を得る⇒これはSユニットにアタックされない」（RS-488【滑空】atwiki/page-810）。
   if (
-    isSmallUnit(state.definitions, attacker.card) &&
+    isSmallUnitOnField(state, attacker.card) &&
     riddenVehicleGrantsNoAttackFromS(state, defenderPlayerId, defender.card)
   ) {
     return true;
@@ -684,7 +685,7 @@ export function promotedDefenderBlocksAttack(
   for (const keyword of keywords) {
     if (keyword === "enemy_cannot_attack") return true;
 
-    if (keyword === "no_attack_from_s" && isSmallUnit(state.definitions, attacker.card)) {
+    if (keyword === "no_attack_from_s" && isSmallUnitOnField(state, attacker.card)) {
       return true;
     }
 
@@ -698,7 +699,7 @@ export function promotedDefenderBlocksAttack(
     if (
       keyword === "no_attack_from_enemy_s" &&
       attackerPlayerId !== defenderPlayerId &&
-      isSmallUnit(state.definitions, attacker.card)
+      isSmallUnitOnField(state, attacker.card)
     ) {
       return true;
     }
@@ -706,7 +707,7 @@ export function promotedDefenderBlocksAttack(
     const enemySBp = keyword.match(/^no_attack_from_enemy_s_bp(\d+)$/);
     if (
       enemySBp &&
-      isSmallUnit(state.definitions, attacker.card) &&
+      isSmallUnitOnField(state, attacker.card) &&
       attackerBp >= Number(enemySBp[1])
     ) {
       return true;
@@ -715,7 +716,7 @@ export function promotedDefenderBlocksAttack(
     const allyProtect = keyword.match(/^ally_(.+)_protects_from_enemy_s$/);
     if (
       allyProtect &&
-      isSmallUnit(state.definitions, attacker.card) &&
+      isSmallUnitOnField(state, attacker.card) &&
       playerHasAllyWithFeatureInBattle(
         state,
         defenderPlayerId,
@@ -765,7 +766,7 @@ export function promotedAttackerCannotTarget(
 
     if (keyword === "cannot_attack_non_da" && !defenderCats.includes("DA")) return true;
 
-    if (keyword === "cannot_attack_s" && isSmallUnit(state.definitions, defender.card)) {
+    if (keyword === "cannot_attack_s" && isSmallUnitOnField(state, defender.card)) {
       return true;
     }
 

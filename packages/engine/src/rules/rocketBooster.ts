@@ -1,5 +1,6 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { GameState, PlayerId, ScopedModifier } from "../types/game";
-import { cardName, isSmallUnit } from "../core/catalog";
+import { cardName } from "../core/catalog";
 import { hasNameOrAlias } from "../core/cardNames";
 import { updatePlayer } from "../core/helpers";
 import { addTurnRuleModifier, getPlayerModifiers } from "../core/scopedModifiers";
@@ -30,7 +31,7 @@ export function rocketBoosterMatchesCard(
 ): boolean {
   const declared = getRocketBoosterDeclaredName(state, playerId);
   if (!declared) return false;
-  if (!isSmallUnit(state.definitions, cardId)) return false;
+  if (!isSmallUnitOnField(state, cardId)) return false;
   // 「としてつかえる」別名でも宣言したカード名と同名（atwiki/page-1668 Q1）。
   return cardName(state.definitions, cardId) === declared || hasNameOrAlias(state.definitions[cardId], declared);
 }
@@ -42,7 +43,7 @@ export function listRocketBoosterNameChoices(
   const player = state.players[playerId];
   const names = new Set<string>();
   for (const card of [...player.hand, ...player.rush, ...player.battle]) {
-    if (!isSmallUnit(state.definitions, card)) continue;
+    if (!isSmallUnitOnField(state, card)) continue;
     names.add(cardName(state.definitions, card.cardId));
   }
   return [...names].sort();

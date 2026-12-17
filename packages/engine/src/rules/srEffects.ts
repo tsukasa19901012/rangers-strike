@@ -1,4 +1,4 @@
-import { isUnitNow } from "./unitNow";
+import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { Category } from "@rangers-strike/cards";
 import { FEATURE_KEYWORDS } from "../dsl/featureKeywords";
@@ -9,7 +9,6 @@ import {
   cardCategories,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
   parsePowerCost,
   commandCategoriesOf,
 } from "../core/catalog";
@@ -222,7 +221,7 @@ export function findEnemySWithPowerCost(
   const matches: CardInstance[] = [];
   for (const zone of ["rush", "battle"] as const) {
     for (const card of state.players[enemyId][zone]) {
-      if (!isSmallUnit(state.definitions, card)) continue;
+      if (!isSmallUnitOnField(state, card)) continue;
       const cost = powerCostOf(state, card, 99);
       if (cost === powerCost) matches.push(card);
     }

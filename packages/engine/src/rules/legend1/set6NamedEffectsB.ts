@@ -10,7 +10,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import { xg3SizeNow } from "../xg3/xg3Fields";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, isSmallUnit, unitSizeOf } from "../../core/catalog";
+import { cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -28,7 +28,7 @@ import { baseLargeNow, hasBecomesLIfAnyLText } from "./set8NamedEffectsB";
 import { rk6CommandHoldBlocked } from "../rk/rk6Fields";
 import { canonicalCardIdAmong } from "../promo/cardIdentity";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
-import { fieldUnitsNow, residentZoneCardCount } from "../unitNow";
+import { fieldUnitsNow, isSmallUnitOnField, isUnitNow, residentZoneCardCount } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -211,7 +211,8 @@ export function zubaanIsLarge(state: GameState, instance: CardInstance): boolean
 
 /** 現在 S ユニットか（RS-420 が L ユニットになっていれば S ではない）。 */
 export function isSmallUnitNow(state: GameState, _playerId: PlayerId, instance: CardInstance): boolean {
-  if (!isSmallUnit(state.definitions, instance)) return false;
+  // RK-281 などは場でホールド状態かライドされている間ビークルとして扱うので S ユニットではない（rules/unitNow.ts）。
+  if (!isSmallUnitOnField(state, instance)) return false;
   // XG3-029 ※（自軍 M ビークルがあれば M ユニット。rules/xg3/xg3Fields.ts）。
   if (xg3SizeNow(state, instance)) return false;
   return !zubaanIsLarge(state, instance);
@@ -856,6 +857,8 @@ function isSOrLUnitForCombo(state: GameState, playerId: PlayerId, card: CardInst
   if (card.mountedOnInstanceId) return true;
   const def = getDefinition(state.definitions, card.cardId);
   if (def?.type !== "unit") return false;
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-281 等）はユニットではない（rules/unitNow.ts）。
+  if (!isUnitNow(state, playerId, card)) return false;
   return unitSizeOf(state.definitions, card) === "S" || unitSizeOf(state.definitions, card) === "L" || zubaanIsLarge(state, card);
 }
 
@@ -882,7 +885,8 @@ export function trySet6BOnComboEnter(
   // RS-436 激気（常駐）は rules/residentAllyEnterRush.ts（文言判定）で扱う。
   if (card.cardId !== "RS-419") return state;
   const from = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
-  if (!from) return state;
+  // ビークル（ビークルとして扱っているユニットのカードも）からはコンビネーションしない（rules/unitNow.ts）。
+  if (!from || !isUnitNow(state, playerId, from)) return state;
   const fromDef = getDefinition(state.definitions, from.cardId);
   const cats = Array.isArray(fromDef?.category) ? fromDef!.category : fromDef?.category ? [fromDef.category] : [];
   if (!cats.some((c) => c !== "DA")) return state;

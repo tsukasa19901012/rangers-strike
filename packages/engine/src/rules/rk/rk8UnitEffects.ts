@@ -39,6 +39,7 @@ import { sameCardName } from "../../core/cardNames";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { rk1ResidentLeaving } from "./rk1NamedEffects";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -185,7 +186,7 @@ function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): Card
 }
 
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldCards(state, playerId).filter((c) => isUnitCard(state, c.cardId));
+  return fieldCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
 /** 敵軍の効果で選べる敵軍のカード（「相手に選ばれない」等を除く）。 */

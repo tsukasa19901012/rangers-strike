@@ -16,6 +16,7 @@ import { getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifi
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { arkLargeLoopLost } from "../loopPriority";
 import { hasBecomesLAbility } from "../legend1/set8NamedEffectsB";
+import { isUnitNow } from "../unitNow";
 
 type Marks = NonNullable<NonNullable<GameState["xg6"]>["marks"]>;
 type Mark = Marks[number];
@@ -96,7 +97,7 @@ function isUnitCardId(state: Pick<GameState, "definitions">, cardId: string): bo
 }
 
 function fieldUnitsOf(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldOf(state.players[playerId]).filter((c) => isUnitCardId(state, c.cardId));
+  return fieldOf(state.players[playerId]).filter((c) => isUnitNow(state, playerId, c));
 }
 
 /** 本来のカード名に含むアルファベット（A〜Z・a〜z。全角も数える。ギリシャ文字は数えない。XG6-041 Q1）の数。 */

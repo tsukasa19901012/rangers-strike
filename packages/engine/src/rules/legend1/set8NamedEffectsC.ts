@@ -28,6 +28,7 @@ import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability
 import { requiresFusionPartnerReturn } from "@rangers-strike/cards";
 import { shuffleCards, deckShuffledSince } from "../../core/deckShuffle";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -124,7 +125,7 @@ function isUnitCard(state: GameState, cardId: string): boolean {
 
 function fieldUnits(state: GameState, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
-  return [...p.battle, ...p.rush].filter((c) => isUnitCard(state, c.cardId));
+  return [...p.battle, ...p.rush].filter((c) => isUnitNow(state, playerId, c));
 }
 
 function inOwnField(state: GameState, playerId: PlayerId, instanceId: string): boolean {
@@ -356,7 +357,7 @@ type UltimaStorm = NonNullable<GameState["ultimaStorm"]>;
 
 function ultimaStormUnits(state: GameState, self: string | undefined, turnPlayer: PlayerId): CardInstance[] {
   return [turnPlayer, opponent(turnPlayer)].flatMap((pid) =>
-    [...state.players[pid].battle, ...state.players[pid].rush].filter((c) => c.instanceId !== self && isUnitCard(state, c.cardId)),
+    [...state.players[pid].battle, ...state.players[pid].rush].filter((c) => c.instanceId !== self && isUnitNow(state, pid, c)),
   );
 }
 
@@ -448,7 +449,7 @@ function ultimaStormUnitsLeave(state: GameState, self: string | undefined, turnP
   for (const pid of [turnPlayer, opponent(turnPlayer)]) {
     for (const zone of ["battle", "rush"] as const) {
       for (const c of state.players[pid][zone]) {
-        if (c.instanceId === self || !isUnitCard(state, c.cardId)) continue;
+        if (c.instanceId === self || !isUnitNow(state, pid, c)) continue;
         intents.push({
           ownerPlayerId: pid,
           instanceId: c.instanceId,

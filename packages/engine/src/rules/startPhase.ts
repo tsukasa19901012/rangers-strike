@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import { xg1cBattleToRush } from "./xg1/xg1cEffects";
 import { xg1eBattleToRush } from "./xg1/xg1eEffects";
@@ -26,7 +27,6 @@ import { startSelectPowerChoice } from "./pendingChoices";
 import { tryLegend3BattleToRush } from "./legend3/restrictions";
 import { prepareRegisterUnitReturnedToRush } from "./resist";
 import { tryCyclopsScarletOnReturnToRush } from "./cyclopsScarlet";
-import { isSmallUnit } from "../core/catalog";
 import { opponent } from "../core/helpers";
 import { set9CBeforeStartReturn, set9CStaysInBattleAtStart } from "./legend1/set9NamedEffectsC";
 import {
@@ -85,7 +85,7 @@ function collectCyclopsScarletQueue(state: GameState, playerId: PlayerId, movedC
   if (cyclopses.length === 0) return [];
   const entries: string[] = [];
   for (const card of movedCards) {
-    if (!isSmallUnit(state.definitions, card)) continue;
+    if (!isSmallUnitOnField(state, card)) continue;
     for (const cy of cyclopses) entries.push(`${CYCLOPS_QUEUE_PREFIX}${cy.instanceId}::${card.instanceId}`);
   }
   return entries;

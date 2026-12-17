@@ -1,9 +1,9 @@
+import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 import type { NumberComboEffectId } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import {
   effectiveBp,
   getDefinition,
-  isSmallUnit,
   parsePowerCost,
   unitBp,
 } from "../../core/catalog";
@@ -150,6 +150,8 @@ function destroyAllEnemyAtBp(
   const destroyIds = new Set<string>();
   for (const zone of ["rush", "battle"] as const) {
     for (const unit of enemy[zone]) {
+      // ビークル（ビークルとして扱っているユニットのカードも）は BP を持たずユニットではない（RS-103。rules/unitNow.ts）。
+      if (!isUnitNow(state, enemyId, unit)) continue;
       if (unitBp(getDefinition(state.definitions, unit.cardId)) <= maxBp) {
         destroyIds.add(unit.instanceId);
       }
@@ -195,7 +197,7 @@ function destroyAllEnemyAtBp(
 /** RS-108【グリーンクラッシュ】で出せる敵軍ラッシュエリアの S ユニット。 */
 export function greenCrushTargets(state: GameState, enemyId: PlayerId): string[] {
   return state.players[enemyId].rush
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .filter((c) => canBeDeployedToBattleByEffect(state, enemyId, c))
     .map((c) => c.instanceId);
 }
@@ -249,7 +251,7 @@ export function applyLegend2NcEffect(
     }
     case "life_rescue": {
       const targets = state.players[playerId].discard
-        .filter((c) => isSmallUnit(state.definitions, c))
+        .filter((c) => isSmallUnitOnField(state, c))
         .map((c) => c.instanceId);
       const withChoice = startSelectUnitChoice(state, {
         playerId,
@@ -270,7 +272,7 @@ export function applyLegend2NcEffect(
       // 出典: atwiki/page-319 — 「Sユニットを1体選んで手札に戻す」。バトルエリアに出られるかは関係しない
       // （マンドラ坊やなど出られない S ユニットも戻す対象）。
       const targets = state.players[enemyId].rush
-        .filter((c) => isSmallUnit(state.definitions, c))
+        .filter((c) => isSmallUnitOnField(state, c))
         .map((c) => c.instanceId);
       const withChoice = startSelectUnitChoice(state, {
         playerId: enemyId,
@@ -336,7 +338,7 @@ export function applyLegend2NcEffect(
     case "backup_request": {
       let nextState = grantSp1ToBattleUnit(state, playerId, card.instanceId);
       const targets = nextState.players[playerId].power
-        .filter((c) => !c.faceDown && isSmallUnit(state.definitions, c))
+        .filter((c) => !c.faceDown && isSmallUnitOnField(state, c))
         .map((c) => c.instanceId);
       if (targets.length > 0) {
         const withChoice = startSelectUnitChoice(nextState, {

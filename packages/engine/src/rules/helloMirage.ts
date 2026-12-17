@@ -1,6 +1,7 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { Category } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { getDefinition, isSmallUnit, unitEffectiveCategories } from "../core/catalog";
+import { getDefinition, unitEffectiveCategories } from "../core/catalog";
 import { logicalBattlePosition } from "./battleLine";
 
 const HELLO_MIRAGE_CARD_ID = "RS-407";
@@ -31,7 +32,7 @@ export function canStrikeWithHelloMirage(
 ): boolean {
   if (!helloMirageActive(state, playerId)) return true;
   const def = getDefinition(state.definitions, instance.cardId);
-  if (!def || !isSmallUnit(state.definitions, instance)) return true;
+  if (!def || !isSmallUnitOnField(state, instance)) return true;
 
   // 効果で追加されたカテゴリ（RS-339 闇のヤイバの DA 等）も含める（faq-card-6 RS-407 Q1）。
   const categories = unitEffectiveCategories(state, playerId, instance, "battle");

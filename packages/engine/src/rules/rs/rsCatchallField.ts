@@ -1,10 +1,9 @@
+import { isMediumUnitOnField } from "../unitNow";
 import type { GameState, PlayerId } from "../../types/game";
 import {
   bpPlusInvertedFor,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
-  isMediumUnit,
 } from "../../core/catalog";
 import { playerHasFieldCard } from "./rsCatchallChoices";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
@@ -39,7 +38,7 @@ export function rs482BlocksAttackStrike(
 ): boolean {
   const enemyId: PlayerId = playerId === "player1" ? "player2" : "player1";
   if (!playerHasFieldCard(state, playerId, "RS-482") && !playerHasFieldCard(state, enemyId, "RS-482")) return false;
-  if (!isMediumUnit(state.definitions, cardId)) return false;
+  if (!isMediumUnitOnField(state, cardId)) return false;
   const def = getDefinition(state.definitions, cardId);
   return !(def?.features ?? []).includes("航空機");
 }
@@ -119,7 +118,7 @@ export function rs560BeastMBpBonus(
 ): number {
   if (!playerHasFieldCard(state, playerId, "RS-560")) return 0;
   const def = getDefinition(state.definitions, cardId);
-  if (!isMediumUnit(state.definitions, cardId)) return 0;
+  if (!isMediumUnitOnField(state, cardId)) return 0;
   if (!def || !(def.features ?? []).includes("獣")) return 0;
   const hasCopy = state.players[playerId].discard.some(
     (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),

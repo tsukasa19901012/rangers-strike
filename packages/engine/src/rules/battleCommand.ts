@@ -8,9 +8,10 @@
  * 発動するなら敵軍コマンドをナンバーと同じ数だけリリースし、NC が成立したものとして扱う。
  * 出典: atwiki（RS-222）、grnrngr/faq-card-3 RS-140 Q2。
  */
+import { isSmallUnitOnField } from "./unitNow";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { getDefinition, isSmallUnit } from "../core/catalog";
+import { getDefinition } from "../core/catalog";
 import { opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
@@ -103,7 +104,7 @@ export function tryOpenBattleCommand(
 ): GameState | null {
   if (!hooks || state.phase !== "battle" || state.activePlayer !== playerId) return null;
   if (state.pendingEffectChoice) return null;
-  if (!isSmallUnit(state.definitions, card) || typeof definition.comboNumber !== "number") return null;
+  if (!isSmallUnitOnField(state, card) || typeof definition.comboNumber !== "number") return null;
   const left = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
   if (!left || !grantsNcRegardlessOfNumber(state, left)) return null;
   const number = hooks.ncEffectiveNumber(state, playerId, card, definition);

@@ -1,5 +1,5 @@
 import { startEffectRush } from "../rules/effectRush";
-import { isUnitNow } from "../rules/unitNow";
+import { isLargeUnitOnField, isSmallUnitOnField, isUnitNow } from "../rules/unitNow";
 import { getCardEffect } from "@rangers-strike/cards";
 import type { GameState, PlayerId, PlayerState } from "../types/game";
 import {
@@ -721,7 +721,7 @@ export function isValidOperationTarget(
       return (
         found !== null &&
         isUnitNow(state, playerId, found.card) &&
-        isSmallUnit(state.definitions, found.card)
+        isSmallUnitOnField(state, found.card)
       );
     }
     case "discard_any":
@@ -730,7 +730,7 @@ export function isValidOperationTarget(
       const found = findInZone(player, "discard", targetInstanceId);
       return (
         found !== null &&
-        isSmallUnit(state.definitions, found.card)
+        isSmallUnitOnField(state, found.card)
       );
     }
     case "discard_mecha": {
@@ -745,7 +745,7 @@ export function isValidOperationTarget(
       return (
         found !== null &&
         isUnitNow(state, enemyId, found.card) &&
-        isLargeUnit(state.definitions, found.card) &&
+        isLargeUnitOnField(state, found.card) &&
         isSelectableByOpponentEffect(
           state,
           playerId,

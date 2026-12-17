@@ -44,12 +44,11 @@ import {
   getDefinition,
   hasHeldCommandForCategories,
   hasOperationEffect,
-  isMediumUnit,
-  isSmallUnit,
   isUnit,
   isVehicle,
   unitEffectiveCategories,
-  unitOnlySize, unitSizeOf,
+  unitOnlySize,
+  unitSizeOf,
 } from "../core/catalog";
 import {
   heldCallLeadMatchesCategories,
@@ -101,7 +100,7 @@ import { getBattleEntryPowerDiscardCount } from "./batch07FieldEffects";
 import { damageGateBlocksEntry } from "./keywordGapRuntime";
 import { rk6BlocksBattleEntry } from "./rk/rk6Fields";
 import { rk14NeedsEntryHold } from "./rk/rk14Fields";
-import { isUnitNow } from "./unitNow";
+import { isMediumUnitOnField, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { rk15BlocksAttackStrike, rk15RequiresBattleEntry } from "./rk/rk15Fields";
 import { xg5RequiresBattleEntry } from "./xg5/xg5Fields";
 import { rk8BlocksBattleEntry } from "./rk/rk8UnitEffects";
@@ -187,7 +186,7 @@ export function getLightningGravityHoldNotice(
   unit: CardInstance,
 ): LightningGravityHoldNotice | null {
   if (!lightningGravityActive(state)) return null;
-  if (!isMediumUnit(state.definitions, unit)) return null;
+  if (!isMediumUnitOnField(state, unit)) return null;
   if (canMoveUnitToBattle(state, playerId, unit, "rush")) return null;
 
   const lgCount = countActiveLightningGravity(state);
@@ -241,7 +240,7 @@ export function requiredBattleEntryHolds(
   if (unitHold > 0) unitHold = Math.max(0, unitHold - rk10ElasmoHoldReduction(state, playerId, unit));
   // XG2-021 重騎士【騎乗】で選んだユニット（ホールドするかわりに相手がホールドする。rules/xg2/xg2Fields.ts）。
   if (unitHold > 0 && xg2KijouReplacesEntryHold(state, playerId, unit)) unitHold -= 1;
-  const lgHold = isMediumUnit(state.definitions, unit)
+  const lgHold = isMediumUnitOnField(state, unit)
     ? countActiveLightningGravity(state)
     : 0;
   // ルール: R-ADD-07 — 「〜しなければバトルエリアに出られない」制限は1つずつ別々に満たす
@@ -426,7 +425,7 @@ function canMoveUnitToBattleUncached(
 
   if (needsAllySInBattle(unit.cardId)) {
     const hasAllyS = state.players[playerId].battle.some((c) =>
-      isSmallUnit(state.definitions, c),
+      isSmallUnitOnField(state, c),
     );
     if (!hasAllyS) return false;
   }
@@ -577,7 +576,7 @@ export function canMoveUnitToBattleExceptHoldRequirements(
 
   if (def.type === "unit" && needsAllySInBattle(unit.cardId)) {
     const hasAllyS = state.players[playerId].battle.some((c) =>
-      isSmallUnit(state.definitions, c),
+      isSmallUnitOnField(state, c),
     );
     if (!hasAllyS) return false;
   }
@@ -964,7 +963,7 @@ export function explainCannotEnterBattle(
   }
 
   const unitHolds = unitBattleEntryHoldCount(state, playerId, unit.cardId);
-  const lgCount = isMediumUnit(state.definitions, unit) ? countActiveLightningGravity(state) : 0;
+  const lgCount = isMediumUnitOnField(state, unit) ? countActiveLightningGravity(state) : 0;
   const lionCount = karakuriLionChainHoldCount(state, playerId, unit);
   const requiredTotal = requiredBattleEntryHolds(state, playerId, unit);
   const released = countReleasedCommands(player);
@@ -1015,7 +1014,7 @@ export function findMandatoryBattleEntries(
       // RS-595【頼もしい背中】: 「炎神」の自軍ユニット自身の「可能ならバトルエリアに出る」は無効（rules/legend1/set8NamedEffectsD.ts）。
       (hasAutoBattleEntryEachTurnNote(card.cardId) && !ownAutoBattleEntryNegated(state, playerId, card)) ||
       earthForceRequiresBattleEntry(state) ||
-      (emperorCurse && isSmallUnit(state.definitions, card)) ||
+      (emperorCurse && isSmallUnitOnField(state, card)) ||
       highwayPlanRequiresBattleEntry(state, card.cardId) ||
       // RS-557 ビンボーガミ【札束の誘惑】（rules/legend1/set8NamedEffectsB.ts）。
       set8BRequiresBattleEntry(state, playerId, card) ||

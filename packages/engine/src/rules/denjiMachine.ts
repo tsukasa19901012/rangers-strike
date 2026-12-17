@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type {
   CardInstance,
   DenjiMachineMeta,
@@ -6,7 +7,6 @@ import type {
   PlayerId,
   PlayerState,
 } from "../types/game";
-import { isSmallUnit } from "../core/catalog";
 import { opponent, removeAt, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { promoteDeferredBattleEntry } from "./battleEntry";
@@ -100,7 +100,7 @@ export function startDenjiMachineChoice(
   const toBottomInstanceIds: string[] = [];
 
   for (const card of revealed) {
-    if (isSmallUnit(state.definitions, card)) {
+    if (isSmallUnitOnField(state, card)) {
       toHandInstanceIds.push(card.instanceId);
     } else {
       toBottomInstanceIds.push(card.instanceId);

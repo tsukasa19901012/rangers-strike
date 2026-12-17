@@ -35,6 +35,7 @@ import { applySelfHold, isRk12SelfHoldCard, openRk12SelfHold } from "./rk12UnitE
 import { RK15_APEX_RULE, RK15_DARK_KICK_RULE, RK15_KINTAROS_RULE, rk15IsWormPupa } from "./rk15Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -166,7 +167,7 @@ function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): Card
 
 /** 場のユニット（RK-280・RK-281 のビークルとして扱っているものを除く）。 */
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldCards(state, playerId).filter((c) => isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[playerId], c));
+  return fieldCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
 function findField(state: Pick<GameState, "players">, playerId: PlayerId, instanceId: string): CardInstance | undefined {

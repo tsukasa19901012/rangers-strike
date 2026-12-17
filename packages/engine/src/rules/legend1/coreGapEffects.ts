@@ -3,7 +3,6 @@ import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../../ty
 import {
   cardName,
   getDefinition,
-  isSmallUnit,
 } from "../../core/catalog";
 import { leaveCommandZone, opponent, removeAt, updatePlayer } from "../../core/helpers";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
@@ -21,7 +20,7 @@ import {
 import { buildLogEntry } from "../../log/formatLog";
 import type { ComboOutcome } from "../comboTypes";
 import { sameCardName } from "../../core/cardNames";
-import { isUnitNow } from "../unitNow";
+import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 
 export const FLOWER_BOMB_RULE = "flower_bomb_power_cost";
 
@@ -227,7 +226,7 @@ export function applyCoreGapNcEffect(
     case "new_red_beet": {
       nextState = grantSp1ToBattleUnit(nextState, playerId, card.instanceId);
       const targets = nextState.players[enemyId].command
-        .filter((c) => isSmallUnit(state.definitions, c))
+        .filter((c) => isSmallUnitOnField(state, c))
         .map((c) => c.instanceId);
       if (targets.length > 0) {
         // 「選び、…出してもよい」— 選ぶのも出すかを決めるのも効果を使う自分（atwiki/page-538）。

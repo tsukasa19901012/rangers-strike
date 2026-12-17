@@ -1,12 +1,10 @@
+import { isLargeUnitOnField, isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
 import type { Category } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import {
   cardCategories,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
-  isMediumUnit,
-  isLargeUnit,
   unitSizeOf,
 } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
@@ -51,7 +49,7 @@ function unitMatchesFilter(
     if (!isSmallUnitNow(state, ownerId, card)) return false;
   } else if (filter.size === "L") {
     // RK-013 Jパワー・RS-255 巨大化爆弾を重ねたユニットも L（core/catalog.ts unitSizeOf）。
-    if (!isLargeUnit(state.definitions, card) && !zubaanIsLarge(state, card)) return false;
+    if (!isLargeUnitOnField(state, card) && !zubaanIsLarge(state, card)) return false;
   } else if (filter.size && unitSizeOf(state.definitions, card) !== filter.size) {
     return false;
   }
@@ -233,8 +231,8 @@ export function isNamedSizeUnit(
 ): boolean {
   const def = getDefinition(state.definitions, cardId);
   if (!def || def.type !== "unit") return false;
-  if (size === "S") return isSmallUnit(state.definitions, cardId);
-  if (size === "M") return isMediumUnit(state.definitions, cardId);
-  if (size === "L") return isLargeUnit(state.definitions, cardId);
+  if (size === "S") return isSmallUnitOnField(state, cardId);
+  if (size === "M") return isMediumUnitOnField(state, cardId);
+  if (size === "L") return isLargeUnitOnField(state, cardId);
   return def.size === size;
 }

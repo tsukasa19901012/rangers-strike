@@ -1,5 +1,6 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { getDefinition, isSmallUnit, unitSizeOf } from "../core/catalog";
+import { getDefinition, unitSizeOf } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 
 function isUnriddenSVehicle(
@@ -55,7 +56,7 @@ export function releaseHeldSUnitCommands(
   const player = state.players[playerId];
   let changed = false;
   const release = (c: CardInstance): CardInstance => {
-    if (!c.commandHeld || !isSmallUnit(state.definitions, c)) return c;
+    if (!c.commandHeld || !isSmallUnitOnField(state, c)) return c;
     changed = true;
     const { commandHeld: _h, registerHeld: _r, ...rest } = c;
     return rest as CardInstance;

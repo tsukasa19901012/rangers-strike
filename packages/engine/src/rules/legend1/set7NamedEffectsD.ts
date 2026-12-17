@@ -7,9 +7,10 @@
  * - 継続効果（ナンバー・NC・SP・BP の参照、アタック・ライドオフの制限、撃破の置換、ストライクのダメージの誘発）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { isSmallUnitOnField } from "../unitNow";
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, isSmallUnit, parsePowerCost, unitBp, unitSizeOf } from "../../core/catalog";
+import { cardName, effectiveBp, getDefinition, parsePowerCost, unitBp, unitSizeOf } from "../../core/catalog";
 import { opponent, updatePlayer } from "../../core/helpers";
 import { addNextTurnRuleModifier, getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { loopWinner, registerLoopDetector } from "../loopPriority";
@@ -478,7 +479,7 @@ export function openBatLeeChoice(state: GameState, intent: PendingLeave): GameSt
   if (!anyFieldHas(state, "RS-502", ["rush"])) return null;
   const owner = state.players[intent.ownerPlayerId];
   const leaving = owner[intent.fromZone].find((c) => c.instanceId === intent.instanceId);
-  if (!leaving || !isSmallUnit(state.definitions, leaving)) return null;
+  if (!leaving || !isSmallUnitOnField(state, leaving)) return null;
   if (!unitFeatures(state, intent.ownerPlayerId, leaving).includes("ブルー")) return null;
   const candidates = owner.hand
     .filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit")
@@ -584,7 +585,7 @@ CHOICE_RESOLVERS[BAT_LEE_DESTROY_EFFECT_ID] = (state, playerId, instanceId) => {
 export function set7DUsePrintedDefenderBp(state: GameState, pending: PendingBattle): boolean {
   if (!anyFieldHas(state, "RS-503", ["rush"])) return false;
   const attacker = fieldUnits(state, pending.attackerPlayerId).find((c) => c.instanceId === pending.attackerInstanceId);
-  if (!attacker || !isSmallUnit(state.definitions, attacker)) return false;
+  if (!attacker || !isSmallUnitOnField(state, attacker)) return false;
   return unitFeatures(state, pending.attackerPlayerId, attacker).includes("レッド");
 }
 
@@ -1045,7 +1046,7 @@ export function set7DDefenderBlocksAttack(
 ): boolean {
   const text = (getDefinition(state.definitions, defender.cardId)?.text ?? "").normalize("NFKC");
   if (NO_NC_RC_ATTACK_RE.test(text)) {
-    if (isSmallUnit(state.definitions, attacker) && !unitHasNcOrRcActive(attacker)) return true;
+    if (isSmallUnitOnField(state, attacker) && !unitHasNcOrRcActive(attacker)) return true;
   }
   return false;
 }
@@ -1147,7 +1148,7 @@ export function pickSet7DCpuChoice(state: GameState, pending: PendingEffectChoic
       // 相手に同じ必要パワーの S ユニットがあるカードを優先する。
       const enemyCosts = new Set(
         fieldUnits(state, opponent(me))
-          .filter((c) => isSmallUnit(state.definitions, c))
+          .filter((c) => isSmallUnitOnField(state, c))
           .map((c) => powerCostOf(state, c)),
       );
       const hit = picks.find((a) => {

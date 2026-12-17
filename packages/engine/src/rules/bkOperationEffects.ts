@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { EffectPrimitive } from "@rangers-strike/cards/dsl/types";
 import { hasNameOrAlias } from "../core/cardNames";
 import {
@@ -7,7 +8,7 @@ import {
 } from "@rangers-strike/cards/pipeline/extractEffects";
 import { isCatchallGrantKeyword } from "../dsl/hashGrantKeywordStub";
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { getDefinition, isSmallUnit, unitSizeOf } from "../core/catalog";
+import { getDefinition, unitSizeOf } from "../core/catalog";
 import { findInZone, updatePlayer } from "../core/helpers";
 import { getDslEffectById } from "../dsl/effectLookup";
 import { interpretEffectPrimitives } from "../dsl/cardInterpreter";
@@ -68,7 +69,7 @@ function collectOwnSVehicles(state: GameState, playerId: PlayerId): string[] {
 function collectOwnSUnitsInCommand(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return player.command
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 

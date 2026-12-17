@@ -1,6 +1,6 @@
 import { collectCallLeadFieldUnits } from "./callLead";
 import { uncountHungerShuffle } from "../log/hungerShuffleLog";
-import { isUnitNow } from "./unitNow";
+import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
 import { applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
@@ -68,7 +68,6 @@ import {
   hasHeldCommandForCategories,
   hasOperationEffect,
   hasReleasedCommandForCategories,
-  isSmallUnit,
   parsePowerCost,
 } from "../core/catalog";
 import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
@@ -486,11 +485,11 @@ function hasBattleCounterReactionsFromHand(
   for (const card of defender.hand) {
     if (!canPlayHandCounter(state, defenderId, card.instanceId)) continue;
     const effectId = getCardEffect(card.cardId)?.effectId;
-    if (effectId === "new_gymnastics" && isSmallUnit(state.definitions, defenderCard)) {
+    if (effectId === "new_gymnastics" && isSmallUnitOnField(state, defenderCard)) {
       return true;
     }
     if (effectId === "hidden_ninja") return true;
-    if (isMechanicNinjaCounter(card.cardId) && isSmallUnit(state.definitions, defenderCard)) {
+    if (isMechanicNinjaCounter(card.cardId) && isSmallUnitOnField(state, defenderCard)) {
       return true;
     }
     // クロスギャザー ザ・ジェットアクセル XG4-021 カラクリマント等（rules/xg4/xg4Effects.ts）。
@@ -600,7 +599,7 @@ export function openMiracleKikoudanChoice(
     (m) => m.kind === "rule" && m.ruleId === MIRACLE_KIKOUDAN_RULE_ID && m.scope === "turn",
   ).length;
   if (copies === 0) return state;
-  if (!isSmallUnit(state.definitions, killerCardId)) return state;
+  if (!isSmallUnitOnField(state, killerCardId)) return state;
   const heldIds = player.command.filter((c) => c.commandHeld).map((c) => c.instanceId);
   if (heldIds.length === 0) return state;
   return {
@@ -634,7 +633,7 @@ export function collectMechanicNinjaRecruits(state: GameState, playerId: PlayerI
     .filter((c) => {
       const def = state.definitions[c.cardId];
       if (!def || def.type !== "unit") return false;
-      if (!isSmallUnit(state.definitions, c)) return false;
+      if (!isSmallUnitOnField(state, c)) return false;
       // RK-001 改造人間で追加された「改造人間」も含む（コマンドゾーンのユニットカード。atwiki/page-190）。
       if (!rk1ZoneCardFeatures(state, playerId, c.cardId).includes("改造人間")) return false;
       return !effectiveRushAdditionalCondition(state, playerId, c.cardId, def);
@@ -830,7 +829,7 @@ function rushCounterConditionMet(
   if (isMusicBoxClockCard(state, counterCardId)) {
     // 宏のオルゴール時計も、ラッシュされた時点の BP で判定する（「ラッシュしたとき」の【覚醒】で BP6000 になった
     // XG3-076 仮面ライダーアギトには使えない。atwiki/page-198 Q6）。
-    return isSmallUnit(state.definitions, rushed.card) && (snapshot ?? bp) >= 4000;
+    return isSmallUnitOnField(state, rushed.card) && (snapshot ?? bp) >= 4000;
   }
   // XG7-027 雷撃ディスク「敵軍Sユニットがラッシュされたとき」（rules/xg7/xg7Effects.ts）。
   if (isXg7RushCounterCard(counterCardId)) return xg7RushCounterConditionMet(state, rushed.card, rushed.ownerId, rusherId, userId);
@@ -968,7 +967,7 @@ export function canPlaySageAelLeaveCounter(
   counterInstanceId: string,
 ): boolean {
   if (fromZone !== "battle") return false;
-  if (!isSmallUnit(state.definitions, leavingCardId)) return false;
+  if (!isSmallUnitOnField(state, leavingCardId)) return false;
   const found = findInZone(state.players[ownerId], "hand", counterInstanceId);
   if (!found || found.card.cardId !== "XG3-055") return false;
   if (!canPlayHandCounter(state, ownerId, counterInstanceId)) return false;
@@ -1028,7 +1027,7 @@ export function canPlayMagLoadLeaveCounter(
   counterInstanceId: string,
 ): boolean {
   if (fromZone !== "battle") return false;
-  if (!isSmallUnit(state.definitions, leavingCardId)) return false;
+  if (!isSmallUnitOnField(state, leavingCardId)) return false;
   const found = findInZone(state.players[ownerId], "hand", counterInstanceId);
   if (!found || found.card.cardId !== "XG5-083") return false;
   return canPlayHandCounter(state, ownerId, counterInstanceId);
@@ -1110,7 +1109,7 @@ export function applyNewGymnasticsCounter(
   let nextState = discarded.state;
   const defender = nextState.players[defenderId];
   const found = findInZone(defender, "battle", pending.defenderInstanceId);
-  if (!found || !isSmallUnit(nextState.definitions, found.card)) {
+  if (!found || !isSmallUnitOnField(nextState, found.card)) {
     return {
       state: nextState,
       log: buildLogEntry(defenderId, "play_counter", "RS-006", state.definitions, "failed"),
@@ -1830,7 +1829,7 @@ function resolveBattlePendingCoreImpl(
     (() => {
       const defCardId = refreshedDefenderFound.card.cardId;
       if (defCardId === "XG2-086") return true;
-      if (defCardId === "XG3-087") return isSmallUnit(battleState.definitions, refreshedAttackerFound.card);
+      if (defCardId === "XG3-087") return isSmallUnitOnField(battleState, refreshedAttackerFound.card);
       return false;
     })();
 

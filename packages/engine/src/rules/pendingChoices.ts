@@ -1,4 +1,4 @@
-import { isUnitNow } from "./unitNow";
+import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
 import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import { recordReveal } from "./revealNotice";
@@ -84,7 +84,7 @@ import type {
   SeabedDrawMeta,
 } from "../types/game";
 import { clearCostWindow, satisfyCostWindow } from "../core/costWindow";
-import { unitOnlySize, cardName, cardCategories, effectiveBp, getDefinition, isSmallUnit, parsePowerCost, unitBp, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
+import { unitOnlySize, cardName, cardCategories, effectiveBp, getDefinition, parsePowerCost, unitBp, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
 import { withSpBecomes } from "./fractionalSp";
 import {
   applyDiscoDanceReturnFemaleSToRush,
@@ -884,6 +884,46 @@ function withoutOpponentProtectedTargets(state: GameState, choice: PendingEffect
   return { ...choice, validInstanceIds: kept };
 }
 
+/** 選択を開くときの共通の絞り込み（今ビークルとして扱うユニット → 「相手に選ばれない」）。候補が無くなったら null。 */
+function guardedChoice(state: GameState, choice: PendingEffectChoice): PendingEffectChoice | null {
+  const unitsOnly = withoutVehicleActingUnits(state, choice);
+  if (!unitsOnly) return null;
+  const guarded = withoutOpponentProtectedTargets(state, unitsOnly);
+  return guarded === unitsOnly && unitsOnly !== choice ? unitsOnly : guarded;
+}
+
+/** 選ばずに並べ替えるだけの効果（RS-397【超力変形】のバトルエリアの並べ替え。ビークルも場所を持つ）。 */
+const VEHICLE_ORDER_ONLY_SOURCES = new Set(["RS-397"]);
+
+/**
+ * 今ビークルとして扱うユニットのカード（RK-280・RK-281・XG2-082 のホールド中かライドされている間、RM-020・RM-023 のチェイスを持つ
+ * 自軍ユニットがある間かライドされている間）を、「ユニット」を選ぶ効果の候補から外す（ビークルはユニットではない。R-TGT-01）。
+ * ユーザー報告（2026-12-18）「ディケイドキバの能力でSビークルのハズのダークレイダーが選べちゃってる」（XG1-072 ?s=HpgUBGJd）と
+ * 「共通でユニット判定時にビークルでない判定入れとく？」から、効果ごとの候補づくりではなく選択を開くここで外す。
+ * 本物のビークル（RK-045 等）はどの効果も候補に入れない（sweep/vehicleNotUnitAllCards.test.ts）ので、同じ扱いにする。
+ * 本文に「ビークル」とある効果（ビークルも選ぶ・ビークルとして扱うカード自身）は効果側に任せる。
+ * 外した結果、候補が無くなったら null（選択を開かない）。
+ */
+function withoutVehicleActingUnits(state: GameState, choice: PendingEffectChoice): PendingEffectChoice | null {
+  const ids = choice.validInstanceIds;
+  if (!ids || ids.length === 0) return choice;
+  if (VEHICLE_ORDER_ONLY_SOURCES.has(choice.sourceCardId)) return choice;
+  if (/ビークル/.test(getDefinition(state.definitions, choice.sourceCardId)?.text ?? "")) return choice;
+  const vehicleIds = new Set<string>();
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    if (!p) continue;
+    for (const c of [...p.battle, ...p.rush]) {
+      if (actsAsVehicleNow(state, pid, c)) vehicleIds.add(c.instanceId);
+    }
+  }
+  if (vehicleIds.size === 0 || !ids.some((id) => vehicleIds.has(id))) return choice;
+  const kept = ids.filter((id) => !vehicleIds.has(id));
+  if (kept.length === 0) return null;
+  const selected = choice.selectedInstanceIds?.filter((id) => !vehicleIds.has(id));
+  return { ...choice, validInstanceIds: kept, ...(choice.selectedInstanceIds ? { selectedInstanceIds: selected } : {}) };
+}
+
 /** 選択の発生源が場（ラッシュエリア・バトルエリア）にあるユニット・ビークルなら、その持ち主。違えば null。 */
 function fieldUnitSourceOwner(state: GameState, choice: PendingEffectChoice): PlayerId | null {
   if (choice.sourceNotUnit) return null;
@@ -907,7 +947,7 @@ function fieldUnitSourceOwner(state: GameState, choice: PendingEffectChoice): Pl
 export function guardOpponentProtectedTargets(state: GameState): GameState {
   const choice = state.pendingEffectChoice;
   if (!choice) return state;
-  const guarded = withoutOpponentProtectedTargets(state, choice);
+  const guarded = guardedChoice(state, choice);
   if (guarded === choice) return state;
   if (guarded) return { ...state, pendingEffectChoice: guarded };
   const closed = { ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId };
@@ -930,7 +970,7 @@ export function openEffectChoice(
     // 開くときの盤面で作り直したので、待っていたときの場所の印（waitingFrom）はもう使わない。
     choice = { ...refreshed, refreshOnOpen: undefined, waitingFrom: undefined };
   }
-  const guarded = withoutOpponentProtectedTargets(state, choice);
+  const guarded = guardedChoice(state, choice);
   if (!guarded) {
     if (choice.resumeChoice) return openEffectChoice(state, choice.resumeChoice);
     return promoteDeferredBattleEntry({ ...state, pendingEffectChoice: undefined, activePlayer: choice.phasePlayerId });
@@ -1100,7 +1140,7 @@ export function startEnterHoldEnemyPowerLeDamageChoice(
 function raidapanchiMaxPowerCost(state: GameState, playerId: PlayerId): number {
   const battle = state.players[playerId].battle;
   if (battle.length === 0) return 2;
-  const sUnits = battle.filter((c) => isSmallUnit(state.definitions, c));
+  const sUnits = battle.filter((c) => isSmallUnitOnField(state, c));
   if (sUnits.length !== battle.length) return 2;
   const names = new Set(
     sUnits.map((c) => canonicalCardName(cardName(state.definitions, c.cardId))),
@@ -3570,7 +3610,7 @@ export function adjacentPairCandidates(
   const row = state.players[enemyId][constraint.adjacentZone];
   const sizeOk = (c: CardInstance) =>
     constraint.size === "S"
-      ? isSmallUnit(state.definitions, c)
+      ? isSmallUnitOnField(state, c)
       : unitOnlySize(state.definitions, c) === constraint.size;
   const ok = (c: CardInstance) => sizeOk(c) && isSelectableByOpponentEffect(state, actorId, c.instanceId, sourceCardId);
   const result = new Set<string>();
@@ -4077,8 +4117,13 @@ export function applyEffectChoiceSelect(
         }
         const opponentId = playerId;
         const valid: string[] = [];
+        // 「相手は自分自身のユニットを1体選び撃破」: 本物のビークル（RK-045 等）はユニットでないので選べない（R-TGT-01）。
         for (const zone of ["battle", "rush"] as const) {
-          valid.push(...state.players[opponentId][zone].map((c) => c.instanceId));
+          valid.push(
+            ...state.players[opponentId][zone]
+              .filter((c) => isUnitNow(state, opponentId, c))
+              .map((c) => c.instanceId),
+          );
         }
         if (valid.length === 0) {
           return finishSphinxQuiz(state, pending, meta.powerInstanceId, String(declared));
@@ -4948,7 +4993,7 @@ export function applyEffectChoiceSelect(
           const maxPowerCost = powerCostOf(state, card, 99);
           const enemyId = opponent(pending.playerId);
           const enemyTargets = state.players[enemyId].battle
-            .filter((c) => isSmallUnit(state.definitions, c))
+            .filter((c) => isSmallUnitOnField(state, c))
             .filter((c) => powerCostOf(state, c, 99) <= maxPowerCost)
             .filter((c) => isSelectableByOpponentEffect(state, pending.playerId, c.instanceId, pending.sourceCardId, pending.playerId))
             .map((c) => c.instanceId);

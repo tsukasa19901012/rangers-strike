@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "../rules/unitNow";
 import { releasedCommandUnitIds, startEffectRush } from "../rules/effectRush";
 import { registerDeckRevealStep, revealWithSwaps } from "../rules/promo/promoRegistry";
 import { FEATURE_KEYWORDS } from "./featureKeywords";
@@ -18,7 +19,6 @@ import type { GameState, PendingBattle, PlayerId } from "../types/game";
 import {
   cardName,
   getDefinition,
-  isSmallUnit,
   isUnit,
   parsePowerCost,
   unitSizeOf,
@@ -729,7 +729,7 @@ export function applyGrantKeyword(
       );
       const allEnemyBattleAreS =
         enemyBattle.length > 0 &&
-        enemyBattle.every((c) => isSmallUnit(state.definitions, c));
+        enemyBattle.every((c) => isSmallUnitOnField(state, c));
       if (!allEnemyBattleAreS) return { state, detail: `${keyword}:unmet` };
       return {
         state: grantSp1ToBattleUnit(state, ctx.playerId, instanceId),

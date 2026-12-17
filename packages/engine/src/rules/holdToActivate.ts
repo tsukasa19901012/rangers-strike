@@ -7,9 +7,10 @@
  *
  * 「SP1」が先頭にあれば（「「SP1」「MA」の自軍コマンドを…」）、NC 成立で「SP1」になる（コマンドのホールドとは無関係）。
  */
+import { isSmallUnitOnField } from "./unitNow";
 import type { Category } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { effectiveCommandCategories, getDefinition, isSmallUnit } from "../core/catalog";
+import { effectiveCommandCategories, getDefinition } from "../core/catalog";
 import { opponent, updatePlayer } from "../core/helpers";
 import { listDslEffectsForTrigger } from "../dsl/effectLookup";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
@@ -55,7 +56,7 @@ function enemySmallUnits(
   const ids: string[] = [];
   for (const zone of zones) {
     for (const c of state.players[enemyId][zone]) {
-      if (!isSmallUnit(state.definitions, c)) continue;
+      if (!isSmallUnitOnField(state, c)) continue;
       if (!isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId)) continue;
       if (pick(c)) ids.push(c.instanceId);
     }

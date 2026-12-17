@@ -1,3 +1,4 @@
+import { isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
 import { rm3EffectiveSp } from "../rm/rm3Fields";
 import { xg5EffectiveSp } from "../xg5/xg5Fields";
 import { xg7EffectiveSp } from "../xg7/xg7Fields";
@@ -25,8 +26,6 @@ import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import {
   effectiveBp,
   getDefinition,
-  isMediumUnit,
-  isSmallUnit,
   unitEffectiveCategories,
   spSetValueOf,
 } from "../../core/catalog";
@@ -68,7 +67,7 @@ export function legend3FieldBpBonus(
       activeNamedEffect(instance, "heaven_earth_animal_heart")) {
     const wbMCount = state.players[playerId].battle.filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
-      return d?.category === "WB" && isMediumUnit(state.definitions, c);
+      return d?.category === "WB" && isMediumUnitOnField(state, c);
     }).length;
     bonus += wbMCount * 2000;
   }
@@ -117,7 +116,7 @@ export function legend3FieldBpBonus(
     if (
       hasMoaLoader &&
       instance.cardId !== "RS-147" &&
-      isMediumUnit(state.definitions, instance) &&
+      isMediumUnitOnField(state, instance) &&
       unitEffectiveCategories(state, playerId, instance, "battle").includes("MA")
     ) {
       bonus += 1000;
@@ -161,7 +160,7 @@ export function scorchingRoarBypassesHold(
   playerId: PlayerId,
 ): boolean {
   const def = getDefinition(state.definitions, cardId);
-  if (def?.category !== "WB" || !isMediumUnit(state.definitions, cardId)) return false;
+  if (def?.category !== "WB" || !isMediumUnitOnField(state, cardId)) return false;
   if (!hasScorchingRoarOnField(state, playerId)) return false;
   return state.players[playerId].discard.some(
     (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
@@ -229,7 +228,7 @@ export function earthConquestDeclarationActive(
   const player = state.players[playerId];
   if (player.power.length < 12) return false;
   if (![...player.rush, ...player.battle].some((c) => c.cardId === "RS-188")) return false;
-  if (!isSmallUnit(state.definitions, instance)) return false;
+  if (!isSmallUnitOnField(state, instance)) return false;
   return getDefinition(state.definitions, instance.cardId)?.features?.includes("メカ") ?? false;
 }
 
@@ -410,7 +409,7 @@ function legend3EffectiveSpUncached(
     const enemyId = opponent(playerId);
     const enemyUnits = [...state.players[enemyId].rush, ...state.players[enemyId].battle];
     const allEnemyAreS = enemyUnits.length > 0 && enemyUnits.every((c) =>
-      isSmallUnit(state.definitions, c),
+      isSmallUnitOnField(state, c),
     );
     if (allEnemyAreS) sp = Math.max(sp, 1);
   }

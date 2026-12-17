@@ -9,11 +9,12 @@
  * - `xg4BlocksBattleEntry`: バトルエリアに出られない（rules/restrictions.ts）。
  * - `xg4IsHandSubstituteMaterial` / `xg4HoldForHandSubstitute`: 手札のカードを追加条件のユニットにする（rules/zord.ts）。
  */
+import { isSmallUnitOnField } from "../unitNow";
 import { cardCategories, isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { isCostWindowSatisfied } from "../../core/costWindow";
-import { effectiveCommandCategories, isSmallUnit } from "../../core/catalog";
+import { effectiveCommandCategories } from "../../core/catalog";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { rk12UnitHeldThisTurn } from "../rk/rk12Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
@@ -117,7 +118,7 @@ export function xg4FieldBpBonus(state: View, playerId: PlayerId, instance: CardI
   if (isSameCardIdentity(instance.cardId, "XG4-081") && hasTurnRecord(state, playerId, XG4_LIGHTNING_RULE, instance.instanceId)) bonus += 3000;
   // XG4-087【スカイキック】「これが自軍エリアにある間、ウイングを持たないSユニットはBP-500される。」（atwiki/page-2063）。敵軍・自軍の S ユニット。
   // スカイライダーは1枚につき（どちらの場にあっても）。
-  if (isUnit(state, instance.cardId) && isSmallUnit(state.definitions, instance)) {
+  if (isUnit(state, instance.cardId) && isSmallUnitOnField(state, instance)) {
     const skyriders = (["player1", "player2"] as const).reduce((n, pid) => n + fieldOf(state, pid).filter((c) => isSameCardIdentity(c.cardId, "XG4-087")).length, 0);
     if (skyriders > 0 && !fieldUnitHasWing(state, playerId, instance)) bonus -= skyriders * 500;
   }
@@ -153,7 +154,7 @@ export function xg4EffectiveSp(
     const partner = neighbors.some(
       (c) =>
         isUnit(state, c.cardId) &&
-        isSmallUnit(state.definitions, c) &&
+        isSmallUnitOnField(state, c) &&
         printedCategoriesOf(state, c.cardId).includes("OT") &&
         printedFeaturesOf(state, c.cardId).includes("男") &&
         bpOf(state, playerId, c) >= 5000,

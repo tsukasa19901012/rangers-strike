@@ -37,6 +37,7 @@ import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } 
 import { APOLLO_SP_RULE, BLAST_PEGASUS_RULE } from "./rk5Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -166,7 +167,7 @@ function isUnitCard(state: Pick<GameState, "definitions">, cardId: string): bool
 
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
-  return [...p.battle, ...p.rush].filter((c) => isUnitCard(state, c.cardId));
+  return [...p.battle, ...p.rush].filter((c) => isUnitNow(state, playerId, c));
 }
 
 function costOf(state: Pick<GameState, "definitions" | "players">, card: Parameters<typeof powerCostOf>[1]): number {

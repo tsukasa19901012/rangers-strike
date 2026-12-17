@@ -6,8 +6,8 @@
  * RK-280・RK-281（ホールド状態かライドされている間）、XG2-082（同）、RM-020・RM-023（チェイスを持つ自軍ユニットがあるかライドされている間）は
  * ビークルとして扱うので数えない。
  */
-import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { getDefinition } from "../core/catalog";
+import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
+import { getDefinition, isLargeUnit, isMediumUnit, isSmallUnit } from "../core/catalog";
 import { cardHasKeyword } from "../keywords/cardKeywords";
 import { rk14ActsAsVehicle } from "./rk/rk14Fields";
 import { rm1ActsAsVehicle } from "./rm/rm1Fields";
@@ -31,6 +31,28 @@ export function actsAsVehicleNow(state: Pick<GameState, "players" | "definitions
   return rm1ActsAsVehicle(state, ownerId, card, hasChase) || rm2ActsAsVehicle(state, ownerId, card, hasChase);
 }
 
+/**
+ * actsAsVehicleNow をその軍の PlayerState だけで見る（追加条件の素材を集める処理など、GameState を持たないところ用）。
+ * どの判定も持ち主自身のエリアだけを見るので、持ち主の盤面だけで決まる。
+ */
+export function actsAsVehicleInPlayer(player: PlayerState, definitions: GameState["definitions"], card: CardInstance): boolean {
+  return actsAsVehicleNow({ players: { player1: player, player2: player } as GameState["players"], definitions }, "player1", card);
+}
+
+/**
+ * 場（どちらかの軍のバトルエリア・ラッシュエリア）にあるカードが今ビークルとして扱われているか。持ち主を場から探す。
+ * 場にないカード（コマンドゾーンでホールド状態のカードなど）は false。大きさだけを見る判定（isSmallUnitNow など）用。
+ */
+export function actsAsVehicleOnField(state: Pick<GameState, "players" | "definitions">, card: CardInstance): boolean {
+  for (const id of ["player1", "player2"] as const) {
+    const p = state.players[id];
+    if (p.battle.some((c) => c.instanceId === card.instanceId) || p.rush.some((c) => c.instanceId === card.instanceId)) {
+      return actsAsVehicleNow(state, id, card);
+    }
+  }
+  return false;
+}
+
 /** 自軍エリア（バトルエリア・ラッシュエリア）のユニット（ビークル・ビークルとして扱っているものを除く）。 */
 export function fieldUnitsNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId): CardInstance[] {
   const p = state.players[ownerId];
@@ -40,4 +62,30 @@ export function fieldUnitsNow(state: Pick<GameState, "players" | "definitions">,
 /** 常駐置き場のカードの枚数（常駐オペレーションに重ねたカードも、ウラ向きのものも数える。XG2-questions Q6・atwiki/page-688）。 */
 export function residentZoneCardCount(state: Pick<GameState, "players">, ownerId: PlayerId): number {
   return state.players[ownerId].operation.reduce((n, c) => n + 1 + (c.stackedCards?.length ?? 0), 0);
+}
+
+type SizedField = Parameters<typeof isSmallUnit>[1];
+
+function vehicleNowOnField(state: Pick<GameState, "players" | "definitions">, card: SizedField): boolean {
+  if (typeof card === "string") return false;
+  const instanceId = (card as { instanceId?: string }).instanceId;
+  if (!instanceId) return false;
+  return actsAsVehicleOnField(state, card as CardInstance);
+}
+
+/**
+ * S/M/L ユニットか（core/catalog.ts isSmallUnit 等）に、場で今ビークルとして扱っているカード（ホールド状態かライドされている
+ * RK-280・RK-281・XG2-082、チェイスを持つ自軍ユニットがある間かライドされている間の RM-020・RM-023）を除く判定を足したもの。
+ * 場にないカードは isSmallUnit 等と同じ。「Sユニットをすべて」「Lユニットを1体選び」などの効果はこちらを使う。
+ */
+export function isSmallUnitOnField(state: Pick<GameState, "players" | "definitions">, card: SizedField): boolean {
+  return isSmallUnit(state.definitions, card) && !vehicleNowOnField(state, card);
+}
+
+export function isMediumUnitOnField(state: Pick<GameState, "players" | "definitions">, card: SizedField): boolean {
+  return isMediumUnit(state.definitions, card) && !vehicleNowOnField(state, card);
+}
+
+export function isLargeUnitOnField(state: Pick<GameState, "players" | "definitions">, card: SizedField): boolean {
+  return isLargeUnit(state.definitions, card) && !vehicleNowOnField(state, card);
 }

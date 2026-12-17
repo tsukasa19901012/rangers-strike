@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import { hasPowerCostMinusSuffix } from "@rangers-strike/cards";
 import type { UnitSize } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
@@ -5,7 +6,6 @@ import {
   cardName,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
   isUnit,
   unitSizeOf,
 } from "../core/catalog";
@@ -101,7 +101,7 @@ export function isEnemySmallPowerCostMinus(
     return (
       !!def &&
       isUnit(def) &&
-      isSmallUnit(state.definitions, card) &&
+      isSmallUnitOnField(state, card) &&
       matchesPowerCostMinus(state.definitions, card.cardId)
     );
   }

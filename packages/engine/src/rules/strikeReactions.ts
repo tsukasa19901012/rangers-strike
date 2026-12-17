@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import { getCardEffect } from "@rangers-strike/cards";
 import { activeNamedEffect } from "./ncGatedEffects";
 import { applySwanIllusionOnStrike } from "./legend1/set5NamedEffects";
@@ -8,7 +9,6 @@ import {
   effectiveBp,
   getDefinition,
   hasOperationEffect,
-  isSmallUnit,
 } from "../core/catalog";
 import { playerHasOperationGrantKeyword } from "../dsl/operationKeywords";
 import { findInZone, opponent, removeAt, updatePlayer, turnPlayerOf } from "../core/helpers";
@@ -57,7 +57,7 @@ export function collectFiveTechInterceptors(
   // ルール: R-BA-03 — 効果で出す場合も「出る制限」は出る直前に判定する。
   // ルール: R-ADD-07 — ハリケンレオン等の「ホールドしなければ出られない」はホールドできなければ出せない（RS-014 Q2）。
   return defender.rush
-    .filter((card) => isSmallUnit(state.definitions, card))
+    .filter((card) => isSmallUnitOnField(state, card))
     .filter((card) => canMoveUnitToBattleWithHolds(state, defenderId, card))
     .map((card) => card.instanceId);
 }
@@ -173,7 +173,7 @@ export function applyCourageMagicRelease(
   unitCardId: string,
   enteredInstanceId?: string,
 ): { state: GameState; log?: string } {
-  if (!isSmallUnit(state.definitions, unitCardId)) {
+  if (!isSmallUnitOnField(state, unitCardId)) {
     return { state };
   }
 
@@ -262,7 +262,7 @@ export function applyFiveTechIntercept(
 ): { state: GameState; pending: PendingStrike; log: string } {
   const defender = state.players[defenderId];
   const interceptFound = findInZone(defender, "rush", interceptInstanceId);
-  if (!interceptFound || !isSmallUnit(state.definitions, interceptFound.card)) {
+  if (!interceptFound || !isSmallUnitOnField(state, interceptFound.card)) {
     return {
       state,
       pending,

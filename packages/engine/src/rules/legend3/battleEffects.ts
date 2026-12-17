@@ -1,9 +1,9 @@
-import { fieldUnitsNow, isUnitNow } from "../unitNow";
+import { fieldUnitsNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { canonicalCardName, getJointLNamedEffect } from "@rangers-strike/cards";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEffects";
 import { activeOnAttackNamedEffect } from "../ncGatedEffects";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
-import { cardCategories, currentCommandCategories, getDefinition, isSmallUnit, parsePowerCost } from "../../core/catalog";
+import { cardCategories, currentCommandCategories, getDefinition, parsePowerCost } from "../../core/catalog";
 import { getCostWindowMetadata } from "../../core/costWindow";
 import { hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { findBattleAttacker, findInZone, opponent, updatePlayer } from "../../core/helpers";
@@ -46,7 +46,7 @@ export function legend3AttackerBpBonus(
       defenderZone,
       pending.defenderInstanceId,
     );
-    if (defender && isSmallUnit(state.definitions, defender.card)) {
+    if (defender && isSmallUnitOnField(state, defender.card)) {
       bonus += 5000;
     }
   }
@@ -77,7 +77,7 @@ export function legend3UsePrintedDefenderBp(
     "battle",
     pending.attackerInstanceId,
   );
-  if (!attacker || !isSmallUnit(state.definitions, attacker.card)) return false;
+  if (!attacker || !isSmallUnitOnField(state, attacker.card)) return false;
   return hasTurnRuleModifier(
     state.players[pending.attackerPlayerId],
     TURN_RULE_IDS.SUPER_DYNAMITE,

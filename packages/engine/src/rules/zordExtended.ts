@@ -16,7 +16,6 @@ import {
   cardName,
   getDefinition,
   isLargeUnit,
-  isOperation,
   isSmallUnit,
   isUnit,
 } from "../core/catalog";
@@ -394,7 +393,9 @@ export function isValidExtendedZordMaterial(
       if (condition.text.startsWith("自軍ゾーンのオモテ向きのカードから")) {
         return (zone === "command" || (zone === "power" && !card.faceDown)) && isUnit(def) && (!condition.requiredSize || def.size === condition.requiredSize);
       }
-      return zone === "command" || (zone === "hand" && isOperation(def));
+      // 「自軍コマンド」はコマンドゾーンのカードだけ（atwiki/page-151）。手札のオペレーションは選べない
+      // （RS-410 冥府神ドレイクで手札の「闇の戒律」が選べていた。2026-12-18 ユーザー報告 ?s=QJHiM7mn）。
+      return zone === "command";
     case "discard_hand_card":
       return zone === "hand";
     case "discard_all_hand":

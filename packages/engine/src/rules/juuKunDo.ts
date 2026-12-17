@@ -1,8 +1,9 @@
+import { isSmallUnitOnField } from "./unitNow";
 import { openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { canPayBattleCommandReleaseCost, payBattleCommandReleaseCost } from "./battleCommand";
-import { getDefinition, isSmallUnit } from "../core/catalog";
+import { getDefinition } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
 import { cannotAttackOrStrikeThisTurn, unitCannotInitiateAttack } from "./restrictions";
 import { canAttackDefender } from "./legend3/restrictions";
@@ -55,7 +56,7 @@ export function gomaPalaceForcesAttack(
   // 1番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
   if (logicalBattlePosition(player.battle, attackerInstanceId) !== 1) return false;
   const first = player.battle.find((c) => c.instanceId === attackerInstanceId)!;
-  if (!isSmallUnit(state.definitions, first)) return false;
+  if (!isSmallUnitOnField(state, first)) return false;
   if (first.battleActed) return false;
   if (cannotAttackOrStrikeThisTurn(player, first, state, playerId)) return false;
   // 「※これはアタックすることができない」ユニット（RS-508 ゴーオンレッド）は、アタックできないので強制もされない。

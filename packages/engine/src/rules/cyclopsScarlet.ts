@@ -6,8 +6,8 @@
  * 紐男爵【紐拳】等で敵軍 S ユニットがラッシュエリアに戻ったときに選択（任意）を開く。
  * 出典: atwiki（RS-417）、grnrngr/faq-card-6 RS-417（紐拳で戻したユニットを撃破しても、後半の「出す」は行える）。
  */
+import { isSmallUnitOnField } from "./unitNow";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { isSmallUnit } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 
 export const CYCLOPS_SCARLET_EFFECT_ID = "cyclops_scarlet";
@@ -23,7 +23,7 @@ export function tryCyclopsScarletOnReturnToRush(
   phasePlayerId: PlayerId,
 ): GameState {
   if (state.pendingEffectChoice) return state;
-  if (!isSmallUnit(state.definitions, returned)) return state;
+  if (!isSmallUnitOnField(state, returned)) return state;
   if (!findInZone(state.players[returnedOwnerId], "rush", returned.instanceId)) return state;
   const controllerId = opponent(returnedOwnerId);
   const controller = state.players[controllerId];
