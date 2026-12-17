@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxqy70dqzo",
+  "name": "対戦記録のデッキ（ファイブテクター・バラクティカ・冥府神ゴーゴン）",
+  "source": "本番の対戦記録 custom:dmxqy70dqzo",
+  "entries": [
+    {
+      "cardId": "RS-014",
+      "count": 3
+    },
+    {
+      "cardId": "RS-296",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
+      "cardId": "RS-617",
+      "count": 3
+    },
+    {
+      "cardId": "RS-618",
+      "count": 3
+    },
+    {
+      "cardId": "RS-620",
+      "count": 3
+    },
+    {
+      "cardId": "RS-622",
+      "count": 3
+    },
+    {
+      "cardId": "RS-629",
+      "count": 3
+    },
+    {
+      "cardId": "RS-632",
+      "count": 3
+    },
+    {
+      "cardId": "RS-685",
+      "count": 3
+    },
+    {
+      "cardId": "RS-689",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-008",
+      "count": 3
+    }
+  ]
+}

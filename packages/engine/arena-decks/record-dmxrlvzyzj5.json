@@ -1,0 +1,91 @@
+{
+  "id": "record-dmxrlvzyzj5",
+  "name": "対戦記録のデッキ（ギガバイタスCM・バイクル・ビーファイターアゲハ）",
+  "source": "本番の対戦記録 custom:dmxrlvzyzj5",
+  "entries": [
+    {
+      "cardId": "RS-437",
+      "count": 1
+    },
+    {
+      "cardId": "RS-439",
+      "count": 1
+    },
+    {
+      "cardId": "RS-466",
+      "count": 1
+    },
+    {
+      "cardId": "RS-467",
+      "count": 1
+    },
+    {
+      "cardId": "RS-468",
+      "count": 1
+    },
+    {
+      "cardId": "RS-469",
+      "count": 1
+    },
+    {
+      "cardId": "RS-470",
+      "count": 1
+    },
+    {
+      "cardId": "RS-640",
+      "count": 3
+    },
+    {
+      "cardId": "RS-641",
+      "count": 2
+    },
+    {
+      "cardId": "RS-642",
+      "count": 1
+    },
+    {
+      "cardId": "RS-643",
+      "count": 2
+    },
+    {
+      "cardId": "RS-644",
+      "count": 2
+    },
+    {
+      "cardId": "RS-687",
+      "count": 1
+    },
+    {
+      "cardId": "RS-688",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-092",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 3
+    }
+  ]
+}

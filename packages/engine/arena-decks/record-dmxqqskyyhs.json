@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxqqskyyhs",
+  "name": "対戦記録のデッキ（マジブルー・ファイタージゲン・バラクティカ）",
+  "source": "本番の対戦記録 custom:dmxqqskyyhs",
+  "entries": [
+    {
+      "cardId": "RS-014",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-285",
+      "count": 3
+    },
+    {
+      "cardId": "RS-296",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 3
+    },
+    {
+      "cardId": "RS-531",
+      "count": 3
+    },
+    {
+      "cardId": "RS-532",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-035",
+      "count": 3
+    }
+  ]
+}

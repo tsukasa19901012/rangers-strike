@@ -25,7 +25,7 @@
     },
     {
       "cardId": "RK-109",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RK-162",
@@ -48,16 +48,16 @@
       "count": 3
     },
     {
-      "cardId": "XG1-054",
-      "count": 3
-    },
-    {
       "cardId": "XG1-057",
       "count": 3
     },
     {
       "cardId": "XG3-076",
       "count": 3
+    },
+    {
+      "cardId": "XG4-053",
+      "count": 2
     }
   ]
 }

@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxrl2tq20",
+  "name": "対戦記録のデッキ（JPカード・三の槍マンマルバ幼体・仮面ライダーダークキバ）",
+  "source": "本番の対戦記録 custom:dmxrl2tq20",
+  "entries": [
+    {
+      "cardId": "RM-012",
+      "count": 3
+    },
+    {
+      "cardId": "RS-092",
+      "count": 1
+    },
+    {
+      "cardId": "RS-490",
+      "count": 3
+    },
+    {
+      "cardId": "RS-493",
+      "count": 1
+    },
+    {
+      "cardId": "RS-661",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-075",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-010",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-049",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-008",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    },
+    {
+      "cardId": "XP-008",
+      "count": 1
+    }
+  ]
+}
