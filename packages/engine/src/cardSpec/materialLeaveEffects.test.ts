@@ -14,6 +14,7 @@ import type { CardInstance, GameState } from "../types/game";
 import { choiceIds, deckCards, inst, pick, playOp, powerCards, released, releasedCat, resolveAll, rushVia, st, zoneOf } from "./RS8-560-581.helpers";
 import { held } from "./PROMO1-PK-SK.helpers";
 import { formatGameLog } from "../log/formatLog";
+import { collectZordMaterials } from "../rules/zord";
 
 /** ン・マの※のログ（2026-12-17 ユーザー要望「互いの捨て札が山札に戻してシャッフルされるのをログに出して」）。 */
 const hungerLines = (s: GameState) =>
@@ -101,5 +102,20 @@ describe("横展開: ほかの「ユニットでなくなるとき」のカー�
     const s = deusFromHand({ ...inst("TST-UNIT-7", "h"), stackedCards: [inst("RS-623", "s")] });
     expect(zoneOf(s, "player1", "TST-UNIT-7:h")).toBe("discard");
     expect(zoneOf(s, "player1", "RS-623:s")).toBe("discard");
+  });
+});
+
+describe("RS-580 絶対神ン・マを素材にできるカードの洗い出し（2026-12-17 網羅テスト）", () => {
+  it("追加条件でン・マを捨札・送る素材にできるのは大帝ラー・デウス（RS-203）だけ — 置き換え・キャストオフ・人身略取・効果の合体では素材にならない", () => {
+    const s = st({ phase: "rush", player1: { rush: [inst("RS-580", "nm")], deck: deckCards(3) }, player2: { deck: deckCards(3, "e") } });
+    const takers = Object.values(s.definitions)
+      .filter((d) => d.type === "unit" && d.id !== "RS-580")
+      .filter((d) => collectZordMaterials(s.players.player1, s.definitions, d.id, `${d.id}:x`).some((c) => c.instanceId === "RS-580:nm"))
+      .map((d) => d.id);
+    expect(takers).toEqual(["RS-203"]);
+    // RS-322 ベン・G【人身略取】は手札の「追加条件を持つMユニット」が要る。ラー・デウスは S なので使えない。
+    expect(s.definitions["RS-203"]!.size).toBe("S");
+    // 置き換えの常駐（ライダーパス・超変身・オルタフォース）は特徴「電王」「クウガ」「アギト」等のカードが要る。ラー・デウスは持たない。
+    expect(s.definitions["RS-203"]!.features).toEqual(["皇帝"]);
   });
 });
