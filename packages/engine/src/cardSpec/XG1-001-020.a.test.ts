@@ -206,6 +206,20 @@ describe("XG1-003 バルイーグル", () => {
     expect(zoneOf(s, "player2", "SPEC-C2:other")).toBe("battle");
   });
 
+  it("XG1-003: ウイングでアタックするときは「SP1」もナンバーに関係なく得る（出典: atwiki/page-1594「【新飛羽返し】SP1…（この効果はこれがウイングでアタックするときはナンバーに関係なく発動する）」・2026-12-17 X の報告 ?s=L4FtM6xE）", () => {
+    const s0 = p1Battle({ rush: [inst("XG1-003", "w")] }, enemy, EXTRA);
+    const held = act(s0, { type: "hold_for_wing", playerId: "player1", instanceId: "XG1-003:w" });
+    const s = wingAttack(s0, "XG1-003:w", "SPEC-C2:other");
+    expect(spOf(held, "player1", "XG1-003:w") ?? 0).toBe(0);
+    expect(s.log.some((l) => l.includes("xg1_003_shin_hibagaeshi:wing_sp1"))).toBe(true);
+  });
+
+  it("XG1-003: ウイングでアタックすると SP1 になるので、「SP1以上のユニットとバトルしたとき撃破される」仮面ライダーアーク（XG6-053）を撃破する（2026-12-17 X の報告 ?s=L4FtM6xE）", () => {
+    const s0 = p1Battle({ rush: [inst("XG1-003", "w")] }, { battle: [inst("XG6-053", "ark")] }, EXTRA);
+    const s = resolveAll(wingAttack(s0, "XG1-003:w", "XG6-053:ark"));
+    expect(zoneOf(s, "player2", "XG6-053:ark")).not.toBe("battle");
+  });
+
   // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
   it("XG1-003: NC — 同じ BP（3000）の敵軍ユニットと相打ちになっても【新飛羽返し】が発動し、同じカード名の敵軍ユニットをすべて撃破する（出典: atwiki/page-1594「これがバトルで敵軍ユニットを撃破したとき」・R-BTL-02）", () => {
     const mutualEnemy = { battle: [inst("SPEC-E3000", "a"), inst("SPEC-C2", "other")], rush: [inst("SPEC-E3000", "b")] };

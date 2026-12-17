@@ -88,6 +88,34 @@ describe("DeckBuilder", () => {
     expect(app.currentScreen).toBe("title");
   });
 
+  it("R-DECK-03: 無制限版（XG7-049）が3枚以上なら同名の制限版（XG6-056）は入れられず、制限版がある間は無制限版も同名3枚まで", () => {
+    const app = openBuilder();
+    pickMenu(app, /空のデッキ/);
+    const tile = () => app.view().deck!.tiles[0]!;
+    // XG7-049 は「好きな枚数」なので4枚入る。
+    app.setDeckText("search", "XG7-049");
+    for (let i = 0; i < 4; i++) app.dispatch(input.confirm);
+    expect(tile().count).toBe(4);
+    // 同名の XG6-056 は同名3枚制限に従うので、もう入れられない。
+    app.setDeckText("search", "XG6-056");
+    app.dispatch(input.confirm);
+    expect(tile().count).toBe(0);
+    // XG7-049 を2枚まで減らせば XG6-056 は1枚だけ入る。
+    app.setDeckText("search", "XG7-049");
+    app.dispatch(input.alt);
+    app.dispatch(input.alt);
+    expect(tile().count).toBe(2);
+    app.setDeckText("search", "XG6-056");
+    app.dispatch(input.confirm);
+    app.dispatch(input.confirm);
+    expect(tile().count).toBe(1);
+    // 制限版が入っている間は無制限版も同名合計3枚まで。
+    app.setDeckText("search", "XG7-049");
+    app.dispatch(input.confirm);
+    expect(tile().count).toBe(2);
+    expect(tile().badge).toBe("2/3");
+  });
+
   it("keeps tiles and detail inside the screen", () => {
     const app = openBuilder();
     pickMenu(app, /スターターを元にする/);

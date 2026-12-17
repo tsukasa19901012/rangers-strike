@@ -1,4 +1,5 @@
 import { tryXg6OnEnterBattle } from "./xg6/xg6Hooks";
+import { actsAsVehicleNow } from "./unitNow";
 import { xg6BlocksStrike } from "./xg6/xg6Fields";
 import { tryRm3OnEnterBattle } from "./rm/rm3Effects";
 import { tryXg7OnEnterBattle } from "./xg7/xg7Effects";
@@ -964,6 +965,8 @@ export function canStrikeUnit(
   // XG1-028 アバレンオージ: ※これはホールド状態のときストライクできない（出典: atwiki/page-1665）。
   if (instance.cardId === "XG1-028" && instance.commandHeld) return false;
   if (state && playerId) {
+    // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はストライクできない。
+    if (actsAsVehicleNow(state, playerId, instance)) return false;
     // XG6-041【死神のパーティータイムだ】（アルファベットを3文字以上含むユニットはストライクできない。rules/xg6/xg6Fields.ts）。
     if (xg6BlocksStrike(state, instance)) return false;
     if (hasBakiBakiExtraAttackOnly(state, playerId, instance.instanceId)) {

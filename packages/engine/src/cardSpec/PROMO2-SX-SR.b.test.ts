@@ -300,6 +300,42 @@ describe("SX-008 超・電王トリロジー", () => {
   });
 });
 
+describe("SX-008 超・電王トリロジー — 前にホールドしたままのリードのユニットは支払いにならない（2026-12-17 X の報告 ?s=Cw6z3sZd）", () => {
+  // 以前は、前のカードの支払い（リード）でホールドしたまま残っている自軍ユニットがあると「もう払える」と扱い、
+  // 支払いの窓を開かずに使って、ホールドしたコマンドのカテゴリが空のまま捨札になっていた。
+  const s0 = (): GameState => ({
+    ...board(
+      {
+        hand: [inst("SX-008", "t")],
+        rush: [{ ...inst("XG5-037", "gr"), commandHeld: true }],
+        battle: [inst("SPEC-NOSP", "own")],
+        power: powerCards(5),
+        command: [...releasedCat("WB", 1), ...releasedCat("OT", 1), ...releasedCat("MA", 1)],
+        deck: deckCards(6),
+      },
+      { battle: [inst("SPEC-E1000", "e")] },
+    ),
+    phase: "rush",
+  });
+
+  it("SX-008: 使うときは支払いの窓が開き（支払いなしでそのまま使う手はない）、ホールド済みのゴセイレッドは選べない", () => {
+    const uses = legal(s0()).filter((a) => JSON.stringify(a).includes("SX-008:t"));
+    expect(uses.map((a) => a.type)).toEqual(["initiate_command_payment"]);
+    const ids = payableFor(s0(), "SX-008:t");
+    expect(ids).toBeDefined();
+    expect(ids).not.toContain("XG5-037:gr");
+    expect(ids).toEqual(expect.arrayContaining(["TST-OP:cWB0", "TST-OP-MA:cMA0", "TST-OP-OT:cOT0"]));
+  });
+
+  it("SX-008: 窓で MA のコマンドをホールドすると、MA の効果（3枚ドロー）が発動する", () => {
+    const r = useOpHolding(s0(), "SX-008:t", ["TST-OP-MA:cMA0"]);
+    expect(r.ok, r.error).toBe(true);
+    const s = resolveAll(r.state);
+    expect(s.players.player1.hand.length).toBe(3);
+    expect(zoneOf(s, "player2", "SPEC-E1000:e")).toBe("battle");
+  });
+});
+
 // ===========================================================================
 describe("SX-009 ゴセイレッド×ゴーカイレッド", () => {
   const TEXT =

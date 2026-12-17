@@ -179,11 +179,28 @@ XG1_KEYWORDS["XG1-026::yamiono"] = noop("xg1_026:sp_by_damage");
 // 「「SP1」このターン、これはBP+2000される。（この効果はこれがウイングでアタックするときはナンバーに関係なく発動する）」（atwiki/page-1666）
 // NC の発動は DSL（SP1・modify_bp）。ウイングでラッシュエリアからアタックするときは、アタックの宣言で同じ効果を与える。
 
+/**
+ * ウイングでアタックするとき「ナンバーに関係なく発動する」NC の「SP1」（NC の効果の残りは各カードの処理）。
+ * XG1-003 バルイーグル【新飛羽返し】「SP1 …」・XG4-032 ゴーオンゴールド【バーニングダガー】「「SP1」…」。以前は XG1-030 だけ SP1 にしていて、
+ * ウイングでアタックしたバルイーグルが SP0 のまま「SP1以上のユニットとバトルしたとき撃破される」仮面ライダーアーク（XG6）を撃破できなかった
+ * （2026-12-17 X の報告 ?s=L4FtM6xE）。
+ */
+const WING_NC_SP1_CARDS: Record<string, string> = {
+  "XG1-003": "xg1_003_shin_hibagaeshi:wing_sp1",
+  "XG4-032": "xg4032_burning_dagger:wing_sp1",
+};
+
 /** アタックの宣言（core/applyAction.ts の attack。ウイングかどうかと合わせて呼ぶ）。 */
 export function xg1bOnAttackDeclared(state: GameState, playerId: PlayerId, attackerInstanceId: string, wingAttackFromRush: boolean): GameState {
   if (!wingAttackFromRush) return state;
   const card = state.players[playerId].rush.find((c) => c.instanceId === attackerInstanceId);
-  if (!card || !isSameCardIdentity(card.cardId, "XG1-030")) return state;
+  if (!card) return state;
+  const sp1Card = Object.keys(WING_NC_SP1_CARDS).find((id) => isSameCardIdentity(card.cardId, id));
+  if (sp1Card) {
+    const next = grantSp1ToRushUnit(state, playerId, attackerInstanceId);
+    return { ...next, log: [...next.log, logFor(next, playerId, sp1Card, WING_NC_SP1_CARDS[sp1Card]!)] };
+  }
+  if (!isSameCardIdentity(card.cardId, "XG1-030")) return state;
   const boosted = patchPlayer(state, playerId, (p) => ({
     ...p,
     rush: p.rush.map((c) => (c.instanceId === attackerInstanceId ? { ...c, bpModifier: (c.bpModifier ?? 0) + 2000 } : c)),

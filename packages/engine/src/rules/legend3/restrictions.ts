@@ -1,4 +1,5 @@
 import { xg6AttackerBlocked, xg6BlocksAttack, xg6DefenderBlocksAttack } from "../xg6/xg6Fields";
+import { actsAsVehicleNow } from "../unitNow";
 import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack } from "../xg3/xg3Fields";
 import { set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
 import { rk5AttackerCanAttackRush } from "../rk/rk5Fields";
@@ -464,6 +465,8 @@ export function canAttackDefender(
   if (!attacker) return false;
 
   if (isVehicle(getDefinition(state.definitions, attacker.card.cardId))) return false;
+  // RK-280・RK-281（ホールド状態かライドされている間）・RM-020・RM-023・XG2-082 等、ビークルとして扱っているユニットのカードもアタックできない。
+  if (actsAsVehicleNow(state, attackerPlayerId, attacker.card)) return false;
   // XG6-012 フラッシュタイタンの※（自軍「タイタンボーイ」があるときアタックできない。rules/xg6/xg6Fields.ts）。
   if (xg6BlocksAttack(state, attackerPlayerId, attacker.card.cardId)) return false;
   // XG6-056【スキュラサイズ】の対象・XG6-063 の※（rules/xg6/xg6Fields.ts）。
@@ -544,6 +547,7 @@ export function canAttackDefender(
 
   if (inRush) {
     if (isVehicle(getDefinition(state.definitions, inRush.card.cardId))) return false;
+    if (actsAsVehicleNow(state, defenderPlayerId, inRush.card)) return false;
     if (
       promotedDefenderBlocksAttack(
         state,
@@ -617,6 +621,8 @@ export function canAttackDefender(
   if (!inBattle) return false;
 
   if (isVehicle(getDefinition(state.definitions, inBattle.card.cardId))) return false;
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットではないので、アタックされない。
+  if (actsAsVehicleNow(state, defenderPlayerId, inBattle.card)) return false;
 
   if (scrumBlocksAttack(state, defenderPlayerId, defenderInstanceId)) {
     return false;

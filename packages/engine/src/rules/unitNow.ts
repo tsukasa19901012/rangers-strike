@@ -16,11 +16,19 @@ import { xg2ActsAsVehicle } from "./xg2/xg2Fields";
 
 export function isUnitNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
   if (getDefinition(state.definitions, card.cardId)?.type !== "unit") return false;
+  return !actsAsVehicleNow(state, ownerId, card);
+}
+
+/**
+ * ユニットのカードが今ビークルとして扱われているか（RK-280・RK-281・XG2-082 のホールド中かライドされている間、
+ * RM-020・RM-023 のチェイスを持つ自軍ユニットがある間かライドされている間）。
+ * アタック・ストライクの可否（ビークルはアタックもストライクもできず、アタックの対象にもならない）に使う。
+ */
+export function actsAsVehicleNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
   const player = state.players[ownerId];
-  if (rk14ActsAsVehicle(player, card) || xg2ActsAsVehicle(player, card)) return false;
+  if (rk14ActsAsVehicle(player, card) || xg2ActsAsVehicle(player, card)) return true;
   const hasChase = (cardId: string) => cardHasKeyword(state.definitions, cardId, "chase");
-  if (rm1ActsAsVehicle(state, ownerId, card, hasChase) || rm2ActsAsVehicle(state, ownerId, card, hasChase)) return false;
-  return true;
+  return rm1ActsAsVehicle(state, ownerId, card, hasChase) || rm2ActsAsVehicle(state, ownerId, card, hasChase);
 }
 
 /** 自軍エリア（バトルエリア・ラッシュエリア）のユニット（ビークル・ビークルとして扱っているものを除く）。 */
