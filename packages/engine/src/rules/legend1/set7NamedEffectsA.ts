@@ -1473,7 +1473,8 @@ CHOICE_SKIPPERS[ARE_STACK_EFFECT_ID] = simpleSkip("RS-435");
  * - RS-437 白熱する実況: 自軍 L ユニットの下にウラ向きに重ねたカードをすべて捨札にする。
  */
 export function afterResidentOperationsLeft(state: GameState, playerId: PlayerId, removed: CardInstance[]): GameState {
-  let next = state;
+  // 行ったことを記録する（効果で常駐置き場から移したときの安全網 rules/residentLeaveNet.ts が二重に行わないように）。
+  let next: GameState = { ...state, residentLeaveDone: [...(state.residentLeaveDone ?? []), ...removed.map((op) => op.instanceId)] };
   for (const op of removed) {
     const text = cardTextOf(next, op.cardId);
     if (LIVE_COMMENTARY_LEAVE_RE.test(text)) next = discardFaceDownUnderLargeUnits(next, playerId);

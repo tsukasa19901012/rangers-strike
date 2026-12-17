@@ -1706,6 +1706,8 @@ export type GameState = {
    * R-KW-CHASE-01）。応答の解決後に core/applyAction.ts の後処理で順に続ける。
    */
   queuedFieldLeaves?: PendingLeave[];
+  /** この操作の中で「常駐置き場を離れるとき」の効果をすでに行った常駐オペレーション（rules/residentLeaveNet.ts が操作の終わりに消す）。 */
+  residentLeaveDone?: string[];
   /**
    * RS-566【絶対究極奥義アルティマストーム】の途中（rules/legend1/set8NamedEffectsC.ts）。ターンプレイヤーが決めた順に、
    * コマンドとユニットを1回ずつ山札に戻す。間に開いた【プロジェットカノン】・ダイノガッツ等の解決後、core/applyAction.ts の後処理で続ける

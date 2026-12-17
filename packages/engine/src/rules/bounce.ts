@@ -3,7 +3,7 @@ import { BOUNCE_SOURCE_ZONES } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/game";
 import { getDefinition } from "../core/catalog";
 import { findInZone, removeAt, turnPlayerOf, updatePlayer } from "../core/helpers";
-import { openUnitStayOnHandReturn } from "./operationCounters";
+import { interceptLeave } from "./operationCounters";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { applyXg2AfterUnitLeft } from "./xg2/xg2Core";
 import { isStackedUnderUnitOperation } from "./rk/rk1Features";
@@ -112,7 +112,8 @@ export function bounceToHand(
   const found = findInZone(player, request.fromZone, request.instanceId)!;
   const fromField = request.fromZone === "rush" || request.fromZone === "battle";
   if (fromField && getDefinition(state.definitions, found.card.cardId)?.type === "unit") {
-    // 手札に戻すのもユニットでなくなる移動: 「ユニットでなくなるとき」その場に留まる効果（RK-250 サバイブ等）があれば、離場の処理
+    // 手札に戻すのもユニットでなくなる移動: 「ユニットでなくなるとき」その場に留まる効果（RK-250 サバイブ等）や「場を離れるとき」の
+    // カウンター（RS-016 ダイノ伝記・RS-027 ダイノガッツ）・チェイス・XG3-060 天鬼・XG3-101 イナズマン等が割り込むなら、離場の処理
     // （rules/operationCounters.ts tryLeaveField、toZone: hand）を通す。今の選択の解決が終わってから続ける（rules/fieldLeaveQueue.ts）。
     const intent: PendingLeave = {
       ownerPlayerId: request.playerId,
@@ -124,8 +125,8 @@ export function bounceToHand(
       notDestruction: true,
       skipRegister: true,
     };
-    if (openUnitStayOnHandReturn({ ...state, pendingEffectChoice: undefined }, intent)) {
-      return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), intent] }, bounced: null, deferred: true };
+    if (interceptLeave({ ...state, pendingEffectChoice: undefined }, intent)) {
+      return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), { ...intent, waitForIdle: true }] }, bounced: null, deferred: true };
     }
   }
   const [, rest] = removeAt(player[request.fromZone], found.index);

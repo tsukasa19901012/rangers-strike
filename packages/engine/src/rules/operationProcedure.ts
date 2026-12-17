@@ -29,7 +29,8 @@ export function isCounterPlayPhase(state: GameState, playerId: PlayerId): boolea
 export function operationCardsToDiscardWithStack(card: CardInstance): CardInstance[] {
   // 重ねたカードは別々のカードとして捨札に置く（元のカードに stackedCards を残すと同じカードが二重に存在する）。
   const { stackedCards: stacked = [], ...base } = card;
-  return [base, ...stacked.map(({ stackedCards: _nested, ...stackedCard }) => stackedCard)];
+  // 捨札はオモテ向き。ウラ向きに重ねていたカードもオモテ向きで置く。
+  return [base, ...stacked.map(({ stackedCards: _nested, faceDown: _fd, ...stackedCard }) => stackedCard)];
 }
 
 export function canPayOperationPowerCost(

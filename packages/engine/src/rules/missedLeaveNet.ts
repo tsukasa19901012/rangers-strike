@@ -14,7 +14,7 @@ import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/g
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { drainQueuedFieldLeaves } from "./fieldLeaveQueue";
 import { silentFieldLeaves, type SilentLeave } from "./leaveAudit";
-import { openUnitStayOnHandReturn } from "./operationCounters";
+import { interceptLeave } from "./operationCounters";
 import { patchPlayer } from "./playerPatches";
 import { applyXg2AfterUnitLeft } from "./xg2/xg2Core";
 
@@ -131,7 +131,7 @@ export function settleMissedFieldLeaves(
         waitForIdle: true,
         ...target,
       };
-      if (openUnitStayOnHandReturn({ ...restored, pendingEffectChoice: undefined }, intent)) {
+      if (interceptLeave({ ...restored, pendingEffectChoice: undefined }, intent)) {
         next = restored;
         requeue.push(intent);
         continue;

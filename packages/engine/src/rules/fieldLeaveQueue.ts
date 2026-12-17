@@ -11,7 +11,7 @@
 import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/game";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { moveToExile } from "./exile";
-import { openUnitStayOnHandReturn, tryLeaveField } from "./operationCounters";
+import { interceptLeave, tryLeaveField } from "./operationCounters";
 import { patchPlayer } from "./playerPatches";
 import { applyXg2AfterUnitLeft } from "./xg2/xg2Core";
 
@@ -127,7 +127,7 @@ export function deferFieldLeaveForStay(
   const intent = fieldMoveIntent(state, ownerId, instanceId, phasePlayerId, toZone);
   if (!intent) return null;
   const full = { ...intent, ...extra, waitForIdle: true };
-  if (!openUnitStayOnHandReturn({ ...state, pendingEffectChoice: undefined }, full)) return null;
+  if (!interceptLeave({ ...state, pendingEffectChoice: undefined }, full)) return null;
   return { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), full] };
 }
 

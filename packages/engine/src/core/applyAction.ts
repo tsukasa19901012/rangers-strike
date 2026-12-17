@@ -1,5 +1,6 @@
 import { collectLeaveEvents, leaveEventsSoFar } from "../events/emitUnitLeftZone";
 import { settleMissedFieldLeaves } from "../rules/missedLeaveNet";
+import { settleResidentLeaves } from "../rules/residentLeaveNet";
 import { zordSendPart } from "../log/zordMaterialLog";
 import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd, queueMissedXg6OnesevenLeaves, resetXg6OnesevenLeaveNotes } from "../rules/xg6/xg6Hooks";
 import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
@@ -1251,7 +1252,9 @@ function applyActionUncached(
       // （rules/missedLeaveNet.ts。いちばん外側の操作の後処理がすべて済んだあとで見る）。
       if (applyActionDepth !== 0 || !r.ok || !r.state) return r;
       const costLeave = action.type === "activate_field_unit_ability";
-      return { ...r, state: settleMissedFieldLeaves(state, r.state, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave) };
+      // 常駐置き場を効果で離れた常駐オペレーションの「常駐置き場を離れるとき」（rules/residentLeaveNet.ts）。
+      const residents = settleResidentLeaves(state, r.state);
+      return { ...r, state: settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave) };
     }),
   );
   const { value: raw, rngState } = collected.value;
