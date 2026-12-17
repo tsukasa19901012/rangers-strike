@@ -150,6 +150,27 @@ type MenuItem = { option: ActionOption; index: number; payWith?: string; checkTo
  */
 type VariantPick = { title: string; items: MenuItem[]; rest: MenuItem[]; cancel: boolean };
 
+const DESTINATION_NAMES: Record<string, string> = { discard: "捨札", command: "コマンドゾーン" };
+
+/** Buttons of moves that pick no card in the window and differ in something else: where the materials go, or what the labels differ in. */
+export function variantPlainLabels(items: MenuItem[], name: (instanceId: string) => string): string[] {
+  const dest = (item: MenuItem): Array<[string, string]> => {
+    const action = item.option.action as { zordMaterialInstanceId?: string; zordMaterialInstanceIds?: string[]; zordMaterialDestination?: string; zordMaterialDestinations?: string[] };
+    if (action.zordMaterialDestinations && action.zordMaterialInstanceIds) return action.zordMaterialDestinations.map((d, i) => [action.zordMaterialInstanceIds![i] ?? "", DESTINATION_NAMES[d] ?? d]);
+    if (action.zordMaterialDestination) return [[action.zordMaterialInstanceId ?? "", DESTINATION_NAMES[action.zordMaterialDestination] ?? action.zordMaterialDestination]];
+    return [];
+  };
+  const keys = items.map((item) => dest(item).map(([, d]) => d).join("・"));
+  if (keys.every((k) => k.length > 0) && new Set(keys).size === keys.length) {
+    return items.map((item) => {
+      const places = dest(item);
+      if (places.length === 1) return `素材を${places[0]![1]}に送る`;
+      return `${places.map(([id, d]) => `${id ? name(id) : "素材"}は${d}`).join("、")}に送る`;
+    });
+  }
+  return variantLabels(items.map((item) => item.option.label));
+}
+
 /**
  * The button for the variant that picks no card in the window, named by what it leaves out (2026-12-17: it read
  * 「コマンドを支払って使う: 仮面ライダージョーカー（種類:カテゴリ）」, which did not say how it differs from the cards).
@@ -161,6 +182,7 @@ export function variantNoneLabel(items: MenuItem[], none: MenuItem): string {
   if (missing("targetInstanceId")) return "対象を先に選ばずに使う（効果のときに選ぶ）";
   // 仮面ライダージョーカー 等: ロストドライバー（コマンド）を使わずに出す。
   if (missing("driverCommandInstanceId")) return "ドライバーを使わずに出す";
+  if (missing("zordMaterialInstanceId") || missing("zordMaterialInstanceIds")) return "素材を使わずに出す";
   return "カードを選ばずに使う";
 }
 
@@ -669,7 +691,12 @@ export class GuiMatch {
       const most = model ? Math.max(...model.diff.map((d) => d.length)) : 0;
       // 選べる枚数: 決まっているなら「3枚」、少なくてもよいなら「2枚まで」（RS-021 サイバースライダー）。
       const count = model?.multi ? (model.diff.some((d) => d.length > 0 && d.length < most) ? `${most}枚まで` : `${most}枚`) : "";
-      const hint = model?.multi ? `カードを${count}選んで確定（${this.variantChecked.length}枚選択中）` : "カードを選ぶ";
+      const noCards = !!model && model.diff.every((d) => d.length === 0);
+      const sends = noCards && variant.items.some((item) => {
+        const action = item.option.action as { zordMaterialDestination?: string; zordMaterialDestinations?: string[] };
+        return action.zordMaterialDestination !== undefined || action.zordMaterialDestinations !== undefined;
+      });
+      const hint = model?.multi ? `カードを${count}選んで確定（${this.variantChecked.length}枚選択中）` : sends ? "素材の送り先を選ぶ" : noCards ? "どれにするか選ぶ" : "カードを選ぶ";
       if (this.variantPick) return { title: `${variant.title}: ${hint}` };
       const base = buildPendingView(this.engine, this.state());
       if (base) return { ...base, title: `${base.title}（${hint}）` };
@@ -1380,11 +1407,16 @@ export class GuiMatch {
       if (checked.length > 0) buttons.push({ kind: "button", items: [{ option: { label: CHECK_RESET, action: { type: "variant_reset" } as unknown as GameAction }, index: -1, variantToggle: "" }] });
     }
     const seen = new Set<string>();
+    const plain: MenuItem[] = [];
     pick.items.forEach((item, k) => {
       if (model.diff[k]!.length > 0 || seen.has(item.option.label)) return;
       seen.add(item.option.label);
-      buttons.push({ kind: "button", items: [{ ...item, option: { ...item.option, label: variantNoneLabel(pick.items, item) } }] });
+      plain.push(item);
     });
+    // One move without a card: named by what it leaves out. Several (the same card sent to the 捨札 or the コマンドゾーン):
+    // named by what tells them apart.
+    const plainLabels = plain.length === 1 ? [variantNoneLabel(pick.items, plain[0]!)] : variantPlainLabels(plain, name);
+    plain.forEach((item, k) => buttons.push({ kind: "button", items: [{ ...item, option: { ...item.option, label: plainLabels[k]! } }] }));
     for (const item of pick.rest) buttons.push({ kind: "button", items: [item] });
     if (pick.cancel) buttons.push({ kind: "button", items: [{ option: { label: "やめる（盤面に戻る）", action: { type: "cancel_variant_pick" } as unknown as GameAction }, index: -1, variantCancel: true }] });
     return [...cards, ...buttons];
