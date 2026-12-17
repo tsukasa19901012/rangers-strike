@@ -1,0 +1,1064 @@
+[
+{
+"id": "PK-012",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "PR-016",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "PR-026",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-139",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RK-158",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-187",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-203",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-206",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-207",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-208",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-210",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-211",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-222",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-247",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-271",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-272",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-273",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-279",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-313",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-330",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-331",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-333",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RK-334",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RM-027",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RM-031",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RM-039",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-011",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-021",
+"where": "hand",
+"placement": "rush",
+"kind": 5
+},
+{
+"id": "RS-023",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-025",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-068",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-182",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-203",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-230",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-231",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-232",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-235",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-241",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-245",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-250",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-252",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "RS-323",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-333",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-334",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-335",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-336",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-337",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-345",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-373",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-409",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-410",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-411",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-412",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-413",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-414",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-415",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-416",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-417",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-418",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "RS-426",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-427",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-428",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-453",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-484",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-496",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-551",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-552",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-553",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-554",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-555",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-556",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-572",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-576",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-578",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-584",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-658",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-659",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-660",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-661",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "RS-662",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "SR-006",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "SX-003",
+"where": "hand",
+"placement": "command",
+"kind": 6
+},
+{
+"id": "SX-007",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "SX-009",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "SX-010",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG1-029",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG1-030",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG1-052",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG1-062",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-029",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-036",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-037",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-038",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-039",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-040",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-041",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-043",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG2-044",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG2-045",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG2-050",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-052",
+"where": "hand",
+"placement": "rush",
+"kind": 4
+},
+{
+"id": "XG2-066",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG2-074",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG2-080",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG2-099",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-008",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG3-012",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-045",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-062",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-064",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-066",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-077",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG3-079",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG3-080",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG3-081",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG3-090",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-095",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG3-099",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG4-010",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG4-011",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG4-012",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG4-023",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG4-056",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG4-063",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG4-067",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG4-068",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG4-069",
+"where": "hand",
+"placement": "command",
+"kind": 6
+},
+{
+"id": "XG4-076",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG4-088",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG4-089",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG4-095",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG4-096",
+"where": "hand",
+"placement": "rush",
+"kind": 1
+},
+{
+"id": "XG5-025",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG5-026",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG5-027",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG5-081",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG5-084",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG5-089",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG5-095",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG6-023",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG6-026",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG6-036",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG6-038",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG6-040",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG6-041",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG6-054",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XG7-007",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-008",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-010",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-012",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-013",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-016",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-019",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-020",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-021",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-022",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-025",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-026",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-032",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-033",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-034",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-036",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-037",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-038",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-040",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-042",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-043",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-044",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-050",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+},
+{
+"id": "XG7-052",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG7-063",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XG7-068",
+"where": "hand",
+"placement": "command",
+"kind": 3
+},
+{
+"id": "XP-010",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XP-011",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XP-013",
+"where": "hand",
+"placement": "rush",
+"kind": 2
+},
+{
+"id": "XP-014",
+"where": "hand",
+"placement": "rush",
+"kind": 6
+},
+{
+"id": "XP-031",
+"where": "hand",
+"placement": "rush",
+"kind": 3
+}
+]

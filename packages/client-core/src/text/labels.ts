@@ -409,7 +409,7 @@ export function isDuplicateSelfHoldPayment(state: GameState, action: GameAction,
  * 合体ユニットの素材を選べるとき（エンジンの pick_fusion_materials。rules/fusionMaterialPick.ts）、そのカードの素材を自動で決める
  * ラッシュ（rush / 支払いの開始 / ゾードラッシュ準備）は出さない。ドラッグ・タップでそのまま素材を選ぶ窓が開く（2026-12-16 の要望）。
  */
-export function isReplacedByFusionPick(action: GameAction, legal: GameAction[]): boolean {
+export function isReplacedByFusionPick(action: GameAction, legal: GameAction[], state?: GameState): boolean {
   const id =
     action.type === "rush"
       ? action.instanceId
@@ -418,7 +418,26 @@ export function isReplacedByFusionPick(action: GameAction, legal: GameAction[]):
         : action.type === "initiate_command_payment" && action.kind === "category_use"
           ? action.sourceInstanceId
           : undefined;
-  return !!id && legal.some((a) => a.type === "pick_fusion_materials" && a.instanceId === id);
+  if (!id || !legal.some((a) => a.type === "pick_fusion_materials" && a.instanceId === id)) return false;
+  // 追加条件のカードを選ぶ窓（合体ユニットでないカード）が置き換えるのは、2枚以上を選ぶ組み合わせの手だけ。
+  // パワーで払う手やゾードラッシュ準備は、そのまま一覧に残す。
+  if (state && !isFusionUnit(state, cardIdOf(state, id))) {
+    return ((action as { zordMaterialInstanceIds?: string[] }).zordMaterialInstanceIds?.length ?? 0) >= 2;
+  }
+  return true;
+}
+
+function cardIdOf(state: GameState, instanceId: string): string | undefined {
+  for (const player of Object.values(state.players)) {
+    const card = player.hand.find((c) => c.instanceId === instanceId);
+    if (card) return card.cardId;
+  }
+  return instanceId.split(":")[0];
+}
+
+/** 「合体―」の行があるユニット（合体の素材を選ぶ窓）。ほかは追加条件のカードを選ぶ窓。 */
+export function isFusionUnit(state: GameState, cardId: string | undefined): boolean {
+  return !!cardId && /合体[―─-]/.test(String(state.definitions[cardId]?.text ?? ""));
 }
 
 /**
@@ -481,6 +500,11 @@ export function describeAction(
   }
   if (action.type === "end_phase") {
     return `${PHASE_LABELS[state.phase] ?? state.phase}${base}`;
+  }
+  // 合体ユニットでないカード（追加条件で2枚以上を選ぶラッシュ。engine rules/fusionMaterialPick.ts paymentMaterialSets）は
+  // 「追加条件のカードを選ぶ」と出す（2026-12-17 クウガUF）。
+  if (action.type === "pick_fusion_materials" && !isFusionUnit(state, index.get(action.instanceId))) {
+    return `ラッシュ（追加条件のカードを選ぶ）: ${formatValue(state, "instanceId", action.instanceId, index)}`;
   }
   // Both answers are legal (ライドしたまま進むのも可 — atwiki p594 Q3): say plainly what each one does.
   if (action.type === "resolve_ride_off_choice") {
