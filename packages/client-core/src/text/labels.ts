@@ -223,6 +223,11 @@ const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
 /** Label for an option token (not a card instance) of the pending effect choice. */
 function optionLabel(state: GameState, id: string): string | undefined {
   const choice = state.pendingEffectChoice;
+  // RS-580【全てを飲み込む飢餓】: 2つの束のどちらを山札にするか（もう1つは捨札）。窓には束1→束2の順でカードが並ぶ。
+  if (choice?.deckPiles && (id === "pile_1" || id === "pile_2")) {
+    const n = choice.deckPiles[id === "pile_1" ? 0 : 1].length;
+    return `${id === "pile_1" ? "束1" : "束2"}（${n}枚）を山札にする`;
+  }
   const own = choice ? EFFECT_VALUE_LABELS[choice.effectId]?.[id] : undefined;
   if (own) return own;
   // 見ている山札のカードの持ち主をボタンにも出す（2026-12-02「どちらの山札かわからない」）。XG2-048【レーダーアイ】は

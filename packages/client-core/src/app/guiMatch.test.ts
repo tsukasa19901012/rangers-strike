@@ -795,6 +795,40 @@ describe("cards an effect shows", () => {
     expect(dialog.cards.every((c) => c.caption === "選択対象")).toBe(true);
   });
 
+  it("RS-580【全てを飲み込む飢餓】: shows both piles with 束1/束2 under each card and a button per pile (2026-12-17 report ?s=dGpqvZ39)", () => {
+    const app = startGui(5);
+    const session = app.session!;
+    const base = { ...session.state, activePlayer: "player1" as const };
+    // 窓に一度に並ぶ4枚に収める（試験の押し方がスクロールを数えないため）。
+    const four = base.players.player1.deck.slice(0, 4);
+    const deck = four.map((c) => c.instanceId);
+    const piles: [string[], string[]] = [[deck[0]!, deck[2]!], [deck[1]!, deck[3]!]];
+    session.state = {
+      ...base,
+      players: { ...base.players, player1: { ...base.players.player1, deck: four } },
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId: "rs580_hunger_pile",
+        sourceCardId: "RS-580",
+        kind: "pick_effect_branch",
+        validInstanceIds: ["pile_1", "pile_2"],
+        viewedInstanceIds: [...piles[0], ...piles[1]],
+        deckPiles: piles,
+        selectCount: 1,
+        optional: false,
+      } as never,
+    };
+    session.version++;
+    const dialog = app.view().gui!.dialog!;
+    expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 束1（2枚）を山札にする", "選ぶ: 束2（2枚）を山札にする"]);
+    expect(dialog.cards.map((c) => c.caption)).toEqual(["束1", "束1", "束2", "束2"]);
+    pressDialogButton(app, "束2（2枚）を山札にする");
+    // 自分が選んだら、次は相手が自分の山札の束を選ぶ。
+    expect(session.state.pendingEffectChoice?.playerId).toBe("player2");
+    expect(session.state.players.player1.deck.map((c) => c.instanceId).sort()).toEqual([...piles[1]].sort());
+  });
+
   it("says in the selection window what an optional effect does (XG3-046 撃破されたとき)", () => {
     for (const viewport of [VITA, { width: 390, height: 844 }]) {
       const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true });

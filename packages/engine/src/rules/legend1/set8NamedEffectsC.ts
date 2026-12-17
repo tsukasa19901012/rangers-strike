@@ -1032,6 +1032,84 @@ const SET8C_SPEC_KEYWORDS: Record<string, string> = {
   "RS-569|discard_to_zone_tankoregabatoruerianitatokiomote_ko_kinopawawokinabi": "RS-569::gatling_punch",
   "RS-574|destroy_enter_battle_tankoregabatoruerianitatokidawotsuyunitowo1bi_geki_": "RS-574::saint_horn_finish",
   "RS-576|on_rush_release_held_s_units": "RS-576::release_held_s",
+  "RS-580|on_rush_deck_split_hunger_god": "RS-580::hunger_piles",
+};
+
+// ---------------------------------------------------------------------------
+// RS-580 絶対神ン・マ【全てを飲み込む飢餓】（atwiki/page-1219）
+// 「次の効果を、自分、相手の順に行う⇒自分自身の山札の枚数が2枚以上あれば、自分自身の山札の上から1枚ずつひいて、ウラ向きのまま
+// 2つの束に交互に振り分ける。その後、2つの束をそれぞれ見て、どちらか1つの束を選び、シャッフルする。…選んだ束を自分自身の山札として
+// 扱い、もう1つの束は捨札にする。」
+// 2026-12-17 X の報告「絶対神ンマで半分にした時、山札どちらか選択できない」: 束は枚数の多い方に自動で決まっていた。
+// 自分、相手の順に、それぞれが2つの束を見て選ぶ。
+
+export const HUNGER_PILE_EFFECT_ID = "rs580_hunger_pile";
+export const HUNGER_PILE_1 = "pile_1";
+export const HUNGER_PILE_2 = "pile_2";
+
+/** 山札の上から交互に振り分けた2つの束（1枚目が1つ目の束）。山札が2枚未満なら null。 */
+function hungerPilesOf(state: GameState, playerId: PlayerId): [string[], string[]] | null {
+  const deck = state.players[playerId].deck;
+  if (deck.length < 2) return null;
+  const piles: [string[], string[]] = [[], []];
+  deck.forEach((c, i) => piles[i % 2]!.push(c.instanceId));
+  return piles;
+}
+
+/** chooser に束を選ばせる窓を開く。山札が2枚未満なら開かずに null。 */
+function openHungerPileChoice(state: GameState, chooser: PlayerId, base: Omit<PendingEffectChoice, "playerId" | "validInstanceIds" | "kind" | "effectId">): GameState | null {
+  const piles = hungerPilesOf(state, chooser);
+  if (!piles) return null;
+  return openEffectChoice(state, {
+    ...base,
+    playerId: chooser,
+    effectId: HUNGER_PILE_EFFECT_ID,
+    kind: "pick_effect_branch",
+    validInstanceIds: [HUNGER_PILE_1, HUNGER_PILE_2],
+    // 2つの束をそれぞれ見る（窓に1つ目の束、2つ目の束の順で並べる）。
+    viewedInstanceIds: [...piles[0], ...piles[1]],
+    deckPiles: piles,
+    selectCount: 1,
+    optional: false,
+  });
+}
+
+function startHungerPiles(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
+  const rusher = ctx.playerId;
+  const base = {
+    sourceCardId: "RS-580",
+    ...(ctx.triggerSourceInstanceId ? { sourceInstanceId: ctx.triggerSourceInstanceId } : {}),
+    phasePlayerId: ctx.phasePlayerId,
+    hungerRusherId: rusher,
+  };
+  const own = openHungerPileChoice(state, rusher, base);
+  if (own) return { state: own, detail: HUNGER_PILE_EFFECT_ID };
+  // 自分の山札が2枚未満なら、相手だけが行う。
+  const enemy = openHungerPileChoice(state, opponent(rusher), base);
+  return { state: enemy ?? state, detail: enemy ? HUNGER_PILE_EFFECT_ID : "RS-580:hunger_no_deck" };
+}
+
+CHOICE_RESOLVERS[HUNGER_PILE_EFFECT_ID] = (state, playerId, pick) => {
+  const pending = state.pendingEffectChoice!;
+  const piles = pending.deckPiles;
+  if (!piles || (pick !== HUNGER_PILE_1 && pick !== HUNGER_PILE_2)) return { error: "invalid_target" };
+  // 選んだ束が山札、もう1つの束は捨札（窓を開いた後に山札に加わったカードがあれば山札のまま）。
+  const drop = new Set(pick === HUNGER_PILE_1 ? piles[1] : piles[0]);
+  const closed = close(state, pending);
+  const split = patchPlayer(closed, playerId, (p) => ({
+    ...p,
+    deck: shuffleCards(p.deck.filter((c) => !drop.has(c.instanceId))),
+    discard: [...p.discard, ...p.deck.filter((c) => drop.has(c.instanceId)).map(strip)],
+  }));
+  const log = logFor(state, playerId, "RS-580", `${HUNGER_PILE_EFFECT_ID}:${pick}`);
+  // 自分が選んだら、次は相手（相手の山札が2枚未満なら終わり）。
+  const rusher = pending.hungerRusherId ?? pending.phasePlayerId;
+  if (playerId === rusher) {
+    const { playerId: _p, validInstanceIds: _v, kind: _k, effectId: _e, viewedInstanceIds: _vi, deckPiles: _d, ...rest } = pending;
+    const enemy = openHungerPileChoice(split, opponent(rusher), rest);
+    if (enemy) return { state: enemy, log };
+  }
+  return { state: proceed(split, pending), log };
 };
 
 export function trySet8CCardEffect(state: GameState, ctx: GrantKeywordContext, keyword: string): GrantKeywordResult | null {
@@ -1054,6 +1132,8 @@ export function trySet8CCardEffect(state: GameState, ctx: GrantKeywordContext, k
       return openSaintHorn(state, ctx);
     case "RS-576::release_held_s":
       return openPhoenixRelease(state, ctx);
+    case "RS-580::hunger_piles":
+      return startHungerPiles(state, ctx);
     case "RS-576::strike_draw":
     case "RS-577::strike_draw":
       return { state: drawCards(state, ctx.playerId, 1), detail: `${ctx.sourceCardId}:strike_draw` };

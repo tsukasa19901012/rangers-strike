@@ -17,6 +17,7 @@ import { cardName, getDefinition } from "../core/catalog";
 import { opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { collectZordMaterials, applyZordMaterial, resolveZordUpCondition, zordOffersCommandOrDiscard } from "./zord";
+import { emitMaterialsLeftField } from "./fieldLeaveQueue";
 import {
   applyMothershipHolds,
   canUseMothershipForZordRush,
@@ -189,7 +190,8 @@ function applyMaterial(
   const payer = state.players[ctx.payerId];
   const applied = applyZordMaterial(payer, state.definitions, ctx.cardId, "", materialId, destination);
   if (!applied) return state;
-  return { ...state, ...updatePlayer(state, ctx.payerId, applied) };
+  // 追加条件で送ったユニットの「ユニットでなくなるとき」（RS-580 等。rules/fieldLeaveQueue.ts）。
+  return emitMaterialsLeftField(state, { ...state, ...updatePlayer(state, ctx.payerId, applied) }, ctx.payerId, ctx.phasePlayerId);
 }
 
 /** 自軍エリアの S ユニット（追加条件の素材）の位置。 */

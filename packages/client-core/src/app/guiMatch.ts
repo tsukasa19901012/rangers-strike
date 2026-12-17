@@ -2112,13 +2112,16 @@ export class GuiMatch {
       // （2026-12-02 XG2-048 の横展開）。片方だけなら窓の題が「（敵軍山札のカード）」などと言う。
       const deckSides = new Set(cardItems.map((i) => locateInstance(state, i.id)).filter((at) => at?.zone === "deck").map((at) => at!.player));
       const sideCaption = (at: { player: string; zone: string }) => (deckSides.size > 1 && at.zone === "deck" ? `${at.player === HUMAN ? "自" : "敵"}山札` : undefined);
+      // RS-580【全てを飲み込む飢餓】: 2つの束を見て選ぶ窓では、カードの下にどちらの束か（束1・束2。ボタンと同じ呼び名）。
+      const piles = state.pendingEffectChoice?.deckPiles;
+      const pileCaption = (id: string) => (piles ? (piles[0].includes(id) ? "束1" : piles[1].includes(id) ? "束2" : undefined) : undefined);
       if (cardItems.length > 0) {
         y += 2;
         const shown = cardItems.slice(this.dialogOffset, this.dialogOffset + visible);
         shown.forEach((item, slot) => {
           const at = locateInstance(state, item.id)!;
           const viewing = item.items.length === 0;
-          const viewNote = sideCaption(at) ?? viewNoteOf(item.id);
+          const viewNote = pileCaption(item.id) ?? sideCaption(at) ?? viewNoteOf(item.id);
           // A card the human is looking at is face up to them, even from the enemy deck. So is a card of the enemy hand that the
           // choice lets them look at and pick (RS-185 カーナビック's counters: they were drawn face down, 2026-12-16 report).
           const pendingChoice = state.pendingEffectChoice;

@@ -45,6 +45,7 @@ import { applyExtendedZordPayment, applyMultipleFieldZordMaterials, applyOpponen
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { swapsBeforeResolve } from "./promo/promoRegistry";
 import { powerCostOf } from "./fieldUnitPowerCost";
+import { emitMaterialsLeftField } from "./fieldLeaveQueue";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -1837,6 +1838,8 @@ function executeSwap(state: GameState, playerId: PlayerId, op: CardInstance, pha
   if (meta.plan !== "hold") {
     const discardedCardIds = meta.chosen.map((id) => applied!.discard.find((c) => c.instanceId === id)?.cardId).filter((id): id is string => !!id);
     paid = applyDeusGeneOnRush(paid, playerId, card.cardId, discardedCardIds);
+    // 追加条件で場から送ったユニットの「ユニットでなくなるとき」（RS-580 等。rules/fieldLeaveQueue.ts）。
+    paid = emitMaterialsLeftField(state, paid, playerId, phasePlayerId, [meta.unitId]);
   }
   const currentOp = paid.players[playerId].operation.find((c) => c.instanceId === op.instanceId);
   if (!currentOp) return state;
