@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxqmqii779",
+  "name": "対戦記録のデッキ（ディケイド カブトRF・ディケイド 電王SF・ディケイド キバ）",
+  "source": "本番の対戦記録 custom:dmxqmqii779",
+  "entries": [
+    {
+      "cardId": "RK-313",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-070",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-070",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-078",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-081",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 1
+    }
+  ]
+}
