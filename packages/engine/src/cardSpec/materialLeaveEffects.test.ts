@@ -13,6 +13,12 @@ import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
 import { choiceIds, deckCards, inst, pick, playOp, powerCards, released, releasedCat, resolveAll, rushVia, st, zoneOf } from "./RS8-560-581.helpers";
 import { held } from "./PROMO1-PK-SK.helpers";
+import { formatGameLog } from "../log/formatLog";
+
+/** ン・マの※のログ（2026-12-17 ユーザー要望「互いの捨て札が山札に戻してシャッフルされるのをログに出して」）。 */
+const hungerLines = (s: GameState) =>
+  s.log.filter((l) => l.includes("hunger_cease_shuffle")).map((l) => formatGameLog(l, s.definitions));
+const HUNGER_1_1 = "あなたの「絶対神ン・マ」の効果 → あなたの捨札1枚とCPUの捨札1枚を山札に戻してシャッフル";
 
 type P1 = Partial<GameState["players"]["player1"]>;
 const faceDown = (n: number, prefix: string): CardInstance[] =>
@@ -37,7 +43,7 @@ describe("RS-580 絶対神ン・マを追加条件で捨札にしたとき、※
     expect(zoneOf(s, "player1", "RS-580:nm")).toBe("discard");
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("deck");
     expect(zoneOf(s, "player2", "TST-UNIT-0:c")).toBe("deck");
-    expect(s.players.player1.discard.map((c) => c.instanceId)).toEqual(["RS-580:nm"]);
+    expect(s.players.player1.discard.map((c) => c.instanceId)).toEqual(["RS-580:nm"]);    expect(hungerLines(s)).toEqual([HUNGER_1_1]);
   });
 
   it("効果のラッシュ: ランドバルカン（RS-005）でコマンドゾーンのラー・デウスを出し、追加条件でン・マを捨札にしても戻る", () => {
@@ -62,6 +68,9 @@ describe("RS-580 絶対神ン・マを追加条件で捨札にしたとき、※
     expect(zoneOf(s, "player1", "RS-580:nm")).toBe("discard");
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("deck");
     expect(zoneOf(s, "player2", "TST-UNIT-0:c")).toBe("deck");
+    // 使ったランドバルカンも捨札にあるので、自分の捨札は2枚戻る。
+    expect(zoneOf(s, "player1", "RS-005:op")).toBe("deck");
+    expect(hungerLines(s)).toEqual(["あなたの「絶対神ン・マ」の効果 → あなたの捨札2枚とCPUの捨札1枚を山札に戻してシャッフル"]);
   });
 
   it("ン・マ以外を素材にしたときは捨札は戻らない（素材にしたユニットの※だけが出る）", () => {
@@ -69,7 +78,7 @@ describe("RS-580 絶対神ン・マを追加条件で捨札にしたとき、※
     expect(zoneOf(s, "player1", "TST-UNIT-0:m")).toBe("discard");
     expect(zoneOf(s, "player1", "RS-580:nm")).toBe("rush");
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("discard");
-    expect(zoneOf(s, "player2", "TST-UNIT-0:c")).toBe("discard");
+    expect(zoneOf(s, "player2", "TST-UNIT-0:c")).toBe("discard");    expect(hungerLines(s)).toEqual([]);
   });
 });
 

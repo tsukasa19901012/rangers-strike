@@ -55,6 +55,7 @@ import {
   tryAct,
 } from "./RS8-560-581.helpers";
 import type { CardInstance, GameState } from "../types/game";
+import { formatGameLog } from "../log/formatLog";
 
 function fill(n: number, prefix = "f"): CardInstance[] {
   return Array.from({ length: n }, (_, i) => inst("TST-UNIT-0", `${prefix}${i}`));
@@ -728,6 +729,27 @@ describe("RS-580 絶対神ン・マ", () => {
     expect(s.players.player2.discard.map((c) => c.instanceId)).toEqual([`${EXOS}:atk`]);
     expect(zoneOf(s, "player1", "TST-UNIT-0:a")).toBe("deck");
     expect(zoneOf(s, "player2", "TST-UNIT-0:c")).toBe("deck");
+  });
+
+  const hungerLines = (s: GameState) =>
+    s.log.filter((l) => l.includes("hunger_cease_shuffle")).map((l) => formatGameLog(l, s.definitions));
+
+  it("RS-580: ※ 捨札を山札に戻してシャッフルしたことと、それぞれの枚数をログに出す（2026-12-17 ユーザー要望）", () => {
+    const s = attacked("SPEC-BIG");
+    expect(hungerLines(s)).toEqual(["あなたの「絶対神ン・マ」の効果 → あなたの捨札2枚とCPUの捨札1枚を山札に戻してシャッフル"]);
+  });
+
+  it("RS-580: ※ 相討ちで相手ユニットが捨札に残るとき、ログの枚数にそのユニットを数えない（出典: grnrngr/faq-card-8 RS-580 Q1）", () => {
+    const s = attacked(EXOS);
+    expect(hungerLines(s)).toEqual(["あなたの「絶対神ン・マ」の効果 → あなたの捨札2枚とCPUの捨札1枚を山札に戻してシャッフル"]);
+  });
+
+  it("RS-580: ※ 対人戦の呼び名でも、ン・マの持ち主の捨札を先に書く", () => {
+    const s = attacked("SPEC-BIG");
+    const line = s.log.find((l) => l.includes("hunger_cease_shuffle"))!;
+    expect(formatGameLog(line, s.definitions, { player1: "相手", player2: "あなた" })).toBe(
+      "相手の「絶対神ン・マ」の効果 → 相手の捨札2枚とあなたの捨札1枚を山札に戻してシャッフル",
+    );
   });
 
   it("RS-580: ※ ユニットのまま場に残っていれば捨札は戻らない（出典: atwiki/page-1219「ユニットでなくなるとき」）", () => {

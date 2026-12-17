@@ -1,4 +1,5 @@
 import { collectCallLeadFieldUnits } from "./callLead";
+import { uncountHungerShuffle } from "../log/hungerShuffleLog";
 import { isUnitNow } from "./unitNow";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
@@ -1516,6 +1517,8 @@ function restoreHungerGodMutualPartner(
         discard: [...owner.discard, inDeck.card],
       }),
     };
+    // ログの「捨札N枚を山札に戻した」からこの1枚を引く（log/hungerShuffleLog.ts）。
+    next = uncountHungerShuffle(next, intent.ownerPlayerId, 1);
   }
   return next;
 }

@@ -22,6 +22,7 @@ import { tagOpenedDestroyTrigger } from "./destroyTriggerTiming";
 import type { DeferredDestroyTrigger, DestroyedFactInfo } from "../types/game";
 import { GRAND_LINER_RUSH, gekidoSourcesForDestroyed, openGekidoZan, openGrandLinerRush } from "./legend1/set7NamedEffectsB";
 import { createResultCutter } from "../log/effectResult";
+import { hungerShuffleDetail } from "../log/hungerShuffleLog";
 
 
 /**
@@ -158,7 +159,15 @@ export function resolveUnitLeftZoneEffectsImpl(
     ctx.toZone !== "rush" && ctx.toZone !== "battle" &&
     ctx.cardId === "RS-580"
   ) {
+    const discardBefore = { player1: nextState.players.player1.discard.length, player2: nextState.players.player2.discard.length };
     nextState = applyHungerGodCeaseShuffle(nextState, [ctx.instanceId]);
+    // 互いの捨札を何枚山札に戻してシャッフルしたかをログに書く（2026-12-17 ユーザー要望。log/hungerShuffleLog.ts）。
+    logs.push(
+      buildLogEntry(ctx.ownerPlayerId, "named_effect", "RS-580", nextState.definitions, hungerShuffleDetail(
+        discardBefore.player1 - nextState.players.player1.discard.length,
+        discardBefore.player2 - nextState.players.player2.discard.length,
+      )),
+    );
     nextState = cut(nextState);
   }
 

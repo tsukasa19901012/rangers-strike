@@ -13,6 +13,7 @@ import { attack, cardIn, choiceIds, deckCards, enter, fillers, inst, pick, playO
 import { toLeave } from "./RM1-001-021.helpers";
 import { accept, settle as settleAll } from "./RK10-190-210.helpers";
 import { drain } from "./RK1-001-021.helpers";
+import { formatGameLog } from "../log/formatLog";
 
 type Cat = "WB" | "MA" | "OT" | "ET" | "DA";
 const HOST_ID = "SPEC-HOST";
@@ -335,6 +336,9 @@ describe("RS-580 絶対神ン・マ: どの離れ方でユニットでなくな�
       reached++;
       expect(["TST-OP:d10", "TST-OP:d11"].map((x) => where(s, "player1", x))).toEqual(["deck", "deck"]);
       expect(["TST-OP:d20", "TST-OP:d21"].map((x) => where(s, "player2", x))).toEqual(["deck", "deck"]);
+      // 戻してシャッフルしたことと枚数をログに出す（2026-12-17 ユーザー要望）。
+      const lines = s.log.filter((l) => l.includes("hunger_cease_shuffle")).map((l) => formatGameLog(l, s.definitions));
+      expect(lines).toEqual(["CPUの「絶対神ン・マ」の効果 → CPUの捨札2枚とあなたの捨札2枚を山札に戻してシャッフル"]);
     });
   }
   it("RS-580: 少なくとも3通りの離れ方で確かめている", () => expect(reached).toBeGreaterThanOrEqual(3));
