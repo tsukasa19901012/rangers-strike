@@ -43,6 +43,14 @@ const HELD_DIFFERS: Record<string, string> = {
   "XG4-046": "※これはホールド状態のときBP-3000される（ウイングでアタックするとホールド状態なので BP-3000 で比べる）",
 };
 
+/**
+ * ホールド状態の間ビークルとして扱うカード。ウイングはホールドしてアタックするので、ホールドした時点でビークルになり、アタックできない
+ * （ビークルはアタックできない。2026-12-17 X の報告 ?s=QCTkqg4U で、ホールド中のダークレイダーがアタックできていたのを直した）。
+ */
+const HELD_IS_VEHICLE: Record<string, string> = {
+  "XG2-082": "※これは、自軍エリアでホールド状態かライドされている間、Lビークルとして扱う。",
+};
+
 /** 撃破される側の本文が、ウイングでのアタック（ホールド）そのものを止めるカード。 */
 const BLOCKS_WING: Record<string, string> = {
   "XG5-025": "【上空からの牽制】リリース状態の敵軍ユニットは、自分自身のターン中、ホールドすることができない",
@@ -114,6 +122,10 @@ describe("「撃破した」効果を持つユニットがウイングでアタ�
         // アタックできないカード（本文の制限）は、どちらでもアタックできない。
         if (battle.error) {
           expect(wing.error, `${target.id}: バトルエリアからはアタックできない（${battle.error}）`).toBeDefined();
+          continue;
+        }
+        if (HELD_IS_VEHICLE[id]) {
+          expect(wing.error, `${target.id}: ホールドするとビークルなのでウイングでアタックできない（${HELD_IS_VEHICLE[id]}）`).toBeDefined();
           continue;
         }
         expect(wing.error, `${target.id}`).toBeUndefined();

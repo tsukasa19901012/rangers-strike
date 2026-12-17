@@ -247,6 +247,15 @@ describe("XG4-032 ゴーオンゴールド（XG4）", () => {
     expect(choiceIds(s)).toEqual(["TST-OP-DA:da1", "TST-OP-DA:da2"]);
   });
 
+  it("XG4-032: ウイングでアタックするとき — 「SP1」もナンバーに関係なく得る（出典: atwiki/page-2042「「SP1」…（この効果はこれがウイングでアタックするときナンバーに関係なく発動する）」・2026-12-17 X の報告 ?s=L4FtM6xE の横展開）", () => {
+    let s = battle({ rush: [inst("XG4-032", "gg")] }, ENEMY());
+    s = act(s, { type: "hold_for_wing", playerId: "player1", instanceId: "XG4-032:gg" });
+    s = attack(s, "XG4-032:gg", "SPEC-E-DA:t");
+    expect(s.log.some((l) => l.includes("xg4032_burning_dagger:wing_sp1"))).toBe(true);
+    s = settle(s);
+    expect(spOf(s, "player1", "XG4-032:gg")).toBe(1);
+  });
+
   it("XG4-032: 撃破したユニットが DA／WB なら、DA（含まれる）と DA／WB／MA（含む）のパワーは選べ、DA／MA は選べない（出典: 利用者の決定 2026-12-12・rules/02-zones-cards R-CAT-04）", () => {
     const T = sUnit("SPEC-T-DAWB", { category: ["DA", "WB"] as never, bp: 1000, sp: undefined });
     const P_DA = sUnit("SPEC-P-DA", { category: "DA", bp: 1000 });

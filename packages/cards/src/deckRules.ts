@@ -80,16 +80,28 @@ export function remainingCopiesForCard(
   catalog: CardCatalog = allCardsCatalog,
 ): number {
   const cardName = card.name;
-  const sameNameCards = catalog.cards.filter(
-    (c) => c.name === cardName,
-  );
-  const limit = nameCopyLimit(sameNameCards);
+  const byId = new Map(catalog.cards.map((c) => [c.id, c]));
+  const inDeck: CardDefinition[] = [];
+  for (const entry of entries) {
+    const c = byId.get(entry.cardId);
+    if (c && c.name === cardName && entry.count > 0) inDeck.push(c);
+  }
+  const limit = nameCopyLimit([...inDeck, card]);
   const totalForName = countDeckCopiesByName(entries, catalog).get(cardName) ?? 0;
   return Math.max(0, limit - totalForName);
 }
 
-function nameCopyLimit(cards: CardDefinition[]): number {
-  return cards.some(deckCopyUnlimited) ? DECK_UNLIMITED_COPY_CAP : DECK_NAME_COPY_LIMIT;
+/**
+ * 同名グループの合計枚数上限。
+ * ルール: R-DECK-03 — 「好きな枚数入れてもよい」はそのカード自身だけの例外。
+ * 同名に枚数制限のある版が1枚でも入っていれば、その版は同名3枚制限に従うため、
+ * 無制限版も含めた同名合計が3枚までになる（例: XG7-049 を3枚以上入れたら XG6-056 は入れられない）。
+ * 無制限版だけなら上限なし。
+ */
+function nameCopyLimit(cardsInDeck: CardDefinition[]): number {
+  return cardsInDeck.length > 0 && cardsInDeck.every(deckCopyUnlimited)
+    ? DECK_UNLIMITED_COPY_CAP
+    : DECK_NAME_COPY_LIMIT;
 }
 
 export function validateDeckEntries(

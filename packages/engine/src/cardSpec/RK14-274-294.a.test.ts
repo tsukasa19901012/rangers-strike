@@ -70,6 +70,8 @@ import {
   zoneIds,
   zoneOf,
   attackedInEnemyTurn,
+  canAttack,
+  canStrike,
   canStartRush,
   rushFromHand,
 } from "./RK14-274-294.helpers";
@@ -661,9 +663,24 @@ describe("RK-280 ダークレイダー", () => {
   it.todo(
     "RK-280: 【疾風断】の「特徴を追加されない」— 敵軍バトルエリアの S ユニットに効果で特徴を追加できない（出典: atwiki/page-1375）— 敵軍が自分のユニットに特徴を追加する効果を自軍ターンに使う状況を本範囲のカードで組めない（エンジンは特徴の判定で、追加分も含めて特徴を持たないものとして扱う）",
   );
-  it.todo(
-    "RK-280: ビークルとして扱う間は、ユニットを対象にする効果・アタックの対象・ユニットの数にも含めない（出典: atwiki/page-1375「Sビークルとして扱う」）— エンジンがビークルとして扱うのはライド・バトルエリアに出るときのホールド・本範囲のカードの効果の対象だけで、ほかの効果やアタックの判定はカードの種類（ユニット）のまま",
-  );
+  // 2026-12-17 X の不具合報告（?s=QCTkqg4U）「ホールド状態になっていることでSビークルになっているダークレイダーが、自軍ユニットをアタックしてきた」の回帰。
+  // タカキリバがホールド状態のこれにライドしてバトルエリアに出たあとライドオフし、残ったこれ（Sビークル扱い）がアタックしていた。
+  it("RK-280: ホールド状態（Sビークル扱い）で自軍バトルエリアにあるこれは、アタックもストライクもできない（出典: atwiki/page-1375「自軍エリアでホールド状態かライドされている間、Sビークルとして扱う」・ビークルはアタック・ストライクできない）", () => {
+    const s = board({ battle: [{ ...inst("RK-280", "dr"), commandHeld: true }] }, { battle: [inst("SPEC-F1", "e")] });
+    expect(canAttack(s, "RK-280:dr", "SPEC-F1:e")).toBe(false);
+    expect(canStrike(s, "RK-280:dr")).toBe(false);
+    // リリース状態（ユニット）なら、アタックできる（SP を持たないのでストライクはもともとできない）。
+    const u = board({ battle: [inst("RK-280", "dr")] }, { battle: [inst("SPEC-F1", "e")] });
+    expect(canAttack(u, "RK-280:dr", "SPEC-F1:e")).toBe(true);
+  });
+
+  it("RK-280: ホールド状態（Sビークル扱い）で敵軍バトルエリアにあるこれは、ユニットではないのでアタックされない（出典: atwiki/page-1375「Sビークルとして扱う」）", () => {
+    const s = board({ battle: [inst("SPEC-F1", "a")] }, { battle: [{ ...inst("RK-280", "dr"), commandHeld: true }] });
+    expect(canAttack(s, "SPEC-F1:a", "RK-280:dr")).toBe(false);
+    const u = board({ battle: [inst("SPEC-F1", "a")] }, { battle: [inst("RK-280", "dr")] });
+    expect(canAttack(u, "SPEC-F1:a", "RK-280:dr")).toBe(true);
+  });
+
   it.todo(
     "RK-280: ビークルになった後、リリース状態に戻ったらユニットに戻るか（出典: atwiki/page-1011 Q1「リリース状態ならユニット」・コメント欄「ビークルからユニットに戻る事ができない」）— 公式回答とコメント欄の記述が食い違い、ユニットのホールドを解除する手段も本範囲にない（エンジンはホールド状態の間だけビークルとして扱う）",
   );

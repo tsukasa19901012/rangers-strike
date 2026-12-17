@@ -118,6 +118,75 @@ describe("deck build rules", () => {
     expect(many.errors.filter((e) => e.includes("枚まで") || e.includes("同名"))).toHaveLength(0);
   });
 
+  it("R-DECK-03: 無制限版と制限版が同名のとき、制限版は無制限版も含めた同名3枚制限に従う（ガタキリバ XG7-049 / XG6-056）", () => {
+    const xg7 = getFullPlayableCardById("XG7-049")!;
+    const xg6 = getFullPlayableCardById("XG6-056")!;
+    expect(xg7.name).toBe(xg6.name);
+    expect(deckCopyUnlimited(xg7)).toBe(true);
+    expect(deckCopyUnlimited(xg6)).toBe(false);
+    const opts = { minSize: 0 };
+    const copyErrors = (entries: { cardId: string; count: number }[]) =>
+      validateDeckEntries(entries, fullPlayableCatalog, opts).errors.filter(
+        (e) => e.includes("枚まで") || e.includes("同名"),
+      );
+
+    // 無制限版だけなら何枚でもよい。
+    expect(copyErrors([{ cardId: "XG7-049", count: 10 }])).toHaveLength(0);
+    expect(remainingCopiesForCard(xg7, [{ cardId: "XG7-049", count: 10 }], fullPlayableCatalog)).toBe(
+      DECK_UNLIMITED_COPY_CAP,
+    );
+    // 無制限版が3枚以上入っていたら制限版は入れられない。
+    expect(remainingCopiesForCard(xg6, [{ cardId: "XG7-049", count: 3 }], fullPlayableCatalog)).toBe(0);
+    expect(remainingCopiesForCard(xg6, [{ cardId: "XG7-049", count: 5 }], fullPlayableCatalog)).toBe(0);
+    expect(remainingCopiesForCard(xg6, [{ cardId: "XG7-049", count: 2 }], fullPlayableCatalog)).toBe(1);
+    expect(
+      copyErrors([
+        { cardId: "XG7-049", count: 3 },
+        { cardId: "XG6-056", count: 3 },
+      ]).length,
+    ).toBeGreaterThan(0);
+    expect(
+      copyErrors([
+        { cardId: "XG7-049", count: 3 },
+        { cardId: "XG6-056", count: 1 },
+      ]).length,
+    ).toBeGreaterThan(0);
+    // 合計3枚までなら混ぜてよい。
+    expect(
+      copyErrors([
+        { cardId: "XG7-049", count: 2 },
+        { cardId: "XG6-056", count: 1 },
+      ]),
+    ).toHaveLength(0);
+    // 制限版が入っている間は、無制限版を足しても同名3枚を超えられない。
+    expect(remainingCopiesForCard(xg7, [{ cardId: "XG6-056", count: 1 }], fullPlayableCatalog)).toBe(2);
+    expect(remainingCopiesForCard(xg7, [{ cardId: "XG6-056", count: 3 }], fullPlayableCatalog)).toBe(0);
+  });
+
+  it("R-DECK-03: 無制限版と制限版が同名で混在するのは全カードでガタキリバだけ（他の組が増えたら上のテストに足す）", () => {
+    const byName = new Map<string, { unlimited: string[]; limited: string[] }>();
+    for (const card of fullPlayableCatalog.cards) {
+      const bucket = byName.get(card.name) ?? { unlimited: [], limited: [] };
+      (deckCopyUnlimited(card) ? bucket.unlimited : bucket.limited).push(card.id);
+      byName.set(card.name, bucket);
+    }
+    const mixed = [...byName]
+      .filter(([, b]) => b.unlimited.length > 0 && b.limited.length > 0)
+      .map(([name, b]) => `${name}: ${[...b.unlimited, ...b.limited].sort().join(",")}`);
+    expect(mixed).toEqual(["仮面ライダーオーズ・ガタキリバコンボ: XG6-056,XG7-049"]);
+    // どの組でも、無制限版3枚のあとに制限版は入らない。
+    for (const [, b] of byName) {
+      if (!b.unlimited.length || !b.limited.length) continue;
+      for (const limitedId of b.limited) {
+        const limited = getFullPlayableCardById(limitedId)!;
+        expect(
+          remainingCopiesForCard(limited, [{ cardId: b.unlimited[0]!, count: 3 }], fullPlayableCatalog),
+          limitedId,
+        ).toBe(0);
+      }
+    }
+  });
+
   it("limits copies across different ids with the same name", () => {
     const deka2nd = getFullPlayableCardById("RS-572");
     const dekaCore = getFullPlayableCardById("RS-319");

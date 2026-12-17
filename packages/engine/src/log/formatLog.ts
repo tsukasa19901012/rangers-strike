@@ -88,7 +88,8 @@ const isInternal = (text: string | undefined) => !!text && /^[a-z0-9_:.\-]+$/.te
 /** A card name from a log part: the name itself, or a card / instance id (RS-454-60) looked up in the definitions. */
 function nameOfPart(part: string, definitions: Record<string, CardDefinition>): string {
   if (definitions[part]) return definitions[part]!.name;
-  const card = /^([A-Z]+\d*-\d+[A-Za-z]?)-\d+$/.exec(part)?.[1];
+  // ゲームのインスタンス id は「RS-454-60」、テストの盤面は「RS-454:a」。
+  const card = /^([A-Z]+\d*-\d+[A-Za-z]?)(?:-\d+|:[\w-]+)$/.exec(part)?.[1];
   return (card && definitions[card]?.name) || part;
 }
 
@@ -154,6 +155,14 @@ function formatGameLogLine(
 
   if (parts[1] === "deck_out") {
     return `${player}は山札がなくドローできず敗北`;
+  }
+
+  // ライドオフの選択（core/applyAction.ts resolve_ride_off_choice）: 選んだほうを書く。ライダーとビークルのない古い行は名前を省く。
+  if (parts[1] === "resolve_ride_off_choice") {
+    const [rider, vehicle] = parts.slice(3).filter((p) => p && !p.startsWith(EFFECT_RESULT_PREFIX));
+    const who = rider ? `${player}の「${nameOfPart(rider, definitions)}」が` : `${player}が`;
+    const on = vehicle ? `「${nameOfPart(vehicle, definitions)}」` : "ビークル";
+    return parts[2] === "ride_off" ? `${who}${on}からライドオフした` : `${who}${on}にライドしたまま進んだ`;
   }
 
   if (parts[1] === "strike_pending") {

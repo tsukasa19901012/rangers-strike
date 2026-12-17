@@ -4451,7 +4451,8 @@ function applyActionCore(
       const opened = action.rideOff
         ? openBattleEntryOrRideOffChoice(nextState, decidedEntry)
         : afterEnterBattle(nextState, decidedEntry);
-      const detail = action.rideOff ? "ride_off" : "stay_mounted";
+      // ライダーとビークルも書く（ログに「ライドオフ選択」とだけ出て、ライドしたまま進んだのにライドオフしたように読めた。2026-12-17 仮面ライダーX）。
+      const detail = `${action.rideOff ? "ride_off" : "stay_mounted"}|${pending.instanceId}|${pending.vehicleInstanceId}`;
       return ok(opened, buildSimpleLogEntry(playerId, "resolve_ride_off_choice", detail));
     }
 

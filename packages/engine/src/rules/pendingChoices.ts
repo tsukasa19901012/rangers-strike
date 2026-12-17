@@ -4049,27 +4049,19 @@ export function applyEffectChoiceSelect(
       if (drawResult.pending) {
         return { state: drawResult.state };
       }
-      let nextState = drawResult.state;
-      if (pending.effectId === "magi_blue_self_draw_1") {
-        nextState = continueMagiBlueAfterSelfDraw(
-          nextState,
+      const nextState = drawResult.state;
+      if (pending.effectId === "magi_blue_self_draw_1" || pending.effectId === "magi_blue_self_draw_2") {
+        // 今の選択を閉じてから次の選択（2枚目・相手のドロー）を開く。閉じずに渡すと、次の選択が開かないとき（相手の山札が0枚等）に
+        // 今の「ドローする」の窓が残り、何度でもひけていた（2026-12-17 X の報告 ?s=k6WyPuBp）。
+        const chained = continueMagiBlueAfterSelfDraw(
+          { ...nextState, pendingEffectChoice: undefined },
           playerId,
           pending.sourceCardId,
           pending.phasePlayerId,
-          1,
+          pending.effectId === "magi_blue_self_draw_1" ? 1 : 2,
           true,
         );
-        if (nextState.pendingEffectChoice) return { state: nextState };
-      } else if (pending.effectId === "magi_blue_self_draw_2") {
-        nextState = continueMagiBlueAfterSelfDraw(
-          nextState,
-          playerId,
-          pending.sourceCardId,
-          pending.phasePlayerId,
-          2,
-          true,
-        );
-        if (nextState.pendingEffectChoice) return { state: nextState };
+        if (chained.pendingEffectChoice) return { state: chained };
       }
       return finishChoice(nextState, pending, "draw");
     }

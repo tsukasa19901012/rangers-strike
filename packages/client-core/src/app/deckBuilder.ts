@@ -264,7 +264,23 @@ export class DeckBuilder {
   }
 
   private remaining(card: CardDefinition): number {
-    return Math.max(0, this.deck.maxCopies(card) - (this.countsByName.get(this.deck.sameNameKey(card)) ?? 0));
+    return Math.max(0, this.effectiveMax(card) - (this.countsByName.get(this.deck.sameNameKey(card)) ?? 0));
+  }
+
+  /**
+   * 同名グループに枚数制限のある版が入っていれば、無制限版もその上限（同名3枚）に従う。
+   * 例: XG6-056 を入れたら XG7-049 も同名合計3枚まで。ルール: R-DECK-03
+   */
+  private effectiveMax(card: CardDefinition): number {
+    let max = this.deck.maxCopies(card);
+    const key = this.deck.sameNameKey(card);
+    for (const [cardId, count] of this.entries) {
+      if (count <= 0) continue;
+      const other = this.byId.get(cardId);
+      if (!other || this.deck.sameNameKey(other) !== key) continue;
+      max = Math.min(max, this.deck.maxCopies(other));
+    }
+    return max;
   }
 
   private add(card: CardDefinition): void {
@@ -767,7 +783,7 @@ export class DeckBuilder {
     const tiles: DeckTileView[] = list.slice(start, start + perPage).map((card, i) => {
       const count = this.entries.get(card.id) ?? 0;
       const remaining = this.remaining(card);
-      const max = this.deck.maxCopies(card);
+      const max = this.effectiveMax(card);
       return {
         cardId: card.id,
         rect: {

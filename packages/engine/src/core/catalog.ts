@@ -1025,8 +1025,10 @@ export function canPlayOperation(
   }
   // ルール: R-CMD-01 — 使用のたびにリリース状態のコマンドをホールドする。別のカードの使用のために
   // 支払いでホールドしたコマンド（paymentHeld）は、このオペレーションの支払いに再利用できない。
+  // リード（※リード）で前にホールドしたユニット（ウイングでホールドしたまま残っているもの等）も、このオペレーションの支払いには
+  // ならない。支払いの窓を開かずに使えてしまい、SX-008 超・電王トリロジーの「ホールドしたコマンドのカテゴリ」が空になっていた。
   const unspent = { ...player, command: player.command.filter((c) => !(c.paymentHeld && c.commandHeld)) };
-  return hasCommandForCardUse(unspent, state.definitions, opCats, "lead");
+  return hasCommandForCardUse(unspent, state.definitions, opCats);
 }
 
 export { needsZordMaterial } from "../rules/zord";

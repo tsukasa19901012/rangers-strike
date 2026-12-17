@@ -22,5 +22,8 @@ export function emitStrikeDeclared(
     damage: pending.damage,
   });
   const outcome = getEngineEventDispatcher().dispatch(event, state);
-  return outcome.state;
+  // 「ストライクしたとき」の効果のログ（RS-576【フェニックススピンキック】のドロー等）を残す。以前は捨てていて、効果は起きていても
+  // ログに出ず、「ドローできない」と見えた（2026-12-17 X の報告 ?s=isWoD8Vo）。
+  const logs = (outcome.logs ?? []).filter((l) => l.length > 0);
+  return logs.length > 0 ? { ...outcome.state, log: [...outcome.state.log, ...logs] } : outcome.state;
 }

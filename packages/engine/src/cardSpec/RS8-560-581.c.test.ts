@@ -323,6 +323,15 @@ describe("RS-576 マジフェニックス", () => {
     expect(t.players.player1.deck).toHaveLength(4);
   });
 
+  it("RS-576: 【フェニックススピンキック】ストライクしたときのドローはログに残る（以前はドローしてもログに出ず「ドローできない」と見えた。2026-12-17 X の報告 ?s=isWoD8Vo）", () => {
+    const s = atThird();
+    const before = s.log.length;
+    const t = resolveAll(strike(s, "RS-576:mp"));
+    const added = t.log.slice(before);
+    expect(added.some((l) => l.includes("strike_draw"))).toBe(true);
+    expect(t.players.player1.hand).toHaveLength(1);
+  });
+
   it("RS-576: 公式Q&A — バトルコサック【コサックダンス】で手札に戻したマジレッドと「同じカード名」として、『マジフェニックスとしてつかえる』マジレッドに従いマジフェニックスをラッシュできる（出典: grnrngr/faq-card-8 RS-576 Q1「はい、可能です。」・faq-card-1 RS-441）", () => {
     // 「なんらかの効果」でマジレッドをラッシュエリアへ戻すため、バトルケニア【トロピカルダンス】（「獣」を戻す）を使う。
     // マジレッドはこのターン RS-206【霧隠れ】で特徴「獣」を得ている（rules/addedFeatures.ts KIRIGAKURE_RULE_ID）。
