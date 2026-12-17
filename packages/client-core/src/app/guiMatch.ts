@@ -652,7 +652,9 @@ export class GuiMatch {
     const variant = this.activeVariant();
     if (variant && (this.variantPick || variant.items.length > 0)) {
       const model = this.variantModel(variant.items);
-      const hint = model?.multi ? `カードを選んで確定（${this.variantChecked.length}枚選択中）` : "カードを選ぶ";
+      const most = model ? Math.max(...model.diff.map((d) => d.length)) : 0;
+      const upTo = model?.multi && model.diff.some((d) => d.length > 0 && d.length < most) ? `${most}枚まで` : "";
+      const hint = model?.multi ? `カードを${upTo}選んで確定（${this.variantChecked.length}枚選択中）` : "カードを選ぶ";
       if (this.variantPick) return { title: `${variant.title}: ${hint}` };
       const base = buildPendingView(this.engine, this.state());
       if (base) return { ...base, title: `${base.title}（${hint}）` };
@@ -1218,6 +1220,8 @@ export class GuiMatch {
     if (verb.items.length === 1) return this.execute(verb.items[0]!);
     // Moves that differ by their target pick it on the board. On the target's own popup
     // ("アタック（このカードへ）" with several attackers) they differ by their subject instead.
+    // 手札を2枚まで選ぶ（RS-021 サイバースライダー）: 1枚目を盤面で選んでから2枚目を選ぶのではなく、最初の窓で2枚までチェックする。
+    if (verb.items.some((item) => typeof (item.option.action as { extraInstanceId?: unknown }).extraInstanceId === "string") && this.openVariantPick(verb.label, verb.items)) return null;
     const type = verb.items[0]!.option.action.type;
     const byTarget = this.boardTargets(verb.items, actionTargetId);
     const bySubject = byTarget && byTarget.length === 1 ? this.boardTargets(verb.items, actionSubjectId) : null;
