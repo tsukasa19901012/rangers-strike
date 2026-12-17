@@ -831,7 +831,7 @@ describe("cards an effect shows", () => {
     let dialog = app.view().gui!.dialog!;
     expect(dialog.buttons.map((b) => b.text)).toEqual(["選ぶ: 束1（2枚）を山札にする", "選ぶ: 束2（2枚）を山札にする"]);
     // 裏向きのカード2枚（束1・束2）だけが並び、中身はまだ見えない。
-    expect(dialog.cards.map((c) => [c.label, c.kind, c.pile?.index])).toEqual([["束1（2枚）", "hidden", 0], ["束2（2枚）", "hidden", 1]]);
+    expect(dialog.cards.map((c) => [c.label, c.kind, c.pile?.index])).toEqual([["束1 2枚", "hidden", 0], ["束2 2枚", "hidden", 1]]);
     expect(dialog.pileView).toBeUndefined();
     // 束2をタップすると、束2の中身が一覧で出る（窓のカードは2枚のまま）。
     app.dispatch(input.select(1, true));
@@ -854,10 +854,10 @@ describe("cards an effect shows", () => {
     const app = startGui(5);
     const piles = openHungerPiles(app);
     let dialog = app.view().gui!.dialog!;
-    expect(dialog.cards.map((c) => c.label)).toEqual(["束1（2枚）", "束2（2枚）"]);
+    expect(dialog.cards.map((c) => c.label)).toEqual(["束1 2枚", "束2 2枚"]);
     app.dispatch(input.select(0, true));
     dialog = app.view().gui!.dialog!;
-    expect(dialog.cards.map((c) => c.label)).toEqual(["束1（2枚）", "束2（2枚）", "束1", "束1"]);
+    expect(dialog.cards.map((c) => c.label)).toEqual(["束1 2枚", "束2 2枚", "束1", "束1"]);
     expect(dialog.cards.slice(2).map((c) => c.instanceId)).toEqual(piles[0]);
     expect(dialog.cards.slice(2).every((c) => c.kind !== "hidden")).toBe(true);
     pressDialogButton(app, "束1（2枚）を山札にする");

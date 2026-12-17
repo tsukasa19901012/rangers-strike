@@ -44,7 +44,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, dialogPilePeek, matchButtons, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ResultView } from "./ResultView";
@@ -742,6 +742,11 @@ export default function App() {
       if (gui.logShown && !gui.popup && !gui.list && inside(gui.geometry.detail, p)) {
         return controller.scrollLog((e.dy ?? 0) > 0 ? -3 : 3) || true;
       }
+      // Over the RS-580 pile shown beside the window (a phone scrolls its rows), the wheel scrolls it.
+      if (pileShown && shownLayout?.scroll && inside(shownLayout.panel, p)) {
+        scrollPeek(gui.geometry, pileShown.peek, pileShown.avoid, (e.dy ?? 0) > 0 ? 1 : -1);
+        return true;
+      }
       // Over the selection window's cards the wheel moves through the cards, elsewhere through the rows.
       if (gui.dialog && !gui.popup && !gui.list && swipeArea(gui, p) === "cards") return dispatch((e.dy ?? 0) > 0 ? input.pageNext : input.pagePrev);
       if (gui.popup || gui.list || gui.dialog) return dispatch((e.dy ?? 0) > 0 ? input.next : input.prev);
@@ -790,6 +795,12 @@ export default function App() {
     }
     if (down && from && Math.abs(down.x - e.x) + Math.abs(down.y - e.y) > 12) {
       controller.dropCard(from.instanceId, dropTarget(gui, p));
+      return true;
+    }
+    // A vertical swipe over the RS-580 pile's cards scrolls them: up shows the next rows (a card row is about 100 px).
+    if (down && pileShown && shownLayout?.scroll && inside(shownLayout.panel, down) && Math.abs(down.y - e.y) > 12 && Math.abs(down.y - e.y) > Math.abs(down.x - e.x)) {
+      const rows = Math.max(1, Math.round(Math.abs(down.y - e.y) / 80));
+      scrollPeek(gui.geometry, pileShown.peek, pileShown.avoid, down.y > e.y ? rows : -rows);
       return true;
     }
     // A vertical swipe over a window pages through what it keeps out of view (a phone has no wheel).

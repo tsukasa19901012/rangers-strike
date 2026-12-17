@@ -172,7 +172,11 @@ export type PeekCard = { cardId: string; hidden: boolean; caption?: string };
 type PileSection = { title: string; label: string; tone: string; labelRect: Box; cards: PileCard[]; all: PeekCard[]; count: number; ids: string[]; counted?: boolean };
 export type PileLayout = { narrow: boolean; deck: Box | null; discard: PileCard | null; discardAll: { title: string; cards: PeekCard[] }; discardIds: string[]; discardTap: { rect: Box } | null; counts: { text: string; rect: Box }[]; sections: PileSection[] };
 /** Cards shown enlarged together: a whole zone, so both cards of a tag operation are side by side. `ids`: the cards a tap can act on. */
-export type PilePeek = { key: string; title: string; cards: PeekCard[]; anchor: Box; ids: string[] };
+/**
+ * `scroll`: on a phone, keep the cards large (a few to a row) and scroll the rows that do not fit, rather than shrinking
+ * every card to fit (RS-580's piles can hold 30 cards: 2026-12-17「スマホは大きいカードで縦スクロール」).
+ */
+export type PilePeek = { key: string; title: string; cards: PeekCard[]; anchor: Box; ids: string[]; scroll?: boolean };
 
 type ZoneCard = GameState["players"][PlayerId]["power"][number];
 
@@ -594,10 +598,28 @@ export function peekMenuAnchor(g: GuiGeometry, peek: PilePeek): Box {
   return isPortrait(g) ? peekLayout(g, peek).panel : peek.anchor;
 }
 
+/** The first row shown of a scrolled enlarged zone (`PilePeek.scroll`), for the zone with `key`; another zone starts at the top. */
+const [peekScroll, setPeekScroll] = createSignal<{ key: string; row: number }>({ key: "", row: 0 });
+/** Columns of a scrolled zone on a phone: cards about as large as a hand card. */
+const SCROLL_PEEK_COLS = 5;
+/** Room right of the cards for the scroll bar. */
+const SCROLL_PEEK_BAR = 10;
+
+/** Moves a scrolled enlarged zone by `rows` (down when positive). False when it cannot move. */
+export function scrollPeek(g: GuiGeometry, peek: PilePeek, avoid: Box | null | undefined, rows: number): boolean {
+  const scroll = peekLayout(g, peek, avoid).scroll;
+  if (!scroll) return false;
+  const row = Math.max(0, Math.min(scroll.total - scroll.shown, scroll.first + rows));
+  if (row === scroll.first) return false;
+  setPeekScroll({ key: peek.key, row });
+  return true;
+}
+
 /** The enlarged cards from `top`, at most `maxH` tall and ending by `bottom` (as many columns as it takes for all of them to fit). */
 function placePeek(g: GuiGeometry, peek: PilePeek, top: number, maxH: number, bottom: number) {
   const n = peek.cards.length;
   const portrait = isPortrait(g);
+  if (peek.scroll && portrait && n > SCROLL_PEEK_COLS) return placeScrolledPeek(g, peek, top, maxH);
   const pile = webPileRect(g, HUMAN);
   const captionH = peek.cards.some((c) => c.caption) ? 18 : 0;
   const narrowW = portrait ? g.board.w - 16 : 420;
@@ -637,7 +659,40 @@ function placePeek(g: GuiGeometry, peek: PilePeek, top: number, maxH: number, bo
     rect: { x: left + (i % cols) * (cardW + gap), y: y + headH + Math.floor(i / cols) * rowH, w: cardW, h: cardH },
   }));
   const title = titleLines.map((text, i) => ({ text, rect: { x: x + 10, y: y + 6 + i * PEEK_TITLE_LINE_H, w: w - 20, h: PEEK_TITLE_LINE_H } }));
-  return { panel: { x, y, w, h }, title, cards };
+  return { panel: { x, y, w, h }, title, cards, scroll: undefined };
+}
+
+/** A phone's scrolled zone (`PilePeek.scroll`): SCROLL_PEEK_COLS large cards to a row, the rows that fit, and a scroll bar. */
+function placeScrolledPeek(g: GuiGeometry, peek: PilePeek, top: number, maxH: number) {
+  const n = peek.cards.length;
+  const w = g.board.w - 16;
+  const captionH = peek.cards.some((c) => c.caption) ? 18 : 0;
+  const titleLines = wrapText(peek.title, { fontPx: PEEK_TITLE_PX, maxWidthPx: w - 20 });
+  const headH = 12 + titleLines.length * PEEK_TITLE_LINE_H;
+  const cols = SCROLL_PEEK_COLS;
+  const gap = 8;
+  const cardW = Math.min(130, Math.floor((w - 16 - SCROLL_PEEK_BAR - gap * (cols - 1)) / cols));
+  const cardH = Math.round(cardW * CARD_RATIO);
+  const rowH = cardH + captionH + gap;
+  const total = Math.ceil(n / cols);
+  const shown = Math.max(1, Math.min(total, Math.floor((maxH - headH - 4) / rowH)));
+  const saved = peekScroll();
+  const first = Math.max(0, Math.min(total - shown, saved.key === peek.key ? saved.row : 0));
+  const h = headH + shown * rowH + 4;
+  const x = Math.round((g.width - w) / 2);
+  const y = top;
+  const left = x + 8;
+  const cards = peek.cards
+    .map((card, i) => ({ card, i, row: Math.floor(i / cols) }))
+    .filter(({ row }) => row >= first && row < first + shown)
+    .map(({ card, i, row }) => ({
+      ...card,
+      rect: { x: left + (i % cols) * (cardW + gap), y: y + headH + (row - first) * rowH, w: cardW, h: cardH },
+    }));
+  const title = titleLines.map((text, i) => ({ text, rect: { x: x + 10, y: y + 6 + i * PEEK_TITLE_LINE_H, w: w - 20, h: PEEK_TITLE_LINE_H } }));
+  const track = { x: x + w - SCROLL_PEEK_BAR, y: y + headH, w: 5, h: shown * rowH - gap };
+  const scroll = total > shown ? { first, shown, total, bar: scrollBar(track, first, shown, total) } : undefined;
+  return { panel: { x, y, w, h }, title, cards, scroll };
 }
 
 /**
@@ -650,7 +705,7 @@ export function dialogPilePeek(view: GuiView): { peek: PilePeek; avoid: Box } | 
   const pile = d?.pileView;
   if (!d || !pile) return null;
   return {
-    peek: { key: `pile:${pile.index}:${pile.cardIds.join(",")}`, title: pile.title, cards: pile.cardIds.map((cardId) => ({ cardId, hidden: false })), anchor: pile.anchor, ids: [] },
+    peek: { key: `pile:${pile.index}:${pile.cardIds.join(",")}`, title: pile.title, cards: pile.cardIds.map((cardId) => ({ cardId, hidden: false })), anchor: pile.anchor, ids: [], scroll: true },
     avoid: { x: d.rect.x - 6, y: d.rect.y - 6, w: d.rect.w + 12, h: d.rect.h + 12 },
   };
 }
@@ -684,6 +739,7 @@ function PeekPanel(props: { g: GuiGeometry; peek: PilePeek; avoid?: Box | null }
           </>
         )}
       </Index>
+      <ScrollBar bar={layout().scroll?.bar ?? null} />
     </>
   );
 }

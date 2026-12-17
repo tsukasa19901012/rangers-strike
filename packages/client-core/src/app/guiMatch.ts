@@ -2172,14 +2172,16 @@ export class GuiMatch {
           if (item.pile !== undefined && piles) {
             // One face-down card for the pile, captioned with its name and size (the buttons' 「束1（5枚）」).
             const name = pileName(item.pile, piles);
+            // Under the card, 「束1 30枚」: 「束1（30枚）」 is wider than a tile and was cut (2026-12-17).
+            const short = `束${item.pile + 1} ${piles[item.pile].length}枚`;
             const tile = cardTile(this.engine, state, CPU, "deck", at.card, fitTile);
             const isOpen = openPile === item.pile;
             cards.push({
               ...tile,
               rect,
               focused: index === this.dialogCursor,
-              caption: clipLine(name, fitTile),
-              label: name,
+              caption: clipLine(short, fitTile),
+              label: short,
               pile: { index: item.pile, open: isOpen },
               captionRect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.lineHeight },
             });
