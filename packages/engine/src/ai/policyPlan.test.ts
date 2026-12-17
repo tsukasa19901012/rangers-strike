@@ -68,6 +68,13 @@ describe("方策ネットワーク（policyPlan）", () => {
       expect(candidates.length).toBeLessThanOrEqual(4);
       const best = Math.max(...candidates.map((c) => c.score));
       expect(candidates[chosen]!.score).toBe(best);
+      // 蒸留用の読みの筋: 配り直しごとに 1 つ。自分のターンを終えた盤面は、相手のターンに入ったか決着した盤面。
+      for (const c of candidates) {
+        expect(c.samples).toHaveLength(1);
+        const { ownEnd, end } = c.samples![0]!;
+        expect(end.winner || end.turn > c.after.turn || end === c.after || ownEnd === null).toBeTruthy();
+        if (ownEnd) expect(ownEnd.winner || ownEnd.turn === c.after.turn + 1).toBeTruthy();
+      }
     }
   }, 120_000);
 

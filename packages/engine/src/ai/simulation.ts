@@ -484,24 +484,25 @@ const DEEP_MIX = Number((typeof process !== "undefined" && process.env?.DEEP_MIX
 
 const NO_SEARCH_POLICY: PickCpuActionOptions = { enableSearch: false };
 
-function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd?: { score: number }, deep?: DeepPlan): GameState {
-  if (!deep?.heuristicInside) return playThroughOpponentTurnInner(state, playerId, ownPolicy, turn, seed, steps, ownEnd, deep);
+function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd?: { score: number }, deep?: DeepPlan, trace?: { ownEnd: GameState | null }): GameState {
+  if (!deep?.heuristicInside) return playThroughOpponentTurnInner(state, playerId, ownPolicy, turn, seed, steps, ownEnd, deep, trace);
   const evaluator = getValueEvaluator();
   setValueEvaluator(null);
   try {
-    return playThroughOpponentTurnInner(state, playerId, ownPolicy, turn, seed, steps, ownEnd, deep);
+    return playThroughOpponentTurnInner(state, playerId, ownPolicy, turn, seed, steps, ownEnd, deep, trace);
   } finally {
     setValueEvaluator(evaluator);
   }
 }
 
-function playThroughOpponentTurnInner(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd: { score: number } | undefined, deep: DeepPlan | undefined): GameState {
+function playThroughOpponentTurnInner(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd: { score: number } | undefined, deep: DeepPlan | undefined, trace?: { ownEnd: GameState | null }): GameState {
   // 配り直しの乱数は根の局面と sample だけで決める（候補どうしで同じ配り方を使い、配り方の運で候補の順位が入れ替わらないように）。
   let current = hideDeckOrder(hideOpponentHand(state, playerId, 0, seed), 0, seed ^ 0x5bd1e995);
   // 試し: DEEP_TURNS=3 で自分の次のターンの終わりまで読む（既定 2: 相手の次のターンの終わり）。
   const endTurn = turn + Number((typeof process !== "undefined" && process.env?.DEEP_TURNS) || 2);
   for (let i = 0; i < steps; i++) {
     if (ownEnd && (current.winner || current.turn !== turn) && Number.isNaN(ownEnd.score)) ownEnd.score = evaluateState(current, playerId);
+    if (trace && !trace.ownEnd && (current.winner || current.turn !== turn)) trace.ownEnd = current;
     if (current.winner || current.turn >= endTurn) break;
     const legal = getLegalActions(current);
     const actor = legal[0]?.playerId;
@@ -514,8 +515,12 @@ function playThroughOpponentTurnInner(state: GameState, playerId: PlayerId, ownP
   return current;
 }
 
-/** 深い読みで比べた候補 1 つ（方策ネットワークの教師データ用）。after は候補を指した直後の盤面、score は深い読みの点。 */
-export type DeepPlanCandidate = { action: GameAction; after: GameState; score: number };
+/**
+ * 深い読みで比べた候補 1 つ（方策ネットワーク・蒸留の教師データ用）。after は候補を指した直後の盤面、score は深い読みの点。
+ * samples は配り直しごとの読みの筋（観察者がいるときだけ）: ownEnd は自分のターンを終えた盤面（相手のターンに入った最初の盤面、
+ * 読みの途中で決着したらその盤面、手数の上限で届かなければ null）、end は評価した盤面（相手のターンの終わりか決着）。
+ */
+export type DeepPlanCandidate = { action: GameAction; after: GameState; score: number; samples?: { ownEnd: GameState | null; end: GameState }[] };
 type DeepPlanObserver = (state: GameState, playerId: PlayerId, candidates: DeepPlanCandidate[], chosen: number) => void;
 let deepPlanObserver: DeepPlanObserver | null = null;
 /** 深い読みの決定ごとに、比べた候補と選んだ手を受け取る（scripts/selfplay.ts --policy-out）。null で外す。 */
@@ -548,14 +553,18 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
     const result = applyAction(state, action);
     if (!result.ok) continue;
     let total = 0;
+    const samples: DeepPlanCandidate["samples"] = seen ? [] : undefined;
     for (let k = 0; k < deep.samples; k++) {
       const seed = (state.turn * 7919 + state.log.length * 31 + (k + 1) * 104_729) | 0;
       const ownEnd = { score: Number.NaN };
-      const after = evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps, DEEP_MIX > 0 ? ownEnd : undefined, deep), playerId);
+      const trace = samples ? { ownEnd: null as GameState | null } : undefined;
+      const end = playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps, DEEP_MIX > 0 ? ownEnd : undefined, deep, trace);
+      const after = evaluateState(end, playerId);
+      samples?.push({ ownEnd: trace!.ownEnd, end });
       total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
     }
     const score = total / deep.samples;
-    seen?.push({ action, after: result.state, score });
+    seen?.push({ action, after: result.state, score, samples });
     if (score > bestScore) {
       bestScore = score;
       best = action;
