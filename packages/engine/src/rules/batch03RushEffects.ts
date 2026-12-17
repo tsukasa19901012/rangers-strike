@@ -1,6 +1,6 @@
-import { isSmallUnitOnField } from "./unitNow";
+import { isSmallUnitOnField, isVehicleNow } from "./unitNow";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { getDefinition, unitSizeOf } from "../core/catalog";
+import { unitSizeOf } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 
 function isUnriddenSVehicle(
@@ -11,8 +11,8 @@ function isUnriddenSVehicle(
   const player = state.players[playerId];
   const card = player.rush.find((c) => c.instanceId === vehicleInstanceId);
   if (!card) return false;
-  const def = getDefinition(state.definitions, card.cardId);
-  if (def?.type !== "vehicle" || unitSizeOf(state.definitions, card) !== "S") return false;
+  // ホールド状態の RK-280・RK-281（Sビークルとして扱う）も「Sビークル」（unitNow.ts isVehicleNow）。
+  if (!isVehicleNow(state, playerId, card) || unitSizeOf(state.definitions, card) !== "S") return false;
   return !player.rush.some(
     (c) =>
       c.mountedOnInstanceId === vehicleInstanceId &&

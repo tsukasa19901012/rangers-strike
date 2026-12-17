@@ -37,11 +37,11 @@ import { ncEffectiveNumber } from "../numberComboEffects";
 import { turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { applyMajikiStack } from "../legend1/otherLinesNamedEffects";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
-import { RK14_DELTA_MOVER_RULE, rk14ActsAsVehicle } from "./rk14Fields";
+import { RK14_DELTA_MOVER_RULE } from "./rk14Fields";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { powerCostOf } from "../fieldUnitPowerCost";
-import { isUnitNow } from "../unitNow";
+import { isUnitNow, isVehicleNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -268,9 +268,6 @@ function comboPartner(state: Pick<GameState, "definitions">, battleBeforeEnter: 
   return undefined;
 }
 
-function isVehicleNow(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
-  return getDefinition(state.definitions, card.cardId)?.type === "vehicle" || rk14ActsAsVehicle(state.players[ownerId], card);
-}
 
 const DECK_TOP = "deck_top";
 const DECK_BOTTOM = "deck_bottom";

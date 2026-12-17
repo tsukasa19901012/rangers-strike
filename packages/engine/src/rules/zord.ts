@@ -1027,8 +1027,24 @@ export function isValidPowerMaterial(
  * rules/unitNow.ts）は「自軍Sユニット」「特徴「X」を持つ自軍ユニット」などの素材にできない（ビークルはユニットではない）。
  * 2026-12-18 ユーザー報告（?s=HpgUBGJd、ディケイドキバでホールド中のダークレイダーが選べた）の横展開。
  */
-function vehicleMaterialCondition(conditionId: string | undefined): boolean {
-  return conditionId === "discard_vehicle_unit" || conditionId === "discard_fusion_vehicle";
+/**
+ * 場の素材（ラッシュエリア・バトルエリア）が追加条件を満たすか（持ち主の盤面も見る）。
+ * ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでなくビークルなので、
+ * 「自軍ビークル1体を…」（discard_vehicle_unit。RK-324・XG2-072 等）の素材になり、ほかの追加条件の素材にはならない（unitNow.ts）。
+ */
+export function isValidFieldZordUpMaterial(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  card: CardInstance,
+): boolean {
+  if (card.instanceId === rushingInstanceId) return false;
+  if (actsAsVehicleInPlayer(player, definitions, card)) {
+    const condition = resolveZordUpCondition(definitions, rushingCardId);
+    return !!condition && !condition.conditionId.startsWith("zord_down_") && condition.conditionId === "discard_vehicle_unit";
+  }
+  return isValidZordUpMaterial(definitions, rushingCardId, rushingInstanceId, card);
 }
 
 export function collectZordMaterials(
@@ -1042,12 +1058,10 @@ export function collectZordMaterials(
   if (!resolved && !legacy) return [];
 
   const candidates: CardInstance[] = [];
-  const vehicleOk = vehicleMaterialCondition(resolved?.conditionId ?? legacy);
 
   for (const zone of ZORD_MATERIAL_ZONES) {
     for (const card of player[zone]) {
-      if (!vehicleOk && actsAsVehicleInPlayer(player, definitions, card)) continue;
-      if (isValidZordUpMaterial(definitions, rushingCardId, rushingInstanceId, card)) {
+      if (isValidFieldZordUpMaterial(player, definitions, rushingCardId, rushingInstanceId, card)) {
         candidates.push(card);
       }
     }
@@ -1070,21 +1084,10 @@ export function findZordMaterial(
     return null;
   }
 
-  const vehicleOk = vehicleMaterialCondition(resolveZordUpCondition(definitions, rushingCardId)?.conditionId ?? getZordCondition(rushingCardId));
   for (const zone of ZORD_MATERIAL_ZONES) {
     const found = findInZone(player, zone, materialInstanceId);
     if (!found) continue;
-    if (!vehicleOk && actsAsVehicleInPlayer(player, definitions, found.card)) continue;
-    if (
-      !isValidZordUpMaterial(
-        definitions,
-        rushingCardId,
-        rushingInstanceId,
-        found.card,
-      )
-    ) {
-      continue;
-    }
+    if (!isValidFieldZordUpMaterial(player, definitions, rushingCardId, rushingInstanceId, found.card)) continue;
     return { zone, index: found.index, card: found.card };
   }
   const inHand = findInZone(player, "hand", materialInstanceId);

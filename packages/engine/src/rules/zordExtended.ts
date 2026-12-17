@@ -24,7 +24,7 @@ import {
   applyZordMaterial,
   collectZordMaterials,
   findZordMaterial,
-  isValidZordUpMaterial,
+  isValidFieldZordUpMaterial,
   namedUnitPartnerNames,
 } from "./zord";
 
@@ -822,7 +822,7 @@ export function validateFieldZordMaterials(
       id,
     );
     if (!material) return false;
-    if (!isValidZordUpMaterial(definitions, rushingCardId, rushingInstanceId, material.card)) {
+    if (!isValidFieldZordUpMaterial(player, definitions, rushingCardId, rushingInstanceId, material.card)) {
       return false;
     }
     used.add(id);

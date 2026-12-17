@@ -2,7 +2,7 @@
  * 選択（pendingEffectChoice）を伴う未消費キーワードのランタイム。
  * dsl/grantKeyword.ts のディスパッチから呼ばれる。
  */
-import { isUnitNow } from "./unitNow";
+import { isUnitNow, isVehicleNow } from "./unitNow";
 import { recordReveal } from "./revealNotice";
 import type { Category } from "@rangers-strike/cards";
 import { cardCategories } from "@rangers-strike/cards";
@@ -340,10 +340,8 @@ export function beginStackVehicleUnderSelf(
   const ridden = new Set(
     player.rush.concat(player.battle).map((c) => c.mountedOnInstanceId).filter(Boolean),
   );
-  const vehicles = player.rush.filter((c) => {
-    const d = getDefinition(state.definitions, c.cardId);
-    return d?.type === "vehicle" && !ridden.has(c.instanceId);
-  });
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280・XG2-082 等）も「自軍ビークル」（unitNow.ts isVehicleNow）。
+  const vehicles = player.rush.filter((c) => isVehicleNow(state, ctx.playerId, c) && !ridden.has(c.instanceId));
   if (vehicles.length === 0) return null;
   return openEffectChoice(state, {
     playerId: ctx.playerId,

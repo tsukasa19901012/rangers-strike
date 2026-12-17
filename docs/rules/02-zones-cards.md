@@ -23,7 +23,7 @@
 エリアにオモテ向きで置かれたユニットカード・ビークルカードは、断り書きがない限りユニット・ビークルとして扱う。ユニットとユニットカードはルール上別物。
 - 出典: `atwiki/page-1512`、`atwiki/page-137`「ユニットとユニットカードはルール上別のものとして扱われる」、`grnrngr/faq/index.html` リファレンス「「ユニット」と表記されているときは、バトルエリアかラッシュエリアにある「ユニットとして扱われているカード」を指します」（ゾーン等のカードは「～のカード」と表記）
 - Web: https://w.atwiki.jp/renst/pages/1512.html , https://w.atwiki.jp/renst/pages/137.html , https://www.grnrngr.com/documents/rangersstrike/faq/index.html
-- 実装メモ（2026-12-18）: 「自軍エリアでホールド状態かライドされている間、S(L)ビークルとして扱う」ユニットのカード（RK-280・RK-281・XG2-082、RM-020・RM-023 も同様）は、その間ユニットではない。「ユニット」「Sユニット」等を選ぶ・数える効果は `rules/unitNow.ts`（isUnitNow・isSmallUnitOnField 等）を通して除く。全カードの比較テスト: `sweep/vehicleNotUnitFocused.actingEquiv*.test.ts`。
+- 実装メモ（2026-12-18）: 「自軍エリアでホールド状態かライドされている間、S(L)ビークルとして扱う」ユニットのカード（RK-280・RK-281・XG2-082、RM-020・RM-023 も同様）は、その間ユニットではない。「ユニット」「Sユニット」等を選ぶ・数える効果は `rules/unitNow.ts`（isUnitNow・isSmallUnitOnField 等）を通して除く。全カードの比較テスト: `sweep/vehicleNotUnitFocused.actingEquiv*.test.ts`。逆に「ビークル」「Sビークル」を選ぶ・数える効果（RK-180・RS-387・RM-026・XG2-025 等・XG6-037、追加条件「自軍ビークル1体」の RK-324・XG2-072）はこれらをビークルとして扱う（`isVehicleNow`・`zord.ts isValidFieldZordUpMaterial`。`sweep/vehicleActingCountsAsVehicle.test.ts`）。
 
 #### R-ZONE-04 エリア出入りで付加情報は消える [wiki] `web照合済(2026-10-10)`
 エリアとエリア外の間を移動すると、BP 等の変動、追加された特徴・カテゴリ、ホールド/リリース状態、回数制限の使用履歴など、カードに本来書かれていない情報はすべて消える。バトルエリア⇔ラッシュエリアの移動では消えない。

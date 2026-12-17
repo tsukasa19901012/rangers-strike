@@ -1,3 +1,4 @@
+import { isVehicleNow } from "../unitNow";
 /**
  * スペシャルメタルエディション RM-022〜RM-042（サイバリアン〜蝶忍 紅牙）のカード固有の効果（cardSpec RM2-022-042 の監査）。
  *
@@ -22,7 +23,6 @@ import { cardCategories, cardName, effectiveBp, effectiveCommandCategories, getD
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { sharesCardName } from "../../core/cardNames";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -59,7 +59,7 @@ import {
   stripForZone,
   zoneOfField,
 } from "./rm1Effects";
-import { rm2ActsAsVehicle, rm2CostNumber } from "./rm2Fields";
+import { rm2CostNumber } from "./rm2Fields";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
@@ -160,9 +160,6 @@ function isUnitCardId(state: Pick<GameState, "definitions">, cardId: string): bo
   return getDefinition(state.definitions, cardId)?.type === "unit";
 }
 
-function isVehicleNow(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  return getDefinition(state.definitions, card.cardId)?.type === "vehicle" || rm2ActsAsVehicle(state, playerId, card, (id) => cardHasKeyword(state.definitions, id, "chase"));
-}
 
 function turnPayloads<T>(state: GameState, playerId: PlayerId, ruleId: string): T[] {
   return getPlayerModifiers(state.players[playerId])

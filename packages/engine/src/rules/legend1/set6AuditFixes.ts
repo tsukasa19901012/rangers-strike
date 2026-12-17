@@ -6,7 +6,7 @@
  *   このモジュールが開いた選択の解決。
  * - `applySet6TurnEnd`: 「自分がターンを終えるとき」の処理（RS-371【マスキーリボン】の後半）。
  */
-import { isMediumUnitOnField } from "../unitNow";
+import { isMediumUnitOnField, isVehicleNow } from "../unitNow";
 import { placeForDeckOrder } from "../deckOrder";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -408,8 +408,8 @@ function unriddenSVehicles(state: GameState, ownerId: PlayerId): string[] {
   const player = state.players[ownerId];
   return player.rush
     .filter((c) => {
-      const def = getDefinition(state.definitions, c.cardId);
-      if (def?.type !== "vehicle" || unitSizeOf(state.definitions, c) !== "S") return false;
+      // ホールド状態の RK-280・RK-281（Sビークルとして扱う）も「Sビークル」（unitNow.ts isVehicleNow）。
+      if (!isVehicleNow(state, ownerId, c) || unitSizeOf(state.definitions, c) !== "S") return false;
       return !player.rush.some((r) => r.mountedOnInstanceId === c.instanceId && r.instanceId !== c.instanceId);
     })
     .map((c) => c.instanceId);

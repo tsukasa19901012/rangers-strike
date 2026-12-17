@@ -3,6 +3,7 @@
  * DSL の grant_keyword（`xg4::cardId::name`）と、ほかの処理の場所から呼ぶ起点（rules/xg4/xg4Hooks.ts）の中身。
  * 継続効果の判定は rules/xg4/xg4Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts と同じ部品を使う。
  */
+import { isVehicleNow } from "../unitNow";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
@@ -332,7 +333,8 @@ function unriddenVehicles(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
   const all = [...p.rush, ...p.battle];
   return p.rush
-    .filter((c) => defOf(state, c.cardId)?.type === "vehicle" && !all.some((r) => r.mountedOnInstanceId === c.instanceId))
+    // ビークルとして扱っているユニットのカード（ホールド状態のダークレイダー・電子星獣ドル等）も「自軍ビークル」（unitNow.ts isVehicleNow）。
+    .filter((c) => isVehicleNow(state, playerId, c) && !all.some((r) => r.mountedOnInstanceId === c.instanceId))
     .map((c) => c.instanceId);
 }
 

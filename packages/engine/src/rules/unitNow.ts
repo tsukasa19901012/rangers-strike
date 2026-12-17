@@ -53,6 +53,22 @@ export function actsAsVehicleOnField(state: Pick<GameState, "players" | "definit
   return false;
 }
 
+/**
+ * 場のカードが今「ビークル」か（ビークルのカード、またはビークルとして扱っているユニットのカード）。
+ * 「ビークルを選ぶ・数える」効果（RK-180・RS-387・RM-026・XG2-025 等・XG6-037・追加条件「自軍ビークル1体」）に使う。
+ * isUnitNow の裏返し（ビークルとして扱っているカードはユニットでなくビークル。R-ZONE-03・2026-12-18 の利用者の判断）。
+ */
+export function isVehicleNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
+  if (getDefinition(state.definitions, card.cardId)?.type === "vehicle") return true;
+  return actsAsVehicleNow(state, ownerId, card);
+}
+
+/** isVehicleNow を、持ち主を場から探して見る（場にないカードはビークルのカードだけ true）。 */
+export function isVehicleNowOnField(state: Pick<GameState, "players" | "definitions">, card: CardInstance): boolean {
+  if (getDefinition(state.definitions, card.cardId)?.type === "vehicle") return true;
+  return actsAsVehicleOnField(state, card);
+}
+
 /** 自軍エリア（バトルエリア・ラッシュエリア）のユニット（ビークル・ビークルとして扱っているものを除く）。 */
 export function fieldUnitsNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId): CardInstance[] {
   const p = state.players[ownerId];
