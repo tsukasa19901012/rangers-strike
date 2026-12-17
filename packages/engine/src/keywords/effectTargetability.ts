@@ -65,8 +65,11 @@ export function isSelectableByOpponentEffect(
 
   // ブレイカーは「敵軍」（ブレイカーの持ち主から見て）の効果だけを防ぐ。選ぶのが持ち主でも防ぐ。
   // 手札から見せたカードの効果はユニットの効果ではないので防げない（atwiki/page-2355 Q5）。
+  // 「これが自軍エリアにある間」なので、守るのはバトルエリア・ラッシュエリアにある間だけ（パワーゾーン・コマンドゾーン・
+  // 捨札・手札にあるブレイカー持ちは選べる。2026-12-18 ユーザー報告）。
   if (
     !opts.sourceNotUnit &&
+    (found.zone === "battle" || found.zone === "rush") &&
     found.playerId !== sourceOwnerId &&
     breakerBlocksEffectTarget(state.definitions, found.card.cardId, sourceCardId)
   ) {

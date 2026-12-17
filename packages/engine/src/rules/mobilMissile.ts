@@ -8,8 +8,9 @@
  * - リリース状態の ET の自軍コマンドが必要な数に足りなければ発動できない。
  * - 必要な数のコマンドを1つずつ選び、選び終えたらホールドしてストライクを無効にする（ダメージ0）。
  */
+import { isLargeUnitOnField, isMediumUnitOnField } from "./unitNow";
 import type { GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../types/game";
-import { commandCategoriesOf, cardCategories, getDefinition, isLargeUnit, isMediumUnit } from "../core/catalog";
+import { commandCategoriesOf, cardCategories, getDefinition } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
 
 export const MOBIL_MISSILE_EFFECT_ID = "geki_mobirumisairu";
@@ -18,8 +19,8 @@ function holdCountFor(state: GameState, pending: PendingStrike): number {
   const striker = findInZone(state.players[pending.strikerPlayerId], "battle", pending.strikerInstanceId);
   if (!striker) return 0;
   const cardId = striker.card.cardId;
-  if (isLargeUnit(state.definitions, cardId)) return 4;
-  if (isMediumUnit(state.definitions, cardId)) return 3;
+  if (isLargeUnitOnField(state, cardId)) return 4;
+  if (isMediumUnitOnField(state, cardId)) return 3;
   return 2;
 }
 

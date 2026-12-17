@@ -1,8 +1,8 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { RushAdditionalCondition } from "@rangers-strike/cards";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
-import { isSmallUnit } from "../core/catalog";
 import { memoizeOnObjectInSearch } from "../core/searchCache";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
 import { cardHasKeyword } from "../keywords/cardKeywords";
@@ -40,7 +40,7 @@ function rushConditionGateMet(
   );
   if (leadSDiscardMatch) {
     const count = countDiscardUnitCardsMatching(player, state.definitions, (cardId) => {
-      if (!isSmallUnit(state.definitions, cardId)) return false;
+      if (!isSmallUnitOnField(state, cardId)) return false;
       for (const cat of ["MA", "ET", "OT", "WB", "DA"] as const) {
         if (cardHasGrantKeyword(cardId, `lead_${cat}`)) return true;
       }
@@ -56,7 +56,7 @@ function rushConditionGateMet(
   if (wingSDiscardMatch) {
     const count = countDiscardUnitCardsMatching(player, state.definitions, (cardId) => {
       return (
-        isSmallUnit(state.definitions, cardId) &&
+        isSmallUnitOnField(state, cardId) &&
         cardHasKeyword(state.definitions, cardId, "wing")
       );
     });

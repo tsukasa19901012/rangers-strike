@@ -275,6 +275,22 @@ describe("XG1-072 ディケイド キバ", () => {
     s = resolveAll(pick(s, "TST-UNIT-0:a"));
     expect(isDamageCard(s, "player2", "TST-UNIT-0:a")).toBe(true);
   });
+
+  // 2026-12-18 ユーザー報告（?s=HpgUBGJd）「ディケイドキバの能力でSビークルのハズのダークレイダーが選べちゃってる」:
+  // ホールド中の RK-280 ダークレイダーは S ビークルとして扱われ、ユニットではない（R-TGT-01）。rules/pendingChoices.ts の共通の絞り込み。
+  it("XG1-072: 敵軍バトルエリアのホールド中のダークレイダー（Sビークル扱い）は選べない。ほかに S ユニットがいればそれだけが候補", () => {
+    const s = pick(
+      enteredFromRush("XG1-072:kv", {}, { battle: [{ ...inst("RK-280", "dr"), commandHeld: true }, inst("TST-UNIT-0", "a")] }, EXTRA),
+      "accept",
+    );
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:a"]);
+  });
+
+  it("XG1-072: 敵軍バトルエリアにホールド中のダークレイダーしかいなければ、選択は開かずダークレイダーは動かない（?s=HpgUBGJd）", () => {
+    const s = resolveAll(pick(enteredFromRush("XG1-072:kv", {}, { battle: [{ ...inst("RK-280", "dr"), commandHeld: true }] }, EXTRA), "accept"));
+    expect(s.pendingEffectChoice?.effectId).not.toBe("xg1_072_attack_ride_pick");
+    expect(zoneOf(s, "player2", "RK-280:dr")).toBe("battle");
+  });
 });
 
 // ===========================================================================

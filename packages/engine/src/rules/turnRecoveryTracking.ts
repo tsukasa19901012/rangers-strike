@@ -1,5 +1,5 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { GameState, PlayerId } from "../types/game";
-import { isSmallUnit } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 
 /** 捨札から手札へ S ユニットを加えたとき RS-382 用カウンタを増やす。 */
@@ -8,7 +8,7 @@ export function recordSUnitRecoveredFromDiscardToHand(
   playerId: PlayerId,
   cardId: string,
 ): GameState {
-  if (!isSmallUnit(state.definitions, cardId)) return state;
+  if (!isSmallUnitOnField(state, cardId)) return state;
   const player = state.players[playerId];
   const count = (player.sUnitsRecoveredFromDiscardThisTurn ?? 0) + 1;
   return {
@@ -36,7 +36,7 @@ export function syncSUnitsRecoveredFromDiscard(prev: GameState, next: GameState)
     const wasInDiscard = new Set(before.discard.map((c) => c.instanceId));
     const wasInHand = new Set(before.hand.map((c) => c.instanceId));
     const moved = after.hand.filter(
-      (c) => wasInDiscard.has(c.instanceId) && !wasInHand.has(c.instanceId) && isSmallUnit(out.definitions, c.cardId),
+      (c) => wasInDiscard.has(c.instanceId) && !wasInHand.has(c.instanceId) && isSmallUnitOnField(out, c.cardId),
     ).length;
     if (moved === 0) continue;
     const recorded = Math.max(0, (after.sUnitsRecoveredFromDiscardThisTurn ?? 0) - (before.sUnitsRecoveredFromDiscardThisTurn ?? 0));

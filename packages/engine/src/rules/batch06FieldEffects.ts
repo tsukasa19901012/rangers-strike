@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import { rk15RequiredDefender } from "./rk/rk15UnitEffects";
 import type { GameState, PendingBattleEntry, PlayerId } from "../types/game";
 import { openZubazubanKick } from "./legend1/set6NamedEffectsB";
@@ -6,8 +7,8 @@ import {
   cardName,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
-  unitOnlySize, unitSizeOf,
+  unitOnlySize,
+  unitSizeOf,
 } from "../core/catalog";
 import { cardHasKeyword } from "../keywords/cardKeywords";
 import { listZordFusionPartnerIds, resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -53,7 +54,7 @@ export function collectEnemyBattleAtMostBp(
 
 export function collectDiscardSmallUnits(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].discard
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
@@ -109,7 +110,7 @@ function cardHasDslKeyword(cardId: string, keyword: string): boolean {
 export function countOwnFieldSmallUnits(state: GameState, playerId: PlayerId): number {
   const player = state.players[playerId];
   return [...player.rush, ...player.battle].filter((c) =>
-    isSmallUnit(state.definitions, c),
+    isSmallUnitOnField(state, c),
   ).length;
 }
 
@@ -467,7 +468,7 @@ export function applyMegasuringuEnemyRushSBpDebuff(
   let changed = false;
 
   for (const unit of enemy.rush) {
-    if (!isSmallUnit(state.definitions, unit)) {
+    if (!isSmallUnitOnField(state, unit)) {
       kept.push(unit);
       continue;
     }

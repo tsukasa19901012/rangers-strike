@@ -8,7 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
-import { fieldUnitsNow, isUnitNow } from "../unitNow";
+import { fieldUnitsNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { fieldCardMatchesPartner } from "../zord";
 import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
 import type {
@@ -22,7 +22,7 @@ import type {
 } from "../../types/game";
 import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../../core/catalog";
+import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { namesWithAliases } from "../../core/cardNames";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
@@ -405,7 +405,7 @@ export const KUNG_FU_DANCE_EFFECT_ID = "rs443_kung_fu_dance";
 
 function kungFuTargets(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].rush
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
@@ -714,7 +714,7 @@ export function set7AEffectiveSp(state: GameState, playerId: PlayerId, instance:
   const prev = battle[index - 1]!;
   if (
     spanishDanceActive(prev) &&
-    isSmallUnit(state.definitions, instance) &&
+    isSmallUnitOnField(state, instance) &&
     hasFeature(state, playerId, instance, "女") &&
     effectiveBp(state, playerId, prev) >= 5000
   ) {
@@ -1215,7 +1215,7 @@ export function applySet7ABattlePhaseEnd(state: GameState, endingPlayerId: Playe
   });
   if (!fires) return next;
   const targets = next.players[endingPlayerId].battle
-    .filter((c) => isSmallUnit(next.definitions, c))
+    .filter((c) => isSmallUnitOnField(next, c))
     .map((c) => c.instanceId);
   for (const id of targets) {
     if (!next.players[endingPlayerId].battle.some((c) => c.instanceId === id)) continue;
@@ -1333,7 +1333,7 @@ export const LIFE_BIRD_PICK_EFFECT_ID = "rs434_life_bird_pick";
 
 function discardSUnitIds(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].discard
-    .filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && isSmallUnit(state.definitions, c))
+    .filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 

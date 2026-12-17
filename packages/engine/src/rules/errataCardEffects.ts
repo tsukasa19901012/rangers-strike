@@ -5,7 +5,7 @@
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
 import { allCategorySetsMatch } from "./categoryMatch";
-import { fieldUnitsNow } from "./unitNow";
+import { fieldUnitsNow, isSmallUnitOnField } from "./unitNow";
 import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
@@ -15,7 +15,6 @@ import {
   cardName,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
   parsePowerCost,
   unitSizeOf,
 } from "../core/catalog";
@@ -106,13 +105,13 @@ function beginBlayRouzer(state: GameState, ctx: GrantKeywordContext): GameState 
 
 function enemySUnitsToHold(state: GameState, playerId: PlayerId): string[] {
   return fieldUnitsNow(state, opponent(playerId))
-    .filter((c) => !c.commandHeld && isSmallUnit(state.definitions, c))
+    .filter((c) => !c.commandHeld && isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
 function enemyBattleSUnits(state: GameState, playerId: PlayerId): string[] {
   return state.players[opponent(playerId)].battle
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
@@ -442,7 +441,7 @@ const ELECTRO_BEAM_PICK = "ereki_hikari_pick";
 function beginElectroBeam(state: GameState, ctx: GrantKeywordContext): GameState | null {
   // 「相手に選ばれない」ユニット（XG1-074 等）は選べない。ビークルはユニットではない（rules/unitNow.ts）。
   const targets = fieldUnitsNow(state, opponent(ctx.playerId))
-    .filter((c) => isSmallUnit(state.definitions, c) && isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId, ctx.playerId))
+    .filter((c) => isSmallUnitOnField(state, c) && isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId, ctx.playerId))
     .map((c) => c.instanceId);
   if (targets.length === 0) return null;
   return openEffectChoice(state, {
@@ -524,7 +523,7 @@ function beginSenbonKnock(state: GameState, ctx: GrantKeywordContext): GameState
 
 function enemyRushSUnits(state: GameState, enemyId: PlayerId): string[] {
   return state.players[enemyId].rush
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
@@ -1094,7 +1093,7 @@ function resolveKiryoku(state: GameState, playerId: PlayerId, instanceId: string
     };
   }
   const targets = fieldUnitsNow(held, opponent(playerId))
-    .filter((c) => isSmallUnit(held.definitions, c))
+    .filter((c) => isSmallUnitOnField(held, c))
     .map((c) => c.instanceId);
   const cleared = clearPending(held, pending.phasePlayerId);
   const log = logFor(state, playerId, pending.sourceCardId, `${KIRYOKU_HOLD}:${selected.length}`);
@@ -1180,7 +1179,7 @@ const WILD_CYCLONE = "wild_cyclone";
 function beginWildCyclone(state: GameState, ctx: GrantKeywordContext): GameState | null {
   if (state.activePlayer !== ctx.playerId) return null;
   const targets = state.players[opponent(ctx.playerId)].battle
-    .filter((c) => !c.commandHeld && isSmallUnit(state.definitions, c))
+    .filter((c) => !c.commandHeld && isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
   if (targets.length === 0) return null;
   return openEffectChoice(state, {

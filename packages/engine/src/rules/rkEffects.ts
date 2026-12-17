@@ -1,8 +1,8 @@
 import type { GameState, PlayerId } from "../types/game";
-import { isUnitNow } from "./unitNow";
+import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import { addTurnRuleModifier } from "../core/scopedModifiers";
-import { cardName, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
+import { cardName, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { openEffectChoice, startSelectCommandChoice } from "./pendingChoices";
@@ -38,7 +38,7 @@ function openChoice(
 function collectEnemyBattleHeldS(state: GameState, playerId: PlayerId, sourceCardId?: string): string[] {
   const enemyId = opponent(playerId);
   return state.players[enemyId].battle
-    .filter((c) => c.commandHeld && isSmallUnit(state.definitions, c))
+    .filter((c) => c.commandHeld && isSmallUnitOnField(state, c))
     .filter((c) => isSelectableByOpponentEffect(state, playerId, c.instanceId, sourceCardId))
     .map((c) => c.instanceId);
 }
@@ -46,7 +46,7 @@ function collectEnemyBattleHeldS(state: GameState, playerId: PlayerId, sourceCar
 function collectEnemyBattleS(state: GameState, playerId: PlayerId, sourceCardId?: string): string[] {
   const enemyId = opponent(playerId);
   return state.players[enemyId].battle
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .filter((c) => isSelectableByOpponentEffect(state, playerId, c.instanceId, sourceCardId))
     .map((c) => c.instanceId);
 }

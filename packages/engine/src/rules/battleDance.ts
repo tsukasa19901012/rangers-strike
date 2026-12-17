@@ -10,8 +10,9 @@
  *   ライドしたブルービートを戻すと、ジェイクロッサーだけバトルエリアに残っていた）。
  * - 戻したあと RS-441【コサックダンス】の「自軍ユニットがバトルエリアからラッシュエリアに戻るたび」を誘発させる（同じ報告: 誘発しなかった）。
  */
+import { isSmallUnitOnField } from "./unitNow";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { hasOperationEffect, isSmallUnit } from "../core/catalog";
+import { hasOperationEffect } from "../core/catalog";
 import { findInZone, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { markBattleBlocked } from "./turnModifiers";
@@ -31,7 +32,7 @@ export function battleDanceUnits(state: GameState, playerId: PlayerId): CardInst
   const player = state.players[playerId];
   if (!hasOperationEffect(player, "battle_dance", state.definitions)) return [];
   if (xg2ReturnToRushBlocked(state, playerId)) return [];
-  return player.battle.filter((card) => isSmallUnit(state.definitions, card));
+  return player.battle.filter((card) => isSmallUnitOnField(state, card));
 }
 
 export function releasedCommandIds(state: GameState, playerId: PlayerId): string[] {
@@ -57,7 +58,7 @@ export function performBattleDanceRetreat(
   }
 
   const found = findInZone(nextPlayer, "battle", battleInstanceId);
-  if (!found || !isSmallUnit(state.definitions, found.card)) return { error: "invalid_target" };
+  if (!found || !isSmallUnitOnField(state, found.card)) return { error: "invalid_target" };
 
   const vehicleId = found.card.mountedOnInstanceId;
   const vehicle = vehicleId ? nextPlayer.battle.find((c) => c.instanceId === vehicleId) : undefined;
@@ -77,7 +78,7 @@ export function performBattleDanceRetreat(
 /** ホールドするコマンドを2つ選ぶ選択を開く（チェック式の窓）。 */
 export function openBattleDanceHoldChoice(state: GameState, playerId: PlayerId, battleInstanceId: string): Outcome {
   const found = findInZone(state.players[playerId], "battle", battleInstanceId);
-  if (!found || !isSmallUnit(state.definitions, found.card)) return { error: "invalid_target" };
+  if (!found || !isSmallUnitOnField(state, found.card)) return { error: "invalid_target" };
   const ids = releasedCommandIds(state, playerId);
   if (ids.length < 2) return { error: "invalid_command_payment" };
   const choice: PendingEffectChoice = {

@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "./unitNow";
 import type { GameState, PlayerId } from "../types/game";
 import { opponent } from "../core/helpers";
 import {
@@ -7,7 +8,7 @@ import {
   sortCommandZoneForCategoryReduction,
 } from "./zoneCategoryLimit";
 import { openEffectChoice, startMultiCommandChoice } from "./pendingChoices";
-import { getDefinition, isSmallUnit } from "../core/catalog";
+import { getDefinition } from "../core/catalog";
 import { cardHasComboNumber } from "@rangers-strike/cards";
 
 export function beginOpponentHoldByCategoryCount(
@@ -102,7 +103,7 @@ export function beginAssaultVectorDestroy(
     for (const zone of ["rush", "battle"] as const) {
       for (const card of state.players[pid][zone]) {
         const def = getDefinition(state.definitions, card.cardId);
-        if (!def || !isSmallUnit(state.definitions, card)) continue;
+        if (!def || !isSmallUnitOnField(state, card)) continue;
         if (cardHasComboNumber(card.cardId)) continue;
         if (def.comboNumber != null) continue;
         valid.push(card.instanceId);

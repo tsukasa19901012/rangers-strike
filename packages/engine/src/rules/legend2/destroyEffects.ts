@@ -1,10 +1,11 @@
+import { isSmallUnitOnField } from "../unitNow";
 import {
   getConditionalNamedEffect,
   getOnTurnEndNamedEffect,
   IMPLEMENTED_ON_TURN_END_EFFECT_IDS,
 } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../../types/game";
-import { getDefinition, isSmallUnit } from "../../core/catalog";
+import { getDefinition } from "../../core/catalog";
 import { opponent, updatePlayer, turnPlayerOf } from "../../core/helpers";
 import { bounceToHand } from "../bounce";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -49,7 +50,7 @@ export function resolveLegend2OnDestroy(
         for (const card of player.rush) {
           const def = getDefinition(state.definitions, card.cardId);
           if (
-            isSmallUnit(state.definitions, card) &&
+            isSmallUnitOnField(state, card) &&
             !def?.features?.includes("魔法")
           ) {
             toReturn.push(card);
@@ -62,7 +63,7 @@ export function resolveLegend2OnDestroy(
         for (const card of player.battle) {
           const def = getDefinition(state.definitions, card.cardId);
           if (
-            isSmallUnit(state.definitions, card) &&
+            isSmallUnitOnField(state, card) &&
             !def?.features?.includes("魔法") &&
             card.cardId !== cardId
           ) {

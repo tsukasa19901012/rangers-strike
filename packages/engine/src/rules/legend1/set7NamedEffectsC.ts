@@ -29,6 +29,7 @@ import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { fireAkaRedSoulNc } from "./set6AuditFixes";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -101,7 +102,7 @@ function strip(card: Pick<CardInstance, "instanceId" | "cardId">): CardInstance 
 
 function fieldUnits(state: GameState, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
-  return [...p.battle, ...p.rush].filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit");
+  return [...p.battle, ...p.rush].filter((c) => isUnitNow(state, playerId, c));
 }
 
 function inOwnField(state: GameState, playerId: PlayerId, instanceId: string): boolean {

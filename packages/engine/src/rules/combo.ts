@@ -1,5 +1,5 @@
 import { tryXg6OnEnterBattle } from "./xg6/xg6Hooks";
-import { actsAsVehicleNow } from "./unitNow";
+import { actsAsVehicleNow, isSmallUnitOnField } from "./unitNow";
 import { xg6BlocksStrike } from "./xg6/xg6Fields";
 import { tryRm3OnEnterBattle } from "./rm/rm3Effects";
 import { tryXg7OnEnterBattle } from "./xg7/xg7Effects";
@@ -32,7 +32,6 @@ import {
   cardName,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
   isUnit,
   isVehicle,
   unitBp,
@@ -1047,7 +1046,7 @@ export function canStrikeUnit(
     if (instance.cardId === "RM-018") {
       const player = state.players[playerId];
       const otherSUnits = [...player.rush, ...player.battle].filter(
-        (c) => c.instanceId !== instance.instanceId && isSmallUnit(state.definitions, c),
+        (c) => c.instanceId !== instance.instanceId && isSmallUnitOnField(state, c),
       );
       if (otherSUnits.length > 0) return false;
     }

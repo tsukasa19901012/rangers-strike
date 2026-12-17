@@ -28,6 +28,7 @@ import { rk11IsHandSubstitute } from "./rk/rk11Fields";
 import { xg1HoldSubstituteAvailable } from "./xg1/xg1Fields";
 import { xg4FusionSlotWaived, xg4HandSubstituteBudget, xg4HoldForHandSubstitute, xg4IsHandSubstituteMaterial } from "./xg4/xg4Fields";
 import { partnerNameMatches } from "../core/cardNames";
+import { actsAsVehicleInPlayer } from "./unitNow";
 
 /** ゾードアップ素材を取れるゾーン（フィールドのみ、手札不可）。 */
 export type ZordMaterialZone = "rush" | "battle" | "hand";
@@ -1021,6 +1022,15 @@ export function isValidPowerMaterial(
   return isSmallUnit(definitions, card);
 }
 
+/**
+ * ビークルを素材にする追加条件か。そうでなければ、ビークルとして扱っているユニットのカード（ホールド中の RK-280・RK-281・XG2-082 等。
+ * rules/unitNow.ts）は「自軍Sユニット」「特徴「X」を持つ自軍ユニット」などの素材にできない（ビークルはユニットではない）。
+ * 2026-12-18 ユーザー報告（?s=HpgUBGJd、ディケイドキバでホールド中のダークレイダーが選べた）の横展開。
+ */
+function vehicleMaterialCondition(conditionId: string | undefined): boolean {
+  return conditionId === "discard_vehicle_unit" || conditionId === "discard_fusion_vehicle";
+}
+
 export function collectZordMaterials(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
@@ -1032,9 +1042,11 @@ export function collectZordMaterials(
   if (!resolved && !legacy) return [];
 
   const candidates: CardInstance[] = [];
+  const vehicleOk = vehicleMaterialCondition(resolved?.conditionId ?? legacy);
 
   for (const zone of ZORD_MATERIAL_ZONES) {
     for (const card of player[zone]) {
+      if (!vehicleOk && actsAsVehicleInPlayer(player, definitions, card)) continue;
       if (isValidZordUpMaterial(definitions, rushingCardId, rushingInstanceId, card)) {
         candidates.push(card);
       }
@@ -1058,9 +1070,11 @@ export function findZordMaterial(
     return null;
   }
 
+  const vehicleOk = vehicleMaterialCondition(resolveZordUpCondition(definitions, rushingCardId)?.conditionId ?? getZordCondition(rushingCardId));
   for (const zone of ZORD_MATERIAL_ZONES) {
     const found = findInZone(player, zone, materialInstanceId);
     if (!found) continue;
+    if (!vehicleOk && actsAsVehicleInPlayer(player, definitions, found.card)) continue;
     if (
       !isValidZordUpMaterial(
         definitions,

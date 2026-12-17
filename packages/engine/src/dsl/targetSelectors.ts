@@ -2,12 +2,12 @@ import type { EffectChoiceKind, TargetSelector } from "@rangers-strike/cards/dsl
 import { xg3SizeNow } from "../rules/xg3/xg3Fields";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
-import { cardCategories, effectiveBp, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
+import { cardCategories, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { opponent } from "../core/helpers";
 import { findOwnUnit } from "../core/modifiers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { zubaanIsLarge } from "../rules/legend1/set6NamedEffectsB";
-import { isUnitNow } from "../rules/unitNow";
+import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "../rules/unitNow";
 import { powerCostOf } from "../rules/fieldUnitPowerCost";
 
 type FieldZone = keyof Pick<PlayerState, "hand" | "discard" | "power" | "command" | "rush" | "battle">;
@@ -59,11 +59,20 @@ function matchesFilter(
   // ユニットのカードでもビークルとして扱っている間（RK-280・RK-281・XG2-082 のホールド中/ライドされている間、RM-020・RM-023）はユニットではない
   // （rules/unitNow.ts）。「ユニットを選び」の候補に入れない。
   if (filter.cardType === "unit" && ownerId && !isUnitNow(state, ownerId, card)) return false;
+  // 「敵軍ラッシュエリアのSユニットをすべて」（RS-095 旋風神）のように大きさだけを指定した「Sユニット」も同じ
+  // （ホールド中の RK-280 ダークレイダーは S ビークル。2026-12-18 ユーザー報告 ?s=HpgUBGJd の横展開）。
+  if (filter.size && filter.cardType !== "any" && ownerId && actsAsVehicleNow(state, ownerId, card)) return false;
   // 効果でサイズが変わったユニット（RS-255 巨大化爆弾を重ねたユニットは「Lユニット」、「自分か相手のLユニットがあれば、
   // これはLユニットになり」RS-420・RS-672 等）は変わったサイズで判定する。
   if (filter.size && currentSize(state, card) !== filter.size) return false;
   if (filter.maxPowerCost !== undefined && powerCostOf(state, card, 99) > filter.maxPowerCost) {
     return false;
+  }
+  // 「BP3000以下の敵軍ユニット」のように BP を見る絞り込みはユニットだけ（ビークルは BP を持たず、ユニットではない。RS-103 等。
+  // 2026-12-18 ビークル扱いの横展開の sweep で、BP を持たないビークルが「BP○以下」に入っていたのを見つけた）。
+  if ((filter.maxBp !== undefined || filter.minBp !== undefined) && filter.cardType !== "any") {
+    if (def?.type !== "unit") return false;
+    if (ownerId && !isUnitNow(state, ownerId, card)) return false;
   }
   if (filter.maxBp !== undefined && (def?.bp ?? 0) > filter.maxBp) return false;
   if (filter.minBp !== undefined && (def?.bp ?? 0) < filter.minBp) return false;
@@ -218,5 +227,5 @@ export function isValidOwnSmallUnitTarget(
   instanceId: string,
 ): boolean {
   const found = findOwnUnit(state.players[playerId], instanceId);
-  return found !== null && isSmallUnit(state.definitions, found.card);
+  return found !== null && isSmallUnitOnField(state, found.card);
 }

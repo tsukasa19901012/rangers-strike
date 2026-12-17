@@ -6,6 +6,7 @@
  * - 継続効果・誘発（BP、敵軍ラッシュエリアへのアタック、撃破されて捨札になったとき、チャージフェイズにパワーへ置いたとき）。
  * 構成は rules/legend1/set8NamedEffectsD.ts と同じ。
  */
+import { isUnitNow } from "../unitNow";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
@@ -456,7 +457,8 @@ function applyDaishinken(state: GameState, ctx: GrantKeywordContext): GrantKeywo
 export const SURGING_WATER_EFFECT_ID = "rs681_surging_water";
 
 function surgingWaterTargets(state: GameState, playerId: PlayerId): CardInstance[] {
-  return state.players[opponent(playerId)].rush.filter((c) => c.commandHeld && isUnit(state, c.cardId));
+  const enemyId = opponent(playerId);
+  return state.players[enemyId].rush.filter((c) => c.commandHeld && isUnit(state, c.cardId) && isUnitNow(state, enemyId, c));
 }
 
 function applySurgingWater(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {

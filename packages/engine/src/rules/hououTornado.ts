@@ -8,8 +8,8 @@
  * - 相手: 戻した数と同じ数だけ、自分の S ユニット（ラッシュエリア・バトルエリア）を選んで手札に戻す（強制）。
  * 出典: atwiki（RS-209）、grnrngr/faq-card-4 RS-209（コロンを戻されても一度得た SP1 は失わない）。
  */
+import { isSmallUnitOnField } from "./unitNow";
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { isSmallUnit } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 
 export const HOUOU_TORNADO_EFFECT_ID = "houou_tornado";
@@ -17,14 +17,14 @@ export const HOUOU_TORNADO_ENEMY_EFFECT_ID = "houou_tornado_enemy";
 
 function ownRushSmallUnits(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].rush
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
 function fieldSmallUnits(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return [...player.rush, ...player.battle]
-    .filter((c) => isSmallUnit(state.definitions, c))
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 

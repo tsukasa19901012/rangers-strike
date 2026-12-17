@@ -43,6 +43,7 @@ import { rk11KyosukeTreatsAsWritten } from "../rk/rk11Fields";
 import { rk14ActsAsVehicle } from "../rk/rk14Fields";
 import { MULTI_PACK_CARD_ID, TURBO_UNIT_CARD_ID, hasRm1MultiPack, rm1CostNumber, rm1ResidentActive, rm1ResidentCount } from "./rm1Fields";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -191,7 +192,7 @@ export function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId
 
 /** 場のユニット（RK-280・RK-281 のビークルとして扱っているものを除く）。 */
 export function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldCards(state, playerId).filter((c) => isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[playerId], c));
+  return fieldCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
 export function findField(state: Pick<GameState, "players">, playerId: PlayerId, instanceId: string): CardInstance | undefined {

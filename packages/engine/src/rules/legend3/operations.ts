@@ -1,5 +1,6 @@
+import { isMediumUnitOnField } from "../unitNow";
 import type { GameState, PlayerId } from "../../types/game";
-import { getDefinition, isMediumUnit, isUnit } from "../../core/catalog";
+import { getDefinition, isUnit } from "../../core/catalog";
 import { opponent, updatePlayer } from "../../core/helpers";
 import { addTurnRuleModifier, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
@@ -37,7 +38,7 @@ export function resolveAnimalHeart(
   const own = state.players[playerId];
   const maxCount = [...own.rush, ...own.battle].filter((c) => {
     const def = getDefinition(state.definitions, c.cardId);
-    return def?.category === "WB" && isMediumUnit(state.definitions, c);
+    return def?.category === "WB" && isMediumUnitOnField(state, c);
   }).length;
 
   if (maxCount === 0) {

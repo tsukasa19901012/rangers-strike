@@ -43,6 +43,7 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { RK10_GARAI_SP1_RULE, rk10HasInstancePayload, rk10UnitHasResist } from "./rk10Fields";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -177,7 +178,7 @@ function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): Card
 }
 
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldCards(state, playerId).filter((c) => isUnitCard(state, c.cardId));
+  return fieldCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
 function zoneOfField(state: Pick<GameState, "players">, playerId: PlayerId, instanceId: string): "battle" | "rush" | null {

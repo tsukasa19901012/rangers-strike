@@ -5,7 +5,7 @@
  * - `tryResolveSet4Choice` / `trySkipSet4Choice` / `tryConfirmSet4Choice`: このモジュールが開いた選択の解決。
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
-import { isUnitNow } from "../unitNow";
+import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { handLookChoice, lookCtx, openDeckLook } from "../deckLook";
 import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
@@ -18,7 +18,7 @@ import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEf
 import { findCardInField } from "../fieldLookup";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { cardName, effectiveBp, getDefinition, isCounterOperation, isSmallUnit, unitSizeOf } from "../../core/catalog";
+import { cardName, effectiveBp, getDefinition, isCounterOperation, unitSizeOf } from "../../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../../core/helpers";
 import {
   addNextTurnRuleModifier,
@@ -289,7 +289,7 @@ export function reflectBarrierDestroysWinner(
   loserCardId: string,
 ): boolean {
   if (!hasTurnRuleModifier(state.players[winnerOwner], REFLECT_BARRIER_RULE)) return false;
-  return isSmallUnit(state.definitions, winnerCardId) && isSmallUnit(state.definitions, loserCardId);
+  return isSmallUnitOnField(state, winnerCardId) && isSmallUnitOnField(state, loserCardId);
 }
 
 // ---------------------------------------------------------------------------
@@ -949,7 +949,7 @@ export function tryRideRaptorOnRush(
   const raptor = player.operation.find((c) => c.cardId === "RS-180");
   if (!raptor) return state;
   const rushed = findInZone(player, "rush", rushedInstanceId)?.card;
-  if (!rushed || !isSmallUnit(state.definitions, rushed)) return state;
+  if (!rushed || !isSmallUnitOnField(state, rushed)) return state;
   // 「Sユニットをラッシュしたとき」— S ビークル（XG4-049 アクロバッター等）のラッシュでは発動しない。
   if (getDefinition(state.definitions, rushed.cardId)?.type !== "unit") return state;
   // 自軍コマンド（コールのユニットを含む）をホールドしてラッシュしたか。

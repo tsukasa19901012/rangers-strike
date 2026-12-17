@@ -3,9 +3,10 @@
  * 入口は rules/xg4/xg4Effects.ts。継続効果（XG4-027 のライド・XG4-034 のアタックされない・XG4-039 の合体の素材）は rules/xg4/xg4Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
+import { isSmallUnitOnField } from "../unitNow";
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
-import { unitOnlySize, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, isSmallUnit, unitSizeOf } from "../../core/catalog";
+import { unitOnlySize, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
@@ -609,7 +610,7 @@ export function collectXg4bTurnEndQueue(state: GameState, endingPlayerId: Player
   const declared = getRocketBoosterDeclaredName(state, endingPlayerId);
   if (declared) {
     for (const c of p.rush) {
-      if (isUnit(state, c.cardId) && isSmallUnit(state.definitions, c) && cardName(state.definitions, c.cardId) === declared) queue.push(`rocket:${c.instanceId}`);
+      if (isUnit(state, c.cardId) && isSmallUnitOnField(state, c) && cardName(state.definitions, c.cardId) === declared) queue.push(`rocket:${c.instanceId}`);
     }
   }
   for (const c of [...p.battle, ...p.rush]) if (isCard(c.cardId, "XG4-039")) queue.push(`danen:${c.instanceId}`);

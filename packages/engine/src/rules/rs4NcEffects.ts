@@ -20,14 +20,13 @@ import {
   cardCategories,
   effectiveBp,
   getDefinition,
-  isSmallUnit,
   unitEffectiveCategories,
   commandCategoriesOf,
 } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { bounceToHand } from "./bounce";
-import { isUnitNow } from "./unitNow";
+import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { applyUnitLeave } from "./pendingChoices";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
 import { addTurnFeatureModifier, DEUS_GENE_RULE_ID, KIRIGAKURE_RULE_ID, unitFeatures } from "./addedFeatures";
@@ -68,7 +67,7 @@ function fieldUnits(state: GameState, playerId: PlayerId): Array<{ card: CardIns
 }
 
 function countS(state: GameState, playerId: PlayerId): number {
-  return fieldUnits(state, playerId).filter((u) => isSmallUnit(state.definitions, u.card)).length;
+  return fieldUnits(state, playerId).filter((u) => isSmallUnitOnField(state, u.card)).length;
 }
 
 // ---------------------------------------------------------------------------
@@ -128,7 +127,7 @@ function daEnemySUnitIds(state: GameState, playerId: PlayerId): string[] {
   return fieldUnits(state, enemyId)
     .filter(
       (u) =>
-        isSmallUnit(state.definitions, u.card) &&
+        isSmallUnitOnField(state, u.card) &&
         unitEffectiveCategories(state, enemyId, u.card, u.zone).includes("DA") &&
         isSelectableByOpponentEffect(state, playerId, u.card.instanceId, "RS-205", playerId),
     )
@@ -264,7 +263,7 @@ function openTenmaReturn(state: GameState, pending: PendingEffectChoice): GameSt
   const surplus = countS(state, enemyId) - countS(state, ownerId);
   if (surplus <= 0) return state;
   const ids = fieldUnits(state, enemyId)
-    .filter((u) => isSmallUnit(state.definitions, u.card))
+    .filter((u) => isSmallUnitOnField(state, u.card))
     .map((u) => u.card.instanceId);
   return {
     ...state,

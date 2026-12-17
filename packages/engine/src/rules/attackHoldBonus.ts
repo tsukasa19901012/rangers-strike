@@ -12,8 +12,8 @@
  * 複数の効果が同時に使えるとき（RK-186 が超力の下でアタック等）は効果ごとに順に選ぶ。
  * 選択が終わってからアタックの処理（カウンター窓・バトル）を続ける（core/applyAction の battle）。
  */
+import { isSmallUnitOnField } from "./unitNow";
 import { getCardEffect } from "@rangers-strike/cards";
-import { isSmallUnit } from "../core/catalog";
 import { findInZone, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { battleAttackerBpBonus, battleDefenderBp } from "./namedUnitEffects";
@@ -49,7 +49,7 @@ export function listAttackHoldSources(
 ): AttackHoldSource[] {
   const player = state.players[playerId];
   const sources: AttackHoldSource[] = [];
-  if (isSmallUnit(state.definitions, attacker)) {
+  if (isSmallUnitOnField(state, attacker)) {
     for (const op of player.operation) {
       if (getCardEffect(op.cardId)?.effectId !== "super_power") continue;
       sources.push({ sourceCardId: op.cardId, sourceInstanceId: op.instanceId, scope: "battle" });

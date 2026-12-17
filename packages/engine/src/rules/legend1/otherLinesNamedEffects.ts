@@ -603,8 +603,9 @@ function stackUnderKuuga(state: GameState, playerId: PlayerId, selfId: string, c
 function finishKuugaStack(state: GameState, playerId: PlayerId, stackedCount: number, phasePlayerId: PlayerId, keepName = "仮面ライダークウガUF"): GameState {
   if (stackedCount >= 4) return state;
   let next = state;
+  // ビークルとして扱っているユニットのカード（ホールド中の RK-280 等。rules/unitNow.ts）はユニットではないので残る。
   const victims = fieldUnits(next, playerId)
-    .filter((c) => getDefinition(next.definitions, c.cardId)?.type === "unit")
+    .filter((c) => isUnitNow(next, playerId, c))
     .filter((c) => cardName(next.definitions, c.cardId) !== keepName)
     .map((c) => c.instanceId);
   for (const id of victims) {

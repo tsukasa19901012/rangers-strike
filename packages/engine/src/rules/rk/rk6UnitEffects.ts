@@ -31,6 +31,7 @@ import { rk1IsSmallNow } from "./rk1Features";
 import { EXA_BUSTER_RULE } from "./rk6Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -177,10 +178,10 @@ function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): Card
 }
 
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
-  return fieldCards(state, playerId).filter((c) => isUnitCard(state, c.cardId));
+  return fieldCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
-function isSUnit(state: Pick<GameState, "definitions">, card: CardInstance): boolean {
+function isSUnit(state: Pick<GameState, "players" | "definitions">, card: CardInstance): boolean {
   return isUnitCard(state, card.cardId) && rk1IsSmallNow(state, card);
 }
 

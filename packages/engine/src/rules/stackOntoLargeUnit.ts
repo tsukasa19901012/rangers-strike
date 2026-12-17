@@ -18,6 +18,7 @@ import { openEffectChoice } from "./pendingChoices";
 import { namedTextNegated } from "./legend1/set6NamedEffects348";
 import { turnPlayerOf } from "./legend1/set6NamedEffectsB";
 import { isStackOntoLargeCard } from "./stackOntoLargeGrants";
+import { isUnitNow } from "./unitNow";
 
 export const STACK_ONTO_LARGE_EFFECT_ID = "stack_self_onto_l";
 
@@ -42,6 +43,8 @@ export function stackOntoLargeHosts(state: GameState, playerId: PlayerId, selfIn
       if (c.instanceId === selfInstanceId) continue;
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit" || unitSizeOf(state.definitions, c) !== "L") continue;
+      // XG2-082 はホールド状態かライドされている間ビークルとして扱うのでユニットではない（rules/unitNow.ts）。
+      if (!isUnitNow(state, playerId, c)) continue;
       if (unitEffectiveCategories(state, playerId, c, zone).includes("DA")) continue;
       hosts.push(c.instanceId);
     }

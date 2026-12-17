@@ -1,5 +1,5 @@
 import { xg6AttackerBlocked, xg6BlocksAttack, xg6DefenderBlocksAttack } from "../xg6/xg6Fields";
-import { actsAsVehicleNow } from "../unitNow";
+import { actsAsVehicleNow, isSmallUnitOnField } from "../unitNow";
 import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack } from "../xg3/xg3Fields";
 import { set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
 import { rk5AttackerCanAttackRush } from "../rk/rk5Fields";
@@ -611,7 +611,7 @@ export function canAttackDefender(
     }
     if (
       hasUnnamedRule(attacker.card.cardId, "can_attack_enemy_rush_s") &&
-      isSmallUnit(state.definitions, inRush.card)
+      isSmallUnitOnField(state, inRush.card)
     ) {
       return true;
     }
@@ -658,7 +658,7 @@ export function canAttackDefender(
 
   if (
     cannotAttackEnemyBattleS(attacker.card.cardId) &&
-    isSmallUnit(state.definitions, inBattle.card)
+    isSmallUnitOnField(state, inBattle.card)
   ) {
     return false;
   }

@@ -1,9 +1,9 @@
+import { isSmallUnitOnField } from "./unitNow";
 import { hasUnnamedRule } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
 import {
   getDefinition,
-  isSmallUnit,
   isUnit,
   isVehicle,
 } from "../core/catalog";
@@ -63,6 +63,6 @@ export function canVehicleEnterBattleFromRush(
 
   return player.battle.some((c) => {
     const def = getDefinition(state.definitions, c.cardId);
-    return def && isUnit(def) && isSmallUnit(state.definitions, c);
+    return def && isUnit(def) && isSmallUnitOnField(state, c);
   });
 }

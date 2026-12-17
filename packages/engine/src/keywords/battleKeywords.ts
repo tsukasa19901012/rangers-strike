@@ -1,3 +1,4 @@
+import { isLargeUnitOnField, isSmallUnitOnField } from "../rules/unitNow";
 import { xg6GrantsBlast } from "../rules/xg6/xg6Fields";
 import { rm1GrantsScrum } from "../rules/rm/rm1Fields";
 import { xg5BlocksOwnTurnHold, xg5GrantsScrum } from "../rules/xg5/xg5Fields";
@@ -12,7 +13,7 @@ import { sameCanonicalCardName, textHasKeywordNotation } from "@rangers-strike/c
 import type { KeywordNotationLabel } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { cardHasKeyword } from "./cardKeywords";
-import { getDefinition, isLargeUnit, isSmallUnit, unitSizeOf } from "../core/catalog";
+import { getDefinition, unitSizeOf } from "../core/catalog";
 import { loseDamageThreshold } from "../core/createGame";
 import {
   addTurnRestrictionModifier,
@@ -140,7 +141,7 @@ export function taxisSpFloor(
   const def = getDefinition(state.definitions, instance.cardId);
   if (!def || def.type !== "unit") return 0;
   // ルール: R-KW-TAKUS-01 — 対象は指定カテゴリを持つ「S ユニット」だけ。
-  if (!isSmallUnit(state.definitions, instance)) return 0;
+  if (!isSmallUnitOnField(state, instance)) return 0;
   if (!cardCategories(def).includes(taxisCategory)) return 0;
   return 1;
 }
@@ -321,7 +322,7 @@ export function playerHasAllyLargeUnit(
 ): boolean {
   const player = state.players[playerId];
   for (const zone of ["rush", "battle"] as const) {
-    if (player[zone].some((c) => isLargeUnit(state.definitions, c))) {
+    if (player[zone].some((c) => isLargeUnitOnField(state, c))) {
       return true;
     }
   }

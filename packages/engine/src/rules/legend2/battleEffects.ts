@@ -2,12 +2,12 @@ import { activeOnAttackNamedEffect } from "../ncGatedEffects";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
 import {
   getDefinition,
-  isSmallUnit,
   unitBp,
   unitSizeOf,
 } from "../../core/catalog";
 import { findBattleAttacker, findInZone, opponent } from "../../core/helpers";
 import { bounceAllFromZone } from "../bounce";
+import { isSmallUnitOnField } from "../unitNow";
 import { buildLogEntry } from "../../log/formatLog";
 import {
   collectCommandIds,
@@ -31,7 +31,7 @@ export function resolveManeHurricane(
     state,
     enemyId,
     "rush",
-    (card) => isSmallUnit(state.definitions, card),
+    (card) => isSmallUnitOnField(state, card),
   );
   if (!bounced.bounced) {
     return { state, logs: [] };
@@ -206,7 +206,7 @@ export function tryStartLegend2ConditionalChoice(
     case "ghost_absorption": {
       const enemyId = opponent(playerId);
       const targets = state.players[enemyId].discard
-        .filter((c) => isSmallUnit(state.definitions, c))
+        .filter((c) => isSmallUnitOnField(state, c))
         .map((c) => c.instanceId);
       if (targets.length === 0) return null;
       return startSelectUnitChoice(state, {
@@ -241,7 +241,7 @@ export function tryStartLegend2ConditionalChoice(
       const targets = state.players[playerId].battle
         .filter(
           (c) =>
-            isSmallUnit(state.definitions, c) &&
+            isSmallUnitOnField(state, c) &&
             c.instanceId !== card.instanceId,
         )
         .map((c) => c.instanceId);

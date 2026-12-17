@@ -42,6 +42,7 @@ import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -141,7 +142,7 @@ function isUnitCard(state: Pick<GameState, "definitions">, cardId: string): bool
 
 function fieldUnits(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
-  return [...p.battle, ...p.rush].filter((c) => isUnitCard(state, c.cardId));
+  return [...p.battle, ...p.rush].filter((c) => isUnitNow(state, playerId, c));
 }
 
 function findField(state: Pick<GameState, "players">, playerId: PlayerId, instanceId: string): { zone: "battle" | "rush"; card: CardInstance } | undefined {

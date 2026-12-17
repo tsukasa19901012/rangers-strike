@@ -1,3 +1,4 @@
+import { isSmallUnitOnField } from "../rules/unitNow";
 import { canUseKyouryuumaru } from "../rules/legend1/otherLinesNamedEffects";
 import { isXg3ZordUpVehicle } from "../rules/xg3/xg3Fields";
 import { driverCommandRushIds } from "../rules/driverCommandRush";
@@ -37,7 +38,6 @@ import {
   cardCategories,
   getDefinition,
   hasOperationEffect,
-  isSmallUnit,
   isRushable,
   isUnit,
   isVehicle,
@@ -340,14 +340,14 @@ function appendBattleReactionActions(
   for (const card of defender.hand) {
     const effectId = getCounterEffectId(state, playerId, card.instanceId);
     if (effectId === "new_gymnastics") {
-      if (!defenderCard || !isSmallUnit(state.definitions, defenderCard)) continue;
+      if (!defenderCard || !isSmallUnitOnField(state, defenderCard)) continue;
       appendCounterCategoryPaymentActions(state, playerId, card.instanceId, actions);
       if (canExecuteHandCounter(state, playerId, card.instanceId)) {
         actions.push({ type: "play_counter", playerId, instanceId: card.instanceId });
       }
     }
     if (isMechanicNinjaCounter(card.cardId)) {
-      if (!defenderCard || !isSmallUnit(state.definitions, defenderCard)) continue;
+      if (!defenderCard || !isSmallUnitOnField(state, defenderCard)) continue;
       const recruits = collectMechanicNinjaRecruits(state, playerId);
       const options: Array<string | undefined> = recruits.length > 0 ? recruits : [undefined];
       for (const recruit of options) {

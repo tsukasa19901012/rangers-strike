@@ -7,8 +7,9 @@ import { isRm1StackedUnderUnitOperation } from "../rm/rm1Fields";
 import { isXg3StackedUnderUnitCard } from "../xg3/xg3Fields";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
-import { getDefinition, isSmallUnit } from "../../core/catalog";
+import { getDefinition } from "../../core/catalog";
 import { rk12ResidentsNegated } from "./rk12Fields";
+import { isSmallUnitOnField } from "../unitNow";
 
 export const J_POWER_CARD_ID = "RK-013";
 /** RK-079 仮面ライダーの称号（J パワーと同じくユニットの下に重ねる。rules/rk/rk4UnitEffects.ts）。 */
@@ -89,7 +90,8 @@ export function rk1ZoneCardFeatures(state: Pick<GameState, "players" | "definiti
  * いまのサイズが S か（J パワー・RS-255 巨大化爆弾を重ねたユニットは L、RK-154【頭が高い！】で S になった M ユニットは S）。
  * 判定はエンジン全体と同じ core/catalog.ts unitSizeOf（ユーザー決定 2026-10-19、docs/rules/README.md §5.7 p）。
  */
-export function rk1IsSmallNow(state: Pick<GameState, "definitions">, instance: CardInstance): boolean {
-  return isSmallUnit(state.definitions, instance);
+export function rk1IsSmallNow(state: Pick<GameState, "players" | "definitions">, instance: CardInstance): boolean {
+  // RK-281 などはホールド状態かライドされている間ビークルとして扱うので S ユニットではない（rules/unitNow.ts）。
+  return isSmallUnitOnField(state, instance);
 }
 
