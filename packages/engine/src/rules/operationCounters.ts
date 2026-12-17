@@ -2730,6 +2730,12 @@ export function tryLeaveField(
   noteLeaveStarted(intent.instanceId, intent.registerEligible === true || intent.battleOpponentInstanceId !== undefined);
   // XG7-008【アースの戦士】（撃破したユニットを捨札にするかわりに除外する。rules/xg7/xg7Fields.ts）。
   intent = xg7AdjustLeaveIntent(state, intent);
+  // 「ユニットでなくなるとき…その場に留まる」効果（XG2-042 ディケイドCF の※・SK-004 クウガUF【凄まじき戦士】等）は、別の効果の選択が
+  // 開いている間は選択を開けない。そのまま移すと留まれないので、開いている選択が済むまで離場を待たせる（rules/fieldLeaveQueue.ts）。
+  // 2026-12-17: 効果で撃破・手札に戻す選択の解決中（選択がまだ開いている）や、まとめて離すときの2体目以降で留まる効果が出なかった。
+  if (state.pendingEffectChoice && intent.toZone !== "battle" && openUnitStayOnHandReturn({ ...state, pendingEffectChoice: undefined }, intent)) {
+    return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), { ...intent, waitForIdle: true }] }, deferred: true };
+  }
   // RS-303【シティガーディアンズ隊長】: 撃破されたとき、「戦闘員」2体をかわりに捨札にしてもよい。
   const cityGuardians = openCityGuardiansSubstitute(state, intent);
   if (cityGuardians) return { state: cityGuardians, deferred: true };

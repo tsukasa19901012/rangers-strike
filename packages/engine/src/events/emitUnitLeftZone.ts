@@ -4,6 +4,25 @@ import { withSyncedEffectStack } from "../rules/effectStack";
 import { buildUnitLeftZoneEvent } from "./builders";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 
+/** 1回の操作の間に「ユニットでなくなった」イベントを出したカード（rules/leaveAudit.ts が集める）。 */
+let leaveSink: Set<string> | null = null;
+export function collectLeaveEvents<T>(fn: () => T): { value: T; emitted: Set<string> } {
+  const prev = leaveSink;
+  const emitted = new Set<string>();
+  leaveSink = emitted;
+  try {
+    return { value: fn(), emitted };
+  } finally {
+    if (prev) for (const id of emitted) prev.add(id);
+    leaveSink = prev;
+  }
+}
+
+/** いま集めている、この操作で「ユニットでなくなった」イベントを出したカード（集めていなければ null）。 */
+export function leaveEventsSoFar(): ReadonlySet<string> | null {
+  return leaveSink;
+}
+
 export function emitUnitLeftZoneAndResolve(
   state: GameState,
   input: {
@@ -19,6 +38,7 @@ export function emitUnitLeftZoneAndResolve(
     battleOpponentInstanceId?: string;
   },
 ): { state: GameState; logs: string[] } {
+  leaveSink?.add(input.instanceId);
   const event = buildUnitLeftZoneEvent({
     state,
     phasePlayerId: input.phasePlayerId,

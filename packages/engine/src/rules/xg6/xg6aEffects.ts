@@ -24,6 +24,7 @@ import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
+import { deferFieldLeaveForStay } from "../fieldLeaveQueue";
 import { openEffectChoice } from "../pendingChoices";
 import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { patchPlayer } from "../playerPatches";
@@ -140,6 +141,11 @@ export function relocateFieldUnit(
   toZone: "command" | "power" | "exile",
   place: Partial<CardInstance> = {},
 ): GameState {
+  // 相手の効果で除外するときは「場に留まる」効果（ディケイドCF・クウガUF 等）を先に選べるようにする（rules/fieldLeaveQueue.ts）。
+  if (toZone === "exile") {
+    const deferred = deferFieldLeaveForStay(state, ownerId, instanceId, phasePlayerId, "exile");
+    if (deferred) return deferred;
+  }
   const zone = zoneOfField(state, ownerId, instanceId);
   const found = findField(state, ownerId, instanceId);
   if (!zone || !found) return state;

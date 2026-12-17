@@ -399,6 +399,8 @@ export type PendingLeave = {
    * exile: ゲームから除外する（rules/fieldLeaveQueue.ts exileFieldUnit。留まる効果があるときだけここを通る）。
    */
   toZone: "discard" | "power" | "command" | "deck_top" | "deck_bottom" | "battle" | "hand" | "exile";
+  /** 離場のイベントを出さずに場を離れた移動を、留まる効果のために場に戻して並べ直したもの（rules/missedLeaveNet.ts）。開いている効果の選択が済むまで待つ。 */
+  waitForIdle?: boolean;
   /** toZone が power のとき、ウラ向きにしてダメージとして置く（効果のパワー送りでダメージになるもの。留まる効果を見送ったとき）。 */
   powerDamage?: boolean;
   leavingCardId: string;
