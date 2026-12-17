@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxqcw4bk6e",
+  "name": "対戦記録のデッキ（オメデトロフィー・ゴーゴーミキサー・バルパンサー）",
+  "source": "本番の対戦記録 custom:dmxqcw4bk6e",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-021",
+      "count": 1
+    },
+    {
+      "cardId": "RS-171",
+      "count": 2
+    },
+    {
+      "cardId": "RS-173",
+      "count": 3
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 3
+    },
+    {
+      "cardId": "RS-440",
+      "count": 2
+    },
+    {
+      "cardId": "RS-626",
+      "count": 3
+    },
+    {
+      "cardId": "RS-627",
+      "count": 3
+    },
+    {
+      "cardId": "RS-628",
+      "count": 3
+    },
+    {
+      "cardId": "RS-629",
+      "count": 1
+    },
+    {
+      "cardId": "RS-630",
+      "count": 1
+    },
+    {
+      "cardId": "RS-631",
+      "count": 2
+    },
+    {
+      "cardId": "RS-632",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-041",
+      "count": 2
+    },
+    {
+      "cardId": "XP-014",
+      "count": 3
+    }
+  ]
+}
