@@ -238,6 +238,9 @@ npx tsx scripts/cpu-move-hash.ts 5 0 16 > before.txt   # Lv5 の 16 局（Lv1 �
 深い読み（`deepPlan`、試作の Lv6 の教師）は、時間の約 7 割が相手のターンを読む部分、約 3 割が価値ネットワークです。
 深い読みは Lv5 が外した手も全部比べますが、CPU が最後まで払えずに取り消す支払い・ゾード・セットアップ（`cpuWouldCancelProcedure`）は
 候補から除きます（RS-386 で「始める→払えない→取り消す」を 5,000 手以上くり返していました。`src/ai/deepPlanCancelLoop.test.ts`）。
+速くする試しとして、`deepPlan` に `opponentNoSearch`（相手のターンの相手の手を探索なしの CPU で読む）と
+`heuristicInside`（読みの途中は手書きの評価だけ、価値ネットワークは最後の盤面にだけ使う）を足しました（既定は使わない）。
+同じ 193 局面で比べると、両方使うと深い読みの時間は 0.43 倍、`samples: 1` は 0.48 倍です（強さは `cpu-arena.ts --oa` で測ります）。
 
 ## ビルド
 
