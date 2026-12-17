@@ -6,7 +6,7 @@ import { memoizeInSearch } from "../core/searchCache";
 import { opponent } from "../core/helpers";
 import { pickEffectChoice, quickActionPriority } from "./helpers";
 import { isCpuTurn, pickCpuAction, type PickCpuActionOptions } from "./level1";
-import { evaluateState } from "./scoring";
+import { evaluateState, getValueEvaluator, setValueEvaluator } from "./scoring";
 
 export type SearchOptions = {
   maxCandidates?: number;
@@ -463,7 +463,17 @@ export function stopBias(phase: string): number {
  * samples: 相手の手札（と両者の山札の並び）を配り直す回数。candidates: 比べる候補の数の上限（Lv5 は 8）。
  * steps: 候補 1 つ・配り直し 1 回あたりに指し進める手の数の上限（自分のターンの残りと相手の次のターンの合計）。
  */
-export type DeepPlan = { samples: number; candidates: number; steps: number; /** チャージの決定も深い読みで比べる。 */ charge?: boolean };
+export type DeepPlan = {
+  samples: number;
+  candidates: number;
+  steps: number;
+  /** チャージの決定も深い読みで比べる。 */
+  charge?: boolean;
+  /** 試し（速くする、2026-12-17）: 相手のターンの相手の手は探索なしの CPU で読む（深い読みの時間の約 7 割が相手のターン）。 */
+  opponentNoSearch?: boolean;
+  /** 試し（速くする、2026-12-17）: 読みの途中の手選びは手書きの評価だけで行い、価値ネットワークは最後の盤面の評価にだけ使う。 */
+  heuristicInside?: boolean;
+};
 
 /**
  * 候補の手のあと、自分のターンの残りを ownPolicy、相手の次のターンを同じ強さの CPU で指し進め、
@@ -472,7 +482,20 @@ export type DeepPlan = { samples: number; candidates: number; steps: number; /**
 /** 試し: 深い読みの点に、自分のターンの終わりの盤面の評価をこの割合で混ぜる（環境変数 DEEP_MIX、既定 0）。 */
 const DEEP_MIX = Number((typeof process !== "undefined" && process.env?.DEEP_MIX) || 0);
 
-function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd?: { score: number }): GameState {
+const NO_SEARCH_POLICY: PickCpuActionOptions = { enableSearch: false };
+
+function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd?: { score: number }, deep?: DeepPlan): GameState {
+  if (!deep?.heuristicInside) return playThroughOpponentTurnInner(state, playerId, ownPolicy, turn, seed, steps, ownEnd, deep);
+  const evaluator = getValueEvaluator();
+  setValueEvaluator(null);
+  try {
+    return playThroughOpponentTurnInner(state, playerId, ownPolicy, turn, seed, steps, ownEnd, deep);
+  } finally {
+    setValueEvaluator(evaluator);
+  }
+}
+
+function playThroughOpponentTurnInner(state: GameState, playerId: PlayerId, ownPolicy: PickCpuActionOptions, turn: number, seed: number, steps: number, ownEnd: { score: number } | undefined, deep: DeepPlan | undefined): GameState {
   // 配り直しの乱数は根の局面と sample だけで決める（候補どうしで同じ配り方を使い、配り方の運で候補の順位が入れ替わらないように）。
   let current = hideDeckOrder(hideOpponentHand(state, playerId, 0, seed), 0, seed ^ 0x5bd1e995);
   // 試し: DEEP_TURNS=3 で自分の次のターンの終わりまで読む（既定 2: 相手の次のターンの終わり）。
@@ -483,7 +506,7 @@ function playThroughOpponentTurn(state: GameState, playerId: PlayerId, ownPolicy
     const legal = getLegalActions(current);
     const actor = legal[0]?.playerId;
     if (!actor) break;
-    const action = pickCpuAction(current, actor, ownPolicy) ?? legal[0]!;
+    const action = pickCpuAction(current, actor, deep?.opponentNoSearch && actor !== playerId ? NO_SEARCH_POLICY : ownPolicy) ?? legal[0]!;
     const result = applyAction(current, action);
     if (!result.ok) break;
     current = result.state;
@@ -528,7 +551,7 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
     for (let k = 0; k < deep.samples; k++) {
       const seed = (state.turn * 7919 + state.log.length * 31 + (k + 1) * 104_729) | 0;
       const ownEnd = { score: Number.NaN };
-      const after = evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps, DEEP_MIX > 0 ? ownEnd : undefined), playerId);
+      const after = evaluateState(playThroughOpponentTurn(result.state, playerId, ownPolicy, state.turn, seed, deep.steps, DEEP_MIX > 0 ? ownEnd : undefined, deep), playerId);
       total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
     }
     const score = total / deep.samples;

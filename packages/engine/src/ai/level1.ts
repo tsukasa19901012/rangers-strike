@@ -218,6 +218,11 @@ function pickReactionAction(
  */
 const NOT_CANDIDATE_TYPES = new Set<GameAction["type"]>(["cancel_command_payment", "cancel_zord_setup", "cancel_wing_hold", "end_phase"]);
 
+/** 支払いやゾード・セットアップを始める手で、CPU が最後まで払えずに取り消すもの。 */
+function wouldCancelForCpu(state: GameState, playerId: PlayerId, action: GameAction): boolean {
+  return (action.type === "begin_zord_setup" || action.type === "initiate_command_payment") && cpuWouldCancelProcedure(state, playerId, action);
+}
+
 /**
  * 決めた順の候補（collectRushCandidates など）に入っていない合法手。手の種類を列挙して候補を作っていたので、
  * 列挙に無い手（常駐の起動、場のユニットの起動効果、ゾーンからのラッシュ など）は一度も選ばれなかった。
@@ -233,7 +238,7 @@ function remainingActions(
   return dedupeActions(
     actions.filter((a) => {
       if (NOT_CANDIDATE_TYPES.has(a.type) || a.type.startsWith("pass_") || taken.has(JSON.stringify(a))) return false;
-      if (a.type === "begin_zord_setup" || a.type === "initiate_command_payment") return !cpuWouldCancelProcedure(state, playerId, a);
+      if (a.type === "begin_zord_setup" || a.type === "initiate_command_payment") return !wouldCancelForCpu(state, playerId, a);
       if ((a.type === "activate_resident_operation" || a.type === "activate_field_unit_ability") && activatedThisPhase(state, a)) return false;
       if (a.type === "activate_resident_operation" && residentActivationHurts(state, playerId, a)) return false;
       return true;
@@ -368,7 +373,10 @@ function pickByTurnPlan(
   const { pick, rest } = searchWithRemaining(state, playerId, candidates, actions, options, cpuOptions);
   // 深い読み（試作 Lv6）は、Lv5 が候補から外した手（フェイズを終える手など）も含めて全部比べる。
   // 方策ネットワークも、深い読み（教師）と同じ候補の並びで比べる。
-  const ordered = [pick, rest, ...candidates, ...(cpuOptions.deepPlan || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions : [])].filter((a): a is GameAction => a !== null);
+  // ただし支払いやゾード・セットアップを始める手で、CPU が最後まで払えずに取り消すもの（cpuWouldCancelProcedure）は除く
+  // （深い読みの点が配り直しの運で揺れて、「始める→払えない→取り消す」を何千手もくり返していた。RS-386、2026-12-17）。
+  const wide = cpuOptions.deepPlan || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions.filter((a) => !wouldCancelForCpu(state, playerId, a)) : [];
+  const ordered = [pick, rest, ...candidates, ...wide].filter((a): a is GameAction => a !== null);
   return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan) ?? pick;
 }
 

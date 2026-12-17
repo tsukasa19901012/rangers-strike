@@ -45,7 +45,7 @@ export function createValueNet(weights: ValueNetWeights): ValueNet {
   if (weights.mean.length !== dim) throw new Error(`value net expects ${weights.mean.length} features, engine has ${dim}`);
   const mean = Float32Array.from(weights.mean);
   const invStd = Float32Array.from(weights.std, (s) => 1 / s);
-  const layers = weights.layers.map((l) =>
+  const raw = weights.layers.map((l) =>
     typeof l.w === "string"
       ? { out: l.b.length, inp: (l as { inp: number }).inp, w: decodeFloat16(l.w), b: Float32Array.from(l.b) }
       : { out: l.b.length, inp: l.w[0]!.length, w: Float32Array.from(l.w.flat()), b: Float32Array.from(l.b) },
@@ -58,9 +58,25 @@ export function createValueNet(weights: ValueNetWeights): ValueNet {
   const embDim = embed?.dim ?? 0;
   const inputDim = dim + embDim * CARD_ZONES.length;
 
+  // 速くするための並べ替え（2026-12-17、深い読みの時間の約 3 割がこの計算だった）: 重みを [入力][出力] の順に並べ替え、
+  // 0 でない入力ごとに出力の列をまとめて足す（メモリを順に読む）。足す順（入力の番号の順）・倍精度で足して層ごとに
+  // float32 に丸めるのは前と同じなので、結果は前の計算と 1 ビットも変わらない（変わると同じ seed でも選ぶ手が変わる）。
+  const layers = raw.map((l) => {
+    const wt = new Float32Array(l.inp * l.out);
+    for (let o = 0; o < l.out; o++) for (let i = 0; i < l.inp; i++) wt[i * l.out + o] = l.w[o * l.inp + i]!;
+    return { out: l.out, inp: l.inp, wt, b: l.b };
+  });
+  const width = Math.max(inputDim, ...layers.map((l) => Math.max(l.inp, l.out)));
+  // 計算用の作業領域（呼び出しごとに作らない。中で他の評価を呼ばないので使い回せる）。
+  const bufA = new Float32Array(width);
+  const bufB = new Float32Array(width);
+  const acc = new Float64Array(width);
+
   /** slots: ai/cardSlots.ts の枠（この net の語彙の番号、0 は空き）。 */
   const logitFromInputs = (features: Float32Array, slots: Uint16Array | null): number => {
-    let x = new Float32Array(inputDim);
+    let x = bufA;
+    let y = bufB;
+    x.fill(0, 0, inputDim);
     for (let i = 0; i < dim; i++) x[i] = (features[i]! - mean[i]!) * invStd[i]!;
     if (embed && slots) {
       let k = 0;
@@ -76,23 +92,24 @@ export function createValueNet(weights: ValueNetWeights): ValueNet {
         k += n;
       });
     }
-    const nonZero = new Int32Array(Math.max(inputDim, ...layers.map((l) => l.inp)));
     for (let li = 0; li < layers.length; li++) {
-      const { out, inp, w, b } = layers[li]!;
-      // 0 の入力（ReLU で 0 になった中間の値が多い）は足しても変わらないので飛ばす（足す順は同じなので結果も同じ）。
-      let n = 0;
-      for (let i = 0; i < inp; i++) if (x[i] !== 0) nonZero[n++] = i;
-      const y = new Float32Array(out);
-      for (let o = 0; o < out; o++) {
-        let s = b[o]!;
-        const row = o * inp;
-        for (let k = 0; k < n; k++) {
-          const i = nonZero[k]!;
-          s += w[row + i]! * x[i]!;
-        }
-        y[o] = li < layers.length - 1 && s < 0 ? 0 : s;
+      const { out, inp, wt, b } = layers[li]!;
+      for (let o = 0; o < out; o++) acc[o] = b[o]!;
+      // 0 の入力（ReLU で 0 になった中間の値が多い）は足しても変わらないので飛ばす。
+      for (let i = 0; i < inp; i++) {
+        const v = x[i]!;
+        if (v === 0) continue;
+        const base = i * out;
+        for (let o = 0; o < out; o++) acc[o]! += wt[base + o]! * v;
       }
+      const relu = li < layers.length - 1;
+      for (let o = 0; o < out; o++) {
+        const s = acc[o]!;
+        y[o] = relu && s < 0 ? 0 : s;
+      }
+      const t = x;
       x = y;
+      y = t;
     }
     return x[0]!;
   };

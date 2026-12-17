@@ -1,0 +1,66 @@
+// 深い読み（deepPlan）は Lv5 が候補から外した手も全部比べるが、CPU が最後まで払えずに取り消すゾード・セットアップ
+// （RS-386 ラッシュ時の支払い）まで候補に入れていた。読みの点は配り直しの運で揺れるので、「始める→払えない→取り消す」を
+// 5,000 手以上くり返し、1 局 40 分かけて決着しなかった（自己対戦 --seed 13000000 の 2 局目、2026-12-17）。
+// 盤面は自己対戦で実際に指した 441 手を並べ直して作る（fixtures/deepPlanZordCancelLoop.json）。
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { applyAction } from "../core/applyAction";
+import { getLegalActions } from "../core/legalActions";
+import type { GameAction } from "../types/actions";
+import type { GameState } from "../types/game";
+import { createStarterGame } from "../verticalSlice/createStarterGame";
+import { cpuWouldCancelProcedure } from "./helpers";
+import { pickCpuAction, setCpuLevelOverrides } from "./index";
+
+type Replay = { d1: string; d2: string; seed: number; firstPlayer: "player1" | "player2"; actions: GameAction[] };
+
+function loopState(): GameState {
+  const replay = JSON.parse(readFileSync(new URL("./fixtures/deepPlanZordCancelLoop.json", import.meta.url), "utf8")) as Replay;
+  let state = createStarterGame({
+    player1Starter: replay.d1 as never,
+    player2Starter: replay.d2 as never,
+    seed: replay.seed,
+    firstPlayer: replay.firstPlayer,
+  });
+  for (const action of replay.actions) {
+    const result = applyAction(state, action);
+    if (!result.ok) throw new Error(`replay failed: ${result.error}`);
+    state = result.state;
+  }
+  return state;
+}
+
+const isRs386Setup = (a: GameAction) => a.type === "begin_zord_setup" && a.zordInstanceId === "RS-386-68";
+
+describe("深い読みが払えないゾード・セットアップをくり返さない", () => {
+  it("並べ直した盤面では RS-386 のゾード・セットアップが合法だが、CPU は取り消すことになる", () => {
+    const state = loopState();
+    const setup = getLegalActions(state).find(isRs386Setup);
+    expect(setup).toBeDefined();
+    expect(cpuWouldCancelProcedure(state, "player2", setup!)).toBe(true);
+  }, 60_000);
+
+  it("深い読みの Lv6 は取り消すことになるゾード・セットアップを選ばず、支払いの取り消しをくり返さない", () => {
+    setCpuLevelOverrides({ 6: { deepPlan: { samples: 1, candidates: 16, steps: 30 } } });
+    try {
+      let state = loopState();
+      const turn = state.turn;
+      let cancels = 0;
+      for (let step = 0; step < 40 && !state.winner && state.turn === turn; step++) {
+        const legal = getLegalActions(state);
+        if (legal.length === 0) break;
+        const action = pickCpuAction(state, legal[0]!.playerId, 6) ?? legal[0]!;
+        if (step === 0) expect(isRs386Setup(action)).toBe(false);
+        if (action.type === "cancel_command_payment" || action.type === "cancel_zord_setup") cancels++;
+        const result = applyAction(state, action);
+        if (!result.ok) throw new Error(result.error);
+        state = result.state;
+      }
+      expect(cancels).toBeLessThan(2);
+      // ラッシュフェイズを抜けて、ターンが先へ進む。
+      expect(state.turn === turn && state.phase === "rush").toBe(false);
+    } finally {
+      setCpuLevelOverrides({});
+    }
+  }, 300_000);
+});

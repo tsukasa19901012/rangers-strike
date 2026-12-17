@@ -36,7 +36,7 @@ export type CpuLevelConfig = {
   /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
   skipIdleEntry?: boolean;
   /** 深い読みの試作（自己対戦の教師用、遅い。Lv6 には入れていない）: ターン単位の読みを、相手の次のターンまで・手札を配り直して読む深い読みにする（ai/simulation.ts DeepPlan）。 */
-  deepPlan?: { samples: number; candidates: number; steps: number; charge?: boolean };
+  deepPlan?: { samples: number; candidates: number; steps: number; charge?: boolean; opponentNoSearch?: boolean; heuristicInside?: boolean };
   /** 方策ネットワーク（深い読みの手を真似たもの、ai/simulation.ts PolicyPlan）をターン単位の読みの決定とチャージで使う。 */
   policyPlan?: { candidates: number; mode: "pick" | "bonus" | "prior"; weight?: number; top?: number };
 };
