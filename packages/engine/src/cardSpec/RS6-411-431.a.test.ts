@@ -233,6 +233,19 @@ describe("RS-412 冥府神スフィンクス", () => {
     expect(s.players.player2.power.find((c) => c.instanceId === "RS-411:d1")?.faceDown).toBe(true);
   });
 
+  it("RS-412: 【質問には回答を】相手が選べるのは自分自身の「ユニット」だけで、ビークルは選べない（出典: atwiki/page-599「自分自身のユニットを1体選び撃破する」）", () => {
+    // CI の網羅テスト（sweep/vehicleNotUnitFocused）が RM-024・RK-045 を候補に入れていたのを見つけた（2026-12-18）。
+    const s = answer(3, { battle: [inst("TST-UNIT-0", "e1"), inst("RM-024", "v1")], rush: [inst("TST-UNIT-2", "e2")] });
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:e1", "TST-UNIT-2:e2"]);
+  });
+
+  it("RS-412: 【質問には回答を】不正解でも、相手の場にビークルしかなければ撃破はない（出典: atwiki/page-599「自分自身のユニットを1体選び撃破する」）", () => {
+    const t = resolveAll(answer(3, { battle: [inst("RM-024", "v1")], rush: [] }));
+    expect(t.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(t, "player2", "RM-024:v1")).toBe("battle");
+    expect(t.players.player2.power.find((c) => c.instanceId === "RS-411:d1")?.faceDown).toBe(true);
+  });
+
   it("RS-412: 【質問には回答を】不正解で選んだユニットは「撃破」される（スーパーゲキイエローの「撃破されて捨札になったとき」が誘発する）（出典: atwiki/page-599「撃破する」・atwiki/page-510）", () => {
     let s = answer(0, { battle: [inst("RS-427", "sy")], rush: [], discard: [inst("RS-342", "gy")] });
     s = resolveAll(pick(s, "RS-427:sy"), ["RS-342:gy"]);

@@ -4117,8 +4117,13 @@ export function applyEffectChoiceSelect(
         }
         const opponentId = playerId;
         const valid: string[] = [];
+        // 「相手は自分自身のユニットを1体選び撃破」: 本物のビークル（RK-045 等）はユニットでないので選べない（R-TGT-01）。
         for (const zone of ["battle", "rush"] as const) {
-          valid.push(...state.players[opponentId][zone].map((c) => c.instanceId));
+          valid.push(
+            ...state.players[opponentId][zone]
+              .filter((c) => isUnitNow(state, opponentId, c))
+              .map((c) => c.instanceId),
+          );
         }
         if (valid.length === 0) {
           return finishSphinxQuiz(state, pending, meta.powerInstanceId, String(declared));
