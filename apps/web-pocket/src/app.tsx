@@ -44,7 +44,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, matchButtons, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, dialogPilePeek, matchButtons, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ResultView } from "./ResultView";
@@ -580,6 +580,12 @@ export default function App() {
     const faceUp = (card: { cardId: string; hidden?: boolean; kind?: string; rect: { x: number; y: number; w: number; h: number } } | undefined) =>
       card && !card.hidden && card.kind !== "hidden" && card.cardId !== "back" ? { cardId: card.cardId, rect: card.rect, progress: 0 } : null;
     if (gui.dialog && inside(gui.dialog.rect, p)) return faceUp(gui.dialog.cards.find((c) => inside(c.rect, p)));
+    // RS-580: a card of the pile shown enlarged beside the selection window.
+    const pileShown = dialogPilePeek(gui);
+    if (pileShown) {
+      const layout = peekLayout(gui.geometry, pileShown.peek, pileShown.avoid);
+      if (inside(layout.panel, p)) return faceUp(layout.cards.find((c) => inside(c.rect, p)));
+    }
     const shown = peek();
     if (shown && !gui.dialog) {
       const layout = peekLayout(gui.geometry, shown, gui.popup?.rect);
@@ -639,8 +645,10 @@ export default function App() {
     const pileCard = () =>
       gui.menuOpen ? null : pileHit([CPU, HUMAN].map((player) => pileLayout(state, player, webPileRect(gui.geometry, player))), p);
     // A face-up card among the enlarged ones under the pointer (its text goes to the detail panel).
-    const shown = peek();
-    const shownLayout = shown ? peekLayout(gui.geometry, shown, gui.popup?.rect) : null;
+    // RS-580: the pile opened in the selection window is shown enlarged like a pile zone (no other zone is shown under a window).
+    const pileShown = dialogPilePeek(gui);
+    const shown = pileShown?.peek ?? peek();
+    const shownLayout = shown ? peekLayout(gui.geometry, shown, pileShown?.avoid ?? gui.popup?.rect) : null;
     const peekCard = () => (shownLayout ? shownLayout.cards.find((c) => !c.hidden && inside(c.rect, p)) ?? null : null);
     // A tapped zone stays open (a touch ends with a leave) until another tap or hovering another zone.
     if (e.kind === "leave") {
@@ -836,6 +844,12 @@ export default function App() {
       return true;
     }
     if (shownLayout && !covering && inside(shownLayout.panel, p)) return true;
+    // A tap off the open pile's cards and off the window puts the pile away (a tap on its card in the window does too).
+    if (pileShown && gui.dialog && !inside(gui.dialog.rect, p)) {
+      const d = gui.dialog;
+      const open = d.cards.findIndex((c) => c.pile?.open);
+      if (open >= 0) return dispatch({ type: "select", row: d.moreLeft + open, confirm: true });
+    }
     inspect(null);
     // A tap on a pile zone opens what its cards can do (self-rush from the power zone, 常駐 effects);
     // with nothing to do it shows them enlarged (phones have no hover). Any other tap hides them.

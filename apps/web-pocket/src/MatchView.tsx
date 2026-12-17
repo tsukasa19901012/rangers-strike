@@ -640,6 +640,21 @@ function placePeek(g: GuiGeometry, peek: PilePeek, top: number, maxH: number, bo
   return { panel: { x, y, w, h }, title, cards };
 }
 
+/**
+ * RS-580【全てを飲み込む飢餓】: the pile opened by a tap on its face-down card in the selection window, enlarged like a
+ * pile zone (2026-12-17「タップで山札一覧をパワーゾーン等のように表示」). `avoid`: the window, so the cards go above or
+ * below it and its piles and buttons can still be tapped.
+ */
+export function dialogPilePeek(view: GuiView): { peek: PilePeek; avoid: Box } | null {
+  const d = view.dialog;
+  const pile = d?.pileView;
+  if (!d || !pile) return null;
+  return {
+    peek: { key: `pile:${pile.index}:${pile.cardIds.join(",")}`, title: pile.title, cards: pile.cardIds.map((cardId) => ({ cardId, hidden: false })), anchor: pile.anchor, ids: [] },
+    avoid: { x: d.rect.x - 6, y: d.rect.y - 6, w: d.rect.w + 12, h: d.rect.h + 12 },
+  };
+}
+
 /** The enlarged zone's title: text-sm, bold. */
 const PEEK_TITLE_PX = 14;
 const PEEK_TITLE_LINE_H = 18;
@@ -1238,6 +1253,10 @@ export function MatchView(props: {
               {(card) => (
                 <>
                   <Tile tile={card()} rect={card().rect} focused={card().focused} targetable={!card().focused && !card().note} dimmed={false} actionable={false} />
+                  <Show when={card().pile?.open}>
+                    {/* RS-580: the pile whose cards are shown enlarged */}
+                    <View class="absolute rounded-[8] border-[3] border-amber-300" style={at({ x: card().rect.x - 2, y: card().rect.y - 2, w: card().rect.w + 4, h: card().rect.h + 4 })} />
+                  </Show>
                   <Show when={card().order}>
                     {(n) => (
                       <View
@@ -1281,6 +1300,7 @@ export function MatchView(props: {
           </>
         )}
       </Show>
+      <Show when={dialogPilePeek(v())}>{(shown) => <PeekPanel g={g()} peek={shown().peek} avoid={shown().avoid} />}</Show>
 
       <Show when={props.drag}>
         {(drag) => (
