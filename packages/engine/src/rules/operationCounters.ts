@@ -2730,6 +2730,30 @@ export function tryLeaveField(
   noteLeaveStarted(intent.instanceId, intent.registerEligible === true || intent.battleOpponentInstanceId !== undefined);
   // XG7-008【アースの戦士】（撃破したユニットを捨札にするかわりに除外する。rules/xg7/xg7Fields.ts）。
   intent = xg7AdjustLeaveIntent(state, intent);
+  // 場を離れるときに割り込む効果（XG2-042 ディケイドCF の※・SK-004 クウガUF【凄まじき戦士】等の留まる効果、RS-016 ダイノ伝記等の
+  // カウンター、チェイス、かわりに捨札にする効果）は、別の効果の選択が
+  // 開いている間は選択を開けない。そのまま移すと留まれないので、開いている選択が済むまで離場を待たせる（rules/fieldLeaveQueue.ts）。
+  // 2026-12-17: 効果で撃破・手札に戻す選択の解決中（選択がまだ開いている）や、まとめて離すときの2体目以降で留まる効果が出なかった。
+  if (state.pendingEffectChoice && intent.toZone !== "battle" && interceptLeave({ ...state, pendingEffectChoice: undefined }, intent)) {
+    return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), { ...intent, waitForIdle: true }] }, deferred: true };
+  }
+  const intercepted = interceptLeave(state, intent);
+  if (intercepted) return intercepted;
+  const next = finalizeLeavePending(state, intent, false);
+  if (next.pendingRegister) {
+    return { state: next, deferred: true };
+  }
+  if (next.pendingEffectChoice) {
+    return { state: next, deferred: true };
+  }
+  return { state: next, deferred: false };
+}
+
+/**
+ * 場を離れるときに割り込む効果（留まる・かわりに捨札にする・カウンター・チェイス）。割り込むなら、その選択を開いて離場を待たせた state。
+ * なければ null（そのまま離れる）。rules/missedLeaveNet.ts もこれで、場に戻して並べ直すかを決める。
+ */
+export function interceptLeave(state: GameState, intent: LeaveIntent): { state: GameState; deferred: true } | null {
   // RS-303【シティガーディアンズ隊長】: 撃破されたとき、「戦闘員」2体をかわりに捨札にしてもよい。
   const cityGuardians = openCityGuardiansSubstitute(state, intent);
   if (cityGuardians) return { state: cityGuardians, deferred: true };
@@ -2838,14 +2862,7 @@ export function tryLeaveField(
       }
     }
 
-    const next = finalizeLeavePending(state, intent, false);
-    if (next.pendingRegister) {
-      return { state: next, deferred: true };
-    }
-    if (next.pendingEffectChoice) {
-      return { state: next, deferred: true };
-    }
-    return { state: next, deferred: false };
+    return null;
   }
 
   return {

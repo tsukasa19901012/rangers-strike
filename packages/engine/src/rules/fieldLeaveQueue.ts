@@ -11,7 +11,7 @@
 import type { CardInstance, GameState, PendingLeave, PlayerId } from "../types/game";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { moveToExile } from "./exile";
-import { openUnitStayOnHandReturn, tryLeaveField } from "./operationCounters";
+import { interceptLeave, tryLeaveField } from "./operationCounters";
 import { patchPlayer } from "./playerPatches";
 import { applyXg2AfterUnitLeft } from "./xg2/xg2Core";
 
@@ -60,6 +60,7 @@ export function drainQueuedFieldLeaves(state: GameState): GameState {
     const queue = next.queuedFieldLeaves;
     if (!queue || queue.length === 0) break;
     if (leaveBlocked(next)) return next;
+    if (queue[0]!.waitForIdle && next.pendingEffectChoice) return next;
     const [head, ...rest] = queue;
     next = { ...next, queuedFieldLeaves: rest.length > 0 ? rest : undefined };
     const intent = fieldMoveIntent(next, head!.ownerPlayerId, head!.instanceId, head!.phasePlayerId, head!.toZone);
@@ -125,8 +126,8 @@ export function deferFieldLeaveForStay(
 ): GameState | null {
   const intent = fieldMoveIntent(state, ownerId, instanceId, phasePlayerId, toZone);
   if (!intent) return null;
-  const full = { ...intent, ...extra };
-  if (!openUnitStayOnHandReturn({ ...state, pendingEffectChoice: undefined }, full)) return null;
+  const full = { ...intent, ...extra, waitForIdle: true };
+  if (!interceptLeave({ ...state, pendingEffectChoice: undefined }, full)) return null;
   return { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), full] };
 }
 

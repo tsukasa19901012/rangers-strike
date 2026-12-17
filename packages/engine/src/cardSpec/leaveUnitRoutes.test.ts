@@ -17,90 +17,7 @@ import { formatGameLog } from "../log/formatLog";
 import { canUse, payAndUse } from "./RS1-024-046.helpers";
 import { legal, tryAct } from "./RS8-560-581.helpers";
 import type { GameAction } from "../types/actions";
-
-type Cat = "WB" | "MA" | "OT" | "ET" | "DA";
-const HOST_ID = "SPEC-HOST";
-const HOST = sUnit(HOST_ID, { category: ["WB", "ET"], bp: 1000, powerCost: 3, comboNumber: 3, features: ["怪人", "男"] } as never);
-const HOST_L = sUnit("SPEC-HOST-L", { category: "WB", bp: 4000, powerCost: 3, size: "L", sp: 1 } as never);
-const EXTRA: CardDefinition[] = [HOST, HOST_L];
-const OWNER: PlayerId = "player2";
-
-type Zone = "hand" | "discard" | "power" | "command" | "rush" | "battle" | "operation" | "deck" | "exile";
-function where(s: GameState, playerId: PlayerId, instanceId: string): Zone | "stacked" | null {
-  const p = s.players[playerId];
-  for (const zone of ["hand", "discard", "power", "command", "rush", "battle", "operation", "deck", "exile"] as const) {
-    const list = (p as unknown as Record<string, CardInstance[] | undefined>)[zone] ?? [];
-    if (list.some((c) => c.instanceId === instanceId)) return zone;
-    if (list.some((c) => c.stackedCards?.some((x) => x.instanceId === instanceId))) return "stacked";
-  }
-  return null;
-}
-
-function patch(s: GameState, playerId: PlayerId, f: (p: GameState["players"]["player1"]) => GameState["players"]["player1"]): GameState {
-  return { ...s, players: { ...s.players, [playerId]: f(s.players[playerId]) } };
-}
-
-/** 自軍（player1）のターンのラッシュフェイズにする。 */
-function toPlayer1(s: GameState): GameState {
-  return { ...s, activePlayer: "player1", phase: "rush", pendingEffectChoice: undefined };
-}
-
-/** 対象ユニットを敵軍バトルエリアに置き直す（重ねた組の記録は instanceId で結ばれているのでそのまま）。 */
-function intoBattle(s: GameState, unitId: string): GameState {
-  return patch(s, OWNER, (p) => {
-    const c = p.rush.find((x) => x.instanceId === unitId);
-    return c ? { ...p, rush: p.rush.filter((x) => x.instanceId !== unitId), battle: [c, ...p.battle] } : p;
-  });
-}
-
-// ---------------------------------------------------------------------------
-// エリアを離れる手段（player1 が player2 のユニットに対して行う）
-// ---------------------------------------------------------------------------
-type Finish = (s: GameState) => GameState;
-type Route = { name: string; to: Zone; run: (s: GameState, unitId: string, finish?: Finish) => GameState };
-
-function pickIf(s: GameState, id: string): GameState {
-  return choiceIds(s).includes(id) ? pick(s, id) : s;
-}
-
-function useOp(s: GameState, opId: string, cat: Cat, cost: number, unitId: string, finish?: Finish, p1: Partial<GameState["players"]["player1"]> = {}): GameState {
-  const ready = patch(s, "player1", (p) => ({ ...p, hand: [inst(opId, "op")], command: releasedCat(cat, 1, `r${cat}`), power: powerCards(cost, "rpw"), ...p1 }));
-  const r = playOp(ready, "player1", `${opId}:op`, unitId);
-  const t = pickIf(r.state, unitId);
-  return finish ? finish(t) : resolveAll(t, [unitId]);
-}
-
-function useNc(s: GameState, unitCardId: string, position: number, unitId: string, finish?: Finish): GameState {
-  const ready = patch({ ...s, phase: "battle" }, "player1", (p) => ({ ...p, battle: fillers(position - 1), rush: [inst(unitCardId, "nc")] }));
-  const t = pickIf(enter(ready, `${unitCardId}:nc`), unitId);
-  return finish ? finish(t) : resolveAll(t, [unitId]);
-}
-
-export const ROUTES: Route[] = [
-  {
-    name: "バトルで撃破されて捨札",
-    to: "discard",
-    run: (s, u, finish) => {
-      const ready = patch({ ...s, phase: "battle" }, "player1", (p) => ({ ...p, battle: [inst("TST-UNIT-7", "atk")] }));
-      const t = attack(ready, "TST-UNIT-7:atk", u, "player1");
-      return finish ? finish(t) : resolveAll(toLeave(t));
-    },
-  },
-  { name: "RS-245 ガオメインバスター（効果で撃破されて捨札）", to: "discard", run: (s, u, f) => useOp(s, "RS-245", "WB", 5, u, f) },
-  {
-    name: "RS-458 ニンジャホワイト（持ち主の手札に戻る）",
-    to: "hand",
-    run: (s, u, f) => useNc(patch(s, OWNER, (p) => ({ ...p, power: p.power.filter((c) => !c.faceDown && c.cardId !== "TST-P") })), "RS-458", 4, u, f),
-  },
-  { name: "RS-007 ダイナマイトパワー（持ち主のコマンドゾーンにホールド状態で置かれる）", to: "command", run: (s, u, f) => useOp(s, "RS-007", "ET", 6, u, f) },
-  { name: "XG5-016 シグナルキャノン（持ち主のパワーゾーンに送られる）", to: "power", run: (s, u, f) => useOp(s, "XG5-016", "OT", 4, u, f) },
-  { name: "XG7-011 ハリケンレッド（持ち主の山札の上に戻る）", to: "deck", run: (s, u, f) => useNc(s, "XG7-011", 5, u, f) },
-  {
-    name: "XG5-058 ロイヤルストレートフラッシュ（ゲームから除外）",
-    to: "exile",
-    run: (s, u, f) => useOp(s, "XG5-058", "WB", 6, u, f, { deck: [...fillers(5, "dk").map((c) => ({ ...c, cardId: "TST-UNIT-7" })), ...deckCards(3, "rest")] }),
-  },
-];
+import { EXTRA, HOST_ID, OWNER, ROUTES, faceDown, intoBattle, KR_POWER, opStack, patch, stayFinish, toPlayer1, useNc, useOp, where, type Cat, type Finish, type Route, type Zone } from "./leaveRoutes.helpers";
 
 // ---------------------------------------------------------------------------
 // 重ねる側のカード
@@ -120,20 +37,6 @@ const OP_STACKS: { id: string; cat: Cat; cost: number; cardTo: Zone }[] = [
   { id: "XG4-006", cat: "WB", cost: 5, cardTo: "hand" },
 ];
 
-function opStack(id: string, cat: Cat, cost: number): GameState {
-  const s = st(
-    {
-      phase: "rush",
-      activePlayer: OWNER,
-      player1: { deck: deckCards(8) },
-      player2: { deck: deckCards(8, "e"), hand: [inst(id, "op")], command: releasedCat(cat, 1, "e"), power: powerCards(cost + 1, "epw"), battle: [inst(HOST_ID, "h")] },
-    },
-    EXTRA,
-  );
-  const r = playOp(s, OWNER, `${id}:op`, `${HOST_ID}:h`);
-  if (!r.ok) throw new Error(`${id}: ${r.error}`);
-  return toPlayer1(intoBattle(resolveAll(pickIf(r.state, `${HOST_ID}:h`), [`${HOST_ID}:h`]), `${HOST_ID}:h`));
-}
 
 describe("オペレーションで重ねたユニットがエリアを離れると、そのカードも離れる", () => {
   for (const c of OP_STACKS) {
@@ -199,27 +102,11 @@ it("手段の確認: 重ねていない S ユニットはどの手段でもそ�
 // ---------------------------------------------------------------------------
 // 「ユニットでなくなるとき、…その場に留まる（留める）」— どの離れ方でも留まるかを選べ、選ぶと場に残る
 // ---------------------------------------------------------------------------
-/** 留まる効果の選択が出たら受ける（コストのカード選び・確定も続けて行う）。ほかの選択は既定どおり解決する。 */
-function stayFinish(stayCardId: string, unitId: string): Finish {
-  return (s0) => {
-    let n = settleAll(s0);
-    for (let i = 0; i < 16; i++) {
-      const p = n.pendingEffectChoice;
-      if (!p) break;
-      const before = n;
-      n = settleAll(p.sourceCardId === stayCardId ? accept(n, p.validInstanceIds.includes(unitId) ? unitId : undefined) : drain(n, p.playerId, [unitId]));
-      if (n === before) break;
-    }
-    return n;
-  };
-}
 
 const fieldOf = (s: GameState, id: string) => where(s, OWNER, id);
 const moved = (s: GameState, id: string) => fieldOf(s, id) !== "battle";
 
 type Stay = { id: string; unit: () => CardInstance; p2?: () => Partial<GameState["players"]["player1"]>; check: (s: GameState) => void };
-const KR_POWER = () => ({ ...inst("XG1-077", "kr"), faceDown: false });
-const faceDown = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ instanceId: `TST-OP:${prefix}${i}`, cardId: "TST-OP", faceDown: true }));
 
 const STAYS: Stay[] = [
   {

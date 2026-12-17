@@ -13,8 +13,8 @@ import { getDefinition, unitSizeOf } from "../../core/catalog";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
-import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
-import { fieldUnits, findField, stripForZone, zoneOfField } from "../rm/rm1Effects";
+import { exileFieldUnit as exileFieldUnitCommon } from "../fieldLeaveQueue";
+import { fieldUnits } from "../rm/rm1Effects";
 
 export type ChoiceOutcome = { state: GameState; log?: string } | { error: string };
 export type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
@@ -126,29 +126,8 @@ export function fieldCopies(state: Pick<GameState, "players">, playerId: PlayerI
  * 離場の通知（emitUnitLeftZone）を通す。
  */
 export function exileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
-  const zone = zoneOfField(state, ownerId, instanceId);
-  const found = findField(state, ownerId, instanceId);
-  if (!zone || !found) return state;
-  const moved = patchPlayer(state, ownerId, (p) => {
-    const strip = (cards: CardInstance[]) =>
-      cards.filter((c) => c.instanceId !== instanceId).map((c) => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c));
-    return {
-      ...p,
-      [zone]: strip(p[zone]),
-      exile: [...(p.exile ?? []), stripForZone(found)],
-      discard: [...p.discard, ...(found.stackedCards ?? []).map(stripForZone)],
-    };
-  });
-  const left = emitUnitLeftZoneAndResolve(moved, {
-    ownerPlayerId: ownerId,
-    instanceId,
-    cardId: found.cardId,
-    fromZone: zone,
-    toZone: "exile",
-    phasePlayerId,
-    destroyed: false,
-  });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
+  // 共通の除外（rules/fieldLeaveQueue.ts）に通す。2026-12-17: ここだけ別の処理で、「場に留まる」効果（ディケイドCF・クウガUF 等）が出なかった。
+  return exileFieldUnitCommon(state, ownerId, instanceId, phasePlayerId);
 }
 
 /** 場のユニット（両軍）。 */

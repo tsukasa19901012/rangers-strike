@@ -14,6 +14,7 @@ import { cardCategories, getDefinition, parsePowerCost, unitOnlySize, unitSizeOf
 import { countAvailablePower } from "../../core/power";
 import { effectivePowerCost, opponent, drawOne, turnPlayerOf } from "../../core/helpers";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
+import { exileFieldUnit as exileFieldUnitCommon } from "../fieldLeaveQueue";
 import { openEffectChoice } from "../pendingChoices";
 import { patchPlayer, grantSpOverrideOnPlayer } from "../playerPatches";
 import { planEffectRush, startEffectRush } from "../effectRush";
@@ -553,17 +554,8 @@ KEYWORDS["XG3-012::senko_seijuken"] = (state, ctx) => {
 
 /** 場のユニットをゲームから除外する（撃破ではない）。 */
 export function exileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
-  const zone = zoneOfField(state, ownerId, instanceId);
-  const found = zone ? state.players[ownerId][zone].find((c) => c.instanceId === instanceId) : undefined;
-  if (!zone || !found) return state;
-  const moved = patchPlayer(state, ownerId, (p) => ({
-    ...p,
-    [zone]: p[zone].filter((c) => c.instanceId !== instanceId).map((c) => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c)),
-    exile: [...(p.exile ?? []), stripForZone(found)],
-    discard: [...p.discard, ...(found.stackedCards ?? []).map(stripForZone)],
-  }));
-  const left = emitUnitLeftZoneAndResolve(moved, { ownerPlayerId: ownerId, instanceId, cardId: found.cardId, fromZone: zone, toZone: "exile", phasePlayerId, destroyed: false });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
+  // 共通の除外（rules/fieldLeaveQueue.ts）に通す。2026-12-17: ここだけ別の処理で、「場に留まる」効果（ディケイドCF・クウガUF 等）が出なかった。
+  return exileFieldUnitCommon(state, ownerId, instanceId, phasePlayerId);
 }
 
 CHOICE_RESOLVERS[GINGA_EFFECT_ID] = (state, playerId, instanceId) => {
