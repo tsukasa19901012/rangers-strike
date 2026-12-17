@@ -60,7 +60,7 @@ import {
   rk9HasInstancePayload,
 } from "./rk9Fields";
 import { powerCostOf } from "../fieldUnitPowerCost";
-import { isUnitNow } from "../unitNow";
+import { isUnitNow, isVehicleNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -186,10 +186,6 @@ function ctxBase(ctx: GrantKeywordContext): BaseCtx {
 
 function isUnitCard(state: Pick<GameState, "definitions">, cardId: string): boolean {
   return getDefinition(state.definitions, cardId)?.type === "unit";
-}
-
-function isVehicleCard(state: Pick<GameState, "definitions">, cardId: string): boolean {
-  return getDefinition(state.definitions, cardId)?.type === "vehicle";
 }
 
 function fieldCards(state: Pick<GameState, "players">, playerId: PlayerId): CardInstance[] {
@@ -826,7 +822,8 @@ function moleRiders(state: GameState, enemyId: PlayerId, vehicleId: string): str
 function applyMole(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].rush
-    .filter((c) => isVehicleCard(state, c.cardId) && unitSizeOf(state.definitions, c) === "S" && !ridden(state, enemyId, c.instanceId) && selectableEnemy(state, ctx.playerId, "RK-180", c))
+    // ホールド状態の RK-280 等（Sビークルとして扱う）も選べる（unitNow.ts isVehicleNow）。
+    .filter((c) => isVehicleNow(state, enemyId, c) && unitSizeOf(state.definitions, c) === "S" && !ridden(state, enemyId, c.instanceId) && selectableEnemy(state, ctx.playerId, "RK-180", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk180:no_targets" };
   return {

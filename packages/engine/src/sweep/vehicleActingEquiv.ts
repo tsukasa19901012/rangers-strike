@@ -9,7 +9,6 @@
  *
  * 違っても正しいもの（KNOWN_DIFFERENCES）:
  * - 本物のビークルの側だけの事情（カード名・必要パワーが違うので、名前や必要パワーを見る効果で結果が変わる）。
- * - 「ビークル」を選ぶ・数える効果（ビークルとして扱うカードも選べるべき側。別の対応）。
  */
 import type { CardInstance, GameState } from "../types/game";
 import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, type DriveResult, type Tweak } from "./effectBoard";
@@ -28,7 +27,8 @@ const SLOTS_ALL: Record<"o" | "e", Slot[]> = {
     { zone: "rush", a: "XG2-082", b: "RS-570", tag: "el" },
   ],
 };
-const mkTweak = (side: "a" | "b", keepOwnBattle: boolean): Tweak => (s) => {
+/** 両軍のバトルエリア・ラッシュエリアに、ホールド状態の RK-281・RK-280・XG2-082（a）か本物のビークル RK-045・RS-570（b）を置く。 */
+export const mkTweak = (side: "a" | "b", keepOwnBattle: boolean): Tweak => (s) => {
   const add = (pid: "player1" | "player2", k: "o" | "e") => {
     const p = s.players[pid];
     const battle = [...p.battle];
@@ -66,17 +66,6 @@ export const KNOWN_DIFFERENCES: Record<string, string> = {
   "RK-046": "本物のビークル RK-045 の名前を見る（オートバジン）",
   "RS-571": "必要パワー・名前が違う本物のビークルを素材に選ぶ",
   "SX-006": "必要パワーを満たしていない S ビークルを捨札にする（本物のビークルの必要パワーで結果が変わる）",
-  "RK-180": "ビークルを選ぶ効果",
-  "RK-324": "追加条件の素材がビークル",
-  "RM-026": "ビークルを選ぶ効果",
-  "RS-387": "ビークルを選ぶ効果",
-  "XG2-025": "ビークルを選ぶ効果",
-  "XG2-026": "ビークルを選ぶ効果",
-  "XG2-027": "ビークルを選ぶ効果",
-  "XG2-072": "追加条件の素材がビークル",
-  "XG4-013": "ビークルを選ぶ効果",
-  "XG4-014": "ビークルを選ぶ効果",
-  "XG6-037": "ビークルを選ぶ効果",
 };
 
 /** 全カード（場に出るカードとオペレーション）を of 個に分けた part 番目（1 から）を比べ、違ったものを返す。 */

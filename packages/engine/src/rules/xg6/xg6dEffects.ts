@@ -21,6 +21,7 @@
  *   ライドしていたユニットをラッシュエリアへ戻す（RC は発動しない。atwiki コメント欄）。
  * - ターンが変わるか場を離れたら元のカードに戻す（ライドしているユニットがいればライドを外す。rules/xg6/xg6Hooks.ts の後処理）。
  */
+import { isVehicleNowOnField } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
@@ -46,8 +47,9 @@ function fieldOf(state: Pick<GameState, "players">, playerId: PlayerId): CardIns
   return [...state.players[playerId].rush, ...state.players[playerId].battle];
 }
 
+/** S ビークル（ホールド状態のダークレイダーなど、Sビークルとして扱うユニットのカードも。unitNow.ts isVehicleNowOnField）。 */
 function isSmallVehicle(state: GameState, card: CardInstance): boolean {
-  return getDefinition(state.definitions, card.cardId)?.type === "vehicle" && unitSizeOf(state.definitions, card) === "S";
+  return isVehicleNowOnField(state, card) && unitSizeOf(state.definitions, card) === "S";
 }
 
 /** 【振り切るぜ】で選べる S ビークル（両軍の場。ライド中も。これ自身は除く。U-30）。 */
