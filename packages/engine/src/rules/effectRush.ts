@@ -635,8 +635,10 @@ function placeUnit(state: GameState, instanceId: string, executedCondition = fal
  */
 export function recordEffectZordMaterials(state: GameState, before: PlayerState, after: PlayerState, card: CardInstance, chosen: string[]): PlayerState {
   const discardBefore = new Set(before.discard.map((c) => c.instanceId));
+  const collateral = zordCollateralStackedIds(before, chosen);
   const discarded = after.discard
     .filter((c) => !discardBefore.has(c.instanceId))
+    .filter((c) => !collateral.has(c.instanceId))
     .filter((c) => !rk11IsHandSubstitute(state, before.hand, c, card.cardId))
     .map((c) => c.instanceId);
   const { lastZordDiscard: _d, lastZordExecuted: _e, ...rest } = after;
@@ -650,6 +652,30 @@ export function recordEffectZordMaterials(state: GameState, before: PlayerState,
   const firstMaterial = chosen.map((id) => findAnyCard(before, id)).find((c): c is CardInstance => !!c);
   if (firstMaterial) next = withMaterialCardId(next, card.instanceId, firstMaterial.cardId);
   return next;
+}
+
+/**
+ * 追加条件で選んだカードに重なっていて、一緒に捨札になったカード（選んだカードそのものではないもの）。
+ * 「この追加条件で捨札にしたカード」には含めない。重ねたカードが捨札になるのは、置き場を離れたカード自身の効果やルール
+ * （RK-080 超変身「これが常駐置き場を離れるとき、重ねたカードはすべて捨札になる。」・RK-013 Jパワー等）によるもので、
+ * 追加条件で捨札にしたのではないため。
+ * 2026-12-19: アークルでクウガUFを出すとき追加条件で超変身を選ぶと、超変身に重なっていたカードまで「捨札にしたカード」として
+ * 数えられ、UF の下に全部重なった（X の不具合報告 ?s=DPbVXsqb）。
+ */
+export function zordCollateralStackedIds(before: PlayerState, chosen: readonly string[]): Set<string> {
+  const picked = new Set(chosen);
+  const out = new Set<string>();
+  const zones = ["hand", "rush", "battle", "operation", "command", "power", "discard", "deck", "exile"] as const;
+  const walk = (cards: readonly CardInstance[]) => {
+    for (const c of cards) {
+      for (const s of c.stackedCards ?? []) {
+        if (!picked.has(s.instanceId)) out.add(s.instanceId);
+      }
+      if (c.stackedCards?.length) walk(c.stackedCards);
+    }
+  };
+  for (const z of zones) walk((before[z] ?? []) as CardInstance[]);
+  return out;
 }
 
 /** 素材のカード（どのゾーンからでも。重ねたカードも探す）。 */
