@@ -621,6 +621,7 @@ export function pickBestByTurnPlan(
   maxCandidates = 8,
   deep?: DeepPlan,
   policy?: PolicyPlan,
+  closeDeep?: CloseDeepPlan,
 ): GameAction | null {
   if (deep) {
     const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
@@ -652,6 +653,7 @@ export function pickBestByTurnPlan(
   let best: GameAction | null = ordered[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
   const seen: DeepPlanCandidate[] | null = turnPlanObserver ? [] : null;
+  const scored: { action: GameAction; score: number }[] = [];
   let chosen = -1;
   let complete = true;
   for (const action of ordered) {
@@ -665,6 +667,7 @@ export function pickBestByTurnPlan(
     }
     const score = evaluateState(end, playerId) + (action.type === "end_phase" ? stopBias(state.phase) : 0) + (bonus?.get(action) ?? 0);
     seen?.push({ action, after: result.state, score });
+    scored.push({ action, score });
     if (score > bestScore) {
       bestScore = score;
       best = action;
@@ -673,5 +676,23 @@ export function pickBestByTurnPlan(
   }
   // 予算が尽きて読めなかった候補がある決定は、教師にしない（読まなかった手を悪い手として教えてしまう）。
   if (turnPlanObserver && seen && complete && seen.length > 1 && chosen >= 0) turnPlanObserver(state, playerId, seen, chosen);
+  if (closeDeep && scored.length > 1) {
+    const close = closeDeepCandidates(scored, closeDeep);
+    if (close) return pickBestByDeepPlan(state, playerId, close, ownPolicy, { ...closeDeep, candidates: close.length }) ?? best;
+  }
   return best;
+}
+
+/**
+ * 迷う場面だけ深く読む（Lv7 の試し、2026-12-18）。ターン単位の読みの一番と二番の点の差が margin より小さいときだけ、
+ * 点の上位 top 手を深い読み（DeepPlan: 相手の次のターンの終わりまで、手札を配り直して）で比べ直す。
+ * 点がまったく同じ（指したあとの盤面が同じなど）ときは読み直さない。決着する手があるときも読み直さない。
+ */
+export type CloseDeepPlan = Omit<DeepPlan, "candidates" | "charge"> & { margin: number; top: number };
+
+export function closeDeepCandidates(scored: { action: GameAction; score: number }[], plan: CloseDeepPlan): GameAction[] | null {
+  const sorted = [...scored].sort((a, b) => b.score - a.score);
+  const gap = sorted[0]!.score - sorted[1]!.score;
+  if (!(gap > 0) || gap >= plan.margin || Math.abs(sorted[0]!.score) >= 50_000) return null;
+  return sorted.slice(0, Math.max(2, plan.top)).map((x) => x.action);
 }

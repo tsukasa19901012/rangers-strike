@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { applyAction } from "../core/applyAction";
+import { getLegalActions, isLegalAction } from "../core/legalActions";
+import { createStarterGame } from "../verticalSlice/createStarterGame";
+import type { GameAction } from "../types/actions";
+import { pickCpuAction } from "./level1";
+import { closeDeepCandidates, setDeepPlanObserver, type DeepPlanCandidate } from "./simulation";
+import { getCpuLevelConfig } from "./types";
+
+const act = (id: string) => ({ type: "end_phase", playerId: "player1", id }) as unknown as GameAction;
+const plan = { samples: 1, steps: 40, margin: 1000, top: 3 };
+
+afterEach(() => setDeepPlanObserver(null));
+
+describe("迷う場面だけ深く読む（closeDeep）", () => {
+  it("一番と二番の点の差が margin 未満のときだけ、上位 top 手を点の順に返す", () => {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map(act);
+    expect(closeDeepCandidates([{ action: a!, score: 10 }, { action: b!, score: 900 }, { action: c!, score: 500 }, { action: d!, score: -3000 }], plan)).toEqual([b, c, a]);
+    // 差が大きい・同点（盤面が同じ）・決着する手があるときは読み直さない。
+    expect(closeDeepCandidates([{ action: a!, score: 0 }, { action: b!, score: 2000 }], plan)).toBeNull();
+    expect(closeDeepCandidates([{ action: a!, score: 700 }, { action: b!, score: 700 }], plan)).toBeNull();
+    expect(closeDeepCandidates([{ action: a!, score: 100_000 }, { action: b!, score: 99_500 }], plan)).toBeNull();
+  });
+
+  it("Lv6 に closeDeep を付けても合法手だけを指し、迷う決定だけ深い読みにかける", () => {
+    const seen: DeepPlanCandidate[][] = [];
+    setDeepPlanObserver((_s, _p, candidates) => seen.push(candidates));
+    const options = { ...getCpuLevelConfig(6), closeDeep: plan };
+    let state = createStarterGame({ player1Starter: "abarenoh", player2Starter: "magiking", seed: 21, firstPlayer: "player1" });
+    for (let i = 0; i < 150 && !state.winner; i++) {
+      const legal = getLegalActions(state);
+      if (legal.length === 0) break;
+      const playerId = legal[0]!.playerId;
+      const action = pickCpuAction(state, playerId, playerId === "player1" ? options : { enableSearch: false });
+      expect(action).not.toBeNull();
+      expect(isLegalAction(state, action!)).toBe(true);
+      const result = applyAction(state, action!);
+      expect(result.ok).toBe(true);
+      if (result.ok) state = result.state;
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    for (const candidates of seen) expect(candidates.length).toBeLessThanOrEqual(3);
+  }, 120_000);
+});

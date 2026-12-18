@@ -46,7 +46,7 @@ import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
-import { dedupeActions, getPolicyEvaluator, pickBestByDeepPlan, pickBestByPolicy, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type PolicyPlan, type SearchOptions } from "./simulation";
+import { dedupeActions, getPolicyEvaluator, pickBestByDeepPlan, pickBestByPolicy, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type CloseDeepPlan, type DeepPlan, type PolicyPlan, type SearchOptions } from "./simulation";
 
 export type PickCpuActionOptions = {
   /** false のとき相手応答シミュレーションをスキップ（再帰回避の内部用）。 */
@@ -85,6 +85,7 @@ export type PickCpuActionOptions = {
   skipIdleEntry?: boolean;
   /** 試作 Lv6: ターン単位の読みを深い読みにする（ai/simulation.ts DeepPlan）。 */
   deepPlan?: DeepPlan;
+  closeDeep?: CloseDeepPlan;
   /** ターン単位の読みの決定（とチャージ）で、方策ネットワーク（ai/simulation.ts setPolicyEvaluator）を使う。 */
   policyPlan?: PolicyPlan;
   /**
@@ -377,7 +378,7 @@ function pickByTurnPlan(
   // （深い読みの点が配り直しの運で揺れて、「始める→払えない→取り消す」を何千手もくり返していた。RS-386、2026-12-17）。
   const wide = cpuOptions.deepPlan || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions.filter((a) => !wouldCancelForCpu(state, playerId, a)) : [];
   const ordered = [pick, rest, ...candidates, ...wide].filter((a): a is GameAction => a !== null);
-  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan) ?? pick;
+  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan, cpuOptions.closeDeep) ?? pick;
 }
 
 function collectRushCandidates(
@@ -707,7 +708,7 @@ function pickCpuActionInner(
         ...actions.filter((a) => a.type === "pass_battle_entry"),
       ];
       const searched = pickBestBySearch(state, playerId, candidates, simTactical(actions));
-      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan, options.policyPlan) ?? searched;
+      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan, options.policyPlan, options.closeDeep) ?? searched;
       if (searched) return searched;
     }
 
