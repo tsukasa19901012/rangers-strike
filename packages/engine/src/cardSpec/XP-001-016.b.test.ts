@@ -158,6 +158,18 @@ describe("XP-007 仮面ライダーNEW電王SF", () => {
   const count = (top: CardInstance = inst("SPEC-E3", "top")) =>
     rcBoard("XP-007:sf", { deck: [top, ...deckCards(3)] }, { battle: [inst("SPEC-E3", "e3")], rush: [inst("SPEC-E2", "e2"), inst("TST-UNIT-7", "big")] }, EXTRA);
 
+  // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 宣言できる数字が 12 までだった。
+  // 必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、13以上も宣言できる。
+  it("XP-007: 【カウント】13以上の数字も宣言できる。オモテにしたカードが必要パワー13（RM-016）で「13」を宣言すると、必要パワー13の敵軍ユニットを選べる（出典: atwiki/page-1688「数字を1つ宣言してもよい」）", () => {
+    const e13 = sUnit("SPEC-E13", { bp: 1000, powerCost: 13 });
+    const s0 = rcBoard("XP-007:sf", { deck: [inst("RM-016", "top13"), ...deckCards(3)] }, { battle: [inst("SPEC-E3", "e3"), inst("SPEC-E13", "e13")] }, [...EXTRA, e13]);
+    expect(choiceIds(s0)).toEqual(expect.arrayContaining(["13", "25", "100"]));
+    let s = pick(s0, "13");
+    expect(choiceIds(s)).toEqual(["SPEC-E13:e13"]);
+    s = resolveAll(pick(s, "SPEC-E13:e13"));
+    expect(zoneOf(s, "player2", "SPEC-E13:e13")).toBe("power");
+  });
+
   it("XP-007: 【カウント】RC — 数字を1つ宣言できる（任意）（出典: atwiki/page-1688「数字を1つ宣言してもよい」）", () => {
     const s = count();
     expectChoiceFrom(s, "player1", "XP-007");

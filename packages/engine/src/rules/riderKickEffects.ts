@@ -10,6 +10,7 @@
  *  - senko_sosa                   : 数字宣言→山札下公開→一致で手札（RK-135 等）
  *  - extend_rider_drop            : 指定ビークルからのコンビで本来 BP 8000 以下の敵をパワー送り（RK-301 等）
  */
+import { declarableNumberIds } from "./declarableNumbers";
 import { hasNameOrAlias } from "../core/cardNames";
 import { recordReveal } from "./revealNotice";
 import { openImaginPowerChoice } from "./errataCardEffects";
@@ -174,7 +175,7 @@ function beginSenkoSosa(state: GameState, ctx: GrantKeywordContext): GameState |
     sourceInstanceId: ctx.triggerSourceInstanceId,
     phasePlayerId: ctx.phasePlayerId,
     kind: "declare_number",
-    validInstanceIds: Array.from({ length: 13 }, (_, i) => String(i)),
+    validInstanceIds: declarableNumberIds(),
     selectCount: 1,
     optional: true,
   });

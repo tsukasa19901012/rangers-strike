@@ -130,6 +130,18 @@ describe("XG2-069 仮面ライダーNEW電王SF", () => {
     expect(s.players.player1.deck.at(-1)?.instanceId).toBe("SPEC-E3:top");
   });
 
+  // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 宣言できる数字が 12 までだった。
+  // 必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、13以上も宣言できる。
+  it("XG2-069: 【カウント】13以上の数字も宣言できる。オモテにしたカードが必要パワー13（RM-016）で「13」を宣言すると、必要パワー13の敵軍ユニットを選べる（出典: atwiki/page-1723「数字を1つ宣言してもよい」）", () => {
+    const e13 = sUnit("SPEC-E13", { bp: 1000, powerCost: 13 });
+    const s0 = rcBoard("XG2-069:sf", { deck: [inst("RM-016", "top13"), ...deckCards(3)] }, { battle: [inst("SPEC-E3", "e3"), inst("SPEC-E13", "e13")] }, [...EXTRA, e13]);
+    expect(choiceIds(s0)).toEqual(expect.arrayContaining(["13", "25", "100"]));
+    let s = pick(s0, "13");
+    expect(choiceIds(s)).toEqual(["SPEC-E13:e13"]);
+    s = resolveAll(pick(s, "SPEC-E13:e13"));
+    expect(zoneOf(s, "player2", "SPEC-E13:e13")).toBe("power");
+  });
+
   it("XG2-069: 【カウント】必要パワー「7+」の敵軍ユニットは数字7として選べる（オモテにしたカードも「7+」）（出典: atwiki/page-1723「必要パワーの数字」・カード評価「高めのパワーのカードを積んでいれば、Lユニットなども除去してくれる」）", () => {
     expect(choiceIds(pick(count(inst("TST-UNIT-7", "top7")), "7"))).toEqual(["TST-UNIT-7:big"]);
   });
