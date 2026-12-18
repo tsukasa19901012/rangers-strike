@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState } from "../types/game";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
+import { finalizeEffectRush } from "../events/emitUnitRushed";
+import { fullPlayableCatalog } from "@rangers-strike/cards";
 import { act, card, hasLegal, inst, KW, legal, opDef, powerCards, realDef, state, unitDef, where } from "./07-helpers";
 
 const FEATURES = ["仮面ライダー", "男"];
@@ -582,5 +584,46 @@ describe("R-KW-MORPH-03 モーフの途中で開いた選択（留まる効果�
     expect(where(s, "player1", c.id)).toBe("rush");
     expect(s.players.player1.rush.find((x) => x.instanceId === c.id)?.stackedCards?.length).toBe(2);
     expect(s.players.player1.discard.length).toBe(2);
+  });
+});
+
+describe("R-KW-MORPH-01 ビークルがラッシュされた・効果で出たときは、敵軍のモーフは発動しない（R-CARD-04）", () => {
+  // 2026-12-18 報告（?s=7dNdHvh3）: 自軍ターン開始時に XG4-051 マックジャバーを手札の RK-264 アクロバッターと置き換えたら、
+  // 相手のオーズたちがモーフし始めた。モーフは「敵軍ユニットがラッシュされたとき」なので、ビークルでは発動しない。
+  // 通常のラッシュは弾いていたが、効果で出たビークル（とくに直接バトルエリアに出たもの）は素通りだった。
+  const OOO = ["仮面ライダー", "男", "オーズドライバー"];
+  const MORPH_V = unitDef("RSPEC-MORPH-V", { features: OOO, text: KW.morph, bp: 2000 });
+  const vehicles = (fullPlayableCatalog.cards as CardDefinition[]).filter((d) => d.type === "vehicle" && !/^(TST|SPEC|CS|XX)/.test(d.id));
+
+  function board(p1: Partial<GameState["players"]["player1"]>, extra: CardDefinition[] = []): GameState {
+    return state([MORPH_V, realDef("XG6-057"), ...extra], {
+      phase: "rush",
+      player1: { power: powerCards(3), ...p1 },
+      player2: { rush: [inst(MORPH_V.id, "m1"), inst(MORPH_V.id, "m2")], command: [inst("XG6-057", "c1"), inst("XG6-057", "c2")] },
+    });
+  }
+  const noMorph = (s: GameState) => !s.pendingMorph && s.pendingEffectChoice?.effectId !== "morph_replacement";
+
+  it(`ビークル ${vehicles.length} 枚それぞれ: 効果でラッシュエリアに出しても、直接バトルエリアに出してもモーフの窓は開かない`, () => {
+    const opened: string[] = [];
+    for (const v of vehicles) {
+      const rushed = board({ rush: [inst(v.id, "v")] }, [v]);
+      const r = finalizeEffectRush(rushed, "player1", [`${v.id}:v`], "player1").state;
+      if (!noMorph(r)) opened.push(`${v.id} rush`);
+      const battle = board({ battle: [inst(v.id, "v")] }, [v]);
+      if (!noMorph(openMorphReactionWindow(battle, "player1", `${v.id}:v`, "player1", "effect", { directBattleEntry: true }))) opened.push(`${v.id} battle`);
+    }
+    expect(opened).toEqual([]);
+    expect(vehicles.length).toBeGreaterThan(30);
+  });
+
+  it("ビークルとして扱うユニット（ホールド状態の RK-280）が効果で出ても、モーフの窓は開かない", () => {
+    const s = board({ rush: [{ ...inst("RK-280", "h"), commandHeld: true }] }, [realDef("RK-280")]);
+    expect(noMorph(finalizeEffectRush(s, "player1", ["RK-280:h"], "player1").state)).toBe(true);
+  });
+
+  it("ユニットが効果で出たときは、これまでどおりモーフの窓が開く", () => {
+    const s = board({ rush: [inst("RK-280", "u")] }, [realDef("RK-280")]);
+    expect(noMorph(finalizeEffectRush(s, "player1", ["RK-280:u"], "player1").state)).toBe(false);
   });
 });

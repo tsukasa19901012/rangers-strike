@@ -1,3 +1,4 @@
+import { rushedCardIsVehicle } from "../rules/unitNow";
 import { collectLeaveEvents, leaveEventsSoFar } from "../events/emitUnitLeftZone";
 import { settleMissedFieldLeaves } from "../rules/missedLeaveNet";
 import { settleResidentLeaves } from "../rules/residentLeaveNet";
@@ -1135,6 +1136,10 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
   // faq-card-3 RS-124 Q1/Q3 — ラッシュエリアを経ずに直接バトルエリアに出た S ユニットにも
   // 超電子レーダー（「Sユニットをラッシュしたとき」）を適用する。
   for (const entry of directBattleEntries) {
+    // 効果で直接バトルエリアに出たビークル（XG4-051 マックジャバー・XG4-049 アクロバッターの置き換え等）は、ほかのカードの
+    // 「ユニットをラッシュしたとき」「ユニットがラッシュされたとき」（超電子レーダー・サイカッター・ガタックバルカン・モーフ）の対象ではない
+    // （R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
+    if (rushedCardIsVehicle(next, entry.instanceId)) continue;
     const radar = applySuperRadarOnRush(next, entry.pid, entry.instanceId, turnPlayer);
     if (radar.state !== next) {
       next = { ...radar.state, log: [...radar.state.log, ...radar.logs] };
