@@ -250,6 +250,8 @@ Lv5 は、手書きの評価に同梱のネットの評価を 0.5 倍して足�
 
 ```bash
 python3 scripts/nn/pack.py .cache/nn/value-v9r.json --out src/ai/weights/valueNetV1.ts
+# Lv6（valueNet "v2"）の重みは名前も指定する
+python3 scripts/nn/pack.py .cache/nn/value-v16d2.json --out src/ai/weights/valueNetV2.ts --name VALUE_NET_V2
 ```
 
 - 層の重みは float16 を base64 にした文字列になる（2.9 MB の JSON が 400 KB ほど）。詰める前後の logit の差の最大値も出す。
