@@ -120,12 +120,26 @@ function dslTriggeredOpensUnitChoose(effect: EffectDefinition): boolean {
 }
 
 /** TS 専用ハンドラがある wired トリガーは DSL スタブよりネイティブ解決を優先する。 */
+/**
+ * 「これが自軍パワーゾーンでオモテ向きになっている間」「これが自分の手札にある間」等、エリアの外にある間だけ働く効果。
+ * エリアのユニット自身の誘発（バトルエリアに出たとき・NC・撃破されたとき等）としては発動しない
+ * （2026-12-18 報告: モモタロス（PK-007）がラッシュエリアからバトルエリアに出たとき、パワーゾーンにある間の
+ * 【最初からクライマックスだぜ】を使ったことになっていた）。これらはそれぞれのゾーンの処理（rules/riderKickEffects.ts 等）で扱う。
+ */
+export const OFF_FIELD_WHILE_EFFECT_TEXT =
+  /^(?:【[^】]*】\s*)?これが(?:自軍|敵軍|自分の|相手の)?(?:パワーゾーン|手札|捨札|コマンドゾーン|山札|除外)[^。]*?(?:ある間|いる間)/;
+
+export function isOffFieldWhileEffect(effect: Pick<EffectDefinition, "text">): boolean {
+  return OFF_FIELD_WHILE_EFFECT_TEXT.test((effect.text ?? "").normalize("NFKC").trim());
+}
+
 export function shouldUseDslTriggeredEffect(
   cardId: string,
   effect: EffectDefinition,
   triggerType: EffectTrigger["type"],
 ): boolean {
   if (!isDslInterpretableEffect(effect)) return false;
+  if (isOffFieldWhileEffect(effect)) return false;
   if (effect.effects.some((p) => p.type === "interpret_effect")) return true;
   if (dslTriggeredOpensUnitChoose(effect)) return true;
 

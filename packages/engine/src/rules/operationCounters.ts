@@ -1,3 +1,4 @@
+import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { collectCallLeadFieldUnits } from "./callLead";
 import { uncountHungerShuffle } from "../log/hungerShuffleLog";
 import { isSmallUnitOnField, isUnitNow } from "./unitNow";
@@ -2374,12 +2375,18 @@ export function finalizeLeavePending(
       },
       { epoch: currentShuffleEpoch(), leave: true },
     );
-    return {
-      ...state,
-      pendingLeave: undefined,
-      activePlayer: pending.phasePlayerId,
-      ...updatePlayer(state, pending.ownerPlayerId, moved),
-    };
+    // 効果で出たユニットの「※これはバトルエリアに出たとき撃破される」（rules/destroyOnEnterBattle.ts）。
+    return destroyOnEnterAfterEffectPlacement(
+      {
+        ...state,
+        pendingLeave: undefined,
+        activePlayer: pending.phasePlayerId,
+        ...updatePlayer(state, pending.ownerPlayerId, moved),
+      },
+      pending.ownerPlayerId,
+      [pending.instanceId],
+      pending.phasePlayerId,
+    );
   }
 
   const [, fromCards] = removeAt(owner[pending.fromZone], found.index);

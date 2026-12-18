@@ -7,6 +7,7 @@
  * - XG1-012【ボクシングスタイル】・XG1-014【キングスティック】の起動（rules/fieldActivatedAbilities.ts）。
  * 継続効果（XG1-011・012・020 の SP、XG1-015・017・018・019・013）は rules/xg1/xg1Fields.ts。
  */
+import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -207,6 +208,8 @@ XG1_RESOLVERS[RUBEAMCHI_AREA_EFFECT_ID] = (state, playerId, area) => {
       return area === "battle" ? { ...p, command, battle: [...p.battle, unit] } : { ...p, command, rush: [...p.rush, unit] };
     });
     if (area === "battle") {
+      // 出たユニットの「※これはバトルエリアに出たとき撃破される」（rules/destroyOnEnterBattle.ts）。
+      next = destroyOnEnterAfterEffectPlacement(next, playerId, [card.instanceId], pending.phasePlayerId);
       next = patchPlayer(next, playerId, (p) => {
         const top = p.deck[0];
         if (!top || p.command.length >= COMMAND_ZONE_MAX) return p;

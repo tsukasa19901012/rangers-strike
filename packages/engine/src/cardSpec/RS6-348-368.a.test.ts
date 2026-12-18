@@ -411,6 +411,13 @@ describe("RS-351 アカレンジャー（2nd）", () => {
     expect(s.pendingEffectChoice?.playerId).toBe("player1");
   });
 
+  it("RS-351: 【ニューレッドビュート】で出したキンタロス（※バトルエリアに出たとき撃破される）は、効果が発動しなくても撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = nc({ command: [held("RK-144", "kin")] });
+    s = pick(s, "RK-144:kin");
+    expect(zoneOf(s, "player2", "RK-144:kin")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-351: 【ニューレッドビュート】選んだカードを敵軍バトルエリアに出し、そのユニットの効果（NC）は発動しない（出典: atwiki/page-538「出したユニットの効果は発動しない」）", () => {
     // デンジレッド（CN3）が敵軍バトルエリアの3番目に出ても【デンジパンチ】は発動しない。
     let s = nc({ command: [held("RS-354", "s")], battle: [inst("TST-UNIT-0", "e1"), inst("TST-UNIT-0", "e2")] });

@@ -30,7 +30,7 @@ import { NO_ATTACK_THIS_TURN_RESTRICTION } from "../legend1/set5AuditFixes";
 import { noEntryOnRushTurn, unconditionalNoEntryText } from "../restrictions";
 import { resolveBattlePending } from "../operationCounters";
 import { errataBattleEntryBlocked } from "../errataCardEffects";
-import { applyDestroyOnEnterBattle } from "../destroyOnEnterBattle";
+import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
@@ -760,7 +760,7 @@ CHOICE_RESOLVERS[IPPON_ZURI_EFFECT_ID] = (state, playerId, instanceId) => {
   // 出したユニットの効果は発動しないが、「※これはバトルエリアに出たとき撃破される」（RK-142 モモタロス等）では撃破される
   // （grnrngr/faq-rider-2 RK-142 Q1「その「RK-142 モモタロス」は、自身の持つ効果…により撃破されます」・Q2）。
   let next = placeFromPower(close(state, pending), enemyId, instanceId);
-  next = applyDestroyOnEnterBattle(next, enemyId, instanceId, pending.phasePlayerId).state;
+  next = destroyOnEnterAfterEffectPlacement(next, enemyId, [instanceId], pending.phasePlayerId);
   return { state: proceed(next, pending), log };
 };
 

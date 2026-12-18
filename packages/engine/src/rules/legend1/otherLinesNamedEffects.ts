@@ -1,3 +1,4 @@
+import { sharesCardName } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
  * RS 以外のライン（XG1〜7・XP・RM・SK …）のカード固有の名前付き効果と継続効果。
@@ -470,9 +471,8 @@ CHOICE_RESOLVERS[SHIN_TSUCHIKEMURI_EFFECT_ID] = (state, playerId, instanceId) =>
   }));
   next = recordSUnitRecoveredFromDiscardToHand(next, playerId, card.cardId);
   // 「そうしたとき、同名のカードを手札から1枚選び、ラッシュエリアに出してもよい（必要パワーと追加条件は満たす）」。
-  const name = cardName(state.definitions, card.cardId);
   const candidates = next.players[playerId].hand
-    .filter((c) => cardName(next.definitions, c.cardId) === name)
+    .filter((c) => sharesCardName(getDefinition(next.definitions, c.cardId), getDefinition(next.definitions, card.cardId)))
     .map((c) => c.instanceId);
   const rushed = startEffectRush(next, {
     playerId,

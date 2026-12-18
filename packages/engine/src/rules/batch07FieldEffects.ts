@@ -1,5 +1,6 @@
 import type { GameState, PlayerId } from "../types/game";
-import { cardName } from "../core/catalog";
+import { getDefinition } from "../core/catalog";
+import { hasNameOrAlias } from "../core/cardNames";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { buildLogEntry } from "../log/formatLog";
 import { startSelectUnitChoice } from "./pendingChoices";
@@ -44,7 +45,9 @@ export function tryOnAllyRushNamedReturnSelfToHand(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): { state: GameState; logs: string[] } {
-  const rushedName = cardName(state.definitions, rushedCardId);
+  // 「※これは「X」としてつかえる」の別名でラッシュしたときも「X」をラッシュしたことになる（atwiki/page-1668 Q1。2026-12-18 ユーザー判断
+  // 「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）。
+  const rushedDef = getDefinition(state.definitions, rushedCardId);
   const player = state.players[rusherPlayerId];
   const logs: string[] = [];
 
@@ -59,9 +62,9 @@ export function tryOnAllyRushNamedReturnSelfToHand(
         ),
       );
       const names = parseAllyRushReturnNames(effect?.text ?? "");
-      if (!names || names.rushedName !== rushedName) continue;
-      const selfName = cardName(state.definitions, card.cardId);
-      if (!names.selfNames.includes(selfName)) continue;
+      if (!names || !hasNameOrAlias(rushedDef, names.rushedName)) continue;
+      const selfDef = getDefinition(state.definitions, card.cardId);
+      if (!names.selfNames.some((n) => hasNameOrAlias(selfDef, n))) continue;
 
       const withChoice = startSelectUnitChoice(state, {
         playerId: rusherPlayerId,

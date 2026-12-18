@@ -18,7 +18,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, Playe
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -687,7 +687,7 @@ export function canActivateRk16Fuessle(state: GameState, playerId: PlayerId, car
 }
 
 function namedIs(state: GameState, cardId: string, name: string): boolean {
-  return sameCardName(getDefinition(state.definitions, cardId)?.name, name);
+  return hasNameOrAlias(getDefinition(state.definitions, cardId), name);
 }
 
 /** 起動の対価（このユニットを捨札にする）を払った後に開く。 */

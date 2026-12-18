@@ -196,6 +196,17 @@ describe("RS-047 パトシグナー", () => {
   });
 
   // 一般ルール R-RUSH-20 補足（効果でバトルエリアに出す場合も「出られない」制限は適用）
+  it("RS-194: 【ビートハンマー】で敵軍コマンドゾーンから出したキンタロス（※バトルエリアに出たとき撃破される）は、効果が発動しなくても撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = st({
+      player1: { rush: [inst("RS-194", "dyna")] },
+      player2: { command: [released("RK-144", "kin")] },
+    });
+    s = enter(s, "RS-194:dyna");
+    s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "RK-144:kin" });
+    expect(zoneOf(s, "player2", "RK-144:kin")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-047: 効果でバトルエリアに出す場合も BP5000以上のMユニットは出られない（パワーバズーカで戻る爆竜ティラノサウルス）（出典: atwiki/page-284、R-RUSH-20）", () => {
     let s = st({
       phase: "rush",
@@ -305,6 +316,20 @@ describe("RS-049 グリーンレーサー", () => {
   });
 
   // 「出してもよい」
+  it("RS-049: 【ピットインダイブ】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = st(
+      {
+        player1: { battle: fillers(3), rush: [inst("RS-049", "g")] },
+        player2: { rush: [inst("RK-157", "bi")], power: powerCards(3) },
+      },
+      [ES, EM],
+    );
+    s = enter(s, "RS-049:g");
+    s = settle(act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "RK-157:bi" }));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-049: 出さないことを選べる（任意）（出典: atwiki/page-286）", () => {
     let s = greenEntered();
     expect(legalOfType(s, "skip_effect_choice")).toHaveLength(1);
@@ -1170,6 +1195,20 @@ describe("RS-056 マジドラゴン", () => {
   // 「「マジフェニックス」からコンビネーションするとき発動できる。このターン、これはBP＋4000される。」
   it("RS-056: マジフェニックスからコンビネーションするとBP+4000（19000）で BP17000 に勝つ（出典: atwiki/page-38）", () => {
     let s = dragonEntersAfter("RS-576");
+    s = settle(attack(s, "RS-056:dr", "SPEC-BP17000:big"));
+    expect(zoneOf(s, "player2", "SPEC-BP17000:big")).toBe("discard");
+    expect(zoneOf(s, "player1", "RS-056:dr")).toBe("battle");
+  });
+
+  it("RS-056: 「マジフェニックス」としてつかえる RS-577 からコンビネーションしても BP+4000（19000）で BP17000 に勝つ（出典: atwiki/page-38・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    let s = dragonEntersAfter("RS-577");
+    s = settle(attack(s, "RS-056:dr", "SPEC-BP17000:big"));
+    expect(zoneOf(s, "player2", "SPEC-BP17000:big")).toBe("discard");
+    expect(zoneOf(s, "player1", "RS-056:dr")).toBe("battle");
+  });
+
+  it("RS-056: 「マジフェニックス」としてつかえる XG7-014 からコンビネーションしても BP+4000（19000）で BP17000 に勝つ（出典: atwiki/page-38・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    let s = dragonEntersAfter("XG7-014");
     s = settle(attack(s, "RS-056:dr", "SPEC-BP17000:big"));
     expect(zoneOf(s, "player2", "SPEC-BP17000:big")).toBe("discard");
     expect(zoneOf(s, "player1", "RS-056:dr")).toBe("battle");

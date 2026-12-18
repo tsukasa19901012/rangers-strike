@@ -231,6 +231,13 @@ describe("RS-358 デンジピンク", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:a")).toBe("rush");
   });
 
+  it("RS-358: 【デンジサンダー投げ】で出たイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = enterAt("RS-358", 0, { rush: [inst("RK-157", "bi")] });
+    s = resolveAll(pick(s, "RK-157:bi"));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-358: 【デンジサンダー投げ】出た敵軍ユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダーの※で、RS-358 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12）", () => {
     const s = pick(enterAt("RS-358", 0, { rush: [inst("TST-UNIT-0", "a"), inst("RM-034", "tg")] }), "RM-034:tg");
     expect(zoneOf(s, "player2", "RM-034:tg")).toBe("battle");

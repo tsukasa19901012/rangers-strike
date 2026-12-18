@@ -348,6 +348,14 @@ describe("RM-012 JPカード", () => {
     expect(zoneOf(done, "player2", "SPEC-ET-S:er2")).toBe("battle");
   });
 
+  it("RM-012: OT で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = st({ phase: "rush", player1: { operation: [residentOp("RM-012", "jp")], hand: HAND, deck: deckCards(5) }, player2: { deck: deckCards(5, "e"), rush: [inst("RK-157", "bi")] } }, EXTRA);
+    s = pick(activateResident(s, "RM-012:jp"), "TST-OP-OT:ot");
+    s = resolveAll(pick(s, "RK-157:bi"));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RM-012: それ以外（ET）なら、自軍捨札の S ユニットのカードを1枚選んで山札の上に戻す（出典: atwiki/page-883「それ以外なら、自軍捨札からSユニットのカードを1枚選び、山札の上に戻す」）", () => {
     const s = discardWith("TST-OP-ET:et");
     expect(choiceIds(s)).toEqual(["SPEC-ET-S:ds"]);

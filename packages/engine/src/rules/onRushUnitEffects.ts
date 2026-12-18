@@ -257,18 +257,22 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
 
-  if (!nextState.pendingEffectChoice) {
-    const allyReturn = tryOnAllyRushNamedReturnSelfToHand(
-      nextState,
-      ownerPlayerId,
-      found.card.cardId,
-      instanceId,
-      phasePlayerId,
-    );
-    nextState = allyReturn.state;
-    logs.push(...allyReturn.logs);
+  // 他のカードの「ラッシュしたとき」（同じタイミングの誘発）。ラッシュしたユニット自身の効果の選択が開いていたら、
+  // その選択を終えてから処理する（下の deferOtherRushSteps。2026-12-18 報告: ネコマルが常駐にある状態でデモストを
+  // パワーゾーンからラッシュすると、【暗黒剣】の選択のあとにネコマルの効果が発動しなかった）。
+  const deferred: OtherRushStep[] = [];
+  const ctx: OtherRushContext = { ownerPlayerId, instanceId, cardId: found.card.cardId, phasePlayerId, viaEffect: options.viaEffect === true };
+  const runOrDefer = (step: OtherRushStep) => {
+    if (nextState.pendingEffectChoice) {
+      if (otherRushStepApplies(step, ctx)) deferred.push(step);
+      return;
+    }
+    const r = runOtherRushStep(nextState, step, ctx);
+    nextState = r.state;
+    logs.push(...r.logs);
     nextState = cut(nextState);
-  }
+  };
+  runOrDefer("ally_return");
 
   // RS-296 編隊出撃は「自軍コマンドをホールドして」ラッシュしたときだけ（効果ラッシュでは発動しない）。
   if (!nextState.pendingEffectChoice && !options.viaEffect) {
@@ -288,10 +292,7 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
   // RS-180 ライドラプター（自軍コマンドをホールドして S ユニットをラッシュしたとき）。
-  if (!nextState.pendingEffectChoice && !options.viaEffect) {
-    nextState = tryRideRaptorOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
-    nextState = cut(nextState);
-  }
+  runOrDefer("ride_raptor");
   // RS-299 VRVマスター【乗ってみないか？】: 自分が S ユニットをラッシュするたび。
   nextState = applyVrvMasterOnRush(nextState, ownerPlayerId, instanceId);
   nextState = cut(nextState);
@@ -311,30 +312,11 @@ export function applyOnRushUnitEffects(
   nextState = openRm2MotoSharian(nextState, ownerPlayerId, instanceId);
   nextState = cut(nextState);
 
-  if (!nextState.pendingEffectChoice) {
-    nextState = applyBandoraHeldCommandDiscard(
-      nextState,
-      ownerPlayerId,
-      found.card.cardId,
-      instanceId,
-    );
-    nextState = cut(nextState);
-  }
-  if (!nextState.pendingEffectChoice) {
-    nextState = tryZubazubanOnAllyRush(
-      nextState,
-      ownerPlayerId,
-      instanceId,
-      phasePlayerId,
-    );
-    nextState = cut(nextState);
-  }
-
-  // 第7弾 RS-433 ネコマル（※常駐）等（rules/legend1/set7NamedEffectsA.ts）。
-  if (!nextState.pendingEffectChoice) {
-    nextState = applySet7AOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
-    nextState = cut(nextState);
-  }
+  runOrDefer("bandora");
+  runOrDefer("zubazuban");
+  // 第7弾 RS-433 ネコマル（※常駐）・RS-437 白熱する実況等（rules/legend1/set7NamedEffectsA.ts）。
+  runOrDefer("set7a");
+  if (deferred.length > 0) nextState = deferOtherRushSteps(nextState, ctx, zone, deferred);
 
   // XG6-046【ゲキジョウバン】: 手札からラッシュしたとき（rules/xg6/xg6cEffects.ts）。
   if (options.fromHandRush === true && !suppressSelf && zone === "rush") {
@@ -362,6 +344,80 @@ export function applyOnRushUnitEffects(
   }
 
   return { state: nextState, logs };
+}
+
+/** 他のカードの「ラッシュしたとき」の誘発（ラッシュしたユニット自身の効果の選択が済むまで待てるもの）。 */
+export type OtherRushStep = "ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a";
+type OtherRushContext = { ownerPlayerId: PlayerId; instanceId: string; cardId: string; phasePlayerId: PlayerId; viaEffect: boolean };
+
+/** RS-180 ライドラプターは「自軍コマンドをホールドして」ラッシュしたときだけ（効果ラッシュでは発動しない）。 */
+function otherRushStepApplies(step: OtherRushStep, ctx: OtherRushContext): boolean {
+  return !(step === "ride_raptor" && ctx.viaEffect);
+}
+
+function runOtherRushStep(state: GameState, step: OtherRushStep, ctx: OtherRushContext): { state: GameState; logs: string[] } {
+  if (!otherRushStepApplies(step, ctx)) return { state, logs: [] };
+  switch (step) {
+    case "ally_return":
+      return tryOnAllyRushNamedReturnSelfToHand(state, ctx.ownerPlayerId, ctx.cardId, ctx.instanceId, ctx.phasePlayerId);
+    case "ride_raptor":
+      return { state: tryRideRaptorOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId), logs: [] };
+    case "bandora":
+      return { state: applyBandoraHeldCommandDiscard(state, ctx.ownerPlayerId, ctx.cardId, ctx.instanceId), logs: [] };
+    case "zubazuban":
+      return { state: tryZubazubanOnAllyRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId), logs: [] };
+    case "set7a":
+      return { state: applySet7AOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId), logs: [] };
+  }
+}
+
+/**
+ * ラッシュしたユニット自身の「ラッシュしたとき」の選択の後で、他のカードの「ラッシュしたとき」を処理する予約
+ * （effectRushTriggerQueue の先頭。「ラッシュされたとき」の窓より前。R-RUSH-30・R-SIM-01）。
+ */
+function deferOtherRushSteps(state: GameState, ctx: OtherRushContext, zone: "rush" | "battle", steps: OtherRushStep[]): GameState {
+  return {
+    ...state,
+    effectRushTriggerQueue: [
+      {
+        rusherPlayerId: ctx.ownerPlayerId,
+        instanceId: ctx.instanceId,
+        phasePlayerId: ctx.phasePlayerId,
+        otherRushSteps: { steps, cardId: ctx.cardId, zone, viaEffect: ctx.viaEffect },
+      },
+      ...(state.effectRushTriggerQueue ?? []),
+    ],
+  };
+}
+
+/**
+ * 予約した他のカードの「ラッシュしたとき」を順に処理する（events/emitUnitRushed.ts drainEffectRushTriggers）。
+ * 途中で選択が開いたら、残りを再び予約する。
+ */
+export function runDeferredOtherRushSteps(
+  state: GameState,
+  entry: { rusherPlayerId: PlayerId; instanceId: string; phasePlayerId: PlayerId; otherRushSteps: NonNullable<import("../types/game").EffectRushTrigger["otherRushSteps"]> },
+): { state: GameState; logs: string[] } {
+  const ctx: OtherRushContext = {
+    ownerPlayerId: entry.rusherPlayerId,
+    instanceId: entry.instanceId,
+    cardId: entry.otherRushSteps.cardId,
+    phasePlayerId: entry.phasePlayerId,
+    viaEffect: entry.otherRushSteps.viaEffect,
+  };
+  let next = state;
+  const logs: string[] = [];
+  const steps = entry.otherRushSteps.steps;
+  for (let i = 0; i < steps.length; i += 1) {
+    if (next.pendingEffectChoice) {
+      next = deferOtherRushSteps(next, ctx, entry.otherRushSteps.zone, steps.slice(i));
+      break;
+    }
+    const r = runOtherRushStep(next, steps[i]!, ctx);
+    next = r.state;
+    logs.push(...r.logs);
+  }
+  return { state: next, logs };
 }
 
 /**

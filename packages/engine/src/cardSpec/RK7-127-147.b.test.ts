@@ -420,6 +420,12 @@ describe("RK-139 仮面ライダーゼロノスAF", () => {
     expect(zoneOf(s, "player2", "SPEC-E1:r1")).toBe("rush");
   });
 
+  it("RK-139: RC — 出たイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = resolveAll(pick(rc({ rush: [inst("RK-157", "bi")] }), "RK-157:bi"));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RK-139: RC — 出たユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダーの※で、RK-139 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12「効果の制約に引っかからないカード（自軍ターン等）なら発動される」）", () => {
     let s = rc({ rush: [inst("RM-034", "tg"), inst("SPEC-E1", "r1")] });
     s = pick(s, "RM-034:tg");

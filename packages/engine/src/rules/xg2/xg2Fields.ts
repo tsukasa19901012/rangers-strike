@@ -273,7 +273,7 @@ export function xg2FusionOrNamedCondition(
   const name = FUSION_OR_NAMED.exec((base.text ?? "").normalize("NFKC").trim())![1]!;
   const player = state.players[playerId];
   if (hasAllRequiredFusionMaterials(player, state.definitions, card.cardId, card.instanceId)) return undefined;
-  if (!areaCards(state, playerId).some((c) => c.instanceId !== card.instanceId && cardName(state.definitions, c.cardId) === name)) return undefined;
+  if (!areaCards(state, playerId).some((c) => c.instanceId !== card.instanceId && hasNameOrAlias(getDefinition(state.definitions, c.cardId), name))) return undefined;
   return { conditionId: "discard_named_unit", text: base.text, partnerName: name, unitCount: 1 } as RushAdditionalCondition;
 }
 

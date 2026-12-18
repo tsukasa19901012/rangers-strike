@@ -346,6 +346,16 @@ describe("RS-658 デカグリーンSWAT", () => {
     expect(zoneOf(s, "player2", "SPEC-EM:m")).toBe("rush");
   });
 
+  it("RS-658: 【突入】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = enterKeep(p1Battle({ rush: [inst("RS-658", "g")], battle: fill(2) }, { rush: [inst("RK-157", "bi"), inst("TST-UNIT-0", "a")] }, [E_S, E_M]), ["RS-658:g"]);
+    s = pick(s, "RK-157:bi");
+    s = pick(s, "TST-UNIT-0:a");
+    s = resolveAll(s);
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+    expect(zoneOf(s, "player2", "TST-UNIT-0:a")).toBe("battle");
+  });
+
   it("RS-658: 【突入】任意 — 出さなければ敵軍ラッシュエリアは変わらない（出典: atwiki/page-1526「出してもよい」）", () => {
     let s = board();
     if (s.pendingEffectChoice?.sourceCardId === "RS-658") s = skip(s);

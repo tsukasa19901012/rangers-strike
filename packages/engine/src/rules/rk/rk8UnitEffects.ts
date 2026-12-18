@@ -35,7 +35,7 @@ import { grantSp1ToBattleUnit } from "../namedUnitEffects";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
-import { sameCardName } from "../../core/cardNames";
+import { namesWithAliases, sameCardName } from "../../core/cardNames";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { rk1ResidentLeaving } from "./rk1NamedEffects";
 import { powerCostOf } from "../fieldUnitPowerCost";
@@ -725,14 +725,11 @@ function applyAgitoGf(state: GameState, ctx: GrantKeywordContext): GrantKeywordR
 export const ALT_ZERO_EFFECT_ID = "rk163_unconscious_memory";
 export const ALT_ZERO_DESTROY_EFFECT_ID = "rk163_unconscious_memory_destroy";
 
-const USABLE_AS_RE = /これは「([^」]+)」として(?:つかえる|使える)/g;
-
 function namesOf(state: GameState, cardId: string): string[] {
   const def = getDefinition(state.definitions, cardId);
   if (!def) return [];
-  const names = [def.name];
-  for (const m of (def.text ?? "").matchAll(USABLE_AS_RE)) if (m[1]) names.push(m[1]);
-  return names;
+  // 「これは「A」または「B」としてつかえる」（XG7-032 等）の B も含める（core/cardNames.ts namesWithAliases）。
+  return namesWithAliases(def);
 }
 
 function sameNameCards(state: GameState, a: string, b: string): boolean {

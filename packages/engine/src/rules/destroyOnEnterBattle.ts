@@ -59,7 +59,9 @@ export function applyDestroyOnEnterBattle(
     phasePlayerId,
   });
 
-  if (leaveResult.deferred) {
+  // 別の選択が開いていると deferred になるが、撃破そのものは済んでいることがある（効果で出した選択の解決中に呼んだとき）。
+  // バトルエリアに残っているときだけ、撃破を待っている（ログは撃破したときに出る）。
+  if (leaveResult.deferred && findInZone(leaveResult.state.players[playerId], "battle", instanceId)) {
     return { state: leaveResult.state, logs: [] };
   }
 
@@ -75,4 +77,27 @@ export function applyDestroyOnEnterBattle(
       ),
     ],
   };
+}
+
+/**
+ * 効果でユニットをバトルエリアに出した直後に呼ぶ: 「※これはバトルエリアに出たとき撃破される」を解決し、ログを足す。
+ * 「出したユニットの効果は発動しない」効果（RS-194【ビートハンマー】・RS-351【ニューレッドビュート】・XG2-049 等）でも
+ * ※では撃破される（grnrngr/faq-rider-2 RK-142 Q1・Q2）。「バトルエリアに出たとき」の効果を待ち行列（rules/effectEnteredBattle.ts）や
+ * 進入処理（combo.ts）で解決するルートでは呼ばない（そちらで撃破される）。
+ *
+ * 2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」。効果で敵軍のユニットを出す
+ * カードの多く（RS-049・RS-108・RS-135・RS-141・RS-351・RS-658・PK-008・RK-074・RM-012・XG1-004・XG2-049）で同じだった。
+ */
+export function destroyOnEnterAfterEffectPlacement(
+  state: GameState,
+  ownerId: PlayerId,
+  instanceIds: readonly string[],
+  phasePlayerId: PlayerId,
+): GameState {
+  let next = state;
+  for (const id of instanceIds) {
+    const r = applyDestroyOnEnterBattle(next, ownerId, id, phasePlayerId);
+    next = r.logs.length > 0 ? { ...r.state, log: [...r.state.log, ...r.logs] } : r.state;
+  }
+  return next;
 }

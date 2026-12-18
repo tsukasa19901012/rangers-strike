@@ -108,6 +108,11 @@ describe("XG2-075 仮面ライダーブレイド", () => {
     const s = resolveAll(holdPay(combo("XG2-075:ffr", "XG2-077:dc"), "XG2-075:ffr"), ["TST-UNIT-0:e"]);
     expect(exiled(s, "player2", "TST-UNIT-0:e")).toBe(true);
   });
+
+  it("XG2-075: 【ブレイドブレード】「仮面ライダーディケイド」としてつかえる XG7-042 がコンビネーションしたときも、撃破するかわりにゲームから除外する（出典: atwiki/page-1776・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    const s = resolveAll(holdPay(combo("XG2-075:ffr", "XG7-042:dk"), "XG2-075:ffr"), ["TST-UNIT-0:e"]);
+    expect(exiled(s, "player2", "TST-UNIT-0:e")).toBe(true);
+  });
 });
 
 // ===========================================================================
@@ -133,6 +138,12 @@ describe("XG2-076 仮面ライダーキバ", () => {
 
   it("XG2-076: 【キバアロー】コンビネーションした S ユニットが「仮面ライダーディケイド」（XG2-077）なら、捨札にするかわりにダメージ（ウラ向きでパワーゾーン）にする（出典: atwiki/page-982「捨札にするかわりにダメージにする」）", () => {
     const s = holdPay(combo("XG2-076:ffr", "XG2-077:dc"), "XG2-076:ffr");
+    const t = resolveAll(pickAs(s, "player2", "TST-UNIT-0:e"));
+    expect(isDamageIn(t, "player2", "TST-UNIT-0:e")).toBe(true);
+  });
+
+  it("XG2-076: 【キバアロー】「仮面ライダーディケイド」としてつかえる XG7-042 がコンビネーションしたときも、捨札にするかわりにダメージにする（出典: atwiki/page-982・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    const s = holdPay(combo("XG2-076:ffr", "XG7-042:dk"), "XG2-076:ffr");
     const t = resolveAll(pickAs(s, "player2", "TST-UNIT-0:e"));
     expect(isDamageIn(t, "player2", "TST-UNIT-0:e")).toBe(true);
   });
@@ -218,6 +229,11 @@ describe("XG2-078 仮面ライダーファイズ", () => {
     const s = holdPay(combo("XG2-078:ffr", "XG2-077:dc"), "XG2-078:ffr");
     expect(choiceIds(s).sort()).toEqual(["SPEC-B2500:e25", "SPEC-B2500:r25"]);
   });
+
+  it("XG2-078: 【ファイズブラスター】「仮面ライダーディケイド」としてつかえる XG7-042 がコンビネーションしたときも、敵軍ラッシュエリアから選べる（出典: atwiki/page-1777・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    const s = holdPay(combo("XG2-078:ffr", "XG7-042:dk"), "XG2-078:ffr");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-B2500:e25", "SPEC-B2500:r25"]);
+  });
 });
 
 // ===========================================================================
@@ -294,6 +310,14 @@ describe("XG2-080 リュウキドラグレッダー", () => {
     expect(zoneOf(resolveAll(r.state), "player1", "XG2-080:dr")).toBe("hand");
   });
 
+  it("XG2-080: ※ 「仮面ライダー龍騎」としてつかえる XG1-065 をラッシュしたときも、自軍エリアの「リュウキドラグレッダー」を手札に戻す（出典: atwiki/page-1778・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    const r = rushFromHand(rushBoard({ hand: [inst("XG1-065", "ry")], rush: [inst("XG2-080", "dr")], power: powerCards(6), command: releasedCat("WB", 1) }), "player1", "XG1-065:ry");
+    expect(r.ok, r.error).toBe(true);
+    expectChoiceFrom(r.state, "player1", "XG2-080");
+    expect(zoneOf(resolveAll(r.state), "player1", "XG2-080:dr")).toBe("hand");
+  });
+
+
   const comboBp = (next: string) => {
     const s = resolveAll(comboEnter("XG2-080:dr", next, {}, { battle: [inst("TST-UNIT-0", "e")] }));
     return bpOf(s, "player1", next);
@@ -305,6 +329,10 @@ describe("XG2-080 リュウキドラグレッダー", () => {
 
   it("XG2-080: 【ファイナルアタックライド】これからコンビネーションする「仮面ライダーディエンド」（XG2-071。BP1000）も BP+3000（4000）される（出典: atwiki/page-1778）", () => {
     expect(comboBp("XG2-071:de")).toBe(4000);
+  });
+
+  it("XG2-080: 【ファイナルアタックライド】「仮面ライダーディケイド」としてつかえる XG7-042（BP4000）がこれからコンビネーションしても BP+3000（7000）される（出典: atwiki/page-1778・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    expect(comboBp("XG7-042:dk")).toBe(7000);
   });
 
   it("XG2-080: 【ファイナルアタックライド】ほかのユニットがコンビネーションしても BP は変わらない（出典: atwiki/page-1778「「仮面ライダーディケイド」または「仮面ライダーディエンド」は」）", () => {

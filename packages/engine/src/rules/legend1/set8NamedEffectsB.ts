@@ -11,7 +11,7 @@ import { isLargeUnitOnField } from "../unitNow";
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { sharesCardName } from "../../core/cardNames";
+import { hasNameOrAlias, sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -717,7 +717,7 @@ export function set8BDefenderBlocksAttack(state: GameState, defenderPlayerId: Pl
   const m = textOf(state, defender.cardId).match(NOT_ATTACKED_IF_OTHER_NAMED_RE);
   if (!m) return false;
   return state.players[defenderPlayerId].battle.some(
-    (c) => c.instanceId !== defender.instanceId && cardName(state.definitions, c.cardId) === m[1],
+    (c) => c.instanceId !== defender.instanceId && hasNameOrAlias(getDefinition(state.definitions, c.cardId), m[1]!),
   );
 }
 

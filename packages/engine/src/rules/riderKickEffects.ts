@@ -10,6 +10,7 @@
  *  - senko_sosa                   : 数字宣言→山札下公開→一致で手札（RK-135 等）
  *  - extend_rider_drop            : 指定ビークルからのコンビで本来 BP 8000 以下の敵をパワー送り（RK-301 等）
  */
+import { hasNameOrAlias } from "../core/cardNames";
 import { recordReveal } from "./revealNotice";
 import { openImaginPowerChoice } from "./errataCardEffects";
 import { FEATURE_KEYWORDS } from "../dsl/featureKeywords";
@@ -247,7 +248,7 @@ function hasRiddenPartnerVehicle(
   const player = state.players[playerId];
   const partnerVehicleIds = new Set(
     [...player.battle, ...player.rush]
-      .filter((c) => cardName(state.definitions, c.cardId) === partnerName)
+      .filter((c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), partnerName))
       .map((c) => c.instanceId),
   );
   if (partnerVehicleIds.size === 0) return false;

@@ -277,6 +277,12 @@ describe("XG1-004 ゴーグルレッド", () => {
     expect(s.players.player2.deck).toHaveLength(5);
   });
 
+  it("XG1-004: 相手がバトルエリアを選んで出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = resolveAll(ncAt("XG1-004:gr", 3, {}, { command: [inst("RK-157", "bi"), inst("SPEC-M1", "cm"), inst("TST-OP", "co")] }, EXTRA), ["RK-157:bi", "battle"]);
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("XG1-004: 相手がバトルエリアを選べば、そのカードは敵軍バトルエリアに出て、相手は山札の上から1枚引いてリリース状態でコマンドゾーンに置く（既知の不具合: CARD-XG1-004）（出典: atwiki/page-1680「相手は自分自身の山札の上から1枚引いて、自分自身のコマンドゾーンに置く」・カード評価「補充されるコマンドはリリース状態で置かれる」）", () => {
     const s = resolveAll(nc(), ["SPEC-C2:cu", "battle"]);
     expect(zoneOf(s, "player2", "SPEC-C2:cu")).toBe("battle");

@@ -18,7 +18,7 @@ import type { CardInstance, GameState, PendingBattleEntry, PendingEffectChoice, 
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { addNextTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { cardNotSelectableByOpponent, isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
@@ -210,7 +210,7 @@ function printedFeatures(state: Pick<GameState, "definitions">, cardId: string):
 }
 
 function isNamed(state: Pick<GameState, "definitions">, cardId: string, name: string): boolean {
-  return sameCardName(getDefinition(state.definitions, cardId)?.name, name);
+  return hasNameOrAlias(getDefinition(state.definitions, cardId), name);
 }
 
 function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, payload: unknown): GameState {

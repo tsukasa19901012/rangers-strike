@@ -470,6 +470,14 @@ describe("RS-108 デカグリーン", () => {
     expect(zoneOf(s, "player2", "SPEC-EM:m")).toBe("rush");
   });
 
+  it("RS-108: 【グリーンクラッシュ】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = greenThird([inst("RK-157", "bi"), inst("TST-UNIT-0", "e2")]);
+    s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "RK-157:bi" });
+    s = settle(s);
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-108: 2体目も選んで、選んだ順に出せる（出典: atwiki/page-307「2体まで選んで…（出す順番は自分が選ぶ）」）", () => {
     let s = greenThird([inst("TST-UNIT-0", "e1"), inst("TST-UNIT-0", "e2")]);
     s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-UNIT-0:e2" });

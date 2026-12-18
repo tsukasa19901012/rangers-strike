@@ -1,9 +1,9 @@
 import { xg2CommandZoneProtected } from "./xg2/xg2Fields";
 import type { Category } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
-import { cardCategories, cardName, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
+import { cardCategories, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
-import { sameCardName } from "../core/cardNames";
+import { hasNameOrAlias } from "../core/cardNames";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { markBattleNcEffect } from "./namedUnitEffects";
 import { openBeastRod } from "./legend1/set8NamedEffectsA";
@@ -131,8 +131,9 @@ export function collectNamedUnitsInDiscard(
   partnerName: string,
 ): string[] {
   const player = state.players[playerId];
+  // 「※これは「X」としてつかえる」の別名も対象（atwiki/page-1668 Q1。2026-12-18 X の報告: RK-313 ドガバキで捨札の XG1-072 ディケイドキバが戻らない）。
   return player.discard
-    .filter((c) => sameCardName(cardName(state.definitions, c.cardId), partnerName))
+    .filter((c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), partnerName))
     .map((c) => c.instanceId);
 }
 
@@ -159,7 +160,7 @@ export function collectOwnRushByName(
 ): string[] {
   const player = state.players[playerId];
   const valid = player.rush
-    .filter((c) => cardName(state.definitions, c.cardId) === unitName)
+    .filter((c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), unitName))
     .map((c) => c.instanceId);
   return valid.length >= count ? valid : [];
 }

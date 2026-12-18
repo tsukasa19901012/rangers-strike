@@ -60,6 +60,18 @@ describe("RS-527 バルジオン（2nd）", () => {
 });
 
 describe("RS-141 紐男爵【紐拳】", () => {
+  it("RS-141: 【紐拳】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    let s = st({
+      player1: { battle: fillers(2), rush: [inst("RS-141", "himo")], deck: deckCards(3) },
+      player2: { battle: [inst("TST-UNIT-0", "b")], rush: [inst("RK-157", "bi")], deck: deckCards(3, "e") },
+    });
+    s = enter(s, "RS-141:himo");
+    s = pick(s, "TST-UNIT-0:b");
+    s = pick(s, "RK-157:bi");
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-141: 敵軍ラッシュエリアの L ユニット（剛龍神）も選んでバトルエリアに出す（出典: atwiki/page-336「敵軍ラッシュエリアのユニットを1体選んで、可能ならバトルエリアに出す」）", () => {
     let s = st({
       player1: { battle: fillers(2), rush: [inst("RS-141", "himo")], deck: deckCards(3) },

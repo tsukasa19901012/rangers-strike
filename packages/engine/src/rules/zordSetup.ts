@@ -1,3 +1,4 @@
+import { hasNameOrAlias } from "../core/cardNames";
 import { redRacerPowerCostBonus } from "../core/power";
 import { getZordCondition, isSendSUnitZordCondition } from "@rangers-strike/cards";
 import type {
@@ -266,7 +267,7 @@ export function createZordSetup(
   if (breakerBlocksSameNameRush(player, state.definitions, found.card.cardId)) return null;
   // 「自軍捨札に「X」があるとき、…を捨札にする」— 前半の状態を満たさなければこの追加条件ではラッシュできない（SR-003 atwiki/page-46）。
   const gate = def.rushAdditionalCondition?.text.match(/^自軍捨札に「([^」]+)」があるとき、/);
-  if (gate && !player.discard.some((c) => getDefinition(state.definitions, c.cardId)?.name === gate[1])) return null;
+  if (gate && !player.discard.some((c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), gate[1]!))) return null;
 
   if (needsZordDownPayment(found.card.cardId, def.powerCost, def)) {
     return createZordDownSetup(state, playerId, found.card);

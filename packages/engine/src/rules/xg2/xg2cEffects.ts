@@ -2,6 +2,7 @@
  * クロスギャザー XG2-042〜XG2-061（仮面ライダーディケイドCF〜リョクオオザル）のカード固有の効果（cardSpec XG2-042-061 の監査）。
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-046・058・061 の BP、XG2-042 のナンバー、XG2-044 の追加条件等）は rules/xg2/xg2Fields.ts。
  */
+import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -450,7 +451,9 @@ registerXg2Choice(FANG_EFFECT_ID, {
       if (!card || card.instanceId !== instanceId) return p;
       return { ...p, deck: p.deck.slice(1), battle: [...p.battle, { instanceId: card.instanceId, cardId: card.cardId }] };
     });
-    return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-049", `${FANG_EFFECT_ID}:${instanceId}`) };
+    // 出したユニットの効果は発動しないが、※では撃破される（rules/destroyOnEnterBattle.ts）。
+    const placed = destroyOnEnterAfterEffectPlacement(next, enemyId, [instanceId], pending.phasePlayerId);
+    return { state: proceed(placed, pending), log: logFor(state, playerId, "XG2-049", `${FANG_EFFECT_ID}:${instanceId}`) };
   },
   skip: simpleSkipXg2(),
 });

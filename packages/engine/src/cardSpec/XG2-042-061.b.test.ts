@@ -109,6 +109,12 @@ describe("XG2-049 仮面ライダーギルス", () => {
     expect(zoneOf(s, "player2", "TST-UNIT-0:top")).toBe("battle");
   });
 
+  it("XG2-049: 【デモンズファングクラッシャー】で出したイマジン（RK-157 バットイマジン）は、効果が発動しなくても撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = resolveAll(pick(rc(inst("RK-157", "top")), "RK-157:top"));
+    expect(zoneOf(s, "player2", "RK-157:top")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("XG2-049: 【デモンズファングクラッシャー】「出したユニットの効果は発動しない」— 出した RK-198 の「これをラッシュしたとき、相手は1枚ドローしてもよい」は発動しない（出典: atwiki/page-1759「（出したユニットの効果は発動しない）」）", () => {
     const s0 = rc(inst("RK-198", "top"));
     const hand = s0.players.player1.hand.length;

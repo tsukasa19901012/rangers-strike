@@ -128,6 +128,13 @@ describe("RK-176 仮面ライダー新2号", () => {
     expectChoiceFrom(s, "player1", "RK-176");
   });
 
+  it("RK-176: （）書き — 「仮面ライダー1号」または「仮面ライダー2号」としてつかえる XG7-032 の次でも発動する（出典: atwiki/page-1085・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    let s = board({ rush: [inst("XG7-032", "s1"), inst("RK-176", "s2")] }, enemy);
+    s = passEntry(enter(s, "XG7-032:s1"));
+    s = enter(s, "RK-176:s2");
+    expectChoiceFrom(s, "player1", "RK-176");
+  });
+
   it("RK-176: （）書き — 1号以外のユニットの次にライドせずに出たときは発動しない（出典: atwiki/page-1085）", () => {
     let s = board({ rush: [inst("TST-UNIT-0", "f"), inst("RK-176", "s2")] }, enemy);
     s = passEntry(enter(s, "TST-UNIT-0:f"));
