@@ -4112,7 +4112,10 @@ export function applyEffectChoiceSelect(
     }
     case "declare_number": {
       const declared = Number(instanceId);
-      if (!Number.isInteger(declared) || declared < 0 || declared > 12) {
+      // 宣言できる数字は選択肢ごとに決まる（validInstanceIds）。RS-460 花忍者ラン【忍法花爆弾】は 2桁以上も宣言できる
+      // （atwiki/page-823 Q1/A1。2026-12-18 報告: 「100」を宣言しても反映されなかった。以前は 12 までに固定していた）。
+      const choices = pending.validInstanceIds ?? [];
+      if (!Number.isInteger(declared) || declared < 0 || (choices.length > 0 ? !choices.includes(instanceId) : declared > 12)) {
         return { error: "invalid_target" };
       }
       if (pending.effectId === "nihawo" && pending.sphinxQuizMeta?.step === "declare") {
