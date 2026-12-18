@@ -447,6 +447,19 @@ export class AppController {
     this.touch();
   }
 
+  /** The saved decks the builder's 「自作デッキを元にする」 picker lists (empty outside the builder). */
+  builderSavedDecks(): CustomDeck[] {
+    return this.builder && this.screen === "deck" ? this.builder.savedDecks() : [];
+  }
+
+  /** The picker's choice: the builder opens that saved deck for editing (saving updates it). */
+  openSavedInBuilder(id: string): void {
+    if (!this.builder || this.screen !== "deck") return;
+    const deck = this.builder.savedDecks().find((d) => d.id === id);
+    if (deck) this.builder.open(deck);
+    this.touch();
+  }
+
   /** A pasted card list becomes the builder's deck (new and unsaved). */
   importDeckToBuilder(name: string, entries: readonly DeckEntry[]): void {
     if (!this.builder || this.screen !== "deck") return;

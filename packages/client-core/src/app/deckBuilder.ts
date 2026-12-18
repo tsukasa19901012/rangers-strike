@@ -130,8 +130,11 @@ export type DeckBuilderView = {
 
 export type DeckBuilderResult = { kind: "saved"; deck: CustomDeck } | { kind: "deleted"; id: string } | { kind: "closed" };
 
-/** What the builder asks the shell to show over it: the share panel, the box to paste a card list into, or the deck as card images. */
-export type DeckShellRequest = "share" | "paste" | "list";
+/**
+ * What the builder asks the shell to show over it: the share panel, the box to paste a card list into,
+ * the deck as card images, or the shell's own saved-deck picker (the same window as the title's).
+ */
+export type DeckShellRequest = "share" | "paste" | "list" | "saved";
 
 type MenuItem = { label: string; run: () => void };
 
@@ -193,7 +196,7 @@ export class DeckBuilder {
     private readonly cardArt = false,
     /** Screen geometry for a viewport (the Vita layout unless a shell supplies its own). */
     private readonly layout: (viewport: Viewport) => DeckGeometry = computeDeckGeometry,
-    /** The shell can share decks and read pasted card lists (web; Vita has neither). */
+    /** The shell can share decks, read pasted card lists and show its own deck picker (web; Vita has none of these). */
     private readonly sharing = false,
   ) {
     this.deck = engine.deckApi;
@@ -226,6 +229,11 @@ export class DeckBuilder {
     this.index = 0;
     this.page = 0;
     this.recount();
+  }
+
+  /** The saved decks, for the shell's picker. */
+  savedDecks(): CustomDeck[] {
+    return this.saved();
   }
 
   /** Opens a saved deck for editing (skips the start menu). */
@@ -563,7 +571,16 @@ export class DeckBuilder {
           ]
         : []),
       { label: "スターターを元にする", run: () => this.openStarterList() },
-      { label: "自作デッキを元にする", run: () => this.openSavedList() },
+      {
+        label: "自作デッキを元にする",
+        // The web shell shows its own deck picker (the title's window) over the start menu; Vita lists the decks here.
+        run: this.sharing
+          ? () => {
+              this.openStartMenu();
+              this.request = "saved";
+            }
+          : () => this.openSavedList(),
+      },
       { label: "やめる（タイトルへ）", run: () => (this.result = { kind: "closed" }) },
     ];
     this.openMenu("デッキ構築: 始め方を選ぶ", items);

@@ -427,19 +427,43 @@ describe("DeckBuilder", () => {
     app.dispatch(input.select(4, true));
     const rows = () => app.view().deck!.menu!.rows.map((r) => r.text);
     expect(rows()).toEqual(["空のデッキから作る", "テキストから取り込む", "スターターを元にする", "自作デッキを元にする", "やめる（タイトルへ）"]);
-    // No saved deck yet: the list says so and only goes back.
+    // On the web, 自作デッキを元にする asks the shell for its deck picker and leaves the four choices under it.
     pickMenu(app, /自作デッキを元にする/);
-    expect(app.view().deck!.menu!.title).toMatch(/まだありません/);
-    expect(rows()).toEqual(["‹ 戻る"]);
-    app.dispatch(input.confirm);
+    expect(app.takeDeckRequest()).toBe("saved");
+    expect(app.takeDeckRequest()).toBeNull();
     expect(app.view().deck!.menu!.title).toMatch(/始め方/);
+    expect(app.builderSavedDecks()).toEqual([]);
     // Cancel in the starter list comes back to the four choices, not to the title.
     pickMenu(app, /スターターを元にする/);
     expect(rows()).not.toContain("空のデッキから作る");
     app.dispatch(input.cancel);
     expect(app.currentScreen).toBe("deck");
     expect(app.view().deck!.menu!.title).toMatch(/始め方/);
-    // Save a deck; it then shows in the saved-deck list and opens for editing.
+    // Save a deck; the picker then lists it, and picking it opens it for editing.
+    pickMenu(app, /空のデッキ/);
+    app.setDeckText("name", "青の守り");
+    app.dispatch(input.cancel);
+    pickMenu(app, /保存して戻る/);
+    app.openDeckBuilder();
+    pickMenu(app, /自作デッキを元にする/);
+    expect(app.takeDeckRequest()).toBe("saved");
+    const saved = app.builderSavedDecks();
+    expect(saved.map((d) => d.name)).toEqual(["青の守り"]);
+    app.openSavedInBuilder(saved[0]!.id);
+    expect(app.view().deck!.menu).toBeUndefined();
+    expect(app.builderDeck()!.name).toBe("青の守り");
+  });
+
+  it("lists the saved decks in the builder's own menu on Vita (no shell picker)", () => {
+    const app = openBuilder();
+    const rows = () => app.view().deck!.menu!.rows.map((r) => r.text);
+    // No saved deck yet: the list says so and only goes back.
+    pickMenu(app, /自作デッキを元にする/);
+    expect(app.takeDeckRequest()).toBeNull();
+    expect(app.view().deck!.menu!.title).toMatch(/まだありません/);
+    expect(rows()).toEqual(["‹ 戻る"]);
+    app.dispatch(input.confirm);
+    expect(app.view().deck!.menu!.title).toMatch(/始め方/);
     pickMenu(app, /空のデッキ/);
     app.setDeckText("name", "青の守り");
     app.dispatch(input.cancel);

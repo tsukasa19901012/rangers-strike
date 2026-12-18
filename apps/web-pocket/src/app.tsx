@@ -47,6 +47,7 @@ import { pollCardArt } from "./cardArt";
 import { MatchView, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
+import { DeckListStep, PickerWindow, pickerListW } from "./DeckPicker";
 import { ResultView } from "./ResultView";
 import { inside } from "./ui";
 import { shareBoard, sharedBoardFromLocation } from "./share";
@@ -344,6 +345,8 @@ export default function App() {
   }
   // Deck sharing: the share panel, a deck opened from a URL, the paste box, the deck as card images (DeckSharePanel).
   const [deckPanel, setDeckPanel] = createSignal<DeckPanel | null>(null);
+  /** The deck builder's 「自作デッキを元にする」: the title's deck-picker window over the start menu. */
+  const [savedPicker, setSavedPicker] = createSignal(false);
   const [panelHot, setPanelHot] = createSignal<string | null>(null);
   const [panelNotice, setPanelNotice] = createSignal<string | null>(null);
   let panelNoticeFrames = 0;
@@ -1047,6 +1050,9 @@ export default function App() {
     if (deckPanel()) {
       // Keys belong to the panel: Esc / × closes it (a deck from a URL is then not taken).
       for (const event of repeater.frame(buttons)) if (event.type === "cancel") runPanelAction(deckPanel()?.kind === "open" ? "skip" : "close");
+    } else if (savedPicker()) {
+      // The picker's buttons take focus and presses from the framework; Esc / × goes back to the start menu.
+      for (const event of repeater.frame(buttons)) if (event.type === "cancel") setSavedPicker(false);
     } else if (current.gui && replayHoldsInput(controller.replayView())) {
       repeater.frame(buttons);
     } else if (current.gui || current.deck) {
@@ -1070,6 +1076,8 @@ export default function App() {
       }
       const screen = controller.view();
       if (deckPanel()) changed = onPanelPointer(event) || changed;
+      // The deck picker's buttons take clicks through focus; the builder under it takes none.
+      else if (savedPicker()) continue;
       else if (settingsOpen()) changed = onSettingsPointer(event) || changed;
       // The other side's move is being shown: the board waits (a selection window opens once it has been seen).
       else if (screen.gui && replayHoldsInput(controller.replayView())) continue;
@@ -1097,7 +1105,8 @@ export default function App() {
     } else if (request === "paste") {
       setPanelNotice(null);
       setDeckPanel({ kind: "paste", text: "", parsed: { name: "", entries: [], unreadable: [] } });
-    }
+    } else if (request === "saved") setSavedPicker(true);
+    if (savedPicker() && !controller.view().deck) setSavedPicker(false);
     // The share panel belongs to the deck builder, a deck from a URL to the title (a match may have started under it).
     const open = deckPanel();
     if (open && ((open.kind !== "open" && !controller.view().deck) || (open.kind === "open" && controller.view().screen !== "title"))) setDeckPanel(null);
@@ -1233,7 +1242,23 @@ export default function App() {
     <Show when={settingsOpen()}>
       <SettingsPanel layout={panelLayout()} width={size().width} height={size().height} hot={settingsHot()} playerId={controller.playerId} />
     </Show>
-    <Show when={deckPanel()}>
+    <Show when={savedPicker() && view().deck}>
+      <PickerWindow title="自作デッキを元にする" width={pickerListW(size().width)} screenW={size().width} screenH={size().height} onClose={() => setSavedPicker(false)}>
+        <DeckListStep
+          heading={`自作デッキ（${(view(), controller.builderSavedDecks().length)}件）`}
+          decks={(view(), controller.builderSavedDecks()).map((d) => ({ id: d.id, name: d.name }))}
+          width={pickerListW(size().width)}
+          empty="保存したデッキはまだありません"
+          onBack={() => setSavedPicker(false)}
+          onPick={(deck) => {
+            setSavedPicker(false);
+            controller.openSavedInBuilder(deck.id);
+            refresh();
+          }}
+        />
+      </PickerWindow>
+    </Show>
+        <Show when={deckPanel()}>
       {(panel) => <DeckSharePanelView panel={panel()} layout={deckPanelBox()!} width={size().width} height={size().height} hot={panelHot()} notice={panelNotice()} />}
     </Show>
     </>
