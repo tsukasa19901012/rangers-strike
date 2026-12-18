@@ -3,6 +3,7 @@
 // Built from focusable views: the framework's pointer and d-pad move focus and press.
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
+import { fitLine } from "@rangers-strike/client-core";
 
 export const PICKER_PAGE = 12;
 
@@ -71,6 +72,7 @@ export function DeckListStep(props: {
           <For each={props.decks.slice(page() * PICKER_PAGE, (page() + 1) * PICKER_PAGE)}>
             {(deck) => {
               const current = () => props.currentId === deck.id;
+              // A long name (a starter's full title plus 「改」) is cut with 「…」 to stay inside its button.
               return (
                 <View
                   focusable
@@ -82,7 +84,7 @@ export function DeckListStep(props: {
                   }
                   style={{ width: deckW() }}
                 >
-                  <Text class={current() ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{deck.name}</Text>
+                  <Text class={current() ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{fitLine(deck.name, { fontPx: 14, maxWidthPx: deckW() - 30 })}</Text>
                 </View>
               );
             }}
