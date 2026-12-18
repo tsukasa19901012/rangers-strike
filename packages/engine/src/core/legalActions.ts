@@ -187,6 +187,7 @@ import { appendIcyRushActions, icyStateForAction } from "../rules/legend1/icyLas
 import { revealGateActions } from "../rules/revealGate";
 import {
   getMorphReactionActorId,
+  morphInterruptingEffectChoice,
   morphOrderChooserPlayerId,
   morphReplacementChooserPlayerId,
 } from "../rules/morphProcedure";
@@ -2328,6 +2329,16 @@ function getLegalActionsCore(state: GameState): GameAction[] {
     return actions;
   }
 
+  // モーフの途中で開いた選択（「ラッシュしたとき」・留まる効果の窓など）は、次のモーフより先に答える（rules/morphProcedure.ts）。
+  if (state.pendingMorph && morphInterruptingEffectChoice(state)) {
+    const chooserId = state.pendingEffectChoice!.playerId;
+    appendEffectChoiceActions(state, chooserId, actions);
+    if (actions.length === 0 && state.pendingEffectChoice!.optional) {
+      actions.push({ type: "skip_effect_choice", playerId: chooserId });
+    }
+    return actions;
+  }
+
   if (state.pendingMorph) {
     const pending = state.pendingMorph;
     const actor = getMorphReactionActorId(state, pending);
@@ -2919,6 +2930,8 @@ export function isLegalActionBase(state: GameState, action: GameAction): boolean
   }
 
   if (state.pendingMorph) {
+    // モーフの途中で開いた選択に答えるまでは、次のモーフに進めない（rules/morphProcedure.ts）。
+    if (morphInterruptingEffectChoice(state) && (action.type === "pass_morph_reaction" || action.type === "select_morph_unit")) return false;
     if (action.type === "pass_morph_reaction") {
       return action.playerId === state.pendingMorph.defenderPlayerId;
     }

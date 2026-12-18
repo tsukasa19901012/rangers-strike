@@ -2,6 +2,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
 import { findInZone, opponent, turnPlayerOf } from "../core/helpers";
 import { hasRushCounterReactions } from "./operationCounters";
+import { rushedCardIsVehicle } from "./unitNow";
 import { buildUnitRushedEvent } from "../events/builders";
 import { EventQueue } from "../events/EventQueue";
 import { getEngineEventDispatcher } from "../events/globalDispatcher";
@@ -58,6 +59,8 @@ export function openRushCounterWindow(
   // ルール: R-CTR-01 — カウンターは敵軍ターン中にのみ使えるので、応答できるのはターンプレイヤーの相手。
   // 相手の効果で自軍ユニットが出されたとき（RS-284【スワンウィング】）はその持ち主が応答する（faq-card-1 RS-026 Q2）。
   const defenderId = opponent(phasePlayerId);
+  // 「ユニットがラッシュされたとき」のカウンターは、ビークル（ビークルとして扱うユニットを含む）には反応しない（R-CARD-04）。
+  if (rushedCardIsVehicle(state, rushedInstanceId)) return state;
   if (
     !hasRushCounterReactions(
       state,

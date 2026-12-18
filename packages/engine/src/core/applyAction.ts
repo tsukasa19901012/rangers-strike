@@ -1,3 +1,4 @@
+import { rushedCardIsVehicle } from "../rules/unitNow";
 import { collectLeaveEvents, leaveEventsSoFar } from "../events/emitUnitLeftZone";
 import { settleMissedFieldLeaves } from "../rules/missedLeaveNet";
 import { settleResidentLeaves } from "../rules/residentLeaveNet";
@@ -1135,6 +1136,10 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
   // faq-card-3 RS-124 Q1/Q3 — ラッシュエリアを経ずに直接バトルエリアに出た S ユニットにも
   // 超電子レーダー（「Sユニットをラッシュしたとき」）を適用する。
   for (const entry of directBattleEntries) {
+    // 効果で直接バトルエリアに出たビークル（XG4-051 マックジャバー・XG4-049 アクロバッターの置き換え等）は、ほかのカードの
+    // 「ユニットをラッシュしたとき」「ユニットがラッシュされたとき」（超電子レーダー・サイカッター・ガタックバルカン・モーフ）の対象ではない
+    // （R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
+    if (rushedCardIsVehicle(next, entry.instanceId)) continue;
     const radar = applySuperRadarOnRush(next, entry.pid, entry.instanceId, turnPlayer);
     if (radar.state !== next) {
       next = { ...radar.state, log: [...radar.state.log, ...radar.logs] };
@@ -1319,7 +1324,13 @@ function applyActionWithRng(
   }
   // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
-    next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
+    // モーフで出たユニットの効果で場を離れる敵軍ユニット（XG6-057【トラクロー】の除外等）の「ユニットでなくなるとき…その場に留める」
+    // （SK-004 クウガUF【凄まじき戦士】等）を、次のモーフより先に処理する（rules/fieldLeaveQueue.ts）。
+    // 2026-12-18 報告: 留まる効果の窓が次のモーフの後ろに回り、置き換えの選択で上書きされて消えていた。
+    if (next.queuedFieldLeaves?.length) next = drainQueuedFieldLeaves(next);
+    if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
+      next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
+    }
   }
   // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
   // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。

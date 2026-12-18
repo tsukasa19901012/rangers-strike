@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState } from "../types/game";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
+import { finalizeEffectRush } from "../events/emitUnitRushed";
+import { fullPlayableCatalog } from "@rangers-strike/cards";
 import { act, card, hasLegal, inst, KW, legal, opDef, powerCards, realDef, state, unitDef, where } from "./07-helpers";
 
 const FEATURES = ["仮面ライダー", "男"];
@@ -468,3 +470,160 @@ describe("R-KW-MORPH-03 同時に発動したモーフは、ラッシュされ�
   });
 });
 
+
+// 2026-12-18 報告「この試合の中でクウガUFが重ねたカードを捨てなくても場に留まってることがある…ラトラータの効果等で前半数回捨てずに耐えて、
+// 途中から捨てて残すかの窓が出てる」— モーフで出た XG6-057【トラクロー】で「ユニットでなくなるとき…その場に留める」ユニットを除外すると、
+// 留まる効果の窓がモーフの順番の選択の裏に開き、次のモーフを選ぶと置き換えの選択で上書きされて消えていた（重ねたカードを捨てずに残っていた）。
+// 2体目のモーフがすぐ置き換えの選択になるときは、留まる窓が次のモーフの後ろ（次の【トラクロー】の後）に回っていた。
+describe("R-KW-MORPH-03 モーフの途中で開いた選択（留まる効果の窓など）は、次のモーフより先に答える", () => {
+  const OOO = ["仮面ライダー", "男", "オーズドライバー"];
+  const MORPH_O = unitDef("RSPEC-MORPH-O2", { features: OOO, text: KW.morph, bp: 2000 });
+  /** ラッシュされる敵軍ユニット（【トラクロー】の対象にならない）。 */
+  const LIGHT = unitDef("RSPEC-LIGHT", { category: "WB", powerCost: 1, bp: 1000 });
+  const FD = unitDef("RSPEC-FD", { category: "WB", powerCost: 1 });
+  const faceDown = (tag: string, n: number): CardInstance[] => Array.from({ length: n }, (_, i) => ({ ...inst(FD.id, `${tag}${i}`), faceDown: true }));
+
+  /** 留まる効果を持つ自軍（player1）のユニットと、その効果を使える盤面。 */
+  type StayCase = { name: string; id: string; unit: CardInstance; p1: Partial<GameState["players"]["player1"]>; defs: CardDefinition[]; spent: (s: GameState) => boolean };
+  const CASES: StayCase[] = [
+    {
+      name: "SK-004 クウガUF【凄まじき戦士】（重ねたウラ向きのカードを1枚捨札）",
+      id: "SK-004:uf",
+      unit: { ...inst("SK-004", "uf"), stackedCards: faceDown("uf", 4) },
+      p1: {},
+      defs: [realDef("SK-004")],
+      spent: (s) => s.players.player1.discard.length === 1,
+    },
+    {
+      name: "XG2-042 ディケイドCF（オモテ向きの「仮面ライダー」のパワーを1枚捨札）",
+      id: "XG2-042:cf",
+      unit: inst("XG2-042", "cf"),
+      p1: { power: [{ ...inst("XG1-077", "k1"), faceDown: false }] },
+      defs: [realDef("XG2-042"), realDef("XG1-077")],
+      spent: (s) => s.players.player1.discard.some((c) => c.cardId === "XG1-077"),
+    },
+    {
+      name: "XG6-031 ジョーカーアンデッド（自軍捨札を3枚除外）",
+      id: "XG6-031:jk",
+      unit: inst("XG6-031", "jk"),
+      p1: { discard: [0, 1, 2, 3].map((i) => inst(FD.id, `jd${i}`)) },
+      defs: [realDef("XG6-031")],
+      spent: (s) => s.players.player1.discard.length === 1,
+    },
+    {
+      name: "RS-437 白熱する実況（L ユニットは重ねたウラ向きのカードを1枚捨札）",
+      id: "RS-330:l",
+      unit: { ...inst("RS-330", "l"), stackedCards: faceDown("l", 2) },
+      p1: { operation: [inst("RS-437", "jk")] },
+      defs: [realDef("RS-330"), realDef("RS-437")],
+      spent: (s) => s.players.player1.discard.some((c) => c.cardId === FD.id),
+    },
+  ];
+
+  function setup(c: StayCase, morphCount: number): GameState {
+    const light = inst(LIGHT.id, "l");
+    const mos = Array.from({ length: morphCount }, (_, i) => inst(MORPH_O.id, `mo${i}`));
+    let s = state([MORPH_O, LIGHT, FD, realDef("XG6-057"), ...c.defs], {
+      phase: "rush",
+      player1: { rush: [light, c.unit], power: powerCards(1), ...c.p1, ...(c.p1.power ? { power: [...powerCards(1), ...c.p1.power] } : {}) },
+      player2: { rush: mos, command: [inst("XG6-057", "ra1"), inst("XG6-057", "ra2")] },
+    });
+    s = openMorphReactionWindow(s, "player1", light.instanceId, "player1");
+    s = act(s, { type: "select_morph_unit", playerId: "player1", morphUnitInstanceId: mos[0]!.instanceId });
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "XG6-057:ra1" });
+    expect(s.pendingEffectChoice?.effectId).toBe("xg6057_tora_claw");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain(c.id);
+    return act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: c.id });
+  }
+
+  /** 留まる効果の窓に答える（使う方を選ぶ）。モーフの順番の選択・置き換えはその間に出ない。 */
+  function answerStay(s: GameState): GameState {
+    for (let i = 0; i < 6 && s.pendingEffectChoice?.playerId === "player1"; i++) {
+      const actions = legal(s);
+      expect(actions.some((a) => a.type === "select_morph_unit" || a.type === "pass_morph_reaction")).toBe(false);
+      const take = actions.find((a) => a.playerId === "player1" && !/^skip_|^pass_/.test(a.type));
+      expect(take).toBeDefined();
+      s = act(s, take!);
+    }
+    return s;
+  }
+
+  for (const c of CASES) {
+    it(`${c.name}: モーフの順番を選ぶ前に留まる効果を使い、次のモーフに進む（3体のモーフ）`, () => {
+      let s = setup(c, 3);
+      s = answerStay(s);
+      expect(where(s, "player1", c.id)).toBe("rush");
+      expect(c.spent(s)).toBe(true);
+      // 次のモーフ（順番の選択）に進む
+      expect(hasLegal(s, (a) => a.type === "select_morph_unit")).toBe(true);
+      // 次のモーフを選んでも、使った分が戻ったり、場を離れたりしない
+      s = act(s, legal(s).find((a) => a.type === "select_morph_unit")!);
+      expect(s.pendingEffectChoice?.effectId).toBe("morph_replacement");
+      expect(where(s, "player1", c.id)).toBe("rush");
+    });
+
+    it(`${c.name}: 2体目のモーフの置き換えより先に留まる効果を使う（2体のモーフ）`, () => {
+      let s = setup(c, 2);
+      expect(s.pendingEffectChoice?.playerId).toBe("player1");
+      s = answerStay(s);
+      expect(where(s, "player1", c.id)).toBe("rush");
+      expect(c.spent(s)).toBe(true);
+      expect(s.pendingEffectChoice?.effectId).toBe("morph_replacement");
+      expect(s.queuedFieldLeaves ?? []).toEqual([]);
+    });
+  }
+
+  it("SK-004 クウガUF: 2回の【トラクロー】で重ねたカードを1枚ずつ捨札にし、2回とも留まる（報告の盤面: 重ねたカード4枚）", () => {
+    const c = CASES[0]!;
+    let s = setup(c, 2);
+    s = answerStay(s);
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "XG6-057:ra2" });
+    expect(s.pendingEffectChoice?.effectId).toBe("xg6057_tora_claw");
+    s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: c.id });
+    s = answerStay(s);
+    expect(where(s, "player1", c.id)).toBe("rush");
+    expect(s.players.player1.rush.find((x) => x.instanceId === c.id)?.stackedCards?.length).toBe(2);
+    expect(s.players.player1.discard.length).toBe(2);
+  });
+});
+
+describe("R-KW-MORPH-01 ビークルがラッシュされた・効果で出たときは、敵軍のモーフは発動しない（R-CARD-04）", () => {
+  // 2026-12-18 報告（?s=7dNdHvh3）: 自軍ターン開始時に XG4-051 マックジャバーを手札の RK-264 アクロバッターと置き換えたら、
+  // 相手のオーズたちがモーフし始めた。モーフは「敵軍ユニットがラッシュされたとき」なので、ビークルでは発動しない。
+  // 通常のラッシュは弾いていたが、効果で出たビークル（とくに直接バトルエリアに出たもの）は素通りだった。
+  const OOO = ["仮面ライダー", "男", "オーズドライバー"];
+  const MORPH_V = unitDef("RSPEC-MORPH-V", { features: OOO, text: KW.morph, bp: 2000 });
+  const vehicles = (fullPlayableCatalog.cards as CardDefinition[]).filter((d) => d.type === "vehicle" && !/^(TST|SPEC|CS|XX)/.test(d.id));
+
+  function board(p1: Partial<GameState["players"]["player1"]>, extra: CardDefinition[] = []): GameState {
+    return state([MORPH_V, realDef("XG6-057"), ...extra], {
+      phase: "rush",
+      player1: { power: powerCards(3), ...p1 },
+      player2: { rush: [inst(MORPH_V.id, "m1"), inst(MORPH_V.id, "m2")], command: [inst("XG6-057", "c1"), inst("XG6-057", "c2")] },
+    });
+  }
+  const noMorph = (s: GameState) => !s.pendingMorph && s.pendingEffectChoice?.effectId !== "morph_replacement";
+
+  it(`ビークル ${vehicles.length} 枚それぞれ: 効果でラッシュエリアに出しても、直接バトルエリアに出してもモーフの窓は開かない`, () => {
+    const opened: string[] = [];
+    for (const v of vehicles) {
+      const rushed = board({ rush: [inst(v.id, "v")] }, [v]);
+      const r = finalizeEffectRush(rushed, "player1", [`${v.id}:v`], "player1").state;
+      if (!noMorph(r)) opened.push(`${v.id} rush`);
+      const battle = board({ battle: [inst(v.id, "v")] }, [v]);
+      if (!noMorph(openMorphReactionWindow(battle, "player1", `${v.id}:v`, "player1", "effect", { directBattleEntry: true }))) opened.push(`${v.id} battle`);
+    }
+    expect(opened).toEqual([]);
+    expect(vehicles.length).toBeGreaterThan(30);
+  });
+
+  it("ビークルとして扱うユニット（ホールド状態の RK-280）が効果で出ても、モーフの窓は開かない", () => {
+    const s = board({ rush: [{ ...inst("RK-280", "h"), commandHeld: true }] }, [realDef("RK-280")]);
+    expect(noMorph(finalizeEffectRush(s, "player1", ["RK-280:h"], "player1").state)).toBe(true);
+  });
+
+  it("ユニットが効果で出たときは、これまでどおりモーフの窓が開く", () => {
+    const s = board({ rush: [inst("RK-280", "u")] }, [realDef("RK-280")]);
+    expect(noMorph(finalizeEffectRush(s, "player1", ["RK-280:u"], "player1").state)).toBe(false);
+  });
+});

@@ -58,11 +58,22 @@ export function morphReplacementChooserPlayerId(pending: PendingMorph): PlayerId
   return pending.defenderPlayerId;
 }
 
+/**
+ * モーフの途中で開いた、モーフの置き換え以外の選択（モーフで出たユニットの「ラッシュしたとき」・その除外で出た「ユニットでなくなるとき
+ * …その場に留める」の窓など）。これを先に答えてから、次のモーフ（順番の選択・置き換え）に進む。
+ * 2026-12-18 報告: XG6-057【トラクロー】で SK-004 クウガUF を除外したとき、【凄まじき戦士】の窓がモーフの順番の選択の裏に開き、
+ * 次のモーフを選ぶと置き換えの選択で上書きされて消えていた（重ねたカードを捨てずに場に残っていた）。
+ */
+export function morphInterruptingEffectChoice(state: GameState): boolean {
+  return !!state.pendingMorph && !!state.pendingEffectChoice && state.pendingEffectChoice.effectId !== "morph_replacement";
+}
+
 /** pendingMorph 中に操作権を持つプレイヤー。 */
 export function getMorphReactionActorId(
   state: GameState,
   pending: PendingMorph,
 ): PlayerId {
+  if (morphInterruptingEffectChoice(state)) return state.pendingEffectChoice!.playerId;
   if (state.pendingEffectChoice?.effectId === "morph_replacement") {
     return morphReplacementChooserPlayerId(pending);
   }

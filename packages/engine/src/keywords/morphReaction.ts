@@ -10,6 +10,7 @@ import { openEffectChoice } from "../rules/pendingChoices";
 import { openRushCounterWindow } from "../rules/rushEffects";
 import { listUsableRushCounters } from "../rules/operationCounters";
 import { cardHasKeyword } from "./cardKeywords";
+import { rushedCardIsVehicle } from "../rules/unitNow";
 import {
   featuresExactlyMatch,
   listPlaceableMorphReplacementCandidates,
@@ -253,6 +254,11 @@ export function openMorphReactionWindow(
   // モーフはラッシュされたユニットを対象にしない。同時に誘発した自軍の「ラッシュされたとき」（XG2-063【鬼幻術・鬼火】・RK-160・XG1-055 等）で
   // ラッシュされたユニットが先に場を離れても、ラッシュされた事実は残るのでモーフは発動できる（R-KW-MORPH-03・atwiki/page-1294 A6。
   // カウンターも同じ扱い: rules/operationCounters.ts findRushedUnit、atwiki/page-424 Q12）。
+
+  // モーフは「敵軍ユニットがラッシュされたとき」。ビークル（ビークルとして扱うユニットを含む）がラッシュされた・効果で出たときは
+  // 発動しない（R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3: XG4-051 マックジャバーの置き換えで出た RK-264 アクロバッターに
+  // 敵軍のオーズたちがモーフした）。通常のラッシュは openRushReactionWindows で弾いていたが、効果で出た経路は素通りだった。
+  if (rushedCardIsVehicle(state, rushedInstanceId)) return state;
 
   const reactors = listMorphReactors(state, defenderId, rushMethod);
   if (reactors.length === 0) return state;
