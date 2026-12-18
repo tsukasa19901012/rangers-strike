@@ -2,7 +2,7 @@ import { xg7CanDeployFromPower, xg7HandDeployCondition } from "./xg7/xg7Fields";
 import { hasScopedRestriction } from "../core/scopedModifiers";
 import { xg2CanDeployFromDiscard, xg2DeployFromDiscard } from "./xg2/xg2Effects";
 import { XG2_NO_STRIKE_RESTRICTION } from "./xg2/xg2Fields";
-import { sameCardName } from "../core/cardNames";
+import { hasNameOrAlias, sameCardName } from "../core/cardNames";
 /**
  * 監査で検出された「付与のみで未消費」キーワードのランタイム実装。
  *
@@ -248,8 +248,7 @@ function handDeployConditionMet(state: GameState, playerId: PlayerId, cardId: st
     return [...p.battle, ...p.rush].some((c) => {
       const d = getDefinition(state.definitions, c.cardId);
       if (d?.type !== "unit") return false;
-      if (sameCardName(d.name, want)) return true;
-      return [...(d.text ?? "").matchAll(/これは「([^」]+)」として(?:つかえる|使える)/g)].some((m) => sameCardName(m[1], want));
+      return sameCardName(d.name, want) || hasNameOrAlias(d, want);
     });
   }
   return false;

@@ -228,6 +228,18 @@ describe("XG2-064 仮面ライダーカブトMF", () => {
     expect(zoneOf(s, "player1", "TST-UNIT-0:u")).toBe("deck");
   });
 
+  it("XG2-064: 【キャストオフ】「仮面ライダーカブトRF」としてつかえる XG1-070・XG4-079 も山札から選べ、選んだカードを自軍ラッシュエリアに出す（出典: atwiki/page-1747・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    let s = rushFromHand(
+      rushBoard({ hand: [inst("XG2-064", "mf")], deck: [inst("XG1-070", "a"), inst("XG4-079", "b"), inst("TST-UNIT-0", "u"), ...deckCards(3)], power: powerCards(8), command: releasedCat("OT", 2) }),
+      "player1",
+      "XG2-064:mf",
+    ).state;
+    s = holdPay(s, "XG2-064:mf");
+    expect(choiceIds(s).sort()).toEqual(["XG1-070:a", "XG4-079:b"]);
+    s = resolveAll(pick(s, "XG1-070:a"));
+    expect(zoneOf(s, "player1", "XG1-070:a")).toBe("rush");
+  });
+
   it("XG2-064: 【キャストオフ】ラッシュでホールドしたほかに、リリース状態の OT のコマンドがなければ発動できない（出典: atwiki/page-1747「OTを持つ自軍コマンドを1つホールドして」）", () => {
     const s = rushed(releasedCat("OT", 1));
     expect(canHoldPay(s, "XG2-064:mf")).toBe(false);

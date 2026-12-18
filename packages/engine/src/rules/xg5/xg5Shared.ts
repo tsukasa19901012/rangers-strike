@@ -3,7 +3,7 @@
  */
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { unitOnlySize, cardCategories, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { base, type BaseCtx, fieldUnits, stripForZone, zoneOfField } from "../rm/rm1Effects";
 import { patchPlayer } from "../playerPatches";
 import type { Xg5Flag, Xg5State, Xg5Watch } from "./xg5Types";
@@ -58,7 +58,7 @@ export function printedFeatures(state: Pick<GameState, "definitions">, cardId: s
 }
 
 export function isNamed(state: Pick<GameState, "definitions">, cardId: string, name: string): boolean {
-  return sameCardName(defOf(state, cardId)?.name, name);
+  return hasNameOrAlias(defOf(state, cardId), name);
 }
 
 export function printedCategories(state: Pick<GameState, "definitions">, cardId: string): string[] {

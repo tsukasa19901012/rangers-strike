@@ -180,6 +180,12 @@ describe("XG7-033 仮面ライダーV3×ライダーマン", () => {
     expect(zoneOf(s, "player2", "SPEC-ENEMY:r1")).toBe("rush");
   });
 
+  it("XG7-033: 【復讐の果てに得たもの】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = resolveAll(returned([inst("RK-157", "bi")]), ["XG7-033:v", "RK-157:bi"]);
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("XG7-033: 【復讐の果てに得たもの】出した敵軍ユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダーの※で、XG7-033 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12）", () => {
     const s = resolveAll(returned([inst("RM-034", "tg"), inst("SPEC-ENEMY", "r1")]), ["XG7-033:v", "RM-034:tg"]);
     expect(zoneOf(s, "player2", "RM-034:tg")).toBe("battle");

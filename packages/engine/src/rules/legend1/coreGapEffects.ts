@@ -1,9 +1,6 @@
 import { recordNcEstablishedThisTurn } from "./set7NamedEffectsA";
 import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../../types/game";
-import {
-  cardName,
-  getDefinition,
-} from "../../core/catalog";
+import { getDefinition } from "../../core/catalog";
 import { leaveCommandZone, opponent, removeAt, updatePlayer } from "../../core/helpers";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -19,7 +16,7 @@ import {
 } from "../pendingChoices";
 import { buildLogEntry } from "../../log/formatLog";
 import type { ComboOutcome } from "../comboTypes";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 
 export const FLOWER_BOMB_RULE = "flower_bomb_power_cost";
@@ -353,7 +350,7 @@ export function reanimateNamedFromDiscardOnDestroy(
 ): { state: GameState; log: string | null } {
   const player = state.players[ctx.ownerPlayerId];
   const inDiscard = player.discard.filter(
-    (c) => sameCardName(cardName(state.definitions, c.cardId), partnerName),
+    (c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), partnerName),
   );
   if (inDiscard.length === 0) return { state, log: null };
 

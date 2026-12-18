@@ -1778,6 +1778,16 @@ export type EffectRushTrigger = {
    * ラッシュされたユニットとして「ラッシュされたとき」の窓（モーフ・カウンター）を開く（R-KW-MORPH-01、R-RUSH-02、R-RUSH-22）。
    */
   battleEntry?: boolean;
+  /**
+   * ラッシュしたユニット自身の「ラッシュしたとき」の選択が済んでから処理する、他のカードの「ラッシュしたとき」
+   * （RS-433 ネコマル等。rules/onRushUnitEffects.ts runDeferredOtherRushSteps）。
+   */
+  otherRushSteps?: {
+    steps: Array<"ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a">;
+    cardId: string;
+    zone: "rush" | "battle";
+    viaEffect: boolean;
+  };
 };
 
 /** 効果でラッシュエリアに出せるカードの置き場。 */

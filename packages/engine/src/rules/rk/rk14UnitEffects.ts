@@ -19,7 +19,7 @@ import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -213,7 +213,7 @@ function addTurnPayload(state: GameState, playerId: PlayerId, ruleId: string, so
 }
 
 function isNamed(state: Pick<GameState, "definitions">, cardId: string, name: string): boolean {
-  return sameCardName(getDefinition(state.definitions, cardId)?.name, name);
+  return hasNameOrAlias(getDefinition(state.definitions, cardId), name);
 }
 
 /** ids のユニットをすべて撃破する（全員を選んだ確定済みの撃破の選択で処理する）。 */

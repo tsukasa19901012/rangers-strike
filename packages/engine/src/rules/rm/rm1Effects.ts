@@ -14,6 +14,7 @@
  * 継続効果の判定（RM-011・RM-013・RM-014・RM-019・RM-020 の※）は rules/rm/rm1Fields.ts。
  * 選択の組み立ては rules/rk/rk16UnitEffects.ts と同じ。共通の部品（openAfter・proceed・moveFieldUnit 等）は rules/rm/rm2Effects.ts（RM-022〜RM-042）からも使う。
  */
+import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { categorySetsMatch } from "../categoryMatch";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -21,7 +22,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, Pendin
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { sameCardName, sharesCardName } from "../../core/cardNames";
+import { hasNameOrAlias, sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -390,7 +391,7 @@ CHOICE_RESOLVERS[BELT_MODE_EFFECT_ID] = (state, playerId, mode) => {
   const log = logFor(state, playerId, belt.cardId, `${BELT_MODE_EFFECT_ID}:${mode}`);
   if (mode === belt.rushMode) {
     const ids = cleared.players[playerId].deck
-      .filter((c) => isUnitCard(cleared, c.cardId) && sameCardName(getDefinition(cleared.definitions, c.cardId)?.name, belt.hero))
+      .filter((c) => isUnitCard(cleared, c.cardId) && hasNameOrAlias(getDefinition(cleared.definitions, c.cardId), belt.hero))
       .map((c) => c.instanceId);
     if (ids.length === 0) return { state: proceed(shuffleDeck(cleared, playerId), pending), log };
     return { state: openNext(cleared, pending, { ...pending, effectId: BELT_HERO_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectedInstanceIds: [], optional: true }), log };
@@ -1000,7 +1001,8 @@ CHOICE_RESOLVERS[JP_OT_EFFECT_ID] = (state, playerId, instanceId) => {
     moving.sort((a, b) => (a.instanceId === unit.instanceId ? 1 : 0) - (b.instanceId === unit.instanceId ? 1 : 0));
     return { ...p, rush: p.rush.filter((c) => !group.has(c.instanceId)), battle: [...p.battle, ...moving] };
   });
-  return { state: jpAfter(next, pending), log: logFor(state, playerId, JP_CARD_ID, `${JP_OT_EFFECT_ID}:${instanceId}`) };
+  // 出たユニットの「※これはバトルエリアに出たとき撃破される」（rules/destroyOnEnterBattle.ts）。
+  return { state: jpAfter(destroyOnEnterAfterEffectPlacement(next, enemyId, [unit.instanceId], pending.phasePlayerId), pending), log: logFor(state, playerId, JP_CARD_ID, `${JP_OT_EFFECT_ID}:${instanceId}`) };
 };
 
 CHOICE_RESOLVERS[JP_OTHER_EFFECT_ID] = (state, playerId, instanceId) => {

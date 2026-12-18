@@ -344,6 +344,12 @@ describe("RK-061 仮面ライダー電王RF", () => {
     expect(s.players.player2.power).toHaveLength(2);
   });
 
+  it("RK-061: 【一本釣り】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = resolveAll(pick(fishing({ power: [inst("RK-157", "p"), ...powerCards(2, "ep")] }), "RK-157:p"));
+    expect(zoneOf(s, "player2", "RK-157:p")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RK-061: 出さなくてもよい（出典: atwiki/page-166「出してもよい」）", () => {
     const s = resolveAll(skip(fishing({ power: [inst("SPEC-E2000", "p")] })));
     expect(zoneOf(s, "player2", "SPEC-E2000:p")).toBe("power");

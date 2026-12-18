@@ -1,3 +1,4 @@
+import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
 import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
@@ -490,11 +491,15 @@ function resolveBeatHammerChoice(state: GameState, playerId: PlayerId, instanceI
     return finishChoice(state, pending, "no_effect");
   }
   const nextEnemy = clearEffectBattleEntryWindows({ ...ready, battle: [...ready.battle, { ...card, battleActed: false }] });
-  return finishChoice(
+  // 出したユニットの効果は発動しないが、「※これはバトルエリアに出たとき撃破される」（キンタロス RK-144 等のイマジン）では撃破される
+  // （grnrngr/faq-rider-2 RK-142 Q1・Q2。【一本釣り】と同じ。rules/rk/rk3UnitEffects.ts）。以前は撃破されずに残っていた（2026-12-18 X の報告）。
+  const placed = destroyOnEnterAfterEffectPlacement(
     { ...readyState, ...updatePlayer(readyState, enemyId, nextEnemy) },
-    pending,
-    cardName(state.definitions, card.cardId),
+    enemyId,
+    [card.instanceId],
+    pending.phasePlayerId,
   );
+  return finishChoice(placed, pending, cardName(state.definitions, card.cardId));
 }
 
 /**
@@ -4688,6 +4693,10 @@ export function applyEffectChoiceSelect(
         );
         let deployed: GameState = { ...state, ...updatePlayer(state, located.playerId, nextOwner) };
         deployed = treatOpponentDeployedAsOwnEntry(deployed, located.playerId, found.card, readyOwner.battle, pending);
+        // 持ち主のバトルフェイズなら持ち主の進入として扱い、その進入処理で※の撃破も解決する（deferredBattleEntry）。
+        if (deployed.deferredBattleEntry?.instanceId !== found.card.instanceId) {
+          deployed = destroyOnEnterAfterEffectPlacement(deployed, located.playerId, [found.card.instanceId], pending.phasePlayerId);
+        }
         if (pending.effectId === GREEN_CRUSH_EFFECT_ID) {
           return continueGreenCrush(deployed, pending, located.playerId, found.card);
         }
@@ -5200,7 +5209,11 @@ export function applyEffectChoiceSelect(
       } else if (pending.commandAction === "battle_silent") {
         const moved = moveCommandUnitToBattleSilent(state, owner, instanceId);
         if (!moved) return { error: "invalid_target" };
-        return finishChoice(moved, pending, cardName(state.definitions, found.card.cardId));
+        return finishChoice(
+          destroyOnEnterAfterEffectPlacement(moved, owner, [instanceId], pending.phasePlayerId),
+          pending,
+          cardName(state.definitions, found.card.cardId),
+        );
       } else if (pending.commandAction === "release") {
         const released = applyCommandReleaseChoice(state, owner, instanceId);
         const out = finishChoice(released, pending, cardName(state.definitions, found.card.cardId));
@@ -6120,7 +6133,12 @@ export function applyEffectChoiceSelect(
           battle: [...readyEnemy.battle, found.card],
         },
       );
-      let nextState = { ...state, ...updatePlayer(state, enemyId, nextEnemy) };
+      let nextState = destroyOnEnterAfterEffectPlacement(
+        { ...state, ...updatePlayer(state, enemyId, nextEnemy) },
+        enemyId,
+        [found.card.instanceId],
+        pending.phasePlayerId,
+      );
 
       if (remaining.length > 0) {
         return {

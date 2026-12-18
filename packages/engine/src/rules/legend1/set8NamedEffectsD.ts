@@ -13,7 +13,7 @@ import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, Pe
 import { canAttackDefender } from "../legend3/restrictions";
 import { canAttackRushWithYellowThunder } from "../namedUnitEffects";
 import { cardName, effectiveBp, getDefinition, isCounterOperation, parsePowerCost, unitSizeOf } from "../../core/catalog";
-import { sameCardName } from "../../core/cardNames";
+import { sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../errataCardEffects";
 
 import { addNextTurnRuleModifier, addTurnRuleModifier, getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
@@ -1166,8 +1166,8 @@ function openMeeMegalo(state: GameState, playerId: PlayerId, usedCardId: string,
   const mee = liveMeeMegalos(state, playerId).find((c) => !meeDone.includes(c.instanceId));
   if (!mee) return state;
   const deck = state.players[playerId].deck;
-  const name = cardName(state.definitions, usedCardId);
-  const ids = deck.filter((c) => sameCardName(cardName(state.definitions, c.cardId), name)).map((c) => c.instanceId);
+  const used = getDefinition(state.definitions, usedCardId);
+  const ids = deck.filter((c) => sharesCardName(getDefinition(state.definitions, c.cardId), used)).map((c) => c.instanceId);
   const choice: PendingEffectChoice = {
     playerId,
     phasePlayerId: turnPlayerOf(state),

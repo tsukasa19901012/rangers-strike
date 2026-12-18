@@ -5,7 +5,7 @@ import { findCardOwner } from "../rules/fieldLookup";
 import type { RushEffectOutcome } from "../rules/rushEffects";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
 import { openRushCounterWindow } from "../rules/rushEffects";
-import { applyPassiveRushTriggers } from "../rules/onRushUnitEffects";
+import { applyPassiveRushTriggers, runDeferredOtherRushSteps } from "../rules/onRushUnitEffects";
 import { markRushedThisTurn } from "../rules/turnModifiers";
 import { buildUnitRushedEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
@@ -64,10 +64,13 @@ export function emitUnitRushedAndFinalize(
     return {
       state: {
         ...resolved.state,
-        effectRushTriggerQueue: [
-          { rusherPlayerId, instanceId: rushedInstanceId, phasePlayerId, windowOnly: true },
-          ...(resolved.state.effectRushTriggerQueue ?? []),
-        ],
+        // 予約した他のカードの「ラッシュしたとき」（otherRushSteps）の後に窓を開く。
+        effectRushTriggerQueue: insertAfterOtherRushSteps(resolved.state.effectRushTriggerQueue ?? [], rushedInstanceId, {
+          rusherPlayerId,
+          instanceId: rushedInstanceId,
+          phasePlayerId,
+          windowOnly: true,
+        }),
       },
       logs: resolved.logs,
       counterPending: false,
@@ -230,6 +233,13 @@ export function finalizeEffectRush(
   return drainEffectRushTriggers(marked);
 }
 
+/** 先頭に並んだ同じユニットの otherRushSteps の後ろに entry を入れる。 */
+function insertAfterOtherRushSteps(queue: EffectRushTrigger[], instanceId: string, entry: EffectRushTrigger): EffectRushTrigger[] {
+  let i = 0;
+  while (i < queue.length && queue[i]!.otherRushSteps && queue[i]!.instanceId === instanceId) i += 1;
+  return [...queue.slice(0, i), entry, ...queue.slice(i)];
+}
+
 /** 積まれた効果ラッシュの誘発を、操作待ちが無い間だけ順に処理する。 */
 export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
   let nextState = state;
@@ -244,6 +254,12 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       ...nextState,
       effectRushTriggerQueue: rest.length > 0 ? rest : undefined,
     };
+    if (head.otherRushSteps) {
+      const resumed = runDeferredOtherRushSteps(nextState, { ...head, otherRushSteps: head.otherRushSteps });
+      nextState = resumed.state;
+      logs.push(...resumed.logs);
+      continue;
+    }
     if (head.battleEntry) {
       // 効果で直接バトルエリアに出たユニット: 「ラッシュされたとき」の窓（敵軍のモーフ、続いてカウンター）を開く
       // （誘発は settleEffectRushes で処理済み）。直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01/02）なので、

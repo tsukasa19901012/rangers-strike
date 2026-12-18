@@ -3,7 +3,7 @@
  */
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { effectiveCommandCategories, getDefinition, unitEffectiveCategories } from "../../core/catalog";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { openEffectChoice } from "../pendingChoices";
 import { buildEffectHoldPayment } from "../commandPayment";
 import { patchPlayer } from "../playerPatches";
@@ -11,7 +11,7 @@ import { type BaseCtx, base, simpleSkip, zoneOfField } from "../rm/rm1Effects";
 import { type ChoiceSkipper, HOLD_COMPLETERS } from "./xg3Registry";
 
 export function nameIs(state: Pick<GameState, "definitions">, cardId: string, name: string): boolean {
-  return sameCardName(getDefinition(state.definitions, cardId)?.name, name);
+  return hasNameOrAlias(getDefinition(state.definitions, cardId), name);
 }
 
 /** 見送り（読み込みの順に依らないよう、呼ばれたときに rm1Effects の simpleSkip を組み立てる）。 */

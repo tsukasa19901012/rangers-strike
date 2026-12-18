@@ -300,6 +300,12 @@ describe("RS-135 ジェットファルコン", () => {
     expect(zoneOf(s, "player1", "RS-135:jf")).toBe("rush");
   });
 
+  it("RS-135: 【ファルコンクロー】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = settle(pick(returnOne(startWithFalcon([inst("RK-157", "bi")]), "RS-135:jf"), "RK-157:bi"));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("RS-135: 出さないことを選べる（任意）（出典: atwiki/page-350「出してもよい」）", () => {
     let s = returnOne(startWithFalcon([inst("SPEC-E2", "e2")]), "RS-135:jf");
     expect(canSkip(s)).toBe(true);

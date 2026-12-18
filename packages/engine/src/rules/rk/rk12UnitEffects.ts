@@ -14,7 +14,7 @@
  * - `trackRk12UnitHolds`: このターン自軍ユニットがホールドされたかの記録（RK-240・RK-247。core/applyAction.ts の後処理）。
  * 継続効果の判定は rules/rk/rk12Fields.ts。構成は rules/rk/rk11UnitEffects.ts と同じ。
  */
-import { fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
+import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
@@ -876,10 +876,11 @@ function namesOf(state: GameState, ownerId: PlayerId, cardId: string): string[] 
   const d = getDefinition(state.definitions, cardId);
   if (!d) return [];
   const names = [d.name];
-  const m = (d.text ?? "").match(/※(?:自軍Lユニットが(?:なければ|無ければ)、)?これは「([^」]+)」として(?:つかえる|使える)/);
-  if (m) {
+  // 「これは「A」または「B」としてつかえる」（XG7-032 等）の B も含める。
+  const aliases = fusionMaterialAliasNames(d.text);
+  if (aliases.length > 0) {
     const ownL = fieldUnits(state, ownerId).some((c) => unitOnlySize(state.definitions, c) === "L");
-    if (!(fusionMaterialAliasRequiresNoOwnL(d.text) && ownL)) names.push(...m[1]!.split(/[＋+]/));
+    if (!(fusionMaterialAliasRequiresNoOwnL(d.text) && ownL)) names.push(...aliases.flatMap((n) => n.split(/[＋+]/)));
   }
   return names;
 }

@@ -106,6 +106,13 @@ describe("XG3-057 ヒビキアカネタカ", () => {
     expect(zoneOf(resolveAll(r.state), "player1", "XG3-057:ak")).toBe("hand");
   });
 
+  it("XG3-057: ※ 「仮面ライダー響鬼」としてつかえる XG1-069 をラッシュしたときも、自軍エリアの「ヒビキアカネタカ」を手札に戻す（出典: atwiki/page-1921・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    const r = rushFromHand(board({ hand: [inst("XG1-069", "h")], rush: [inst("XG3-057", "ak")], power: powerCards(5), command: releasedCat("MA", 1) }), "player1", "XG1-069:h");
+    expect(r.ok, r.error).toBe(true);
+    expectChoiceFrom(r.state, "player1", "XG3-057");
+    expect(zoneOf(resolveAll(r.state), "player1", "XG3-057:ak")).toBe("hand");
+  });
+
   wingTests("XG3-057", "atwiki/page-1921");
 
   /** 自軍バトルエリア: ホールド状態のこれ。次に next を出す。敵軍バトルエリア: 男・女・人型・獣（L）・メカ（特徴なし扱い）のユニット。 */
@@ -123,6 +130,11 @@ describe("XG3-057 ヒビキアカネタカ", () => {
 
   it("XG3-057:【ヒビキオンゲキコ】— 「仮面ライダーディケイド」（XG1-077）からのコンビネーションでも発動し、選んだユニットを撃破する（出典: atwiki/page-1921「「仮面ライダーディケイド」または「仮面ライダーディエンド」または特徴「猛士」を持つユニット」）", () => {
     const s = resolveAll(combo("XG1-077:d"), ["SPEC-BEAST:b"]);
+    expect(zoneOf(s, "player2", "SPEC-BEAST:b")).toBe("discard");
+  });
+
+  it("XG3-057:【ヒビキオンゲキコ】— 「仮面ライダーディケイド」としてつかえる XG7-042 からのコンビネーションでも発動し、選んだユニットを撃破する（出典: atwiki/page-1921・atwiki/page-1668 Q1「「これは「○○○○（カード名）」として使える。」とあるカードは…全ての場にあるとき常に有効」、2026-12-18 ユーザー判断「「〇〇としてつかえる」と書かれているものは、相手ターンには可能な限りそれとしても扱わねばなりません。」）", () => {
+    const s = resolveAll(combo("XG7-042:dk"), ["SPEC-BEAST:b"]);
     expect(zoneOf(s, "player2", "SPEC-BEAST:b")).toBe("discard");
   });
 

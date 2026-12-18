@@ -8,6 +8,7 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { commandCategoriesOf, getDefinition, instanceBp, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
 import { findInZone, opponent } from "../core/helpers";
+import { fieldUnitPowerCost } from "../rules/fieldUnitPowerCost";
 import { lastBattleProtectsOtherS } from "../rules/promotedNcEffects";
 import { getCardDslDocument } from "./effectLookup";
 import { stackOntoLargeBpBonus, stackOntoLargeGrantsKeyword } from "../rules/stackOntoLargeGrants";
@@ -334,7 +335,7 @@ function fieldAuraBpBonus(
           keyword === "battle_position_sp_any_pos2_sp1" &&
           own.rush.some((c) => c.instanceId === source.instanceId)
         ) {
-          bonus += robotoughBpBonus(state, instance, def);
+          bonus += robotoughBpBonus(state, playerId, instance, def);
         }
       }
     }
@@ -343,16 +344,19 @@ function fieldAuraBpBonus(
   // 自軍と敵軍のラッシュエリアに合わせて複数体あれば重複する（同 Q1）。
   for (const source of state.players[opponent(playerId)].rush) {
     if (cachedCardGrantKeywords(source.cardId).includes("battle_position_sp_any_pos2_sp1")) {
-      bonus += robotoughBpBonus(state, instance, def);
+      bonus += robotoughBpBonus(state, playerId, instance, def);
     }
   }
   return bonus;
 }
 
-/** RS-430【獣拳トレーナー】: 追加条件を持たない WB の S ユニットは必要パワーの数字2ごとに BP+1000。 */
-function robotoughBpBonus(state: Pick<GameState, "definitions">, instance: CardInstance, def: CardDefinition): number {
-  const cost =
-    typeof def.powerCost === "number" ? def.powerCost : parseInt(String(def.powerCost), 10);
+/**
+ * RS-430【獣拳トレーナー】: 追加条件を持たない WB の S ユニットは必要パワーの数字2ごとに BP+1000。
+ * 必要パワーの数字は、エリアのユニットのいまの数字（RS-460 花忍者ラン【忍法花爆弾】で宣言した数字等。rules/fieldUnitPowerCost.ts）。
+ * （2026-12-18 報告: ランで数字を宣言しても、ロボタフの効果で相手 WB のユニットの BP が上がらなかった）
+ */
+function robotoughBpBonus(state: GameState, ownerId: PlayerId, instance: CardInstance, def: CardDefinition): number {
+  const cost = fieldUnitPowerCost(state, ownerId, instance);
   if (
     unitOnlySize(state.definitions, instance) === "S" &&
     cardCategories(def).includes("WB") &&

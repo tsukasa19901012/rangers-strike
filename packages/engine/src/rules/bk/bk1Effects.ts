@@ -12,7 +12,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
-import { sameCardName } from "../../core/cardNames";
+import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { KIRIGAKURE_RULE_ID, addTurnFeatureModifier, unitFeatures } from "../addedFeatures";
@@ -77,8 +77,6 @@ export function trySkipBk1Choice(state: GameState, playerId: PlayerId): ChoiceOu
   return skipper(state, playerId);
 }
 
-const USABLE_AS_RE = /これは[「｢]([^」｣]+)[」｣]として(?:つかえる|使える)/g;
-
 /**
  * カード名の指定に合うか。区別表記（（2nd）等）を除いた同じカード名か、「これは「○○」として使える」の名前（atwiki/page-1084 Q1・atwiki/page-1739）。
  * 括弧書き（（THE FIRST）等）はカード名に含む（grnrngr/faq-rider-2 SK-002 Q2）。
@@ -86,9 +84,8 @@ const USABLE_AS_RE = /これは[「｢]([^」｣]+)[」｣]として(?:つかえ
 function hasName(state: Pick<GameState, "definitions">, cardId: string, name: string): boolean {
   const def = getDefinition(state.definitions, cardId);
   if (!def) return false;
-  if (sameCardName(def.name, name)) return true;
-  for (const m of (def.text ?? "").matchAll(USABLE_AS_RE)) if (m[1] && sameCardName(m[1], name)) return true;
-  return false;
+  // 「これは「A」または「B」としてつかえる」（XG7-032・XG7-036）の B も含める（core/cardNames.ts namesWithAliases）。
+  return sameCardName(def.name, name) || hasNameOrAlias(def, name);
 }
 
 function printedFeatures(state: Pick<GameState, "definitions">, cardId: string): string[] {

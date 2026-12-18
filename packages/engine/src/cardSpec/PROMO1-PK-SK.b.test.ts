@@ -144,6 +144,12 @@ describe("PK-008 ライダーマン", () => {
     expect(zoneOf(s, "player2", "SPEC-E2000:a")).toBe("battle");
   });
 
+  it("PK-008: 【カギ爪アーム】で出したイマジン（RK-157 バットイマジン）は撃破される（2026-12-18 X の報告「ダイナロボでコマンドのキンタロスをバトルエリアに読んだ際撃破されませんでした」の横展開。grnrngr/faq-rider-2 RK-142 Q1・Q2）", () => {
+    const s = settle(pick(returned({ rush: [inst("RK-157", "bi")] }), "RK-157:bi"));
+    expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
+    expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+  });
+
   it("PK-008: 【カギ爪アーム】出さなくてもよい（出典: atwiki/page-973「出してもよい」）", () => {
     const s = settle(skip(returned({ rush: [inst("SPEC-E2000", "a")] })));
     expect(zoneOf(s, "player2", "SPEC-E2000:a")).toBe("rush");

@@ -22,7 +22,7 @@ import { cardName, effectiveBp, effectiveCommandCategories, getDefinition, parse
 import { opponent } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
-import { sameCardName } from "../../core/cardNames";
+import { namesWithAliases, sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
@@ -233,15 +233,12 @@ function takeUnitOff(state: GameState, ownerId: PlayerId, instanceId: string): {
   return { state: next, card: stripForZone(card) };
 }
 
-const USABLE_AS_RE = /これは「([^」]+)」として(?:つかえる|使える)/g;
-
 /** カード名と「これは「○○」として使える」の名前。 */
 function namesOf(state: Pick<GameState, "definitions">, cardId: string): string[] {
   const def = getDefinition(state.definitions, cardId);
   if (!def) return [];
-  const names = [def.name];
-  for (const m of (def.text ?? "").matchAll(USABLE_AS_RE)) if (m[1]) names.push(m[1]);
-  return names;
+  // 「これは「A」または「B」としてつかえる」（XG7-032 等）の B も含める（core/cardNames.ts namesWithAliases）。
+  return namesWithAliases(def);
 }
 
 function hasName(state: Pick<GameState, "definitions">, cardId: string, name: string): boolean {

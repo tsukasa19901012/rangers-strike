@@ -1,3 +1,4 @@
+import { hasNameOrAlias } from "../core/cardNames";
 import { noteDestroyedForLog } from "../log/destroyTracker";
 import { xg7UsableAsName } from "./xg7/xg7Fields";
 import type { GameState, PlayerId } from "../types/game";
@@ -36,12 +37,9 @@ function reanimateNamedToRush(
   effectId: string,
 ): { state: GameState; log: string | null } {
   const player = state.players[ctx.ownerPlayerId];
-  const inCommand = player.command.filter(
-    (c) => cardName(state.definitions, c.cardId) === targetName,
-  );
-  const inDiscard = player.discard.filter(
-    (c) => cardName(state.definitions, c.cardId) === targetName,
-  );
+  // 「※これは「X」としてつかえる」の別名も対象（atwiki/page-1668 Q1）。
+  const inCommand = player.command.filter((c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), targetName));
+  const inDiscard = player.discard.filter((c) => hasNameOrAlias(getDefinition(state.definitions, c.cardId), targetName));
   const total = inCommand.length + inDiscard.length;
   if (total === 0) return { state, log: null };
 
