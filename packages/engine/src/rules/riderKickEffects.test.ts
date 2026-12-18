@@ -218,6 +218,26 @@ describe("報告カードの能動効果ランタイム", () => {
     expect(r.state.lastReveal?.seq).toBe((opened.lastReveal?.seq ?? 0) + 1);
   });
 
+  // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 宣言できる数字が 12 までだった。
+  // 必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、その数字を宣言して当てられる。
+  for (const [cardId, cost] of [["RM-016", 13], ["XP-021", 25]] as const) {
+    it(`RK-135 潜行捜索: 「${cost}」を宣言でき、山札の下が必要パワー${cost}（${cardId}）なら手札へ`, () => {
+      const self = inst("RK-135", "self");
+      const bottom = inst(cardId, "bottom");
+      const state = baseState({ battle: [self], deck: [inst("XG3-066", "d0"), bottom] });
+      const { state: opened } = applyGrantKeyword(
+        state,
+        ctx("RK-135", "fx_unknown_e6bd9c", self.instanceId),
+        "rk_fx::RK-135::fx_unknown_e6bd9c",
+      );
+      expect(opened.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["13", "25", "100"]));
+      const r = applyAction(opened, { type: "resolve_effect_choice", playerId: "player1", instanceId: String(cost) });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.state.players.player1.hand.some((c) => c.instanceId === bottom.instanceId)).toBe(true);
+    });
+  }
+
   it("RK-135 潜行捜索: 不一致なら山札の下へ戻る", () => {
     const self = inst("RK-135", "self");
     const bottom = inst("RK-135", "bottom"); // powerCost 1

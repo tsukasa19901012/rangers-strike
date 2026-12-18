@@ -2,6 +2,7 @@
  * 選択（pendingEffectChoice）を伴う未消費キーワードのランタイム。
  * dsl/grantKeyword.ts のディスパッチから呼ばれる。
  */
+import { declarableNumberIds } from "./declarableNumbers";
 import { isUnitNow, isVehicleNow } from "./unitNow";
 import { recordReveal } from "./revealNotice";
 import type { Category } from "@rangers-strike/cards";
@@ -140,7 +141,7 @@ export function beginDeclareNumberDeckReveal(
     phasePlayerId: ctx.phasePlayerId,
     kind: "declare_number",
     // declare_number は validInstanceIds の各値が宣言可能な数字になる
-    validInstanceIds: Array.from({ length: 13 }, (_, i) => String(i)),
+    validInstanceIds: declarableNumberIds(),
     selectCount: 1,
     optional: true,
   });

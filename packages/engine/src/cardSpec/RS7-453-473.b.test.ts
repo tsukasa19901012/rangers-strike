@@ -96,6 +96,16 @@ describe("RS-460 花忍者ラン", () => {
     expect(s.pendingEffectChoice?.validInstanceIds).toContain("100");
   });
 
+  // 2026-12-18 報告: ランで「100」を宣言しても、ロボタフの BP 上昇に反映されなかった（13以上の宣言がエラーになり、宣言されていなかった）。
+  for (const n of ["10", "13", "99", "100"]) {
+    it(`RS-460: atwiki Q&A — 「${n}」を宣言すると、このターン敵軍 S ユニットの必要パワーが ${n} になる（出典: atwiki/page-823 Q1/A1「2桁以上であっても宣言できます」）`, () => {
+      const s = pick(ncEnter("RS-460", 1), n);
+      expect(s.pendingEffectChoice).toBeUndefined();
+      const rule = s.players.player1.modifiers.find((m) => m.kind === "rule" && m.ruleId === "flower_bomb_power_cost");
+      expect((rule as { payload?: { declaredCost?: number } } | undefined)?.payload?.declaredCost).toBe(Number(n));
+    });
+  }
+
   /**
    * 1番目にラン（NC1）で n を宣言し、続けて TST-UNIT-0 ×2、4番目にニンジャホワイト（NC4【忍法折鶴之舞】:
    * 必要パワーの数字が敵軍パワーゾーンの枚数（3）より大きい敵軍ユニットを選ぶ）を出す。

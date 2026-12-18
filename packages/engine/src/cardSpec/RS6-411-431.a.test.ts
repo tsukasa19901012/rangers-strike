@@ -233,6 +233,19 @@ describe("RS-412 冥府神スフィンクス", () => {
     expect(s.players.player2.power.find((c) => c.instanceId === "RS-411:d1")?.faceDown).toBe(true);
   });
 
+  // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 解答できる数字が 12 までだった。
+  // 必要パワー13（RM-016 スターピース）・25（XP-021 ファイナルカメンアタックフォームライド）のカードもあるので、その数字も解答できる。
+  for (const [cardId, cost] of [["RM-016", 13], ["XP-021", 25]] as const) {
+    it(`RS-412: 【質問には回答を】必要パワー${cost}のダメージ（${cardId}）に「${cost}」と解答でき、正解になる（出典: atwiki/page-599「そのカードの必要パワーの数字を相手に解答させて」）`, () => {
+      let s = enter(sphinx({ power: [{ ...inst(cardId, "d1"), faceDown: true }, inst("TST-P", "up")] }), "RS-412:sx");
+      s = pick(s, `${cardId}:d1`);
+      expect(s.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["13", "25", "100"]));
+      const t = resolveAll(act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: String(cost) }));
+      expect(zoneOf(t, "player2", "TST-UNIT-0:e1")).toBe("battle");
+      expect(zoneOf(t, "player2", "TST-UNIT-2:e2")).toBe("rush");
+    });
+  }
+
   it("RS-412: 【質問には回答を】相手が選べるのは自分自身の「ユニット」だけで、ビークルは選べない（出典: atwiki/page-599「自分自身のユニットを1体選び撃破する」）", () => {
     // CI の網羅テスト（sweep/vehicleNotUnitFocused）が RM-024・RK-045 を候補に入れていたのを見つけた（2026-12-18）。
     const s = answer(3, { battle: [inst("TST-UNIT-0", "e1"), inst("RM-024", "v1")], rush: [inst("TST-UNIT-2", "e2")] });

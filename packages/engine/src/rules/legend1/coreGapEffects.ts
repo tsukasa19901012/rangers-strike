@@ -1,3 +1,4 @@
+import { declarableNumberIds } from "../declarableNumbers";
 import { recordNcEstablishedThisTurn } from "./set7NamedEffectsA";
 import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
@@ -273,7 +274,7 @@ export function applyCoreGapNcEffect(
         kind: "declare_number",
         phasePlayerId: playerId,
         // 2桁以上の数字も宣言できる（atwiki/page-823 Q1/A1「「10」や「100」等を…2桁以上であっても宣言できます」）。
-        validInstanceIds: Array.from({ length: 101 }, (_, n) => String(n)),
+        validInstanceIds: declarableNumberIds(),
         optional: true,
       });
       if (withChoice) nextState = withChoice;

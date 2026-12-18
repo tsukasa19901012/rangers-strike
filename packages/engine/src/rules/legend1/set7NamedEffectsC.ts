@@ -6,6 +6,7 @@
  * - 他の処理から呼ぶ誘発の起点（NC の発動前・ストライクしたとき・ラッシュされたとき・ターンを終えるとき・撃破時など）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { declarableNumberIds } from "../declarableNumbers";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
 import { fusionPartnerReturnCount, isSameCardIdentity, requiresFusionPartnerReturn } from "@rangers-strike/cards";
 import { engineRandomInt } from "../../core/rng";
@@ -1173,7 +1174,7 @@ CHOICE_RESOLVERS[QUIZ_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
         playerId: enemyId,
         effectId: QUIZ_DECLARE_EFFECT_ID,
         kind: "declare_number",
-        validInstanceIds: Array.from({ length: 13 }, (_, n) => String(n)),
+        validInstanceIds: declarableNumberIds(),
         selectedInstanceIds: [instanceId],
         optional: false,
       },

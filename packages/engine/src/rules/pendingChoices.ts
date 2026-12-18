@@ -1,3 +1,4 @@
+import { DECLARABLE_NUMBER_MAX, declarableNumberIds } from "./declarableNumbers";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
@@ -3969,7 +3970,7 @@ export function applyEffectChoiceSelect(
       sourceInstanceId: pending.sourceInstanceId,
       phasePlayerId: pending.phasePlayerId,
       kind: "declare_number",
-      validInstanceIds: Array.from({ length: 13 }, (_, n) => String(n)),
+      validInstanceIds: declarableNumberIds(),
       optional: false,
       sphinxQuizMeta: {
         step: "declare",
@@ -4112,7 +4113,10 @@ export function applyEffectChoiceSelect(
     }
     case "declare_number": {
       const declared = Number(instanceId);
-      if (!Number.isInteger(declared) || declared < 0 || declared > 12) {
+      // 宣言できる数字は選択肢ごとに決まる（validInstanceIds。数字の宣言は rules/declarableNumbers.ts の 0〜100）。
+      // 2026-12-18 報告: RS-460 花忍者ランで「100」を宣言しても反映されなかった（以前は 12 までに固定していた）。
+      const choices = pending.validInstanceIds ?? [];
+      if (!Number.isInteger(declared) || declared < 0 || (choices.length > 0 ? !choices.includes(instanceId) : declared > DECLARABLE_NUMBER_MAX)) {
         return { error: "invalid_target" };
       }
       if (pending.effectId === "nihawo" && pending.sphinxQuizMeta?.step === "declare") {
