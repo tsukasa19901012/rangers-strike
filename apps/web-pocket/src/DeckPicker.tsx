@@ -1,5 +1,5 @@
-// The deck-picker window: the title's 対戦設定 (and the online lobby) and the deck
-// builder's 「自作デッキを元にする」 use the same window, so they look and work alike.
+// The deck-picker window: the title's 対戦設定 (and the online lobby) and every menu of the
+// deck builder (始め方, スターター / 自作デッキの一覧, 保存・メニュー) use the same window, so they look and work alike.
 // Built from focusable views: the framework's pointer and d-pad move focus and press.
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
@@ -33,7 +33,8 @@ export function PickerWindow(props: { title: string; width: number; screenW: num
     <View class="absolute flex-col items-center justify-center bg-[#020617d0]" style={{ insetL: 0, insetT: 0, width: props.screenW, height: props.screenH }}>
       <View class="flex-col gap-3 p-[20] rounded-[16] bg-[#111a2e] border-[2] border-sky-500 shadow-lg" style={{ width: props.width }}>
         <View class="flex-row items-center justify-between">
-          <Text class="text-base text-sky-300 font-bold">{props.title}</Text>
+          {/* A deck's name can be long (保存・メニュー's title): cut before 閉じる. */}
+          <Text class="text-base text-sky-300 font-bold">{fitLine(props.title, { fontPx: 16, maxWidthPx: props.width - 40 - 96 - 12 })}</Text>
           <PickerButton label="閉じる" width={96} onPress={props.onClose} />
         </View>
         {props.children}
@@ -99,5 +100,41 @@ export function DeckListStep(props: {
         </View>
       </Show>
     </>
+  );
+}
+
+export type PickerChoice = { index: number; label: string; note?: string; disabled?: boolean; danger?: boolean };
+
+/**
+ * A menu's choices as the title's first step draws them: one big button a row, a note on the right
+ * (「47種 ›」 for a choice that opens a list), greyed when it can't be pressed. Rows shrink to fit a short screen.
+ */
+export function ChoiceStep(props: { items: PickerChoice[]; width: number; screenH: number; onPick: (index: number) => void }) {
+  const rowH = () => Math.max(36, Math.min(56, Math.floor((props.screenH - 150) / Math.max(1, props.items.length)) - 8));
+  const labelW = (note?: string) => props.width - 40 - 32 - (note ? 110 : 0);
+  return (
+    <View class="flex-col gap-2">
+      <For each={props.items}>
+        {(item) => (
+          <View
+            focusable={!item.disabled}
+            onPress={() => !item.disabled && props.onPick(item.index)}
+            class={
+              item.disabled
+                ? "flex-row items-center justify-between px-[16] rounded-[12] bg-[#0b1220] border border-[#1e293b]"
+                : "flex-row items-center justify-between px-[16] rounded-[12] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
+            }
+            style={{ width: props.width - 40, height: rowH() }}
+          >
+            <Text class={item.disabled ? "text-base text-slate-500" : item.danger ? "text-base text-rose-300 font-bold" : "text-base text-white font-bold"}>
+              {fitLine(item.label, { fontPx: 16, maxWidthPx: labelW(item.note) })}
+            </Text>
+            <Show when={item.note}>
+              <Text class={item.disabled ? "text-sm text-slate-500" : "text-sm text-slate-400"}>{item.disabled ? item.note! : `${item.note} ›`}</Text>
+            </Show>
+          </View>
+        )}
+      </For>
+    </View>
   );
 }

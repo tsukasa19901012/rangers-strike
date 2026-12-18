@@ -427,39 +427,91 @@ describe("DeckBuilder", () => {
     app.dispatch(input.select(4, true));
     const rows = () => app.view().deck!.menu!.rows.map((r) => r.text);
     expect(rows()).toEqual(["空のデッキから作る", "テキストから取り込む", "スターターを元にする", "自作デッキを元にする", "やめる（タイトルへ）"]);
-    // On the web, 自作デッキを元にする asks the shell for its deck picker and leaves the four choices under it.
-    pickMenu(app, /自作デッキを元にする/);
-    expect(app.takeDeckRequest()).toBe("saved");
-    expect(app.takeDeckRequest()).toBeNull();
-    expect(app.view().deck!.menu!.title).toMatch(/始め方/);
-    expect(app.builderSavedDecks()).toEqual([]);
     // Cancel in the starter list comes back to the four choices, not to the title.
     pickMenu(app, /スターターを元にする/);
     expect(rows()).not.toContain("空のデッキから作る");
     app.dispatch(input.cancel);
     expect(app.currentScreen).toBe("deck");
     expect(app.view().deck!.menu!.title).toMatch(/始め方/);
-    // Save a deck; the picker then lists it, and picking it opens it for editing.
+    // Save a deck; 自作デッキを元にする then lists it, and picking it opens it for editing.
     pickMenu(app, /空のデッキ/);
     app.setDeckText("name", "青の守り");
     app.dispatch(input.cancel);
     pickMenu(app, /保存して戻る/);
     app.openDeckBuilder();
     pickMenu(app, /自作デッキを元にする/);
-    expect(app.takeDeckRequest()).toBe("saved");
-    const saved = app.builderSavedDecks();
-    expect(saved.map((d) => d.name)).toEqual(["青の守り"]);
-    app.openSavedInBuilder(saved[0]!.id);
+    expect(rows()).toEqual(["青の守り", "‹ 戻る"]);
+    pickMenu(app, /^青の守り$/);
     expect(app.view().deck!.menu).toBeUndefined();
     expect(app.builderDeck()!.name).toBe("青の守り");
   });
 
-  it("lists the saved decks in the builder's own menu on Vita (no shell picker)", () => {
+  it("gives the web shell every builder menu as a window (the title's deck-picker window)", () => {
+    const app = new AppController({ platform: testPlatform(), viewport: VITA, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true, deckSharing: true });
+    app.dispatch(input.select(4, true));
+    const win = () => app.builderMenu()!;
+    // The four choices: the deck lists carry their counts, 自作デッキ can't be pressed with none saved.
+    let start = win();
+    expect(start.kind).toBe("choices");
+    if (start.kind !== "choices") return;
+    expect(start.title).toMatch(/始め方/);
+    expect(start.items.map((i) => i.label)).toEqual(["空のデッキから作る", "テキストから取り込む", "スターターを元にする", "自作デッキを元にする", "やめる（タイトルへ）"]);
+    expect(start.items[2]!.note).toMatch(/^\d+種$/);
+    expect(start.items[3]).toMatchObject({ note: "まだありません", disabled: true });
+    app.pickBuilderMenu(3);
+    expect(win().kind).toBe("choices");
+    // スターターを元にする: a deck list; ‹ 戻る / 閉じる go back to the four choices.
+    app.pickBuilderMenu(2);
+    const starters = win();
+    expect(starters.kind).toBe("decks");
+    if (starters.kind !== "decks") return;
+    expect(starters.heading).toBe(`スターター（${starters.decks.length}種）`);
+    expect(starters.decks.some((d) => d.name === "‹ 戻る")).toBe(false);
+    app.cancelBuilderMenu();
+    expect(win().title).toMatch(/始め方/);
+    // Picking a starter starts a deck from it and closes the window.
+    app.pickBuilderMenu(2);
+    const first = (win() as Extract<ReturnType<typeof win>, { kind: "decks" }>).decks[0]!;
+    app.pickBuilderMenu(first.index);
+    expect(app.builderMenu()).toBeNull();
+    expect(app.builderDeck()!.name).toBe(`${first.name}改`);
+    // The main menu (×): its rows as buttons, 削除 only for a saved deck; 保存して戻る leaves the builder.
+    app.dispatch(input.cancel);
+    const main = win();
+    expect(main.kind).toBe("choices");
+    if (main.kind !== "choices") return;
+    expect(main.items.map((i) => i.label)).toContain("保存して戻る");
+    expect(main.items.some((i) => i.danger)).toBe(false);
+    app.cancelBuilderMenu();
+    expect(app.builderMenu()).toBeNull();
+    app.dispatch(input.cancel);
+    app.pickBuilderMenu((win() as Extract<ReturnType<typeof win>, { kind: "choices" }>).items.findIndex((i) => i.label === "保存して戻る"));
+    expect(app.currentScreen).toBe("title");
+    expect(app.builderMenu()).toBeNull();
+    // Now 自作デッキを元にする lists the saved deck.
+    app.openDeckBuilder();
+    start = win();
+    if (start.kind !== "choices") throw new Error("start menu");
+    expect(start.items[3]).toMatchObject({ note: "1件", disabled: false });
+    app.pickBuilderMenu(3);
+    const saved = win();
+    if (saved.kind !== "decks") throw new Error("saved list");
+    expect(saved.heading).toBe("自作デッキ（1件）");
+    expect(saved.title).toBe("自作デッキを元にする");
+    app.pickBuilderMenu(saved.decks[0]!.index);
+    expect(app.builderMenu()).toBeNull();
+    // A saved deck's main menu has the red 削除 row.
+    app.dispatch(input.cancel);
+    const again = win();
+    if (again.kind !== "choices") throw new Error("main menu");
+    expect(again.items.find((i) => i.danger)?.label).toBe("このデッキを削除");
+  });
+
+  it("lists the saved decks in the builder's own menu on Vita", () => {
     const app = openBuilder();
     const rows = () => app.view().deck!.menu!.rows.map((r) => r.text);
     // No saved deck yet: the list says so and only goes back.
     pickMenu(app, /自作デッキを元にする/);
-    expect(app.takeDeckRequest()).toBeNull();
     expect(app.view().deck!.menu!.title).toMatch(/まだありません/);
     expect(rows()).toEqual(["‹ 戻る"]);
     app.dispatch(input.confirm);

@@ -16,7 +16,7 @@ import { boardLines, buildBoardView, buildPendingView, pendingLines } from "../v
 import { computeLayout, type FontPx, type Layout, type Viewport } from "../view/layout";
 import { GuiMatch, type GuiView } from "./guiMatch";
 import { DEFAULT_ASSIST, startOrder, type AssistSettings } from "./assist";
-import { DeckBuilder, type DeckBuilderView, type DeckGeometry, type DeckShellRequest } from "./deckBuilder";
+import { DeckBuilder, type DeckBuilderView, type DeckGeometry, type DeckMenuWindow, type DeckShellRequest } from "./deckBuilder";
 import { sameDeckEntries } from "./deckShare";
 import type { GuiGeometry } from "../view/gui";
 import { CUSTOM_DECK_PREFIX, FIRST_PLAYER_SETTINGS } from "../platform/settings";
@@ -447,16 +447,24 @@ export class AppController {
     this.touch();
   }
 
-  /** The saved decks the builder's 「自作デッキを元にする」 picker lists (empty outside the builder). */
-  builderSavedDecks(): CustomDeck[] {
-    return this.builder && this.screen === "deck" ? this.builder.savedDecks() : [];
+  /** The builder's open menu as a window for the shell to draw (web), or null (no menu, or not the builder). */
+  builderMenu(): DeckMenuWindow | null {
+    return this.builder && this.screen === "deck" ? this.builder.menuWindow() : null;
   }
 
-  /** The picker's choice: the builder opens that saved deck for editing (saving updates it). */
-  openSavedInBuilder(id: string): void {
+  /** A row of the builder's menu window was pressed (it may save and leave the builder). */
+  pickBuilderMenu(index: number): void {
     if (!this.builder || this.screen !== "deck") return;
-    const deck = this.builder.savedDecks().find((d) => d.id === id);
-    if (deck) this.builder.open(deck);
+    this.builder.pickMenu(index);
+    this.afterBuilder();
+    this.touch();
+  }
+
+  /** The builder's menu window was closed (閉じる / ‹ 戻る / Esc), like × on the menu. */
+  cancelBuilderMenu(): void {
+    if (!this.builder || this.screen !== "deck") return;
+    this.builder.cancelMenu();
+    this.afterBuilder();
     this.touch();
   }
 
