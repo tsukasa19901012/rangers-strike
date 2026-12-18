@@ -219,7 +219,7 @@ describe("報告カードの能動効果ランタイム", () => {
   });
 
   // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 宣言できる数字が 12 までだった。
-  // 必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、その数字を宣言して当てられる。
+  // 選択肢は 0・1〜50・999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、その数字を宣言して当てられる。
   for (const [cardId, cost] of [["RM-016", 13], ["XP-021", 25]] as const) {
     it(`RK-135 潜行捜索: 「${cost}」を宣言でき、山札の下が必要パワー${cost}（${cardId}）なら手札へ`, () => {
       const self = inst("RK-135", "self");
@@ -230,7 +230,7 @@ describe("報告カードの能動効果ランタイム", () => {
         ctx("RK-135", "fx_unknown_e6bd9c", self.instanceId),
         "rk_fx::RK-135::fx_unknown_e6bd9c",
       );
-      expect(opened.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["13", "25", "100"]));
+      expect(opened.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["0", "13", "25", "50", "999"]));
       const r = applyAction(opened, { type: "resolve_effect_choice", playerId: "player1", instanceId: String(cost) });
       expect(r.ok).toBe(true);
       if (!r.ok) return;

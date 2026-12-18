@@ -91,13 +91,21 @@ describe("RS-460 花忍者ラン", () => {
     expect(s.pendingEffectChoice?.validInstanceIds).toContain("10");
   });
 
-  it("RS-460: atwiki Q&A — 3桁の数字（100）も宣言できる（出典: atwiki/page-823 Q1/A1「「10」や「100」等を…2桁以上であっても宣言できます」）", () => {
+  it("RS-460: atwiki Q&A — 3桁の数字（999）も宣言できる（出典: atwiki/page-823 Q1/A1「「10」や「100」等を…2桁以上であっても宣言できます」）", () => {
     const s = ncEnter("RS-460", 1);
-    expect(s.pendingEffectChoice?.validInstanceIds).toContain("100");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain("999");
+  });
+
+  // 2026-12-18 ユーザー指定「1-50と999にしてもらえる？」「0も残す」: 宣言の選択肢は 0・1〜50・999 の 52 個。
+  it("RS-460: 宣言の選択肢は 0・1〜50・999（51・100 は並ばない）（2026-12-18 ユーザー指定）", () => {
+    const ids = ncEnter("RS-460", 1).pendingEffectChoice?.validInstanceIds ?? [];
+    expect(ids).toEqual(["0", ...Array.from({ length: 50 }, (_, i) => String(i + 1)), "999"]);
+    for (const n of ["51", "100"]) expect(ids).not.toContain(n);
   });
 
   // 2026-12-18 報告: ランで「100」を宣言しても、ロボタフの BP 上昇に反映されなかった（13以上の宣言がエラーになり、宣言されていなかった）。
-  for (const n of ["10", "13", "99", "100"]) {
+  // 同日のユーザー指定で選択肢は 0・1〜50・999 になった。
+  for (const n of ["0", "1", "10", "13", "50", "999"]) {
     it(`RS-460: atwiki Q&A — 「${n}」を宣言すると、このターン敵軍 S ユニットの必要パワーが ${n} になる（出典: atwiki/page-823 Q1/A1「2桁以上であっても宣言できます」）`, () => {
       const s = pick(ncEnter("RS-460", 1), n);
       expect(s.pendingEffectChoice).toBeUndefined();
