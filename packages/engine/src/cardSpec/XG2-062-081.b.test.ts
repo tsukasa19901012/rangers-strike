@@ -131,11 +131,11 @@ describe("XG2-069 仮面ライダーNEW電王SF", () => {
   });
 
   // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 宣言できる数字が 12 までだった。
-  // 選択肢は 1〜50 と 999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、13以上も宣言できる。
+  // 選択肢は 0・1〜50・999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021）のカードもあるので、13以上も宣言できる。
   it("XG2-069: 【カウント】13以上の数字も宣言できる。オモテにしたカードが必要パワー13（RM-016）で「13」を宣言すると、必要パワー13の敵軍ユニットを選べる（出典: atwiki/page-1723「数字を1つ宣言してもよい」）", () => {
     const e13 = sUnit("SPEC-E13", { bp: 1000, powerCost: 13 });
     const s0 = rcBoard("XG2-069:sf", { deck: [inst("RM-016", "top13"), ...deckCards(3)] }, { battle: [inst("SPEC-E3", "e3"), inst("SPEC-E13", "e13")] }, [...EXTRA, e13]);
-    expect(choiceIds(s0)).toEqual(expect.arrayContaining(["13", "25", "50", "999"]));
+    expect(choiceIds(s0)).toEqual(expect.arrayContaining(["0", "13", "25", "50", "999"]));
     let s = pick(s0, "13");
     expect(choiceIds(s)).toEqual(["SPEC-E13:e13"]);
     s = resolveAll(pick(s, "SPEC-E13:e13"));

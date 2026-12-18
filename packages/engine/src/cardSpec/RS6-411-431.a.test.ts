@@ -234,12 +234,12 @@ describe("RS-412 冥府神スフィンクス", () => {
   });
 
   // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 解答できる数字が 12 までだった。
-  // 選択肢は 1〜50 と 999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021 ファイナルカメンアタックフォームライド）のカードもあるので、その数字も解答できる。
+  // 選択肢は 0・1〜50・999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021 ファイナルカメンアタックフォームライド）のカードもあるので、その数字も解答できる。
   for (const [cardId, cost] of [["RM-016", 13], ["XP-021", 25]] as const) {
     it(`RS-412: 【質問には回答を】必要パワー${cost}のダメージ（${cardId}）に「${cost}」と解答でき、正解になる（出典: atwiki/page-599「そのカードの必要パワーの数字を相手に解答させて」）`, () => {
       let s = enter(sphinx({ power: [{ ...inst(cardId, "d1"), faceDown: true }, inst("TST-P", "up")] }), "RS-412:sx");
       s = pick(s, `${cardId}:d1`);
-      expect(s.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["13", "25", "50", "999"]));
+      expect(s.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["0", "13", "25", "50", "999"]));
       const t = resolveAll(act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: String(cost) }));
       expect(zoneOf(t, "player2", "TST-UNIT-0:e1")).toBe("battle");
       expect(zoneOf(t, "player2", "TST-UNIT-2:e2")).toBe("rush");
@@ -260,7 +260,7 @@ describe("RS-412 冥府神スフィンクス", () => {
   });
 
   it("RS-412: 【質問には回答を】不正解で選んだユニットは「撃破」される（スーパーゲキイエローの「撃破されて捨札になったとき」が誘発する）（出典: atwiki/page-599「撃破する」・atwiki/page-510）", () => {
-    let s = answer(3, { battle: [inst("RS-427", "sy")], rush: [], discard: [inst("RS-342", "gy")] });
+    let s = answer(0, { battle: [inst("RS-427", "sy")], rush: [], discard: [inst("RS-342", "gy")] });
     s = resolveAll(pick(s, "RS-427:sy"), ["RS-342:gy"]);
     expect(zoneOf(s, "player2", "RS-427:sy")).toBe("discard");
     expect(zoneOf(s, "player2", "RS-342:gy")).toBe("rush");

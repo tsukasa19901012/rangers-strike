@@ -4113,7 +4113,7 @@ export function applyEffectChoiceSelect(
     }
     case "declare_number": {
       const declared = Number(instanceId);
-      // 宣言できる数字は選択肢ごとに決まる（validInstanceIds。数字の宣言は rules/declarableNumbers.ts の 1〜50 と 999）。
+      // 宣言できる数字は選択肢ごとに決まる（validInstanceIds。数字の宣言は rules/declarableNumbers.ts の 0・1〜50・999）。
       // 2026-12-18 報告: RS-460 花忍者ランで「100」を宣言しても反映されなかった（以前は 12 までに固定していた）。
       const choices = pending.validInstanceIds ?? [];
       if (!Number.isInteger(declared) || declared < 0 || (choices.length > 0 ? !choices.includes(instanceId) : !DECLARABLE_NUMBERS.includes(declared))) {

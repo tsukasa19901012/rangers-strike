@@ -561,7 +561,7 @@ describe("RS-493 六の槍サタラクラ", () => {
   });
 
   // 2026-12-18 横展開（RS-460 花忍者ランで「100」を宣言しても反映されなかった件）: 宣言できる数字が 12 までだった。
-  // 選択肢は 1〜50 と 999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021）のカードもダメージになれるので、その数字も宣言でき、正解になる。
+  // 選択肢は 0・1〜50・999（2026-12-18 ユーザー指定）。必要パワー13（RM-016 スターピース）・25（XP-021）のカードもダメージになれるので、その数字も宣言でき、正解になる。
   for (const [cardId, cost] of [["RM-016", 13], ["XP-021", 25]] as const) {
     it(`RS-493: 【正解の無いクイズ】必要パワー${cost}のダメージ（${cardId}）に相手は「${cost}」と宣言でき、正解になる（出典: atwiki/page-816「そのカードの必要パワーの数字を相手に宣言させてから」）`, () => {
       let s = enter(
@@ -574,7 +574,7 @@ describe("RS-493 六の槍サタラクラ", () => {
       s = pick(s, s.pendingEffectChoice!.validInstanceIds[0]!);
       s = pick(s, `${cardId}:dm`);
       expect(s.pendingEffectChoice?.kind).toBe("declare_number");
-      expect(s.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["13", "25", "50", "999"]));
+      expect(s.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["0", "13", "25", "50", "999"]));
       s = pick(s, String(cost));
       expect(choiceIds(s)).toEqual(["TST-UNIT-0:e"]);
       s = resolveAll(pick(s, "TST-UNIT-0:e"));
