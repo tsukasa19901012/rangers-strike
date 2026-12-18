@@ -1,0 +1,107 @@
+{
+  "id": "record-dmxt25o33d9",
+  "name": "対戦記録のデッキ（異次元からの翼・仮面ライダーG電王・仮面ライダーカブトMF）",
+  "source": "本番の対戦記録 custom:dmxt25o33d9",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 1
+    },
+    {
+      "cardId": "PK-004",
+      "count": 1
+    },
+    {
+      "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-110",
+      "count": 2
+    },
+    {
+      "cardId": "RS-356",
+      "count": 1
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-006",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-029",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-031",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-068",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 1
+    },
+    {
+      "cardId": "XP-031",
+      "count": 1
+    }
+  ]
+}
