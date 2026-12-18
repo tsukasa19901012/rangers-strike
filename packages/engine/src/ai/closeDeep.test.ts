@@ -41,4 +41,23 @@ describe("迷う場面だけ深く読む（closeDeep）", () => {
     expect(seen.length).toBeGreaterThan(0);
     for (const candidates of seen) expect(candidates.length).toBeLessThanOrEqual(3);
   }, 120_000);
+
+  it("切り分け用の narrow: 深い読みが Lv6 の候補にない手を足さなくても、合法手だけで最後まで指せる", () => {
+    const counts: number[] = [];
+    setDeepPlanObserver((_s, _p, candidates) => counts.push(candidates.length));
+    const options = { ...getCpuLevelConfig(6), deepPlan: { samples: 1, candidates: 16, steps: 40, narrow: true } };
+    let state = createStarterGame({ player1Starter: "abarenoh", player2Starter: "magiking", seed: 22, firstPlayer: "player1" });
+    for (let i = 0; i < 120 && !state.winner; i++) {
+      const legal = getLegalActions(state);
+      if (legal.length === 0) break;
+      const playerId = legal[0]!.playerId;
+      const action = pickCpuAction(state, playerId, playerId === "player1" ? options : { enableSearch: false });
+      expect(action).not.toBeNull();
+      expect(isLegalAction(state, action!)).toBe(true);
+      const result = applyAction(state, action!);
+      expect(result.ok).toBe(true);
+      if (result.ok) state = result.state;
+    }
+    expect(counts.length).toBeGreaterThan(0);
+  }, 120_000);
 });
