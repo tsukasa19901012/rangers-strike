@@ -3,12 +3,11 @@
 // desktop pointer gives hover (focus) and click (onPress) to every button.
 import { createSignal, For, Index, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { fitLine, START_STEP_LABELS, startOrder, type AppController, type DeckChoice, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
+import { fitLine, START_STEP_LABELS, startOrder, type AppController, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import type { Lobby } from "./lobby";
 import { OnlineView } from "./OnlineView";
-
-const PICKER_PAGE = 12;
+import { DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
 
 type DeckKind = "starter" | "custom";
 
@@ -61,13 +60,11 @@ export function TitleView(props: Props) {
   const [picking, setPicking] = createSignal<"humanDeck" | "cpuDeck" | null>(null);
   /** The picker's first step chooses スターター or 自作デッキ; the list of that kind follows. */
   const [kind, setKind] = createSignal<DeckKind | null>(null);
-  const [page, setPage] = createSignal(0);
   const settings = () => (props.view(), c.matchSettings);
   const choices = () => (props.view(), c.deckChoices());
   const nameOf = (id: string) => choices().find((d) => d.id === id)?.name ?? id;
   const ofKind = (k: DeckKind) => choices().filter((d) => d.custom === (k === "custom"));
   const listed = () => (kind() ? ofKind(kind()!) : []);
-  const pages = () => Math.max(1, Math.ceil(listed().length / PICKER_PAGE));
   /** The kind of the deck now chosen for the open picker (marks its button). */
   const currentKind = (): DeckKind | null => {
     const which = picking();
@@ -76,22 +73,15 @@ export function TitleView(props: Props) {
   };
   const records = () => (props.view(), c.matchRecords().slice(0, 4));
   // Fixed widths for a desktop window, narrowed to fit a phone held upright.
-  const panelW = () => Math.min(480, props.width - 32);
-  const pickerW = () => Math.min(760, props.width - 24);
-  const deckW = () => (pickerW() < 600 ? pickerW() - 40 : 356);
+  const panelW = () => pickerPanelW(props.width);
+  const pickerW = () => pickerListW(props.width);
 
   const openPicker = (which: "humanDeck" | "cpuDeck") => {
     setKind(null);
-    setPage(0);
     setPicking(which);
   };
-  const openKind = (k: DeckKind) => {
-    const which = picking();
-    const index = which ? ofKind(k).findIndex((d) => d.id === settings()[which]) : -1;
-    setPage(Math.max(0, Math.floor(index / PICKER_PAGE)));
-    setKind(k);
-  };
-  const pick = (deck: DeckChoice) => {
+  const openKind = (k: DeckKind) => setKind(k);
+  const pick = (deck: { id: string }) => {
     const which = picking();
     if (which) c.updateSettings({ [which]: deck.id });
     setPicking(null);
@@ -229,115 +219,66 @@ export function TitleView(props: Props) {
         />
       </Show>
 
-      {/* deck picker: スターター or 自作デッキ first, then that list */}
+      {/* deck picker: スターター or 自作デッキ first, then that list (DeckPicker, shared with the deck builder) */}
       <Show when={picking()}>
-        <View class="absolute flex-col items-center justify-center bg-[#020617d0]" style={{ insetL: 0, insetT: 0, width: props.width, height: props.height }}>
-          <View class="flex-col gap-3 p-[20] rounded-[16] bg-[#111a2e] border-[2] border-sky-500 shadow-lg" style={{ width: kind() ? pickerW() : panelW() }}>
-            <View class="flex-row items-center justify-between">
-              <Text class="text-base text-sky-300 font-bold">{picking() === "humanDeck" ? "あなたのデッキを選ぶ" : "CPUのデッキを選ぶ"}</Text>
-              <View
-                focusable
-                onPress={() => setPicking(null)}
-                class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
-                style={{ width: 96 }}
-              >
-                <Text class="text-sm text-slate-200">閉じる</Text>
-              </View>
-            </View>
-            <Show
-              when={kind()}
-              fallback={
-                <View class="flex-col gap-3">
-                  <Text class="text-xs text-slate-400">{`今のデッキ: ${fitLine(picking() ? nameOf(settings()[picking()!]) : "", { fontPx: 12, maxWidthPx: panelW() - 40 - 72 })}`}</Text>
-                  <For each={[["starter", "スターター", `${ofKind("starter").length}種`], ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"]] as [DeckKind, string, string][]}>
-                    {([k, label, count]) => {
-                      const empty = () => k === "custom" && ofKind("custom").length === 0;
-                      const current = () => currentKind() === k;
-                      return (
-                        <View
-                          focusable={!empty()}
-                          onPress={() => !empty() && openKind(k)}
-                          class={
-                            empty()
-                              ? "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-[#0b1220] border border-[#1e293b]"
-                              : current()
-                                ? "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300 focus:border-white"
-                                : "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
-                          }
-                          style={{ width: panelW() - 40 }}
-                        >
-                          <View class="flex-row items-center gap-2">
-                            <Show when={k === "custom"}>
-                              <View class="flex-row items-center px-[6] h-[20] rounded-[4] bg-amber-500">
-                                <Text class="text-xs text-slate-950 font-bold">自作</Text>
-                              </View>
-                            </Show>
-                            <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
-                          </View>
-                          <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() ? count : `${count} ›`}</Text>
-                        </View>
-                      );
-                    }}
-                  </For>
-                </View>
-              }
-            >
-              <View class="flex-row items-center gap-3">
-                <View
-                  focusable
-                  onPress={() => setKind(null)}
-                  class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
-                  style={{ width: 96 }}
-                >
-                  <Text class="text-sm text-slate-200">‹ 戻る</Text>
-                </View>
-                <Text class="text-sm text-slate-300 font-bold">{kind() === "custom" ? `自作デッキ（${listed().length}件）` : `スターター（${listed().length}種）`}</Text>
-              </View>
-              <View class="flex-row flex-wrap gap-2">
-                <For each={listed().slice(page() * PICKER_PAGE, (page() + 1) * PICKER_PAGE)}>
-                  {(deck) => {
-                    const current = () => picking() !== null && settings()[picking()!] === deck.id;
+        <PickerWindow
+          title={picking() === "humanDeck" ? "あなたのデッキを選ぶ" : "CPUのデッキを選ぶ"}
+          width={kind() ? pickerW() : panelW()}
+          screenW={props.width}
+          screenH={props.height}
+          onClose={() => setPicking(null)}
+        >
+          <Show
+            when={kind()}
+            keyed
+            fallback={
+              <View class="flex-col gap-3">
+                <Text class="text-xs text-slate-400">{`今のデッキ: ${fitLine(picking() ? nameOf(settings()[picking()!]) : "", { fontPx: 12, maxWidthPx: panelW() - 40 - 72 })}`}</Text>
+                <For each={[["starter", "スターター", `${ofKind("starter").length}種`], ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"]] as [DeckKind, string, string][]}>
+                  {([k, label, count]) => {
+                    const empty = () => k === "custom" && ofKind("custom").length === 0;
+                    const current = () => currentKind() === k;
                     return (
                       <View
-                        focusable
-                        onPress={() => pick(deck)}
+                        focusable={!empty()}
+                        onPress={() => !empty() && openKind(k)}
                         class={
-                          current()
-                            ? "flex-row items-center gap-2 px-[12] h-[44] rounded-[10] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300"
-                            : "flex-row items-center gap-2 px-[12] h-[44] rounded-[10] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
+                          empty()
+                            ? "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-[#0b1220] border border-[#1e293b]"
+                            : current()
+                              ? "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-gradient-to-r from-sky-600 to-blue-700 border border-sky-300 focus:border-white"
+                              : "flex-row items-center justify-between px-[16] h-[56] rounded-[12] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
                         }
-                        style={{ width: deckW() }}
+                        style={{ width: panelW() - 40 }}
                       >
-                        <Text class={current() ? "text-sm text-white font-bold" : "text-sm text-slate-100"}>{deck.custom ? deck.name.replace(/^自作: /, "") : deck.name}</Text>
+                        <View class="flex-row items-center gap-2">
+                          <Show when={k === "custom"}>
+                            <View class="flex-row items-center px-[6] h-[20] rounded-[4] bg-amber-500">
+                              <Text class="text-xs text-slate-950 font-bold">自作</Text>
+                            </View>
+                          </Show>
+                          <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
+                        </View>
+                        <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() ? count : `${count} ›`}</Text>
                       </View>
                     );
                   }}
                 </For>
               </View>
-              <Show when={pages() > 1}>
-                <View class="flex-row items-center justify-between">
-                  <View
-                    focusable
-                    onPress={() => setPage(Math.max(0, page() - 1))}
-                    class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
-                    style={{ width: 120 }}
-                  >
-                    <Text class="text-sm text-slate-200">‹ 前へ</Text>
-                  </View>
-                  <Text class="text-sm text-slate-400">{`${page() + 1} / ${pages()}`}</Text>
-                  <View
-                    focusable
-                    onPress={() => setPage(Math.min(pages() - 1, page() + 1))}
-                    class="flex-row items-center justify-center h-[32] rounded-[8] bg-[#1e293b] border border-[#334155] focus:border-sky-400"
-                    style={{ width: 120 }}
-                  >
-                    <Text class="text-sm text-slate-200">次へ ›</Text>
-                  </View>
-                </View>
-              </Show>
-            </Show>
-          </View>
-        </View>
+            }
+          >
+            {(k) => (
+              <DeckListStep
+                heading={k === "custom" ? `自作デッキ（${listed().length}件）` : `スターター（${listed().length}種）`}
+                decks={listed().map((d) => ({ id: d.id, name: d.custom ? d.name.replace(/^自作: /, "") : d.name }))}
+                currentId={picking() ? settings()[picking()!] : null}
+                width={pickerW()}
+                onBack={() => setKind(null)}
+                onPick={pick}
+              />
+            )}
+          </Show>
+        </PickerWindow>
       </Show>
     </View>
   );

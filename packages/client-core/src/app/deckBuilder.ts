@@ -133,7 +133,27 @@ export type DeckBuilderResult = { kind: "saved"; deck: CustomDeck } | { kind: "d
 /** What the builder asks the shell to show over it: the share panel, the box to paste a card list into, or the deck as card images. */
 export type DeckShellRequest = "share" | "paste" | "list";
 
-type MenuItem = { label: string; run: () => void };
+type MenuItem = {
+  label: string;
+  run: () => void;
+  /** A short note the shell's window shows beside the label (「47種」, 「2件」). */
+  note?: string;
+  /** Shown but not pressable in the shell's window (自作デッキ with none saved). */
+  disabled?: boolean;
+  /** Deletes something: the shell's window shows it in red. */
+  danger?: boolean;
+  /** A deck in a deck list (the shell's window shows those as a grid of decks, without the ‹ 戻る row). */
+  deck?: boolean;
+};
+
+/**
+ * The open menu for a shell that draws its own windows (web): the same window as the title's deck picker.
+ * `choices` are the menu's buttons; a `decks` menu is a deck list (‹ 戻る, then the decks as a grid).
+ * Pick a row with `pickMenu(index)`; 閉じる / ‹ 戻る / Esc is `cancelMenu()`.
+ */
+export type DeckMenuWindow =
+  | { kind: "choices"; title: string; items: { index: number; label: string; note?: string; disabled?: boolean; danger?: boolean }[] }
+  | { kind: "decks"; title: string; heading: string; decks: { index: number; name: string }[]; empty: string };
 
 export function computeDeckGeometry(viewport: Viewport): DeckGeometry {
   const width = Math.max(400, Math.floor(viewport.width));
@@ -174,7 +194,7 @@ export class DeckBuilder {
   private searchIndex: Map<string, string> | null = null;
   private index = 0;
   private page = 0;
-  private menu: { title: string; items: MenuItem[]; cursor: ListCursor; back?: () => void } | null = null;
+  private menu: { title: string; items: MenuItem[]; cursor: ListCursor; back?: () => void; list?: "starter" | "saved" } | null = null;
   private toastText = "";
   private toastFrames = 0;
   private listCache: { key: string; cards: CardDefinition[] } | null = null;
@@ -539,15 +559,19 @@ export class DeckBuilder {
 
   // ------------------------------------------------------------ menus
 
-  /** Opens a menu; `back` is where cancelling it goes (a sub-list goes back to the menu it came from). */
-  private openMenu(title: string, items: MenuItem[], back?: () => void): void {
+  /**
+   * Opens a menu; `back` is where cancelling it goes (a sub-list goes back to the menu it came from).
+   * `list` marks a deck list (the shell's window draws it as a grid of decks).
+   */
+  private openMenu(title: string, items: MenuItem[], back?: () => void, list?: "starter" | "saved"): void {
     const cursor = new ListCursor();
     cursor.reset(items.length, MENU_ROWS);
-    this.menu = { title, items, cursor, back };
+    this.menu = { title, items, cursor, back, list };
   }
 
   /** The start menu: four ways to begin. 「スターターを元にする」「自作デッキを元にする」 open that list. */
   private openStartMenu(): void {
+    const saved = this.saved();
     const items: MenuItem[] = [
       { label: "空のデッキから作る", run: () => this.load([], this.nextName("自作デッキ"), null) },
       ...(this.sharing
@@ -562,8 +586,13 @@ export class DeckBuilder {
             },
           ]
         : []),
-      { label: "スターターを元にする", run: () => this.openStarterList() },
-      { label: "自作デッキを元にする", run: () => this.openSavedList() },
+      { label: "スターターを元にする", note: `${Object.keys(this.engine.starterDecks).length}種`, run: () => this.openStarterList() },
+      {
+        label: "自作デッキを元にする",
+        note: saved.length ? `${saved.length}件` : "まだありません",
+        disabled: saved.length === 0,
+        run: () => this.openSavedList(),
+      },
       { label: "やめる（タイトルへ）", run: () => (this.result = { kind: "closed" }) },
     ];
     this.openMenu("デッキ構築: 始め方を選ぶ", items);
@@ -578,11 +607,13 @@ export class DeckBuilder {
       [
         ...starters.map((deck) => ({
           label: deck.name,
+          deck: true,
           run: () => this.load(deck.entries, this.nextName(`${deck.name}改`), null),
         })),
         { label: "‹ 戻る", run: back },
       ],
       back,
+      "starter",
     );
   }
 
@@ -595,11 +626,13 @@ export class DeckBuilder {
       [
         ...saved.map((deck) => ({
           label: deck.name,
+          deck: true,
           run: () => this.load(deck.entries, deck.name, deck.id),
         })),
         { label: "‹ 戻る", run: back },
       ],
       back,
+      "saved",
     );
   }
 
@@ -628,7 +661,7 @@ export class DeckBuilder {
     ];
     if (this.deckId) {
       const id = this.deckId;
-      items.push({ label: "このデッキを削除", run: () => (this.result = { kind: "deleted", id }) });
+      items.push({ label: "このデッキを削除", danger: true, run: () => (this.result = { kind: "deleted", id }) });
     }
     this.openMenu(`${this.deckName.trim() || "名前なし"}（${this.validation.total}枚）`, items);
   }
@@ -760,6 +793,42 @@ export class DeckBuilder {
       default:
         return { text: filterSummary(this.filter(key), this.selection[key]), active: this.selection[key].size > 0 };
     }
+  }
+
+  /** The open menu as the shell's window draws it (null with no menu open). */
+  menuWindow(): DeckMenuWindow | null {
+    const menu = this.menu;
+    if (!menu) return null;
+    if (menu.list) {
+      const decks = menu.items.flatMap((item, index) => (item.deck ? [{ index, name: item.label }] : []));
+      const starters = menu.list === "starter";
+      return {
+        kind: "decks",
+        title: starters ? "スターターを元にする" : "自作デッキを元にする",
+        heading: starters ? `スターター（${decks.length}種）` : `自作デッキ（${decks.length}件）`,
+        decks,
+        empty: "保存したデッキはまだありません",
+      };
+    }
+    return {
+      kind: "choices",
+      title: menu.title,
+      items: menu.items.map((item, index) => ({ index, label: item.label, note: item.note, disabled: item.disabled, danger: item.danger })),
+    };
+  }
+
+  /** The shell's window pressed a row of the open menu. */
+  pickMenu(index: number): void {
+    const menu = this.menu;
+    const item = menu?.items[index];
+    if (!menu || !item || item.disabled) return;
+    menu.cursor.index = index;
+    this.runMenu();
+  }
+
+  /** The shell's window was closed (閉じる / ‹ 戻る / Esc): the same as × on the menu. */
+  cancelMenu(): void {
+    if (this.menu) this.dispatch({ type: "cancel" });
   }
 
   private runMenu(): void {
