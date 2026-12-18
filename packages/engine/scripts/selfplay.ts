@@ -15,6 +15,12 @@
 //                             決定ごとに、まず指す前の盤面の行（chosen = -1、手の特徴は 0）、続けて候補ごとに指した直後の盤面の行
 //                             （score は読みの点、chosen は選んだ手なら 1）。特徴は手番の側から見たもの。
 //   <out>/shard-<k>.pol2.ids  その行のカードの枠（.ids と同じ形）+ 動かすカード・対象のカードの語彙番号（2 個）
+//
+// --distill-out <dir>（蒸留、2026-12-17）: 深い読みの決定ごとに、読みの筋の盤面と「その筋の先（相手のターンの終わり）の勝つ確率」を
+//   価値ネットワークの学習データと同じ形（label が 0〜1 の小数）で書く。label は読みの終わりの盤面の価値ネットワーク（同梱 v2）の
+//   確率（決着していれば 1/0）で、train.py にそのまま run として渡せる。
+//   <dir>/after/   候補を指した直後の盤面（label は配り直しの平均）
+//   <dir>/own-end/ 読みの筋で自分のターンを終えた盤面（配り直しごと。Lv6 のターン単位の読みが評価するのと同じ時点）
 //   --policy-source deep（既定）: 深い読み（deepPlan）の決定。turn: ターン単位の読み（turnPlanSteps）の決定（安い教師）。
 //   --policy-rate r: 決定をこの割合だけ書く（turn は決定が多いので間引く。既定 1）。
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
@@ -22,7 +28,8 @@ import { join } from "node:path";
 import { applyAction } from "../src/core/applyAction";
 import { getLegalActions, isLegalAction } from "../src/core/legalActions";
 import { createValueNet, pickCpuAction, setCpuLevelOverrides, setValueEvaluator } from "../src/ai/index";
-import { setDeepPlanObserver, setTurnPlanObserver } from "../src/ai/simulation";
+import { setDeepPlanObserver, setTurnPlanObserver, type DeepPlanCandidate } from "../src/ai/simulation";
+import { VALUE_NET_V2 } from "../src/ai/weights/valueNetV2";
 import { ACTION_EXTRA_COLUMNS, ACTION_FEATURE_DIM, ACTION_TYPES, encodeAction } from "../src/ai/actionFeatures";
 import type { CpuLevel } from "../src/ai/types";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
@@ -72,6 +79,7 @@ setCpuLevelOverrides({
 const policyOut = process.argv.includes("--policy-out");
 const policySource = arg("policy-source", "deep");
 const policyRate = Number(arg("policy-rate", "1"));
+const distillOut = process.argv.includes("--distill-out") ? arg("distill-out", "") : "";
 
 const MAX_STEPS = 6_000;
 
@@ -124,10 +132,9 @@ mkdirSync(outDir, { recursive: true });
 const cardVocab = [...new Set(allCardsCatalog.cards.map((c) => c.id))].sort();
 const vocabIndex = new Map(cardVocab.map((id, i) => [id, i + 1]));
 const indexOf = (id: string) => vocabIndex.get(id) ?? 0;
-writeFileSync(
-  join(outDir, "features.json"),
-  JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab, actionTypes: ACTION_TYPES, actionExtra: ACTION_EXTRA_COLUMNS }, null, 1),
-);
+const featuresJson = JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab, actionTypes: ACTION_TYPES, actionExtra: ACTION_EXTRA_COLUMNS }, null, 1);
+writeFileSync(join(outDir, "features.json"), featuresJson);
+const deepObservers: ((before: GameState, playerId: PlayerId, candidates: DeepPlanCandidate[], chosen: number) => void)[] = [];
 const binFd = openSync(join(outDir, `shard-${shard}.f32`), "w");
 const idsFd = openSync(join(outDir, `shard-${shard}.ids`), "w");
 const metaFd = openSync(join(outDir, `shard-${shard}.jsonl`), "w");
@@ -169,8 +176,43 @@ if (policyOut) {
     }
   };
   if (policySource === "turn") setTurnPlanObserver(observer);
-  else setDeepPlanObserver(observer);
+  else deepObservers.push(observer);
 }
+
+// 蒸留（--distill-out）: 読みの筋の盤面に、筋の先の勝つ確率をつけて書く。
+type DistillRow = { f: Float32Array; ids: Uint16Array };
+const distill = distillOut
+  ? (["after", "own-end"] as const).map((kind) => {
+      const dir = join(distillOut, kind);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "features.json"), featuresJson);
+      return { kind, fd: openSync(join(dir, `shard-${shard}.f32`), "w"), idsFd: openSync(join(dir, `shard-${shard}.ids`), "w"), pending: [] as DistillRow[], rows: 0 };
+    })
+  : [];
+if (distillOut) {
+  const net = createValueNet(VALUE_NET_V2);
+  const winProb = (end: GameState, playerId: PlayerId) =>
+    end.winner ? (end.winner === playerId ? 1 : 0) : 1 / (1 + Math.exp(-net.evaluate(end, playerId) / 5_000));
+  const push = (k: number, state: GameState, playerId: PlayerId, label: number) => {
+    const f = new Float32Array(width);
+    f[0] = label;
+    f[1] = currentGame;
+    f[2] = state.turn;
+    f.set(encodeState(state, playerId), 3);
+    distill[k]!.pending.push({ f, ids: encodeCardSlots(state, playerId, indexOf) });
+  };
+  deepObservers.push((_before: GameState, playerId: PlayerId, candidates: DeepPlanCandidate[]) => {
+    for (const c of candidates) {
+      if (!c.samples?.length) continue;
+      const probs = c.samples.map((x) => winProb(x.end, playerId));
+      if (!c.after.winner) push(0, c.after, playerId, probs.reduce((a, b) => a + b, 0) / probs.length);
+      c.samples.forEach((x, k) => {
+        if (x.ownEnd && !x.ownEnd.winner) push(1, x.ownEnd, playerId, probs[k]!);
+      });
+    }
+  });
+}
+if (deepObservers.length > 0) setDeepPlanObserver((...a) => deepObservers.forEach((o) => o(...a)));
 
 const started = performance.now();
 let played = 0, decided = 0, rows = 0;
@@ -187,6 +229,7 @@ for (let g = 0; g < games; g++) {
   const t = performance.now();
   currentGame = g;
   pending = [];
+  for (const d of distill) d.pending = [];
   let r: Result;
   try {
     r = play(seed0 + g, d1, d2, levels, rand);
@@ -212,6 +255,22 @@ for (let g = 0; g < games; g++) {
     writeSync(polIdsFd, new Uint8Array(ib.buffer));
     polRows += pending.length;
     pending = [];
+  }
+  // 蒸留の行も、決着した試合のものだけ書く（決着しなかった試合は同じ局面の繰り返しが多い）。
+  if (r.winner) {
+    for (const d of distill) {
+      if (d.pending.length === 0) continue;
+      const fb = new Float32Array(d.pending.length * width);
+      const ib = new Uint16Array(d.pending.length * CARD_SLOT_COUNT);
+      d.pending.forEach((p, i) => {
+        fb.set(p.f, i * width);
+        ib.set(p.ids, i * CARD_SLOT_COUNT);
+      });
+      writeSync(d.fd, new Uint8Array(fb.buffer));
+      writeSync(d.idsFd, new Uint8Array(ib.buffer));
+      d.rows += d.pending.length;
+      d.pending = [];
+    }
   }
   if (!r.winner || r.states.length === 0) continue;
   decided++;
@@ -246,5 +305,9 @@ if (policyOut) {
   closeSync(polFd);
   closeSync(polIdsFd);
 }
+for (const d of distill) {
+  closeSync(d.fd);
+  closeSync(d.idsFd);
+}
 const sec = (performance.now() - started) / 1000;
-console.log(JSON.stringify({ shard, played, decided, rows, width, ...(policyOut ? { polGroups: polGroup, polRows, polWidth } : {}), sec: Math.round(sec), secPerGame: +(sec / Math.max(1, played)).toFixed(2) }));
+console.log(JSON.stringify({ shard, played, decided, rows, width, ...(policyOut ? { polGroups: polGroup, polRows, polWidth } : {}), ...(distillOut ? { distillRows: Object.fromEntries(distill.map((d) => [d.kind, d.rows])) } : {}), sec: Math.round(sec), secPerGame: +(sec / Math.max(1, played)).toFixed(2) }));

@@ -70,6 +70,7 @@ const LEVEL_CONFIG: Record<CpuLevel, CpuLevelConfig> = {
   // 同梱 v9r の Lv5 に、各 2 seed: スターター 46.4%（1,840 局）・利用者のデッキ（記録・共有）55.4%（3,680 局）・
   // 学習に使っていない大会デッキ 51.5%（1,840 局）。1 手の平均の思考は約 1 割増え約 20 ms（2026-12-06、ユーザーの判断で Lv6 として追加）。
   // 2026-12-16 重みを v14m に替えた（利用者のデッキが 32→186 個に増えたので、今の Lv6 の自己対戦 10 万局 run16 を足して学び直し）。
+  // 2026-12-18 重みを v16d2 に替えた（深い読みの 2 ターン先の勝つ確率を教師にした蒸留データを足して学び直し。v14m に 51.8%、Lv5 に 51.0%）。
   // 前の Lv6（v12m）に: 利用者のデッキ 51.7%（6 seed・5,504 局、±1.3%）、大会デッキ 49.6%・スターター 49.3%（各 1,840 局）、思考時間は同じ。
   6: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true },
 };

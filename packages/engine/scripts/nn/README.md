@@ -226,12 +226,32 @@ scripts/cpu-arena-par.sh --a 6 --b 6 --mirror --pa .cache/nn/policy-p2.json \
 `--dump-val N` で検証の最初の N 決定の生の入力と logit を `<out>.val.json` に書き、ゲーム側の計算と突き合わせられる。
 教師データのファイル（`shard-*.pol*.f32`）は、価値ネットワークの学習（`train.py`）と `check_data.py` では読まない。
 
+## 蒸留: 深い読みの結果を価値ネットワークに覚えさせる（2026-12-17〜試し）
+
+p1・p2 の結果（深い読みの手は Lv6 の候補の上位 7 手に 98% 入っている）から、Lv6 と深い読みの差は候補の選び方ではなく
+盤面の評価の深さと分かったので、深い読みの「2 ターン先の結果」を価値ネットワークの教師にする（AlphaZero 系の、読みの値を教師にするやり方）。
+
+- `selfplay.ts --distill-out <dir>`: 深い読みの決定ごとに、候補を指した直後の盤面（`<dir>/after/`）と、読みの筋で自分のターンを
+  終えた盤面（`<dir>/own-end/`、配り直しごと。Lv6 のターン単位の読みが評価するのと同じ時点）を書く。
+- label は 0/1 ではなく、読みの終わり（相手のターンの終わり）の盤面を同梱の価値ネットワーク（v2）で見た勝つ確率（決着していれば 1/0）。
+  after は配り直しの平均。形は普通の価値データと同じなので、`train.py` に run としてそのまま渡せる（soft label の logloss）。
+- 試合の勝敗の label（何十手も先の運が混ざる）より揺れが小さい教師を、Lv6 が評価する盤面に付けられる。
+
+```bash
+SELFPLAY_PROCS=10 scripts/selfplay-par.sh --games 500 --mix 6:6=1 \
+  --o6 '{"deepPlan":{"samples":2,"candidates":16,"steps":200,"charge":true}}' --distill-out .cache/selfplay/run19dst/chunk-0/dst \
+  --decks starters=1,arena=1,livedoor=1,blog2=1,shared=1,records=3 --out .cache/selfplay/run19dst/chunk-0
+python3 scripts/nn/train.py <いつもの run> .cache/selfplay/run19dst/chunk-*/dst/own-end ... --embed 16 --run-weights ...
+```
+
 ## ゲームに同梱する
 
 Lv5 は、手書きの評価に同梱のネットの評価を 0.5 倍して足す（`ai/types.ts` の `valueNetBlend`）。重みを入れ替えるときは:
 
 ```bash
 python3 scripts/nn/pack.py .cache/nn/value-v9r.json --out src/ai/weights/valueNetV1.ts
+# Lv6（valueNet "v2"）の重みは名前も指定する
+python3 scripts/nn/pack.py .cache/nn/value-v16d2.json --out src/ai/weights/valueNetV2.ts --name VALUE_NET_V2
 ```
 
 - 層の重みは float16 を base64 にした文字列になる（2.9 MB の JSON が 400 KB ほど）。詰める前後の logit の差の最大値も出す。
