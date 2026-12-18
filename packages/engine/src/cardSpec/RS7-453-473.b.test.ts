@@ -91,13 +91,21 @@ describe("RS-460 花忍者ラン", () => {
     expect(s.pendingEffectChoice?.validInstanceIds).toContain("10");
   });
 
-  it("RS-460: atwiki Q&A — 3桁の数字（100）も宣言できる（出典: atwiki/page-823 Q1/A1「「10」や「100」等を…2桁以上であっても宣言できます」）", () => {
+  it("RS-460: atwiki Q&A — 3桁の数字（999）も宣言できる（出典: atwiki/page-823 Q1/A1「「10」や「100」等を…2桁以上であっても宣言できます」）", () => {
     const s = ncEnter("RS-460", 1);
-    expect(s.pendingEffectChoice?.validInstanceIds).toContain("100");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain("999");
+  });
+
+  // 2026-12-18 ユーザー指定「1-50と999にしてもらえる？」: 宣言の選択肢は 1〜50 と 999 の 51 個。
+  it("RS-460: 宣言の選択肢は 1〜50 と 999（0・51・100 は並ばない）（2026-12-18 ユーザー指定）", () => {
+    const ids = ncEnter("RS-460", 1).pendingEffectChoice?.validInstanceIds ?? [];
+    expect(ids).toEqual([...Array.from({ length: 50 }, (_, i) => String(i + 1)), "999"]);
+    for (const n of ["0", "51", "100"]) expect(ids).not.toContain(n);
   });
 
   // 2026-12-18 報告: ランで「100」を宣言しても、ロボタフの BP 上昇に反映されなかった（13以上の宣言がエラーになり、宣言されていなかった）。
-  for (const n of ["10", "13", "99", "100"]) {
+  // 同日のユーザー指定で選択肢は 1〜50 と 999 になった。
+  for (const n of ["1", "10", "13", "50", "999"]) {
     it(`RS-460: atwiki Q&A — 「${n}」を宣言すると、このターン敵軍 S ユニットの必要パワーが ${n} になる（出典: atwiki/page-823 Q1/A1「2桁以上であっても宣言できます」）`, () => {
       const s = pick(ncEnter("RS-460", 1), n);
       expect(s.pendingEffectChoice).toBeUndefined();
@@ -122,16 +130,17 @@ describe("RS-460 花忍者ラン", () => {
     return enter(s, "RS-458:nw");
   };
 
-  it("RS-460: 【忍法花爆弾】このターン、敵軍 S ユニットの必要パワーは宣言した数字になる — 0 を宣言すると必要パワー0扱いの S ユニットはホワイトで選べず、L ユニット（7+）は元のまま選べる（出典: atwiki/page-823「すべての敵軍Sユニットの必要パワーは宣言した数字になる」）", () => {
-    const s = bombThenWhite("0");
+  // 宣言の選択肢は 1〜50 と 999（2026-12-18 ユーザー指定）なので、0 ではなく 1 で確かめる。
+  it("RS-460: 【忍法花爆弾】このターン、敵軍 S ユニットの必要パワーは宣言した数字になる — 1 を宣言すると必要パワー1扱いの S ユニットはホワイトで選べず、L ユニット（7+）は元のまま選べる（出典: atwiki/page-823「すべての敵軍Sユニットの必要パワーは宣言した数字になる」）", () => {
+    const s = bombThenWhite("1");
     expect(choiceIds(s)).toEqual(["TST-UNIT-7:l7"]);
   });
 
   it("RS-460: 【忍法花爆弾】9 を宣言すると本来の必要パワー0の敵軍 S ユニットも「必要パワー9」としてホワイトで選べる（S ユニット以外は変わらない）（出典: atwiki/page-823）", () => {
     const s = bombThenWhite("9");
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:s0", "TST-UNIT-7:l7"]);
-    // 宣言 0 のときと結果が違うこと（宣言が効いていること）も合わせて確認する。
-    expect(choiceIds(bombThenWhite("0"))).toEqual(["TST-UNIT-7:l7"]);
+    // 宣言 1 のときと結果が違うこと（宣言が効いていること）も合わせて確認する。
+    expect(choiceIds(bombThenWhite("1"))).toEqual(["TST-UNIT-7:l7"]);
   });
 });
 
