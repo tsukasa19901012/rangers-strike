@@ -247,7 +247,7 @@ import {
   emitUnitRushedAndFinalize,
   registerAutoBattleEntryOnRush,
 } from "../events/emitUnitRushed";
-import { continuePendingEffectRush } from "../rules/effectRush";
+import { continuePendingEffectRush, zordCollateralStackedIds } from "../rules/effectRush";
 import { applySuperRadarOnRush } from "../rules/legend3/rushEffects";
 import { openRushCounterWindow } from "../rules/rushEffects";
 import { tryRsCatchallOnEnemyRush } from "../rules/rs/rsCatchallRuntime";
@@ -2801,8 +2801,11 @@ function applyActionCore(
         // 追加条件で捨札にしたカードを記録する（RS-437 白熱する実況。rules/legend1/set7NamedEffectsA.ts）。
         const discardBefore = new Set(state.players[playerId].discard.map((c) => c.instanceId));
         // RK-217・RK-218 の※で手札から捨札にしたカードは、追加条件を実行したことにならない（atwiki/page-945 Q1・page-1186 Q5）。
+        // 選んだ素材に重なっていて一緒に捨札になったカード（RK-080 超変身の下のカード等）は数えない（rules/effectRush.ts）。
+        const collateral = zordCollateralStackedIds(state.players[playerId], [...zordMaterialIds, ...zordExecutedIds]);
         const zordDiscarded = nextPlayer.discard
           .filter((c) => !discardBefore.has(c.instanceId))
+          .filter((c) => !collateral.has(c.instanceId))
           .filter((c) => !rk11IsHandSubstitute(state, state.players[playerId].hand, c, found.card.cardId))
           .map((c) => c.instanceId);
         if (zordDiscarded.length > 0) {

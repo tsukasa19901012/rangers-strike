@@ -746,6 +746,10 @@ export function isValidEffectChoiceTarget(
     isSet9BChoiceEffect(pending.effectId) ||
     isSet8BChoiceEffect(pending.effectId) ||
     pending.effectId === "rs414_dione_wall" ||
+    // RK-022・RK-080・RK-082 の置き換えで追加条件の素材を選ぶ（rules/errataCardEffects.ts RIDER_PASS_MATERIAL。循環 import を避けて文字列）。
+    // 候補は置き換えの手順側で絞り込み済み。常駐置き場のカード（SK-004 クウガUF「自軍常駐置き場のカードを4枚」）も入るので、
+    // 場のユニットに限る下の判定に回さない（2026-12-19: 候補が4枚より多いと選べず、見送るしかなかった）。
+    pending.effectId === "rider_pass_material" ||
     isSet6LowChoiceEffect(pending.effectId) ||
     isSet6AuditChoiceEffect(pending.effectId)
   ) {
