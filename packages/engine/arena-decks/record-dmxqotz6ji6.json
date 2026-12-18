@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxqotz6ji6",
+  "name": "対戦記録のデッキ（ゴルゴムの仕業・ロブスターオルフェノク・巨大化爆弾）",
+  "source": "本番の対戦記録 custom:dmxqotz6ji6",
+  "entries": [
+    {
+      "cardId": "RK-251",
+      "count": 3
+    },
+    {
+      "cardId": "RK-290",
+      "count": 3
+    },
+    {
+      "cardId": "RS-255",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "RS-409",
+      "count": 2
+    },
+    {
+      "cardId": "RS-410",
+      "count": 2
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-497",
+      "count": 2
+    },
+    {
+      "cardId": "RS-587",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-075",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-059",
+      "count": 3
+    }
+  ]
+}

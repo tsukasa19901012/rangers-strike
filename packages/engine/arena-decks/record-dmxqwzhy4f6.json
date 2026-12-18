@@ -1,0 +1,231 @@
+{
+  "id": "record-dmxqwzhy4f6",
+  "name": "対戦記録のデッキ（ディケイドライバー・仮面ライダーディケイド・仮面ライダーディケイドCF）",
+  "source": "本番の対戦記録 custom:dmxqwzhy4f6",
+  "entries": [
+    {
+      "cardId": "PK-004",
+      "count": 1
+    },
+    {
+      "cardId": "PK-008",
+      "count": 1
+    },
+    {
+      "cardId": "PK-009",
+      "count": 1
+    },
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RK-024",
+      "count": 1
+    },
+    {
+      "cardId": "RK-027",
+      "count": 1
+    },
+    {
+      "cardId": "RK-028",
+      "count": 1
+    },
+    {
+      "cardId": "RK-030",
+      "count": 1
+    },
+    {
+      "cardId": "RK-043",
+      "count": 1
+    },
+    {
+      "cardId": "RK-045",
+      "count": 1
+    },
+    {
+      "cardId": "RK-064",
+      "count": 1
+    },
+    {
+      "cardId": "RK-095",
+      "count": 1
+    },
+    {
+      "cardId": "RK-098",
+      "count": 1
+    },
+    {
+      "cardId": "RK-100",
+      "count": 1
+    },
+    {
+      "cardId": "RK-107",
+      "count": 1
+    },
+    {
+      "cardId": "RK-129",
+      "count": 1
+    },
+    {
+      "cardId": "RK-156",
+      "count": 1
+    },
+    {
+      "cardId": "RK-175",
+      "count": 1
+    },
+    {
+      "cardId": "RK-176",
+      "count": 1
+    },
+    {
+      "cardId": "RK-181",
+      "count": 1
+    },
+    {
+      "cardId": "RK-182",
+      "count": 1
+    },
+    {
+      "cardId": "RK-183",
+      "count": 1
+    },
+    {
+      "cardId": "RK-256",
+      "count": 1
+    },
+    {
+      "cardId": "RK-265",
+      "count": 1
+    },
+    {
+      "cardId": "RK-300",
+      "count": 1
+    },
+    {
+      "cardId": "RK-323",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-041",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-046",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-042",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-072",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-073",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-075",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-076",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-078",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-048",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-073",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-075",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-076",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-050",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-074",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-078",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-087",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-071",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-080",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-042",
+      "count": 3
+    },
+    {
+      "cardId": "XP-016",
+      "count": 2
+    },
+    {
+      "cardId": "XP-021",
+      "count": 1
+    }
+  ]
+}

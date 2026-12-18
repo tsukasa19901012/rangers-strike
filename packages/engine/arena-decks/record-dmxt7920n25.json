@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxt7920n25",
+  "name": "対戦記録のデッキ（ゴーゴージェット・気伝獣龍星王・気伝獣ウォンタイガー）",
+  "source": "本番の対戦記録 custom:dmxt7920n25",
+  "entries": [
+    {
+      "cardId": "RS-177",
+      "count": 3
+    },
+    {
+      "cardId": "RS-291",
+      "count": 3
+    },
+    {
+      "cardId": "RS-293",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-010",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-035",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-011",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-013",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-017",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    }
+  ]
+}
