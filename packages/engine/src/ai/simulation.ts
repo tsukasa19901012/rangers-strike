@@ -478,6 +478,8 @@ export type DeepPlan = {
    * Lv6 のターン単位の読みと同じ候補だけを深い読みで比べる。
    */
   narrow?: boolean;
+  /** チャージの決定だけを深い読みで比べ、ラッシュ・バトルはいつものターン単位の読みにする（2026-12-19、切り分けでチャージが効いていたため）。 */
+  chargeOnly?: boolean;
 };
 
 /**
@@ -628,6 +630,7 @@ export function pickBestByTurnPlan(
   policy?: PolicyPlan,
   closeDeep?: CloseDeepPlan,
 ): GameAction | null {
+  if (deep?.chargeOnly) deep = undefined;
   if (deep) {
     const all = dedupeActions(candidates).filter((a) => a.playerId === playerId);
     if (all.length <= 1) return all[0] ?? null;

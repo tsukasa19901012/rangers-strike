@@ -376,7 +376,7 @@ function pickByTurnPlan(
   // 方策ネットワークも、深い読み（教師）と同じ候補の並びで比べる。
   // ただし支払いやゾード・セットアップを始める手で、CPU が最後まで払えずに取り消すもの（cpuWouldCancelProcedure）は除く
   // （深い読みの点が配り直しの運で揺れて、「始める→払えない→取り消す」を何千手もくり返していた。RS-386、2026-12-17）。
-  const wide = (cpuOptions.deepPlan && !cpuOptions.deepPlan.narrow) || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions.filter((a) => !wouldCancelForCpu(state, playerId, a)) : [];
+  const wide = (cpuOptions.deepPlan && !cpuOptions.deepPlan.narrow && !cpuOptions.deepPlan.chargeOnly) || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions.filter((a) => !wouldCancelForCpu(state, playerId, a)) : [];
   const ordered = [pick, rest, ...candidates, ...wide].filter((a): a is GameAction => a !== null);
   return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan, cpuOptions.closeDeep) ?? pick;
 }

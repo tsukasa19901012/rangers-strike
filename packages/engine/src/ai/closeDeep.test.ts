@@ -60,4 +60,24 @@ describe("迷う場面だけ深く読む（closeDeep）", () => {
     }
     expect(counts.length).toBeGreaterThan(0);
   }, 120_000);
+
+  it("chargeOnly: 深い読みはチャージの決定だけで、ラッシュ・バトルはいつもの読みのまま", () => {
+    const phases: string[] = [];
+    setDeepPlanObserver((s) => phases.push(s.phase));
+    const options = { ...getCpuLevelConfig(6), deepPlan: { samples: 1, candidates: 16, steps: 40, charge: true, chargeOnly: true } };
+    let state = createStarterGame({ player1Starter: "abarenoh", player2Starter: "magiking", seed: 23, firstPlayer: "player1" });
+    for (let i = 0; i < 150 && !state.winner; i++) {
+      const legal = getLegalActions(state);
+      if (legal.length === 0) break;
+      const playerId = legal[0]!.playerId;
+      const action = pickCpuAction(state, playerId, playerId === "player1" ? options : { enableSearch: false });
+      expect(action).not.toBeNull();
+      expect(isLegalAction(state, action!)).toBe(true);
+      const result = applyAction(state, action!);
+      expect(result.ok).toBe(true);
+      if (result.ok) state = result.state;
+    }
+    expect(phases.length).toBeGreaterThan(0);
+    expect(new Set(phases)).toEqual(new Set(["charge"]));
+  }, 120_000);
 });
