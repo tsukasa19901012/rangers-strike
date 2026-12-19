@@ -642,6 +642,13 @@ function pickCpuActionInner(
       }
     }
 
+    // 何体か選ぶ選択で 1 体目を選んだあと（RS-186 プロバイダーベースの「5 体まで山札の上に」等）は、選ぶたびに印が付くだけで
+    // 盤面が変わらないので、読まずに簡易の選び方で続ける（行うか・1 体目は読みで決めている）。1 体ごとに全部の候補を読んで
+    // 1 手 1 秒以上かかり、深い読みの中では 1 回の決定が数十秒になっていた（2026-12-20）。
+    if ((pending.selectCount ?? 1) > 1 && (pending.selectedInstanceIds?.length ?? 0) > 0) {
+      return pickEffectChoice(state, pending, actions);
+    }
+
     // BP の合計の上限まで何体か選ぶ選択（RS-106【ジュウクンドー】等）は、選ぶたびに印が付くだけで盤面が変わらず、読みで比べると
     // 選んでは外すのを繰り返したので、簡易の選び方（上限まで選んで確定）に任せる。
     if (enableSearch && (pending.optional || pending.mayConfirm) && pending.kind !== "scry_keep_one" && pending.kind !== "select_units_bp_budget") {

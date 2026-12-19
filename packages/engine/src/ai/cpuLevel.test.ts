@@ -5,7 +5,7 @@ import { createTestState, heldWbCommand, inst } from "../testing/fixtures";
 
 describe("CPU levels", () => {
   it("exposes six levels", () => {
-    expect(CPU_LEVELS).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(CPU_LEVELS).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("level 6 is level 5 with the card-embedding value net (valueNetV2)", () => {

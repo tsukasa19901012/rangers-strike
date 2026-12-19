@@ -480,6 +480,11 @@ export type DeepPlan = {
   narrow?: boolean;
   /** チャージの決定だけを深い読みで比べ、ラッシュ・バトルはいつものターン単位の読みにする（2026-12-19、切り分けでチャージが効いていたため）。 */
   chargeOnly?: boolean;
+  /**
+   * 1 回の決定で指し進める手の数の合計の上限（候補 × 配り直しの全部で数える。省略で上限なし）。並べた順（いつもの読みの一番の手が先頭）に読み、
+   * 上限に届いたら、読み終えた候補の中から選ぶ（先頭の候補は必ず読み終える）。時間ではなく手の数で区切るので、端末の速さで手は変わらない。
+   */
+  budget?: number;
 };
 
 /**
@@ -508,6 +513,7 @@ function playThroughOpponentTurnInner(state: GameState, playerId: PlayerId, ownP
   // 試し: DEEP_TURNS=3 で自分の次のターンの終わりまで読む（既定 2: 相手の次のターンの終わり）。
   const endTurn = turn + Number((typeof process !== "undefined" && process.env?.DEEP_TURNS) || 2);
   for (let i = 0; i < steps; i++) {
+    deepSteps++;
     if (ownEnd && (current.winner || current.turn !== turn) && Number.isNaN(ownEnd.score)) ownEnd.score = evaluateState(current, playerId);
     if (trace && !trace.ownEnd && (current.winner || current.turn !== turn)) trace.ownEnd = current;
     if (current.winner || current.turn >= endTurn) break;
@@ -551,12 +557,22 @@ export function pickBestByPolicy(state: GameState, playerId: PlayerId, candidate
   return rankByPolicy(state, playerId, all, policy.candidates)[0]?.action ?? null;
 }
 
+/** 深い読みで指し進めた手の数（budget の数え方用。読みの中の読みも含む）。 */
+let deepSteps = 0;
+/** 深い読みで指し進めた手の数の累計（計測用）。 */
+export function getDeepSteps(): number {
+  return deepSteps;
+}
+
 export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
   let best: GameAction | null = ordered[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
   const seen: DeepPlanCandidate[] | null = deepPlanObserver ? [] : null;
   let chosen = -1;
+  const startSteps = deepSteps;
+  let read = 0;
   for (const action of ordered.slice(0, deep.candidates)) {
+    if (deep.budget && read > 0 && deepSteps - startSteps >= deep.budget) break;
     const result = applyAction(state, action);
     if (!result.ok) continue;
     let total = 0;
@@ -571,6 +587,7 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
       total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
     }
     const score = total / deep.samples;
+    read++;
     seen?.push({ action, after: result.state, score, samples });
     if (score > bestScore) {
       bestScore = score;
