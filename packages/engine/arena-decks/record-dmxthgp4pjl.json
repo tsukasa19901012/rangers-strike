@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxthgp4pjl",
+  "name": "対戦記録のデッキ（仮面ライダードレイクMF・キングライナー・マシンデンバード）",
+  "source": "本番の対戦記録 custom:dmxthgp4pjl",
+  "entries": [
+    {
+      "cardId": "RK-135",
+      "count": 3
+    },
+    {
+      "cardId": "RK-155",
+      "count": 3
+    },
+    {
+      "cardId": "RK-156",
+      "count": 3
+    },
+    {
+      "cardId": "RM-045",
+      "count": 3
+    },
+    {
+      "cardId": "RS-024",
+      "count": 3
+    },
+    {
+      "cardId": "RS-043",
+      "count": 2
+    },
+    {
+      "cardId": "RS-046",
+      "count": 3
+    },
+    {
+      "cardId": "RS-092",
+      "count": 2
+    },
+    {
+      "cardId": "RS-203",
+      "count": 2
+    },
+    {
+      "cardId": "RS-271",
+      "count": 3
+    },
+    {
+      "cardId": "RS-383",
+      "count": 2
+    },
+    {
+      "cardId": "RS-386",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 2
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "RS-580",
+      "count": 2
+    }
+  ]
+}

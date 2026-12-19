@@ -13,7 +13,7 @@
     },
     {
       "cardId": "RK-146",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-110",
@@ -34,10 +34,6 @@
     {
       "cardId": "SX-007",
       "count": 1
-    },
-    {
-      "cardId": "XG2-001",
-      "count": 2
     },
     {
       "cardId": "XG2-064",
@@ -93,6 +89,10 @@
     },
     {
       "cardId": "XG5-068",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-042",
       "count": 1
     },
     {
