@@ -10,7 +10,10 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GameState } from "@rangers-strike/engine";
-import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, type Probe } from "../../../engine/src/sweep/effectBoard";
+import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, type Probe, type Tweak } from "../../../engine/src/sweep/effectBoard";
+import { plainOperations, plainUnits } from "../../../engine/src/sweep/rushBoard";
+import { ncBoard } from "../../../engine/src/cardSpec/XG7-001-023.helpers";
+import { applyAction, getActionPlayerId, getLegalActions } from "../../../engine/src/index";
 import { AppController } from "../app/controller";
 import { parseSharePayload } from "../app/share";
 import { input } from "../input/actions";
@@ -18,20 +21,67 @@ import { testPlatform } from "../testing/engine";
 
 const DECK = /山札/;
 const targets = [...allFieldCards, ...allOperations].filter((d) => DECK.test((d.text ?? "").normalize("NFKC")));
+/** 本文で敵軍・相手・お互いの山札に触れるカード（敵軍の山札を見る窓が開くはずのもの）。 */
+const ENEMY_DECK = /(敵軍|相手|お互い|両軍|それぞれ)[^。]{0,12}山札/;
+const enemyTargets = targets.filter((d) => ENEMY_DECK.test((d.text ?? "").normalize("NFKC")));
+
+// 山札は 3 通り（いろいろ混ぜたもの／オペレーションだけ／特徴の少ない S ユニットだけ）。お互いの山札を同じにする。
+const withDeck = (cards: () => string[]): Tweak => (s) => ({
+  ...s,
+  players: {
+    player1: { ...s.players.player1, deck: cards().map((id) => mk(id)) },
+    player2: { ...s.players.player2, deck: cards().map((id) => mk(id)) },
+  },
+});
+const DECKS: Array<Tweak | undefined> = [
+  undefined,
+  withDeck(() => Array.from({ length: 12 }, (_, i) => plainOperations[i % plainOperations.length]!.id)),
+  withDeck(() => Array.from({ length: 12 }, (_, i) => plainUnits[i % plainUnits.length]!.id)),
+];
 
 function windows(cardId: string): GameState[] {
   const d = targets.find((x) => x.id === cardId)!;
   const seen: GameState[] = [];
   const probe = (): Probe => ({ injected: true, see: (s) => seen.push(s) });
-  for (const policy of ["first", "last"] as const) {
-    if (d.type === "operation") checkOperation(d, policy, undefined, undefined, probe());
-    else {
-      checkOnRush(d, policy, undefined, undefined, probe());
-      checkEnterBattle(d, policy, undefined, undefined, probe());
-      checkActivations(d, policy, undefined, probe);
+  for (const tweak of DECKS)
+    for (const policy of ["first", "last"] as const) {
+      if (d.type === "operation") checkOperation(d, policy, undefined, tweak, probe());
+      else {
+        checkOnRush(d, policy, undefined, tweak, probe());
+        checkEnterBattle(d, policy, undefined, tweak, probe());
+        checkActivations(d, policy, tweak, probe);
+      }
     }
-  }
+  seen.push(...ncWindows(cardId));
   return seen.filter((s) => s.pendingEffectChoice?.playerId === "player1" && !s.pendingEffectChoice.revealGate);
+}
+
+/** NC（コンビネーション）: 前に 0〜5 体並べて、そのカードの選択が出た盤面から進め、選択の盤面を集める（deckTopRevealAllCards と同じ進め方）。 */
+function ncWindows(cardId: string): GameState[] {
+  const out: GameState[] = [];
+  for (let n = 0; n < 6; n++) {
+    let s: GameState;
+    try {
+      s = ncBoard(`${cardId}:x`, n) as GameState;
+    } catch {
+      continue;
+    }
+    if (s.pendingEffectChoice?.sourceCardId !== cardId) continue;
+    for (let step = 0; step < 60; step++) {
+      if (s.pendingEffectChoice) out.push(s);
+      const actor = getActionPlayerId(s);
+      const legal = getLegalActions(s).filter((a) => a.playerId === actor && !/cancel|end_phase|end_turn/.test(a.type));
+      const pending = Object.entries(s).some(([k, v]) => k.startsWith("pending") && v != null && !(Array.isArray(v) && v.length === 0));
+      if (!pending || legal.length === 0) break;
+      const use = legal.filter((a) => !/^skip_|^pass_|decline/.test(a.type));
+      const next = actor === "player1" ? (use[0] ?? legal[0])! : (legal.find((a) => /^skip_|^pass_|decline/.test(a.type)) ?? legal[0])!;
+      const r = applyAction(s, next);
+      if (!r.ok) break;
+      s = r.state! as GameState;
+    }
+    return out;
+  }
+  return out;
 }
 
 function gui(): AppController {
@@ -75,6 +125,8 @@ describe("山札のカードを出す効果の選択窓（オモテで描く）"
     expect(opened).toBeGreaterThan(100);
     expect([...enemyWindows].some((w) => w.startsWith("RS-293 "))).toBe(true);
     expect([...new Set(wrong)]).toEqual([]);
+    const reached = new Set([...enemyWindows].map((w) => w.split(" ")[0]));
     console.log(`windows ${opened}; enemy deck windows ${enemyWindows.size}: ${[...enemyWindows].sort().join(" / ")}`);
+    console.log(`enemy-deck text cards without an enemy deck window: ${enemyTargets.filter((d) => !reached.has(d.id)).map((d) => d.id).join(" ")}`);
   }, 900_000);
 });

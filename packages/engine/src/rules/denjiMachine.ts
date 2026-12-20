@@ -11,6 +11,7 @@ import { opponent, removeAt, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { promoteDeferredBattleEntry } from "./battleEntry";
 import { placeForDeckOrder } from "./deckOrder";
+import { recordReveal, revealedCards } from "./revealNotice";
 
 export type ChoiceOutcome =
   | { state: GameState; log?: string; logs?: string[] }
@@ -109,7 +110,19 @@ export function startDenjiMachineChoice(
 
   const enemyId = opponent(playerId);
 
-  return openEffectChoice(state, {
+  // オモテにして相手に見せた3枚は公開の記録にも残す（client-core の「オモテにしたカード」の窓・対人戦 viewFor の revealedCards）。
+  // 確認の窓は使った本人にしか開かないので、CPU や対戦相手が使ったときに人の側で見えなかった（2026-12-20 RS-293 報告の横展開）。
+  const toHand = new Set(toHandInstanceIds);
+  const publicState = recordReveal(state, {
+    playerId,
+    ownerId: playerId,
+    sourceCardId: operationCardId,
+    effectLabel: "デンジマシーン",
+    from: "deck_top",
+    cards: revealedCards(revealed, (c) => (toHand.has(c.instanceId) ? "hand" : "deck_bottom")),
+  });
+
+  return openEffectChoice(publicState, {
     playerId,
     effectId: "denji_machine",
     sourceCardId: operationCardId,

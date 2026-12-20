@@ -800,6 +800,37 @@ describe("cards an effect shows", () => {
     expect(dialog.cards.every((c) => c.kind !== "hidden" && c.name !== "")).toBe(true);
   });
 
+  it("draws deck cards a window offers or shows face up to the human, from either deck (2026-12-20 RS-293 横展開: 山札を見るすべての窓)", () => {
+    const base = { ...startGui(5).session!.state, activePlayer: "player1" as const };
+    const enemy = base.players.player2.deck.slice(0, 3).map((c) => c.instanceId);
+    const own = base.players.player1.deck.slice(0, 2).map((c) => c.instanceId);
+    const open = (choice: object, state = base) => {
+      const app = startGui(5);
+      const session = app.session!;
+      session.state = { ...state, pendingEffectChoice: { playerId: "player1", phasePlayerId: "player1", selectCount: 1, optional: true, ...choice } as never };
+      session.version++;
+      return app.view().gui!.dialog!;
+    };
+    const faces = (d: { cards: { instanceId?: string; kind: string; name: string }[] }, ids: string[]) =>
+      ids.map((id) => d.cards.find((c) => c.instanceId === id)).map((c) => (c ? (c.kind === "hidden" ? "back" : "face") : "absent"));
+    // 敵軍山札から選ぶ（「敵軍山札を見て…を選び」）。
+    expect(faces(open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: enemy.slice(0, 2), viewedInstanceIds: enemy }), enemy)).toEqual(["face", "face", "face"]);
+    // 敵軍山札を見るだけ（選べるカードがない窓、山札全部を見る窓）。
+    expect(faces(open({ effectId: "probe_look", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: [], viewedInstanceIds: enemy }), enemy)).toEqual(["face", "face", "face"]);
+    expect(faces(open({ effectId: "probe_deck_look", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: [], deckLookInstanceIds: enemy }), enemy)).toEqual(["face", "face", "face"]);
+    // 付加情報（…Meta）で見ている敵軍山札の上（RK-270 チャップ【偵察】）。
+    expect(faces(open({ effectId: "rk270_scout_place", sourceCardId: "RK-270", kind: "confirm", validInstanceIds: ["deck_top", "deck_bottom"], rk13Meta: { target: enemy[0] } }), [enemy[0]!])).toEqual(["face"]);
+    // 自軍山札から選ぶ窓はこれまでどおりオモテ。
+    expect(faces(open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: own }), own)).toEqual(["face", "face"]);
+    // ウラ向きのカードはウラのまま。
+    const p2 = base.players.player2;
+    const faceDownTop = { ...base, players: { ...base.players, player2: { ...p2, deck: [{ ...p2.deck[0]!, faceDown: true }, ...p2.deck.slice(1)] } } };
+    expect(faces(open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: enemy.slice(0, 2) }, faceDownTop), enemy.slice(0, 2))).toEqual(["back", "face"]);
+    // 「オモテにしてもよい」に答える前は、山札のカードを見せない。
+    const gate = open({ effectId: "daihoukou_reveal", sourceCardId: "RS-293", kind: "confirm", validInstanceIds: ["accept"], revealGate: true, viewedInstanceIds: enemy });
+    expect(gate.cards.filter((c) => enemy.includes(c.instanceId!) && c.kind !== "hidden")).toEqual([]);
+  });
+
   /** RS-580 の束を選ぶ窓（自分の山札4枚を束1 = 1・3枚目、束2 = 2・4枚目に分けたところ）。 */
   function openHungerPiles(app: AppController): [string[], string[]] {
     const session = app.session!;

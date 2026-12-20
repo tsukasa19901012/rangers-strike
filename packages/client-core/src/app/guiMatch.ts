@@ -2195,8 +2195,13 @@ export class GuiMatch {
           // choice lets them look at and pick (RS-185 カーナビック's counters: they were drawn face down, 2026-12-16 report).
           const pendingChoice = state.pendingEffectChoice;
           const seesHand = !!pendingChoice && pendingChoice.playerId === HUMAN && choiceSeesHandCard(state, pendingChoice, item.id);
-          // So is an enemy deck card the choice offers or orders (RS-293 ウォンタイガー's order window drew them face down, 2026-12-20).
-          const seesDeck = !!pendingChoice && pendingChoice.playerId === HUMAN && choiceSeesDeckCard(state, pendingChoice, item.id);
+          // So is an enemy deck card the choice offers, orders or shows (RS-293 ウォンタイガー's order window drew them face down,
+          // 2026-12-20), and any deck card the human can pick in their own window (the window lists it from their legal moves).
+          // ウラ向きのカード stays face down (cardTile), and nothing shows before 「オモテにしてもよい」 is answered (revealGate).
+          const seesDeck =
+            !!pendingChoice &&
+            pendingChoice.playerId === HUMAN &&
+            (choiceSeesDeckCard(state, pendingChoice, item.id) || (!viewing && at.zone === "deck" && !pendingChoice.revealGate));
           const tile = cardTile(this.engine, state, viewing || seesHand || seesDeck ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           cards.push({
             ...tile,
