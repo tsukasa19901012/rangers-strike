@@ -581,6 +581,25 @@ export function choiceSeesHandCard(state: GameState, choice: PendingChoice, inst
   return (choice.viewedInstanceIds ?? []).includes(instanceId) && state.players[other].hand.some((c) => c.instanceId === instanceId);
 }
 
+/**
+ * Whether the chooser of an effect choice looks at this deck card: the cards it offers, orders or shows from a deck (drawn face up
+ * in the window, from the enemy deck too). Report 2026-12-20 (share GFw9Gn7e): RS-293 気伝獣ウォンタイガー【吼新星・大咆哮】 turns
+ * the enemy deck's top 3 face up, but the window to order them drew them face down (only cards it showed without offering were
+ * face up). PvP viewFor gives the chooser the same cards (validInstanceIds, viewedInstanceIds, deckLookInstanceIds, …Meta).
+ */
+export function choiceSeesDeckCard(state: GameState, choice: PendingChoice, instanceId: string): boolean {
+  if (choice.revealGate || !deckOwnerOf(state, instanceId)) return false;
+  const ids = [
+    ...choice.validInstanceIds,
+    ...(choice.selectedInstanceIds ?? []),
+    ...(choice.deckOrderMeta?.ids ?? []),
+    ...(choice.viewedInstanceIds ?? []),
+    ...(choice.deckLookInstanceIds ?? []),
+    ...choiceViewedDeckIds(state, choice),
+  ];
+  return ids.includes(instanceId);
+}
+
 /** Whose deck a card is in, if it is in a deck. */
 export function deckOwnerOf(state: GameState, instanceId: string): PlayerId | undefined {
   return (["player1", "player2"] as const).find((p) => state.players?.[p]?.deck.some((c: { instanceId: string }) => c.instanceId === instanceId));
