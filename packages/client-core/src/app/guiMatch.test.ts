@@ -776,6 +776,9 @@ describe("cards an effect shows", () => {
     const enemyFive = base.players.player2.deck.slice(0, 5).map((c) => c.instanceId);
     dialog = open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: enemyFive });
     expect(title(dialog)).toContain("（敵軍山札のカード）");
+    // オモテにした敵軍山札のカードはオモテで描く（2026-12-20 RS-293 ウォンタイガーの報告の横展開）。
+    expect(dialog.cards.length).toBeGreaterThan(0);
+    expect(dialog.cards.every((c) => c.kind !== "hidden")).toBe(true);
     // 自軍山札から選ぶ窓（「自軍山札を見て…」）には付けない。
     const ownTwo = base.players.player1.deck.slice(0, 2).map((c) => c.instanceId);
     dialog = open({ effectId: "xg3043_pluton", sourceCardId: "XG3-043", kind: "select_unit", validInstanceIds: ownTwo });
@@ -785,6 +788,7 @@ describe("cards an effect shows", () => {
     dialog = open({ effectId: "deck_bottom_order", sourceCardId: "RS-387", kind: "select_unit", validInstanceIds: mixed, selectedInstanceIds: [], selectCount: 2, deckOrderMeta: { ids: mixed, undos: 0, to: "bottom" } });
     expect(title(dialog)).toContain("（自軍・敵軍の山札のカード）");
     expect(dialog.cards.map((c) => c.caption)).toEqual(["自山札", "敵山札"]);
+    expect(dialog.cards.map((c) => c.kind === "hidden")).toEqual([false, false]);
     // 長い題は「…」で切らず、折り返す（2026-12-02）。
     expect(title(dialog)).toContain("（最後の番号が一番下）");
     expect(dialog.titleLines.some((l) => l.text.endsWith("…"))).toBe(false);
@@ -793,6 +797,7 @@ describe("cards an effect shows", () => {
     dialog = open({ effectId: "deck_bottom_order", sourceCardId: "XG4-066", kind: "select_unit", validInstanceIds: enemyBottom, selectedInstanceIds: [], selectCount: 3, deckOrderMeta: { ids: enemyBottom, undos: 0, to: "bottom" } });
     expect(title(dialog)).toContain("（敵軍山札のカード）");
     expect(dialog.cards.every((c) => c.caption === "選択対象")).toBe(true);
+    expect(dialog.cards.every((c) => c.kind !== "hidden" && c.name !== "")).toBe(true);
   });
 
   /** RS-580 の束を選ぶ窓（自分の山札4枚を束1 = 1・3枚目、束2 = 2・4枚目に分けたところ）。 */
