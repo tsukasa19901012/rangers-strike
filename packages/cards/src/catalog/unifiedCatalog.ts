@@ -48,7 +48,7 @@ export const stubPromotedCatalog: CardCatalog = {
 export const fullPlayableCatalog = generatedFullPlayableCatalog;
 
 /**
- * 対戦（createGame）・デッキ構築・スターターで使うカタログ = full-playable（1832 枚）。
+ * 対戦（createGame）・デッキ構築・スターターで使うカタログ = full-playable（1833 枚）。
  * コア（RS / SR / RK / BK）に、atwiki にデータのある他シリーズ（XG1〜7・RM・XP・PR・PK・SK・SX・SM・PM）を加えたもの。
  * コマンダーは含まない（PLAYABLE_EXCLUDED_CARD_TYPES。ユーザー決定でデッキ・ゲームとも対象外）。
  * ルール: R-FMT-02「旧ナンバーのカードも引き続き使用できる」（XG 期は全シリーズ混合）。

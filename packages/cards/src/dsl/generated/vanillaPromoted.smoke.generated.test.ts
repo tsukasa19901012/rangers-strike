@@ -1,6 +1,6 @@
 /**
  * Auto-generated vanilla-promoted smoke test (M11)
- * Promoted: 167 | Full playable: 1832
+ * Promoted: 167 | Full playable: 1833
  */
 import { describe, it, expect } from "vitest";
 import { createFullPlayableRegistry } from "../registry";
