@@ -36,7 +36,7 @@ export type CpuLevelConfig = {
   /** バトルフェイズで、出ても何もできない（何も起きない）ユニットをバトルエリアに出さない（ai/idleEntry.ts）。 */
   skipIdleEntry?: boolean;
   /** 深い読みの試作（自己対戦の教師用、遅い。Lv6 には入れていない）: ターン単位の読みを、相手の次のターンまで・手札を配り直して読む深い読みにする（ai/simulation.ts DeepPlan）。 */
-  deepPlan?: { samples: number; candidates: number; steps: number; charge?: boolean; opponentNoSearch?: boolean; heuristicInside?: boolean; narrow?: boolean; chargeOnly?: boolean; budget?: number };
+  deepPlan?: { samples: number; candidates: number; steps: number; charge?: boolean; opponentNoSearch?: boolean; heuristicInside?: boolean; narrow?: boolean; chargeOnly?: boolean; budget?: number; workBudget?: number };
   /**
    * 迷う場面だけ深く読む（Lv7 の試し、ai/simulation.ts CloseDeepPlan）: ターン単位の読みの一番と二番の点の差が margin 未満なら、
    * 上位 top 手を深い読みで比べ直す。
@@ -80,8 +80,9 @@ const LEVEL_CONFIG: Record<CpuLevel, CpuLevelConfig> = {
   6: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true },
   // Lv7 = Lv6 ＋ チャージの決定だけ深い読み（相手の次のターンの終わりまで、相手の手札を 2 回配り直して読む。ai/simulation.ts DeepPlan.chargeOnly）。
   // 深い読みの切り分けで、Lv6 との差のほとんどがチャージの決定から来ていた（全部深く読む 56.8%・チャージを外すと 52.3%、2026-12-19）。
-  // Lv6 に各 2 seed で 55.0%（5,510 局、±1.3%）、思考は約 2.3 倍（2026-12-20）。1 回の決定で指し進める手は合計 800 手まで（budget）。
-  7: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true, deepPlan: { samples: 2, candidates: 16, steps: 200, charge: true, chargeOnly: true, budget: 800 } },
+  // Lv6 に各 2 seed で 55.0%（5,510 局、±1.3%）、思考は約 2.3 倍（2026-12-20）。1 回の決定でエンジンが計算する回数は 3,000 回まで（workBudget）。
+  // 超えたら Lv6 と同じチャージの決め方に戻す（上限なしでは Mac でも 1 手 20 秒以上が約 100 試合に 1 回あった）。
+  7: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true, deepPlan: { samples: 2, candidates: 16, steps: 200, charge: true, chargeOnly: true, workBudget: 3000 } },
 };
 
 export function getCpuLevelConfig(level: CpuLevel): CpuLevelConfig {

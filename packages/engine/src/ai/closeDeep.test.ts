@@ -80,4 +80,24 @@ describe("迷う場面だけ深く読む（closeDeep）", () => {
     expect(phases.length).toBeGreaterThan(0);
     expect(new Set(phases)).toEqual(new Set(["charge"]));
   }, 120_000);
+
+  it("workBudget: 計算の回数の上限に届いて候補を 2 つ読み終えられなければ、いつもの決め方に戻して合法手を指す", () => {
+    const counts: number[] = [];
+    setDeepPlanObserver((_s, _p, candidates) => counts.push(candidates.length));
+    const options = { ...getCpuLevelConfig(7), deepPlan: { samples: 2, candidates: 16, steps: 200, charge: true, chargeOnly: true, workBudget: 1 } };
+    let state = createStarterGame({ player1Starter: "abarenoh", player2Starter: "magiking", seed: 24, firstPlayer: "player1" });
+    for (let i = 0; i < 150 && !state.winner; i++) {
+      const legal = getLegalActions(state);
+      if (legal.length === 0) break;
+      const playerId = legal[0]!.playerId;
+      const action = pickCpuAction(state, playerId, playerId === "player1" ? options : { enableSearch: false });
+      expect(action).not.toBeNull();
+      expect(isLegalAction(state, action!)).toBe(true);
+      const result = applyAction(state, action!);
+      expect(result.ok).toBe(true);
+      if (result.ok) state = result.state;
+    }
+    // 上限 1 回では、どの決定も候補を 2 つ読み終えられない（読み終えた決定だけが観察者に渡る）。
+    expect(counts).toEqual([]);
+  }, 120_000);
 });

@@ -1,6 +1,6 @@
 import type { GameAction } from "../types/actions";
 import type { GameState, PlayerId } from "../types/game";
-import { applyAction } from "../core/applyAction";
+import { applyAction, getEngineWork } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
 import { memoizeInSearch } from "../core/searchCache";
 import { opponent } from "../core/helpers";
@@ -485,6 +485,12 @@ export type DeepPlan = {
    * 上限に届いたら、読み終えた候補の中から選ぶ（先頭の候補は必ず読み終える）。時間ではなく手の数で区切るので、端末の速さで手は変わらない。
    */
   budget?: number;
+  /**
+   * 1 回の決定でエンジンが計算する回数（core/applyAction.ts getEngineWork、探索の使い回しは数えない）の上限。計算の回数は時間とよく比例する
+   * （1 回あたり約 1.6 ms、2026-12-20 の計測）。上限に届いたら読みかけの候補は捨てて、読み終えた候補から選ぶ。読み終えた候補が
+   * 2 つに満たなければ null を返し、呼び出し側のいつもの決め方に任せる（端末の速さで手が変わらないよう、時間ではなく回数で区切る）。
+   */
+  workBudget?: number;
 };
 
 /**
@@ -514,6 +520,10 @@ function playThroughOpponentTurnInner(state: GameState, playerId: PlayerId, ownP
   const endTurn = turn + Number((typeof process !== "undefined" && process.env?.DEEP_TURNS) || 2);
   for (let i = 0; i < steps; i++) {
     deepSteps++;
+    if (getEngineWork() > deepWorkLimit) {
+      deepWorkExceeded = true;
+      break;
+    }
     if (ownEnd && (current.winner || current.turn !== turn) && Number.isNaN(ownEnd.score)) ownEnd.score = evaluateState(current, playerId);
     if (trace && !trace.ownEnd && (current.winner || current.turn !== turn)) trace.ownEnd = current;
     if (current.winner || current.turn >= endTurn) break;
@@ -559,12 +569,28 @@ export function pickBestByPolicy(state: GameState, playerId: PlayerId, candidate
 
 /** 深い読みで指し進めた手の数（budget の数え方用。読みの中の読みも含む）。 */
 let deepSteps = 0;
+/** workBudget の上限（getEngineWork の値）。超えたら読みの筋を打ち切り、deepWorkExceeded を立てる。 */
+let deepWorkLimit = Number.POSITIVE_INFINITY;
+let deepWorkExceeded = false;
 /** 深い読みで指し進めた手の数の累計（計測用）。 */
 export function getDeepSteps(): number {
   return deepSteps;
 }
 
 export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
+  if (!deep.workBudget) return pickBestByDeepPlanInner(state, playerId, ordered, ownPolicy, deep);
+  const saved = { limit: deepWorkLimit, exceeded: deepWorkExceeded };
+  deepWorkLimit = Math.min(deepWorkLimit, getEngineWork() + deep.workBudget);
+  deepWorkExceeded = false;
+  try {
+    return pickBestByDeepPlanInner(state, playerId, ordered, ownPolicy, deep);
+  } finally {
+    deepWorkLimit = saved.limit;
+    deepWorkExceeded = saved.exceeded;
+  }
+}
+
+function pickBestByDeepPlanInner(state: GameState, playerId: PlayerId, ordered: GameAction[], ownPolicy: PickCpuActionOptions, deep: DeepPlan): GameAction | null {
   let best: GameAction | null = ordered[0]!;
   let bestScore = Number.NEGATIVE_INFINITY;
   const seen: DeepPlanCandidate[] | null = deepPlanObserver ? [] : null;
@@ -586,6 +612,8 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
       samples?.push({ ownEnd: trace!.ownEnd, end });
       total += DEEP_MIX > 0 && !Number.isNaN(ownEnd.score) ? (1 - DEEP_MIX) * after + DEEP_MIX * ownEnd.score : after;
     }
+    // 計算の回数の上限に届いた候補は、読みかけなので比べない。
+    if (deepWorkExceeded) break;
     const score = total / deep.samples;
     read++;
     seen?.push({ action, after: result.state, score, samples });
@@ -595,6 +623,7 @@ export function pickBestByDeepPlan(state: GameState, playerId: PlayerId, ordered
       chosen = (seen?.length ?? 0) - 1;
     }
   }
+  if (deep.workBudget && deepWorkExceeded && read < 2) return null;
   if (deepPlanObserver && seen && seen.length > 1 && chosen >= 0) deepPlanObserver(state, playerId, seen, chosen);
   return best;
 }
