@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxvtvp8z2b",
+  "name": "対戦記録のデッキ（マジブルー・大帝ラー・デウス・サムライマン）",
+  "source": "本番の対戦記録 custom:dmxvtvp8z2b",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-203",
+      "count": 3
+    },
+    {
+      "cardId": "RS-453",
+      "count": 3
+    },
+    {
+      "cardId": "RS-454",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-610",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-046",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-034",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

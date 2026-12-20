@@ -24,6 +24,10 @@
       "count": 3
     },
     {
+      "cardId": "RS-056",
+      "count": 3
+    },
+    {
       "cardId": "RS-058",
       "count": 3
     },
@@ -41,7 +45,7 @@
     },
     {
       "cardId": "RS-070",
-      "count": 1
+      "count": 3
     },
     {
       "cardId": "RS-145",
@@ -61,6 +65,10 @@
     },
     {
       "cardId": "RS-293",
+      "count": 3
+    },
+    {
+      "cardId": "RS-323",
       "count": 3
     },
     {
@@ -104,7 +112,19 @@
       "count": 3
     },
     {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
       "cardId": "RS-432",
+      "count": 3
+    },
+    {
+      "cardId": "RS-453",
+      "count": 3
+    },
+    {
+      "cardId": "RS-454",
       "count": 3
     },
     {
@@ -124,6 +144,10 @@
       "count": 3
     },
     {
+      "cardId": "RS-575",
+      "count": 1
+    },
+    {
       "cardId": "RS-576",
       "count": 3
     },
@@ -132,7 +156,23 @@
       "count": 3
     },
     {
+      "cardId": "RS-579",
+      "count": 3
+    },
+    {
+      "cardId": "SR-006",
+      "count": 3
+    },
+    {
       "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-035",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-038",
       "count": 3
     },
     {
@@ -152,7 +192,19 @@
       "count": 3
     },
     {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
       "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-009",
       "count": 3
     },
     {
@@ -168,15 +220,15 @@
       "count": 3
     },
     {
+      "cardId": "XG7-027",
+      "count": 3
+    },
+    {
       "cardId": "XG7-028",
       "count": 3
     },
     {
       "cardId": "XG7-029",
-      "count": 3
-    },
-    {
-      "cardId": "XP-028",
       "count": 3
     }
   ]
