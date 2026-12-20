@@ -1,3 +1,4 @@
+import { canRiderMountVehicle } from "../keywords/ride";
 import { isXg2SelfHoldPayment } from "./xg2/xg2Effects";
 import { rm1SonicFlapExtraHolds } from "./rm/rm1Fields";
 import {
@@ -312,8 +313,12 @@ export function buildBattleEntryPayment(
   playerId: PlayerId,
   unit: CardInstance,
   rideOff?: boolean,
+  vehicleInstanceId?: string,
 ): PendingCommandPayment | null {
-  const needs = getBattleEntryPaymentNeeds(state, playerId, unit);
+  // ライドして出るときは、ライドした状態で出られるか・いくつホールドするかを見る（move_to_battle と同じ）。
+  if (vehicleInstanceId && (unit.mountedOnInstanceId || rideOff || !canRiderMountVehicle(state, playerId, unit, vehicleInstanceId))) return null;
+  const entering = vehicleInstanceId ? { ...unit, mountedOnInstanceId: vehicleInstanceId } : unit;
+  const needs = getBattleEntryPaymentNeeds(state, playerId, entering);
   if (!needs) return null;
 
   const player = state.players[playerId];
@@ -329,7 +334,7 @@ export function buildBattleEntryPayment(
     eligibleNeeded: needs.eligibleNeeded,
     totalNeeded: needs.totalNeeded,
     validInstanceIds,
-    continuation: { type: "move_to_battle", rideOff },
+    continuation: vehicleInstanceId ? { type: "move_to_battle", vehicleInstanceId } : { type: "move_to_battle", rideOff },
   };
 }
 
@@ -1157,6 +1162,7 @@ export function buildPaymentFromInitiateAction(
       playerId,
       found.card,
       action.rideOff,
+      action.vehicleInstanceId,
     );
   }
 
@@ -1491,7 +1497,8 @@ export function isResolveCommandPaymentLegal(
     const unit = resolved.state.players[pending.playerId].rush.find(
       (c) => c.instanceId === pending.sourceInstanceId,
     );
-    if (unit && !canMoveUnitToBattle(resolved.state, pending.playerId, unit, "rush")) return false;
+    const entering = unit && cont.vehicleInstanceId ? { ...unit, mountedOnInstanceId: cont.vehicleInstanceId } : unit;
+    if (entering && !canMoveUnitToBattle(resolved.state, pending.playerId, entering, "rush")) return false;
   }
   if (cont.type === "play_operation") {
     return isPlayOperationContinuationLegal(

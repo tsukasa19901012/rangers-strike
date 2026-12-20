@@ -511,6 +511,13 @@ export function describeAction(
   if (action.type === "pick_fusion_materials" && !isFusionUnit(state, index.get(action.instanceId))) {
     return `ラッシュ（追加条件のカードを選ぶ）: ${formatValue(state, "instanceId", action.instanceId, index)}`;
   }
+  // 「ホールドしなければバトルエリアに出られない」ユニットが、コマンドをホールドしてビークルにライドして出る（engine core/legalActions.ts。
+  // 2026-12-20 ヘルサターン総統×バルジオン）。
+  if (action.type === "initiate_command_payment" && action.kind === "battle_entry" && action.vehicleInstanceId) {
+    const rider = formatValue(state, "sourceInstanceId", action.sourceInstanceId, index);
+    const vehicle = formatValue(state, "vehicleInstanceId", action.vehicleInstanceId, index);
+    return `${ACTION_LABELS.mount_ride}（コマンドをホールド）: ${rider} / ${vehicle}`;
+  }
   // Both answers are legal (ライドしたまま進むのも可 — atwiki p594 Q3): say plainly what each one does.
   if (action.type === "resolve_ride_off_choice") {
     return action.rideOff ? "ライドオフする（ビークルから降りる）" : "ライドしたまま進む";
