@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 import { xg7CanDeployFromPower, xg7HandDeployCondition } from "./xg7/xg7Fields";
 import { hasScopedRestriction } from "../core/scopedModifiers";
 import { xg2CanDeployFromDiscard, xg2DeployFromDiscard } from "./xg2/xg2Effects";
@@ -176,6 +177,9 @@ export function canSelfRushFromZone(
   const player = state.players[playerId];
   const card = player[zone].find((c) => c.instanceId === instanceId);
   if (!card) return false;
+  // ルール: R-KW-BREAKER-01 — 自分でゾーンから出るのもラッシュ。同名の自軍ユニット・ビークルがあればブレイカーは出せない
+  // （XG7-068【蒸着・赤射・焼結】等。2026-12-20 全ラッシュ手段の網羅）。
+  if (breakerBlocksSameNameRush(player, state.definitions, card.cardId)) return false;
   // XG2-054 アビスハンマー【土中からの奇襲】（自軍捨札から。rules/xg2/xg2cEffects.ts）。
   if (zone === "discard" && xg2CanDeployFromDiscard(state, playerId, card)) return true;
   // クロスギャザー ザ・Wインパクト XG3 の、自軍ゾーンから起動する効果（XG3-002【宇宙を走る車】等。rules/xg3/xg3Effects.ts）。

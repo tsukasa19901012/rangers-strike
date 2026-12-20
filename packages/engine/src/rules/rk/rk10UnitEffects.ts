@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * ザ・マスクドライダーEXP vol.3 RK-190〜RK-210（フォッグマザー〜仮面ライダーギャレンJF）のカード固有の効果（cardSpec RK10-190-210 の監査）。
  *
@@ -333,6 +334,8 @@ function fogMotherReveal(state: GameState, pending: PendingEffectChoice): Choice
   const ids = deck
     .filter((c) => !shownIds.includes(c.instanceId) && isUnitCard(next, c.cardId))
     .filter((c) => sameCategories(categoriesOfCard(next, c.cardId), cats) && Number.isFinite(num) && costNumber(next, c) === num)
+    // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+    .filter((c) => !breakerBlocksSameNameRush(next.players[playerId], next.definitions, c.cardId))
     .map((c) => c.instanceId);
   // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
   if (ids.length === 0) return { state: proceed(openDeckLook(reshuffleDeck(next, playerId), pending, "RK-190"), pending), log };
