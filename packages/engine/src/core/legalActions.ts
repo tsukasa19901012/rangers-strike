@@ -2615,6 +2615,20 @@ function getLegalActionsCore(state: GameState): GameAction[] {
               riderInstanceId: rider.instanceId,
               vehicleInstanceId: vehicle.instanceId,
             });
+          } else if (
+            // 「自軍コマンドを1つホールドしなければバトルエリアに出られない」ユニット（自身の※・RS-364 ヘルサターン総統の効果等）も、
+            // ホールドしてライドして出られる（2026-12-20 報告 ?s=MQy9aX8c: ヘルサターン総統がいるとバルジオンにライドして出られなかった）。
+            !rider.mountedOnInstanceId &&
+            canRiderMountVehicle(state, playerId, rider, vehicle.instanceId) &&
+            getBattleEntryPaymentNeeds(state, playerId, { ...rider, mountedOnInstanceId: vehicle.instanceId })
+          ) {
+            actions.push({
+              type: "initiate_command_payment",
+              playerId,
+              kind: "battle_entry",
+              sourceInstanceId: rider.instanceId,
+              vehicleInstanceId: vehicle.instanceId,
+            });
           }
         }
       }

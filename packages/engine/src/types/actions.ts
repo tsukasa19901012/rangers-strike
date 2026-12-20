@@ -328,6 +328,11 @@ export type InitiateCommandPaymentAction = {
   playerId: PlayerId;
   kind: "battle_entry" | "category_use" | "effect_hold";
   sourceInstanceId: string;
+  /**
+   * battle_entry: このビークルにライドしてバトルエリアに出る（「ホールドしなければ出られない」ユニットのライド。
+   * 2026-12-20 ヘルサターン総統×バルジオンの不具合報告）。
+   */
+  vehicleInstanceId?: string;
   prismSubstitute?: boolean;
   /** RK-036 仮面ライダーライア【運命への反抗】: コマンドをホールドせず、同じカテゴリのカードを自軍コマンドゾーンから捨札にしてカウンターを使う。 */
   raiaDiscard?: boolean;

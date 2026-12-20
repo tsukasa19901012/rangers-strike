@@ -2228,6 +2228,15 @@ function applyActionCore(
         return ok(completed.state, completed.log ?? buildSimpleLogEntry(playerId, "resolve_effect_choice"));
       }
 
+      if (cont.type === "move_to_battle" && cont.vehicleInstanceId) {
+        // ライドして出る（ガレオパルサーのホールド等、ライドの後処理も mount_ride と同じ）。
+        return applyAction(nextState, {
+          type: "mount_ride",
+          playerId,
+          riderInstanceId: pending.sourceInstanceId,
+          vehicleInstanceId: cont.vehicleInstanceId,
+        });
+      }
       if (cont.type === "move_to_battle") {
         return applyAction(nextState, {
           type: "move_to_battle",

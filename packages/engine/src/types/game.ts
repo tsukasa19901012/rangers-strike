@@ -1292,7 +1292,8 @@ export type PendingRideOffChoice = {
 };
 
 export type CommandPaymentContinuation =
-  | { type: "move_to_battle"; rideOff?: boolean }
+  /** vehicleInstanceId: そのビークルにライドして出る（支払いの後は mount_ride と同じ。core/applyAction.ts）。 */
+  | { type: "move_to_battle"; rideOff?: boolean; vehicleInstanceId?: string }
   | {
       type: "rush";
       zordMaterialInstanceId?: string;
