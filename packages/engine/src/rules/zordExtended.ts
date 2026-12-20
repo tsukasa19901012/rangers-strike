@@ -8,8 +8,10 @@ import {
 import type { ZordMaterialDestination } from "../types/actions";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 
-type StateGateContext = Pick<GameState, "players" | "definitions">;
+// phase・activePlayer があれば「自軍ラッシュフェイズ中、特徴に…を追加される」（RS-499 ゲキバイオレット）も見る（rules/addedFeatures.ts）。
+type StateGateContext = Pick<GameState, "players" | "definitions"> & Partial<Pick<GameState, "phase" | "activePlayer">>;
 import { COMMAND_ZONE_MAX } from "../types/game";
+import { unitFeatures } from "./addedFeatures";
 import { hasNameOrAlias, namesWithAliases, partnerNameMatches } from "../core/cardNames";
 import { xg1HoldSubstituteAvailable } from "./xg1/xg1Fields";
 import {
@@ -153,18 +155,28 @@ function hasSelfCardNamed(
   );
 }
 
+/**
+ * 場のユニットのいまの特徴（効果やフェイズで追加された特徴も含む。rules/addedFeatures.ts unitFeatures）。
+ * 2026-12-20: 「特徴「レッド」を持つ自軍ユニットがある」（XG2-018 ゲキタイガーの追加条件）が、自軍ラッシュフェイズ中に「レッド」を
+ * 追加されるゲキバイオレット（RS-499）を数えず、ラッシュできなかった（X の不具合報告 ?s=NEzMTEaC）。カードに書かれた特徴だけを見ていた。
+ */
+function fieldUnitFeatures(state: StateGateContext, ownerId: PlayerId, card: CardInstance): string[] {
+  return unitFeatures(state, ownerId, card);
+}
+
 function hasSelfUnitWithFeature(
-  player: PlayerState,
-  definitions: Record<string, CardDefinition>,
+  state: StateGateContext,
+  playerId: PlayerId,
   feature: string,
   size?: "S",
 ): boolean {
+  const player = state.players[playerId];
   for (const zone of FIELD_ZONES) {
     for (const card of player[zone]) {
-      const def = getDefinition(definitions, card.cardId);
+      const def = getDefinition(state.definitions, card.cardId);
       if (!def || !isUnit(def)) continue;
-      if (size === "S" && !isSmallUnit(definitions, card)) continue;
-      if ((def.features ?? []).includes(feature)) return true;
+      if (size === "S" && !isSmallUnit(state.definitions, card)) continue;
+      if (fieldUnitFeatures(state, playerId, card).includes(feature)) return true;
     }
   }
   return false;
@@ -188,12 +200,13 @@ function hasOpponentUnitWithFeature(
   playerId: PlayerId,
   feature: string,
 ): boolean {
-  const opp = state.players[opponent(playerId)];
+  const oppId = opponent(playerId);
+  const opp = state.players[oppId];
   for (const zone of FIELD_ZONES) {
     for (const card of opp[zone]) {
       const def = getDefinition(state.definitions, card.cardId);
       if (!def || !isUnit(def)) continue;
-      if ((def.features ?? []).includes(feature)) return true;
+      if (fieldUnitFeatures(state, oppId, card).includes(feature)) return true;
     }
   }
   return false;
@@ -216,14 +229,16 @@ function hasSelfUnitNameContains(
 }
 
 function hasSelfUnitOrCommandWithFeature(
-  player: PlayerState,
-  definitions: Record<string, CardDefinition>,
+  state: StateGateContext,
+  playerId: PlayerId,
   feature: string,
 ): boolean {
+  const player = state.players[playerId];
+  const definitions = state.definitions;
   // 「自軍コマンド」はコマンドゾーンのカードなら種類を問わない（XG3-027 スティラコサウルス「特徴「スティライザー」を持つ、自軍ユニットまたは
   // 自軍コマンドがある」— コマンドゾーンのアバレマックス（ユニットカード）でもよい。atwiki/page-1901）。
   return (
-    hasSelfUnitWithFeature(player, definitions, feature) ||
+    hasSelfUnitWithFeature(state, playerId, feature) ||
     player.command.some((card) => (getDefinition(definitions, card.cardId)?.features ?? []).includes(feature))
   );
 }
@@ -275,23 +290,14 @@ export function evaluateStateGate(
 
   const featureSUnitMatch = text.match(/特徴[「｢]([^」｣]+)[」｣]を持つ自軍Sユニットがある/);
   if (featureSUnitMatch) {
-    return hasSelfUnitWithFeature(
-      player,
-      state.definitions,
-      featureSUnitMatch[1]!,
-      "S",
-    );
+    return hasSelfUnitWithFeature(state, playerId, featureSUnitMatch[1]!, "S");
   }
 
   const featureUnitOrCommandMatch = text.match(
     /特徴[「｢]([^」｣]+)[」｣]を持つ、自軍ユニットまたは自軍コマンドがある/,
   );
   if (featureUnitOrCommandMatch) {
-    return hasSelfUnitOrCommandWithFeature(
-      player,
-      state.definitions,
-      featureUnitOrCommandMatch[1]!,
-    );
+    return hasSelfUnitOrCommandWithFeature(state, playerId, featureUnitOrCommandMatch[1]!);
   }
 
   const featureCommandOrMatch = text.match(
@@ -311,14 +317,16 @@ export function evaluateStateGate(
     return FIELD_ZONES.some((zone) =>
       player[zone].some((card) => {
         const def = getDefinition(state.definitions, card.cardId);
-        return !!def && isUnit(def) && (def.features ?? []).includes(a!) && (def.features ?? []).includes(b!);
+        if (!def || !isUnit(def)) return false;
+        const features = fieldUnitFeatures(state, playerId, card);
+        return features.includes(a!) && features.includes(b!);
       }),
     );
   }
 
   const featureUnitMatch = text.match(/特徴[「｢]([^」｣]+)[」｣]を持つ自軍ユニットがある/);
   if (featureUnitMatch) {
-    return hasSelfUnitWithFeature(player, state.definitions, featureUnitMatch[1]!);
+    return hasSelfUnitWithFeature(state, playerId, featureUnitMatch[1]!);
   }
 
   const enemyFeatureMatch = text.match(/特徴[「｢]([^」｣]+)[」｣]を持つ敵軍ユニットがある/);

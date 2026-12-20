@@ -973,7 +973,8 @@ export function isValidZordUpMaterial(
         const named = condition.conditionId === "send_s_unit_to_power" ? (singleNamedPowerPartner(condition.text) ?? xg2NamedPowerPartner(condition.text)) : undefined;
         // 「特徴「X」を持つ自軍ユニット1体をパワーゾーンに送る」（XG2-042・XP-005。rules/xg2/xg2Fields.ts）。
         const feature = condition.conditionId === "send_s_unit_to_power" ? xg2PowerPartnerFeature(condition.text) : undefined;
-        if (feature) return card.instanceId !== rushingInstanceId && def.type === "unit" && (def.features ?? []).includes(feature);
+        // 効果・フェイズで追加された特徴も含める（rules/zordFeatureContext.ts。2026-12-20 RS-499 ゲキバイオレットの横展開）。
+        if (feature) return card.instanceId !== rushingInstanceId && def.type === "unit" && zordMaterialFeatures(def, card).includes(feature);
         if (named) {
           // 名前で指定されたユニットは大きさを問わない（XG2-032「自軍「デカマシン」（SC）1体をパワーゾーンに送る」atwiki/page-1800）。
           return (
