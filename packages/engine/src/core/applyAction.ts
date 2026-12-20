@@ -1,3 +1,4 @@
+import { rushedCardIsVehicle } from "../rules/unitNow";
 import { collectLeaveEvents, leaveEventsSoFar } from "../events/emitUnitLeftZone";
 import { settleMissedFieldLeaves } from "../rules/missedLeaveNet";
 import { settleResidentLeaves } from "../rules/residentLeaveNet";
@@ -246,7 +247,7 @@ import {
   emitUnitRushedAndFinalize,
   registerAutoBattleEntryOnRush,
 } from "../events/emitUnitRushed";
-import { continuePendingEffectRush } from "../rules/effectRush";
+import { continuePendingEffectRush, zordCollateralStackedIds } from "../rules/effectRush";
 import { applySuperRadarOnRush } from "../rules/legend3/rushEffects";
 import { openRushCounterWindow } from "../rules/rushEffects";
 import { tryRsCatchallOnEnemyRush } from "../rules/rs/rsCatchallRuntime";
@@ -1135,6 +1136,10 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
   // faq-card-3 RS-124 Q1/Q3 — ラッシュエリアを経ずに直接バトルエリアに出た S ユニットにも
   // 超電子レーダー（「Sユニットをラッシュしたとき」）を適用する。
   for (const entry of directBattleEntries) {
+    // 効果で直接バトルエリアに出たビークル（XG4-051 マックジャバー・XG4-049 アクロバッターの置き換え等）は、ほかのカードの
+    // 「ユニットをラッシュしたとき」「ユニットがラッシュされたとき」（超電子レーダー・サイカッター・ガタックバルカン・モーフ）の対象ではない
+    // （R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
+    if (rushedCardIsVehicle(next, entry.instanceId)) continue;
     const radar = applySuperRadarOnRush(next, entry.pid, entry.instanceId, turnPlayer);
     if (radar.state !== next) {
       next = { ...radar.state, log: [...radar.state.log, ...radar.logs] };
@@ -1326,7 +1331,13 @@ function applyActionWithRng(
   }
   // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
   if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
-    next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
+    // モーフで出たユニットの効果で場を離れる敵軍ユニット（XG6-057【トラクロー】の除外等）の「ユニットでなくなるとき…その場に留める」
+    // （SK-004 クウガUF【凄まじき戦士】等）を、次のモーフより先に処理する（rules/fieldLeaveQueue.ts）。
+    // 2026-12-18 報告: 留まる効果の窓が次のモーフの後ろに回り、置き換えの選択で上書きされて消えていた。
+    if (next.queuedFieldLeaves?.length) next = drainQueuedFieldLeaves(next);
+    if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
+      next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
+    }
   }
   // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
   // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。
@@ -2224,6 +2235,15 @@ function applyActionCore(
         return ok(completed.state, completed.log ?? buildSimpleLogEntry(playerId, "resolve_effect_choice"));
       }
 
+      if (cont.type === "move_to_battle" && cont.vehicleInstanceId) {
+        // ライドして出る（ガレオパルサーのホールド等、ライドの後処理も mount_ride と同じ）。
+        return applyAction(nextState, {
+          type: "mount_ride",
+          playerId,
+          riderInstanceId: pending.sourceInstanceId,
+          vehicleInstanceId: cont.vehicleInstanceId,
+        });
+      }
       if (cont.type === "move_to_battle") {
         return applyAction(nextState, {
           type: "move_to_battle",
@@ -2797,8 +2817,11 @@ function applyActionCore(
         // 追加条件で捨札にしたカードを記録する（RS-437 白熱する実況。rules/legend1/set7NamedEffectsA.ts）。
         const discardBefore = new Set(state.players[playerId].discard.map((c) => c.instanceId));
         // RK-217・RK-218 の※で手札から捨札にしたカードは、追加条件を実行したことにならない（atwiki/page-945 Q1・page-1186 Q5）。
+        // 選んだ素材に重なっていて一緒に捨札になったカード（RK-080 超変身の下のカード等）は数えない（rules/effectRush.ts）。
+        const collateral = zordCollateralStackedIds(state.players[playerId], [...zordMaterialIds, ...zordExecutedIds]);
         const zordDiscarded = nextPlayer.discard
           .filter((c) => !discardBefore.has(c.instanceId))
+          .filter((c) => !collateral.has(c.instanceId))
           .filter((c) => !rk11IsHandSubstitute(state, state.players[playerId].hand, c, found.card.cardId))
           .map((c) => c.instanceId);
         if (zordDiscarded.length > 0) {

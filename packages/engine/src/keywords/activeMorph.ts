@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "./battleKeywords";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
@@ -84,12 +85,18 @@ export function listActiveMorphCandidatesByEffectName(
   effectName: string,
   excludeInstanceId?: string,
 ): MorphReplacementCandidate[] {
+  // ルール: R-KW-BREAKER-01/02 — 置き換えで場を離れるユニットを除いて、同名の自軍ユニット・ビークルがいるブレイカーは出せない（2026-12-20 全ラッシュ手段の網羅）。
+  const remaining = {
+    rush: player.rush.filter((c) => c.instanceId !== excludeInstanceId),
+    battle: player.battle.filter((c) => c.instanceId !== excludeInstanceId),
+  };
   const results: MorphReplacementCandidate[] = [];
   for (const zone of ["hand", "rush", "power", "command"] as const) {
     for (const card of player[zone]) {
       if (!isFaceUpUnit(definitions, card)) continue;
       if (excludeInstanceId && card.instanceId === excludeInstanceId) continue;
       if (!cardHasNamedEffect(definitions, card.cardId, effectName)) continue;
+      if (zone !== "rush" && breakerBlocksSameNameRush(remaining, definitions, card.cardId)) continue;
       results.push({ zone, instanceId: card.instanceId, card });
     }
   }

@@ -15,7 +15,7 @@ import { CPU, HUMAN } from "../engineApi";
 import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
 import type { ActionOption, GameSession, StepResult } from "../session/session";
-import { ACTION_LABELS, choiceSeesHandCard, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
+import { ACTION_LABELS, choiceSeesDeckCard, choiceSeesHandCard, describeAction, indexInstances, isPantherClawLoopStop, PHASE_LABELS, revealDestination, revealSummary } from "../text/labels";
 import { TYPE_LABELS, cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
@@ -2195,7 +2195,14 @@ export class GuiMatch {
           // choice lets them look at and pick (RS-185 カーナビック's counters: they were drawn face down, 2026-12-16 report).
           const pendingChoice = state.pendingEffectChoice;
           const seesHand = !!pendingChoice && pendingChoice.playerId === HUMAN && choiceSeesHandCard(state, pendingChoice, item.id);
-          const tile = cardTile(this.engine, state, viewing || seesHand ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
+          // So is an enemy deck card the choice offers, orders or shows (RS-293 ウォンタイガー's order window drew them face down,
+          // 2026-12-20), and any deck card the human can pick in their own window (the window lists it from their legal moves).
+          // ウラ向きのカード stays face down (cardTile), and nothing shows before 「オモテにしてもよい」 is answered (revealGate).
+          const seesDeck =
+            !!pendingChoice &&
+            pendingChoice.playerId === HUMAN &&
+            (choiceSeesDeckCard(state, pendingChoice, item.id) || (!viewing && at.zone === "deck" && !pendingChoice.revealGate));
+          const tile = cardTile(this.engine, state, viewing || seesHand || seesDeck ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           cards.push({
             ...tile,
             rect,

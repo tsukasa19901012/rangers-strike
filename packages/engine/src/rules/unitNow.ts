@@ -105,3 +105,21 @@ export function isMediumUnitOnField(state: Pick<GameState, "players" | "definiti
 export function isLargeUnitOnField(state: Pick<GameState, "players" | "definitions">, card: SizedField): boolean {
   return isLargeUnit(state.definitions, card) && !vehicleNowOnField(state, card);
 }
+
+/**
+ * ラッシュされた（場に出た）カードが「ユニット」でないか（ビークルのカード、またはビークルとして扱っているユニットのカード）。
+ * 他のカードの「ユニットがラッシュされたとき」（モーフ・カウンター等）はビークルには反応しない（R-CARD-04）。
+ * 効果で出たビークル（XG4-051 マックジャバーの置き換えで出た RK-264 アクロバッター等）も同じ。
+ * 場を離れていてもビークルのカードなら true（ラッシュされた事実だけ残ったカード。R-KW-MORPH-03）。
+ */
+export function rushedCardIsVehicle(state: Pick<GameState, "players" | "definitions">, instanceId: string): boolean {
+  for (const id of ["player1", "player2"] as const) {
+    const p = state.players[id] as unknown as Record<string, unknown>;
+    for (const zone of Object.values(p)) {
+      if (!Array.isArray(zone)) continue;
+      const card = (zone as CardInstance[]).find((c) => c && typeof c === "object" && c.instanceId === instanceId);
+      if (card) return isVehicleNowOnField(state, card);
+    }
+  }
+  return false;
+}

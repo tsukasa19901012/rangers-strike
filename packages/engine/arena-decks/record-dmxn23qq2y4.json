@@ -1,8 +1,20 @@
 {
   "id": "record-dmxn23qq2y4",
-  "name": "対戦記録のデッキ（仮面ライダーカリス・ガライ・仮面ライダーギャレンJF）",
+  "name": "対戦記録のデッキ（仮面ライダーガイ・仮面ライダーカリス・ガライ）",
   "source": "本番の対戦記録 custom:dmxn23qq2y4",
   "entries": [
+    {
+      "cardId": "RK-038",
+      "count": 3
+    },
+    {
+      "cardId": "RK-039",
+      "count": 2
+    },
+    {
+      "cardId": "RK-099",
+      "count": 2
+    },
     {
       "cardId": "RK-127",
       "count": 3
@@ -12,56 +24,64 @@
       "count": 3
     },
     {
-      "cardId": "RK-210",
-      "count": 3
-    },
-    {
-      "cardId": "RK-211",
-      "count": 3
-    },
-    {
-      "cardId": "RK-217",
-      "count": 3
-    },
-    {
-      "cardId": "RK-218",
+      "cardId": "RK-292",
       "count": 3
     },
     {
       "cardId": "RS-041",
-      "count": 3
+      "count": 1
+    },
+    {
+      "cardId": "RS-052",
+      "count": 2
+    },
+    {
+      "cardId": "RS-255",
+      "count": 2
     },
     {
       "cardId": "RS-289",
       "count": 3
     },
     {
-      "cardId": "RS-341",
+      "cardId": "RS-492",
       "count": 3
     },
     {
-      "cardId": "RS-492",
+      "cardId": "RS-587",
       "count": 2
     },
     {
-      "cardId": "RS-549",
-      "count": 2
+      "cardId": "RS-589",
+      "count": 1
     },
     {
       "cardId": "SK-001",
       "count": 2
     },
     {
+      "cardId": "XG2-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-023",
+      "count": 1
+    },
+    {
       "cardId": "XG3-047",
       "count": 1
     },
     {
+      "cardId": "XG3-080",
+      "count": 2
+    },
+    {
       "cardId": "XG4-084",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG6-017",
-      "count": 3
+      "count": 1
     }
   ]
 }

@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../types/actions";
 import type { GameState, PlayerId, PlayerState } from "../types/game";
 import { filthyAirActive } from "../rules/legend1/otherLinesNamedEffects";
+import { rushedCardIsVehicle } from "../rules/unitNow";
 import {
   allEffectUnits,
   allFieldCards,
@@ -65,10 +66,18 @@ function morphOffered(s: GameState, defender: PlayerId, instanceId: string): boo
   return false;
 }
 
+/** そのカードがラッシュされたこととして、モーフが開いた・順番を待っているか（ほかのユニットへのモーフは数えない）。 */
+function morphOfferedFor(s: GameState, instanceId: string): boolean {
+  if (s.pendingMorph?.rushedInstanceId === instanceId) return true;
+  const choice = s.pendingEffectChoice;
+  if (choice?.effectId === "morph_replacement" && choice.morphMeta?.rushedInstanceId === instanceId) return true;
+  return false;
+}
+
 /** 置き換え（モーフ・カメンライド等）の行。ここで出たユニットは「モーフ以外で」ラッシュされたものではない。 */
 const SWAP_LOG = /\|(morph_swap|kamen_ride_morph|active_morph_swap)\|/;
 
-type Tally = { entries: number; byCard: Set<string>; problems: string[] };
+type Tally = { entries: number; vehicles: number; byCard: Set<string>; problems: string[] };
 
 function makeProbe(tally: Tally, label: string): Probe {
   return {
@@ -87,8 +96,16 @@ function makeProbe(tally: Tally, label: string): Probe {
           for (const card of p[zone]) {
             if (was.has(card.instanceId) || card.cardId === MORPH) continue;
             const def = after.definitions[card.cardId];
-            if (def?.type !== "unit") continue;
             const defender = other(pid);
+            // ビークル（ビークルとして扱うユニットを含む）が効果で出ても、敵軍のモーフは発動しない（R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）
+            if (rushedCardIsVehicle(after, card.instanceId)) {
+              tally.vehicles += 1;
+              if (morphOfferedFor(after, card.instanceId) && tally.problems.length < 40) {
+                tally.problems.push(`${label} ${action.type}: ${pid} ${zone} ${card.cardId} (${def?.name}) はビークルなのに ${defender} のモーフが開く`);
+              }
+              continue;
+            }
+            if (def?.type !== "unit") continue;
             if (!morphReady(before, defender) || !morphReady(after, defender)) continue;
             tally.entries += 1;
             tally.byCard.add(label);
@@ -107,7 +124,7 @@ const TIMEOUT = 300_000;
 const breathe = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("全カードの効果で場の外から出たユニットに敵軍のモーフが反応する（R-KW-MORPH-01）", () => {
-  const tally: Tally = { entries: 0, byCard: new Set(), problems: [] };
+  const tally: Tally = { entries: 0, vehicles: 0, byCard: new Set(), problems: [] };
   const run = async (cards: CardDefinition[], check: (c: CardDefinition, probe: Probe) => void) => {
     for (const card of cards) {
       check(card, makeProbe(tally, card.id));
@@ -144,7 +161,7 @@ describe("全カードの効果で場の外から出たユニットに敵軍の�
   }, TIMEOUT);
 
   it("場の外から出たユニットを十分な数見た", () => {
-    console.log(`morph sweep: ${tally.entries} entries from ${tally.byCard.size} cards: ${[...tally.byCard].slice(0, 80).join(" ")}`);
+    console.log(`morph sweep: ${tally.vehicles} vehicle entries, ${tally.entries} entries from ${tally.byCard.size} cards: ${[...tally.byCard].slice(0, 80).join(" ")}`);
     expect(tally.byCard.size).toBeGreaterThan(20);
   });
 });

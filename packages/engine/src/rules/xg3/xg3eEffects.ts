@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー ザ・Wインパクト XG3-084〜XG3-103（大甲神カブテリオス〜ライジンゴー）のカード固有の効果（cardSpec XG3-084-103 の監査）。
  * 入口は rules/xg3/xg3Effects.ts、登録簿は rules/xg3/xg3Registry.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
@@ -657,11 +658,16 @@ function noCondition(state: GameState, cardId: string): boolean {
   return !getDefinition(state.definitions, cardId)?.rushAdditionalCondition;
 }
 
+// ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+function domeiBreakerOk(state: GameState, playerId: PlayerId, cardId: string): boolean {
+  return !breakerBlocksSameNameRush(state.players[playerId], state.definitions, cardId);
+}
+
 function domeiVehicles(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].hand
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
-      return isVehicle(d) && d?.size === "S" && noCondition(state, c.cardId);
+      return isVehicle(d) && d?.size === "S" && noCondition(state, c.cardId) && domeiBreakerOk(state, playerId, c.cardId);
     })
     .map((c) => c.instanceId);
 }
@@ -670,7 +676,7 @@ function domeiUnits(state: GameState, playerId: PlayerId): string[] {
   return state.players[playerId].hand
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
-      return d?.type === "unit" && d.size === "S" && d.comboNumber === "RC" && printedCategories(state, c.cardId).includes("MA") && noCondition(state, c.cardId);
+      return d?.type === "unit" && d.size === "S" && d.comboNumber === "RC" && printedCategories(state, c.cardId).includes("MA") && noCondition(state, c.cardId) && domeiBreakerOk(state, playerId, c.cardId);
     })
     .map((c) => c.instanceId);
 }

@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxta3jbo1f",
+  "name": "対戦記録のデッキ（マジブルー・ゲキブルー・ゲキチーター）",
+  "source": "本番の対戦記録 custom:dmxta3jbo1f",
+  "entries": [
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-424",
+      "count": 3
+    },
+    {
+      "cardId": "RS-425",
+      "count": 3
+    },
+    {
+      "cardId": "RS-436",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-023",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-024",
+      "count": 3
+    }
+  ]
+}

@@ -187,6 +187,7 @@ import { appendIcyRushActions, icyStateForAction } from "../rules/legend1/icyLas
 import { revealGateActions } from "../rules/revealGate";
 import {
   getMorphReactionActorId,
+  morphInterruptingEffectChoice,
   morphOrderChooserPlayerId,
   morphReplacementChooserPlayerId,
 } from "../rules/morphProcedure";
@@ -2328,6 +2329,16 @@ function getLegalActionsCore(state: GameState): GameAction[] {
     return actions;
   }
 
+  // モーフの途中で開いた選択（「ラッシュしたとき」・留まる効果の窓など）は、次のモーフより先に答える（rules/morphProcedure.ts）。
+  if (state.pendingMorph && morphInterruptingEffectChoice(state)) {
+    const chooserId = state.pendingEffectChoice!.playerId;
+    appendEffectChoiceActions(state, chooserId, actions);
+    if (actions.length === 0 && state.pendingEffectChoice!.optional) {
+      actions.push({ type: "skip_effect_choice", playerId: chooserId });
+    }
+    return actions;
+  }
+
   if (state.pendingMorph) {
     const pending = state.pendingMorph;
     const actor = getMorphReactionActorId(state, pending);
@@ -2602,6 +2613,20 @@ function getLegalActionsCore(state: GameState): GameAction[] {
               type: "mount_ride",
               playerId,
               riderInstanceId: rider.instanceId,
+              vehicleInstanceId: vehicle.instanceId,
+            });
+          } else if (
+            // 「自軍コマンドを1つホールドしなければバトルエリアに出られない」ユニット（自身の※・RS-364 ヘルサターン総統の効果等）も、
+            // ホールドしてライドして出られる（2026-12-20 報告 ?s=MQy9aX8c: ヘルサターン総統がいるとバルジオンにライドして出られなかった）。
+            !rider.mountedOnInstanceId &&
+            canRiderMountVehicle(state, playerId, rider, vehicle.instanceId) &&
+            getBattleEntryPaymentNeeds(state, playerId, { ...rider, mountedOnInstanceId: vehicle.instanceId })
+          ) {
+            actions.push({
+              type: "initiate_command_payment",
+              playerId,
+              kind: "battle_entry",
+              sourceInstanceId: rider.instanceId,
               vehicleInstanceId: vehicle.instanceId,
             });
           }
@@ -2919,6 +2944,8 @@ export function isLegalActionBase(state: GameState, action: GameAction): boolean
   }
 
   if (state.pendingMorph) {
+    // モーフの途中で開いた選択に答えるまでは、次のモーフに進めない（rules/morphProcedure.ts）。
+    if (morphInterruptingEffectChoice(state) && (action.type === "pass_morph_reaction" || action.type === "select_morph_unit")) return false;
     if (action.type === "pass_morph_reaction") {
       return action.playerId === state.pendingMorph.defenderPlayerId;
     }

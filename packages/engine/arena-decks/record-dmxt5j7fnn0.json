@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxt5j7fnn0",
+  "name": "対戦記録のデッキ（守護獣プテラノドン・アバレイエロー・ガオイエロー）",
+  "source": "本番の対戦記録 custom:dmxt5j7fnn0",
+  "entries": [
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-104",
+      "count": 3
+    },
+    {
+      "cardId": "RS-161",
+      "count": 3
+    },
+    {
+      "cardId": "RS-179",
+      "count": 3
+    },
+    {
+      "cardId": "RS-232",
+      "count": 3
+    },
+    {
+      "cardId": "RS-282",
+      "count": 3
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-391",
+      "count": 3
+    },
+    {
+      "cardId": "RS-430",
+      "count": 2
+    },
+    {
+      "cardId": "RS-469",
+      "count": 3
+    },
+    {
+      "cardId": "RS-501",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-103",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-019",
+      "count": 3
+    }
+  ]
+}

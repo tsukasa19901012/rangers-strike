@@ -39,6 +39,7 @@ import {
   zoneOf,
 } from "./PROMO1-PK-SK.helpers";
 import { enter, enterSeq, passEntry } from "./XG5-001-020.helpers";
+import { legal } from "./RK1-001-021.helpers";
 
 const under = (s: GameState, playerId: "player1" | "player2", id: string): CardInstance[] => cardIn(s, playerId, id)?.stackedCards ?? [];
 
@@ -173,5 +174,120 @@ describe("横展開: 効果のラッシュで「この追加条件で捨札に�
     expect(zoneOf(s, "player1", "XG5-006:robo")).toBe("rush");
     expect(under(s, "player1", "XG5-006:robo").map((c) => c.instanceId).sort()).toEqual(["XG5-007:j2", "XG5-008:t", "XG5-009:d"]);
     expect(zoneOf(s, "player1", "XG5-007:j")).toBe("battle");
+  });
+});
+
+/**
+ * 2026-12-19 の不具合報告（デバッグ盤面 ?s=DPbVXsqb）: アークルでクウガUFを出すとき、追加条件で選ぶ4枚の中に超変身（RK-080）が
+ * あると、超変身に重なっていたカードがすべて捨札になり、それも「この追加条件で捨札にしたカード」として数えて、UF の下に12枚重ねた。
+ *
+ * 超変身に重ねたカードが捨札になるのは超変身自身の「これが常駐置き場を離れるとき、重ねたカードはすべて捨札になる。」によるもので、
+ * 追加条件で捨札にしたのではない。選んだカードに重なっていて一緒に捨札になったカードは数えない（rules/effectRush.ts
+ * zordCollateralStackedIds）。手札からのラッシュ・効果のラッシュ・常駐の置き換えの3か所とも同じ記録を使う。
+ */
+describe("追加条件で選んだカードに重なっていたカードは「この追加条件で捨札にしたカード」に数えない（2026-12-19 報告 ?s=DPbVXsqb）", () => {
+  const stackIds = (s: GameState, id: string) => under(s, "player1", id).map((c) => c.instanceId).sort();
+
+  it("SK-004: アークルで超変身の上のクウガUFを出すとき、超変身そのものを素材に選んでも、重ねるのは選んだ4枚だけ", () => {
+    let s = beltUsed("BK-011", "MA", 3, {
+      rush: [inst("XG1-053", "bf")],
+      operation: [
+        {
+          ...inst("RK-080", "res"),
+          stackedCards: [inst("RK-102", "a"), inst("SK-004", "uf"), inst("RK-271", "b"), inst("XP-016", "c"), inst("RK-330", "d"), inst("RK-271", "e"), inst("RK-103", "f")],
+        },
+      ],
+    });
+    s = pick(s, "SK-004:uf");
+    expect(s.pendingEffectChoice?.effectId).toBe("effect_rush_material");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain("RK-080:res");
+    for (const id of ["RK-102:a", "RK-271:b", "RK-080:res", "RK-330:d"]) s = pick(s, id);
+    // 【凄まじき戦士】の候補は選んだ4枚だけ（超変身の下に残っていた XP-016:c・RK-271:e・RK-103:f は入らない）。
+    if (s.pendingEffectChoice?.effectId === "sk004_majiki_stack") {
+      expect([...s.pendingEffectChoice.validInstanceIds].sort()).toEqual(["RK-080:res", "RK-102:a", "RK-271:b", "RK-330:d"]);
+    }
+    s = resolveAll(s);
+    expect(zoneOf(s, "player1", "SK-004:uf")).toBe("rush");
+    expect(stackIds(s, "SK-004:uf")).toEqual(["RK-080:res", "RK-102:a", "RK-271:b", "RK-330:d"]);
+    for (const id of ["XP-016:c", "RK-271:e", "RK-103:f"]) expect(zoneOf(s, "player1", id)).toBe("discard");
+    // 4枚重ねたので、ほかの自軍ユニットは捨札にならない
+    expect(zoneOf(s, "player1", "XG1-053:bf")).toBe("rush");
+  });
+
+  it("SK-004: 超変身の下のカードを素材に選んだときは、そのカードは数える（選んだカードは重なっていても対象）", () => {
+    let s = beltUsed("BK-011", "MA", 3, {
+      operation: [
+        { ...inst("RK-080", "res"), stackedCards: [inst("SK-004", "uf"), inst("RK-102", "a"), inst("RK-271", "b"), inst("RK-330", "d"), inst("RK-271", "e"), inst("RK-103", "f")] },
+      ],
+    });
+    s = pick(s, "SK-004:uf");
+    for (const id of ["RK-102:a", "RK-271:b", "RK-330:d", "RK-271:e"]) s = pick(s, id);
+    s = resolveAll(s);
+    expect(stackIds(s, "SK-004:uf")).toEqual(["RK-102:a", "RK-271:b", "RK-271:e", "RK-330:d"]);
+    // 選ばなかった RK-103:f は超変身の下に残る
+    expect(s.players.player1.operation.find((c) => c.instanceId === "RK-080:res")?.stackedCards?.map((c) => c.instanceId)).toEqual(["RK-103:f"]);
+  });
+  it("SK-004: 手札からラッシュするとき、追加条件で超変身を選んでも、重ねるのは選んだ4枚だけ", () => {
+    let s = st({
+      phase: "rush",
+      player1: {
+        hand: [inst("SK-004", "uf")],
+        operation: [
+          { ...inst("RK-080", "res"), stackedCards: [inst("XP-016", "c"), inst("RK-271", "e"), inst("RK-103", "f")] },
+          inst("RK-102", "a"),
+          inst("RK-271", "b"),
+          inst("RK-330", "d"),
+        ],
+        power: powerCards(7),
+        command: releasedCat("MA", 2),
+        deck: deckCards(5),
+      },
+      player2: { deck: deckCards(5, "e") },
+    });
+    const want = ["RK-080:res", "RK-102:a", "RK-271:b", "RK-330:d"];
+    const rush = legal(s).find(
+      (a) =>
+        a.type === "initiate_command_payment" &&
+        a.sourceInstanceId === "SK-004:uf" &&
+        [...(a.zordMaterialInstanceIds ?? [])].sort().join() === want.join(),
+    );
+    expect(rush).toBeTruthy();
+    s = act(s, rush!);
+    // 支払いのコマンドが1通りなら自動で払う
+    const pay = legal(s).find((a) => a.type === "resolve_command_payment");
+    if (pay) s = act(s, pay);
+    expect(zoneOf(s, "player1", "SK-004:uf")).toBe("rush");
+    if (s.pendingEffectChoice?.effectId === "sk004_majiki_stack") {
+      expect([...s.pendingEffectChoice.validInstanceIds].sort()).toEqual(want);
+    }
+    s = resolveAll(s);
+    expect(zoneOf(s, "player1", "SK-004:uf")).toBe("rush");
+    expect(stackIds(s, "SK-004:uf")).toEqual(want);
+    for (const id of ["XP-016:c", "RK-271:e", "RK-103:f"]) expect(zoneOf(s, "player1", id)).toBe("discard");
+  });
+  it("RK-277 ン・ダグバ・ゼバ（横展開）: 素材に選んだ常駐に重なっていたカードは、【究極の闇をもたらす者】で重ねない", () => {
+    const s0 = st({
+      phase: "rush",
+      player1: {
+        hand: [inst("RS-005", "op")],
+        power: powerCards(9),
+        command: [held("TST-OP-ET", "pay"), released("RK-277", "dg")],
+        deck: deckCards(3),
+        rush: [inst("TST-UNIT-0", "own")],
+        operation: [{ ...inst("RK-081", "g0"), stackedCards: [inst("RK-081", "z0"), inst("RK-081", "z1")] }, inst("RK-081", "g1"), inst("RK-081", "g2"), inst("RK-081", "g3")],
+      },
+      player2: { rush: [inst("TST-UNIT-0", "e")], deck: deckCards(3, "e") },
+    });
+    const r = playOp(s0, "player1", "RS-005:op");
+    expect(r.ok, r.error).toBe(true);
+    let s = r.state;
+    if (choiceIds(s).includes("RK-277:dg")) s = pick(s, "RK-277:dg");
+    for (const id of ["RK-081:g0", "RK-081:g1", "RK-081:g2", "RK-081:g3"]) if (choiceIds(s).includes(id) && s.pendingEffectChoice?.effectId === "effect_rush_material") s = pick(s, id);
+    s = resolveAll(s);
+    expect(zoneOf(s, "player1", "RK-277:dg")).toBe("rush");
+    expect(stackIds(s, "RK-277:dg")).toEqual(["RK-081:g0", "RK-081:g1", "RK-081:g2", "RK-081:g3"]);
+    expect(zoneOf(s, "player1", "RK-081:z0")).toBe("discard");
+    expect(zoneOf(s, "player1", "RK-081:z1")).toBe("discard");
+    expect(zoneOf(s, "player1", "TST-UNIT-0:own")).toBe("rush");
   });
 });

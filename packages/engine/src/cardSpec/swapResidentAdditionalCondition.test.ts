@@ -198,6 +198,41 @@ describe("置き換えの常駐: そのほかの追加条件", () => {
   });
 });
 
+describe("置き換えの常駐: 追加条件で選んだカードに重なっていたカード（2026-12-19 報告 ?s=DPbVXsqb の横展開）", () => {
+  // 選んだ別の超変身に重なっていたカードは、その超変身の「重ねたカードはすべて捨札になる」で捨札になるだけで、
+  // 「この追加条件で捨札にしたカード」ではない。【凄まじき戦士】で重ねるのは選んだ4枚だけ。
+  it("RK-080 → SK-004: 素材に別の超変身を選んでも、その下のカードは重ねない", () => {
+    const others = Array.from({ length: 3 }, (_, i) => inst("RK-104", `x${i}`));
+    const s0 = st({
+      phase: "rush",
+      player1: {
+        rush: [inst("RK-103", "pf")],
+        operation: [
+          { ...inst("RK-080", "op"), stackedCards: [inst("SK-004", "uf"), ...others] },
+          { ...inst("RK-080", "r2"), stackedCards: [inst("RK-103", "y0"), inst("RK-103", "y1")] },
+        ],
+        power: powerCards(7),
+        deck: deckCards(5),
+      },
+      player2: { deck: deckCards(5, "e") },
+    });
+    let s = swap(s0, "RK-103:pf", "SK-004:uf");
+    // 候補（常駐置き場のカード）が4枚より多いので選ぶ。以前は場のユニットでないため選べず、見送るしかなかった。
+    expect(s.pendingEffectChoice?.effectId).toBe("rider_pass_material");
+    expect(s.pendingEffectChoice?.validInstanceIds).toContain("RK-080:r2");
+    expect(legal(s).filter((a) => a.type === "resolve_effect_choice")).toHaveLength(6);
+    for (const id of [...others.map((c) => c.instanceId), "RK-080:r2"]) s = pick(s, id);
+    expect(zoneOf(s, "player1", "SK-004:uf")).toBe("rush");
+    for (const id of ["RK-080:r2", ...others.map((c) => c.instanceId)]) {
+      if (s.pendingEffectChoice?.sourceCardId === "SK-004" && s.pendingEffectChoice.validInstanceIds.includes(id)) s = pick(s, id);
+    }
+    const uf = s.players.player1.rush.find((c) => c.instanceId === "SK-004:uf")!;
+    expect(uf.stackedCards?.map((c) => c.instanceId).sort()).toEqual(["RK-080:r2", ...others.map((c) => c.instanceId)].sort());
+    expect(zoneOf(s, "player1", "RK-103:y0")).toBe("discard");
+    expect(zoneOf(s, "player1", "RK-103:y1")).toBe("discard");
+  });
+});
+
 describe("置き換えの常駐: CPU とフリーズ・ループの回帰", () => {
   const lfBoard = () => swapBoard("RK-022", [inst("RK-152", "pf1"), inst("RK-152", "pf2"), inst("RK-061", "rf")], [inst("RK-140", "lf")], 5);
 

@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * スペシャルメタルエディション RM-001〜RM-021（蒸着〜ギラン円盤）のカード固有の効果（cardSpec RM1-001-021 の監査）。
  *
@@ -1246,6 +1247,8 @@ function applyVehicleLaunch(state: GameState, ctx: GrantKeywordContext): GrantKe
       const d = getDefinition(state.definitions, c.cardId);
       const n = rm1CostNumber(state, c);
       if (!Number.isFinite(n) || n > 4) return false;
+      // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+      if (breakerBlocksSameNameRush(state.players[ctx.playerId], state.definitions, c.cardId)) return false;
       return (d?.type === "unit" && unitSizeOf(state.definitions, c) === "M") || (d?.type === "vehicle" && unitSizeOf(state.definitions, c) === "S");
     })
     .map((c) => c.instanceId);

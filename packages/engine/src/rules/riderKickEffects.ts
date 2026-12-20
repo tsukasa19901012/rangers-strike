@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 /**
  * 「選択を伴う能動効果」で、テキストパターン照合では受動扱いになり不発だった
  * カードを、cardId::effectId で正確にディスパッチして pendingEffectChoice を開く。
@@ -445,6 +446,8 @@ function kamenRideDeployTargets(state: GameState, playerId: PlayerId): string[] 
       // 必要パワーが「+」（追加条件マーク）で終わらないこと。
       if (d.rushAdditionalCondition) return false;
       if (typeof d.powerCost === "string" && d.powerCost.endsWith("+")) return false;
+      // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+      if (breakerBlocksSameNameRush(state.players[playerId], state.definitions, c.cardId)) return false;
       return true;
     })
     .map((c) => c.instanceId);
@@ -479,8 +482,14 @@ export function applyKamenRideDeploy(
   selectedIds: string[],
 ): GameState {
   const player = state.players[pending.playerId];
-  const chosen = player.power.filter((c) => selectedIds.includes(c.instanceId));
+  // 2枚まで選べるので、同名のブレイカーを2枚選んでも、1枚目を出したあとの2枚目は出さない（パワーゾーンに残る）。
+  const chosen: CardInstance[] = [];
+  for (const c of player.power.filter((x) => selectedIds.includes(x.instanceId))) {
+    if (breakerBlocksSameNameRush({ rush: [...player.rush, ...chosen], battle: player.battle }, state.definitions, c.cardId)) continue;
+    chosen.push(c);
+  }
   if (chosen.length === 0) return state;
+  const chosenIds = new Set(chosen.map((c) => c.instanceId));
   const deployed = chosen.map((c) => ({
     ...c,
     faceDown: false,
@@ -493,7 +502,7 @@ export function applyKamenRideDeploy(
     ...state,
     ...updatePlayer(state, pending.playerId, {
       ...player,
-      power: player.power.filter((c) => !selectedIds.includes(c.instanceId)),
+      power: player.power.filter((c) => !chosenIds.has(c.instanceId)),
       rush: [...player.rush, ...deployed],
       fieldAbilityUsedThisRush: [...usedIds],
     }),

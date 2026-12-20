@@ -511,6 +511,13 @@ export function describeAction(
   if (action.type === "pick_fusion_materials" && !isFusionUnit(state, index.get(action.instanceId))) {
     return `ラッシュ（追加条件のカードを選ぶ）: ${formatValue(state, "instanceId", action.instanceId, index)}`;
   }
+  // 「ホールドしなければバトルエリアに出られない」ユニットが、コマンドをホールドしてビークルにライドして出る（engine core/legalActions.ts。
+  // 2026-12-20 ヘルサターン総統×バルジオン）。
+  if (action.type === "initiate_command_payment" && action.kind === "battle_entry" && action.vehicleInstanceId) {
+    const rider = formatValue(state, "sourceInstanceId", action.sourceInstanceId, index);
+    const vehicle = formatValue(state, "vehicleInstanceId", action.vehicleInstanceId, index);
+    return `${ACTION_LABELS.mount_ride}（コマンドをホールド）: ${rider} / ${vehicle}`;
+  }
   // Both answers are legal (ライドしたまま進むのも可 — atwiki p594 Q3): say plainly what each one does.
   if (action.type === "resolve_ride_off_choice") {
     return action.rideOff ? "ライドオフする（ビークルから降りる）" : "ライドしたまま進む";
@@ -572,6 +579,25 @@ export function choiceSeesHandCard(state: GameState, choice: PendingChoice, inst
   if (choice.revealGate || !state.players?.player1 || !state.players.player2) return false;
   const other = choice.playerId === "player1" ? "player2" : "player1";
   return (choice.viewedInstanceIds ?? []).includes(instanceId) && state.players[other].hand.some((c) => c.instanceId === instanceId);
+}
+
+/**
+ * Whether the chooser of an effect choice looks at this deck card: the cards it offers, orders or shows from a deck (drawn face up
+ * in the window, from the enemy deck too). Report 2026-12-20 (share GFw9Gn7e): RS-293 気伝獣ウォンタイガー【吼新星・大咆哮】 turns
+ * the enemy deck's top 3 face up, but the window to order them drew them face down (only cards it showed without offering were
+ * face up). PvP viewFor gives the chooser the same cards (validInstanceIds, viewedInstanceIds, deckLookInstanceIds, …Meta).
+ */
+export function choiceSeesDeckCard(state: GameState, choice: PendingChoice, instanceId: string): boolean {
+  if (choice.revealGate || !deckOwnerOf(state, instanceId)) return false;
+  const ids = [
+    ...choice.validInstanceIds,
+    ...(choice.selectedInstanceIds ?? []),
+    ...(choice.deckOrderMeta?.ids ?? []),
+    ...(choice.viewedInstanceIds ?? []),
+    ...(choice.deckLookInstanceIds ?? []),
+    ...choiceViewedDeckIds(state, choice),
+  ];
+  return ids.includes(instanceId);
 }
 
 /** Whose deck a card is in, if it is in a deck. */

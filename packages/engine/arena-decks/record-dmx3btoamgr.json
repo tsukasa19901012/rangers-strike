@@ -1,63 +1,51 @@
 {
   "id": "record-dmx3btoamgr",
-  "name": "対戦記録のデッキ（アークル・仮面ライダークウガMF・超変身）",
+  "name": "対戦記録のデッキ（ライドシューター・トリックベント・仮面ライダーカリス）",
   "source": "本番の対戦記録 custom:dmx3btoamgr",
   "entries": [
     {
-      "cardId": "BK-011",
+      "cardId": "RK-043",
+      "count": 10
+    },
+    {
+      "cardId": "RK-084",
       "count": 3
     },
     {
-      "cardId": "RK-029",
+      "cardId": "RK-127",
       "count": 3
     },
     {
-      "cardId": "RK-080",
+      "cardId": "RS-548",
       "count": 3
     },
     {
-      "cardId": "RK-102",
+      "cardId": "XG1-062",
       "count": 3
     },
     {
-      "cardId": "RK-103",
+      "cardId": "XG4-054",
       "count": 3
     },
     {
-      "cardId": "RK-104",
+      "cardId": "XG4-057",
       "count": 3
     },
     {
-      "cardId": "RK-271",
+      "cardId": "XG4-078",
       "count": 3
     },
     {
-      "cardId": "RK-272",
+      "cardId": "XG6-059",
       "count": 3
     },
     {
-      "cardId": "RK-273",
+      "cardId": "XG7-012",
       "count": 3
     },
     {
-      "cardId": "RK-330",
+      "cardId": "XG7-038",
       "count": 3
-    },
-    {
-      "cardId": "RK-331",
-      "count": 3
-    },
-    {
-      "cardId": "SK-004",
-      "count": 3
-    },
-    {
-      "cardId": "SX-002",
-      "count": 3
-    },
-    {
-      "cardId": "XG6-048",
-      "count": 1
     }
   ]
 }

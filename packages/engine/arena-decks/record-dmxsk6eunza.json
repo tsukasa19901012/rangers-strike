@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxsk6eunza",
+  "name": "対戦記録のデッキ（バイオハンター・シルバ・一ツ目タイタン・デスガロン）",
+  "source": "本番の対戦記録 custom:dmxsk6eunza",
+  "entries": [
+    {
+      "cardId": "PR-008",
+      "count": 3
+    },
+    {
+      "cardId": "RK-260",
+      "count": 3
+    },
+    {
+      "cardId": "RK-268",
+      "count": 3
+    },
+    {
+      "cardId": "RM-036",
+      "count": 1
+    },
+    {
+      "cardId": "RM-045",
+      "count": 3
+    },
+    {
+      "cardId": "RS-014",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 3
+    },
+    {
+      "cardId": "RS-527",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "SK-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-102",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-040",
+      "count": 3
+    }
+  ]
+}

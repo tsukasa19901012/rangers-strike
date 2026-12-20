@@ -1,6 +1,6 @@
 {
   "id": "record-dmxrpqhin3g",
-  "name": "対戦記録のデッキ（デンオウベルト・デンジマシーン・デカグリーン）",
+  "name": "対戦記録のデッキ（デンオウベルト・デンジマシーン・ダンプファイター）",
   "source": "本番の対戦記録 custom:dmxrpqhin3g",
   "entries": [
     {
@@ -12,15 +12,15 @@
       "count": 3
     },
     {
+      "cardId": "RS-087",
+      "count": 3
+    },
+    {
       "cardId": "RS-108",
       "count": 3
     },
     {
       "cardId": "RS-110",
-      "count": 3
-    },
-    {
-      "cardId": "RS-150",
       "count": 3
     },
     {
