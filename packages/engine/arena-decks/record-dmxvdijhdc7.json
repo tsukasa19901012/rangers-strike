@@ -4,10 +4,6 @@
   "source": "本番の対戦記録 custom:dmxvdijhdc7",
   "entries": [
     {
-      "cardId": "PR-021",
-      "count": 1
-    },
-    {
       "cardId": "RS-341",
       "count": 3
     },
@@ -37,23 +33,23 @@
     },
     {
       "cardId": "RS-426",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-427",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-428",
-      "count": 2
+      "count": 3
     },
     {
-      "cardId": "RS-430",
-      "count": 1
+      "cardId": "RS-429",
+      "count": 3
     },
     {
       "cardId": "RS-436",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-498",
@@ -65,7 +61,7 @@
     },
     {
       "cardId": "RS-514",
-      "count": 3
+      "count": 2
     }
   ]
 }
