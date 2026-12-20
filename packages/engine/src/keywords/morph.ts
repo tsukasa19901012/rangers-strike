@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "./battleKeywords";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { getDefinition } from "../core/catalog";
@@ -51,10 +52,21 @@ export function listMorphReplacementCandidates(
   const morphFeatures = morphUnitFeatures ?? unitFeatures(getDefinition(definitions, morphUnitCardId));
   if (morphFeatures.length === 0) return [];
 
+  // ルール: R-KW-BREAKER-01/02 — モーフの置き換えもラッシュの手段（R-KW-MORPH-01「モーフ以外でラッシュされたとき」）。ブレイカーは、
+  // 置き換えで場を離れるモーフのユニットを除いて、同名の自軍ユニット・ビークルがあれば出せない（2026-12-20 全ラッシュ手段の網羅）。
+  const leaving = (cards: CardInstance[]) => {
+    const at = cards.findIndex((c) => c.cardId === morphUnitCardId);
+    return at < 0 ? cards : [...cards.slice(0, at), ...cards.slice(at + 1)];
+  };
+  const inRush = player.rush.some((c) => c.cardId === morphUnitCardId);
+  const remaining = { rush: inRush ? leaving(player.rush) : player.rush, battle: inRush ? player.battle : leaving(player.battle) };
+
   const results: MorphReplacementCandidate[] = [];
   for (const zone of zones) {
     for (const card of player[zone]) {
       if (!isFaceUpMorphUnitCard(definitions, card)) continue;
+      // ラッシュエリアから動くカードは既に場にいるので新たなラッシュではない。
+      if (zone !== "rush" && breakerBlocksSameNameRush(remaining, definitions, card.cardId)) continue;
       // 「※これは手札からしかラッシュできない」（XP-017 等）はモーフの置き換え先にできない（atwiki/page-1981 カード評価）。
       if (rushFromHandOnly(card.cardId)) continue;
       const features = unitFeatures(getDefinition(definitions, card.cardId));

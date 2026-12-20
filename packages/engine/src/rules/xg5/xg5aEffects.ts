@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー XG5 XG5-001〜XG5-020（ゴーグルレッド〜ボウケンレッド）のカード固有の効果（cardSpec XG5-001-020 の監査）。
  * 登録先は rules/xg5/xg5Core.ts（DSL の `xg5::cardId::name`・選択・後処理）。継続効果の判定は rules/xg5/xg5Fields.ts。
@@ -455,7 +456,8 @@ XG5_KEYWORDS["XG5-012::golem_card"] = (state, ctx) => {
   const ids = state.players[ctx.playerId].discard
     .filter((c) => {
       const d = defOf(state, c.cardId);
-      return d?.type === "unit" && d.size === "S" && !d.rushAdditionalCondition && printedCategories(state, c.cardId).includes("DA");
+      // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+      return d?.type === "unit" && d.size === "S" && !d.rushAdditionalCondition && printedCategories(state, c.cardId).includes("DA") && !breakerBlocksSameNameRush(state.players[ctx.playerId], state.definitions, c.cardId);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_012:no_targets" };

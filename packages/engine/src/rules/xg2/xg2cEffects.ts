@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー XG2-042〜XG2-061（仮面ライダーディケイドCF〜リョクオオザル）のカード固有の効果（cardSpec XG2-042-061 の監査）。
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-046・058・061 の BP、XG2-042 のナンバー、XG2-044 の追加条件等）は rules/xg2/xg2Fields.ts。
@@ -688,7 +689,8 @@ function applyHenshin(state: GameState, ctx: GrantKeywordContext): GrantKeywordR
       const def = defOf(state, c.cardId);
       if (def?.type !== "unit" || def.size !== "S") return false;
       const f = def.features ?? [];
-      return f.includes("男") || f.includes("女");
+      // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+      return (f.includes("男") || f.includes("女")) && !breakerBlocksSameNameRush(state.players[ctx.playerId], state.definitions, c.cardId);
     }),
   );
   if (ids.length === 0) return { state, detail: "xg2_055:no_targets" };

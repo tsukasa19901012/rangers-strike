@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー ザ・ベストパートナー XG7-001〜XG7-023（ゴーカイピンク〜獣拳巨神サイダイオー）のカード固有の効果（cardSpec XG7-001-023 の監査）。
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
@@ -625,7 +626,8 @@ function applyMachZenkai(state: GameState, ctx: GrantKeywordContext): GrantKeywo
   const ids = state.players[ctx.playerId].hand
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
-      return d?.type === "vehicle" && (d.features ?? []).includes("車両") && !resolveRushAdditionalCondition(c.cardId, d);
+      // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
+      return d?.type === "vehicle" && (d.features ?? []).includes("車両") && !resolveRushAdditionalCondition(c.cardId, d) && !breakerBlocksSameNameRush(state.players[ctx.playerId], state.definitions, c.cardId);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg7017:no_targets" };

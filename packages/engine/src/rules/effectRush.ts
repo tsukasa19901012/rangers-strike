@@ -1,3 +1,4 @@
+import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 /**
  * 効果で「選んだユニットを1体ずつラッシュエリアに出す」処理（ランドバルカン・空輸搬送・パーツキャリアー等）。
  *
@@ -304,6 +305,10 @@ export function planEffectRush(
 ): EffectRushPlan | null {
   const def = getDefinition(state.definitions, card.cardId);
   if (!def || !isRushable(def)) return null;
+  // ルール: R-KW-BREAKER-01/02 — ブレイカーは、本来のカード名が同名の自軍ユニット・ビークルがあればラッシュできない。効果でラッシュエリアに
+  // 出すのもラッシュなので、追加条件を満たさなくてよい効果でも出せない（2026-12-20 報告 ?s=qthyYFhh: 異次元からの翼で2体目の
+  // スーパーゴセイレッドを出せた）。出す直前（continuePendingEffectRush）にも見るので、同名を2枚選んだときの2枚目も止まる。
+  if (breakerBlocksSameNameRush(state.players[playerId], state.definitions, card.cardId)) return null;
   if (!requireConditions) return { kind: "none" };
 
   const player = state.players[playerId];
