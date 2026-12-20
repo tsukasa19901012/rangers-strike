@@ -1,0 +1,71 @@
+{
+  "id": "shared-VAaKMoek",
+  "name": "グランドディケイド",
+  "source": "共有デッキ /?d=VAaKMoek",
+  "entries": [
+    {
+      "cardId": "RK-058",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-169",
+      "count": 2
+    },
+    {
+      "cardId": "RK-242",
+      "count": 2
+    },
+    {
+      "cardId": "RS-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-128",
+      "count": 2
+    },
+    {
+      "cardId": "RS-129",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-525",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-002",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-069",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-080",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-042",
+      "count": 3
+    }
+  ]
+}

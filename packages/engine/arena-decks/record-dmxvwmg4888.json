@@ -1,0 +1,87 @@
+{
+  "id": "record-dmxvwmg4888",
+  "name": "対戦記録のデッキ（宏のオルゴール時計・ゴーゴーミキサー・バルパンサー）",
+  "source": "本番の対戦記録 custom:dmxvwmg4888",
+  "entries": [
+    {
+      "cardId": "PR-019",
+      "count": 1
+    },
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-173",
+      "count": 3
+    },
+    {
+      "cardId": "RS-252",
+      "count": 1
+    },
+    {
+      "cardId": "RS-349",
+      "count": 1
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-103",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-058",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-059",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-091",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-049",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-050",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxvdijhdc7",
+  "name": "対戦記録のデッキ（ゲキブルー・ゲキイエロー・ゲキレッド）",
+  "source": "本番の対戦記録 custom:dmxvdijhdc7",
+  "entries": [
+    {
+      "cardId": "PR-021",
+      "count": 1
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-342",
+      "count": 3
+    },
+    {
+      "cardId": "RS-343",
+      "count": 3
+    },
+    {
+      "cardId": "RS-422",
+      "count": 3
+    },
+    {
+      "cardId": "RS-423",
+      "count": 3
+    },
+    {
+      "cardId": "RS-424",
+      "count": 3
+    },
+    {
+      "cardId": "RS-425",
+      "count": 3
+    },
+    {
+      "cardId": "RS-426",
+      "count": 2
+    },
+    {
+      "cardId": "RS-427",
+      "count": 2
+    },
+    {
+      "cardId": "RS-428",
+      "count": 2
+    },
+    {
+      "cardId": "RS-430",
+      "count": 1
+    },
+    {
+      "cardId": "RS-436",
+      "count": 2
+    },
+    {
+      "cardId": "RS-498",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-514",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxukhwfo4y",
+  "name": "対戦記録のデッキ（マシンデンバード・オメデトロフィー・イエローアーマー）",
+  "source": "本番の対戦記録 custom:dmxukhwfo4y",
+  "entries": [
+    {
+      "cardId": "RK-155",
+      "count": 2
+    },
+    {
+      "cardId": "RK-156",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-172",
+      "count": 2
+    },
+    {
+      "cardId": "RS-386",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
+      "cardId": "RS-472",
+      "count": 2
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-629",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-019",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-020",
+      "count": 1
+    }
+  ]
+}
