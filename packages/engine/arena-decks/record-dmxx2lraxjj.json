@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxx2lraxjj",
+  "name": "対戦記録のデッキ（ラウズカード・ガオ・ソウル・ガオイエロー）",
+  "source": "本番の対戦記録 custom:dmxx2lraxjj",
+  "entries": [
+    {
+      "cardId": "RK-018",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 2
+    },
+    {
+      "cardId": "RK-129",
+      "count": 2
+    },
+    {
+      "cardId": "RK-244",
+      "count": 2
+    },
+    {
+      "cardId": "RS-025",
+      "count": 3
+    },
+    {
+      "cardId": "RS-161",
+      "count": 3
+    },
+    {
+      "cardId": "RS-162",
+      "count": 3
+    },
+    {
+      "cardId": "RS-163",
+      "count": 3
+    },
+    {
+      "cardId": "RS-164",
+      "count": 3
+    },
+    {
+      "cardId": "RS-245",
+      "count": 3
+    },
+    {
+      "cardId": "RS-402",
+      "count": 3
+    },
+    {
+      "cardId": "RS-549",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-041",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-025",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-013",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-014",
+      "count": 2
+    }
+  ]
+}

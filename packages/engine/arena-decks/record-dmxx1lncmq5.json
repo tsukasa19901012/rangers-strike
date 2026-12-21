@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxx1lncmq5",
+  "name": "対戦記録のデッキ（タイムレッド・クルマジックパワー・タイムブルー）",
+  "source": "本番の対戦記録 custom:dmxx1lncmq5",
+  "entries": [
+    {
+      "cardId": "PR-020",
+      "count": 3
+    },
+    {
+      "cardId": "RK-021",
+      "count": 2
+    },
+    {
+      "cardId": "RK-055",
+      "count": 2
+    },
+    {
+      "cardId": "RK-071",
+      "count": 2
+    },
+    {
+      "cardId": "RK-300",
+      "count": 1
+    },
+    {
+      "cardId": "RK-301",
+      "count": 1
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-024",
+      "count": 2
+    },
+    {
+      "cardId": "RS-219",
+      "count": 3
+    },
+    {
+      "cardId": "RS-220",
+      "count": 3
+    },
+    {
+      "cardId": "RS-221",
+      "count": 3
+    },
+    {
+      "cardId": "RS-222",
+      "count": 3
+    },
+    {
+      "cardId": "RS-320",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-600",
+      "count": 3
+    }
+  ]
+}
