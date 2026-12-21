@@ -148,6 +148,13 @@ def run(args):
     second[group[order][sec]] = score[order][sec]
     ncand = np.bincount(group, minlength=n_groups)
     usable = ((top - second) >= args.min_gap) & (ncand > 1)
+    if getattr(args, "charge_only", False):
+        # チャージの決定（候補にチャージの手がある決定）だけを使う。Lv7 の深い読みはチャージだけなので、その置き換えを試す用。
+        ccols = [types.index(t) for t in ("charge_power", "charge_command") if t in types]
+        is_charge = np.zeros(n_groups, dtype=bool)
+        np.logical_or.at(is_charge, group, D["act"][:, ccols].max(axis=1) > 0.5)
+        print(f"charge-only: {int((usable & is_charge).sum())} of {int(usable.sum())} usable decisions")
+        usable &= is_charge
     print(f"decisions {n_groups} ({int(usable.sum())} usable, gap >= {args.min_gap}), candidate rows {len(group)}, mean candidates {len(group) / max(1, n_groups):.2f}")
     gmap = np.full(n_groups, -1)
     gmap[usable] = np.arange(int(usable.sum()))

@@ -1244,11 +1244,18 @@ export function applyAction(
   return memoizeInSearch(state, key, () => applyActionUncached(state, action, options));
 }
 
+/** 実際に計算した applyAction の回数（探索の使い回しは数えない）。CPU の読みの量を、時間ではなく計算の回数で区切るのに使う。 */
+let engineWork = 0;
+export function getEngineWork(): number {
+  return engineWork;
+}
+
 function applyActionUncached(
   state: GameState,
   action: GameAction,
   options?: { trustLegality?: boolean },
 ): ActionResult {
+  engineWork++;
   // 乱数はゲーム状態の rngState から作り、進めた状態を結果に書き戻す（core/rng.ts）。
   const collected = collectLeaveEvents(() =>
     runWithStateRng(state, () => {

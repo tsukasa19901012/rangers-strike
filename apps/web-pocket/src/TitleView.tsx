@@ -100,7 +100,7 @@ export function TitleView(props: Props) {
         <View class="flex-col gap-1">
           <Text class="text-xs text-slate-400">CPUレベル</Text>
           <View class="flex-row gap-2">
-            <Index each={[1, 2, 3, 4, 5, 6]}>
+            <Index each={[1, 2, 3, 4, 5, 6, 7]}>
               {(level) => (
                 <View
                   focusable
@@ -113,7 +113,7 @@ export function TitleView(props: Props) {
                       ? "flex-row items-center justify-center h-[40] rounded-[10] bg-gradient-to-b from-sky-500 to-blue-700 border border-sky-300"
                       : "flex-row items-center justify-center h-[40] rounded-[10] bg-[#0b1220] border border-[#334155] focus:bg-[#13203a] focus:border-sky-400"
                   }
-                  style={{ width: Math.floor((panelW() - 40 - 5 * 8) / 6) }}
+                  style={{ width: Math.floor((panelW() - 40 - 6 * 8) / 7) }}
                 >
                   <Text class={settings().cpuLevel === level() ? "text-sm text-white font-bold" : "text-sm text-slate-300"}>{`Lv${level()}`}</Text>
                 </View>

@@ -46,7 +46,7 @@ import { isDryFire } from "./dryFire";
 import { deckProfile } from "./deckProfile";
 import { heuristicEvaluate } from "./scoring";
 import { pickMirrorWorldActivation, pickMirrorWorldChoice } from "./mirrorWorld";
-import { dedupeActions, getPolicyEvaluator, pickBestByDeepPlan, pickBestByPolicy, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type DeepPlan, type PolicyPlan, type SearchOptions } from "./simulation";
+import { dedupeActions, getPolicyEvaluator, pickBestByDeepPlan, pickBestByPolicy, pickBestByRollout, pickBestBySearch, pickBestByTurnPlan, scoreAction, stopBias, type CloseDeepPlan, type DeepPlan, type PolicyPlan, type SearchOptions } from "./simulation";
 
 export type PickCpuActionOptions = {
   /** false のとき相手応答シミュレーションをスキップ（再帰回避の内部用）。 */
@@ -85,6 +85,7 @@ export type PickCpuActionOptions = {
   skipIdleEntry?: boolean;
   /** 試作 Lv6: ターン単位の読みを深い読みにする（ai/simulation.ts DeepPlan）。 */
   deepPlan?: DeepPlan;
+  closeDeep?: CloseDeepPlan;
   /** ターン単位の読みの決定（とチャージ）で、方策ネットワーク（ai/simulation.ts setPolicyEvaluator）を使う。 */
   policyPlan?: PolicyPlan;
   /**
@@ -375,9 +376,9 @@ function pickByTurnPlan(
   // 方策ネットワークも、深い読み（教師）と同じ候補の並びで比べる。
   // ただし支払いやゾード・セットアップを始める手で、CPU が最後まで払えずに取り消すもの（cpuWouldCancelProcedure）は除く
   // （深い読みの点が配り直しの運で揺れて、「始める→払えない→取り消す」を何千手もくり返していた。RS-386、2026-12-17）。
-  const wide = cpuOptions.deepPlan || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions.filter((a) => !wouldCancelForCpu(state, playerId, a)) : [];
+  const wide = (cpuOptions.deepPlan && !cpuOptions.deepPlan.narrow && !cpuOptions.deepPlan.chargeOnly) || (cpuOptions.policyPlan && getPolicyEvaluator()) ? actions.filter((a) => !wouldCancelForCpu(state, playerId, a)) : [];
   const ordered = [pick, rest, ...candidates, ...wide].filter((a): a is GameAction => a !== null);
-  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan) ?? pick;
+  return pickBestByTurnPlan(state, playerId, ordered, TURN_PLAN_POLICY, steps, 8, cpuOptions.deepPlan, cpuOptions.policyPlan, cpuOptions.closeDeep) ?? pick;
 }
 
 function collectRushCandidates(
@@ -641,6 +642,13 @@ function pickCpuActionInner(
       }
     }
 
+    // 何体か選ぶ選択で 1 体目を選んだあと（RS-186 プロバイダーベースの「5 体まで山札の上に」等）は、選ぶたびに印が付くだけで
+    // 盤面が変わらないので、読まずに簡易の選び方で続ける（行うか・1 体目は読みで決めている）。1 体ごとに全部の候補を読んで
+    // 1 手 1 秒以上かかり、深い読みの中では 1 回の決定が数十秒になっていた（2026-12-20）。
+    if ((pending.selectCount ?? 1) > 1 && (pending.selectedInstanceIds?.length ?? 0) > 0) {
+      return pickEffectChoice(state, pending, actions);
+    }
+
     // BP の合計の上限まで何体か選ぶ選択（RS-106【ジュウクンドー】等）は、選ぶたびに印が付くだけで盤面が変わらず、読みで比べると
     // 選んでは外すのを繰り返したので、簡易の選び方（上限まで選んで確定）に任せる。
     if (enableSearch && (pending.optional || pending.mayConfirm) && pending.kind !== "scry_keep_one" && pending.kind !== "select_units_bp_budget") {
@@ -707,7 +715,7 @@ function pickCpuActionInner(
         ...actions.filter((a) => a.type === "pass_battle_entry"),
       ];
       const searched = pickBestBySearch(state, playerId, candidates, simTactical(actions));
-      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan, options.policyPlan) ?? searched;
+      if (turnPlan > 0) return pickBestByTurnPlan(state, playerId, searched ? [searched, ...candidates] : candidates, TURN_PLAN_POLICY, turnPlan, 8, options.deepPlan, options.policyPlan, options.closeDeep) ?? searched;
       if (searched) return searched;
     }
 
