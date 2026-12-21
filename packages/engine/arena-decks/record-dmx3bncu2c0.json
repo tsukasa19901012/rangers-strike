@@ -1,0 +1,63 @@
+{
+  "id": "record-dmx3bncu2c0",
+  "name": "対戦記録のデッキ（デカレッド・デカブレイク・デカマスター）",
+  "source": "本番の対戦記録 custom:dmx3bncu2c0",
+  "entries": [
+    {
+      "cardId": "PR-006",
+      "count": 3
+    },
+    {
+      "cardId": "PR-024",
+      "count": 3
+    },
+    {
+      "cardId": "PR-026",
+      "count": 3
+    },
+    {
+      "cardId": "RK-058",
+      "count": 3
+    },
+    {
+      "cardId": "RK-135",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 1
+    },
+    {
+      "cardId": "RS-359",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 3
+    },
+    {
+      "cardId": "RS-406",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-655",
+      "count": 3
+    },
+    {
+      "cardId": "RS-657",
+      "count": 3
+    }
+  ]
+}

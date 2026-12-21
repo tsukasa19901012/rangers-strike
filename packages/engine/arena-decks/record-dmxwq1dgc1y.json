@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxwq1dgc1y",
+  "name": "対戦記録のデッキ（爆竜ティラノサウルス・爆竜トリケラトプス・爆竜プテラノドン）",
+  "source": "本番の対戦記録 custom:dmxwq1dgc1y",
+  "entries": [
+    {
+      "cardId": "RS-051",
+      "count": 3
+    },
+    {
+      "cardId": "RS-052",
+      "count": 3
+    },
+    {
+      "cardId": "RS-053",
+      "count": 3
+    },
+    {
+      "cardId": "RS-167",
+      "count": 2
+    },
+    {
+      "cardId": "RS-168",
+      "count": 2
+    },
+    {
+      "cardId": "RS-229",
+      "count": 1
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-015",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-015",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-016",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 3
+    }
+  ]
+}
