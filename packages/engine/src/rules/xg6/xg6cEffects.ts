@@ -13,6 +13,7 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -596,7 +597,7 @@ const COMBO_CHANGE = "xg6055_combo_change";
 function applyComboChange(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (!ctx.triggerSourceInstanceId) return { state, detail: "xg6055:no_source" };
   const ids = state.players[ctx.playerId].hand
-    .filter((c) => isUnitDef(state, c.cardId) && !(def(state, c.cardId)?.name ?? "").normalize("NFKC").includes("タトバ") && hasMorph(state, c.cardId) && features(state, c.cardId).includes("オーズドライバー"))
+    .filter((c) => isUnitDef(state, c.cardId) && !cardNameContains(def(state, c.cardId)?.name, "タトバ") && hasMorph(state, c.cardId) && features(state, c.cardId).includes("オーズドライバー"))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6055:no_target" };
   return { state: openAfter(state, choice(ctxBase(ctx), "XG6-055", COMBO_CHANGE, "select_hand", ids, true)), detail: COMBO_CHANGE };

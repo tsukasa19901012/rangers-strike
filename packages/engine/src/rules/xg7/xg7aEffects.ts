@@ -1,3 +1,4 @@
+import { cardNameContains } from "@rangers-strike/cards";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー ザ・ベストパートナー XG7-001〜XG7-023（ゴーカイピンク〜獣拳巨神サイダイオー）のカード固有の効果（cardSpec XG7-001-023 の監査）。
@@ -347,7 +348,7 @@ function mobiratesCandidates(state: GameState, intent: PendingLeave): string[] {
   const ownerId = intent.ownerPlayerId;
   if (state.activePlayer === ownerId || !hasFlag(state, MOBIRATES_FLAG, ownerId)) return [];
   const unit = state.players[ownerId][intent.fromZone].find((c) => c.instanceId === intent.instanceId);
-  if (!unit || !isUnitCard(state, unit.cardId) || !cardName(state.definitions, unit.cardId).includes("ゴーカイ")) return [];
+  if (!unit || !isUnitCard(state, unit.cardId) || !cardNameContains(cardName(state.definitions, unit.cardId), "ゴーカイ")) return [];
   const features = unitFeatures(state, ownerId, unit);
   return faceUpPower(state, ownerId)
     .filter((c) => sharedFeatureCount(features, printedFeatures(state, c.cardId)) >= 2)

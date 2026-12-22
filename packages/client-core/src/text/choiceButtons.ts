@@ -83,10 +83,17 @@ export function effectChoiceButton(
   if (paysForOwnEffect && action.type === "initiate_command_payment" && action.kind === "effect_hold" && action.sourceInstanceId === pending.sourceInstanceId) return "発動する（コマンドをホールドして支払う）";
   if (paysForOwnEffect && action.type === "skip_effect_choice" && pending.optional) return "発動しない";
   const ids = pending.validInstanceIds ?? [];
+  if (!pending.optional || ids.length === 0) return null;
   // 選択肢が効果の言葉だけ（「選ぶ: 使う」「選ぶ: ドローする」「自軍の山札／敵軍の山札」）。
-  const labels = ids.map((id) => (index.has(id) ? undefined : optionLabel(id)));
   // 動詞の言葉（「ドローする」「パワーゾーンに置く」）だけ。行き先の言葉（「パワー」XG1-024）はいつもの「選ぶ: …」のまま。
-  if (!pending.optional || ids.length === 0 || labels.some((l) => l === undefined || !(USE_WORDS.has(l) || /(する|く|す)$/.test(l)))) return null;
+  // 合わない言葉が1つ見つかったら、残りは見ない（XG2-011【虎の子大秘術】はカード名1,535件が選択肢で、手ごとに全部を見ると
+  // 窓が開くまで約2分かかっていた。2026-12-22）。
+  const labels: string[] = [];
+  for (const id of ids) {
+    const l = index.has(id) ? undefined : optionLabel(id);
+    if (l === undefined || !(USE_WORDS.has(l) || /(する|く|す)$/.test(l))) return null;
+    labels.push(l);
+  }
   const verbs = labels.map((l) => (USE_WORDS.has(l!) ? "発動する" : l!));
   if (ids.length === 1) {
     // 1つだけ: 「発動する／発動しない」「ドローする／ドローしない」。

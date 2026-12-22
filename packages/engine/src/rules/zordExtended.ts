@@ -1,3 +1,4 @@
+import { cardNameContains } from "@rangers-strike/cards";
 import type { CardDefinition, RushAdditionalCondition, ZordConditionId } from "@rangers-strike/cards";
 import {
   cardHasCategory,
@@ -222,7 +223,7 @@ function hasSelfUnitNameContains(
       const def = getDefinition(definitions, card.cardId);
       if (!def || !isUnit(def)) continue;
       const name = normalizeName(def.name);
-      if (parts.some((part) => name.includes(normalizeName(part)))) return true;
+      if (parts.some((part) => name.includes(normalizeName(part)) || cardNameContains(def.name, part))) return true;
     }
   }
   return false;
@@ -341,7 +342,7 @@ export function evaluateStateGate(
   );
   if (powerNameMatch) {
     const parts = [powerNameMatch[1]!, powerNameMatch[2]].filter(Boolean) as string[];
-    return player.power.some((c) => !c.faceDown && parts.some((part) => cardName(state.definitions, c.cardId).includes(part)));
+    return player.power.some((c) => !c.faceDown && parts.some((part) => cardNameContains(cardName(state.definitions, c.cardId), part)));
   }
 
   const nameContainsMatch = text.match(

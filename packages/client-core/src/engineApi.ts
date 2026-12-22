@@ -65,6 +65,10 @@ export interface EngineApi {
   /** How much of that comes from multi-category cards in the opponent's command zone. */
   countOpponentMultiCategoryCommands(state: GameState, playerId: PlayerId): number;
   getEffectLabel(effectId: string): string;
+  /** カード名の読み（カタカナ。漢字・英字の名前は読みの表から。cards/src/cardNameReading.ts）。古いエンジンにはない。 */
+  cardNameReading?(name: string): string;
+  /** 略号のルビを正式名に置き換えたカード名（「仮面ライダークウガTF」→「…タイタンフォーム」）。ルビがなければ undefined。 */
+  cardNameRuby?(name: string): string | undefined;
   readonly starterDecks: Readonly<Record<string, StarterDeckInfo>>;
   readonly ALL_STARTER_DECK_IDS: readonly string[];
   readonly WIN_DAMAGE: number;
