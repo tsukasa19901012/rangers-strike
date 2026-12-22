@@ -2,6 +2,7 @@
  * クロスギャザー XG2 の継続効果の判定（軽い・純粋な判定だけ。cardSpec XG2-* の監査）。
  * 選択を開く効果は rules/xg2/xg2aEffects.ts ほか。central のファイル（SP・BP・制限の計算）から呼ぶ。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
@@ -284,7 +285,7 @@ export function xg2NameContainsGate(state: Board, playerId: PlayerId, gateText: 
   if (cmd) return state.players[playerId].command.some((c) => (getDefinition(state.definitions, c.cardId)?.features ?? []).includes(cmd[1]!));
   const m = /^カード名に[「｢]([^」｣]+)[」｣]を含む自軍ユニットがある$/.exec(gateText);
   if (!m) return null;
-  return areaCards(state, playerId).some((c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && cardName(state.definitions, c.cardId).includes(m[1]!));
+  return areaCards(state, playerId).some((c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && cardNameContains(cardName(state.definitions, c.cardId), m[1]!));
 }
 
 /** その場の効果で記録した、ターン限定のユニット（XG2-042・XG2-055 で出したユニット、XG2-061 を使ったプレイヤー）。 */

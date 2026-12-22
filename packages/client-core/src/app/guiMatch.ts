@@ -11,6 +11,7 @@
 // legal actions). The GUI only groups them, it never decides legality, and △
 // always lists every option so nothing the engine allows is unreachable.
 import type { EngineApi, GameAction, GameState } from "../engineApi";
+import { NAME_DECLARE_EFFECTS, namePickEntries, namePickHeading, seenEnemyNames, type NamePickStage } from "./namePick";
 import { CPU, HUMAN } from "../engineApi";
 import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
@@ -148,7 +149,7 @@ export type GuiView = {
  * `checkToggle`: checks / unchecks that card in a choose-any-number window (no move of its own until 確定).
  * `commit`: the moves a check window sends when a button is pressed (the checked picks, then the button's move).
  */
-type MenuItem = { option: ActionOption; index: number; payWith?: string; checkToggle?: string; commit?: GameAction[]; variantToggle?: string; variantCancel?: boolean };
+type MenuItem = { option: ActionOption; index: number; payWith?: string; checkToggle?: string; commit?: GameAction[]; variantToggle?: string; variantCancel?: boolean; namePickNav?: NamePickStage; namePickKey?: boolean };
 
 /**
  * 行の一覧のかわりに出す、カードを選ぶ窓（2026-12-17 試作）: 同じ操作の選び方が、選ぶカードだけ違うとき。
@@ -439,6 +440,8 @@ export class GuiMatch {
    * パワーゾーン等のように表示」）。`key` はその選択の束（違う選択になったら閉じている扱い）。
    */
   private pileOpen: { key: string; index: 0 | 1 } | null = null;
+  /** カード名を宣言する窓（XG2-011）で見ている画面（app/namePick.ts）。`key` はその選択（違う選択になったら最初の画面）。 */
+  private namePick: { key: string; stage: NamePickStage } | null = null;
   private variantPick: VariantPick | null = null;
   private variantChecked: string[] = [];
   private autoVariantCache: { version: number; pick: VariantPick | null } | null = null;
@@ -999,6 +1002,8 @@ export class GuiMatch {
 
   private dialogItems(): DialogItem[] {
     if (this.callPick) return this.callPickItems();
+    const namePick = this.namePickItems();
+    if (namePick) return namePick;
     const variant = this.activeVariant();
     if (variant) return this.variantItems(variant);
     if (this.checkMode()) return this.checkItems();
@@ -1041,6 +1046,101 @@ export class GuiMatch {
     const orderIds = this.state().pendingEffectChoice?.deckOrderMeta?.ids;
     if (orderIds) items.sort((a, b) => orderIds.indexOf((a as { id: string }).id) - orderIds.indexOf((b as { id: string }).id));
     return [...items, ...buttons, ...pass];
+  }
+
+  // ------------------------------------------------------------ card-name declaration (XG2-011, 2026-12-22)
+
+  /** カード名を宣言する窓なら、その選択を表す鍵。ほかの窓は null。 */
+  private namePickKey(): string | null {
+    const pending = this.state().pendingEffectChoice;
+    if (!pending || pending.playerId !== HUMAN || !NAME_DECLARE_EFFECTS.has(pending.effectId) || !this.humanActive()) return null;
+    return `${pending.effectId}:${pending.sourceInstanceId ?? ""}:${this.state().turn}:${pending.validInstanceIds.length}`;
+  }
+
+  /** カード名を宣言する窓で見ている画面（最初は相手が見せたカードの画面）。 */
+  private namePickStage(): NamePickStage | null {
+    const key = this.namePickKey();
+    if (!key) return null;
+    if (this.namePick?.key !== key) this.namePick = { key, stage: { stage: "top" } };
+    return this.namePick.stage;
+  }
+
+  /** カード名を宣言する窓のボタン（名前・文字・作品・戻る、最後に「宣言しない」）。 */
+  private namePickItems(): DialogItem[] | null {
+    const stage = this.namePickStage();
+    if (!stage) return null;
+    const state = this.state();
+    const pending = state.pendingEffectChoice!;
+    const all = this.allItems();
+    const byName = new Map<string, MenuItem[]>();
+    const pass: DialogItem[] = [];
+    for (const item of all) {
+      const action = item.option.action;
+      if (action.type === "resolve_effect_choice") {
+        const list = byName.get(action.instanceId) ?? [];
+        list.push(item);
+        byName.set(action.instanceId, list);
+      } else if (PASS_LIKE.test(action.type)) pass.push({ kind: "button", items: [item] });
+    }
+    const buttons: DialogItem[] = [];
+    for (const entry of namePickEntries(this.engine, state, HUMAN, pending.validInstanceIds, stage)) {
+      if (entry.kind === "name") {
+        const items = byName.get(entry.name);
+        if (items) buttons.push({ kind: "button", items: items.map((i) => ({ ...i, option: { ...i.option, label: entry.label } })) });
+      } else {
+        const nav: MenuItem = { option: { label: entry.label, action: { type: "name_pick_nav" } as unknown as GameAction }, index: -1, namePickNav: entry.next, ...(entry.key ? { namePickKey: true } : {}) };
+        buttons.push({ kind: "button", items: [nav] });
+      }
+    }
+    return [...buttons, ...pass];
+  }
+
+  /**
+   * カード名を宣言する窓の文字ボタンを横に並べた配置。文字ボタンがないとき、窓に入りきらないときは null（いつもの行の並び）。
+   * ボタンの番号は上から順のまま（タップは hitTestGui が rect で見る）。
+   */
+  private namePickKeyGrid(
+    buttonItems: DialogItem[],
+    top: number,
+    x: number,
+    w: number,
+    room: number,
+    wrap: WrapOptions,
+    cursorIndex: number,
+  ): { rows: MenuRowView[]; height: number } | null {
+    if (!buttonItems.some((b) => b.items[0]?.namePickKey)) return null;
+    const rowH = menuRowHeight(this.geometry);
+    const gap = 4;
+    const rows: MenuRowView[] = [];
+    let cx = x;
+    let cy = top;
+    let inKeys = false;
+    buttonItems.forEach((item, index) => {
+      const label = item.items[0]!.option.label;
+      const selected = index === cursorIndex;
+      if (item.items[0]!.namePickKey) {
+        const kw = Math.max(Math.round(rowH * 1.5), Math.ceil(measureText(label, this.geometry.fontPx)) + 16);
+        if (!inKeys) {
+          cx = x;
+          inKeys = true;
+        } else if (cx + kw > x + w) {
+          cx = x;
+          cy += rowH + gap;
+        }
+        rows.push({ text: label, selected, rect: { x: cx, y: cy, w: kw, h: rowH } });
+        cx += kw + gap;
+        return;
+      }
+      if (inKeys) {
+        cy += rowH + gap;
+        inKeys = false;
+      }
+      rows.push({ text: fitLineKeepTail(label, wrap), selected, rect: { x, y: cy, w, h: rowH } });
+      cy += rowH;
+    });
+    if (inKeys) cy += rowH + gap;
+    const height = cy - top;
+    return height <= room ? { rows, height } : null;
   }
 
   // ------------------------------------------------------------ popups
@@ -1340,6 +1440,13 @@ export class GuiMatch {
 
   private runItems(items: MenuItem[], title: string): StepResult | null {
     const first = items[0];
+    if (first?.namePickNav) {
+      const key = this.namePickKey();
+      if (key) this.namePick = { key, stage: first.namePickNav };
+      this.dialogCursor = 0;
+      this.dialogOffset = 0;
+      return null;
+    }
     if (first?.checkToggle !== undefined) {
       if (first.checkToggle === "") this.draft = this.buildDraft([]);
       else this.toggleCheck(first.checkToggle);
@@ -2118,11 +2225,16 @@ export class GuiMatch {
       const questionLines = this.dialogQuestionLines(pending);
       const titleTexts = [...questionLines, ...(pending?.source ? [fitLine(`カード: ${pending.source}`, wrap)] : [])];
       // What the effect does, so a lone 「使う / 選ばない」 says what it asks (the side panel is off on a phone).
-      const effectTexts = pending?.detail ? wrapText(pending.detail, { ...wrap, maxLines: this.dialogEffectLines() }) : [];
+      // カード名を宣言する窓（XG2-011）: 読みで探す・作品から探す画面では、効果の文のかわりに今の入力（「読み: カメンライダー」）。
+      const pickStage = this.namePickStage();
+      const pickPending = pickStage ? state.pendingEffectChoice : undefined;
+      const pickHeading = pickStage && pickPending ? namePickHeading(pickStage, seenEnemyNames(state, HUMAN, pickPending.validInstanceIds).length) : null;
+      const effectTexts = pending?.detail && pickStage?.stage !== "kana" && pickStage?.stage !== "works" ? wrapText(pending.detail, { ...wrap, maxLines: this.dialogEffectLines() }) : [];
       let y = base.y + 4;
       const titleLines: PanelLine[] = [
         ...titleTexts.map((text, i) => ({ text, tone: (i < questionLines.length ? "accent" : "dim") as PanelTone })),
         ...effectTexts.map((text) => ({ text, tone: "body" as PanelTone })),
+        ...(pickHeading ? [{ text: fitLineKeepTail(pickHeading, wrap), tone: "body" as PanelTone }] : []),
       ].map((line) => {
         const placed = { ...line, rect: { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight } };
         y += g.lineHeight;
@@ -2238,11 +2350,16 @@ export class GuiMatch {
         cursor.index = buttonCursor;
         cursor.move(0);
       }
-      const buttons = this.boxRows(cursor, buttonItems.map((i) => i.items[0]!.option.label), y, base.x + 4, base.w - 8, wrap).map(
-        (row) => ({ ...row, selected: row.selected && buttonCursor >= 0 }),
-      );
-      y += buttons.length * rowH;
-      const below = Math.max(0, buttonItems.length - cursor.offset - cursor.rows);
+      // カード名を宣言する窓の文字ボタン（「カ」「メ」）は、行のかわりに小さなボタンを横に並べる（全部が窓に入るとき）。
+      const keyGrid = this.namePickKeyGrid(buttonItems, y, base.x + 4, base.w - 8, room * rowH, wrap, buttonCursor);
+      if (keyGrid) cursor.reset(buttonItems.length, buttonItems.length);
+      const buttons =
+        keyGrid?.rows ??
+        this.boxRows(cursor, buttonItems.map((i) => i.items[0]!.option.label), y, base.x + 4, base.w - 8, wrap).map(
+          (row) => ({ ...row, selected: row.selected && buttonCursor >= 0 }),
+        );
+      y += keyGrid ? keyGrid.height : buttons.length * rowH;
+      const below = keyGrid ? 0 : Math.max(0, buttonItems.length - cursor.offset - cursor.rows);
       if (cursor.offset > 0 || below > 0) {
         marks.push(...scrollMarks("rows", cursor.offset, below, "件", { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight }));
         y += g.lineHeight;

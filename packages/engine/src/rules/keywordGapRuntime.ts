@@ -1,3 +1,4 @@
+import { cardNameContains } from "@rangers-strike/cards";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 import { xg7CanDeployFromPower, xg7HandDeployCondition } from "./xg7/xg7Fields";
 import { hasScopedRestriction } from "../core/scopedModifiers";
@@ -379,7 +380,7 @@ export function beginTurnStartSwaps(
       const names = keyword.split("::")[1]?.split("_") ?? [];
       const handTargets = player.hand.filter((h) => {
         const def = getDefinition(state.definitions, h.cardId);
-        return names.some((n) => (def?.name ?? "").includes(n));
+        return names.some((n) => cardNameContains(def?.name, n));
       });
       if (handTargets.length === 0) continue;
       const opened = openEffectChoice(state, {

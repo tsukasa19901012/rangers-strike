@@ -15,6 +15,7 @@
  * - `rk9EffectiveSp`: RK-181 の「SP1/5」（rules/legend3/fieldEffects.ts）。
  * 継続効果の判定（RK-171・RK-173・RK-175・RK-177・RK-182）は rules/rk/rk9Fields.ts。構成は rules/rk/rk8UnitEffects.ts と同じ。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -490,7 +491,7 @@ export const PUT_ON_MF_EFFECT_ID = "rk174_put_on_mf";
 
 function applyPutOn(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = fieldUnits(state, ctx.playerId)
-    .filter((c) => cardName(state.definitions, c.cardId).includes("RF"))
+    .filter((c) => cardNameContains(cardName(state.definitions, c.cardId), "RF"))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk174:no_targets" };
   return {
@@ -523,7 +524,7 @@ CHOICE_RESOLVERS[PUT_ON_RF_EFFECT_ID] = (state, playerId, instanceId) => {
   const returned = patchPlayer(taken.state, playerId, (p) => ({ ...p, hand: [...p.hand, taken.card] }));
   const log = logFor(state, playerId, "RK-174", `${PUT_ON_RF_EFFECT_ID}:${cardName(state.definitions, taken.card.cardId)}`);
   const mf = returned.players[playerId].power
-    .filter((c) => !c.faceDown && isUnitCard(returned, c.cardId) && cardName(returned.definitions, c.cardId).includes("MF"))
+    .filter((c) => !c.faceDown && isUnitCard(returned, c.cardId) && cardNameContains(cardName(returned.definitions, c.cardId), "MF"))
     .map((c) => c.instanceId);
   if (mf.length === 0) return { state: proceed(putOnToPower(returned, playerId, pending.sourceInstanceId), pending), log };
   return {

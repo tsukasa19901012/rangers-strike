@@ -1,7 +1,7 @@
 // Test-only: the real engine from TypeScript sources, shaped as EngineApi.
 import * as engine from "@rangers-strike/engine";
 import * as cards from "@rangers-strike/cards";
-import { getEffectLabel, starterDecks } from "@rangers-strike/cards";
+import { cardNameReading, cardNameRuby, getEffectLabel, starterDecks } from "@rangers-strike/cards";
 import { createDeckApi, type DeckRuleFunctions } from "../data/deckApi";
 import type { EngineApi } from "../engineApi";
 import { MemoryKeyValueStore, stateSizeMemoryProbe } from "../platform/memory";
@@ -12,6 +12,8 @@ export const testEngine: EngineApi = {
   ...engine,
   getEffectLabel,
   starterDecks,
+  cardNameReading,
+  cardNameRuby,
   deckApi: createDeckApi({ ...cards, catalog: cards.fullPlayableCatalog } as unknown as DeckRuleFunctions),
 } as unknown as EngineApi;
 
