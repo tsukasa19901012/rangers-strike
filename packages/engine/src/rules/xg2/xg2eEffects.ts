@@ -47,7 +47,7 @@ import { registerXg2FieldAbility, registerXg2MountedVehicleEnter } from "./xg2dE
 import { XG2_ZONE_COMMAND, costNumber, metaOf, ownTurn, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { registerDeckRevealStep, revealWithSwaps, swapsBeforeResolve, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -228,6 +228,8 @@ registerXg2Choice(LASER_EFFECT_ID, {
       const card = p.deck.find((c) => c.instanceId === instanceId);
       return card ? { ...p, deck: [...p.deck.filter((c) => c.instanceId !== instanceId), card] } : p;
     });
+    // オモテにしたカードは公開情報（【ワープ】・分身魔球でかわりにオモテにしたカードも、ここで見せる）。
+    next = recordReveal(next, { playerId, ownerId: enemyId, sourceCardId: "XG2-084", effectLabel: "バビロスレーザー", from: "deck_top", matched: ids.length > 0, cards: revealedCards([top], "deck_bottom") });
     return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-084", `${LASER_EFFECT_ID}:${top.cardId}:${ids.length}`) };
   },
   skip: simpleSkipXg2(),
@@ -536,13 +538,24 @@ xg2Hook("comboEnter", (state, playerId, card) => {
   if (!ownTurn(state, playerId)) return state;
   if (!state.players[playerId].operation.some((c) => isSameCardIdentity(c.cardId, "XG2-100"))) return state;
   if (!isUnit(state, card.cardId) || !featuresNow(state, playerId, card).includes("メカ")) return state;
+  if (!state.players[playerId].deck[0]) return state;
+  // グランナスカ【ワープ】・SR-006【分身魔球】: オモテにする前に割り込める（2026-12-22 グランナスカの横展開）。
+  const ctx: ZenAkuCtx = { playerId, phasePlayerId: state.activePlayer, sourceCardId: "XG2-100", sourceInstanceId: card.instanceId, unitInstanceId: card.instanceId };
+  return revealWithSwaps(state, playerId, ctx, 1, ZEN_AKU_SWAPS, zenAkuReveal);
+});
+
+const ZEN_AKU_SWAPS = "xg2_100_swaps";
+type ZenAkuCtx = DeckRevealStepCtx & { unitInstanceId: string };
+function zenAkuReveal(state: GameState, ctx: ZenAkuCtx): GameState {
+  const playerId = ctx.playerId;
   const top = state.players[playerId].deck[0];
   if (!top) return state;
   let next = patchPlayer(state, playerId, (p) => ({ ...p, deck: [...p.deck.slice(1), top] }));
-  if (isUnit(state, top.cardId)) next = addTurnEntry(next, XG2_ZENTOAKU_KEY, playerId, card.instanceId);
+  if (isUnit(state, top.cardId)) next = addTurnEntry(next, XG2_ZENTOAKU_KEY, playerId, ctx.unitInstanceId);
   next = recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "XG2-100", effectLabel: "善と悪", from: "deck_top", matched: isUnit(state, top.cardId), cards: revealedCards([top], "deck_bottom") });
   return { ...next, log: [...next.log, logFor(state, playerId, "XG2-100", `xg2_100_reveal:${top.cardId}`)] };
-});
+}
+registerDeckRevealStep(ZEN_AKU_SWAPS, zenAkuReveal);
 
 // ---------------------------------------------------------------------------
 // XG2-101 ハカイダー【ハカイダーショット】（RC）「敵軍バトルエリアから、特徴「メカ」を持つ、SユニットまたはMユニットを1体選び撃破してもよい。」

@@ -84,7 +84,9 @@ export const ACTION_LABELS: Record<string, string> = {
  */
 const LOG_LABELS: Record<string, string> = {
   attack_hold_choice: "アタック時にホールドするコマンドの数を選ぶ",
+  attack_reveal_swaps: "アタックでオモテにする山札の上に割り込む（【ワープ】・【超忍法・分身魔球】）",
   command_payment: "カウンターのコマンドを支払う",
+  counter_reveal_swaps: "カウンターでオモテにする山札の上に割り込む（【ワープ】・【超忍法・分身魔球】）",
   command_payment_cancel: "コマンドの支払いをやめた",
   damage_payment: "ダメージを支払った",
   machine_empire_choice: "アタックされたときの選択へ（【不滅のマシン帝国】・【ディオネを守る壁】）",

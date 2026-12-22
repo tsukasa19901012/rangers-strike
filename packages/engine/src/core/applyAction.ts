@@ -158,6 +158,7 @@ import { openXg5ConfineVentWindow, playXg5ConfineVent } from "../rules/xg5/xg5dE
 import { openXg1aStrikeReplacement } from "../rules/xg1/xg1aEffects";
 import { openXg1bSakanamaru, xg1bOnAttackDeclared } from "../rules/xg1/xg1bEffects";
 import { xg1cBlackFangOnRide, xg1cOnAttackDeclared } from "../rules/xg1/xg1cEffects";
+import { openAttackRevealSwaps, registerAttackRerun } from "../rules/attackRevealSwaps";
 import { applyXg3AfterAction } from "../rules/xg3/xg3Effects";
 import { gatedAfterAction } from "../rules/setHookGates";
 import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "../rules/deckSearchReveal";
@@ -453,7 +454,7 @@ import {
 } from "../rules/fieldActivatedAbilities";
 import { applyShinobiBallRequiredDefender } from "../rules/batch06FieldEffects";
 import { blockedByRevealGate, openRevealGate } from "../rules/revealGate";
-import { gateRevealSwaps } from "../rules/promo/promoRegistry";
+import { deckRevealSwapsFirst, gateRevealSwaps, registerDeckRevealStep, type DeckRevealStepCtx } from "../rules/promo/promoRegistry";
 import { applySuperBrainDraw } from "../effects/drawEffects";
 import { noteChosenEffectOption } from "../log/choiceOptionLabels";
 import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effectStep";
@@ -1243,6 +1244,45 @@ export function applyAction(
   const key = `apply:${options?.trustLegality ? "T" : ""}${JSON.stringify(action)}`;
   return memoizeInSearch(state, key, () => applyActionUncached(state, action, options));
 }
+
+/** RK-172 ルリオオカミ・XG2-061 リョクオオザルの効果の後（バトルは行われない／反応の窓／バトルの解決）。 */
+function finishBattleCounter(
+  definitions: GameState["definitions"],
+  playerId: PlayerId,
+  counterCardId: string,
+  pending: PendingBattle,
+  result: { state: GameState; cancel: boolean; detail: string },
+): ActionResult {
+  const log = buildLogEntry(playerId, "play_counter", counterCardId, definitions, result.detail);
+  const nextPending: PendingBattle = result.cancel ? { ...pending, battleCancelled: true } : pending;
+  if (
+    !result.cancel &&
+    hasBattleCounterReactions(
+      { ...result.state, activePlayer: pending.attackerPlayerId },
+      playerId,
+      pending.defenderInstanceId,
+      pending.attackerPlayerId,
+      pending.attackerInstanceId,
+    )
+  ) {
+    return ok(clearCounterHoldReady({ ...result.state, pendingBattle: nextPending, activePlayer: playerId }, playerId), log);
+  }
+  const resolved = emitBattleDeclaredAndResolve(clearCounterHoldReady(result.state, playerId), nextPending);
+  return {
+    ok: true,
+    state: { ...resolved.state, log: [...resolved.state.log, log, resolved.log], winner: checkWinner(resolved.state) },
+  };
+}
+
+const RURI_SWAPS = "rk172_ruri_swaps";
+type RuriSwapCtx = DeckRevealStepCtx & { pending: PendingBattle; counterCardId: string };
+registerDeckRevealStep(RURI_SWAPS, (state: GameState, ctx: RuriSwapCtx) => {
+  const result = applyRk9RuriOokami(state, ctx.playerId, ctx.pending);
+  const out = finishBattleCounter(state.definitions, ctx.playerId, ctx.counterCardId, ctx.pending, result);
+  return out.ok ? out.state : state;
+});
+
+registerAttackRerun((s, a) => applyAction(s, a));
 
 /** 実際に計算した applyAction の回数（探索の使い回しは数えない）。CPU の読みの量を、時間ではなく計算の回数で区切るのに使う。 */
 let engineWork = 0;
@@ -3543,26 +3583,16 @@ function applyActionCore(
               discard: [...player.discard, { instanceId: action.instanceId, cardId: counterCardId }],
             }),
           };
-          const result = isXg2BattleCounterCard(counterCardId) ? applyXg2BattleCounter(used, playerId, action.instanceId) : applyRk9RuriOokami(used, playerId, pending);
-          const log = buildLogEntry(playerId, "play_counter", counterCardId, state.definitions, result.detail);
-          const nextPending: PendingBattle = result.cancel ? { ...pending, battleCancelled: true } : pending;
-          if (
-            !result.cancel &&
-            hasBattleCounterReactions(
-              { ...result.state, activePlayer: pending.attackerPlayerId },
-              playerId,
-              pending.defenderInstanceId,
-              pending.attackerPlayerId,
-              pending.attackerInstanceId,
-            )
-          ) {
-            return ok(clearCounterHoldReady({ ...result.state, pendingBattle: nextPending, activePlayer: playerId }, playerId), log);
+          // XG5-085【ワープ】・SR-006【分身魔球】: ルリオオカミでオモテにする3枚に割り込めるなら先に開き、済んだら続ける（2026-12-22）。
+          if (!isXg2BattleCounterCard(counterCardId)) {
+            const ctx: RuriSwapCtx = { playerId, phasePlayerId: pending.attackerPlayerId, sourceCardId: counterCardId, sourceInstanceId: action.instanceId, pending, counterCardId };
+            const count = Math.min(3, used.players[playerId].deck.length);
+            const opened = count > 0 ? deckRevealSwapsFirst({ ...clearCounterHoldReady(used, playerId), pendingBattle: undefined }, playerId, ctx, count, RURI_SWAPS) : null;
+            // 使った記録（play_counter）は割り込みの後、効果を解決するときに残す（リプレイで二重に出さない）。
+            if (opened) return ok(opened, buildSimpleLogEntry(playerId, "counter_reveal_swaps", action.instanceId));
           }
-          const resolved = emitBattleDeclaredAndResolve(clearCounterHoldReady(result.state, playerId), nextPending);
-          return {
-            ok: true,
-            state: { ...resolved.state, log: [...resolved.state.log, log, resolved.log], winner: checkWinner(resolved.state) },
-          };
+          const result = isXg2BattleCounterCard(counterCardId) ? applyXg2BattleCounter(used, playerId, action.instanceId) : applyRk9RuriOokami(used, playerId, pending);
+          return finishBattleCounter(state.definitions, playerId, counterCardId, pending, result);
         }
         // RK-085 ガードベント: そのバトルは行われない。そして、アタックされたユニットの必要パワー以下の敵軍ユニットを撃破する（rules/rk/rk5UnitEffects.ts）。
         if (counterCardId && isRk5BattleCounterCard(counterCardId)) {
@@ -4555,6 +4585,11 @@ function applyActionCore(
       ) {
         return fail("invalid_target");
       }
+      // XG5-085【ワープ】・SR-006【分身魔球】: ミラージュビーム・墨攻撃でオモテにする山札の上に割り込むなら、先にその選択を開き、
+      // 済んだらこのアタックをやり直す（rules/attackRevealSwaps.ts）。
+      const revealSwaps = openAttackRevealSwaps(state, action, attackerFound.card, defenderFound.card, wingAttackFromRush);
+      if (revealSwaps) return ok(revealSwaps, buildSimpleLogEntry(playerId, "attack_reveal_swaps", action.attackerInstanceId));
+      if (state.attackRevealSwaps) state = { ...state, attackRevealSwaps: undefined };
       state = clearBakiBakiExtraAttack(state, playerId, action.attackerInstanceId);
 
       const miragePrep = prepareMirageBeamForBattle(

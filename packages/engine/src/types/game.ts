@@ -275,6 +275,8 @@ export type PendingBattle = {
   /** XG3-091【パルセイバー】・XG3-097【キャプテンルーレット】のバトルの前の処理を済ませた（rules/xg3/xg3eEffects.ts）。 */
   xg3PulseDone?: boolean;
   xg3RouletteDone?: boolean;
+  /** XG3-097【キャプテンルーレット】でオモテにする山札の上への割り込み（XG5-085【ワープ】・SR-006【分身魔球】）を済ませた。 */
+  xg3RouletteSwapsDone?: boolean;
   /** XG3-097【キャプテンルーレット】: お互いにこの数字でバトルする。 */
   xg3Values?: { attacker: number; defender: number };
   /** RS-006: バトルキャンセル、守り側はラッシュに戻る */
@@ -1467,6 +1469,11 @@ export type GameState = {
    * アタック宣言からそのアタックの処理が終わる（次の宣言のタイミング）まで有効。
    */
   counterLockedPlayerId?: PlayerId;
+  /**
+   * アタックでオモテにする山札の上（RS-131【ミラージュビーム】・XG1-045【墨攻撃】）への割り込み（XG5-085【ワープ】・SR-006【分身魔球】）を
+   * done 件済ませて、そのアタックをやり直しているところ（rules/attackRevealSwaps.ts）。やり直しが済んだら消す。
+   */
+  attackRevealSwaps?: { attackerInstanceId: string; done: number };
   /** ターンプレイヤーが選んだ反応窓の解決順（フレーム ID）。 */
   reactionResolutionOrder?: string[];
   players: Record<PlayerId, PlayerState>;

@@ -8,11 +8,13 @@
  * 【ワープ】せずに山札の下に戻った（RS-367 ゾロー兵だけ対応していた）。
  *
  * 本文に「山札の上から…オモテにする」があるカードを全部、お互いの山札の上にグランナスカを置いた盤面で使い、グランナスカを
- * オモテにした（公開の記録に出た）なら【ワープ】の確認が開いたことを確かめる。
+ * オモテにした（公開の記録に出た）なら【ワープ】の確認が開いたことを確かめる。出したときは、山札の上から次の1枚がかわりにオモテになり、
+ * 元の効果がそれを使い、グランナスカをオモテにしたカードとして使っていないことも確かめる（sweep/warpReplacement.ts。利用者の依頼 2026-12-22）。
  */
 import { describe, expect, it } from "vitest";
 import { revealNotices } from "../rules/revealNotice";
 import type { GameState, PlayerId } from "../types/game";
+import { WarpReplacementTracker } from "./warpReplacement";
 import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, type DriveResult, type Probe } from "./effectBoard";
 
 const TOP = /山札の(一番)?上から[^。]*?オモテに|その上から\d+枚をオモテ/;
@@ -26,11 +28,16 @@ const withGrannaska = (s: GameState): GameState => {
   return { ...s, players };
 };
 
-type Seen = { warped: boolean };
+type Seen = { warped: boolean; tracker: WarpReplacementTracker };
+const newSeen = (): Seen => ({ warped: false, tracker: new WarpReplacementTracker() });
 const probe = (seen: Seen): Probe => ({
-  afterAction: (_b, after) => {
+  afterAction: (before, after) => {
+    seen.tracker.observe(before);
+    seen.tracker.observe(after);
     if (after.pendingEffectChoice?.effectId?.startsWith("xg5_085_warp")) seen.warped = true;
   },
+  // 相手（player2）の山札のグランナスカも出す（かわりのカードを確かめるため）
+  react: (s, actions) => (s.pendingEffectChoice?.effectId?.startsWith("xg5_085_warp") ? actions.find((a) => a.type === "confirm_effect_choice") : undefined),
 });
 
 function revealedGrannaska(o: DriveResult): boolean {
@@ -44,7 +51,7 @@ function runs(cardId: string): Array<{ where: string; o: DriveResult; seen: Seen
   const d = targets.find((x) => x.id === cardId)!;
   const out: Array<{ where: string; o: DriveResult; seen: Seen }> = [];
   const go = (where: string, f: (p: Probe) => DriveResult) => {
-    const seen: Seen = { warped: false };
+    const seen = newSeen();
     out.push({ where, o: f(probe(seen)), seen });
   };
   if (d.type === "operation") {
@@ -55,7 +62,7 @@ function runs(cardId: string): Array<{ where: string; o: DriveResult; seen: Seen
   go("enter", (p) => checkEnterBattle(d, "first", undefined, withGrannaska, p));
   const seens: Seen[] = [];
   for (const a of checkActivations(d, "first", withGrannaska, () => {
-    const seen: Seen = { warped: false };
+    const seen = newSeen();
     seens.push(seen);
     return probe(seen);
   })) {
@@ -70,8 +77,13 @@ describe("山札をオモテにする効果で、オモテになったグラン�
   });
   for (const d of targets) {
     it(`${d.id} ${d.name}: グランナスカをオモテにしたら【ワープ】の確認が開く`, () => {
-      const missed = runs(d.id).filter((r) => revealedGrannaska(r.o) && !r.seen.warped).map((r) => r.where);
+      const all = runs(d.id);
+      const missed = all.filter((r) => revealedGrannaska(r.o) && !r.seen.warped).map((r) => r.where);
       expect(missed).toEqual([]);
+      // 出したら、山札の上から次の1枚がかわりにオモテになり、元の効果がそれを使う（グランナスカは使わない）
+      const notReplaced = all.flatMap((r) => (r.o.state ? r.seen.tracker.problems(r.o.state).map((p) => `${r.where}: ${p}`) : []));
+      expect(notReplaced).toEqual([]);
+      if (all.some((r) => r.seen.warped)) expect(all.reduce((n, r) => n + r.seen.tracker.replacementCount, 0)).toBeGreaterThan(0);
     });
   }
 });
