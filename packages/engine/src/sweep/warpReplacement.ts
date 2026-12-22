@@ -21,6 +21,8 @@ type Warp = {
   grannaska: string;
   /** 出したらかわりにオモテになるカード（山札が足りなければ無し）。 */
   replacement?: string;
+  /** かわりのカードもグランナスカか（それなら続けて【ワープ】の確認が開くはず）。 */
+  replacementIsGrannaska?: boolean;
   /** 出した（確定した）か。見送ったら確かめない。 */
   taken?: boolean;
   /** 確認が開いた時点の公開の記録の番号（これより後が出した後の記録）。 */
@@ -66,6 +68,7 @@ export class WarpReplacementTracker {
         owner: c.playerId,
         grannaska,
         replacement: below >= 0 ? deck[below]?.instanceId : undefined,
+        replacementIsGrannaska: below >= 0 && deck[below]?.cardId === "XG5-085",
         seq: s.lastReveal?.seq ?? 0,
         shown: new Set(),
       };
@@ -78,6 +81,18 @@ export class WarpReplacementTracker {
   /** 【ワープ】で出して、かわりにオモテになるカードがあった回数（確かめた数）。 */
   get replacementCount(): number {
     return this.warps.filter((w) => w.taken && w.replacement).length;
+  }
+
+  /** かわりにオモテになったグランナスカで、続けて【ワープ】の確認が開いた回数。 */
+  get chainCount(): number {
+    return this.warps.filter((w) => this.warps.some((p) => p.taken && p.replacement === w.grannaska)).length;
+  }
+
+  /** 出したあと、かわりにオモテになったのもグランナスカなのに、続けて【ワープ】の確認が開かなかったもの。 */
+  chainProblems(): string[] {
+    return this.warps
+      .filter((w) => w.taken && w.replacement && w.replacementIsGrannaska && !this.warps.some((x) => x.grannaska === w.replacement))
+      .map((w) => `${w.replacement}: the Grannaska turned face up in place of ${w.grannaska} could not warp`);
   }
 
   /** 【ワープ】で出した回数。 */

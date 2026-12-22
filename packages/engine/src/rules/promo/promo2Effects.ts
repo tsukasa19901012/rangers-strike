@@ -718,7 +718,7 @@ registerPromoChoice(
 //  そうしたとき、自軍山札の上から1枚をオモテにして、かわりに効果の対象にする。」
 // オモテにするカードの中にグランナスカがあれば、その持ち主に【ワープ】を先に確かめる（見送れば同じカードに分身魔球。page-2220 Q1・page-811 Q1）。
 // 出したら、オモテにする範囲のすぐ下のカード（山札の上から次の1枚）をグランナスカの位置に置き、元の効果はそれを対象にする。
-// かわりにオモテにしたカードには【ワープ】も分身魔球も割り込ませない（最初にオモテにしたカード ids だけを確かめる）。
+// かわりにオモテにしたカードにも、同じ位置でもう一度【ワープ】・分身魔球が割り込める（ids に足す。2026-12-22 利用者の決定）。
 // 利用者の報告（2026-12-22 ?s=uGt4hc3C）: 乗車拒否でオモテにしたグランナスカがワープせずに山札の下に戻っていた（ゾロー兵だけ対応していた）。
 const BUNSHIN_EACH = "sr006_bunshin_makyu_each";
 const WARP_EACH = "xg5_085_warp_each";
@@ -735,7 +735,7 @@ function openRevealEach(state: GameState, meta: BunshinEachMeta, resume?: Pendin
   const p = state.players[playerId];
   const top = p.deck[meta.i];
   if (!top || meta.i >= meta.count) return null;
-  // かわりにオモテにしたカード（最初の ids にないもの）には割り込ませない。
+  // 割り込めるのは、オモテにしたカード（最初の ids と、【ワープ】でかわりにオモテにしたカード）だけ。分身魔球で置いた手札のカードには割り込ませない。
   if (meta.ids && !meta.ids.includes(top.instanceId)) return null;
   let choice: PendingEffectChoice | null = null;
   if (isWarpTarget(state, meta, top)) {
@@ -842,9 +842,15 @@ registerPromoChoice(WARP_EACH, () => ({ error: "invalid_target" }), undefined, (
   });
   const rushed = finalizeEffectRush(next, playerId, [self.instanceId], pending.phasePlayerId);
   next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs, logFor(state, playerId, "XG5-085", `${WARP_EACH}:${self.instanceId}`)] };
-  // かわりに置いたカードは次へ進む（ids にないので割り込まない）。山札が足りず置けなければ、この位置から次を見る。
-  const nextMeta = replacement ? meta : { ...meta, i: meta.i - 1, count: meta.count - 1 };
-  return nextBunshinEach(next, nextMeta, pending.resumeChoice);
+  // かわりにオモテにしたカードも「オモテになった」カードなので、同じ位置でもう一度割り込める（それもグランナスカなら続けて【ワープ】、
+  // そうでなければ分身魔球。利用者の決定 2026-12-22「1でお願い」）。山札が足りず置けなければ、この位置から次を見る。
+  if (replacement) {
+    const again = { ...meta, ids: [...(meta.ids ?? []), replacement.instanceId], warpDone: undefined };
+    const opened = openRevealFrom(next, again, pending.resumeChoice);
+    if (opened) return { state: opened };
+    return finishRevealEach(next, again, pending.resumeChoice);
+  }
+  return nextBunshinEach(next, { ...meta, i: meta.i - 1, count: meta.count - 1 }, pending.resumeChoice);
 });
 
 registerPromoChoice(

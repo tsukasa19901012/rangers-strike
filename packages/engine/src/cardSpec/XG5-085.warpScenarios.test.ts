@@ -65,12 +65,34 @@ function run(start: GameState, first?: GameAction, pick?: Pick): Ran {
     tracker.observe(s);
   }
   if (process.env.WARP_DEBUG) console.log("DBG", JSON.stringify(s.log.slice(-14)), JSON.stringify(revealNotices(s).map((n) => n.cards.map((c) => c.instanceId))));
-  return { warped, state: s, rushed, replaced: tracker.problems(s), replacedChecked: tracker.replacementCount };
+  return { warped, state: s, rushed, replaced: tracker.problems(s), replacedChecked: tracker.replacementCount, chained: tracker.chainCount, notChained: tracker.chainProblems() };
 }
-type Ran = { warped: boolean; state: GameState; rushed: Set<string>; replaced: string[]; replacedChecked: number };
+type Ran = { warped: boolean; state: GameState; rushed: Set<string>; replaced: string[]; replacedChecked: number; chained: number; notChained: string[] };
 
 const BIG_L = sUnit("SPEC-L", { size: "L", bp: 3000 });
 const grannaska = (suf = "g") => inst("XG5-085", suf);
+
+/**
+ * 続けて【ワープ】の確認（利用者の決定 2026-12-22「1でお願い。横展開確認のテストも追加して。」）: 山札の上にグランナスカを6枚積み、
+ * かわりにオモテになったのもグランナスカにする。それも「オモテになった」カードなので、続けて【ワープ】の確認が開く。
+ */
+let chainMode = false;
+const tops = () => (chainMode ? [grannaska(), ...Array.from({ length: 5 }, (_, i) => grannaska(`c${i}`))] : [grannaska()]);
+/** 同じテストを、グランナスカ1枚の盤面と、続けて【ワープ】する盤面（6枚積み）の両方で行う。 */
+function both(name: string, fn: () => void): void {
+  it(name, () => {
+    chainMode = false;
+    fn();
+  });
+  it(`${name}（かわりにオモテになったグランナスカも続けて【ワープ】できる）`, () => {
+    chainMode = true;
+    try {
+      fn();
+    } finally {
+      chainMode = false;
+    }
+  });
+}
 const zoneOfIn = (s: GameState, pid: PlayerId, id: string) =>
   (["hand", "deck", "rush", "battle", "discard", "power", "command", "operation"] as const).find((z) =>
     (s.players[pid][z] as CardInstance[]).some((c) => c.instanceId === id),
@@ -86,7 +108,11 @@ function expectWarped(r: Ran, owner: PlayerId, id = "XG5-085:g"): void {
   expect([...r.rushed]).toContain(id);
   expect(zoneOfIn(r.state, owner, id)).not.toBe("deck");
   expect(r.replaced).toEqual([]);
+  expect(r.notChained).toEqual([]);
+  if (chainMode && !noChainCheck) expect(r.chained, "the Grannaska turned face up in place did not warp").toBeGreaterThan(0);
 }
+/** シャッフルしてからオモテにするもの等、かわりのカードがグランナスカになるか決まらないテスト。 */
+let noChainCheck = false;
 
 /** DSL の grant_keyword を、場のカード src の効果として直接使う（発動の条件を盤面でそろえたもの）。 */
 function useKeyword(s: GameState, cardId: string, srcId: string, keyword: string): GameState {
@@ -137,11 +163,11 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     { id: "XG7-001", keyword: "xg7::XG7-001::ranger_key", owner: "player1" },
   ];
   for (const c of direct) {
-    it(`${c.id}: オモテにしたグランナスカを【ワープ】でラッシュエリアに出せる`, () => {
+    both(`${c.id}: オモテにしたグランナスカを【ワープ】でラッシュエリアに出せる`, () => {
       const src = inst(c.id, "src");
       let s = p1Battle(
-        { [c.zone ?? "battle"]: [src], deck: [grannaska(), ...deckCards(6)] },
-        { battle: [inst("TST-UNIT-0", "e5"), inst("TST-UNIT-0", "e6")], deck: [grannaska(), ...deckCards(6, "e")] },
+        { [c.zone ?? "battle"]: [src], deck: [...tops(), ...deckCards(6)] },
+        { battle: [inst("TST-UNIT-0", "e5"), inst("TST-UNIT-0", "e6")], deck: [...tops(), ...deckCards(6, "e")] },
         [BIG_L],
       );
       // 両方の山札の上にグランナスカ（持ち主でない側は別の instanceId にする）
@@ -157,21 +183,21 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
   }
 
   // ---- オペレーション ----
-  it("RM-004 巨獣特捜: 自軍ダメージの数だけ敵軍山札をオモテにするとき【ワープ】できる（敵軍のグランナスカ）", () => {
-    let s = p1Battle({ operation: [inst("RM-004", "op")], power: damage(2) }, { deck: [grannaska(), ...deckCards(6, "e")] });
+  both("RM-004 巨獣特捜: 自軍ダメージの数だけ敵軍山札をオモテにするとき【ワープ】できる（敵軍のグランナスカ）", () => {
+    let s = p1Battle({ operation: [inst("RM-004", "op")], power: damage(2) }, { deck: [...tops(), ...deckCards(6, "e")] });
     s = useKeyword(s, "RM-004", "RM-004:op", "rm1::RM-004::kyoju_tokuso");
     expectWarped(run(s), "player2");
   });
 
-  it("RS-607 ファルコンサモナー: 1回ごとにオモテにするとき【ワープ】できる", () => {
-    let s = p1Battle({ operation: [inst("RS-607", "op")], deck: [grannaska(), ...deckCards(6)] }, { damage: 2 } as Partial<GameState["players"]["player2"]>);
+  both("RS-607 ファルコンサモナー: 1回ごとにオモテにするとき【ワープ】できる", () => {
+    let s = p1Battle({ operation: [inst("RS-607", "op")], deck: [...tops(), ...deckCards(6)] }, { damage: 2 } as Partial<GameState["players"]["player2"]>);
     s = useKeyword(s, "RS-607", "RS-607:op", "set9a::RS-607::falcon_summoner");
     expectWarped(run(s), "player1");
   });
 
   for (const id of ["RK-252", "PK-013"]) {
-    it(`${id} 変身音叉 音角: 敵軍山札の上をオモテにするほうを選ぶと【ワープ】できる（敵軍のグランナスカ）`, () => {
-      let s = p1Battle({ operation: [inst(id, "op")] }, { deck: [grannaska(), ...deckCards(6, "e")] });
+    both(`${id} 変身音叉 音角: 敵軍山札の上をオモテにするほうを選ぶと【ワープ】できる（敵軍のグランナスカ）`, () => {
+      let s = p1Battle({ operation: [inst(id, "op")] }, { deck: [...tops(), ...deckCards(6, "e")] });
       s = useKeyword(s, id, `${id}:op`, "rk12::RK-252::onkaku");
       // 2つ目の効果（敵軍山札の上から1枚をオモテにする）を選ぶ
       const modes = s.pendingEffectChoice;
@@ -189,32 +215,32 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
   }
 
   // ---- 場にある間・アタック・バトル・ターンを終えるとき（ゲームの手順で起こす） ----
-  it("RS-131 メッツラー【ミラージュビーム】: アタックしてバトルするとき【ワープ】できる", () => {
-    const s = p1Battle({ battle: [inst("RS-131", "me")], deck: [grannaska(), ...deckCards(6)] }, { battle: [inst("TST-UNIT-0", "e")] });
+  both("RS-131 メッツラー【ミラージュビーム】: アタックしてバトルするとき【ワープ】できる", () => {
+    const s = p1Battle({ battle: [inst("RS-131", "me")], deck: [...tops(), ...deckCards(6)] }, { battle: [inst("TST-UNIT-0", "e")] });
     expectWarped(run(s, { type: "battle", playerId: "player1", attackerInstanceId: "RS-131:me", defenderInstanceId: "TST-UNIT-0:e" } as GameAction), "player1");
   });
 
-  it("XG1-045 イカファイア【墨攻撃】: 敵軍ユニットがアタックするとき、その持ち主の山札のグランナスカは【ワープ】できる", () => {
+  both("XG1-045 イカファイア【墨攻撃】: 敵軍ユニットがアタックするとき、その持ち主の山札のグランナスカは【ワープ】できる", () => {
     const s = st({
       activePlayer: "player2",
       player1: { battle: [inst("XG1-045", "ika")], deck: deckCards(6) },
-      player2: { battle: [inst("TST-UNIT-0", "a")], deck: [grannaska(), ...deckCards(6, "e")] },
+      player2: { battle: [inst("TST-UNIT-0", "a")], deck: [...tops(), ...deckCards(6, "e")] },
     });
     expectWarped(run(s, { type: "battle", playerId: "player2", attackerInstanceId: "TST-UNIT-0:a", defenderInstanceId: "XG1-045:ika" } as GameAction), "player2");
   });
 
-  it("XG3-097 キャプテントンボーグ【キャプテンルーレット】: 同じサイズのユニットにアタックするとき【ワープ】できる", () => {
+  both("XG3-097 キャプテントンボーグ【キャプテンルーレット】: 同じサイズのユニットにアタックするとき【ワープ】できる", () => {
     const s = p1Battle(
-      { battle: [inst("TST-UNIT-0", "a")], rush: [inst("XG3-097", "tb")], deck: [grannaska(), ...deckCards(6)] },
+      { battle: [inst("TST-UNIT-0", "a")], rush: [inst("XG3-097", "tb")], deck: [...tops(), ...deckCards(6)] },
       { battle: [inst("TST-UNIT-0", "e")] },
     );
     expectWarped(run(s, { type: "battle", playerId: "player1", attackerInstanceId: "TST-UNIT-0:a", defenderInstanceId: "TST-UNIT-0:e" } as GameAction), "player1");
   });
 
-  it("RK-172 ルリオオカミ（カウンター）: 自軍ユニットがアタックされたとき、3枚をオモテにする中のグランナスカは【ワープ】できる", () => {
+  both("RK-172 ルリオオカミ（カウンター）: 自軍ユニットがアタックされたとき、3枚をオモテにする中のグランナスカは【ワープ】できる", () => {
     const s = st({
       activePlayer: "player2",
-      player1: { battle: [inst("TST-UNIT-0", "d")], hand: [inst("RK-172", "ruri")], command: releasedCat("MA", 1), power: powerCards(5), deck: [grannaska(), ...deckCards(6)] },
+      player1: { battle: [inst("TST-UNIT-0", "d")], hand: [inst("RK-172", "ruri")], command: releasedCat("MA", 1), power: powerCards(5), deck: [...tops(), ...deckCards(6)] },
       player2: { battle: [inst("TST-UNIT-0", "a")], deck: deckCards(6, "e") },
     });
     const r = run(
@@ -230,10 +256,10 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(r, "player1");
   });
 
-  it("RS-299 VRVマスター【乗ってみないか？】: ラッシュエリアにある間、Sユニットをラッシュしたとき【ワープ】できる", () => {
+  both("RS-299 VRVマスター【乗ってみないか？】: ラッシュエリアにある間、Sユニットをラッシュしたとき【ワープ】できる", () => {
     const s = st({
       phase: "rush",
-      player1: { rush: [inst("RS-299", "vrv")], hand: [inst("TST-UNIT-0", "s")], power: powerCards(4), command: releasedCmds(3), deck: [grannaska(), ...deckCards(6)] },
+      player1: { rush: [inst("RS-299", "vrv")], hand: [inst("TST-UNIT-0", "s")], power: powerCards(4), command: releasedCmds(3), deck: [...tops(), ...deckCards(6)] },
       player2: { deck: deckCards(6, "e") },
     });
     const first = legal(s).find((a) => a.playerId === "player1" && JSON.stringify(a).includes("TST-UNIT-0:s"));
@@ -241,13 +267,13 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(run(s, first), "player1");
   });
 
-  it("RS-318 ドギー・クルーガー【出動指令】: 敵軍の DA ユニットがラッシュされたとき【ワープ】できる", () => {
+  both("RS-318 ドギー・クルーガー【出動指令】: 敵軍の DA ユニットがラッシュされたとき【ワープ】できる", () => {
     const DA = sUnit("SPEC-DA-S", { category: "DA" });
     const s = st(
       {
         phase: "rush",
         activePlayer: "player2",
-        player1: { rush: [inst("RS-318", "dk")], deck: [grannaska(), ...deckCards(6)] },
+        player1: { rush: [inst("RS-318", "dk")], deck: [...tops(), ...deckCards(6)] },
         player2: { hand: [inst("SPEC-DA-S", "da")], power: powerCards(4), command: releasedCat("DA", 2), deck: deckCards(6, "e") },
       },
       [DA],
@@ -257,11 +283,11 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(run(s, first), "player1");
   });
 
-  it("RS-490 三の槍マンマルバ幼体【予言】: 敵軍ターン中、敵軍ユニットがラッシュされたとき【ワープ】できる", () => {
+  both("RS-490 三の槍マンマルバ幼体【予言】: 敵軍ターン中、敵軍ユニットがラッシュされたとき【ワープ】できる", () => {
     const s = st({
       phase: "rush",
       activePlayer: "player2",
-      player1: { rush: [inst("RS-490", "mm")], deck: [grannaska(), ...deckCards(6)] },
+      player1: { rush: [inst("RS-490", "mm")], deck: [...tops(), ...deckCards(6)] },
       player2: { battle: fill(2, "eb"), hand: [inst("TST-UNIT-0", "r")], power: powerCards(4), command: releasedCmds(3), deck: deckCards(6, "e") },
     });
     const first = legal(s).find((a) => a.playerId === "player2" && JSON.stringify(a).includes("TST-UNIT-0:r"));
@@ -269,10 +295,10 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(run(s, first), "player1");
   });
 
-  it("RS-367 ゾロー兵【軍隊アリの遺伝子】: ラッシュしたとき【ワープ】できる", () => {
+  both("RS-367 ゾロー兵【軍隊アリの遺伝子】: ラッシュしたとき【ワープ】できる", () => {
     const s = st({
       phase: "rush",
-      player1: { hand: [inst("RS-367", "z")], power: powerCards(4), command: releasedCat("DA", 2), deck: [grannaska(), ...deckCards(6)] },
+      player1: { hand: [inst("RS-367", "z")], power: powerCards(4), command: releasedCat("DA", 2), deck: [...tops(), ...deckCards(6)] },
       player2: { deck: deckCards(6, "e") },
     });
     const first = legal(s).find((a) => a.playerId === "player1" && JSON.stringify(a).includes("RS-367:z"));
@@ -280,11 +306,11 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(run(s, first), "player1");
   });
 
-  it("XG2-100 善と悪（常駐）: 特徴「メカ」のユニットが自分のターンにバトルエリアに出たとき【ワープ】できる", () => {
+  both("XG2-100 善と悪（常駐）: 特徴「メカ」のユニットが自分のターンにバトルエリアに出たとき【ワープ】できる", () => {
     const MECHA = sUnit("SPEC-MECHA", { features: ["メカ"] });
     const s = st(
       {
-        player1: { operation: [inst("XG2-100", "zen")], rush: [inst("SPEC-MECHA", "m")], deck: [grannaska(), ...deckCards(6)] },
+        player1: { operation: [inst("XG2-100", "zen")], rush: [inst("SPEC-MECHA", "m")], deck: [...tops(), ...deckCards(6)] },
         player2: { deck: deckCards(6, "e") },
       },
       [MECHA],
@@ -292,10 +318,10 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(run(s, { type: "move_to_battle", playerId: "player1", instanceId: "SPEC-MECHA:m" } as GameAction), "player1");
   });
 
-  it("XG2-048 仮面ライダースーパー1・RH【レーダーアイ】: バトルエリアからラッシュエリアに戻るとき【ワープ】できる（お互いの山札）", () => {
+  both("XG2-048 仮面ライダースーパー1・RH【レーダーアイ】: バトルエリアからラッシュエリアに戻るとき【ワープ】できる（お互いの山札）", () => {
     const s = st({
       phase: "start",
-      player1: { battle: [inst("XG2-048", "rh")], deck: [grannaska(), ...deckCards(6)] },
+      player1: { battle: [inst("XG2-048", "rh")], deck: [...tops(), ...deckCards(6)] },
       player2: { deck: [inst("XG5-085", "eg"), ...deckCards(6, "e")] },
     });
     const r = run(s, { type: "return_all_battle_to_rush", playerId: "player1" } as GameAction);
@@ -303,19 +329,35 @@ describe("XG5-085 グランナスカ【ワープ】: 条件をそろえた盤面
     expectWarped(r, "player2", "XG5-085:eg");
   });
 
-  it("XG7-042 クウガ×ディケイド【ライダー大戦の世界】: ターンを終えるとき、5枚をオモテにする中のグランナスカは【ワープ】できる", () => {
-    const s = p1Battle({ rush: [inst("XG7-042", "kd")], deck: [grannaska(), ...deckCards(6)] });
+  both("XG7-042 クウガ×ディケイド【ライダー大戦の世界】: ターンを終えるとき、5枚をオモテにする中のグランナスカは【ワープ】できる", () => {
+    const s = p1Battle({ rush: [inst("XG7-042", "kd")], deck: [...tops(), ...deckCards(6)] });
     expectWarped(run(s, { type: "end_phase", playerId: "player1" } as GameAction), "player1");
   });
 
-  it("RK-010 ハイブリッドエネルギー（常駐）: ターンを終えるときオモテにするグランナスカは【ワープ】できる", () => {
-    const s = p1Battle({ operation: [inst("RK-010", "he")], deck: [grannaska(), ...deckCards(6)] });
+  both("RK-010 ハイブリッドエネルギー（常駐）: ターンを終えるときオモテにするグランナスカは【ワープ】できる", () => {
+    const s = p1Battle({ operation: [inst("RK-010", "he")], deck: [...tops(), ...deckCards(6)] });
     expectWarped(run(s, { type: "end_phase", playerId: "player1" } as GameAction), "player1");
   });
 
-  it("RS-071 ヒドラー兵の卵（常駐）: ラッシュフェイズに使うとき【ワープ】できる", () => {
-    const s = { ...p1Battle({ operation: [inst("RS-071", "egg")], deck: [grannaska(), ...deckCards(6)] }), phase: "rush" as const };
+  both("RS-071 ヒドラー兵の卵（常駐）: ラッシュフェイズに使うとき【ワープ】できる", () => {
+    const s = { ...p1Battle({ operation: [inst("RS-071", "egg")], deck: [...tops(), ...deckCards(6)] }), phase: "rush" as const };
     expectWarped(run(s, { type: "hidora_egg", playerId: "player1" } as GameAction), "player1");
+  });
+
+  it("報告の盤面（?s=uGt4hc3C）の続き: 乗車拒否で山札の上に4枚積んだグランナスカは、かわりにオモテになったものも続けて【ワープ】でき、4枚とも出せる", () => {
+    const stack = [grannaska("s1"), grannaska("s2"), grannaska("s3"), grannaska("s4")];
+    const s = st({
+      phase: "rush",
+      player1: { hand: [inst("RK-089", "op")], power: powerCards(2), command: releasedCat("OT", 1), deck: [...stack, ...deckCards(6)] },
+      player2: { deck: deckCards(6, "e") },
+    });
+    const first = legal(s).find((a) => a.playerId === "player1" && JSON.stringify(a).includes("RK-089:op"));
+    expect(first).toBeDefined();
+    const r = run(s, first);
+    expect(r.state.players.player1.rush.map((c) => c.instanceId).sort()).toEqual(stack.map((c) => c.instanceId).sort());
+    expect(r.notChained).toEqual([]);
+    expect(r.chained).toBeGreaterThan(0);
+    expect(r.replaced).toEqual([]);
   });
 });
 

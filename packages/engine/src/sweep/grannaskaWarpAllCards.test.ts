@@ -20,13 +20,17 @@ import { allFieldCards, allOperations, checkActivations, checkEnterBattle, check
 const TOP = /山札の(一番)?上から[^。]*?オモテに|その上から\d+枚をオモテ/;
 const targets = [...allFieldCards, ...allOperations].filter((d) => d.id !== "XG5-085" && TOP.test((d.text ?? "").normalize("NFKC")));
 
-const withGrannaska = (s: GameState): GameState => {
+/** お互いの山札の上に n 枚のグランナスカを積む（n が多ければ、かわりにオモテになるカードもグランナスカになる）。 */
+const stacked = (n: number) => (s: GameState): GameState => {
   const players = { ...s.players };
   for (const pid of ["player1", "player2"] as PlayerId[]) {
-    players[pid] = { ...players[pid], deck: [mk("XG5-085"), ...players[pid].deck] };
+    players[pid] = { ...players[pid], deck: [...Array.from({ length: n }, () => mk("XG5-085")), ...players[pid].deck] };
   }
   return { ...s, players };
 };
+const withGrannaska = stacked(1);
+/** 続けて【ワープ】の確認用: オモテにする枚数（多くて5枚）より多く積み、かわりのカードもグランナスカにする。 */
+const withGrannaskaStack = stacked(6);
 
 type Seen = { warped: boolean; tracker: WarpReplacementTracker };
 const newSeen = (): Seen => ({ warped: false, tracker: new WarpReplacementTracker() });
@@ -47,7 +51,7 @@ function revealedGrannaska(o: DriveResult): boolean {
   return revealNotices(o.state).some((n) => n.seq > from && n.cards.some((c) => tops.has(c.instanceId)));
 }
 
-function runs(cardId: string): Array<{ where: string; o: DriveResult; seen: Seen }> {
+function runs(cardId: string, tweak: (s: GameState) => GameState = withGrannaska): Array<{ where: string; o: DriveResult; seen: Seen }> {
   const d = targets.find((x) => x.id === cardId)!;
   const out: Array<{ where: string; o: DriveResult; seen: Seen }> = [];
   const go = (where: string, f: (p: Probe) => DriveResult) => {
@@ -55,13 +59,13 @@ function runs(cardId: string): Array<{ where: string; o: DriveResult; seen: Seen
     out.push({ where, o: f(probe(seen)), seen });
   };
   if (d.type === "operation") {
-    go("op", (p) => checkOperation(d, "first", undefined, withGrannaska, p));
+    go("op", (p) => checkOperation(d, "first", undefined, tweak, p));
     return out;
   }
-  go("rush", (p) => checkOnRush(d, "first", undefined, withGrannaska, p));
-  go("enter", (p) => checkEnterBattle(d, "first", undefined, withGrannaska, p));
+  go("rush", (p) => checkOnRush(d, "first", undefined, tweak, p));
+  go("enter", (p) => checkEnterBattle(d, "first", undefined, tweak, p));
   const seens: Seen[] = [];
-  for (const a of checkActivations(d, "first", withGrannaska, () => {
+  for (const a of checkActivations(d, "first", tweak, () => {
     const seen = newSeen();
     seens.push(seen);
     return probe(seen);
@@ -84,6 +88,26 @@ describe("山札をオモテにする効果で、オモテになったグラン�
       const notReplaced = all.flatMap((r) => (r.o.state ? r.seen.tracker.problems(r.o.state).map((p) => `${r.where}: ${p}`) : []));
       expect(notReplaced).toEqual([]);
       if (all.some((r) => r.seen.warped)) expect(all.reduce((n, r) => n + r.seen.tracker.replacementCount, 0)).toBeGreaterThan(0);
+    });
+  }
+});
+
+/**
+ * かわりにオモテになったカードもグランナスカなら、それも「オモテになった」カードなので続けて【ワープ】できる
+ * （利用者の決定 2026-12-22「1でお願い。横展開確認のテストも追加して。」。atwiki/page-2220 コメント「プロバイダーベースで積み込んで乗車拒否をすれば3体ラッシュ」）。
+ * お互いの山札の上に6枚積んだ盤面で、出したあとかわりにオモテになったグランナスカでも【ワープ】の確認が開くことを確かめる。
+ */
+describe("かわりにオモテになったのもグランナスカなら、続けて【ワープ】できる", () => {
+  for (const d of targets) {
+    it(`${d.id} ${d.name}: かわりのグランナスカでも【ワープ】の確認が開く`, () => {
+      const all = runs(d.id, withGrannaskaStack);
+      const notChained = all.flatMap((r) => r.seen.tracker.chainProblems().map((p) => `${r.where}: ${p}`));
+      expect(notChained).toEqual([]);
+      const notReplaced = all.flatMap((r) => (r.o.state ? r.seen.tracker.problems(r.o.state).map((p) => `${r.where}: ${p}`) : []));
+      expect(notReplaced).toEqual([]);
+      // 【ワープ】で出したなら、かわりにオモテになったグランナスカでも開いている（オモテにする範囲が6枚以上のものは、かわりのカードがグランナスカでない）
+      const chainable = all.some((r) => r.seen.tracker.warpCount > 0 && r.seen.tracker.chainCount + r.seen.tracker.chainProblems().length > 0);
+      if (all.some((r) => r.seen.warped) && chainable) expect(all.reduce((n, r) => n + r.seen.tracker.chainCount, 0)).toBeGreaterThan(0);
     });
   }
 });
