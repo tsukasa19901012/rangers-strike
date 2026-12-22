@@ -45,7 +45,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, unitStackPeek, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ChoiceStep, DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
@@ -942,7 +942,38 @@ export default function App() {
       // over the top bar or the lower board (where the log is drawn), which there is empty space.
       if (hit?.type === "toggleLog") return false;
     }
+    // A tapped unit with cards stacked under it shows them enlarged beside its menu, as a tapped 常駐 does;
+    // with nothing to do (an opponent's unit), only the cards show. Not while a target or a pick is being chosen:
+    // the tap picks there.
+    const stackPeek = !covering && !picking(gui) ? tappedUnitStack(gui, p) : null;
+    if (stackPeek) {
+      const hadAll = gui.popup?.title === "全体の操作";
+      const done = dispatch(hit);
+      if (!hadAll && controller.view().gui?.popup?.title === "全体の操作") dispatch(input.cancel);
+      setPeek(stackPeek);
+      peekPinned = true;
+      return done || true;
+    }
     return dispatch(hit);
+  }
+
+  /** A target, a pick in the selection window or the attack of a unit that just entered is being chosen. */
+  function picking(gui: GuiView): boolean {
+    return !!gui.dialog || gui.battleEntry || gui.rows.some((row) => row.tiles.some((t) => t.targetable || t.dimmed));
+  }
+
+  /** The enlarged view of the board unit under the point, when cards are stacked under it. */
+  function tappedUnitStack(gui: GuiView, p: { x: number; y: number }): PilePeek | null {
+    const state = controller.session?.state;
+    if (!state) return null;
+    for (const row of gui.rows) {
+      if (row.zone !== "battle" && row.zone !== "rush") continue;
+      // A riding unit is drawn over its vehicle, so the last tile under the point is the one seen.
+      const tile = [...row.tiles].reverse().find((t) => inside(t.rect, p));
+      if (!tile) continue;
+      return tile.stack ? unitStackPeek(state, row.key.split(":")[0] as PlayerId, row.zone as "battle" | "rush", tile.instanceId, tile.rect) : null;
+    }
+    return null;
   }
 
   function onDeckPointer(e: PointerEvent, deck: DeckBuilderView): boolean {

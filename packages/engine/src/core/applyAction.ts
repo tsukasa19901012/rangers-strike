@@ -72,7 +72,7 @@ import { openLoopPriorityIfNeeded } from "../rules/loopPriority";
 import { activateSet8BHandEffect, clearZordConditionExecuted, markZordConditionExecuted, settleGuardianApostleProviso } from "../rules/legend1/set8NamedEffectsB";
 import { openKibaShotIfReady, queueKibaShot } from "../rules/legend1/set6AuditFixes";
 import { icyStateForAction, isIcyPhantom, settleIcyPhantoms } from "../rules/legend1/icyLastResort";
-import { settleStackedOnUnitLeft } from "../rules/stackedLeaveSettle";
+import { settleOffFieldStacks, settleStackedOnUnitLeft } from "../rules/stackedLeaveSettle";
 import { applySpecialExtinguisher, beginLionArmor, lionArmorAvailable, openDaidenjinBoomerangIfReady, openPantherClawIfReady, queueDaidenjinBoomerang, queuePantherClaw, settleDarkArmor } from "../rules/legend1/set6NamedEffects348";
 import { settleResolvingOperations, trackResolvingOperations } from "../rules/resolvingOperations";
 import {
@@ -1266,7 +1266,8 @@ function applyActionUncached(
       const costLeave = action.type === "activate_field_unit_ability";
       // 常駐置き場を効果で離れた常駐オペレーションの「常駐置き場を離れるとき」（rules/residentLeaveNet.ts）。
       const residents = settleResidentLeaves(state, r.state);
-      return { ...r, state: settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave) };
+      // 場以外に移ったカードの下に残った重なり（rules/stackedLeaveSettle.ts settleOffFieldStacks）。
+      return { ...r, state: settleOffFieldStacks(settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave)) };
     }),
   );
   const { value: raw, rngState } = collected.value;

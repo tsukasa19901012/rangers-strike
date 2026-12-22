@@ -45,7 +45,12 @@ export type GuiTile = {
   selected: boolean;
   /** Board rows: the vehicle this unit rides (it is the tile just before; the two are drawn stacked). */
   ridingOn?: string;
+  /** Board rows (rush/battle): the cards stacked under this unit, when it has any. */
+  stack?: GuiTileStack;
 };
+
+/** Cards stacked under a board unit. topId is the card nearest the unit ("back" when it is face down). */
+export type GuiTileStack = { count: number; hidden: number; topId: string };
 
 export type GuiRow = {
   key: GuiRowKey;
@@ -255,6 +260,14 @@ function ridingOrder(cards: readonly CardInstance[]): CardInstance[] {
 /** locateInstance's zone suffix for a card stacked on another card. */
 const STACK_SUFFIX = ":stack";
 
+/** What a board unit's stacked cards show: how many, how many face down, and the one nearest the unit. */
+export function unitStack(card: Pick<CardInstance, "stackedCards">): GuiTileStack | undefined {
+  const stacked = card.stackedCards ?? [];
+  const top = stacked[stacked.length - 1];
+  if (!top) return undefined;
+  return { count: stacked.length, hidden: stacked.filter((c: { faceDown?: boolean }) => c.faceDown).length, topId: top.faceDown ? "back" : top.cardId };
+}
+
 /** Tile for any card instance (board rows, dialogs). */
 export function cardTile(
   engine: EngineApi,
@@ -296,7 +309,9 @@ export function cardTile(
     }
   }
   if (zone === "power") sub = card.faceDown ? "パワー裏" : "パワー";
+  const stack = (zone === "battle" || zone === "rush") && !hidden ? unitStack(card) : undefined;
   return {
+    ...(stack ? { stack } : {}),
     instanceId: card.instanceId,
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),
