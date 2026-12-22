@@ -16,6 +16,8 @@ import {
   clipLine,
   fitLine,
   measureText,
+  rowGap,
+  SE_PROTO,
   wrapText,
   zoneLabel,
   type GameState,
@@ -108,10 +110,11 @@ export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; l
     const smallW = narrow ? 48 : 64;
     const gap = narrow ? 6 : 8;
     const leaveX = g.width - 8 - leaveW;
+    const topY = Math.floor((g.topBar.h - 28) / 2);
     return {
-      leave: { x: leaveX, y: 6, w: leaveW, h: 28 },
-      settings: { x: leaveX - gap - smallW, y: 6, w: smallW, h: 28 },
-      share: { x: leaveX - (gap + smallW) * 2, y: 6, w: smallW, h: 28 },
+      leave: { x: leaveX, y: topY, w: leaveW, h: 28 },
+      settings: { x: leaveX - gap - smallW, y: topY, w: smallW, h: 28 },
+      share: { x: leaveX - (gap + smallW) * 2, y: topY, w: smallW, h: 28 },
       turn: { x: 8, y: e.y, w, h: e.h },
       all: { x: 8 + w + 6, y: e.y, w, h: e.h },
       log: { x: 8 + (w + 6) * 2, y: e.y, w, h: e.h },
@@ -375,7 +378,9 @@ function PilePanel(props: { state: GameState; player: PlayerId; rect: Box }) {
         {(section) => (
           <>
             <View class={layout().narrow ? "absolute flex-row items-center justify-center" : "absolute flex-row items-center px-[8]"} style={at(section().labelRect)}>
-              <Text class={section().tone}>{section().label}</Text>
+              <View style={{ scale: SE_PROTO && layout().narrow ? fitPx(section().label, section().labelRect.w - 3) / 12 : 1 }}>
+                <Text class={section().tone}>{section().label}</Text>
+              </View>
             </View>
             <Index each={section().cards}>{(card) => <PileCardFace card={card()} />}</Index>
           </>
@@ -459,14 +464,90 @@ function SpBadge(props: { sp: number; rect: Box; bottom: number }) {
 }
 
 /** `covered`: a unit rides this vehicle and is drawn over all but its left edge. */
-type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean };
+type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean; gap?: number };
 
 /** 「入れ替え元」, or 「入替元」 when the tile is too narrow for it (text-xs = 12 px a letter). */
 function swapLabel(width: number): string {
   return width >= 12 * 5 + 4 ? "入れ替え元" : "入替元";
 }
 
+/** The largest of 12, 11, 10, 9 px (12 px text drawn smaller) at which `text` is at most `room` wide. */
+function fitPx(text: string, room: number, max = 12): number {
+  for (let px = max; px > 9; px--) if (measureText(text, px) <= room) return px;
+  return 9;
+}
+
+/** A label drawn at `px` (at most 12): one filled box with its text in the middle. */
+function MiniBadge(props: { rect: Box; text: string; px: number; box: string; cls: string }) {
+  return (
+    <View class={props.box} style={at(props.rect)}>
+      <View style={{ scale: props.px / 12 }}>
+        <Text class={props.cls}>{props.text}</Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * PROTOTYPE: the texts of a small card (under 50 px wide). Every BP on the board has one size, chosen so a 5-digit
+ * BP fits. a: inside the card. b: up to the middle of the gap on either side.
+ */
+function SmallTileBadges(props: TileState) {
+  const r = () => props.rect;
+  const wide = SE_PROTO === "b";
+  const over = () => (wide ? Math.max(0, (props.gap ?? 4) - 2) : 0);
+  const room = () => r().w + over();
+  const bpPx = () => fitPx("23000", room() - 4);
+  const bpH = () => bpPx() + 4;
+  const bpW = () => Math.max(r().w - 2, Math.ceil(measureText(props.tile.sub, bpPx())) + 4);
+  const bpTop = () => r().y + r().h - bpH() - 1;
+  const ridePx = () => fitPx("ライド中", room() - 1);
+  const rideW = () => Math.max(r().w - 2, Math.ceil(measureText("ライド中", ridePx())) + 1);
+  const mid = (w: number) => r().x + Math.round((r().w - w) / 2);
+  const tagPx = () => Math.min(11, bpPx());
+  const tagH = () => tagPx() + 3;
+  const spText = () => (wide ? `SP${props.tile.sp}` : String(props.tile.sp));
+  const spW = () => Math.max(tagPx() + 3, Math.ceil(measureText(spText(), tagPx())) + 4);
+  const chipText = () => (props.tile.stack ? stackLabel(props.tile.stack) : "");
+  const chipW = () => Math.ceil(measureText(chipText(), tagPx())) + 4;
+  // Riding: the SP and the stack chip share the height under the band, so they part to the two sides.
+  const crowd = () => (props.tile.ridingOn && props.tile.stack && props.tile.sp ? Math.max(0, spW() + chipW() + 1 - r().w) : 0);
+  const spX = () => r().x + 1 - Math.floor(crowd() / 2);
+  const chipX = () => r().x + r().w - chipW() - 1 + Math.ceil(crowd() / 2);
+  return (
+    <>
+      <Show when={props.tile.stack}>
+        {(stack) => (
+          <MiniBadge
+            rect={{ x: chipX(), y: r().y + (props.tile.ridingOn ? ridePx() + 4 : 1), w: chipW(), h: tagH() }}
+            text={chipText()}
+            px={tagPx()}
+            box={stack().hidden === stack().count ? "absolute flex-row items-center justify-center rounded-[3] bg-[#1e1b4bf0] border border-violet-300" : "absolute flex-row items-center justify-center rounded-[3] bg-[#422006f0] border border-amber-300"}
+            cls="text-xs text-white font-bold"
+          />
+        )}
+      </Show>
+      <Show when={props.tile.ridingOn}>
+        <MiniBadge rect={{ x: mid(rideW()), y: r().y + 1, w: rideW(), h: ridePx() + 2 }} text="ライド中" px={ridePx()} box="absolute flex-row items-center justify-center bg-[#0e7490] rounded-[3]" cls="text-xs text-white font-bold" />
+      </Show>
+      <Show when={props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
+        <MiniBadge
+          rect={{ x: mid(bpW()), y: bpTop(), w: bpW(), h: bpH() }}
+          text={props.tile.sub}
+          px={/^\d+$/.test(props.tile.sub) ? bpPx() : fitPx(props.tile.sub, r().w - 2)}
+          box="absolute flex-row items-center justify-center bg-[#000000d0] rounded-[3]"
+          cls="text-xs text-white font-bold"
+        />
+      </Show>
+      <Show when={!props.covered && props.tile.sp}>
+        <MiniBadge rect={{ x: spX(), y: bpTop() - tagH(), w: spW(), h: tagH() }} text={spText()} px={tagPx()} box="absolute flex-row items-center justify-center rounded-[3] bg-[#fbbf24] border border-amber-100" cls="text-xs text-slate-950 font-bold" />
+      </Show>
+    </>
+  );
+}
+
 function Tile(props: TileState) {
+  const small = () => !!SE_PROTO && props.rect.w < 66 && (props.gap !== undefined);
   const badgeH = 20;
   // A BP needs about 36 px (4 digits) or 44 px (5 digits, 「10000」); on narrow phones the badge may overhang the tile's edges a little.
   const badgeW = () => Math.max(props.rect.w - 4, Math.ceil(measureText(props.tile.sub, 12)) + 8);
@@ -474,8 +555,11 @@ function Tile(props: TileState) {
     <>
       <Show when={props.tile.stack}>{(stack) => <StackUnder stack={stack()} rect={props.rect} dimmed={props.dimmed} />}</Show>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
-      <Show when={props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
-      <Show when={props.tile.ridingOn}>
+      <Show when={small()}>
+        <SmallTileBadges tile={props.tile} rect={props.rect} focused={props.focused} targetable={props.targetable} dimmed={props.dimmed} actionable={props.actionable} covered={props.covered} gap={props.gap} />
+      </Show>
+      <Show when={!small() && props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
+      <Show when={!small() && props.tile.ridingOn}>
         <View
           class="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]"
           style={{ insetL: props.rect.x + 2, insetT: props.rect.y + 2, width: props.rect.w - 4, height: 16 }}
@@ -483,7 +567,7 @@ function Tile(props: TileState) {
           <Text class="text-xs text-white font-bold">ライド中</Text>
         </View>
       </Show>
-      <Show when={props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
+      <Show when={!small() && props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
         <View
           class="absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]"
           style={{ insetL: props.rect.x + Math.round((props.rect.w - badgeW()) / 2), insetT: props.rect.y + props.rect.h - badgeH - 2, width: badgeW(), height: badgeH }}
@@ -491,7 +575,7 @@ function Tile(props: TileState) {
           <Text class="text-xs text-white font-bold">{props.tile.sub}</Text>
         </View>
       </Show>
-      <Show when={!props.covered && props.tile.sp}>
+      <Show when={!small() && !props.covered && props.tile.sp}>
         {(sp) => <SpBadge sp={sp()} rect={props.rect} bottom={props.rect.y + props.rect.h - badgeH - 2} />}
       </Show>
       <Show when={props.dimmed}>
@@ -1137,7 +1221,13 @@ export function MatchView(props: {
 
       {/* board */}
       <Index each={v().rows}>
-        {(row) => {
+        {(row, rowIndex) => {
+          // Under cards the zone name shows in slices between them: left out while a card is over it.
+          const labelFree = () => {
+            if (!SE_PROTO || g().tileW >= 50) return true;
+            const last = row().tiles[row().tiles.length - 1];
+            return !last || last.rect.x + last.rect.w <= row().rect.x + row().rect.w - 52;
+          };
           const label = (): [string, string] => {
             const l = ROW_LABELS[row().key] ?? ["", ""];
             return row().key.startsWith(`${CPU}:`) ? [opponentName, l[1]] : l;
@@ -1161,8 +1251,8 @@ export function MatchView(props: {
                 }
               >
                 <View class="absolute flex-col items-end justify-end px-[6]" style={at({ x: panel().x, y: panel().y, w: panel().w, h: panel().h - 4 })}>
-                  <Text class="text-xs text-slate-500">{label()[0]}</Text>
-                  <Text class={ROW_LABEL_TEXT[row().zone] ?? ROW_LABEL_TEXT.hand!}>{label()[1]}</Text>
+                  <Text class="text-xs text-slate-500">{labelFree() ? label()[0] : ""}</Text>
+                  <Text class={ROW_LABEL_TEXT[row().zone] ?? ROW_LABEL_TEXT.hand!}>{labelFree() ? label()[1] : ""}</Text>
                 </View>
               </Show>
               <Index each={row().tiles}>
@@ -1176,6 +1266,7 @@ export function MatchView(props: {
                     dimmed={tile().dimmed}
                     actionable={tile().actionable}
                     swapFrom={tile().swapFrom}
+                    gap={portrait() && g().tileW < 50 ? rowGap(g(), rowIndex) : undefined}
                   />
                 )}
               </Index>

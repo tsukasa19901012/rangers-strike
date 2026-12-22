@@ -17,6 +17,7 @@ import {
   ButtonRepeater,
   computeWebDeckGeometry,
   computeWebGuiGeometry,
+  rowGap,
   hitTestDeck,
   hitTestGui,
   input,
@@ -715,7 +716,7 @@ export default function App() {
       }
       if (swiping) {
         const row = gui.rows[swipeRow]!;
-        const step = (row.tiles[0]?.rect.w ?? 60) + gui.geometry.tileGap;
+        const step = (row.tiles[0]?.rect.w ?? 60) + rowGap(gui.geometry, swipeRow);
         controller.scrollRow(swipeRow, swipeStart.offset + Math.round(dx / step) - row.moreLeft);
         return true;
       }

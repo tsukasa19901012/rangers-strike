@@ -98,7 +98,13 @@ export function menuRowHeight(geometry: GuiGeometry): number {
 }
 
 /** Tile size and how many fit, for one board row. */
-export type RowTiles = { tileW: number; tileH: number; tilesPerRow: number };
+/** `gap`: the space between its tiles where it is not the geometry's; `inset`: how far its first tile sits from the row's left end. */
+export type RowTiles = { tileW: number; tileH: number; tilesPerRow: number; gap?: number; inset?: number };
+
+/** The space between the tiles of board row `row`. */
+export function rowGap(geometry: GuiGeometry, row: number): number {
+  return geometry.rowTiles?.[row]?.gap ?? geometry.tileGap;
+}
 
 /** The tiles of board row `row` (rowTiles where it has its own, else the geometry's). */
 export function rowTiles(geometry: GuiGeometry, row: number): RowTiles {
@@ -522,7 +528,7 @@ export function rowTileRects(geometry: GuiGeometry, row: number, tiles: readonly
   let x = base.x;
   let prevW = base.w;
   return tiles.map((tile, slot) => {
-    if (slot > 0) x += tile.ridingOn && tiles[slot - 1]!.instanceId === tile.ridingOn ? ridingStep(geometry, row) : prevW + geometry.tileGap;
+    if (slot > 0) x += tile.ridingOn && tiles[slot - 1]!.instanceId === tile.ridingOn ? ridingStep(geometry, row) : prevW + rowGap(geometry, row);
     const w = tile.held ? Math.round(base.w * HELD_SLOT_SCALE) : base.w;
     prevW = w;
     return { ...base, x, w };
@@ -553,7 +559,7 @@ export function tileRect(geometry: GuiGeometry, row: number, slot: number): Rect
   const r = geometry.rows[row]!;
   const { tileW, tileH } = rowTiles(geometry, row);
   return {
-    x: r.x + slot * (tileW + geometry.tileGap),
+    x: r.x + (geometry.rowTiles?.[row]?.inset ?? 0) + slot * (tileW + rowGap(geometry, row)),
     y: r.y,
     w: tileW,
     h: tileH,

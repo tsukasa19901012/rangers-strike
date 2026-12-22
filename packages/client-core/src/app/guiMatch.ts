@@ -48,6 +48,7 @@ import {
   type GuiTile,
 } from "../view/gui";
 import type { Rect, Viewport } from "../view/layout";
+import { SE_PROTO } from "../view/webGui";
 
 export type PanelTone = "head" | "body" | "dim" | "accent";
 export type PanelLine = { text: string; tone: PanelTone; rect: Rect };
@@ -2668,8 +2669,8 @@ export class GuiMatch {
         rect: g.endButton,
       },
       strips: [
-        fitLine(playerStrip(this.engine, state, CPU, g.spelledStrip, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.strips[0].w - 8 }),
-        fitLine(playerStrip(this.engine, state, HUMAN, g.spelledStrip, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.strips[1].w - 8 }),
+        stripLine(playerStrip(this.engine, state, CPU, g.spelledStrip, this.session.labels), g, 0),
+        stripLine(playerStrip(this.engine, state, HUMAN, g.spelledStrip, this.session.labels), g, 1),
       ],
       rows,
       detailLines,
@@ -2777,4 +2778,13 @@ export function swapSourceInstanceId(state: GameState): string | undefined {
   if (choice.effectId === "morph_replacement") return state.pendingMorph?.activeMorphUnitInstanceId ?? choice.sourceInstanceId;
   if (choice.effectId === "kamen_ride_morph") return choice.sourceInstanceId;
   return undefined;
+}
+
+/** PROTOTYPE (se-board-proto): a strip too long for a phone leaves out what the pile column shows (常駐, then the power's breakdown). */
+function stripLine(full: string, g: GuiGeometry, i: 0 | 1): string {
+  if (!SE_PROTO) return fitLine(full, { fontPx: g.fontPx, maxWidthPx: g.strips[i].w - 8 });
+  const room = g.strips[i].w - 24;
+  const noPower = full.replace(/(パワー\d+)\([^)]*\)/, "$1");
+  const tries = [full, full.replace(/ 常駐\d+$/, ""), noPower, noPower.replace(/ 常駐\d+$/, "")];
+  return tries.find((t) => measureText(t, g.fontPx) <= room) ?? fitLine(tries[3]!, { fontPx: g.fontPx, maxWidthPx: room });
 }

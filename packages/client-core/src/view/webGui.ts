@@ -17,6 +17,13 @@ import { PHASE_ORDER, type GuiGeometry, type GuiRowDef } from "./gui";
 import type { Rect, Viewport } from "./layout";
 import { CPU, HUMAN, type PlayerId } from "../engineApi";
 
+/** PROTOTYPE (se-board-proto): ?se=a (smaller text inside the card) | b (wider gaps); absent = today's screen. */
+export const SE_PROTO: "a" | "b" | null = (() => {
+  const loc = (globalThis as unknown as { location?: { search?: string } }).location;
+  const m = /[?&]se=([ab])/.exec(loc?.search ?? "");
+  return m ? (m[1] as "a" | "b") : null;
+})();
+
 export const WEB_FONT_PX = 14;
 export const WEB_LINE_H = 24;
 const CARD_ASPECT = 190 / 130;
@@ -171,26 +178,33 @@ const PORTRAIT_BOARD_CARDS = 5;
 
 function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   const width = Math.max(WEB_MIN_PORTRAIT.width, Math.floor(viewport.width));
-  const height = Math.max(WEB_MIN_PORTRAIT.height, Math.floor(viewport.height));
+  const height = Math.max(SE_PROTO ? 480 : WEB_MIN_PORTRAIT.height, Math.floor(viewport.height));
   const pad = 8;
-  const topBar: Rect = { x: 0, y: 0, w: width, h: PORTRAIT_TOP_H };
-  const footer: Rect = { x: 0, y: height - PORTRAIT_FOOTER_H, w: width, h: PORTRAIT_FOOTER_H };
-  const buttonsY = footer.y - 6 - PORTRAIT_BUTTONS_H;
-  const phaseY = PORTRAIT_TOP_H + 4;
+  // A phone browser's bars leave under 640: the bars around the board get thinner so the whole screen fits.
+  const short = height < WEB_MIN_PORTRAIT.height;
+  const TOP = short ? 34 : PORTRAIT_TOP_H;
+  const PHASE = short ? 22 : PORTRAIT_PHASE_H;
+  const BUTTONS = short ? 40 : PORTRAIT_BUTTONS_H;
+  const FOOT = short ? 18 : PORTRAIT_FOOTER_H;
+  const sp = short ? 3 : 6;
+  const topBar: Rect = { x: 0, y: 0, w: width, h: TOP };
+  const footer: Rect = { x: 0, y: height - FOOT, w: width, h: FOOT };
+  const buttonsY = footer.y - sp - BUTTONS;
+  const phaseY = TOP + (short ? 2 : 4);
   const phaseW = Math.floor((width - pad * 2 - 4 * 4) / PHASE_ORDER.length);
-  const phaseRects = PHASE_ORDER.map((_, i) => ({ x: pad + i * (phaseW + 4), y: phaseY, w: phaseW, h: PORTRAIT_PHASE_H }));
-  const boardY = phaseY + PORTRAIT_PHASE_H + 6;
-  const board: Rect = { x: pad, y: boardY, w: width - pad * 2, h: buttonsY - 6 - boardY };
+  const phaseRects = PHASE_ORDER.map((_, i) => ({ x: pad + i * (phaseW + 4), y: phaseY, w: phaseW, h: PHASE }));
+  const boardY = phaseY + PHASE + sp;
+  const board: Rect = { x: pad, y: boardY, w: width - pad * 2, h: buttonsY - sp - boardY };
   const detailY = board.y + Math.round(board.h * 0.45);
   const detail: Rect = { x: pad, y: detailY, w: board.w, h: board.y + board.h - detailY };
   // No side column: popups may use the whole width.
   const side: Rect = { x: width - pad, y: board.y, w: 0, h: board.h };
   const endW = Math.round(board.w * 0.42);
-  const endButton: Rect = { x: width - pad - endW, y: buttonsY, w: endW, h: PORTRAIT_BUTTONS_H };
+  const endButton: Rect = { x: width - pad - endW, y: buttonsY, w: endW, h: BUTTONS };
 
   const gap = 4;
-  const stripH = 22;
-  const stacked = stackRows(board, board.y, board.h, stripH, gap);
+  const stripH = short ? 18 : 22;
+  const stacked = stackRows(board, board.y, board.h, stripH, short ? 3 : gap);
   const { rows, strips } = stacked;
   // Every row, the hand too, uses one tile size: small enough for PORTRAIT_BOARD_CARDS beside the pile.
   const fitW = (w: number) => Math.floor((w + gap) / PORTRAIT_BOARD_CARDS) - gap;
@@ -204,7 +218,15 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   });
   const tilesPerRow = Math.max(3, Math.floor((rows[0]!.w + gap) / (tileW + gap)));
   // The hand has no pile beside it, so the same tiles fit more across.
-  const rowTiles = WEB_GUI_ROWS.map((def) =>
+  // Small cards: the width left over goes between them, so each card's numbers have room past its edges.
+  const spread = (rowW: number) => {
+    let n = Math.max(3, Math.floor((rowW + gap) / (tileW + gap)));
+    const fit = (k: number) => Math.floor((rowW - k * tileW) / (k - 1));
+    while (n > 3 && fit(n) < 8) n--;
+    const g = Math.min(10, fit(n));
+    return { tileW, tileH, tilesPerRow: n, gap: g, inset: Math.min(4, Math.floor((rowW - n * tileW - (n - 1) * g) / 2)) };
+  };
+  const rowTiles = SE_PROTO === "b" && tileW < 50 ? rows.map((row) => spread(row.w)) : WEB_GUI_ROWS.map((def) =>
     def.zone === "hand" ? { tileW, tileH, tilesPerRow: Math.max(3, Math.floor((board.w + gap) / (tileW + gap))) } : undefined,
   );
   return {
