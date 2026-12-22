@@ -406,7 +406,9 @@ function PileCardFace(props: { card: PileCard }) {
             class={stack().hidden === stack().count ? "absolute flex-row items-center justify-center rounded-[3] bg-[#1e1b4bf0] border border-violet-400" : "absolute flex-row items-center justify-center rounded-[3] bg-[#422006f0] border border-amber-400"}
             style={at({ x: r().x + 1, y: r().y + r().h - 17, w: r().w - 2, h: 16 })}
           >
-            <Text class="text-xs text-white font-bold">{`${stack().hidden === stack().count ? "裏" : "重"}${stack().count}`}</Text>
+            <View style={{ scale: SE_PROTO ? fitPx(`重${stack().count}`, r().w - 4, 7) / 12 : 1 }}>
+              <Text class="text-xs text-white font-bold">{`${stack().hidden === stack().count ? "裏" : "重"}${stack().count}`}</Text>
+            </View>
           </View>
         )}
       </Show>
@@ -1142,7 +1144,7 @@ export function MatchView(props: {
   const topBarText = () =>
     !props.clock ? v().topBarFull : portrait() ? `${v().topBarFull.replace(/\s*\S+のターン$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBarFull}　${props.clock}`;
   // The badge (a dot and its padding) takes 34 px of the bar.
-  const topBarRoom = () => (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34;
+  const topBarRoom = () => (portrait() ? buttons().share.x - 10 - (SE_PROTO ? 3 : 8) : g().width) - 34;
   // The 巻き戻し button's words: the longest that fits the bar (a phone has room for about nine letters).
   const rewindText = () => {
     const r = props.rewind;
