@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxy0ujap8q",
+  "name": "対戦記録のデッキ（ダイノガッツ・アバレッド・アバレブルー）",
+  "source": "本番の対戦記録 custom:dmxy0ujap8q",
+  "entries": [
+    {
+      "cardId": "RS-027",
+      "count": 3
+    },
+    {
+      "cardId": "RS-050",
+      "count": 1
+    },
+    {
+      "cardId": "RS-052",
+      "count": 2
+    },
+    {
+      "cardId": "RS-054",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-104",
+      "count": 3
+    },
+    {
+      "cardId": "RS-226",
+      "count": 2
+    },
+    {
+      "cardId": "RS-230",
+      "count": 3
+    },
+    {
+      "cardId": "RS-231",
+      "count": 3
+    },
+    {
+      "cardId": "RS-232",
+      "count": 3
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-028",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-030",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 2
+    }
+  ]
+}
