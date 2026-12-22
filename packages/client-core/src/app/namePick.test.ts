@@ -5,7 +5,7 @@ import { parseSharePayload } from "./share";
 import { input } from "../input/actions";
 import { testEngine, testPlatform } from "../testing/engine";
 import { hitTestGui } from "../input/devices";
-import { kanaCandidates, namePickEntries, seenEnemyNames, workSeries } from "./namePick";
+import { NAME_PICK_TOP, kanaCandidates, namePickEntries, seenEnemyNames, workSeries, type NamePickEntry, type NamePickStage } from "./namePick";
 import type { GameState } from "../engineApi";
 
 // 2026-12-22 報告「伝武人の方のウォンタイガー（XG2）の効果が重い」: XG2-011【虎の子大秘術】で宣言できるカード名（全1,535件）を
@@ -21,7 +21,7 @@ function declarableNames(state: GameState): string[] {
   return [...names].sort();
 }
 
-function openTigerWindow() {
+function openTigerWindow(viewport = { width: 1280, height: 720 }) {
   const probe = new AppController({ platform: testPlatform(), viewport: { width: 480, height: 272 }, cpuDelayFrames: 0, seed: () => 5, gui: true });
   probe.dispatch(input.select(3, true));
   probe.startSharedMatch(parseSharePayload(raw())!);
@@ -38,7 +38,7 @@ function openTigerWindow() {
     selectCount: 1,
     optional: true,
   };
-  const app = new AppController({ platform: testPlatform(), viewport: { width: 480, height: 272 }, cpuDelayFrames: 0, seed: () => 5, gui: true });
+  const app = new AppController({ platform: testPlatform(), viewport, cpuDelayFrames: 0, seed: () => 5, gui: true });
   app.dispatch(input.select(3, true));
   const t = performance.now();
   app.startSharedMatch(parseSharePayload(payload)!);
@@ -66,34 +66,46 @@ describe("XG2-011 気伝武人ウォンタイガー【虎の子大秘術】: カ
     expect(ms).toBeLessThan(5000);
   });
 
-  it("最初の画面: 相手が見せたカード名を多い順に並べ、読みで探す・作品から探す・宣言しない", () => {
+  it("最初の画面（モック C1）: 相手が見せたカード（多い順）・かなの行・作品から探す・宣言しない", () => {
     const { app } = openTigerWindow();
     const shown = texts(app);
-    expect(shown.slice(0, 2)).toEqual(["読みで探す（かなのボタン）", "作品から探す"]);
-    expect(shown.slice(2, 5).every((t) => t.includes(" ×2")), shown.join(" / ")).toBe(true);
-    expect(shown).toContain("宣言: スカイライダー ×2");
-    const all = app.view().gui!.dialog!;
-    expect(all.titleLines.map((l) => l.text).join("")).toContain("相手が見せたカード（多い順");
-    // 窓に入りきらない分は「次へ」（全部で 相手が見せた7種類＋入口2つ＋宣言しない）。
-    expect(all.marks.some((m) => m.direction === 1) || shown.length === 10).toBe(true);
+    expect(shown.slice(0, 3).every((t) => t.endsWith(" ×2")), shown.join(" / ")).toBe(true);
+    expect(shown).toContain("スカイライダー ×2");
+    expect(shown).toEqual(expect.arrayContaining(["ア", "カ", "サ", "タ", "ナ", "ハ", "マ", "ヤ", "ラ", "ワ", "作品から探す", "宣言しない"]));
+    const lines = app.view().gui!.dialog!.titleLines.map((l) => l.text);
+    expect(lines).toEqual(expect.arrayContaining(["気伝武人ウォンタイガー【虎の子大秘術】", "宣言するカード名を選ぶ（任意）", "相手が見せたカード（多い順）", "ほかのカード名（読みで探す）"]));
   });
 
-  it("読みで探す: カ行→カ→メ→ン で「カメンライダー」まで自動で入り、クウガ→タ で仮面ライダークウガTF を宣言できる（ルビの正式名で読む）", () => {
+  it("名前を押すと選ぶだけ（✓）で、「〜を宣言」で宣言する。もう一度押すと選ぶのをやめる", () => {
     const { app } = openTigerWindow();
-    press(app, "読みで探す（かなのボタン）");
-    expect(texts(app)).toEqual(expect.arrayContaining(["ア行", "カ行", "サ行", "最初の画面に戻る"]));
-    press(app, "カ行");
+    press(app, "スカイライダー ×2");
+    expect(texts(app)).toEqual(expect.arrayContaining(["✓ スカイライダー ×2", "スカイライダーを宣言", "宣言しない"]));
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("xg2_011_tora_no_ko");
+    press(app, "✓ スカイライダー ×2");
+    expect(texts(app)).not.toContain("スカイライダーを宣言");
+    press(app, "スカイライダー ×2");
+    press(app, "スカイライダーを宣言");
+    for (let i = 0; i < 5; i++) app.tick();
+    expect(app.session!.state.pendingEffectChoice?.effectId).not.toBe("xg2_011_tora_no_ko");
+  });
+
+  it("読みで探す（モック C2）: カ → カ → メ → ン で「カメンライダー」、カ行 → ク でクウガの候補がルビ付きで並び、クウガTF を宣言できる", () => {
+    const { app } = openTigerWindow({ width: 1280, height: 720 });
+    press(app, "カ");
     press(app, "カ");
     press(app, "メ");
     press(app, "ン");
-    const heading = app.view().gui!.dialog!.titleLines.map((l) => l.text).join("");
-    expect(heading).toContain("読み: カメンライダー");
+    const heading = () => app.view().gui!.dialog!.titleLines.map((l) => l.text).join("|");
+    expect(heading()).toContain("読み: カメンライダー");
     // 次の文字が多いので、先に行を選ぶ。
     press(app, "カ行");
     press(app, "ク");
-    press(app, /^タ$/);
-    expect(texts(app)).toContain("宣言: 仮面ライダークウガTF（タイタンフォーム）");
-    press(app, "宣言: 仮面ライダークウガTF（タイタンフォーム）");
+    expect(heading()).toContain("読み: カメンライダークウガ");
+    expect(heading()).toMatch(/\d+件（ルビも読みに含む）/);
+    expect(texts(app)).toEqual(expect.arrayContaining(["1字消す", "最初から", "仮面ライダークウガTF（タイタンフォーム）"]));
+    expect(texts(app).some((t) => t.startsWith("▼ 次へ（あと"))).toBe(true);
+    press(app, "仮面ライダークウガTF（タイタンフォーム）");
+    press(app, "仮面ライダークウガTFを宣言");
     for (let i = 0; i < 5; i++) app.tick();
     expect(app.session!.state.pendingEffectChoice?.effectId).not.toBe("xg2_011_tora_no_ko");
   });
@@ -101,23 +113,45 @@ describe("XG2-011 気伝武人ウォンタイガー【虎の子大秘術】: カ
   it("作品から探す: 仮面ライダー → 仮面ライダー（新） → スカイライダー", () => {
     const { app } = openTigerWindow();
     press(app, "作品から探す");
-    expect(texts(app)).toEqual(expect.arrayContaining(["スーパー戦隊", "仮面ライダー", "メタルヒーロー・その他"]));
+    expect(texts(app)).toEqual(expect.arrayContaining(["スーパー戦隊", "仮面ライダー", "メタルヒーロー・その他", "最初の画面に戻る"]));
     press(app, "仮面ライダー");
+    for (let i = 0; i < 10 && !texts(app).some((t) => /^仮面ライダー（新）（\d+件）$/.test(t)); i++) press(app, /^▼ 次へ/);
     press(app, /^仮面ライダー（新）（\d+件）$/);
-    expect(texts(app)).toContain("宣言: スカイライダー ×2");
-    expect(texts(app)).toContain("宣言: 強化スカイライダー");
+    for (let i = 0; i < 10 && !texts(app).includes("スカイライダー ×2"); i++) press(app, /^▼ 次へ/);
+    expect(texts(app)).toContain("スカイライダー ×2");
   });
 
-  it("文字ボタンは横に並ぶ（小さなボタン）、ほかは窓の幅の行", () => {
+  it("見せたカード・かな・文字は横に並ぶ小さなボタン、一覧と入口は窓の幅、「〜を宣言」「宣言しない」は半分ずつ", () => {
     const { app } = openTigerWindow();
-    press(app, "読みで探す（かなのボタン）");
-    const buttons = app.view().gui!.dialog!.buttons;
-    const keyA = buttons.find((b) => b.text === "ア行")!;
-    const keyKa = buttons.find((b) => b.text === "カ行")!;
-    expect(keyKa.rect.y).toBe(keyA.rect.y);
-    expect(keyKa.rect.x).toBeGreaterThan(keyA.rect.x);
-    const back = buttons.find((b) => b.text === "最初の画面に戻る")!;
-    expect(back.rect.w).toBeGreaterThan(keyA.rect.w * 3);
+    const at = (t: string) => app.view().gui!.dialog!.buttons.find((b) => b.text === t)!;
+    expect(at("カ").rect.y).toBe(at("ア").rect.y);
+    expect(at("カ").rect.x).toBeGreaterThan(at("ア").rect.x);
+    expect(at("作品から探す").rect.w).toBeGreaterThan(at("ア").rect.w * 5);
+    press(app, "スカイライダー ×2");
+    expect(at("宣言しない").rect.y).toBe(at("スカイライダーを宣言").rect.y);
+    expect(at("宣言しない").rect.x).toBeGreaterThan(at("スカイライダーを宣言").rect.x);
+  });
+
+  it("どの画面も窓に入る（スマホ横・PC・Vita）", () => {
+    for (const viewport of [{ width: 844, height: 390 }, { width: 1280, height: 720 }, { width: 480, height: 272 }]) {
+      const { app } = openTigerWindow(viewport);
+      const check = () => {
+        const v = app.view().gui!;
+        const bottom = v.geometry.board.y + v.geometry.board.h;
+        for (const b of v.dialog!.buttons) expect(b.rect.y + b.rect.h, `${viewport.width}: ${b.text}`).toBeLessThanOrEqual(bottom);
+      };
+      check();
+      press(app, "カ");
+      press(app, "カ");
+      press(app, "メ");
+      press(app, "ン");
+      check();
+      press(app, "カ行");
+      press(app, "ク");
+      check();
+      press(app, /^仮面ライダークウガ/);
+      check();
+    }
   });
 });
 
@@ -130,27 +164,27 @@ describe("namePick: 読み・作品の絞り込み", () => {
   })();
   const names = declarableNames(state);
 
-  it("どのカード名も、読みの文字ボタンと作品のどちらからも行き着ける", () => {
-    // 読み: 最初の画面から文字を押していって、候補が名前の一覧（8件以下）になるまで進めると、その名前が出る。
+  it("どのカード名も、読みの文字ボタンから一覧（ページ送りを含む）に行き着ける", () => {
     const failures: string[] = [];
     for (const name of names) {
-      let stage: Parameters<typeof namePickEntries>[4] = { stage: "kana", prefix: "", history: [] };
-      const reading = testEngine.cardNameReading!(name);
+      let stage: NamePickStage = NAME_PICK_TOP;
+      const reading = testEngine.cardNameReading!(name).normalize("NFKC").replace(/[^\u30a1-\u30faー]/g, "");
       let found = false;
-      for (let step = 0; step < 40 && !found; step++) {
-        const entries = namePickEntries(testEngine, state, "player1", names, stage);
+      for (let step = 0; step < 80 && !found; step++) {
+        const entries = namePickEntries(testEngine, state, "player1", names, stage, { seenLimit: 0 });
         if (entries.some((e) => e.kind === "name" && e.name === name)) {
           found = true;
           break;
         }
-        const next = entries.find(
-          (e) =>
-            e.kind === "nav" &&
-            e.key &&
-            e.next.stage === "kana" &&
-            (e.next.row ? reading.charAt(stage.stage === "kana" ? stage.prefix.length : 0) && e.label === `${e.next.row}行` && rowMatches(reading, stage, e.next.row) : reading.startsWith(e.next.prefix)),
-        );
-        if (!next || next.kind !== "nav") break;
+        if (stage.stage !== "kana") break;
+        const cur = stage;
+        const navs = entries.filter((e): e is Extract<NamePickEntry, { kind: "nav" }> => e.kind === "nav" && e.next.stage === "kana");
+        const ch = reading.charAt(cur.prefix.length);
+        const next =
+          navs.find((e) => e.next.stage === "kana" && e.next.prefix.length > cur.prefix.length && reading.startsWith(e.next.prefix)) ??
+          navs.find((e) => e.next.stage === "kana" && e.next.row !== undefined && cur.row === undefined && e.next.prefix === cur.prefix && rowMatches(ch, e.next.row)) ??
+          navs.find((e) => e.label.startsWith("▼ 次へ"));
+        if (!next) break;
         stage = next.next;
       }
       if (!found) failures.push(name);
@@ -177,15 +211,14 @@ describe("namePick: 読み・作品の絞り込み", () => {
   });
 
   it("読み「カメンライダー」の候補は仮面ライダーの名前だけ", () => {
-    const entries = namePickEntries(testEngine, state, "player1", names, { stage: "kana", prefix: "", history: [] });
+    const entries = namePickEntries(testEngine, state, "player1", names, NAME_PICK_TOP);
     expect(entries.length).toBeGreaterThan(0);
     // kanaCandidates は namePickEntries が作った索引を使う。
     void kanaCandidates;
   });
 });
 
-function rowMatches(reading: string, stage: { stage: string; prefix?: string }, row: string): boolean {
-  const ch = reading.charAt(stage.prefix?.length ?? 0);
+function rowMatches(ch: string, row: string): boolean {
   const rows: Record<string, string> = {
     ア: "ァアィイゥウヴェエォオ", カ: "カガキギクグケゲコゴヵヶ", サ: "サザシジスズセゼソゾ", タ: "タダチヂッツヅテデトド", ナ: "ナニヌネノ",
     ハ: "ハバパヒビピフブプヘベペホボポ", マ: "マミムメモ", ヤ: "ャヤュユョヨ", ラ: "ラリルレロ", ワ: "ヮワヰヱヲンー",

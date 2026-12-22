@@ -1,10 +1,12 @@
-// カード名を宣言する窓（XG2-011 気伝武人ウォンタイガー【虎の子大秘術】）の絞り込み（2026-12-22 案C）。
+// カード名を宣言する窓（XG2-011 気伝武人ウォンタイガー【虎の子大秘術】）の絞り込み（2026-12-22 案C 改のモックに合わせる）。
 // 宣言できるカード名はゲームの全カード名（1,535件）なので、1列に並べると「次へ」を何百回も押すことになっていた。
-// 窓は3つの入口から名前に行き着く:
-//   - 最初の画面: 相手が見せたカード名（場・コマンド・常駐・捨札・オモテ向きのパワーなど）を多い順に並べる。
-//   - 読みで探す: かなの行 → 1文字目 → 候補に残る次の文字だけのボタン。続きが1通りの分は自動で入る（「カ」「メ」で
-//     「カメンライダー」）。漢字・英字の名前も読みで出る（engine の cardNameReading。英字の略号はルビの正式名で読む）。
+// 最初の画面に、上から:
+//   - 相手が見せたカード（多い順）: 場・コマンド・常駐・捨札・オモテ向きのパワーなどのカード名を、小さなボタンで横に並べる。
+//   - ほかのカード名（読みで探す）: かなの行（ア〜ワ）→ 1文字目 → 候補に残る次の文字だけのボタン。続きが1通りの分は自動で入る。
+//     漢字・英字の名前も読みで出る（engine の cardNameReading。英字の略号はルビの正式名で読む）。入れた読みの候補は、ルビを添えて
+//     7件ずつ並べる（入らない分は「次へ」）。
 //   - 作品から探す: スーパー戦隊・仮面ライダー・メタルヒーロー他 → 作品 → 名前。
+//   - 「〜を宣言」「宣言しない」: 名前を押すと選ぶだけで、宣言は「〜を宣言」で決める。
 // 窓の状態は画面だけのもの（エンジンには名前を選ぶ手と見送る手しかない）。
 import type { CardDefinition, EngineApi, GameState, PlayerId } from "../engineApi";
 
@@ -12,18 +14,39 @@ import type { CardDefinition, EngineApi, GameState, PlayerId } from "../engineAp
 export const NAME_DECLARE_EFFECTS: ReadonlySet<string> = new Set(["xg2_011_tora_no_ko"]);
 
 export type NamePickStage =
-  | { stage: "top" }
-  | { stage: "kana"; prefix: string; history: string[]; row?: string }
-  | { stage: "works"; series?: string; work?: string };
+  /** 読みで探す（入力が空で行も選んでいなければ最初の画面）。page は候補の一覧の何ページ目か。 */
+  | { stage: "kana"; prefix: string; history: string[]; row?: string; page?: number }
+  | { stage: "works"; series?: string; work?: string; page?: number };
+
+/** 最初の画面（相手が見せたカードと、かなの行のボタン）。 */
+export const NAME_PICK_TOP: NamePickStage = { stage: "kana", prefix: "", history: [] };
+
+/** 窓の並べ方: chip は文字の幅の小さなボタン（横に並ぶ）、row は窓の幅、half は窓の半分（下の「宣言する・宣言しない」）。 */
+export type NamePickStyle = "chip" | "row" | "half";
 
 export type NamePickEntry =
-  /** 宣言するカード名（ボタンを押すとその名前を宣言する）。 */
-  | { kind: "name"; name: string; label: string }
-  /** 窓の中の移動（文字・行・作品・戻る）。key は文字ボタン（小さく並べる）。 */
-  | { kind: "nav"; label: string; next: NamePickStage; key?: boolean };
+  /** 見出し・説明の行（ボタンではない）。 */
+  | { kind: "heading"; text: string; tone: "head" | "body" | "dim" }
+  /** カード名（押すとその名前を選ぶ。宣言は下の「〜を宣言」）。 */
+  | { kind: "name"; name: string; label: string; style: NamePickStyle }
+  /** 窓の中の移動（文字・行・作品・ページ・戻る）。 */
+  | { kind: "nav"; label: string; next: NamePickStage; style: NamePickStyle }
+  /** 選んだ名前を宣言する。 */
+  | { kind: "declare"; name: string; label: string; style: NamePickStyle };
 
-/** 名前をこれ以下まで絞れたら、文字のボタンをやめて名前を並べる。 */
-export const NAME_LIST_LIMIT = 8;
+export type NamePickOptions = {
+  /** 選んでいる名前（「〜を宣言」のボタンが出る）。 */
+  selected?: string | null;
+  /** 候補の一覧を1ページに何件並べるか。 */
+  listLimit?: number;
+  /** 相手が見せたカードを何件まで並べるか（0 なら見せたカードの欄を出さない）。 */
+  seenLimit?: number;
+};
+
+/** 相手が見せたカードを最初の画面に並べる数の上限。 */
+export const SEEN_LIMIT = 12;
+/** 候補の一覧を1ページに並べる数（窓に入りきらないときは減らす）。 */
+export const NAME_LIST_LIMIT = 7;
 /** 次の文字がこれより多いときは、先に行を選ぶ。 */
 const NEXT_KEYS_LIMIT = 15;
 
@@ -121,11 +144,10 @@ export function seenEnemyNames(state: GameState, viewer: PlayerId, declarable: r
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 }
 
-/** 名前のボタンの言葉（ルビの正式名と、相手が見せた枚数を添える）。 */
-function nameLabel(index: NameIndex, name: string, seen: Map<string, number>, withRuby = true): string {
+/** 名前のボタンの言葉（相手が見せた枚数・ルビの正式名を添える。選んでいる名前には ✓）。 */
+function nameLabel(index: NameIndex, name: string, seen: Map<string, number>, selected: string | null | undefined, withRuby: boolean): string {
   const ruby = withRuby ? index.ruby.get(name) : undefined;
-  // 見せた枚数を先に（狭い画面では行の後ろが切れるので）。
-  return `宣言: ${name}${seen.has(name) ? ` ×${seen.get(name)}` : ""}${ruby ? `（${rubyOnly(name, ruby)}）` : ""}`;
+  return `${selected === name ? "✓ " : ""}${name}${seen.has(name) ? ` ×${seen.get(name)}` : ""}${ruby ? `（${rubyOnly(name, ruby)}）` : ""}`;
 }
 
 /** ルビの付いた部分だけ（「仮面ライダークウガTF」と「…タイタンフォーム」から「タイタンフォーム」）。 */
@@ -156,79 +178,116 @@ function extendPrefix(index: NameIndex, prefix: string): string {
   }
 }
 
-/** 窓に並べるもの（上から順。最後に窓の「宣言しない」が続く）。 */
-export function namePickEntries(engine: EngineApi, state: GameState, viewer: PlayerId, declarable: readonly string[], stage: NamePickStage): NamePickEntry[] {
+/** 候補の一覧の1ページと、前後のページへのボタン。 */
+function pageOf(all: string[], page: number, limit: number, at: (page: number) => NamePickStage, name: (n: string) => NamePickEntry): NamePickEntry[] {
+  const pages = Math.max(1, Math.ceil(all.length / limit));
+  const p = Math.min(Math.max(0, page), pages - 1);
+  const out: NamePickEntry[] = [];
+  if (p > 0) out.push({ kind: "nav", label: `▲ 前へ（${p * limit}件）`, next: at(p - 1), style: "row" });
+  out.push(...all.slice(p * limit, (p + 1) * limit).map(name));
+  const rest = all.length - (p + 1) * limit;
+  if (rest > 0) out.push({ kind: "nav", label: `▼ 次へ（あと${rest}件）`, next: at(p + 1), style: "row" });
+  return out;
+}
+
+/**
+ * 窓に並べるもの（上から順。最後に窓の「宣言しない」が続く）。2026-12-22 のモック（案C 改）の並び:
+ *   相手が見せたカード（多い順） → ほかのカード名（読みで探す）: 入れた読み・行または次の文字のボタン → 候補の一覧（ルビ付き）
+ *   → 作品から探す → 「〜を宣言」「宣言しない」。
+ */
+export function namePickEntries(
+  engine: EngineApi,
+  state: GameState,
+  viewer: PlayerId,
+  declarable: readonly string[],
+  stage: NamePickStage,
+  options: NamePickOptions = {},
+): NamePickEntry[] {
   const index = buildIndex(engine, state, declarable);
   const seenList = seenEnemyNames(state, viewer, declarable);
   const seen = new Map(seenList.map((s) => [s.name, s.count]));
-  const name = (n: string, withRuby = true): NamePickEntry => ({ kind: "name", name: n, label: nameLabel(index, n, seen, withRuby) });
-  const top: NamePickStage = { stage: "top" };
-  if (stage.stage === "top") {
-    // 探す入口を先に（相手が見せたカードが多いと、窓に入りきらない分は「次へ」になるので）。
-    return [
-      { kind: "nav", label: "読みで探す（かなのボタン）", next: { stage: "kana", prefix: "", history: [] } },
-      { kind: "nav", label: "作品から探す", next: { stage: "works" } },
-      // 最初の画面はルビを添えない（見せた枚数が行に入りきるように）。
-      ...seenList.map((s) => name(s.name, false)),
-    ];
-  }
+  const selected = options.selected ?? null;
+  const limit = Math.max(1, options.listLimit ?? NAME_LIST_LIMIT);
+  const chipName = (n: string): NamePickEntry => ({ kind: "name", name: n, label: nameLabel(index, n, seen, selected, false), style: "chip" });
+  const rowName = (n: string): NamePickEntry => ({ kind: "name", name: n, label: nameLabel(index, n, seen, selected, true), style: "row" });
+  const declare: NamePickEntry[] = selected && declarable.includes(selected) ? [{ kind: "declare", name: selected, label: `${selected}を宣言`, style: "half" }] : [];
+  const seenLimit = options.seenLimit ?? SEEN_LIMIT;
+  const seenPart: NamePickEntry[] =
+    seenLimit <= 0
+      ? []
+      : seenList.length > 0
+        ? [{ kind: "heading", text: "相手が見せたカード（多い順）", tone: "head" }, ...seenList.slice(0, seenLimit).map((s) => chipName(s.name))]
+        : [{ kind: "heading", text: "相手が見せたカードはまだない", tone: "dim" }];
   if (stage.stage === "kana") {
-    const back: NamePickEntry[] = [];
-    if (stage.row !== undefined) back.push({ kind: "nav", label: "行を選び直す", next: { ...stage, row: undefined } });
-    if (stage.history.length > 0) back.push({ kind: "nav", label: "1文字消す", next: { stage: "kana", prefix: stage.history[stage.history.length - 1]!, history: stage.history.slice(0, -1) } });
-    if (stage.prefix) back.push({ kind: "nav", label: "最初から入れ直す", next: { stage: "kana", prefix: "", history: [] } });
-    back.push({ kind: "nav", label: "最初の画面に戻る", next: top });
+    const out: NamePickEntry[] = [...seenPart, { kind: "heading", text: "ほかのカード名（読みで探す）", tone: "head" }];
+    out.push({ kind: "heading", text: stage.prefix ? `読み: ${stage.prefix}${stage.row ? `　（${stage.row}行）` : ""}` : stage.row ? `読み: （${stage.row}行）` : "読み: 下の文字ボタンで入れる", tone: stage.prefix || stage.row ? "body" : "dim" });
     const candidates = kanaCandidates(index, stage.prefix);
-    if (candidates.length <= NAME_LIST_LIMIT) return [...candidates.map((n) => name(n)), ...back];
-    // 読みが今の文字までで終わる名前（「カメンライダー」を入れたときの「仮面ライダー」）は先に出す。
-    const exact = candidates.filter((n) => index.reading.get(n) === stage.prefix);
     const nextChars = [...new Set(candidates.map((n) => index.reading.get(n)![stage.prefix.length]).filter((c): c is string => !!c))].sort(byKana);
     const press = (ch: string): NamePickEntry => ({
       kind: "nav",
       label: ch,
-      key: true,
+      style: "chip",
       next: { stage: "kana", prefix: extendPrefix(index, stage.prefix + ch), history: [...stage.history, stage.prefix] },
     });
-    if (stage.row === undefined && nextChars.length > NEXT_KEYS_LIMIT) {
-      const rows = [...new Set(nextChars.map(rowOf))];
-      return [
-        ...exact.map((n) => name(n)),
-        ...rows.map((row): NamePickEntry => ({ kind: "nav", label: `${row}行`, key: true, next: { ...stage, row } })),
-        ...back,
-      ];
+    const rowKey = (row: string): NamePickEntry => ({ kind: "nav", label: stage.prefix ? `${row}行` : row, style: "chip", next: { ...stage, row, page: 0 } });
+    if (!stage.prefix && !stage.row) {
+      // 最初の画面: かなの行（ア〜ワ）。行 → 1文字目の順に入れる。
+      out.push(...[...new Set(nextChars.map(rowOf))].map(rowKey));
+      out.push({ kind: "heading", text: "行→1文字目の順。漢字や英字の名前も読みで出ます", tone: "dim" });
+      out.push({ kind: "nav", label: "作品から探す", next: { stage: "works" }, style: "row" });
+      return [...out, ...declare];
     }
-    const keys = stage.row === undefined ? nextChars : nextChars.filter((c) => rowOf(c) === stage.row);
-    return [...exact.map((n) => name(n)), ...keys.map(press), ...back];
+    // 次の文字が多いときは、先に行を選ぶ（入力が空なら、行を選んだあとの1文字目）。
+    const keys = stage.row !== undefined ? nextChars.filter((c) => rowOf(c) === stage.row) : nextChars.length > NEXT_KEYS_LIMIT ? null : nextChars;
+    if (keys === null) {
+      out.push({ kind: "heading", text: "次の文字の行（候補にあるものだけ）", tone: "head" });
+      out.push(...[...new Set(nextChars.map(rowOf))].map(rowKey));
+    } else if (keys.length > 0) {
+      out.push({ kind: "heading", text: stage.prefix ? "次の文字（候補にあるものだけ）" : "1文字目", tone: "head" });
+      out.push(...keys.map(press));
+    }
+    if (stage.row !== undefined && stage.prefix) out.push({ kind: "nav", label: "行を選び直す", next: { ...stage, row: undefined, page: 0 }, style: "chip" });
+    if (stage.history.length > 0)
+      out.push({ kind: "nav", label: "1字消す", next: { stage: "kana", prefix: stage.history[stage.history.length - 1]!, history: stage.history.slice(0, -1) }, style: "chip" });
+    out.push({ kind: "nav", label: "最初から", next: NAME_PICK_TOP, style: "chip" });
+    if (stage.prefix) {
+      out.push({ kind: "heading", text: `${candidates.length}件（ルビも読みに含む）`, tone: "dim" });
+      out.push(...pageOf(candidates, stage.page ?? 0, limit, (page) => ({ ...stage, page }), rowName));
+    }
+    return [...out, ...declare];
   }
   // 作品から探す
+  const top: NamePickEntry = { kind: "nav", label: "最初の画面に戻る", next: NAME_PICK_TOP, style: "chip" };
+  const out: NamePickEntry[] = [...seenPart, { kind: "heading", text: `作品から探す${stage.series ? `: ${stage.series}` : ""}${stage.work ? ` › ${stage.work}` : ""}`, tone: "head" }];
   if (!stage.series) {
-    return [
+    out.push(
       ...WORK_SERIES.filter((s) => index.workOrder.some((w) => workSeries(w) === s)).map(
-        (s): NamePickEntry => ({ kind: "nav", label: s, next: { stage: "works", series: s } }),
+        (s): NamePickEntry => ({ kind: "nav", label: s, next: { stage: "works", series: s }, style: "row" }),
       ),
-      { kind: "nav", label: "最初の画面に戻る", next: top },
-    ];
+      top,
+    );
+    return [...out, ...declare];
   }
   if (!stage.work) {
-    return [
-      ...index.workOrder
-        .filter((w) => workSeries(w) === stage.series)
-        .map((w): NamePickEntry => ({ kind: "nav", label: `${w}（${index.works.get(w)!.length}件）`, next: { stage: "works", series: stage.series, work: w } })),
-      { kind: "nav", label: "まとまりを選び直す", next: { stage: "works" } },
-      { kind: "nav", label: "最初の画面に戻る", next: top },
-    ];
+    const works = index.workOrder.filter((w) => workSeries(w) === stage.series);
+    out.push(
+      ...pageOf(works, stage.page ?? 0, limit, (page) => ({ ...stage, page }), (w) => ({ kind: "nav", label: `${w}（${index.works.get(w)!.length}件）`, next: { stage: "works", series: stage.series, work: w }, style: "row" })),
+      { kind: "nav", label: "まとまりを選び直す", next: { stage: "works" }, style: "chip" },
+      top,
+    );
+    return [...out, ...declare];
   }
   const inWork = [...(index.works.get(stage.work) ?? [])].sort((a, b) => (index.reading.get(a)! < index.reading.get(b)! ? -1 : 1));
-  return [
-    ...inWork.map((n) => name(n)),
-    { kind: "nav", label: "作品を選び直す", next: { stage: "works", series: stage.series } },
-    { kind: "nav", label: "最初の画面に戻る", next: top },
-  ];
+  out.push(
+    { kind: "heading", text: `${inWork.length}件`, tone: "dim" },
+    ...pageOf(inWork, stage.page ?? 0, limit, (page) => ({ ...stage, page }), rowName),
+    { kind: "nav", label: "作品を選び直す", next: { stage: "works", series: stage.series }, style: "chip" },
+    top,
+  );
+  return [...out, ...declare];
 }
 
-/** 窓の題の下に出す、今どこを見ているか（読みの入力・作品）。 */
-export function namePickHeading(stage: NamePickStage, seenCount = 0): string | null {
-  if (stage.stage === "top") return seenCount > 0 ? "相手が見せたカード（多い順・×は見せた枚数）" : "相手が見せたカードはまだない";
-  if (stage.stage === "kana") return `読み: ${stage.prefix || "（ボタンで入れる）"}${stage.row ? `　${stage.row}行` : ""}`;
-  return `作品から探す${stage.series ? `: ${stage.series}` : ""}${stage.work ? ` › ${stage.work}` : ""}`;
-}
+/** 窓の題（2行目）。「宣言するカード名を選ぶ（任意）」。 */
+export const NAME_PICK_QUESTION = "宣言するカード名を選ぶ（任意）";
+/** 窓の題の下の説明。 */
+export const NAME_PICK_HINT = "相手が見せた名前が先頭。ほかは文字ボタンで探します";
