@@ -532,7 +532,8 @@ export class BoardEditor {
   /** The arrow keys: on to the nearest thing that can be pressed in that direction. */
   move(dx: -1 | 0 | 1, dy: -1 | 0 | 1): void {
     const spots = this.layout().hits.flatMap((hit) => {
-      const at = hit.run && !hit.key.startsWith("shade") ? this.spotOn(hit) : null;
+      // A row is reached by its ＋, which does the same.
+      const at = hit.run && !/^(shade|row:)/.test(hit.key) ? this.spotOn(hit) : null;
       return at ? [at] : [];
     });
     if (!spots.length) return;
@@ -548,7 +549,7 @@ export class BoardEditor {
       const ahead = (at.x - from.x) * dx + (at.y - from.y) * dy;
       const aside = Math.abs((at.x - from.x) * dy) + Math.abs((at.y - from.y) * dx);
       if (ahead <= 2) continue;
-      const d = ahead + aside * 3;
+      const d = ahead + aside * 8;
       if (d < least) (least = d), (best = at);
     }
     if (!best) return;
