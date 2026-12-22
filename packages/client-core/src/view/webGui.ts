@@ -177,8 +177,8 @@ const COMPACT_TILE_W = 50;
 const COMPACT_GAP: readonly [number, number] = [8, 10];
 /** Compact cards that fit across one row beside the pile column. */
 const COMPACT_BOARD_CARDS = 6;
-/** Selection-window cards on such a screen: the window has room for larger ones than the seven board rows. */
-const COMPACT_DIALOG_W = 44;
+/** Selection-window cards on such a screen: as wide as 「選択対象」 under them (12 px); the window has room that seven board rows do not. */
+const COMPACT_DIALOG_W = 48;
 /** Menu rows on a phone: about a fingertip (44 logical ≈ 40 CSS px on a 390-wide phone), not a text line. */
 const PORTRAIT_MENU_ROW_H = 44;
 /** Board cards that fit across one row beside the pile column. */

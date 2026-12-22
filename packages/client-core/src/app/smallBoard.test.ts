@@ -55,6 +55,8 @@ describe("small phone board", () => {
       it("keeps every part of the screen on it, from top to bottom", () => {
         expect([g.width, g.height]).toEqual([viewport.width, viewport.height]);
         expect(g.compact).toBe(true);
+        // The selection window's caption under a card.
+        expect(measureText("選択対象", 12)).toBeLessThanOrEqual(g.dialogTile!.tileW);
         const parts = [g.topBar, g.phaseRects[0]!, g.strips[0], ...g.rows.slice(0, 3), g.strips[1], ...g.rows.slice(3), g.endButton, g.footer];
         for (let i = 1; i < parts.length; i++) expect(parts[i]!.y).toBeGreaterThanOrEqual(parts[i - 1]!.y + parts[i - 1]!.h);
         expect(g.footer.y + g.footer.h).toBe(viewport.height);
