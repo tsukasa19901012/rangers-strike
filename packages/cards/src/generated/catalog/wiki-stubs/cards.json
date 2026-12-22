@@ -6691,6 +6691,18 @@
       ]
     },
     {
+      "id": "XG4-103",
+      "name": "ギンクロン",
+      "type": "vehicle",
+      "category": "OT",
+      "rarity": "N",
+      "expansion": "wiki_stub",
+      "powerCost": 4,
+      "works": [
+        "兄弟拳バイクロッサー"
+      ]
+    },
+    {
       "id": "XG5-001",
       "name": "ゴーグルレッド",
       "type": "unit",

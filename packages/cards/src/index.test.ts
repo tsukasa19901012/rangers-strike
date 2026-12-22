@@ -107,7 +107,7 @@ describe("legend3 catalog", () => {
       legend3Catalog.cards.length;
     expect(coreCount).toBe(1052);
     expect(allCardsCatalog.cards).toHaveLength(expectedCount);
-    expect(expectedCount).toBe(1832);
+    expect(expectedCount).toBe(1833);
     const ids = new Set(allCardsCatalog.cards.map((card) => card.id));
     expect(ids.size).toBe(expectedCount);
     expect(getCardById("RS-123")?.name).toBe("スーパーダイナマイト");

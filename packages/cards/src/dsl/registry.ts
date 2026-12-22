@@ -124,7 +124,7 @@ export function createCardRegistryFromCatalog(): CardRegistry {
   return registry;
 }
 
-/** Wiki スタブを含む拡張レジストリ（1849 枚想定）。 */
+/** Wiki スタブを含む拡張レジストリ（1850 枚想定）。 */
 export function createExtendedCardRegistry(): CardRegistry {
   const registry = new CardRegistry();
   registry.registerAll(loadExtendedCardDocuments());

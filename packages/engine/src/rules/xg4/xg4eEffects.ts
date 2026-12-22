@@ -1,10 +1,10 @@
 /**
- * クロスギャザー ザ・ジェットアクセル XG4-084〜XG4-102 のカード固有の効果（選択・誘発・起動）。継続効果（BP・SP・アタックの制限・レジスト）は
+ * クロスギャザー ザ・ジェットアクセル XG4-084〜XG4-103 のカード固有の効果（選択・誘発・起動）。継続効果（BP・SP・アタックの制限・レジスト）は
  * rules/xg4/xg4Fields.ts。入口は rules/xg4/xg4Effects.ts。
  */
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
+import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { patchPlayer, grantSp1OnPlayer } from "../playerPatches";
@@ -12,6 +12,8 @@ import { openEffectChoice } from "../pendingChoices";
 import { unitFeatures } from "../addedFeatures";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { applyDamageToPlayer } from "../damagePayment";
+import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
+import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
 import {
   base,
   close,
@@ -438,6 +440,37 @@ function applyDamage(state: GameState, pid: PlayerId): GameState {
 }
 
 // ---------------------------------------------------------------------------
+// XG4-103 ギンクロン（Sビークル。atwiki/page-2088。一覧ページでは番号が XG3 の 103 番と誤記されていて、取り込みで落ちていた。2026-12-20 報告）
+// ※「これにライドしているユニットはBP+500される。」（DSL の ride_bp_boost_500）
+// 【ブレーザーカノン】「これにライドしているユニットは次の能力を得る⇒自軍ターン中、OTを持つライドしていないSユニットからコンビネーションするとき、
+//  ライドオフしなくてもRCの効果を発動できる。」
+// ライドしたまま進んだ RC のユニットが、1つ前の組のユニット（コンビネーションの元）が OT を持つライドしていない S ユニットなら、RC の効果を
+// 発動する（ガンギブソン（rules/rm/rm3Effects.ts）・サイバリアン（rules/rm/rm2Effects.ts）と同じ。ライドオフして発動したら2重には発動しない）。
+
+/** ライドしたまま進んだユニットが、ギンクロンにライドしていて【ブレーザーカノン】の条件を満たせば RC の効果を発動する。対象外なら null。 */
+export function xg4GinkuronOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {
+  if (turnPlayerOf(state) !== playerId) return null;
+  const battle = state.players[playerId].battle;
+  const idx = battle.findIndex((c) => c.instanceId === instanceId);
+  const unit = battle[idx];
+  if (!unit?.mountedOnInstanceId || getDefinition(state.definitions, unit.cardId)?.comboNumber !== "RC") return null;
+  if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
+  const vehicle = battle.find((c) => c.instanceId === unit.mountedOnInstanceId);
+  if (!vehicle || !isCard(vehicle.cardId, "XG4-103")) return null;
+  // ライドして出たユニットは [ビークル, ユニット] の順に並ぶ。その前（1つ前の組のユニット）がコンビネーションの元。
+  const start = battle[idx - 1]?.instanceId === unit.mountedOnInstanceId ? idx - 1 : idx;
+  const from = battle[start - 1];
+  if (!from || !isUnit(state, from.cardId) || from.mountedOnInstanceId || !rk1IsSmallNow(state, from)) return null;
+  if (!(unitEffectiveCategories(state, playerId, from, "battle") as string[]).includes("OT")) return null;
+  const marked = patchPlayer(state, playerId, (p) => ({
+    ...p,
+    battle: p.battle.map((c) => (c.instanceId === instanceId ? { ...c, activatedNcEffects: [...(c.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] } : c)),
+  }));
+  const rc = resolveRidingComboOnRideOff(marked, playerId, marked.players[playerId].battle.find((c) => c.instanceId === instanceId)!);
+  return { ...rc.state, log: [...rc.state.log, ...rc.logs] };
+}
+
+// ---------------------------------------------------------------------------
 // 継続効果だけ・ほかで処理するカードの DSL キーワード。
 
 XG4_KEYWORDS["XG4-084::midare"] = noop("xg4084:end_phase");
@@ -450,3 +483,4 @@ XG4_KEYWORDS["XG4-095::magnum"] = noop("xg4095:magnum");
 XG4_KEYWORDS["XG4-097::helen"] = noop("xg4097:helen");
 XG4_KEYWORDS["XG4-098::bomber"] = noop("xg4098:bomber");
 XG4_KEYWORDS["XG4-099::barrier"] = noop("xg4099:barrier");
+XG4_KEYWORDS["XG4-103::blazer_cannon"] = noop("xg4103:blazer_cannon");

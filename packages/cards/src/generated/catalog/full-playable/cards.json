@@ -35934,6 +35934,26 @@
       ]
     },
     {
+      "id": "XG4-103",
+      "name": "ギンクロン",
+      "type": "vehicle",
+      "category": "OT",
+      "rarity": "N",
+      "expansion": "complexity-promoted",
+      "powerCost": 4,
+      "imageUrl": "/cards/promoted/XG4-103.jpg",
+      "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/XG4-103.jpg",
+      "size": "S",
+      "text": "これにライドしているユニットはBP+500される。 【ブレーザーカノン】これにライドしているユニットは次の能力を得る⇒自軍ターン中、OTを持つライドしていないSユニットからコンビネーションするとき、ライドオフしなくてもＲＣの効果を発動できる。",
+      "features": [
+        "メカ",
+        "車両"
+      ],
+      "works": [
+        "兄弟拳バイクロッサー"
+      ]
+    },
+    {
       "id": "XG5-001",
       "name": "ゴーグルレッド",
       "type": "unit",

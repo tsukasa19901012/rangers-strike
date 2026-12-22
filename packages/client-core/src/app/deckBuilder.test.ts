@@ -129,6 +129,18 @@ describe("DeckBuilder", () => {
     expect(deck.detailArt).toBeDefined();
   });
 
+  it("finds ギンクロン (XG4-103) by name and by number (2026-12-20 report: missing from the catalog)", () => {
+    const app = openBuilder();
+    pickMenu(app, /空のデッキ/);
+    const ids = () => app.view().deck!.tiles.map((t) => t.cardId);
+    app.setDeckText("search", "ギンクロン");
+    expect(ids()).toContain("XG4-103");
+    app.setDeckText("search", "ぎんくろん");
+    expect(ids()).toContain("XG4-103");
+    app.setDeckText("search", "XG4-103");
+    expect(ids()).toEqual(["XG4-103"]);
+  });
+
   it("narrows the catalog by free-text search and by every filter", () => {
     const app = openBuilder();
     pickMenu(app, /空のデッキ/);
