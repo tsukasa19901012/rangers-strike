@@ -52,6 +52,55 @@ describe("cardNameReading", () => {
     }
   });
 
+  it("ユーザーが確かめた読み（2026-12-22 26件）。略号のものはルビも同じ正式名にする", () => {
+    // 略号（BS・SS・SM・SWAT）: 読みとルビの両方。
+    const abbreviations: Record<string, string> = {
+      BSフォーメーション: "ブルースワットフォーメーション",
+      SSスタタンゾ: "スタスタスタタンゾ",
+      カバドスSM: "カバドススペシャルモード",
+      カメロックSM: "カメロックスペシャルモード",
+      ロボタックSM: "ロボタックスペシャルモード",
+      デカイエローSWAT: "デカイエロースワット",
+      デカグリーンSWAT: "デカグリーンスワット",
+      デカピンクSWAT: "デカピンクスワット",
+      デカブルーSWAT: "デカブルースワット",
+      デカレッドSWAT: "デカレッドスワット",
+    };
+    // 漢字など: 読みだけ（名前を含むかの判定には使わない）。
+    const readingsOnly: Record<string, string> = {
+      クライマックス刑事: "クライマックスデカ",
+      ゴールド寿司: "ゴールドズシ",
+      スーパー戦隊魂: "スーパーセンタイダマシイ",
+      "ターボユニット-W": "ターボユニットダブル",
+      五色の戦士: "ゴショクノセンシ",
+      仮面ライダー勝鬼: "カメンライダーショウキ",
+      仮面ライダー装甲響鬼: "カメンライダーアームドヒビキ",
+      副官ブーバ: "フクカンブーバ",
+      宏のオルゴール時計: "ヒロシノオルゴールドケイ",
+      "怒る！": "イカル",
+      牛鬼: "ギュウキ",
+      獣騎神キングブラキオン: "ジュウキシンキングブラキオン",
+      異次元からの翼: "イジゲンカラノトモ",
+      "隊員コード011 サラ": "タイインコードゼロイチイチサラ",
+      磁雷神: "ジライシン",
+      火焔大将: "カエンダイショウ",
+    };
+    expect(Object.keys({ ...abbreviations, ...readingsOnly })).toHaveLength(26);
+    for (const [name, reading] of Object.entries({ ...abbreviations, ...readingsOnly })) {
+      expect(names, name).toContain(name);
+      expect(cardNameReading(name), name).toBe(reading);
+      expect(cardNameRuby(name), name).toBe(abbreviations[name]);
+    }
+  });
+
+  it("SM のルビは特徴の「スーパーモード」「スペシャルモード」と同じ", () => {
+    const modes = fullPlayableCatalog.cards.flatMap((c) =>
+      c.name.endsWith("SM") ? (c.features ?? []).filter((f) => f === "スーパーモード" || f === "スペシャルモード").map((f) => [c.name, f] as const) : [],
+    );
+    expect(modes.map(([name]) => name).sort()).toEqual(["カバドスSM", "カブタックSM", "カメロックSM", "シャークラーSM", "ロボタックSM"].sort());
+    for (const [name, mode] of modes) expect(cardNameRuby(name), name).toBe(name.replace(/SM$/, mode));
+  });
+
   it("カード名に「X」を含む: カード名かルビに含まれていればよい（XG6-010 Q1「カード名はルビを含む」）", () => {
     expect(cardNameContains("仮面ライダークウガTF", "タイタン")).toBe(true);
     expect(cardNameContains("仮面ライダークウガRT", "タイタン")).toBe(true);
