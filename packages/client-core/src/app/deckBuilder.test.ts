@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AppController } from "./controller";
+import { cardFilters } from "./cardSearch";
 import { input } from "../input/actions";
 import { hitTestDeck } from "../input/devices";
 import { starterDecks } from "@rangers-strike/cards";
@@ -266,13 +267,13 @@ describe("DeckBuilder", () => {
       const panel = app.view().deck!.filterPanel!;
       // Every row is in view on a PC, inside the panel, and the titles include レアリティ.
       expect(panel.more).toEqual({ up: false, down: false });
-      expect(panel.labels.map((l) => l.text)).toEqual(["種類", "カテゴリ", "弾", "コスト", "BP", "レアリティ"]);
+      expect(panel.labels.map((l) => l.text)).toEqual(["種類", "カテゴリ", "弾", "コスト", "BP", "SP", "NC", "レアリティ"]);
       for (const item of panel.items) {
         expect(item.rect.x).toBeGreaterThanOrEqual(panel.rect.x);
         expect(item.rect.x + item.rect.w).toBeLessThanOrEqual(panel.rect.x + panel.rect.w);
         expect(item.rect.y + item.rect.h).toBeLessThanOrEqual(panel.rect.y + panel.rect.h);
       }
-      expect(panel.items.filter((i) => i.key === "type").map((i) => i.text)).toEqual(["ユニット全部", "S", "M", "L", "XL", "SC", "オペレーション", "ビークル全部", "S", "M", "L"]);
+      expect(panel.items.filter((i) => i.key === "type").map((i) => i.text)).toEqual(["ユニット全部", "S", "M", "L", "XL", "SC", "オペレーション全部", "常駐", "カウンター", "ビークル全部", "S", "M", "L"]);
       // コスト0・1・2: every card of cost 0, 1 or 2.
       for (const id of ["0", "1", "2"]) tap(app, "cost", id);
       const low = count(app, (c) => [0, 1, 2].includes(cost(c)));
@@ -321,8 +322,7 @@ describe("DeckBuilder", () => {
       const sheet = phone.view().deck!.filterPanel!;
       expect(sheet.rect.y + sheet.rect.h).toBe(phone.view().deck!.geometry.footer.y);
       expect(sheet.rect.w).toBe(390);
-      expect(sheet.more).toEqual({ up: false, down: false });
-      expect(sheet.labels).toHaveLength(6);
+      expect(sheet.more.up).toBe(false);
       tap(phone, "cost", "0");
       tap(phone, "cost", "1");
       expect(phone.view().deck!.chips.find((c) => c.key === "filters")!.text).toBe("絞り込み(1)");
@@ -332,8 +332,15 @@ describe("DeckBuilder", () => {
       const small = () => se.view().deck!.filterPanel!;
       expect(small().more.down).toBe(true);
       for (const item of small().items) expect(item.rect.y + item.rect.h).toBeLessThanOrEqual(667);
-      // Swiping (scroll) brings the レアリティ row up; its buttons can be tapped.
-      for (let i = 0; i < 10 && small().more.down; i++) se.dispatch(input.scroll("rows", 1));
+      // Swiping (scroll) brings the lower rows up: every filter's every button is in view at some point.
+      const seen = new Set<string>();
+      const note = () => small().items.forEach((i) => i.key && seen.add(`${i.key}:${i.id}`));
+      note();
+      for (let i = 0; i < 10 && small().more.down; i++) {
+        se.dispatch(input.scroll("rows", 1));
+        note();
+      }
+      expect([...seen].sort()).toEqual(cardFilters(se.deckApi!.cards).flatMap((f) => f.options.map((o) => `${f.key}:${o.id}`)).sort());
       expect(small().more.down).toBe(false);
       expect(small().more.up).toBe(true);
       tap(se, "rarity", "SR");

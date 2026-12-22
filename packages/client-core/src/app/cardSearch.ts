@@ -1,9 +1,10 @@
 // Card search for the deck builder: filters over the card data fields (type
-// and size, category, set, power cost, BP, rarity) and free-text search over a card's number,
+// and size or operation kind, category, set, power cost, BP, SP, number (NC),
+// rarity) and free-text search over a card's number,
 // name, features, works (作品名) and effect text. No UI here; DeckBuilder keeps the state.
 import type { CardDefinition } from "../engineApi";
 
-export type FilterKey = "type" | "category" | "set" | "cost" | "bp" | "rarity";
+export type FilterKey = "type" | "category" | "set" | "cost" | "bp" | "sp" | "nc" | "rarity";
 
 export type FilterOption = {
   id: string;
@@ -14,8 +15,8 @@ export type FilterOption = {
   /** Chip text when this option alone is chosen (defaults to label). */
   chip?: string;
   /**
-   * A size of a kind (「Sユニット」) names its kind's option here (「ユニット」): the panel frames a kind and
-   * its sizes together, and choosing one of them takes the other off (the kind already covers every size).
+   * A size of a kind (「Sユニット」) or a kind of operation (「常駐」) names its type's option here (「ユニット」):
+   * the panel frames them together, and choosing one takes the other off (the type already covers all of them).
    */
   parent?: string;
   test: (card: CardDefinition, categories: readonly string[]) => boolean;
@@ -36,15 +37,35 @@ export type CardFilter = {
 /** Chosen option ids per filter; an empty set means every card. */
 export type FilterSelection = Record<FilterKey, Set<string>>;
 
-export const FILTER_KEYS: readonly FilterKey[] = ["type", "category", "set", "cost", "bp", "rarity"];
+export const FILTER_KEYS: readonly FilterKey[] = ["type", "category", "set", "cost", "bp", "sp", "nc", "rarity"];
 
 export function emptySelection(): FilterSelection {
-  return { type: new Set(), category: new Set(), set: new Set(), cost: new Set(), bp: new Set(), rarity: new Set() };
+  return {
+    type: new Set(),
+    category: new Set(),
+    set: new Set(),
+    cost: new Set(),
+    bp: new Set(),
+    sp: new Set(),
+    nc: new Set(),
+    rarity: new Set(),
+  };
 }
 
 /** Leading number of a power cost ("7+", "10-", 3), or NaN. */
 export function costValue(card: CardDefinition): number {
   return typeof card.powerCost === "number" ? card.powerCost : Number.parseInt(String(card.powerCost), 10);
+}
+
+/**
+ * 常駐 / カウンター, or neither. The card data has no field for it: most cards open their text with it
+ * (「※常駐」, a few 「常駐（…」), and the RS-0xx ones whose text leaves it out carry it as a tag. The tests
+ * check every operation in the pool against how the engine plays it.
+ */
+export function operationKind(card: CardDefinition): "resident" | "counter" | undefined {
+  if (card.type !== "operation") return undefined;
+  const has = (mark: string) => !!card.tags?.includes(mark) || new RegExp(`^※?${mark}`).test(card.text?.trim() ?? "");
+  return has("常駐") ? "resident" : has("カウンター") ? "counter" : undefined;
 }
 
 /** Set code from the card number: "XG3-012" -> "XG3", "RS-001" -> "RS". */
@@ -64,6 +85,10 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 /** Sizes in the order the panel shows them; only the sizes some card of that kind has are offered. */
 const SIZE_ORDER = ["S", "M", "L", "XL", "SC"];
+
+/** SP and number (NC) values in the order the panel shows them; only the values some card has are offered. */
+const SP_ORDER = ["1/5", "1/4", "1/3", "1/2", "1", "2", "3", "4", "special"];
+const NC_ORDER = ["1", "2", "3", "4", "5", "6", "7", "L", "R", "RC"];
 
 /** Rarities in the order the panel shows them; only the rarities some card has are offered. */
 const RARITY_ORDER: [string, string][] = [
@@ -89,6 +114,18 @@ function range(id: string, label: string, short: string, min: number, max: numbe
   };
 }
 
+/** One option per value of a field (「SP1/2」「NC3」) in `order`, then 「なし」 for the cards without one. */
+function valueOptions(pool: readonly CardDefinition[], name: string, order: readonly string[], field: (card: CardDefinition) => string | undefined): FilterOption[] {
+  const values = new Set(pool.map(field));
+  return [
+    ...order.filter((value) => values.has(value)).map((value) => {
+      const short = value === "special" ? "！" : value;
+      return { id: value, label: `${name}${short}`, short, test: (card: CardDefinition) => field(card) === value };
+    }),
+    { id: "none", label: `${name}なし`, short: "なし", test: (card) => field(card) === undefined },
+  ];
+}
+
 /** A kind (ユニット / ビークル) and one option per size its cards come in. */
 function kindOptions(pool: readonly CardDefinition[], type: "unit" | "vehicle", name: string): FilterOption[] {
   const sizes = new Set(pool.filter((card) => card.type === type).map((card) => card.size));
@@ -104,7 +141,7 @@ function kindOptions(pool: readonly CardDefinition[], type: "unit" | "vehicle", 
   ];
 }
 
-/** The deck builder's filters; set, size and rarity options come from the card pool (main sets first, the rest as "その他"). */
+/** The deck builder's filters; set, size, SP, NC and rarity options come from the card pool (main sets first, the rest as "その他"). */
 export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
   const codes = new Set(pool.map(setCode));
   const main = SET_ORDER.filter((code) => codes.has(code));
@@ -116,6 +153,7 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
 
   const cost = (card: CardDefinition) => costValue(card);
   const bp = (card: CardDefinition) => card.bp;
+  const text = (value: string | number | null | undefined) => (value === null || value === undefined ? undefined : String(value));
   return [
     {
       key: "type",
@@ -125,7 +163,9 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
       joinChips: true,
       options: [
         ...kindOptions(pool, "unit", "ユニット"),
-        { id: "operation", label: "オペレーション", short: "オペレーション", test: (card) => card.type === "operation" },
+        { id: "operation", label: "オペレーション", short: "オペレーション全部", chip: "オペレーション", test: (card) => card.type === "operation" },
+        { id: "operation:resident", label: "常駐オペレーション", short: "常駐", chip: "常駐オペ", parent: "operation", test: (card) => operationKind(card) === "resident" },
+        { id: "operation:counter", label: "カウンターオペレーション", short: "カウンター", chip: "カウンターオペ", parent: "operation", test: (card) => operationKind(card) === "counter" },
         ...kindOptions(pool, "vehicle", "ビークル"),
       ],
     },
@@ -134,13 +174,16 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
       title: "カテゴリ",
       allLabel: "全カテゴリ",
       prefix: "",
-      options: Object.entries(CATEGORY_LABELS).map(([id, label]) => ({
-        id,
-        label,
-        short: id,
-        chip: id,
-        test: (_card: CardDefinition, categories: readonly string[]) => categories.includes(id),
-      })),
+      options: [
+        ...Object.entries(CATEGORY_LABELS).map(([id, label]) => ({
+          id,
+          label,
+          short: id,
+          chip: id,
+          test: (_card: CardDefinition, categories: readonly string[]) => categories.includes(id),
+        })),
+        { id: "multi", label: "マルチカテゴリ", short: "マルチ", test: (_card, categories) => categories.length >= 2 },
+      ],
     },
     { key: "set", title: "弾", allLabel: "全弾", prefix: "", options: sets },
     {
@@ -152,6 +195,7 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
         ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => range(String(n), `コスト${n}`, String(n), n, n, cost)),
         range("8+", "コスト8以上", "8以上", 8, Infinity, cost),
         { id: "zord", label: "ゾードアップ可（＋）", short: "ゾードアップ可（＋）", chip: "コスト＋", test: (card) => String(card.powerCost).endsWith("+") },
+        { id: "minus", label: "マイナス付き（－）", short: "マイナス付き（－）", chip: "コスト－", test: (card) => String(card.powerCost).endsWith("-") },
       ],
     },
     {
@@ -168,6 +212,8 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
         { id: "none", label: "BPなし", short: "なし", test: (card) => card.bp === undefined },
       ],
     },
+    { key: "sp", title: "SP", allLabel: "全SP", prefix: "SP", options: valueOptions(pool, "SP", SP_ORDER, (card) => text(card.sp)) },
+    { key: "nc", title: "NC", allLabel: "全NC", prefix: "NC", options: valueOptions(pool, "NC", NC_ORDER, (card) => text(card.comboNumber)) },
     {
       key: "rarity",
       title: "レアリティ",
@@ -196,7 +242,7 @@ export function matchesFilters(card: CardDefinition, categories: readonly string
   });
 }
 
-/** Turns one option on or off; a kind and its sizes never stay chosen together (the kind covers every size). */
+/** Turns one option on or off; a type and its sizes / kinds never stay chosen together (the type covers all of them). */
 export function toggleFilterOption(filter: CardFilter, chosen: Set<string>, id: string): void {
   if (chosen.has(id)) {
     chosen.delete(id);
