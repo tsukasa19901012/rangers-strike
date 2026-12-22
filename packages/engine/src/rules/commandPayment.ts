@@ -1368,14 +1368,58 @@ function isPlayOperationContinuationLegal(
 function previewPaymentResolve(
   state: GameState,
   pending: PendingCommandPayment,
+  ids: string[] = pending.validInstanceIds.slice(0, pending.totalNeeded),
 ): { state: GameState } | { error: string } | { nextPending: PendingCommandPayment } {
-  const ids = pending.validInstanceIds.slice(0, pending.totalNeeded);
   if (ids.length < pending.totalNeeded) return { error: "wrong_count" };
   if (validatePaymentSelection(state, pending, ids) !== null) return { error: "invalid_command" };
   const resolved = applyCommandPaymentResolve(state, pending.playerId, pending, ids);
   if ("error" in resolved) return resolved;
   if (resolved.nextPending) return { nextPending: resolved.nextPending };
   return { state: resolved.state };
+}
+
+/** 支払いの合法判定で確かめる、ホールドするコマンドの組（先頭の組から。多すぎるときは上限まで）。 */
+const PAYMENT_PREVIEW_SELECTION_LIMIT = 64;
+function paymentSelectionsToPreview(ids: readonly string[], count: number): string[][] {
+  if (count <= 0 || ids.length <= count) return [ids.slice(0, Math.max(count, 0))];
+  const out: string[][] = [];
+  const pick = (start: number, acc: string[]): void => {
+    if (out.length >= PAYMENT_PREVIEW_SELECTION_LIMIT) return;
+    if (acc.length === count) {
+      out.push([...acc]);
+      return;
+    }
+    for (let i = start; i <= ids.length - (count - acc.length); i++) pick(i + 1, [...acc, ids[i]!]);
+  };
+  pick(0, []);
+  return out;
+}
+
+/** ids をホールドして支払ったとき、そのあとに続く手（ラッシュ・オペレーションの使用）まで進められるか。 */
+function paymentPreviewContinues(state: GameState, pending: PendingCommandPayment, ids: string[]): boolean {
+  const preview = previewPaymentResolve(state, pending, ids);
+  if ("error" in preview) return false;
+  if ("nextPending" in preview) return true;
+  const cont = pending.continuation;
+  if (cont.type === "rush") {
+    return canCompleteRushAfterCommandPayment(preview.state, pending.playerId, pending.sourceInstanceId, {
+      zordMaterialInstanceId: cont.zordMaterialInstanceId,
+      zordMaterialInstanceIds: cont.zordMaterialInstanceIds,
+      zordMothershipHoldInstanceIds: cont.zordMothershipHoldInstanceIds,
+      zordExtraCommandHoldInstanceIds: cont.zordExtraCommandHoldInstanceIds,
+      zordMaterialDestination: cont.zordMaterialDestination,
+    });
+  }
+  if (cont.type === "play_operation") {
+    return isPlayOperationContinuationLegal(
+      preview.state,
+      pending.playerId,
+      pending.sourceInstanceId,
+      cont.targetInstanceId,
+      cont.extraInstanceId,
+    );
+  }
+  return true;
 }
 
 export function isInitiateCommandPaymentLegal(
@@ -1396,43 +1440,16 @@ export function isInitiateCommandPaymentLegal(
     pending = split.pending;
   }
 
-  const preview = previewPaymentResolve(state, pending);
-  if ("error" in preview) return false;
-  const cont = pending.continuation;
-  if ("nextPending" in preview) {
-    if (cont.type !== "rush") return true;
-    return true;
-  }
-  if (cont.type === "rush") {
-    if (
-      !canCompleteRushAfterCommandPayment(
-        preview.state,
-        pending.playerId,
-        pending.sourceInstanceId,
-        {
-          zordMaterialInstanceId: cont.zordMaterialInstanceId,
-          zordMaterialInstanceIds: cont.zordMaterialInstanceIds,
-          zordMothershipHoldInstanceIds: cont.zordMothershipHoldInstanceIds,
-          zordExtraCommandHoldInstanceIds: cont.zordExtraCommandHoldInstanceIds,
-          zordMaterialDestination: cont.zordMaterialDestination,
-        },
-      )
-    ) {
-      return false;
-    }
-  } else if (cont.type === "play_operation") {
-    if (
-      !isPlayOperationContinuationLegal(
-        preview.state,
-        pending.playerId,
-        pending.sourceInstanceId,
-        cont.targetInstanceId,
-        cont.extraInstanceId,
-      )
-    ) {
-      return false;
-    }
-  }
+  // ホールドするコマンドの選び方のうち、1つでも支払いの後に続けられれば支払いを始められる（どれを選ぶかはプレイヤーが決める。
+  // 選んだ組が続けられるかは resolve_command_payment の合法判定で確かめる）。先頭の組だけで見ると、合体の素材にする
+  // コマンドゾーンのカード（RS-347 スーパーフォーメーションで素材にする XG3-006 ビクトリーウォーカー）を支払いに選んでしまい、
+  // ほかのリリース状態のコマンドで払えるのにラッシュの手が出なかった（2026-12-22 の報告 ?s=fUchUiuG）。
+  const selections = pending.extraCommandHoldCount
+    ? [pending.validInstanceIds.slice(0, pending.totalNeeded)]
+    : paymentSelectionsToPreview(pending.validInstanceIds, pending.totalNeeded);
+  const viable = selections.find((ids) => paymentPreviewContinues(state, pending!, ids));
+  if (!viable) return false;
+  if ("nextPending" in previewPaymentResolve(state, pending, viable)) return true;
 
   if (action.kind === "category_use" && state.phase === "rush") {
     const player = state.players[action.playerId];

@@ -266,24 +266,43 @@ function discardThresholdFusionChange(
   const m = getDefinition(definitions, rushingCardId)?.text?.match(DISCARD_THRESHOLD_FUSION_RE);
   if (!m || player.discard.length < Number(m[1])) return undefined;
   const names = m[2]!.split(/[＋+]/).map((n) => canonicalCardName(n)).filter(Boolean);
-  const found: FusionMaterialFound[] = [];
-  const used = new Set<string>();
-  for (const name of names) {
-    let hit: FusionMaterialFound | null = null;
-    for (const zone of ZORD_MATERIAL_ZONES) {
-      for (let index = 0; index < player[zone].length && !hit; index++) {
-        const card = player[zone][index]!;
-        if (card.instanceId === rushingInstanceId || used.has(card.instanceId) || !inPool(card)) continue;
-        const def = getDefinition(definitions, card.cardId);
-        if (def?.type === "unit" && canonicalCardName(def.name) === name) hit = { zone, index, card };
-      }
-      if (hit) break;
+  // 場のカードごとに、合体ユニットとして名乗れる名前（カード名・「※これは「X」としてつかえる」の X）。
+  // 「※これは「A＋B」としてつかえる」（XG7-016 黒獅子リオ×スーパーゲキレッド「ゲキレッド+黒獅子リオ」）は1枚で A と B の両方を満たす
+  // （2026-12-22 の報告 ?s=SEq8YYvN: 捨札7枚以上で XG7-016 があってもゲキリントージャを出せなかった）。
+  const pool: { found: FusionMaterialFound; single: Set<string>; multi: string[] }[] = [];
+  for (const zone of ZORD_MATERIAL_ZONES) {
+    for (let index = 0; index < player[zone].length; index++) {
+      const card = player[zone][index]!;
+      if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
+      const def = getDefinition(definitions, card.cardId);
+      if (def?.type !== "unit") continue;
+      const single = new Set<string>([canonicalCardName(zordMaterialAlteredName(card) ?? def.name)]);
+      const usable = fusionAliasUsable(definitions, card.cardId, player);
+      if (usable) for (const alias of fusionMaterialAliasNames(def.text)) single.add(alias);
+      const multi = usable ? multiFusionAliasNames(def) : [];
+      pool.push({ found: { zone, index, card }, single, multi });
     }
-    if (!hit) return null;
-    used.add(hit.card.instanceId);
-    found.push(hit);
   }
-  return found;
+  const assign = (remaining: string[], used: Set<string>): FusionMaterialFound[] | null => {
+    if (remaining.length === 0) return [];
+    const [name, ...rest] = remaining as [string, ...string[]];
+    for (const entry of pool) {
+      if (used.has(entry.found.card.instanceId)) continue;
+      // 1枚で複数の名前を満たす使い方を先に試す（素材の枚数が少ないほうが、ほかのカードを残せる）。
+      if (entry.multi.includes(name)) {
+        const covered = remaining.filter((n) => entry.multi.includes(n));
+        const after = remaining.filter((n) => !covered.includes(n));
+        const tail = assign(after, new Set([...used, entry.found.card.instanceId]));
+        if (tail) return [entry.found, ...tail];
+      }
+      if (entry.single.has(name)) {
+        const tail = assign(rest, new Set([...used, entry.found.card.instanceId]));
+        if (tail) return [entry.found, ...tail];
+      }
+    }
+    return null;
+  };
+  return assign(names, new Set());
 }
 
 /** ゾードカードに列挙された全合体パートナー（例: RS-050 → 051/052/053）。 */

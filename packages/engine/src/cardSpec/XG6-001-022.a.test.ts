@@ -683,6 +683,31 @@ describe("XG6-007 ゲキリントージャ", () => {
     expect(rushWith([inst("RS-343", "a"), inst("RS-431", "d")], deckCards(6, "dd")).ok).toBe(false);
   });
 
+  // XG7-016 黒獅子リオ×スーパーゲキレッド「※自軍Lユニットが無ければ、これは「ゲキレッド+黒獅子リオ」として使える。」
+  // 2026-12-22 の報告 ?s=SEq8YYvN: 捨札7枚以上で XG7-016 がいてもゲキリントージャをラッシュできなかった（変更後の合体ユニットを
+  // カード名だけで探していた）。
+  it(`XG6-007: ※ 自軍捨札7枚以上なら、XG7-016 黒獅子リオ×スーパーゲキレッド1体（ゲキレッド＋黒獅子リオとして使える）を捨札にしてラッシュできる（出典: ${PAGE}・XG7-016「自軍Lユニットが無ければ、これは「ゲキレッド+黒獅子リオ」として使える」・報告 ?s=SEq8YYvN）`, () => {
+    const r = rushWith([inst("XG7-016", "x")], deckCards(7, "dd"));
+    expect(r.ok, r.error).toBe(true);
+    expect(zoneOf(r.state, "player1", "XG6-007:k")).toBe("rush");
+    expect(zoneOf(r.state, "player1", "XG7-016:x")).toBe("discard");
+  });
+
+  it(`XG6-007: ※ 自軍捨札7枚以上でも、自軍Lユニットがいれば XG7-016 は「ゲキレッド+黒獅子リオ」として使えないのでラッシュできない（出典: XG7-016「自軍Lユニットが無ければ」）`, () => {
+    expect(rushWith([inst("XG7-016", "x"), inst("RS-413", "l")], deckCards(7, "dd")).ok).toBe(false);
+  });
+
+  it(`XG6-007: ※ 自軍捨札が6枚なら、XG7-016 1体だけではラッシュできない（変更前の5体合体のまま。出典: ${PAGE}「自軍捨札が7枚以上のとき」）`, () => {
+    expect(rushWith([inst("XG7-016", "x")], deckCards(6, "dd")).ok).toBe(false);
+  });
+
+  it(`XG6-007: 自軍捨札が6枚でも、XG7-016（ゲキレッド＋黒獅子リオの2枠）とゲキブルー・ゲキイエロー・獣人メレで5体合体をそろえてラッシュできる（出典: ${PAGE}「合体―ゲキレッドまたはゲキタイガー＋…」・XG7-016）`, () => {
+    const parts = [inst("XG7-016", "x"), inst("RS-341", "b"), inst("RS-342", "c"), inst("RS-504", "e")];
+    const r = rushWith(parts, deckCards(6, "dd"));
+    expect(r.ok, r.error).toBe(true);
+    for (const p of parts) expect(zoneOf(r.state, "player1", p.instanceId)).toBe("discard");
+  });
+
   /** 自軍捨札 discard を持ってゲキリントージャをバトルエリアに出す。敵軍バトルエリアに BP14000・15000 のユニット。 */
   const zan = (discard: CardInstance[]) =>
     entered("XG6-007:gk", { discard }, { battle: [inst("SPEC-E14K", "a"), inst("SPEC-E15K", "b")] }, EXTRA);
