@@ -1,3 +1,4 @@
+import { cardNameContains } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { xg2NamedPowerPartner, xg2PowerPartnerFeature } from "./xg2/xg2Fields";
 import {
@@ -953,7 +954,7 @@ export function isValidZordUpMaterial(
       return (
         def.type === "unit" &&
         !!condition.nameContains &&
-        normalizeName(def.name).includes(normalizeName(condition.nameContains))
+        (normalizeName(def.name).includes(normalizeName(condition.nameContains)) || cardNameContains(def.name, condition.nameContains))
       );
     case "discard_generic_unit":
       return def.type === "unit";

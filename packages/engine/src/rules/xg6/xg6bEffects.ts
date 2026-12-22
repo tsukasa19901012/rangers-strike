@@ -12,6 +12,7 @@
  * - `xg6OnAttackWin`: XG6-035【ビッカーチャージブレイク】（アタックして撃破したとき。rules/operationCounters.ts）。
  * 継続効果（BP・SP・アタック・ラッシュ・進入・ストライクの制限・レジスト・カテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
@@ -452,7 +453,7 @@ function applyMemoryChange(state: GameState, ctx: GrantKeywordContext): GrantKey
   const ids = state.players[ctx.playerId].command
     .filter((c) => {
       const d = def(state, c.cardId);
-      return isUnitDef(state, c.cardId) && !(d?.name ?? "").normalize("NFKC").includes("CJ") && hasMorph(state, c.cardId) && (d?.features ?? []).includes("ダブルドライバー");
+      return isUnitDef(state, c.cardId) && !cardNameContains(d?.name, "CJ") && hasMorph(state, c.cardId) && (d?.features ?? []).includes("ダブルドライバー");
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6036:no_target" };

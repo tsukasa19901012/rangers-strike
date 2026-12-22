@@ -12,6 +12,7 @@
  * - `xg7UsableAsName`: 条件つきの「「X」として使える」（rules/leaveEffects.ts RS-426）。
  * - `xg7AdjustLeaveIntent`: 撃破したユニットを捨札にするかわりに除外する（rules/operationCounters.ts tryLeaveField）。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import { getCardById, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingLeave, PlayerId } from "../../types/game";
 import { effectiveBp, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
@@ -83,7 +84,7 @@ export function xg7FieldBpBonus(state: GameState, playerId: PlayerId, instance: 
     if (xg7043Restricted(state, playerId, instance)) bonus -= 6000;
     // XG7-049 ※「これはカード名に「ガタ」を含む自軍ユニット1体につきBP+500される。」（これ自身も数える）。
     if (isId(instance.cardId, "XG7-049")) {
-      bonus += 500 * areaUnits(state, playerId).filter((c) => (getDefinition(state.definitions, c.cardId)?.name ?? "").includes("ガタ")).length;
+      bonus += 500 * areaUnits(state, playerId).filter((c) => cardNameContains(getDefinition(state.definitions, c.cardId)?.name, "ガタ")).length;
     }
     // XG7-053 ※「これは、自分と相手の手札1枚につきBP+500される。」
     if (isId(instance.cardId, "XG7-053")) bonus += 500 * (state.players.player1.hand.length + state.players.player2.hand.length);

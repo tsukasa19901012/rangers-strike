@@ -18,7 +18,7 @@ export {
   ALL_STARTER_DECK_IDS,
   WIN_DAMAGE,
 } from "../../../packages/engine/src/index";
-export { getEffectLabel, starterDecks } from "../../../packages/cards/src/index";
+export { getEffectLabel, starterDecks, cardNameReading, cardNameRuby } from "../../../packages/cards/src/index";
 // Deck-builder rules over the full playable pool (wrapped by client-core's createDeckApi).
 export {
   fullPlayableCatalog,

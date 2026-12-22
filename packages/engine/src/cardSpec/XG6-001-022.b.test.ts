@@ -188,6 +188,19 @@ describe("XG6-010 グレートタイタン", () => {
   );
 
   it(
+    `XG6-010: 【タイタンノバ】ルビは略号の正式名で読む: RK-330 仮面ライダークウガRT（ライジングタイタン）も「タイタン」を含む。RK-029 クウガMF（マイティフォーム）・XG1-052 アギトTF（トリニティフォーム）は含まない（出典: ${PAGE} Q1「カード名はルビを含む」。読みの表 cards/src/cardNameReadings.json、2026-12-22）`,
+    () => {
+      const s = entered("XG6-010:g", {
+        command: [released("RK-330", "rt"), released("RK-029", "mf"), released("XG1-052", "atf"), released("TST-OP", "c")],
+        power: [faceUp("TST-P", "pp")],
+        damage: 1,
+      });
+      expectChoiceFrom(s, "player1", "XG6-010");
+      expect(choiceIds(s)).toEqual(["RK-330:rt"]);
+    },
+  );
+
+  it(
     `XG6-010: 【タイタンノバ】2枚捨札にすれば、相手に2点ダメージを与える（出典: ${PAGE}「捨札にした枚数と同じ数だけ、相手にダメージを与える」）`,
     () => {
       let s = nova();

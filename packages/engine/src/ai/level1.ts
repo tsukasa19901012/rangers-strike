@@ -627,6 +627,12 @@ function pickCpuActionInner(
       return pickEffectChoice(state, pending, actions);
     }
 
+    // XG2-011【虎の子大秘術】の宣言は読まずに決める（候補が全カード名で、読みでは差が出ず先頭の名前になっていた。
+    // 相手が見せたカードで一番多い名前。ai/helpers.ts pickEffectChoice。2026-12-22）。
+    if (pending.effectId === "xg2_011_tora_no_ko") {
+      return pickEffectChoice(state, pending, actions);
+    }
+
     if (pending.kind === "seabed_draw") {
       const placements = actionsOfType(actions, "resolve_seabed_draw");
       if (placements.length > 0) {

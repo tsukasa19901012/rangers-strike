@@ -63,6 +63,7 @@ import { resolveCardImageUrl } from "./cardImages";
 
 export * from "./schema";
 export * from "./cardName";
+export * from "./cardNameReading";
 export * from "./cardText";
 export * from "./fusionMaterial";
 export * from "./bannedCards";

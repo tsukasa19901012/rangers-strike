@@ -1448,6 +1448,23 @@ export function pickResidentSwapChoice(
   return best && bestScore > skipScore + RESIDENT_SWAP_MARGIN ? best : skip;
 }
 
+/** 相手（playerId の敵軍）が見せているカードで一番多いカード名（宣言できる名前だけ。同じ数なら先に見つけた方）。 */
+function mostSeenEnemyName(state: GameState, playerId: PlayerId, declarable: readonly string[]): string | undefined {
+  const enemy = state.players[playerId === "player1" ? "player2" : "player1"] as unknown as Record<string, { cardId: string; faceDown?: boolean }[] | undefined>;
+  const allowed = new Set(declarable);
+  const counts = new Map<string, number>();
+  for (const zone of ["battle", "rush", "command", "operation", "discard", "power", "exile", "commander"]) {
+    for (const card of enemy[zone] ?? []) {
+      if (card.faceDown) continue;
+      const name = state.definitions[card.cardId]?.name;
+      if (name && allowed.has(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  let best: string | undefined;
+  for (const [name, count] of counts) if (!best || count > counts.get(best)!) best = name;
+  return best;
+}
+
 export function pickEffectChoice(
   state: GameState,
   pending: PendingEffectChoice,
@@ -1464,6 +1481,15 @@ export function pickEffectChoice(
     const picked = pickEffectChoice(innerState, inner, getLegalActions(innerState));
     if (picked?.type === "skip_effect_choice" && skip) return skip;
     return actions.find((a) => a.type === "confirm_effect_choice") ?? skip ?? null;
+  }
+
+  // XG2-011 気伝武人ウォンタイガー【虎の子大秘術】: 宣言するカード名。相手が見せたカード（場・コマンド・常駐・捨札・オモテ向きの
+  // パワーなど）で一番多い名前を宣言する。見せたカードがなければ見送る（以前は全カード名の先頭「3人の宇宙刑事」を宣言して
+  // いた。2026-12-22）。
+  if (pending.effectId === "xg2_011_tora_no_ko") {
+    const name = mostSeenEnemyName(state, playerId, pending.validInstanceIds);
+    const declare = name ? actions.find((a) => a.type === "resolve_effect_choice" && a.instanceId === name) : undefined;
+    return declare ?? skip ?? actions.find((a) => a.type === "resolve_effect_choice") ?? null;
   }
 
   // RS-580 絶対神ン・マ【全てを飲み込む飢餓】: 2つの束のどちらを山札にするか。枚数の多い束（同じなら1つ目）を残す

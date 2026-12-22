@@ -557,6 +557,17 @@ const VIEWED_META_KEYS = new Set(["top", "topId", "topInstanceId", "revealedId",
 
 /** The deck cards an effect choice shows its chooser (whoever that is), besides the cards it offers. */
 export function choiceViewedDeckIds(state: GameState, choice: PendingChoice): string[] {
+  // 同じ局面・同じ選択なら前の答えを使う（ボタンの言葉を選択肢ごとに作るときに何度も呼ばれる。XG2-011 はカード名1,535件）。
+  const cached = viewedDeckIdsCache.get(choice);
+  if (cached && cached.state === state) return cached.ids;
+  const ids = computeChoiceViewedDeckIds(state, choice);
+  viewedDeckIdsCache.set(choice, { state, ids });
+  return ids;
+}
+
+const viewedDeckIdsCache = new WeakMap<PendingChoice, { state: GameState; ids: string[] }>();
+
+function computeChoiceViewedDeckIds(state: GameState, choice: PendingChoice): string[] {
   // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、山札のカードを見せない（engine rules/revealGate.ts）。
   if (choice.revealGate || !state.players?.player1 || !state.players.player2) return [];
   const inDeck = new Set([...state.players.player1.deck, ...state.players.player2.deck].map((c) => c.instanceId));

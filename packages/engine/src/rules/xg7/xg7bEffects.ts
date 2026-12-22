@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
@@ -144,7 +145,7 @@ function bloomCandidates(state: GameState, playerId: PlayerId, entered: CardInst
 }
 
 function openBloom(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
-  if (cardName(state.definitions, card.cardId).includes("サイダイ") || !unitFeatures(state, playerId, card).includes("激気")) return state;
+  if (cardNameContains(cardName(state.definitions, card.cardId), "サイダイ") || !unitFeatures(state, playerId, card).includes("激気")) return state;
   const holders = (["player1", "player2"] as const).some((pid) => areaCards(state, pid).some((c) => isCard(c.cardId, "XG7-024")));
   if (!holders) return state;
   const ids = bloomCandidates(state, playerId, card);
@@ -437,7 +438,7 @@ CHOICE_RESOLVERS[HEADER_EFFECT_ID] = (state, playerId, instanceId) => {
 };
 
 function openHeaderFromCommand(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
-  if (!cardName(state.definitions, card.cardId).includes("ゴセイ")) return state;
+  if (!cardNameContains(cardName(state.definitions, card.cardId), "ゴセイ")) return state;
   if (headerCandidates(state, playerId).length === 0) return state;
   let next = state;
   for (const cz of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG7-030") && !c.commandHeld)) {

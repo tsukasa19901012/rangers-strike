@@ -29,6 +29,7 @@ import {
   type PlayerId,
   type ReplayView,
   type TurnCutInView,
+  type GuiTileStack,
 } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { at, CardFace, inside, type Box } from "./ui";
@@ -191,6 +192,18 @@ function operationPeek(state: GameState, who: string, card: ZoneCard): { title: 
   const name = state.definitions[card.cardId]?.name ?? card.cardId;
   const stacked = card.stackedCards?.length ?? 0;
   return { title: `${who}の常駐：${name}${stacked ? `（重ね${stacked}枚）` : ""}`, cards: peekCards([card]), ids: [card.instanceId] };
+}
+
+/**
+ * A board unit with cards stacked under it, shown enlarged when it is tapped (the unit, then what is under it),
+ * as a tapped 常駐 shows its stack. Null when nothing is stacked under it.
+ */
+export function unitStackPeek(state: GameState, player: PlayerId, zone: "battle" | "rush", instanceId: string, anchor: Box): PilePeek | null {
+  const card = state.players[player][zone].find((c) => c.instanceId === instanceId);
+  if (!card?.stackedCards?.length || card.faceDown) return null;
+  const who = player === HUMAN ? "自分" : opponentName;
+  const name = state.definitions[card.cardId]?.name ?? card.cardId;
+  return { key: `u:${instanceId}`, title: `${who}の${zone === "battle" ? "バトル" : "ラッシュ"}：${name}（重ね${card.stackedCards.length}枚）`, cards: peekCards([card]), anchor, ids: [] };
 }
 
 /**
@@ -395,6 +408,37 @@ function PileCardFace(props: { card: PileCard }) {
   );
 }
 
+/** 「重3」 (any of them face up) or 「裏4」 (all face down), the words the 常駐 pile uses. */
+function stackLabel(stack: GuiTileStack): string {
+  return `${stack.hidden === stack.count ? "裏" : "重"}${stack.count}`;
+}
+
+/** The card stacked nearest a unit peeks out above and right of it, as the 常駐 pile shows its top card. */
+function StackUnder(props: { stack: GuiTileStack; rect: Box; dimmed: boolean }) {
+  const r = (): Box => ({ x: props.rect.x + 4, y: props.rect.y - 4, w: props.rect.w, h: props.rect.h });
+  return (
+    <>
+      <CardFace cardId={props.stack.topId} hidden={props.stack.topId === "back"} rect={r()} />
+      <Show when={props.dimmed}>
+        <View class="absolute rounded-[5] bg-[#020617b8]" style={at(r())} />
+      </Show>
+    </>
+  );
+}
+
+/** How many cards are under a unit, in its top-right corner (under the 「ライド中」 band when it rides). */
+function StackChip(props: { stack: GuiTileStack; rect: Box; riding: boolean }) {
+  const w = () => Math.ceil(measureText(stackLabel(props.stack), 12)) + 8;
+  return (
+    <View
+      class={props.stack.hidden === props.stack.count ? "absolute flex-row items-center justify-center rounded-[4] bg-[#1e1b4bf0] border border-violet-300" : "absolute flex-row items-center justify-center rounded-[4] bg-[#422006f0] border border-amber-300"}
+      style={at({ x: props.rect.x + props.rect.w - w() - 2, y: props.rect.y + (props.riding ? 20 : 2), w: w(), h: 18 })}
+    >
+      <Text class="text-xs text-white font-bold">{stackLabel(props.stack)}</Text>
+    </View>
+  );
+}
+
 /** `covered`: a unit rides this vehicle and is drawn over all but its left edge. */
 type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean };
 
@@ -409,7 +453,9 @@ function Tile(props: TileState) {
   const badgeW = () => Math.max(props.rect.w - 4, Math.ceil(measureText(props.tile.sub, 12)) + 8);
   return (
     <>
+      <Show when={props.tile.stack}>{(stack) => <StackUnder stack={stack()} rect={props.rect} dimmed={props.dimmed} />}</Show>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
+      <Show when={props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
       <Show when={props.tile.ridingOn}>
         <View
           class="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]"

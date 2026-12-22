@@ -1,3 +1,4 @@
+import { cardNameContains } from "./cardNameReading";
 import type { CardDefinition, Category, SpFraction, SpValue } from "./schema";
 import { getUnitEffectBlock } from "./unitEffects";
 import { partnerCategoryMatches } from "./comboEffects";
@@ -268,7 +269,7 @@ export function matchesJointRPartnerSpec(
     case "feature_unit":
       return (!spec.size || leftPartner.size === spec.size) && cardHasAllFeatures(leftPartner, spec.features);
     case "name_contains":
-      return leftPartner.type === "unit" && spec.names.some((n) => (leftPartner.name ?? "").includes(n));
+      return leftPartner.type === "unit" && spec.names.some((n) => cardNameContains(leftPartner.name, n));
     case "any_of":
       return spec.specs.some((inner) => matchesJointRPartnerSpec(inner, rUnit, leftPartner));
     case "s_unit":

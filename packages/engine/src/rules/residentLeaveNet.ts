@@ -33,21 +33,26 @@ function textOf(state: GameState, cardId: string): string {
  * - ほかの場所に単独で置かれていれば、そこから移す（すでに行き先にあれば何もしない）。
  * - 常駐オペレーションごと移されて、その下に重なったまま残っていれば、外して行き先へ移す。
  * - どこにも見つからなければ（移す処理が落としていたら）、行き先へ置く。
+ * - 場（ラッシュエリア・バトルエリア）にあるもの、場のユニットの下に重なっているものは、常駐置き場を離れる前に効果で
+ *   重なりから出たもの（アークル・置き換えで出したユニット、【凄まじき戦士】で UF の下に重ねたカード）なので動かさない。
+ *   2026-12-22: アークルで超変身の上から出したクウガUFが、追加条件で超変身を捨札にした後でまとめて捨札にされ、UF の下に
+ *   重ねたカードも消えていた（ユーザー報告 ?s=yMFPMJdU）。
  */
 function moveStacked(state: GameState, ownerId: PlayerId, opId: string, stacked: CardInstance[], to: "hand" | "discard"): GameState {
   const ids = new Set(stacked.map((c) => c.instanceId));
   const p = state.players[ownerId];
   const moving = new Map<string, CardInstance>();
-  const already = new Set<string>();
+  const present = new Set<string>();
   const patch: Partial<Record<(typeof ZONES)[number], CardInstance[]>> = {};
   for (const z of ZONES) {
     const cards = (p[z] ?? []) as CardInstance[];
+    const field = z === "battle" || z === "rush";
     let changed = false;
     const kept: CardInstance[] = [];
     for (const c of cards) {
       if (ids.has(c.instanceId)) {
-        if (z === to) {
-          already.add(c.instanceId);
+        if (z === to || field) {
+          present.add(c.instanceId);
           kept.push(c);
         } else {
           moving.set(c.instanceId, c);
@@ -61,12 +66,14 @@ function moveStacked(state: GameState, ownerId: PlayerId, opId: string, stacked:
         changed = true;
         continue;
       }
+      // ほかのカードの下に重なっているもの（場のユニットの下に重ね直した等）は、そこにあるので動かさない。
+      for (const x of c.stackedCards ?? []) if (ids.has(x.instanceId)) present.add(x.instanceId);
       kept.push(c);
     }
     if (changed) patch[z] = kept;
   }
   for (const c of stacked) {
-    if (!moving.has(c.instanceId) && !already.has(c.instanceId)) moving.set(c.instanceId, c);
+    if (!moving.has(c.instanceId) && !present.has(c.instanceId)) moving.set(c.instanceId, c);
   }
   if (moving.size === 0 && Object.keys(patch).length === 0) return state;
   const arrivals = [...moving.values()].map(stripForZone);

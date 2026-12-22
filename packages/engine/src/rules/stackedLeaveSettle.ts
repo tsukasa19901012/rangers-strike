@@ -84,3 +84,57 @@ function instanceAnywhere(state: GameState, instanceId: string): boolean {
   const contains = (cards: CardInstance[] | undefined): boolean => !!cards?.some((c) => c.instanceId === instanceId || contains(c.stackedCards));
   return (["player1", "player2"] as const).some((pid) => ZONES.some((z) => contains(state.players[pid][z] as CardInstance[] | undefined)));
 }
+
+const OFF_FIELD = ["hand", "deck", "discard", "power", "command", "exile", "commander"] as const;
+
+/**
+ * 場以外（手札・山札・捨札・パワー・コマンド・除外）に移ったカードの下に残った重なりを外す（いちばん外側の操作の最後）。
+ * 外したカードがほかの場所にあれば（それぞれの後処理がもう置いていれば）そのまま消し、どこにもなければ持ち主の捨札に置く。
+ * 2026-12-22: 効果で撃破された重なりのあるユニット（RS-338 の下のリュウタロス・巨大邪神14 の下のカード等）が、捨札で下に重なりを
+ * 持ったまま残り、同じカードが捨札にも置かれて2か所にあった（sweep の網羅テスト client-core/src/sweep/stackAllCards.test.ts）。
+ */
+export function settleOffFieldStacks(state: GameState): GameState {
+  let found = false;
+  for (const pid of ["player1", "player2"] as const) {
+    for (const z of OFF_FIELD) if (((state.players[pid][z] ?? []) as CardInstance[]).some((c) => c.stackedCards?.length)) found = true;
+  }
+  if (!found) return state;
+  const present = new Set<string>();
+  const mark = (c: CardInstance, deep: boolean) => {
+    present.add(c.instanceId);
+    if (deep) for (const x of c.stackedCards ?? []) mark(x, true);
+  };
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    for (const c of [...p.rush, ...p.battle, ...p.operation]) mark(c, true);
+    for (const z of OFF_FIELD) for (const c of (p[z] ?? []) as CardInstance[]) mark(c, false);
+  }
+  let next = state;
+  for (const pid of ["player1", "player2"] as const) {
+    const p = next.players[pid];
+    const orphans: CardInstance[] = [];
+    const patch: Partial<Record<(typeof OFF_FIELD)[number], CardInstance[]>> = {};
+    for (const z of OFF_FIELD) {
+      const cards = (p[z] ?? []) as CardInstance[];
+      if (!cards.some((c) => c.stackedCards?.length)) continue;
+      patch[z] = cards.map((c) => {
+        if (!c.stackedCards?.length) return c;
+        const walk = (list: CardInstance[]) => {
+          for (const x of list) {
+            if (!present.has(x.instanceId)) {
+              present.add(x.instanceId);
+              orphans.push({ instanceId: x.instanceId, cardId: x.cardId });
+            }
+            if (x.stackedCards?.length) walk(x.stackedCards);
+          }
+        };
+        walk(c.stackedCards);
+        const { stackedCards: _s, ...rest } = c;
+        return rest as CardInstance;
+      });
+    }
+    const merged = { ...p, ...patch };
+    next = { ...next, ...updatePlayer(next, pid, orphans.length ? { ...merged, discard: [...merged.discard, ...orphans] } : merged) };
+  }
+  return next;
+}

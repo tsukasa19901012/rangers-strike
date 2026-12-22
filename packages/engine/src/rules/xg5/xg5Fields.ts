@@ -14,6 +14,7 @@
  * - `xg5EffectiveSp`: XG5-051 ※・XG5-054【歩く完全ライダー図鑑】（rules/legend3/fieldEffects.ts）。
  */
 import { isUnitNow } from "../unitNow";
+import { cardNameContains } from "@rangers-strike/cards";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import type { Xg5Flag } from "./xg5Types";
@@ -185,7 +186,7 @@ export function xg5EffectiveSp(
   const faceUp = state.players[playerId].power.filter((c) => !c.faceDown);
   if (isSameCardIdentity(instance.cardId, "XG5-051")) {
     const names = faceUp.map((c) => nameOf(state, c.cardId));
-    if (["カブト", "ザビー", "ドレイク", "サソード"].every((k) => names.some((n) => n.includes(k)))) return Math.max(sp, 1);
+    if (["カブト", "ザビー", "ドレイク", "サソード"].every((k) => names.some((n) => cardNameContains(n, k)))) return Math.max(sp, 1);
   }
   if (isSameCardIdentity(instance.cardId, "XG5-054")) {
     const counts = new Map<string, number>();

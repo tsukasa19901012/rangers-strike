@@ -11,6 +11,7 @@
  *   core/legalActions.ts・core/applyAction.ts の activate_field_unit_ability）。
  * 継続効果（XG6-004 のブラスト・XG6-012・XG6-013・XG6-020・XG6-021 の能力）は rules/xg6/xg6Fields.ts。
  */
+import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
 import { openDeckLook } from "../deckLook";
@@ -844,11 +845,9 @@ CHOICE_CONFIRMERS[TENCHI] = (state, playerId) => {
 // カード名はルビを含む（RK-104 仮面ライダークウガTF「タイタンフォーム」。Q1）。追加条件を持つパワーはカード名を問わない（Q2）。
 
 const TITAN_NOVA = "xg6010_titan_nova";
-/** ルビに「タイタン」を含むカード（カタログのカード名にはルビがない）。 */
-const TITAN_RUBY = ["RK-104"];
-
+/** ルビも含めて読む（cards/src/cardNameReading.ts。クウガTF「タイタンフォーム」・クウガRT「ライジングタイタン」）。 */
 function hasTitanName(state: GameState, cardId: string): boolean {
-  return (def(state, cardId)?.name ?? "").includes("タイタン") || TITAN_RUBY.some((id) => isCard(cardId, id));
+  return cardNameContains(def(state, cardId)?.name, "タイタン");
 }
 
 function titanNovaIds(state: GameState, playerId: PlayerId): string[] {
