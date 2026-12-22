@@ -19,6 +19,11 @@ export type FilterOption = {
    * the panel frames them together, and choosing one takes the other off (the type already covers all of them).
    */
   parent?: string;
+  /**
+   * Options that narrow the filter's other choices instead of adding to them (「マルチのみ」「マルチ除外」:
+   * ET + マルチのみ is the multi-category ET cards). Those with the same name are framed together, one at a time.
+   */
+  narrows?: string;
   test: (card: CardDefinition, categories: readonly string[]) => boolean;
 };
 
@@ -87,7 +92,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const SIZE_ORDER = ["S", "M", "L", "XL", "SC"];
 
 /** SP and number (NC) values in the order the panel shows them; only the values some card has are offered. */
-const SP_ORDER = ["1/5", "1/4", "1/3", "1/2", "1", "2", "3", "4", "special"];
+const SP_ORDER = ["1/2", "1/3", "1/4", "1/5", "1", "2", "3", "4", "special"];
 const NC_ORDER = ["1", "2", "3", "4", "5", "6", "7", "L", "R", "RC"];
 
 /** Rarities in the order the panel shows them; only the rarities some card has are offered. */
@@ -163,10 +168,10 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
       joinChips: true,
       options: [
         ...kindOptions(pool, "unit", "ユニット"),
+        ...kindOptions(pool, "vehicle", "ビークル"),
         { id: "operation", label: "オペレーション", short: "オペレーション全部", chip: "オペレーション", test: (card) => card.type === "operation" },
         { id: "operation:resident", label: "常駐オペレーション", short: "常駐", chip: "常駐オペ", parent: "operation", test: (card) => operationKind(card) === "resident" },
         { id: "operation:counter", label: "カウンターオペレーション", short: "カウンター", chip: "カウンターオペ", parent: "operation", test: (card) => operationKind(card) === "counter" },
-        ...kindOptions(pool, "vehicle", "ビークル"),
       ],
     },
     {
@@ -182,7 +187,8 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
           chip: id,
           test: (_card: CardDefinition, categories: readonly string[]) => categories.includes(id),
         })),
-        { id: "multi", label: "マルチカテゴリ", short: "マルチ", test: (_card, categories) => categories.length >= 2 },
+        { id: "multi", label: "マルチのみ", short: "マルチのみ", narrows: "multi", test: (_card, categories) => categories.length >= 2 },
+        { id: "single", label: "マルチ除外", short: "マルチ除外", narrows: "multi", test: (_card, categories) => categories.length < 2 },
       ],
     },
     { key: "set", title: "弾", allLabel: "全弾", prefix: "", options: sets },
@@ -232,17 +238,23 @@ export function cardFilters(pool: readonly CardDefinition[]): CardFilter[] {
 
 /**
  * The filters as one test: a card passes a filter when it matches any chosen option of it (or none is
- * chosen), and it has to pass every filter (2026-12-16: 各項目内はOR、項目どうしはAND).
+ * chosen), and it has to pass every filter (2026-12-16: 各項目内はOR、項目どうしはAND). A chosen narrowing
+ * option (「マルチのみ」) has to match as well (2026-12-23).
  */
 export function matchesFilters(card: CardDefinition, categories: readonly string[], filters: readonly CardFilter[], selection: FilterSelection): boolean {
   return filters.every((f) => {
     const chosen = selection[f.key];
     if (!chosen.size) return true;
-    return f.options.some((option) => chosen.has(option.id) && option.test(card, categories));
+    const picked = f.options.filter((option) => chosen.has(option.id));
+    const any = picked.filter((option) => !option.narrows);
+    return (!any.length || any.some((option) => option.test(card, categories))) && picked.every((option) => !option.narrows || option.test(card, categories));
   });
 }
 
-/** Turns one option on or off; a type and its sizes / kinds never stay chosen together (the type covers all of them). */
+/**
+ * Turns one option on or off; a type and its sizes / kinds never stay chosen together (the type covers all
+ * of them), nor do two options of one narrowing group (「マルチのみ」 and 「マルチ除外」).
+ */
 export function toggleFilterOption(filter: CardFilter, chosen: Set<string>, id: string): void {
   if (chosen.has(id)) {
     chosen.delete(id);
@@ -252,7 +264,9 @@ export function toggleFilterOption(filter: CardFilter, chosen: Set<string>, id: 
   if (!option) return;
   chosen.add(id);
   if (option.parent) chosen.delete(option.parent);
-  for (const child of filter.options) if (child.parent === id) chosen.delete(child.id);
+  for (const other of filter.options) {
+    if (other.parent === id || (option.narrows && other.narrows === option.narrows && other !== option)) chosen.delete(other.id);
+  }
 }
 
 /** Chip text for a filter: 「全コスト」, one choice's chip (「Sユニット」), or the choices together (「コスト0・1・2」). */

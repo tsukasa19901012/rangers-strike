@@ -273,7 +273,7 @@ describe("DeckBuilder", () => {
         expect(item.rect.x + item.rect.w).toBeLessThanOrEqual(panel.rect.x + panel.rect.w);
         expect(item.rect.y + item.rect.h).toBeLessThanOrEqual(panel.rect.y + panel.rect.h);
       }
-      expect(panel.items.filter((i) => i.key === "type").map((i) => i.text)).toEqual(["ユニット全部", "S", "M", "L", "XL", "SC", "オペレーション全部", "常駐", "カウンター", "ビークル全部", "S", "M", "L"]);
+      expect(panel.items.filter((i) => i.key === "type").map((i) => i.text)).toEqual(["ユニット全部", "S", "M", "L", "XL", "SC", "ビークル全部", "S", "M", "L", "オペレーション全部", "常駐", "カウンター"]);
       // コスト0・1・2: every card of cost 0, 1 or 2.
       for (const id of ["0", "1", "2"]) tap(app, "cost", id);
       const low = count(app, (c) => [0, 1, 2].includes(cost(c)));
@@ -321,7 +321,7 @@ describe("DeckBuilder", () => {
         const app = openWeb(viewport);
         app.dispatch({ type: "selectTab", tab: 1 });
         const items = app.view().deck!.filterPanel!.items.filter((i) => i.key === "type");
-        for (const kind of ["unit", "operation", "vehicle"]) {
+        for (const kind of ["unit", "vehicle", "operation"]) {
           const lines = new Set(items.filter((i) => i.id === kind || i.id!.startsWith(`${kind}:`)).map((i) => i.rect.y));
           expect([viewport.width, kind, lines.size]).toEqual([viewport.width, kind, 1]);
         }
