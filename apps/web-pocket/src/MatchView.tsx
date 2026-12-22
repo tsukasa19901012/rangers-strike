@@ -173,7 +173,10 @@ const protoParams = (() => {
   const m = protoParams.get("stackui");
   if (m === "a" || m === "b" || m === "c") setStackUiMode(m);
 }
-export const protoPeekStack = protoParams.get("peekstack") === "1";
+export const protoPeekTarget = protoParams.get("peekstack");
+export const protoPeekStack = !!protoPeekTarget;
+/** PROTOTYPE: ?tapstack=1 makes a tap on a unit with stacked cards show them enlarged beside its menu (as a 常駐 does). */
+export const protoTapStack = protoParams.get("tapstack") === "1";
 
 /** 「重3」 (any face up) or 「裏4」 (all face down), the 常駐 pile's words. */
 function stackLabel(stack: GuiTileStack): string {
@@ -190,15 +193,8 @@ function StackUnder(props: { stack: GuiTileStack; rect: Box }) {
   const mode = getStackUiMode();
   const shown = () => props.stack.ids.slice(-STACK_SPREAD_MAX);
   if (mode === "b") {
-    // Up to 3 cards peek out above and right of the unit, the deepest furthest away.
-    return (
-      <Index each={shown()}>
-        {(id, i) => {
-          const depth = () => shown().length - i;
-          return <CardFace cardId={id()} hidden={id() === "back"} rect={{ x: props.rect.x + depth() * 3, y: props.rect.y - depth() * 3, w: props.rect.w, h: props.rect.h }} />;
-        }}
-      </Index>
-    );
+    // One card (the one nearest the unit) peeks out above and right of it, as the 常駐 pile shows its top card.
+    return <CardFace cardId={props.stack.topId} hidden={props.stack.topId === "back"} rect={{ x: props.rect.x + 4, y: props.rect.y - 4, w: props.rect.w, h: props.rect.h }} />;
   }
   if (mode === "c") {
     const s = () => stackSliverW(props.rect.w);

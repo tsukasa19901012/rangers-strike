@@ -45,7 +45,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, peekCards, protoPeekStack, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { MatchView, peekCards, protoPeekStack, protoPeekTarget, protoTapStack, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { TitleView } from "./TitleView";
 import { ChoiceStep, DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
@@ -200,6 +200,18 @@ export default function App() {
   // A pile zone (power, operation, top discard) shown enlarged: hovered, or tapped on a phone.
   const [peek, setPeek] = createSignal<PilePeek | null>(null, { equals: (a, b) => a?.key === b?.key });
   let protoPeekShown = false;
+  /** PROTOTYPE (stack-ui-proto): the enlarged view of a board unit's stacked cards. */
+  const unitStackPeek = (row: { key: string; zone: string }, tile: { instanceId: string; rect: { x: number; y: number; w: number; h: number } }): PilePeek | null => {
+    const state = controller.session?.state;
+    if (!state) return null;
+    const owner = row.key.split(":")[0] as PlayerId;
+    const card = state.players[owner][row.zone as "battle"]?.find((c) => c.instanceId === tile.instanceId);
+    if (!card?.stackedCards?.length) return null;
+    const who = owner === HUMAN ? "自分" : "CPU";
+    const zone = row.zone === "battle" ? "バトル" : "ラッシュ";
+    const name = state.definitions[card.cardId]?.name ?? card.cardId;
+    return { key: `unit:${card.instanceId}`, title: `${who}の${zone}：${name}（重ね${card.stackedCards.length}枚）`, cards: peekCards([card]), anchor: tile.rect, ids: [] };
+  };
   // The detail panel's card text shown whole over the board (it was cut on a phone).
   const [fullText, setFullText] = createSignal(false);
   // "Leave the match" asks for a second click within LEAVE_FRAMES.
@@ -943,6 +955,21 @@ export default function App() {
       // over the top bar or the lower board (where the log is drawn), which there is empty space.
       if (hit?.type === "toggleLog") return false;
     }
+    // PROTOTYPE (stack-ui-proto, ?tapstack=1): a tapped unit with cards stacked under it shows them enlarged next to its
+    // menu, the way a tapped 常駐 does; with nothing to do, only the cards show.
+    if (protoTapStack && !covering && !gui.dialog) {
+      for (const row of gui.rows) {
+        const tile = [...row.tiles].reverse().find((t) => t.stack && inside(t.rect, p));
+        if (!tile) continue;
+        const stackPeek = unitStackPeek(row, tile);
+        if (!stackPeek) break;
+        const done = dispatch(hit);
+        if (controller.view().gui?.popup?.title === "全体の操作") dispatch(input.cancel);
+        setPeek(stackPeek);
+        peekPinned = true;
+        return done || true;
+      }
+    }
     return dispatch(hit);
   }
 
@@ -1194,21 +1221,22 @@ export default function App() {
     }
     setOpponentName(controller.remoteSession ? "相手" : "CPU");
     if (controller.tick()) changed = true;
-    // PROTOTYPE (stack-ui-proto): ?peekstack=1 shows the first unit's stacked cards enlarged, as a tap on it would.
+    // PROTOTYPE (stack-ui-proto): ?peekstack=1 (or =<instanceId>) taps the first unit with stacked cards (or that one) once
+    // the board is up, so a screenshot shows what a tap on it shows.
     if (protoPeekStack && !protoPeekShown && controller.session) {
       const gui = controller.view().gui;
-      const state = controller.session.state;
       for (const row of gui?.rows ?? []) {
-        const tile = row.tiles.find((t) => t.stack);
-        if (!tile) continue;
-        const owner = row.key.split(":")[0] as PlayerId;
-        const card = state.players[owner][row.zone as "battle"].find((c) => c.instanceId === tile.instanceId);
-        if (!card) continue;
-        const who = owner === HUMAN ? "自分" : "CPU";
-        const zone = row.zone === "battle" ? "バトル" : "ラッシュ";
-        const name = state.definitions[card.cardId]?.name ?? card.cardId;
-        setPeek({ key: `proto:${card.instanceId}`, title: `${who}の${zone}：${name}（重ね${card.stackedCards!.length}枚）`, cards: peekCards([card]), anchor: tile.rect, ids: [] });
+        const tile = row.tiles.find((t) => t.stack && (protoPeekTarget === "1" || t.instanceId === protoPeekTarget));
+        if (!tile || !gui) continue;
+        const stackPeek = unitStackPeek(row, tile);
+        if (!stackPeek) continue;
         protoPeekShown = true;
+        if (protoTapStack) {
+          dispatch(hitTestGui(gui, { x: tile.rect.x + tile.rect.w / 2, y: tile.rect.y + tile.rect.h / 2 }));
+          if (controller.view().gui?.popup?.title === "全体の操作") dispatch(input.cancel);
+        }
+        setPeek(stackPeek);
+        peekPinned = true;
         changed = true;
         break;
       }
