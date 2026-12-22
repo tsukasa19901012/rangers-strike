@@ -1,63 +1,59 @@
 {
   "id": "record-dmxhc7xbw9p",
-  "name": "対戦記録のデッキ（赤射・宇宙刑事シャリバン・モトシャリアン）",
+  "name": "対戦記録のデッキ（インプットカードガン・スーパーゴセイレッド・Vマシーン（Vジェット））",
   "source": "本番の対戦記録 custom:dmxhc7xbw9p",
   "entries": [
     {
-      "cardId": "RM-002",
+      "cardId": "RK-007",
+      "count": 2
+    },
+    {
+      "cardId": "RM-015",
       "count": 3
     },
     {
-      "cardId": "RM-025",
-      "count": 3
-    },
-    {
-      "cardId": "RM-028",
-      "count": 3
-    },
-    {
-      "cardId": "RS-019",
-      "count": 3
-    },
-    {
-      "cardId": "RS-062",
+      "cardId": "RM-048",
       "count": 2
-    },
-    {
-      "cardId": "RS-064",
-      "count": 2
-    },
-    {
-      "cardId": "RS-148",
-      "count": 2
-    },
-    {
-      "cardId": "RS-182",
-      "count": 1
-    },
-    {
-      "cardId": "RS-211",
-      "count": 2
-    },
-    {
-      "cardId": "RS-212",
-      "count": 2
-    },
-    {
-      "cardId": "RS-241",
-      "count": 2
-    },
-    {
-      "cardId": "RS-349",
-      "count": 3
     },
     {
       "cardId": "SX-007",
       "count": 3
     },
     {
-      "cardId": "XG1-014",
+      "cardId": "XG1-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-094",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-085",
       "count": 1
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
     },
     {
       "cardId": "XG4-041",

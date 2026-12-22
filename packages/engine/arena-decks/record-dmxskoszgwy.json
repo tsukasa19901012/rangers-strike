@@ -1,12 +1,8 @@
 {
   "id": "record-dmxskoszgwy",
-  "name": "対戦記録のデッキ（オメデトロフィー・サムライマン・ニンジャマン）",
+  "name": "対戦記録のデッキ（トータスハンマー・サムライマン・ニンジャマン）",
   "source": "本番の対戦記録 custom:dmxskoszgwy",
   "entries": [
-    {
-      "cardId": "RM-017",
-      "count": 3
-    },
     {
       "cardId": "RS-018",
       "count": 2
@@ -17,7 +13,7 @@
     },
     {
       "cardId": "RS-224",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-447",
@@ -30,6 +26,14 @@
     {
       "cardId": "RS-454",
       "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "RS-457",
+      "count": 1
     },
     {
       "cardId": "RS-481",
@@ -61,10 +65,6 @@
     },
     {
       "cardId": "XG4-077",
-      "count": 3
-    },
-    {
-      "cardId": "XG5-020",
       "count": 3
     },
     {

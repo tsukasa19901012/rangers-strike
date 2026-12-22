@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxydpai9ec",
+  "name": "対戦記録のデッキ（オメデトロフィー・ゴーライナー・バイクル）",
+  "source": "本番の対戦記録 custom:dmxydpai9ec",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-238",
+      "count": 2
+    },
+    {
+      "cardId": "RS-383",
+      "count": 2
+    },
+    {
+      "cardId": "RS-386",
+      "count": 2
+    },
+    {
+      "cardId": "RS-446",
+      "count": 2
+    },
+    {
+      "cardId": "RS-472",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-060",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "id": "record-dmxq9ieccmm",
+  "name": "対戦記録のデッキ（インプットカードガン・オメデトロフィー・メタルダー）",
+  "source": "本番の対戦記録 custom:dmxq9ieccmm",
+  "entries": [
+    {
+      "cardId": "RM-015",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RM-033",
+      "count": 3
+    },
+    {
+      "cardId": "RM-051",
+      "count": 3
+    },
+    {
+      "cardId": "RM-052",
+      "count": 3
+    },
+    {
+      "cardId": "RM-053",
+      "count": 3
+    },
+    {
+      "cardId": "RM-054",
+      "count": 3
+    },
+    {
+      "cardId": "RM-055",
+      "count": 3
+    },
+    {
+      "cardId": "RM-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-097",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-091",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-062",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-063",
+      "count": 3
+    }
+  ]
+}

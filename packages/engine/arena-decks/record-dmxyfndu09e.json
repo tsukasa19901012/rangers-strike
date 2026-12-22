@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxyfndu09e",
+  "name": "対戦記録のデッキ（オメデトロフィー・マジブルー・グリーンホバー）",
+  "source": "本番の対戦記録 custom:dmxyfndu09e",
+  "entries": [
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-238",
+      "count": 2
+    },
+    {
+      "cardId": "RS-382",
+      "count": 2
+    },
+    {
+      "cardId": "RS-383",
+      "count": 2
+    },
+    {
+      "cardId": "RS-385",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 2
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "RS-678",
+      "count": 3
+    },
+    {
+      "cardId": "SR-002",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-092",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    }
+  ]
+}
