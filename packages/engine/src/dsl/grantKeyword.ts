@@ -1,4 +1,4 @@
-import { isSmallUnitOnField } from "../rules/unitNow";
+import { isSmallUnitOnField, isUnitNow } from "../rules/unitNow";
 import { releasedCommandUnitIds, startEffectRush } from "../rules/effectRush";
 import { registerDeckRevealStep, revealWithSwaps } from "../rules/promo/promoRegistry";
 import { FEATURE_KEYWORDS } from "./featureKeywords";
@@ -724,9 +724,8 @@ export function applyGrantKeyword(
       const instanceId = ctx.triggerSourceInstanceId ?? ctx.operationInstanceId;
       if (!instanceId) return { state, detail: keyword };
       const enemy = state.players[opponent(ctx.playerId)];
-      const enemyBattle = enemy.battle.filter((c) =>
-        isUnit(getDefinition(state.definitions, c.cardId)),
-      );
+      // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）は「敵軍バトルエリアのユニット」に数えない。
+      const enemyBattle = enemy.battle.filter((c) => isUnitNow(state, opponent(ctx.playerId), c));
       const allEnemyBattleAreS =
         enemyBattle.length > 0 &&
         enemyBattle.every((c) => isSmallUnitOnField(state, c));

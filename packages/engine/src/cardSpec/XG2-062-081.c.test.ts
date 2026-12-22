@@ -56,6 +56,7 @@ import {
   zoneOf,
   attack,
 } from "./XG2-062-081.helpers";
+import { legal } from "./XG2-042-061.helpers";
 
 const B2500 = sUnit("SPEC-B2500", { bp: 2500 });
 const B8000 = sUnit("SPEC-B8000", { bp: 8000 });
@@ -184,6 +185,12 @@ describe("XG2-077 仮面ライダーディケイド", () => {
     expect(zoneOf(s, "player1", "XG2-077:dc")).toBe("command");
     s = resolveAll(s, ["SPEC-DA-S:da"]);
     expect(zoneOf(s, "player2", "SPEC-DA-S:da")).toBe("discard");
+  });
+
+  it("XG2-077: 【カメンライド】置き換えて出たユニットはライドオフした直後のユニットとして、その場でアタックかストライクを選ぶ（出典: atwiki/page-1748「ライドオフした直後のユニットとして扱い」・利用者の報告 2026-12-22 ?s=GcWrq6Vh と同じ形）", () => {
+    const s = resolveAll(pick(kamenRide(), "XG1-064:agito"), ["SPEC-DA-S:da"]);
+    expect(s.pendingBattleEntry?.instanceId).toBe("XG1-064:agito");
+    expect(legal(s).some((a) => a.type === "move_to_battle")).toBe(false);
   });
 
   it("XG2-077: 公式Q&A — RC でない【アタックライド】（XG1-069 ディケイド 響鬼。CN1）は、NC を満たさない並び（2番目）なら発動しない（出典: atwiki/page-1748 Q1「いいえ、できません。…ＲＣではないため発動することはできません」）", () => {

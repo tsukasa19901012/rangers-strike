@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { isUnitNow } from "./unitNow";
 import { allCategorySetsMatch } from "./categoryMatch";
 import { fieldUnitsNow, isSmallUnitOnField } from "./unitNow";
 import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
@@ -1271,9 +1272,11 @@ export function errataBattleEntryBlocked(
 }
 
 function needsBeastSwordHold(state: GameState, playerId: PlayerId, unit: CardInstance): boolean {
+  // 「特徴「獣奏剣」を持つ自軍ユニット」— ビークルとして扱っているユニットのカードは数えない（rules/unitNow.ts）。
   return !fieldUnits(state.players[playerId]).some(
     (c) =>
       c.instanceId !== unit.instanceId &&
+      isUnitNow(state, playerId, c) &&
       (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("獣奏剣"),
   );
 }

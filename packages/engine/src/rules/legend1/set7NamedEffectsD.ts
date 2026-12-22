@@ -7,6 +7,7 @@
  * - 継続効果（ナンバー・NC・SP・BP の参照、アタック・ライドオフの制限、撃破の置換、ストライクのダメージの誘発）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { isUnitNow } from "../unitNow";
 import { isSmallUnitOnField } from "../unitNow";
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
@@ -458,7 +459,8 @@ export function set7DEffectiveSp(state: GameState, playerId: PlayerId, instance:
 
 export function femaleUnitCountBothSides(state: GameState): number {
   return (["player1", "player2"] as const).reduce(
-    (sum, pid) => sum + fieldUnits(state, pid).filter((c) => unitFeatures(state, pid, c).includes("女")).length,
+    // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）は数えない（rules/unitNow.ts）。
+    (sum, pid) => sum + fieldUnits(state, pid).filter((c) => isUnitNow(state, pid, c) && unitFeatures(state, pid, c).includes("女")).length,
     0,
   );
 }

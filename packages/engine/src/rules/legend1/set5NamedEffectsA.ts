@@ -40,7 +40,7 @@ import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEf
 import { deckOrderChoice } from "../deckOrder";
 import { gateReveal } from "../revealGate";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { optionalApplyWithSwaps, swapsBeforeResolve } from "../promo/promoRegistry";
+import { optionalApplyWithSwaps, registerDeckRevealStep, revealWithSwaps, swapsBeforeResolve, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
 
 // ---------------------------------------------------------------------------
@@ -590,7 +590,8 @@ export const ECHO_OPPONENT_EFFECT_ID = "midare_yamabiko_opponent";
 export const ECHO_DESTROY_EFFECT_ID = "midare_yamabiko_destroy";
 
 registerOptionalEffect(ECHO_CONFIRM_EFFECT_ID, {
-  apply: (state, pending) => {
+  // オモテにする前に、敵軍山札の持ち主の分身魔球（SR-006）・グランナスカ【ワープ】（XG5-085）を挟む（rules/promo/promoRegistry.ts）。
+  apply: optionalApplyWithSwaps("rs294_echo_swaps", 1, (_s, p) => opponent(p.playerId), (state, pending) => {
     const enemyId = opponent(pending.playerId);
     const top = state.players[enemyId].deck[0];
     if (!top) return promoteDeferredBattleEntry(state);
@@ -606,7 +607,7 @@ registerOptionalEffect(ECHO_CONFIRM_EFFECT_ID, {
       selectCount: 1,
       optional: true,
     });
-  },
+  }),
 });
 
 function echoDestroyTargets(state: GameState, ownerId: PlayerId): string[] {
@@ -853,25 +854,43 @@ export function applyVrvMasterOnRush(state: GameState, playerId: PlayerId, rushe
   const rushed = player.rush.find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || defOf(state, rushed.cardId)?.type !== "unit" || defOf(state, rushed.cardId)?.size !== "S") return state;
   const masters = player.rush.filter((c) => c.cardId === "RS-299" && c.instanceId !== rushedInstanceId);
-  let next = state;
-  // オモテにしたカードは公開情報。両プレイヤーの UI が見られるよう記録する（記録しないと何も起きていないように見えた）。
-  const revealed: RevealedCardNotice[] = [];
-  for (let i = 0; i < masters.length; i += 1) {
-    const top = next.players[playerId].deck[0];
-    if (!top) break;
-    const def = defOf(next, top.cardId);
-    const take = def?.type === "unit" && def.size === "M" && (def.features?.includes("メカ") ?? false);
-    next = {
-      ...next,
-      log: [...next.log, buildLogEntry(playerId, "named_effect", "RS-299", next.definitions, `nottemiNaika:${cardName(next.definitions, top.cardId)}`)],
-    };
-    revealed.push(...revealedCards([top], take ? "hand" : "deck_top"));
-    if (!take) break;
-    next = patchPlayer(next, playerId, (p) => ({ ...p, deck: p.deck.slice(1), hand: [...p.hand, top] }));
-  }
-  if (revealed.length === 0) return next;
-  return recordReveal(next, { playerId, ownerId: playerId, sourceCardId: "RS-299", effectLabel: "乗ってみないか？", from: "deck_top", cards: revealed });
+  if (masters.length === 0) return state;
+  return vrvNext(state, { playerId, phasePlayerId: state.activePlayer, sourceCardId: "RS-299", sourceInstanceId: masters[0]!.instanceId, remaining: masters.length, revealed: [] });
 }
+
+// XG5-085【ワープ】・SR-006【分身魔球】: 1枚ずつ、オモテにする前に割り込める（2026-12-22 グランナスカの横展開）。
+const VRV_SWAPS = "rs299_vrv_swaps";
+type VrvCtx = DeckRevealStepCtx & { remaining: number; revealed: RevealedCardNotice[] };
+
+/** 次の1枚をオモテにする（割り込めれば先に開く）。終わったらオモテにしたカードをまとめて記録する。 */
+function vrvNext(state: GameState, ctx: VrvCtx): GameState {
+  if (ctx.remaining <= 0 || !state.players[ctx.playerId].deck[0]) return vrvFinish(state, ctx);
+  return revealWithSwaps(state, ctx.playerId, ctx, 1, VRV_SWAPS, vrvRevealOne);
+}
+
+function vrvRevealOne(state: GameState, ctx: VrvCtx): GameState {
+  const playerId = ctx.playerId;
+  const top = state.players[playerId].deck[0];
+  if (!top) return vrvFinish(state, ctx);
+  const def = defOf(state, top.cardId);
+  const take = def?.type === "unit" && def.size === "M" && (def.features?.includes("メカ") ?? false);
+  let next: GameState = {
+    ...state,
+    log: [...state.log, buildLogEntry(playerId, "named_effect", "RS-299", state.definitions, `nottemiNaika:${cardName(state.definitions, top.cardId)}`)],
+  };
+  const revealed = [...ctx.revealed, ...revealedCards([top], take ? "hand" : "deck_top")];
+  // 山札の上に戻したら、次の「乗ってみないか？」も同じカードをオモテにするだけなので、そこで止める。
+  if (!take) return vrvFinish(next, { ...ctx, revealed });
+  next = patchPlayer(next, playerId, (p) => ({ ...p, deck: p.deck.slice(1), hand: [...p.hand, top] }));
+  return vrvNext(next, { ...ctx, remaining: ctx.remaining - 1, revealed });
+}
+
+function vrvFinish(state: GameState, ctx: VrvCtx): GameState {
+  // オモテにしたカードは公開情報。両プレイヤーの UI が見られるよう記録する（記録しないと何も起きていないように見えた）。
+  if (ctx.revealed.length === 0) return state;
+  return recordReveal(state, { playerId: ctx.playerId, ownerId: ctx.playerId, sourceCardId: "RS-299", effectLabel: "乗ってみないか？", from: "deck_top", cards: ctx.revealed });
+}
+registerDeckRevealStep(VRV_SWAPS, vrvRevealOne);
 
 // ---------------------------------------------------------------------------
 // 登録

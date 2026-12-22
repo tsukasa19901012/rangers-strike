@@ -84,7 +84,9 @@ export const ACTION_LABELS: Record<string, string> = {
  */
 const LOG_LABELS: Record<string, string> = {
   attack_hold_choice: "アタック時にホールドするコマンドの数を選ぶ",
+  attack_reveal_swaps: "アタックでオモテにする山札の上に割り込む（【ワープ】・【超忍法・分身魔球】）",
   command_payment: "カウンターのコマンドを支払う",
+  counter_reveal_swaps: "カウンターでオモテにする山札の上に割り込む（【ワープ】・【超忍法・分身魔球】）",
   command_payment_cancel: "コマンドの支払いをやめた",
   damage_payment: "ダメージを支払った",
   machine_empire_choice: "アタックされたときの選択へ（【不滅のマシン帝国】・【ディオネを守る壁】）",
@@ -118,6 +120,15 @@ const FIELD_LABELS: Record<string, string> = {
   prismSubstitute: "プリズム代用",
   raiaDiscard: "コマンドから捨札にして使う",
 };
+
+/** バトル進入のためにコマンドを支払う手（initiate_command_payment の battle_entry）の名前（利用者の依頼 2026-12-22）。 */
+export const BATTLE_ENTRY_PAYMENT_LABEL = "コマンドを支払ってバトルエリアに進入";
+
+/** カードのポップアップでまとめる動詞の名前。バトル進入の支払いは「コマンドを支払って使う」と分けて出す。 */
+export function actionVerbLabel(action: GameAction): string {
+  if (action.type === "initiate_command_payment" && action.kind === "battle_entry") return BATTLE_ENTRY_PAYMENT_LABEL;
+  return ACTION_LABELS[action.type] ?? action.type;
+}
 
 const VALUE_LABELS: Record<string, string> = {
   hand: "手札",
@@ -513,10 +524,12 @@ export function describeAction(
   }
   // 「ホールドしなければバトルエリアに出られない」ユニットが、コマンドをホールドしてビークルにライドして出る（engine core/legalActions.ts。
   // 2026-12-20 ヘルサターン総統×バルジオン）。
-  if (action.type === "initiate_command_payment" && action.kind === "battle_entry" && action.vehicleInstanceId) {
-    const rider = formatValue(state, "sourceInstanceId", action.sourceInstanceId, index);
+  // 利用者の依頼（2026-12-22）: 「コマンドを支払って使う」ではなく「コマンドを支払ってバトルエリアに進入」と出す（ライドして出るときも）。
+  if (action.type === "initiate_command_payment" && action.kind === "battle_entry") {
+    const unit = formatValue(state, "sourceInstanceId", action.sourceInstanceId, index);
+    if (!action.vehicleInstanceId) return `${BATTLE_ENTRY_PAYMENT_LABEL}: ${unit}`;
     const vehicle = formatValue(state, "vehicleInstanceId", action.vehicleInstanceId, index);
-    return `${ACTION_LABELS.mount_ride}（コマンドをホールド）: ${rider} / ${vehicle}`;
+    return `${BATTLE_ENTRY_PAYMENT_LABEL}（ライド）: ${unit} / ${vehicle}`;
   }
   // Both answers are legal (ライドしたまま進むのも可 — atwiki p594 Q3): say plainly what each one does.
   if (action.type === "resolve_ride_off_choice") {

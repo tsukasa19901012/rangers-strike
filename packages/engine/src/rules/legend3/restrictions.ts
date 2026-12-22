@@ -1,5 +1,5 @@
 import { xg6AttackerBlocked, xg6BlocksAttack, xg6DefenderBlocksAttack } from "../xg6/xg6Fields";
-import { actsAsVehicleNow, isSmallUnitOnField } from "../unitNow";
+import { actsAsVehicleInPlayer, actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack } from "../xg3/xg3Fields";
 import { set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
 import { rk5AttackerCanAttackRush } from "../rk/rk5Fields";
@@ -120,9 +120,13 @@ export function needsBattleEntryRushDiscard(cardId: string): boolean {
 /** 進入するユニット（enteringCardId）の※で捨札にできる自軍ラッシュエリアのユニットか。 */
 function isBattleEntryRushDiscardable(
   definitions: GameState["definitions"],
-  cardId: string,
+  card: CardInstance,
   enteringCardId: string | undefined,
+  player: PlayerState,
 ): boolean {
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでないので捨札にできない（rules/unitNow.ts）。
+  if (actsAsVehicleInPlayer(player, definitions, card)) return false;
+  const cardId = card.cardId;
   // RK-032: 「特徴「仮面ライダー」を持つユニット」（サイズを問わない。rules/rk/rk2UnitEffects.ts）。
   if (enteringCardId && rk2NeedsKamenRiderRushDiscard(enteringCardId)) {
     return rk2KamenRiderRushDiscardable(definitions, cardId);
@@ -141,7 +145,7 @@ export function canPayBattleEntryRushDiscard(
   definitions: GameState["definitions"],
   enteringCardId?: string,
 ): boolean {
-  return player.rush.some((c) => isBattleEntryRushDiscardable(definitions, c.cardId, enteringCardId));
+  return player.rush.some((c) => isBattleEntryRushDiscardable(definitions, c, enteringCardId, player));
 }
 
 /** 戦闘進入時に捨てる別の自軍S（進入ユニット自身は不可）。 */
@@ -152,7 +156,7 @@ export function hasBattleEntryRushDiscardTarget(
 ): boolean {
   const enteringCardId = player.rush.find((c) => c.instanceId === enteringInstanceId)?.cardId;
   return player.rush.some(
-    (c) => isBattleEntryRushDiscardable(definitions, c.cardId, enteringCardId) && c.instanceId !== enteringInstanceId,
+    (c) => isBattleEntryRushDiscardable(definitions, c, enteringCardId, player) && c.instanceId !== enteringInstanceId,
   );
 }
 
@@ -263,7 +267,7 @@ export function tryStartBattleEntryRushDiscard(
   const player = state.players[playerId];
   // 捨札にするのは出るユニット以外の自軍 S ユニット（RS-242 ※「自軍ラッシュエリアのSユニットを1体」）。
   const targets = player.rush
-    .filter((c) => isBattleEntryRushDiscardable(state.definitions, c.cardId, entering.cardId) && c.instanceId !== entering.instanceId)
+    .filter((c) => isBattleEntryRushDiscardable(state.definitions, c, entering.cardId, player) && c.instanceId !== entering.instanceId)
     .map((c) => c.instanceId);
   if (targets.length === 0) return null;
 
@@ -344,10 +348,8 @@ function noteOtherNcAttackRestriction(
 
   // RK-198: if defender is RK-198 and defender's owner has レイヨウ型 in battle, S-units can't attack
   if (defId === "RK-198") {
-    const hasReiyo = defPlayer.battle.some((c) => {
-      const d = getDefinition(state.definitions, c.cardId);
-      return d?.features?.includes("レイヨウ型");
-    });
+    // ビークルとして扱っているユニットのカードは「ユニット」でない（rules/unitNow.ts）。
+    const hasReiyo = defPlayer.battle.some((c) => isUnitNow(state, defenderPlayerId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("レイヨウ型"));
     if (hasReiyo && atkDef?.type === "unit" && atkDef.size === "S") {
       return true;
     }
@@ -355,10 +357,7 @@ function noteOtherNcAttackRestriction(
 
   // RK-255: if defender is RK-255 and defender's owner has 仮面ライダー in battle, S-units can't attack
   if (defId === "RK-255") {
-    const hasRider = defPlayer.battle.some((c) => {
-      const d = getDefinition(state.definitions, c.cardId);
-      return d?.features?.includes("仮面ライダー");
-    });
+    const hasRider = defPlayer.battle.some((c) => isUnitNow(state, defenderPlayerId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("仮面ライダー"));
     if (hasRider && atkDef?.type === "unit" && atkDef.size === "S") {
       return true;
     }
@@ -376,9 +375,10 @@ function noteOtherNcAttackRestriction(
 
   // RK-311: can't attack if own unit count > enemy unit count（ビークルはユニットに数えない。atwiki/page-1281「自軍ユニットの数」）
   if (atkId === "RK-311") {
-    const units = (cards: CardInstance[]) => cards.filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit").length;
-    const ownCount = units([...atkPlayer.rush, ...atkPlayer.battle]);
-    const enemyCount = units([...defPlayer.rush, ...defPlayer.battle]);
+    // ビークルとして扱っているユニットのカードも数えない（rules/unitNow.ts）。
+    const units = (pid: PlayerId, cards: CardInstance[]) => cards.filter((c) => isUnitNow(state, pid, c)).length;
+    const ownCount = units(attackerPlayerId, [...atkPlayer.rush, ...atkPlayer.battle]);
+    const enemyCount = units(defenderPlayerId, [...defPlayer.rush, ...defPlayer.battle]);
     if (ownCount > enemyCount) return true;
   }
 

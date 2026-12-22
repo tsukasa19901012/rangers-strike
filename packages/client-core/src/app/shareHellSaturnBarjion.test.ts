@@ -4,7 +4,7 @@ import { getFullPlayableCardById } from "@rangers-strike/cards";
 import * as engine from "@rangers-strike/engine";
 import type { GameState } from "../engineApi";
 import { parseSharePayload } from "./share";
-import { describeAction } from "../text/labels";
+import { actionVerbLabel, describeAction } from "../text/labels";
 
 function withDefs(state: Omit<GameState, "definitions">): GameState {
   const definitions: GameState["definitions"] = {};
@@ -34,7 +34,14 @@ describe("共有盤面: ヘルサターン総統がいるときに、バルジ�
       .getLegalActions(st)
       .find((a) => a.type === "initiate_command_payment" && a.kind === "battle_entry" && a.sourceInstanceId === "RS-497-26" && a.vehicleInstanceId === "RS-527-29");
     expect(ride).toBeTruthy();
-    expect(describeAction(st, ride!)).toContain("ライドしてバトルへ（コマンドをホールド）");
+    // 利用者の依頼（2026-12-22）: 「コマンドを支払って使う」ではなく「コマンドを支払ってバトルエリアに進入」と出す。
+    expect(describeAction(st, ride!)).toMatch(/^コマンドを支払ってバトルエリアに進入（ライド）: /);
+    expect(actionVerbLabel(ride!)).toBe("コマンドを支払ってバトルエリアに進入");
+    const plain = engine
+      .getLegalActions(st)
+      .find((a) => a.type === "initiate_command_payment" && a.kind === "battle_entry" && a.sourceInstanceId === "RS-497-26" && !a.vehicleInstanceId);
+    expect(plain).toBeTruthy();
+    expect(describeAction(st, plain!)).toMatch(/^コマンドを支払ってバトルエリアに進入: /);
     let r = engine.applyAction(st, ride!);
     expect(r.ok).toBe(true);
     st = (r as { state: engine.GameState }).state;

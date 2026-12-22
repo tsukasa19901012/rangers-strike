@@ -323,10 +323,15 @@ export function keywordRevealWithSwaps(
   };
 }
 
-/** 自軍山札の上をオモテにする前に分身魔球（SR-006）を挟めるか（場にあって山札がある）。 */
-export function deckTopSwapsAvailable(state: GameState, playerId: PlayerId): boolean {
+/**
+ * 自軍山札の上から count 枚をオモテにする前に割り込みがあるか: 分身魔球（SR-006 が場にある）か、
+ * オモテにするカードの中の XG5-085 グランナスカ【ワープ】（rules/promo/promo2Effects.ts）。
+ */
+export function deckTopSwapsAvailable(state: GameState, playerId: PlayerId, count = 1): boolean {
   const p = state.players[playerId];
-  return p.deck.length > 0 && [...p.rush, ...p.battle].some((c) => isSameCardIdentity(c.cardId, "SR-006"));
+  if (p.deck.length === 0) return false;
+  if ([...p.rush, ...p.battle].some((c) => isSameCardIdentity(c.cardId, "SR-006"))) return true;
+  return p.deck.slice(0, count).some((c) => isSameCardIdentity(c.cardId, "XG5-085"));
 }
 
 /** 分身魔球が使えれば先に開き（続きは key の step）、使えなければそのまま run（オモテにするところから）。 */

@@ -7,6 +7,7 @@
  * - 常時の効果（バトルの BP・バトルエリアに出られない・敵軍のラッシュ・裁鬼のバトルの数字）は、それぞれの処理の場所から呼ぶ。
  * 構成は rules/rk/rk2UnitEffects.ts と同じ。
  */
+import { isUnitNow } from "../unitNow";
 import { hasAutoBattleEntryOnRushNote } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
@@ -684,7 +685,8 @@ export const IPPON_ZURI_EFFECT_ID = "rk061_ippon_zuri";
 export const IPPON_ZURI_DISCARD_EFFECT_ID = "rk061_ippon_zuri_discard";
 
 function kamenRushIds(state: GameState, ownerId: PlayerId): string[] {
-  return state.players[ownerId].rush.filter((c) => rk2KamenRiderRushDiscardable(state.definitions, c.cardId)).map((c) => c.instanceId);
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでないので選べない（rules/unitNow.ts）。
+  return state.players[ownerId].rush.filter((c) => rk2KamenRiderRushDiscardable(state.definitions, c.cardId) && isUnitNow(state, ownerId, c)).map((c) => c.instanceId);
 }
 
 function ipponZuriCandidates(state: GameState, playerId: PlayerId): string[] {

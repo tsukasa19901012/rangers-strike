@@ -1,4 +1,5 @@
 import { breakerBlocksSameNameRush } from "./battleKeywords";
+import { retargetBattleEntry } from "../rules/battleEntryRetarget";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
@@ -301,6 +302,8 @@ export function resolveKamenRideMorphChoice(
   );
   if ("error" in swap) return swap;
 
+  // 進入中のこれと置き換えたなら、出したユニットがその場でアタックかストライクを選ぶ（rules/battleEntryRetarget.ts）。
+  swap.state = retargetBattleEntry(swap.state, fieldUnitInstanceId, replacementInstanceId);
   const player = swap.state.players[playerId];
   const entering = findFieldUnitAfterSwap(player, replacementInstanceId);
   if (!entering) {

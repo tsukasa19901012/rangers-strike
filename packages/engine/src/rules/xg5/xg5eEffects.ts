@@ -559,9 +559,23 @@ CHOICE_CONFIRMERS[WARP] = (state, playerId) => {
   const rushed = finalizeEffectRush(next, playerId, [id], pending.phasePlayerId);
   next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
   // 自軍山札の上から1枚をオモテにして、かわりに効果の対象にする（山札が0枚なら対象はない）。
+  const log = logFor(state, playerId, "XG5-085", `${WARP}:${id}`);
   const nextTop = next.players[playerId].deck[0];
-  if (nextTop) next = warpApplyReveal(next, pending, nextTop);
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-085", `${WARP}:${id}`) };
+  if (nextTop) {
+    // かわりにオモテになったカードも「オモテになった」カード。それもグランナスカなら続けて【ワープ】でき、そうでなければ分身魔球を挟める
+    // （利用者の決定 2026-12-22「1でお願い」。atwiki/page-2220 コメント「プロバイダーベースで積み込んで乗車拒否をすれば3体ラッシュ」）。
+    if (isSameCardIdentity(nextTop.cardId, "XG5-085")) {
+      const again: PendingEffectChoice = {
+        ...confirmChoice({ playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: nextTop.instanceId }, "XG5-085", WARP),
+        xg5Meta: { target: nextTop.instanceId, step: pending.xg5Meta?.step },
+      };
+      return { state: openNext(next, pending, again), log };
+    }
+    const intercepted = promoInterceptDeckReveal(next, { ...pending, effectId: "arino", sourceCardId: pending.xg5Meta?.step ?? "RS-367" }, nextTop.instanceId);
+    if (intercepted) return { state: intercepted, log };
+    next = warpApplyReveal(next, pending, nextTop);
+  }
+  return { state: proceed(next, pending), log };
 };
 CHOICE_SKIPPERS[WARP] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;

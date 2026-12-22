@@ -8,6 +8,7 @@
  * - `rk15DefenderBlocksAttack`: RK-300【クロックアップ】（rules/legend3/restrictions.ts）。
  * - `rk15RequiresBattleEntry`: RK-308 の※（敵軍バトルエリアにユニットがあれば可能なら出る。rules/restrictions.ts）。
  */
+import { isUnitNow } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
@@ -120,7 +121,8 @@ export function rk15DefenderBlocksAttack(
  */
 export function rk15RequiresBattleEntry(state: Pick<GameState, "players" | "definitions" | "activePlayer">, playerId: PlayerId, card: CardInstance): boolean {
   if (!isSameCardIdentity(card.cardId, "RK-308") || state.activePlayer !== playerId) return false;
-  return state.players[other(playerId)].battle.some((c) => isUnit(state, c));
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでない（rules/unitNow.ts）。
+  return state.players[other(playerId)].battle.some((c) => isUnitNow(state, other(playerId), c));
 }
 
 /** 名前が「ワームサナギ体」のカードか（RK-137「ワームサナギ体」・RK-303「ワームサナギ体」）。 */

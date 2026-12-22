@@ -233,6 +233,16 @@ describe("XG6-055 仮面ライダーオーズ・タトバコンボ", () => {
       expect(bpOf(s, "player1", "XG6-058:tk")).toBe(4000);
     },
   );
+
+  it(
+    `XG6-055: RC — 置き換えて出したユニットはライドオフした直後のユニットとして、その場でアタックかストライクを選ぶ（他のユニットはその前にバトルエリアに出られない）（出典: ${PAGE}「ライドオフした直後のユニットとして扱い」・利用者の報告 2026-12-22 ?s=GcWrq6Vh）`,
+    () => {
+      const s = resolveAll(pick(rc([inst("XG6-058", "tk")]), "XG6-058:tk"));
+      expect(s.pendingBattleEntry?.instanceId).toBe("XG6-058:tk");
+      expect(legal(s).some((a) => a.type === "battle" && a.attackerInstanceId === "XG6-058:tk")).toBe(true);
+      expect(legal(s).some((a) => a.type === "move_to_battle")).toBe(false);
+    },
+  );
 });
 
 // ===========================================================================

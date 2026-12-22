@@ -37,6 +37,7 @@ import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import { MUSIC_BOX_SKIP_BATTLE_RULE } from "../operationCounters";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -535,6 +536,10 @@ CHOICE_RESOLVERS[REPAIR_EFFECT_ID] = (state, playerId, instanceId) => {
 // どちらかの軍のエリアにこれがあれば、アタックのバトルを解決する直前（rules/operationCounters.ts。RK-050 と同じ場所）に、アタックした側の山札の上を
 // オモテにして山札の下に戻し、比べる数字を決める（必要パワーは印刷の数字、特徴はいまの特徴の数）。
 
+const ROULETTE_SWAPS = "xg3097_roulette_swaps";
+type RouletteSwapCtx = DeckRevealStepCtx & { battle: PendingBattle };
+registerDeckRevealStep(ROULETTE_SWAPS, (state: GameState, ctx: RouletteSwapCtx) => resolveBattleLogged(state, ctx.battle));
+
 BEFORE_BATTLE_HOOKS.push((state, pending) => {
   if (pending.xg3RouletteDone || pending.effectBattle || pending.rk050Mode) return null;
   const anyCaptain = (["player1", "player2"] as const).some((pid) => [...state.players[pid].battle, ...state.players[pid].rush].some((c) => isSameCardIdentity(c.cardId, "XG3-097")));
@@ -549,6 +554,12 @@ BEFORE_BATTLE_HOOKS.push((state, pending) => {
   if (!size || size !== unitSizeOf(state.definitions, defender)) return null;
   const top = state.players[attackerId].deck[0];
   if (!top) return null;
+  // グランナスカ【ワープ】・SR-006【分身魔球】: オモテにする前に割り込めるなら先に開き、済んだらこのバトルの解決からやり直す（2026-12-22）。
+  if (!pending.xg3RouletteSwapsDone) {
+    const ctx: RouletteSwapCtx = { playerId: attackerId, phasePlayerId: pending.phasePlayerId, sourceCardId: "XG3-097", battle: { ...pending, xg3RouletteSwapsDone: true } };
+    const opened = deckRevealSwapsFirst({ ...state, pendingBattle: undefined }, attackerId, ctx, 1, ROULETTE_SWAPS);
+    if (opened) return opened;
+  }
   const n = costNumber(state, top);
   let values: { attacker: number; defender: number } | undefined;
   if (n === 1 || n === 3 || n === 5) {

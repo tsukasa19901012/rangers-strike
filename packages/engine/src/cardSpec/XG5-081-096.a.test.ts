@@ -273,13 +273,16 @@ describe("XG5-085 超時空戦闘母艦グランナスカ", () => {
     expect(zoneOf(s, "player1", "RS-367:n2")).toBe("deck");
   });
 
-  it("XG5-085: 公式Q&A —【ワープ】を発動したあとでは SR-006 シュリケンジャーFM【超忍法・分身魔球】は使えない（出典: atwiki/page-2220 Q1「いいえ、それはできません」）", () => {
+  it("XG5-085: 公式Q&A —【ワープ】を発動したあとでは、グランナスカに SR-006 シュリケンジャーFM【超忍法・分身魔球】は使えない（かわりにオモテにしたカードには使える。出典: atwiki/page-2220 Q1「いいえ、それはできません」）", () => {
     const s = warpBoard("TST-OP", [inst("SR-006", "fm")]);
     expectChoiceFrom(s, "player1", "XG5-085");
+    // グランナスカ自身にはもう使えない。かわりにオモテにした TST-OP は新しくオモテになったカードなので、分身魔球を使える（利用者の決定 2026-12-22）
     const t = settle(confirm(s));
-    expect(t.pendingEffectChoice?.sourceCardId).not.toBe("SR-006");
     expect(zoneOf(t, "player1", "XG5-085:gn")).toBe("rush");
-    expect(zoneOf(t, "player1", "TST-OP:n2")).toBe("discard");
+    expect(t.pendingEffectChoice?.sourceCardId).toBe("SR-006");
+    expect(JSON.stringify(t.pendingEffectChoice)).toContain("TST-OP:n2");
+    expect(t.pendingEffectChoice?.validInstanceIds).not.toContain("XG5-085:gn");
+    expect(zoneOf(settle(skip(t)), "player1", "TST-OP:n2")).toBe("discard");
     // 【ワープ】の前なら分身魔球を使える（Q1「【ワープ】の効果を発動する前に適用してください」）
     expectChoiceFrom(settle(skip(s)), "player1", "SR-006");
   });
