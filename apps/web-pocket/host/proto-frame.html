@@ -12,7 +12,8 @@ const w = n("w", 375), h = n("h", 553), z = n("z", 2);
   const f = document.createElement("iframe");
   f.width = w; f.height = h;
   f.style.cssText = "left:" + i * (w * z + 8) + "px;top:" + -n("y", 0) + "px;transform:scale(" + z + ")";
-  f.src = "/?se=" + m + "#s=" + CODES[n("b", 1)];
+  const H = { prod: "https://rensto-debug.vercel.app", pr: "https://rangers-strike-git-claude-se-board-hobby-ai-s-projects.vercel.app" };
+  f.src = (H[m] || "") + "/?se=" + m + (p.get("s") ? "&s=" + p.get("s") : "#s=" + CODES[n("b", 1)]);
   document.body.append(f);
 });
 </script></body></html>
