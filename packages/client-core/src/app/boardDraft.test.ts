@@ -178,8 +178,10 @@ describe("board draft: boards that can be played", () => {
   const phases = ["start", "charge", "rush", "battle", "end"] as const;
   for (const phase of phases) {
     for (const activePlayer of [HUMAN, CPU]) {
-      it(`${phase} phase, ${activePlayer}'s turn`, () => {
+      it(`${phase} phase, ${activePlayer}'s turn`, async () => {
         for (let round = 0; round < 6; round++) {
+          // Lets the test worker report in between: a file that never pauses for a minute fails the whole run.
+          await new Promise((resolve) => setTimeout(resolve, 0));
           let s = base(round + 1);
           let k = round * 97 + phases.indexOf(phase) * 31 + (activePlayer === CPU ? 13 : 0);
           for (const player of [HUMAN, CPU]) {
