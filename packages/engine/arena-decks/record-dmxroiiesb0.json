@@ -4,6 +4,10 @@
   "source": "本番の対戦記録 custom:dmxroiiesb0",
   "entries": [
     {
+      "cardId": "RK-242",
+      "count": 2
+    },
+    {
       "cardId": "RK-295",
       "count": 3
     },
@@ -28,10 +32,6 @@
       "count": 3
     },
     {
-      "cardId": "RS-505",
-      "count": 3
-    },
-    {
       "cardId": "RS-597",
       "count": 3
     },
@@ -42,6 +42,10 @@
     {
       "cardId": "RS-621",
       "count": 3
+    },
+    {
+      "cardId": "RS-660",
+      "count": 1
     },
     {
       "cardId": "XG3-063",

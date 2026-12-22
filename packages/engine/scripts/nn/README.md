@@ -244,6 +244,16 @@ SELFPLAY_PROCS=10 scripts/selfplay-par.sh --games 500 --mix 6:6=1 \
 python3 scripts/nn/train.py <いつもの run> .cache/selfplay/run19dst/chunk-*/dst/own-end ... --embed 16 --run-weights ...
 ```
 
+## 迷う場面だけ深く読む（closeDeep、2026-12-18〜試し）
+
+ターン単位の読み（Lv5/Lv6）で一番と二番の点の差が `margin` 未満のときだけ、上位 `top` 手を深い読み（相手の次のターンの終わりまで、
+手札を配り直して）で比べ直す（`CpuLevelConfig.closeDeep`、`ai/simulation.ts closeDeepCandidates`）。点が同じ・決着する手があるときは読み直さない。
+Lv6 のターン単位の読みで点の近い決定は 1 局に数回なので、深い読み全部より軽い。
+
+```bash
+scripts/cpu-arena-par.sh --a 6 --b 6 --mirror --oa '{"closeDeep":{"samples":2,"steps":200,"margin":3000,"top":4}}' --games 920 --decks rstournament
+```
+
 ## ゲームに同梱する
 
 Lv5 は、手書きの評価に同梱のネットの評価を 0.5 倍して足す（`ai/types.ts` の `valueNetBlend`）。重みを入れ替えるときは:

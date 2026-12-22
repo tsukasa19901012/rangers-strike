@@ -1,0 +1,75 @@
+{
+  "id": "record-dmxv8x61m2y",
+  "name": "対戦記録のデッキ（守護獣ティラノザウルス・守護獣プテラノドン・ファイヤーファイター）",
+  "source": "本番の対戦記録 custom:dmxv8x61m2y",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 2
+    },
+    {
+      "cardId": "RS-035",
+      "count": 3
+    },
+    {
+      "cardId": "RS-036",
+      "count": 2
+    },
+    {
+      "cardId": "RS-037",
+      "count": 2
+    },
+    {
+      "cardId": "RS-038",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-085",
+      "count": 3
+    },
+    {
+      "cardId": "RS-089",
+      "count": 3
+    },
+    {
+      "cardId": "RS-124",
+      "count": 2
+    },
+    {
+      "cardId": "RS-156",
+      "count": 2
+    },
+    {
+      "cardId": "RS-234",
+      "count": 2
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-266",
+      "count": 2
+    },
+    {
+      "cardId": "RS-286",
+      "count": 3
+    },
+    {
+      "cardId": "RS-320",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 2
+    }
+  ]
+}

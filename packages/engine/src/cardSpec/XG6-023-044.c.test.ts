@@ -10,6 +10,7 @@
  * レアリティは atwiki の「ノーマル／レア／スーパーレア」を N／R／SR として照合する。
  */
 import { describe, expect, it } from "vitest";
+import { allCardsCatalog } from "@rangers-strike/cards";
 import type { CardInstance, GameState } from "../types/game";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import {
@@ -537,9 +538,22 @@ describe("XG6-042 仮面ライダーゼロノスAF", () => {
 
   it(`XG6-042: カタログ本文・スペックが出典と一致（出典: ${PAGE}）`, () => {
     expectCatalogText("XG6-042", TEXT);
-    expectUnit("XG6-042", { name: "仮面ライダーゼロノスAF", category: "OT", size: "S", bp: 4000, sp: "1/4", powerCost: 2, features: ["男"] });
+    expectUnit("XG6-042", { name: "仮面ライダーゼロノスAF", category: "OT", size: "S", bp: 4000, sp: "1/4", powerCost: 2, features: ["仮面ライダー", "男"] });
     expectRushCondition("XG6-042", undefined);
     expectRarityIn("XG6-042", ["R"]);
+  });
+
+  // 利用者の指摘（2026-12-21）: 特徴は「仮面ライダー」「男」。atwiki/page-2347 の特徴欄は「男」だけだが、同ページの関連リンクには特徴「仮面ライダー」がある。
+  it(`XG6-042: 特徴「仮面ライダー」を持つカードとして数えられる（XG3-051【ここが祭りの場所か】がオモテ向きの敵軍パワーのこれを数えて BP+1000）（出典: 利用者の指摘 2026-12-21「特徴は正しくは、「仮面ライダー」「男」」）`, () => {
+    const s = p1Battle({ battle: [inst("XG3-051", "o")] }, { power: [faceUp("XG6-042", "z")] }, EXTRA);
+    expect(bpOf(s, "player1", "XG3-051:o")).toBe(4000);
+  });
+
+  it("全カード: カード名が「仮面ライダー」で始まるユニットはすべて特徴「仮面ライダー」を持つ（出典: 利用者の指摘 2026-12-21）", () => {
+    const missing = allCardsCatalog.cards
+      .filter((c) => c.type === "unit" && c.name.startsWith("仮面ライダー") && !(c.features ?? []).includes("仮面ライダー"))
+      .map((c) => `${c.id} ${c.name}`);
+    expect(missing).toEqual([]);
   });
 
   it(

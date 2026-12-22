@@ -75,6 +75,10 @@ const shards = Number(arg("shards", "1"));
 
 const MAX_STEPS = 6_000;
 const maxMs = { A: 0, B: 0 };
+/** 1 手の時間の分布: [<100ms, 100ms〜, 1s〜, 5s〜, 20s〜] の手の数。 */
+const SLOW_BUCKETS = [100, 1_000, 5_000, 20_000];
+const slowCount = { A: [0, 0, 0, 0, 0], B: [0, 0, 0, 0, 0] };
+const SLOW_MOVE_MS = Number(process.env.SLOW_MOVE_MS || 0);
 const moves = { A: 0, B: 0 };
 /** 山札切れで負けた回数（負けた側）。 */
 const deckOuts = { A: 0, B: 0 };
@@ -110,6 +114,9 @@ function play(seed: number, deck1: string, deck2: string, aSeat: PlayerId): { wi
     ms[side] += dt;
     maxMs[side] = Math.max(maxMs[side], dt);
     moves[side]++;
+    slowCount[side][SLOW_BUCKETS.findLastIndex((b) => dt >= b) + 1]!++;
+    // SLOW_MOVE_MS: これより長くかかった手を 1 行ずつ標準エラーに書く（スマホで待たされる手を探す）。
+    if (SLOW_MOVE_MS > 0 && dt >= SLOW_MOVE_MS) console.error(JSON.stringify({ slow: Math.round(dt), side, deck1, deck2, seed, step, turn: state.turn, phase: state.phase, action: picked?.type }));
     // アプリ（client-core の session）と同じく、選んだ手が適用できなければ他の合法手を順に試す。
     let result = picked && isLegalAction(state, picked) ? applyAction(state, picked) : null;
     for (const candidate of actions) {
@@ -157,7 +164,7 @@ const n = a + b;
 const rate = n ? a / n : 0;
 const se = n ? Math.sqrt((rate * (1 - rate)) / n) : 0;
 if (process.argv.includes("--json")) {
-  console.log(JSON.stringify({ a, b, draws, msA: ms.A, msB: ms.B, maxA: maxMs.A, maxB: maxMs.B, movesA: moves.A, movesB: moves.B, deckOutA: deckOuts.A, deckOutB: deckOuts.B, turns: turnsTotal, byDeck }));
+  console.log(JSON.stringify({ a, b, draws, msA: ms.A, msB: ms.B, maxA: maxMs.A, maxB: maxMs.B, slowA: slowCount.A, slowB: slowCount.B, movesA: moves.A, movesB: moves.B, deckOutA: deckOuts.A, deckOutB: deckOuts.B, turns: turnsTotal, byDeck }));
   process.exit(0);
 }
 console.log(
