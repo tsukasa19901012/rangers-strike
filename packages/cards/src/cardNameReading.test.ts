@@ -31,6 +31,27 @@ describe("cardNameReading", () => {
     expect(cardNameRuby("スカイライダー")).toBeUndefined();
   });
 
+  it("確かめた略号のルビ（2026-12-22 ユーザーから）: 読みにもルビを含める", () => {
+    const given: Record<string, string> = {
+      タイムシャドウSM: "タイムシャドウステルスモード",
+      ギガバイタスCM: "ギガバイタスクルーザーモード",
+      ギガバイタスSM: "ギガバイタススクランブルモード",
+      キングピラミッダーPF: "キングピラミッダーピラミッドフォーメーション",
+      ゴセイアルティメットMM: "ゴセイアルティメットマシンモード",
+      サイレンダーPM: "サイレンダーパトカーモード",
+      サイレンダーRM: "サイレンダーロボモード",
+      バビロスBF: "バビロスバトルフォーメーション",
+      バビロスSF: "バビロスシューティングフォーメーション",
+      ボウケンレッドHM: "ボウケンレッドハッピーモード",
+      レジェンドマジグリーンRA: "レジェンドマジグリーンロックアーマー",
+      "仮面ライダーW・CC": "仮面ライダーW・サイクロンサイクロン",
+    };
+    for (const [name, ruby] of Object.entries(given)) {
+      expect(cardNameRuby(name), name).toBe(ruby);
+      expect(cardNameReading(name), name).toBe(name === "仮面ライダーW・CC" ? "カメンライダーダブルサイクロンサイクロン" : ruby);
+    }
+  });
+
   it("カード名に「X」を含む: カード名かルビに含まれていればよい（XG6-010 Q1「カード名はルビを含む」）", () => {
     expect(cardNameContains("仮面ライダークウガTF", "タイタン")).toBe(true);
     expect(cardNameContains("仮面ライダークウガRT", "タイタン")).toBe(true);
