@@ -1,0 +1,67 @@
+{
+  "id": "record-dmxzaxvrbh0",
+  "name": "対戦記録のデッキ（ガードベント・仮面ライダーカリス・ダークレイダー）",
+  "source": "本番の対戦記録 custom:dmxzaxvrbh0",
+  "entries": [
+    {
+      "cardId": "RK-085",
+      "count": 3
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-280",
+      "count": 3
+    },
+    {
+      "cardId": "RK-332",
+      "count": 3
+    },
+    {
+      "cardId": "RK-333",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-054",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-068",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-056",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-036",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 3
+    }
+  ]
+}
