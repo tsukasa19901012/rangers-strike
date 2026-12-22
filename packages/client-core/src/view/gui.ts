@@ -66,7 +66,7 @@ export function getStackUiMode(): StackUiMode {
 /** Mode "c": how many stacked cards show as slivers left of the unit, and each sliver's width. */
 export const STACK_SPREAD_MAX = 3;
 export function stackSliverW(tileW: number): number {
-  return Math.max(8, Math.round(tileW * 0.2));
+  return Math.max(10, Math.round(tileW * 0.28));
 }
 function spreadW(tile: { stack?: GuiTileStack }, tileW: number): number {
   if (stackUiMode !== "c" || !tile.stack) return 0;

@@ -195,7 +195,7 @@ function StackUnder(props: { stack: GuiTileStack; rect: Box }) {
       <Index each={shown()}>
         {(id, i) => {
           const depth = () => shown().length - i;
-          return <CardFace cardId={id()} hidden={id() === "back"} rect={{ x: props.rect.x + depth() * 4, y: props.rect.y - depth() * 4, w: props.rect.w, h: props.rect.h }} />;
+          return <CardFace cardId={id()} hidden={id() === "back"} rect={{ x: props.rect.x + depth() * 3, y: props.rect.y - depth() * 3, w: props.rect.w, h: props.rect.h }} />;
         }}
       </Index>
     );
@@ -223,7 +223,6 @@ function StackChip(props: { stack: GuiTileStack; rect: Box; riding: boolean }) {
       const spread = Math.min(props.stack.count, STACK_SPREAD_MAX) * stackSliverW(props.rect.w);
       return { x: props.rect.x - spread - 2, y: props.rect.y + 2, w: Math.max(w(), spread), h: 18 };
     }
-    if (mode === "b") return { x: props.rect.x + props.rect.w - w() + 6, y: props.rect.y - 8, w: w(), h: 18 };
     return { x: props.rect.x + props.rect.w - w() - 2, y: props.rect.y + (props.riding ? 20 : 2), w: w(), h: 18 };
   };
   return (
