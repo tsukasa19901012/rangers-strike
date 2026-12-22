@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { AppController } from "../app/controller";
 import { input } from "../input/actions";
 import { hitTestGui } from "../input/devices";
@@ -7,6 +7,9 @@ import type { Rect } from "./layout";
 import { HELD_SLOT_SCALE, rowFit, rowGap, rowMaxOffset, rowTileRects, rowTiles } from "./gui";
 import { CPU, HUMAN } from "../engineApi";
 import { computeWebDeckGeometry, computeWebGuiGeometry, isPortrait, webPileRect, WEB_GUI_ROWS, WEB_MIN_VIEWPORT } from "./webGui";
+
+// 1件ごとに処理を返す（待たないテストが続いて合わせて60秒を超えると、vitest の worker との通信が時間切れになる。CI の「Timeout calling onTaskUpdate」）。
+afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 const SIZES = [
   { width: 1024, height: 640 },
