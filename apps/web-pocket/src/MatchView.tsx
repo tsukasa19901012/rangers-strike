@@ -439,6 +439,25 @@ function StackChip(props: { stack: GuiTileStack; rect: Box; riding: boolean }) {
   );
 }
 
+/** 「SP1」, or the number alone where the tile is too narrow to keep it clear of the stack chip (a short phone screen). */
+function spLabel(sp: number, tileW: number): string {
+  return tileW >= 50 ? `SP${sp}` : String(sp);
+}
+
+/** A unit's current SP, on top of the BP badge at its left end (the stack chip is on the right). `bottom` is the BP badge's top edge. */
+function SpBadge(props: { sp: number; rect: Box; bottom: number }) {
+  const label = () => spLabel(props.sp, props.rect.w);
+  const w = () => Math.max(18, Math.ceil(measureText(label(), 12)) + 6);
+  return (
+    <View
+      class="absolute flex-row items-center justify-center rounded-[4] bg-[#fbbf24] border border-amber-100"
+      style={at({ x: props.rect.x + 2, y: props.bottom - 19, w: w(), h: 18 })}
+    >
+      <Text class="text-xs text-slate-950 font-bold">{label()}</Text>
+    </View>
+  );
+}
+
 /** `covered`: a unit rides this vehicle and is drawn over all but its left edge. */
 type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean };
 
@@ -471,6 +490,9 @@ function Tile(props: TileState) {
         >
           <Text class="text-xs text-white font-bold">{props.tile.sub}</Text>
         </View>
+      </Show>
+      <Show when={!props.covered && props.tile.sp}>
+        {(sp) => <SpBadge sp={sp()} rect={props.rect} bottom={props.rect.y + props.rect.h - badgeH - 2} />}
       </Show>
       <Show when={props.dimmed}>
         <View class="absolute rounded-[5] bg-[#020617b8]" style={at(props.rect)} />

@@ -13,6 +13,7 @@ export {
   formatGameLog,
   formatActionError,
   effectiveBp,
+  effectiveSp,
   countAvailablePower,
   countOpponentMultiCategoryCommands,
   ALL_STARTER_DECK_IDS,
