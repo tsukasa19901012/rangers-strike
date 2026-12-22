@@ -54,7 +54,7 @@ import { TitleView } from "./TitleView";
 import { ChoiceStep, DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
 import { ResultView } from "./ResultView";
 import { inside } from "./ui";
-import { shareBoard, sharedBoardFromLocation, sharedBoardFromText } from "./share";
+import { boardModeFromLocation, shareBoard, sharedBoardFromLocation, sharedBoardFromText } from "./share";
 import { applySettingsAction, SettingsPanel, settingsHit, settingsLayout } from "./SettingsPanel";
 import { deckPanelHit, deckPanelLayout, DeckSharePanelView, isHostAction, PASTE_PLACEHOLDER, type DeckPanel, type HostActionId } from "./DeckSharePanel";
 import { deckUrl, sharedDeckFromLocation } from "./deckShare";
@@ -249,6 +249,8 @@ export default function App() {
         refresh();
       });
   };
+  // The address has ?board: the page opens on 盤面を作る, and a match offers 「この盤面を編集」 (検証用: no button leads there).
+  const boardMode = boardModeFromLocation();
   // 対人戦: the lobby (create a room / join from an invite URL ?m=<id>); a reload goes back to the room.
   const startRemote = (room: SavedRoom, first: RemoteMatchView) => {
     const session = new RemoteSession({ engine, transport: fetchTransport(room, first), first, now: () => Date.now() });
@@ -261,7 +263,7 @@ export default function App() {
   let outdatedShown = false;
   const invite = inviteFromLocation();
   if (invite) lobby.openJoin(invite);
-  else {
+  else if (!boardMode) {
     const room = savedRoom();
     if (room) lobby.resume(room);
   }
@@ -275,9 +277,21 @@ export default function App() {
     const who = c.actor === remote.you ? "あなた" : "相手";
     return `${who} 残り${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   };
-  // Opened from a shared URL: continue that board.
+  if (boardMode) {
+    void Promise.resolve().then(() => {
+      controller.openBoardEditor();
+      refresh();
+    });
+  }
+  // Opened from a shared URL: continue that board (with ?board: edit it).
   void sharedBoardFromLocation().then((shared) => {
     if (!shared) return;
+    if (boardMode) {
+      if (shared === "error") controller.boardEditor?.toast("この URL の盤面は開けませんでした");
+      else controller.loadEditorBoard(shared);
+      refresh();
+      return;
+    }
     if (shared === "error") controller.notify("共有された場面を開けませんでした（期限切れか、URL が壊れています）");
     else controller.startSharedMatch(shared);
     refresh();
@@ -319,7 +333,7 @@ export default function App() {
     setSettingsHot(-1);
     setSettingsOpen(true);
   };
-  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings, controller.canEditBoard()));
+  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings, boardMode && controller.canEditBoard()));
   /** Pointer input while the panel is open: it takes every event (the screen under it waits). */
   function onSettingsPointer(e: PointerEvent): boolean {
     const layout = panelLayout();

@@ -83,6 +83,11 @@ export async function shareBoard(payload: SharePayload): Promise<ShareResult> {
   return { url, short, copied };
 }
 
+/** 盤面を作る画面（検証用）: opened by adding ?board to the address; nothing in the app leads there. */
+export function boardModeFromLocation(): boolean {
+  return new URLSearchParams(g.location?.search ?? "").has("board");
+}
+
 /** The board the page was opened with (?s=<id> or #s=<code>), if any. The address is cleaned so a reload starts normally. */
 export async function sharedBoardFromLocation(): Promise<SharePayload | null | "error"> {
   const loc = g.location;
@@ -90,7 +95,8 @@ export async function sharedBoardFromLocation(): Promise<SharePayload | null | "
   const id = new URLSearchParams(loc.search).get("s");
   const hash = loc.hash.startsWith("#s=") ? loc.hash.slice(3) : null;
   if (!id && !hash) return null;
-  g.history?.replaceState(null, "", loc.pathname);
+  // ?board stays, so a reload opens the editor again.
+  g.history?.replaceState(null, "", boardModeFromLocation() ? `${loc.pathname}?board` : loc.pathname);
   return (await readShared(id, hash)) ?? "error";
 }
 
