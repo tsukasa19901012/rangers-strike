@@ -14,7 +14,8 @@ describe("SK-004 仮面ライダークウガUF【凄まじき戦士】（後半�
     const s = attackedInEnemyTurn({ battle: [kuuga] }, "SK-004:k");
     expect(zoneOf(s, "player1", "SK-004:k")).toBe("battle");
     expect(s.players.player1.discard.map((c) => c.instanceId)).toEqual(["TST-OP:u1"]);
-    expect(s.players.player1.discard[0]?.faceDown).toBe(true);
+    // 捨札は公開情報なのでオモテ向き（R-ZONE-10・atwiki/page-425 A6）。前はウラ向きの印が残り、捨札の一覧でも何のカードか分からなかった。
+    expect(s.players.player1.discard[0]?.faceDown).toBeFalsy();
   });
 
   it("重ねたウラ向きのカードが2枚以上なら、捨札にするカードを選ぶ（出典: atwiki/page-1411「1枚選び」）", () => {

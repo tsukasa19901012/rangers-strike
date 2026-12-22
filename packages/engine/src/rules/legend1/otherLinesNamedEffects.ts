@@ -530,7 +530,7 @@ export function applyKuugaStay(state: GameState, ownerId: PlayerId, unitId: stri
     const battle = take(p.battle);
     const rush = take(p.rush);
     if (!removed) return p;
-    return { ...p, battle, rush, discard: [...p.discard, { instanceId: removed.instanceId, cardId: removed.cardId, faceDown: true }] };
+    return { ...p, battle, rush, discard: [...p.discard, { instanceId: removed.instanceId, cardId: removed.cardId }] };
   });
 }
 
