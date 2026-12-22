@@ -7,7 +7,7 @@
 // Pure layout: the DeckBuilder keeps the selection, focus and scroll.
 import { fitLine, measureText } from "../text/wrap";
 import type { Rect } from "../view/layout";
-import type { CardFilter, FilterKey, FilterSelection } from "./cardSearch";
+import type { CardFilter, FilterKey, FilterOption, FilterSelection } from "./cardSearch";
 
 /** One button of the panel: a filter option, or 「すべて解除」 / 「閉じる」 at the bottom. */
 export type FilterPanelItem =
@@ -85,12 +85,17 @@ export function layoutFilterPanel(m: PanelMetrics, filters: readonly CardFilter[
     }
     let x = x0;
     let prevFamily: string | undefined;
+    const familyOf = (option: FilterOption) => option.parent ?? (f.options.some((o) => o.parent === option.id) ? option.id : undefined);
+    const widthOf = (option: FilterOption) => Math.ceil(measureText(option.short, m.fontPx) + checkW + padX * 2);
     for (const option of f.options) {
-      const family = option.parent ?? (f.options.some((o) => o.parent === option.id) ? option.id : undefined);
+      const family = familyOf(option);
       // A little more room where a framed kind starts or ends.
       if (x > x0 && family !== prevFamily) x += gap;
-      const w = Math.ceil(measureText(option.short, m.fontPx) + checkW + padX * 2);
-      if (x > x0 && x + w > x1) {
+      const w = widthOf(option);
+      // A framed kind that fits on one line is not split over two (「S M L」 alone would not say of what).
+      const whole = family && family !== prevFamily ? f.options.filter((o) => familyOf(o) === family).reduce((sum, o) => sum + widthOf(o) + gap, -gap) : 0;
+      const need = whole <= x1 - x0 ? Math.max(w, whole) : w;
+      if (x > x0 && x + need > x1) {
         x = x0;
         y += btnH + gap;
         line++;

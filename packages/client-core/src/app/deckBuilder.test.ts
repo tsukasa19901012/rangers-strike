@@ -316,6 +316,18 @@ describe("DeckBuilder", () => {
       expect(app.view().deck!.chips.map((c) => c.text)).toEqual(["カード一覧", "絞り込み(1)", "解除", "N・R"]);
     });
 
+    it("keeps a kind and its sizes / kinds on one line", () => {
+      for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }, { width: 390, height: 844 }, { width: 375, height: 667 }]) {
+        const app = openWeb(viewport);
+        app.dispatch({ type: "selectTab", tab: 1 });
+        const items = app.view().deck!.filterPanel!.items.filter((i) => i.key === "type");
+        for (const kind of ["unit", "operation", "vehicle"]) {
+          const lines = new Set(items.filter((i) => i.id === kind || i.id!.startsWith(`${kind}:`)).map((i) => i.rect.y));
+          expect([viewport.width, kind, lines.size]).toEqual([viewport.width, kind, 1]);
+        }
+      }
+    });
+
     it("is a sheet from the bottom on a phone, and scrolls on a small one", () => {
       const phone = openWeb({ width: 390, height: 844 });
       phone.dispatch({ type: "selectTab", tab: 1 });
