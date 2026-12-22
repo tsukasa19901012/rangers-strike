@@ -16,6 +16,10 @@ import {
   clipLine,
   fitLine,
   measureText,
+  fitTextPx,
+  rowGap,
+  smallTileBadges,
+  stackLabel,
   wrapText,
   zoneLabel,
   type GameState,
@@ -30,6 +34,7 @@ import {
   type ReplayView,
   type TurnCutInView,
   type GuiTileStack,
+  type TileBadge,
 } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { at, CardFace, inside, type Box } from "./ui";
@@ -75,15 +80,16 @@ export const TONE: Record<PanelTone, string> = {
 
 /**
  * The turn line in the top bar, within maxPx: 16 px if it fits, else 14 px,
- * else 「あなた」 shortened to 「自分」, else cut with 「…」.
+ * else 「あなた」 shortened to 「自分」, else 「自分の番」 (12 px if it takes that), else cut with 「…」.
  */
-export function fitTopBar(text: string, maxPx: number): { text: string; px: 14 | 16 } {
+export function fitTopBar(text: string, maxPx: number): { text: string; px: 12 | 14 | 16 } {
   if (measureText(text, 16) <= maxPx) return { text, px: 16 };
   if (measureText(text, 14) <= maxPx) return { text, px: 14 };
   const short = text.replace("あなた", "自分");
   if (measureText(short, 14) <= maxPx) return { text: short, px: 14 };
   // The badge's colour already says whose turn it is: 「ターン5 自分の番」 on a narrow phone.
   const shorter = short.replace(/のターン$/, "の番");
+  if (measureText(shorter, 14) > maxPx && measureText(shorter, 12) <= maxPx) return { text: shorter, px: 12 };
   return { text: fitLine(shorter, { fontPx: 14, maxWidthPx: maxPx }), px: 14 };
 }
 
@@ -94,7 +100,12 @@ function phaseTextRect(r: Box, portrait: boolean): Box {
 
 /** The current phase's mark: an underline on a phone, a bar on the left on the PC. */
 function phaseMarkRect(r: Box, portrait: boolean): Box {
-  return portrait ? { x: r.x + 10, y: r.y + r.h - 3, w: r.w - 20, h: 3 } : { x: r.x, y: r.y + 4, w: 4, h: r.h - 8 };
+  return portrait ? { x: r.x + 10, y: r.y + r.h - (r.h < 28 ? 1 : 3), w: r.w - 20, h: r.h < 28 ? 2 : 3 } : { x: r.x, y: r.y + 4, w: 4, h: r.h - 8 };
+}
+
+/** Narrow phones (logical width under 400): smaller top buttons leave room for the turn. */
+function narrowTop(g: GuiGeometry): boolean {
+  return g.width < 400;
 }
 
 /** Buttons beside the end-phase button (not part of GuiView; the app handles their clicks). */
@@ -102,16 +113,16 @@ export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; l
   const e = g.endButton;
   if (isPortrait(g)) {
     const w = Math.floor((e.x - 8 - 8 - 12) / 3);
-    // Narrow phones (logical width under 400): smaller top buttons leave room for the turn.
-    const narrow = g.width < 400;
+    const narrow = narrowTop(g);
     const leaveW = narrow ? 88 : 108;
     const smallW = narrow ? 48 : 64;
     const gap = narrow ? 6 : 8;
     const leaveX = g.width - 8 - leaveW;
+    const topY = Math.floor((g.topBar.h - 28) / 2);
     return {
-      leave: { x: leaveX, y: 6, w: leaveW, h: 28 },
-      settings: { x: leaveX - gap - smallW, y: 6, w: smallW, h: 28 },
-      share: { x: leaveX - (gap + smallW) * 2, y: 6, w: smallW, h: 28 },
+      leave: { x: leaveX, y: topY, w: leaveW, h: 28 },
+      settings: { x: leaveX - gap - smallW, y: topY, w: smallW, h: 28 },
+      share: { x: leaveX - (gap + smallW) * 2, y: topY, w: smallW, h: 28 },
       turn: { x: 8, y: e.y, w, h: e.h },
       all: { x: 8 + w + 6, y: e.y, w, h: e.h },
       log: { x: 8 + (w + 6) * 2, y: e.y, w, h: e.h },
@@ -279,7 +290,8 @@ export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileL
     y += 22;
     if (p.operation.length) {
       const labelRect = { x: rect.x, y, w: rect.w, h: 18 };
-      y += 18;
+      // The top card of a stack on the first 常駐 peeks 3 px above it: below the label, not over it.
+      y += p.operation[0]!.stackedCards?.length ? 21 : 18;
       const n = p.operation.length;
       const w = Math.min(availW - 4, Math.floor((bottom - y - 4 * (n - 1)) / n / CARD_RATIO));
       const h = Math.round(w * CARD_RATIO);
@@ -375,13 +387,22 @@ function PilePanel(props: { state: GameState; player: PlayerId; rect: Box }) {
         {(section) => (
           <>
             <View class={layout().narrow ? "absolute flex-row items-center justify-center" : "absolute flex-row items-center px-[8]"} style={at(section().labelRect)}>
-              <Text class={section().tone}>{section().label}</Text>
+              <ScaledText cls={section().tone} text={section().label} px={layout().narrow ? fitTextPx(section().label, section().labelRect.w - 3) : 12} />
             </View>
             <Index each={section().cards}>{(card) => <PileCardFace card={card()} />}</Index>
           </>
         )}
       </Index>
     </>
+  );
+}
+
+/** 12 px text drawn at `px` (12 or less): the baked fonts start at 12. It keeps its place, shrunk about its middle. */
+function ScaledText(props: { cls: string; text: string; px: number }) {
+  return (
+    <View style={{ scale: props.px / 12 }}>
+      <Text class={props.cls}>{props.text}</Text>
+    </View>
   );
 }
 
@@ -400,17 +421,12 @@ function PileCardFace(props: { card: PileCard }) {
             class={stack().hidden === stack().count ? "absolute flex-row items-center justify-center rounded-[3] bg-[#1e1b4bf0] border border-violet-400" : "absolute flex-row items-center justify-center rounded-[3] bg-[#422006f0] border border-amber-400"}
             style={at({ x: r().x + 1, y: r().y + r().h - 17, w: r().w - 2, h: 16 })}
           >
-            <Text class="text-xs text-white font-bold">{`${stack().hidden === stack().count ? "裏" : "重"}${stack().count}`}</Text>
+            <ScaledText cls="text-xs text-white font-bold" text={stackLabel(stack())} px={fitTextPx(stackLabel(stack()), r().w - 4, 7)} />
           </View>
         )}
       </Show>
     </>
   );
-}
-
-/** 「重3」 (any of them face up) or 「裏4」 (all face down), the words the 常駐 pile uses. */
-function stackLabel(stack: GuiTileStack): string {
-  return `${stack.hidden === stack.count ? "裏" : "重"}${stack.count}`;
 }
 
 /** The card stacked nearest a unit peeks out above and right of it, as the 常駐 pile shows its top card. */
@@ -458,15 +474,46 @@ function SpBadge(props: { sp: number; rect: Box; bottom: number }) {
   );
 }
 
-/** `covered`: a unit rides this vehicle and is drawn over all but its left edge. */
-type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean };
+/**
+ * `covered`: a unit rides this vehicle and is drawn over all but its left edge.
+ * `gap`: on a compact board (small cards), the space to the next card; the badges are then `smallTileBadges`.
+ */
+type TileState = { tile: GuiTile; rect: Box; focused: boolean; targetable: boolean; dimmed: boolean; actionable: boolean; covered?: boolean; swapFrom?: boolean; gap?: number };
 
 /** 「入れ替え元」, or 「入替元」 when the tile is too narrow for it (text-xs = 12 px a letter). */
 function swapLabel(width: number): string {
   return width >= 12 * 5 + 4 ? "入れ替え元" : "入替元";
 }
 
+/** The badges of a small card (client-core smallTileBadges): the same colours as on a larger one. */
+function SmallBadges(props: { tile: GuiTile; rect: Box; gap: number; covered: boolean }) {
+  const badges = () => smallTileBadges(props.tile, props.rect, props.gap, props.covered);
+  const one = (badge: TileBadge, box: string, cls: string) => (
+    <View class={box} style={at(badge.rect)}>
+      <ScaledText cls={cls} text={badge.text} px={badge.px} />
+    </View>
+  );
+  return (
+    <>
+      <Show when={badges().stack}>
+        {(stack) => (
+          <View
+            class={stack().hidden ? "absolute flex-row items-center justify-center rounded-[3] bg-[#1e1b4bf0] border border-violet-300" : "absolute flex-row items-center justify-center rounded-[3] bg-[#422006f0] border border-amber-300"}
+            style={at(stack().rect)}
+          >
+            <ScaledText cls="text-xs text-white font-bold" text={stack().text} px={stack().px} />
+          </View>
+        )}
+      </Show>
+      <Show when={badges().ride}>{(ride) => one(ride(), "absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]", "text-xs text-white font-bold")}</Show>
+      <Show when={badges().sub}>{(sub) => one(sub(), "absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]", "text-xs text-white font-bold")}</Show>
+      <Show when={badges().sp}>{(sp) => one(sp(), "absolute flex-row items-center justify-center rounded-[3] bg-[#fbbf24] border border-amber-100", "text-xs text-slate-950 font-bold")}</Show>
+    </>
+  );
+}
+
 function Tile(props: TileState) {
+  const small = () => props.gap !== undefined;
   const badgeH = 20;
   // A BP needs about 36 px (4 digits) or 44 px (5 digits, 「10000」); on narrow phones the badge may overhang the tile's edges a little.
   const badgeW = () => Math.max(props.rect.w - 4, Math.ceil(measureText(props.tile.sub, 12)) + 8);
@@ -474,8 +521,11 @@ function Tile(props: TileState) {
     <>
       <Show when={props.tile.stack}>{(stack) => <StackUnder stack={stack()} rect={props.rect} dimmed={props.dimmed} />}</Show>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
-      <Show when={props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
-      <Show when={props.tile.ridingOn}>
+      <Show when={small()}>
+        <SmallBadges tile={props.tile} rect={props.rect} gap={props.gap ?? 0} covered={!!props.covered} />
+      </Show>
+      <Show when={!small() && props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
+      <Show when={!small() && props.tile.ridingOn}>
         <View
           class="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]"
           style={{ insetL: props.rect.x + 2, insetT: props.rect.y + 2, width: props.rect.w - 4, height: 16 }}
@@ -483,7 +533,7 @@ function Tile(props: TileState) {
           <Text class="text-xs text-white font-bold">ライド中</Text>
         </View>
       </Show>
-      <Show when={props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
+      <Show when={!small() && props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
         <View
           class="absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]"
           style={{ insetL: props.rect.x + Math.round((props.rect.w - badgeW()) / 2), insetT: props.rect.y + props.rect.h - badgeH - 2, width: badgeW(), height: badgeH }}
@@ -491,7 +541,7 @@ function Tile(props: TileState) {
           <Text class="text-xs text-white font-bold">{props.tile.sub}</Text>
         </View>
       </Show>
-      <Show when={!props.covered && props.tile.sp}>
+      <Show when={!small() && !props.covered && props.tile.sp}>
         {(sp) => <SpBadge sp={sp()} rect={props.rect} bottom={props.rect.y + props.rect.h - badgeH - 2} />}
       </Show>
       <Show when={props.dimmed}>
@@ -1053,7 +1103,7 @@ export function MatchView(props: {
   const topBarText = () =>
     !props.clock ? v().topBarFull : portrait() ? `${v().topBarFull.replace(/\s*\S+のターン$/, "")}　${props.clock.replace(" 残り", " ")}` : `${v().topBarFull}　${props.clock}`;
   // The badge (a dot and its padding) takes 34 px of the bar.
-  const topBarRoom = () => (portrait() ? buttons().share.x - 10 - 8 : g().width) - 34;
+  const topBarRoom = () => (portrait() ? buttons().share.x - 10 - (narrowTop(g()) ? 3 : 8) : g().width) - 34;
   // The 巻き戻し button's words: the longest that fits the bar (a phone has room for about nine letters).
   const rewindText = () => {
     const r = props.rewind;
@@ -1090,7 +1140,7 @@ export function MatchView(props: {
           }
         >
           <View class="w-[7] h-[7] mr-[6] rounded-[999] bg-white" />
-          <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
+          <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : topBarFit().px === 12 ? "text-xs text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
         </View>
       </View>
       {/* the hold that turns the badge into 巻き戻し fills a bar under it */}
@@ -1137,8 +1187,14 @@ export function MatchView(props: {
 
       {/* board */}
       <Index each={v().rows}>
-        {(row) => {
+        {(row, rowIndex) => {
+          // On a compact board the zone name would show in slices between the cards of a full row: left out there.
+          const labelFree = () => {
+            const last = row().tiles[row().tiles.length - 1];
+            return !g().compact || !last || last.rect.x + last.rect.w <= row().rect.x + row().rect.w - 52;
+          };
           const label = (): [string, string] => {
+            if (!labelFree()) return ["", ""];
             const l = ROW_LABELS[row().key] ?? ["", ""];
             return row().key.startsWith(`${CPU}:`) ? [opponentName, l[1]] : l;
           };
@@ -1176,6 +1232,7 @@ export function MatchView(props: {
                     dimmed={tile().dimmed}
                     actionable={tile().actionable}
                     swapFrom={tile().swapFrom}
+                    gap={g().compact ? rowGap(g(), rowIndex) : undefined}
                   />
                 )}
               </Index>
@@ -1360,7 +1417,7 @@ export function MatchView(props: {
             <View class="absolute rounded-[10] bg-[#020617a0]" style={at(g().board)} />
             {/* モーフ・カメンライドの入れ替え元: 盤面のそのユニットは暗くせず、印を上に出す（2026-11-30）。 */}
             <Index each={v().rows.flatMap((row) => row.tiles.filter((tile) => tile.swapFrom))}>
-              {(tile) => <Tile tile={tile()} rect={tile().rect} focused={false} targetable={false} dimmed={false} actionable={false} swapFrom />}
+              {(tile) => <Tile tile={tile()} rect={tile().rect} focused={false} targetable={false} dimmed={false} actionable={false} swapFrom gap={g().compact ? g().tileGap : undefined} />}
             </Index>
             <View
               class="absolute rounded-[12] bg-[#0b1220f5] border-[2] border-amber-400 shadow-lg"
@@ -1376,7 +1433,7 @@ export function MatchView(props: {
             <Index each={dialog().cards}>
               {(card) => (
                 <>
-                  <Tile tile={card()} rect={card().rect} focused={card().focused} targetable={!card().focused && !card().note} dimmed={false} actionable={false} />
+                  <Tile tile={card()} rect={card().rect} focused={card().focused} targetable={!card().focused && !card().note} dimmed={false} actionable={false} gap={g().compact ? g().dialogTile?.tileGap : undefined} />
                   <Show when={card().pile?.open}>
                     {/* RS-580: the pile whose cards are shown enlarged */}
                     <View class="absolute rounded-[8] border-[3] border-amber-300" style={at({ x: card().rect.x - 2, y: card().rect.y - 2, w: card().rect.w + 4, h: card().rect.h + 4 })} />
