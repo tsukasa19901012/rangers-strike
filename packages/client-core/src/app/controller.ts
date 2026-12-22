@@ -6,7 +6,7 @@ import { CPU, HUMAN } from "../engineApi";
 import { ListCursor, type LogicalInput } from "../input/actions";
 import type { Platform } from "../platform/interfaces";
 import { SettingsStore, type AutoplayRequest, type CustomDeck, type Settings } from "../platform/settings";
-import { GameSession } from "../session/session";
+import { GameSession, rewoundTo } from "../session/session";
 import { TurnCutIn, type TurnCutInView } from "./turnCutIn";
 import { RemoteSession } from "../session/remoteSession";
 import { opponentPayingDamage, ReplayPlayer, type ReplayView } from "../session/replay";
@@ -21,12 +21,13 @@ import { sameDeckEntries } from "./deckShare";
 import type { GuiGeometry } from "../view/gui";
 import { CUSTOM_DECK_PREFIX, FIRST_PLAYER_SETTINGS } from "../platform/settings";
 import { buildSharePayload, sharedTurnStart, type SharePayload } from "./share";
+import { BoardEditor, type BoardEditorView, type EditorRequest } from "./boardEditor";
 import { buildGameRecord } from "./gameRecord";
 
 export type Row = { text: string; selected: boolean };
 
 export type ScreenView = {
-  screen: "title" | "loading" | "match" | "result" | "deck";
+  screen: "title" | "loading" | "match" | "result" | "deck" | "editor";
   layout: Layout;
   header: string;
   footer: string;
@@ -44,6 +45,8 @@ export type ScreenView = {
   gui?: GuiView;
   /** Deck builder screen (always graphical). */
   deck?: DeckBuilderView;
+  /** The board editor (盤面を作る, a debugging tool; web). */
+  editor?: BoardEditorView;
 };
 
 export type ControllerOptions = {
@@ -124,6 +127,12 @@ export class AppController {
   private autoplayWait = 0;
   /** The match continues a shared board: it is not added to the records. */
   private sharedMatch = false;
+  /** 盤面を作るツール: kept while its board is played, so leaving that match comes back to it. */
+  private editor: BoardEditor | null = null;
+  /** The board as last written to the device. */
+  private keptBoard: unknown = null;
+  /** The match in progress was started from the editor. */
+  private editorMatch = false;
   /** The other side's moves played back one by one (only with options.replay). */
   private readonly replay: ReplayPlayer | null;
   /** The turn-change band (only with options.turnCutIn). */
@@ -188,6 +197,7 @@ export class AppController {
     this.layout = computeLayout(viewport, this.fontPx);
     this.gui?.setViewport(viewport);
     this.builder?.setViewport(viewport);
+    this.editor?.setViewport(viewport);
     this.touch();
   }
 
@@ -244,6 +254,12 @@ export class AppController {
   }
 
   dispatch(event: LogicalInput): void {
+    if (this.editor && this.screen === "editor") {
+      // Keys: Esc / × closes what is open; the rest of the editor is pointer only.
+      if (event.type === "cancel") this.editor.back();
+      this.touch();
+      return;
+    }
     if (this.builder && this.screen === "deck") {
       this.builder.dispatch(event);
       this.afterBuilder();
@@ -308,6 +324,7 @@ export class AppController {
       else this.adjustTitleRow(1);
       return;
     }
+    if (this.screen === "result" && this.backToEditor()) return;
     if (this.screen === "result") {
       this.screen = "title";
       this.session = null;
@@ -394,7 +411,7 @@ export class AppController {
 
   /** Abandons the match in progress and returns to the title (no record is kept). */
   leaveMatch(): void {
-    if (this.screen !== "match") return;
+    if (this.screen !== "match" || this.backToEditor()) return;
     this.session = null;
     this.gui = null;
     this.screen = "title";
@@ -409,6 +426,124 @@ export class AppController {
     if (this.screen !== "result") return;
     this.confirm();
     this.touch();
+  }
+
+  // ------------------------------------------------- 盤面を作るツール (web shell, a debugging aid)
+
+  /** Opens the editor on the board last worked on (kept on the device), or on both chosen decks undealt. */
+  openBoardEditor(): void {
+    if (!this.engine) return;
+    this.editor = this.makeEditor(this.settingsStore.boardDraft());
+    this.screen = "editor";
+    this.message = "";
+    this.touch();
+  }
+
+  /** 「この盤面を編集」 is offered: a CPU game being played (a 対人戦 board hides the other side's cards). */
+  canEditBoard(): boolean {
+    return this.canRewind();
+  }
+
+  /** The board of the match in progress as one to edit. */
+  editMatchBoard(): boolean {
+    const payload = this.canEditBoard() ? this.sharePayload() : null;
+    if (!payload || !this.engine) return false;
+    // From the editor's own match, undo still goes back to the board it was started from.
+    const editor = this.editor ?? this.makeEditor(this.settingsStore.boardDraft());
+    editor.setViewport(this.viewport);
+    editor.load(payload.state, payload.cpuLevel);
+    this.editor = editor;
+    this.toEditor();
+    return true;
+  }
+
+  /** A board from a pasted URL. */
+  loadEditorBoard(payload: SharePayload): void {
+    if (!this.editor || this.screen !== "editor") return;
+    this.editor.load(payload.state, payload.cpuLevel);
+    this.keepEditor();
+    this.touch();
+  }
+
+  /** The open editor, for the shell's pointer and text (editorChanged after using it). */
+  get boardEditor(): BoardEditor | null {
+    return this.screen === "editor" ? this.editor : null;
+  }
+
+  /** The shell passed something on to the editor: keeps the board, and does what the editor asks of the controller. Returns what is left to the shell. */
+  editorChanged(): EditorRequest | null {
+    const editor = this.boardEditor;
+    if (!editor) return null;
+    this.touch();
+    // Every change is kept, so closing the page loses nothing.
+    if (editor.board !== this.keptBoard) this.keepEditor();
+    const request = editor.request;
+    editor.request = null;
+    if (request?.type === "play") {
+      this.keepEditor();
+      this.startMatch(request.payload, true);
+      return null;
+    }
+    if (request?.type === "close") {
+      this.keepEditor();
+      this.editor = null;
+      this.screen = "title";
+      this.tab = 0;
+      this.resetCursor();
+      return null;
+    }
+    return request;
+  }
+
+  /** Saves the editor's board on the device. */
+  private keepEditor(): void {
+    if (!this.editor) return;
+    this.settingsStore.saveBoardDraft(this.editor.save());
+    this.keptBoard = this.editor.board;
+  }
+
+  private makeEditor(saved: unknown): BoardEditor {
+    const engine = this.engine!;
+    return new BoardEditor(
+      engine,
+      this.viewport,
+      {
+        list: () => this.deckChoices(),
+        // The deck rules are not checked: a board for debugging may come from an unfinished deck.
+        build: (id) => {
+          if (!id.startsWith(CUSTOM_DECK_PREFIX)) return engine.starterDecks[id] ? { starter: id } : null;
+          const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === id);
+          return deck ? { cards: engine.deckApi.build(deck.entries) } : null;
+        },
+      },
+      { decks: { player1: this.settings.humanDeck, player2: this.settings.cpuDeck }, cpuLevel: this.settings.cpuLevel as CpuLevel, saved, seed: this.seed() },
+      this.platform.random ?? Math.random,
+    );
+  }
+
+  /** The match in progress came from the editor (its 対戦をやめる goes back there). */
+  get fromEditor(): boolean {
+    return this.editorMatch && !!this.editor;
+  }
+
+  private toEditor(): void {
+    this.session = null;
+    this.gui = null;
+    this.replay?.clear();
+    this.editorMatch = false;
+    this.screen = "editor";
+    this.message = "";
+    this.tab = 0;
+    this.keepEditor();
+    this.touch();
+  }
+
+  /** Leaving a match (or its result) that the editor started: back to the board as it was made. */
+  private backToEditor(): boolean {
+    if (!this.fromEditor) return false;
+    this.editor!.setViewport(this.viewport);
+    this.toEditor();
+    return true;
   }
 
   openDeckBuilder(): void {
@@ -590,7 +725,7 @@ export class AppController {
     this.turnCutIn?.reset();
     this.framesSinceCpu = 0;
     this.tab = 1;
-    this.message = `ターン${turn}のスタートフェイズに戻しました`;
+    this.message = `${rewoundTo(session.state)}に戻しました`;
     this.afterStateChange();
     return true;
   }
@@ -624,6 +759,8 @@ export class AppController {
   startRemoteMatch(session: RemoteSession): void {
     this.session = session;
     this.sharedMatch = false;
+    this.editorMatch = false;
+    this.editor = null;
     this.gui = this.guiEnabled ? new GuiMatch(session.engine, session, this.viewport, this.cardArt, this.layouts.match) : null;
     if (this.gui) this.gui.assist = assistSettings(this.settings);
     this.screen = "match";
@@ -647,7 +784,7 @@ export class AppController {
     return (this.platform.random?.() ?? Math.random()) < 0.5 ? HUMAN : CPU;
   }
 
-  startMatch(shared?: SharePayload): void {
+  startMatch(shared?: SharePayload, fromEditor = false): void {
     // A shared board brings its own cards: the session is created from starter decks and then replaced.
     const starters = this.engine?.ALL_STARTER_DECK_IDS ?? [];
     const humanDeck = shared ? (starters[0] ?? this.settings.humanDeck) : this.settings.humanDeck;
@@ -682,6 +819,8 @@ export class AppController {
         log: this.platform.log,
       });
       this.sharedMatch = !!shared;
+      this.editorMatch = fromEditor;
+      if (!fromEditor) this.editor = null;
       if (shared) {
         const definitions = this.session.state.definitions;
         const start = sharedTurnStart(shared);
@@ -694,7 +833,7 @@ export class AppController {
       if (this.gui) this.gui.assist = assistSettings(this.settings);
       this.screen = "match";
       this.tab = 1;
-      this.message = shared ? "共有された場面から再開" : "対戦開始";
+      this.message = fromEditor ? "作った盤面から開始" : shared ? "共有された場面から再開" : "対戦開始";
       this.framesSinceCpu = 0;
       this.turnCutIn?.reset();
       this.afterStateChange();
@@ -719,6 +858,11 @@ export class AppController {
         this.startMatch();
         return true;
       }
+    }
+    if (this.editor && this.screen === "editor") {
+      const changed = this.editor.frame();
+      if (changed) this.touch();
+      return changed;
     }
     if (this.builder && this.screen === "deck") {
       const changed = this.builder.frame();
@@ -1038,6 +1182,7 @@ export class AppController {
       revision: this.revision,
       gui: this.gui && this.screen === "match" ? this.gui.view() : undefined,
       deck: this.builder && this.screen === "deck" ? this.builder.view() : undefined,
+      editor: this.boardEditor?.view(),
     };
     return this.cachedView;
   }

@@ -132,7 +132,7 @@ export function ResultView(props: { controller: AppController; width: number; on
           class="flex-row items-center justify-center h-[48] rounded-[24] bg-gradient-to-b from-sky-400 to-blue-700 border-[2] border-sky-300 focus:border-white"
           style={{ width: 280 }}
         >
-          <Text class="text-base text-white font-bold">タイトルへ戻る</Text>
+          <Text class="text-base text-white font-bold">{props.controller.fromEditor ? "盤面の編集に戻る" : "タイトルへ戻る"}</Text>
         </View>
       </View>
     </View>

@@ -171,16 +171,30 @@ export function TitleView(props: Props) {
         >
           <Text class="text-base text-white font-bold">ゲーム開始</Text>
         </View>
-        <View
-          focusable
-          onPress={() => {
-            c.openDeckBuilder();
-            props.refresh();
-          }}
-          class="flex-row items-center justify-center h-[44] rounded-[22] bg-[#1e293b] border border-[#334155] focus:bg-[#2b3a55] focus:border-sky-400"
-          style={{ width: panelW() }}
-        >
-          <Text class="text-sm text-slate-100">デッキを作る</Text>
+        {/* Side by side, so the title is no taller on a phone. */}
+        <View class="flex-row gap-2" style={{ width: panelW() }}>
+          <View
+            focusable
+            onPress={() => {
+              c.openDeckBuilder();
+              props.refresh();
+            }}
+            class="flex-row items-center justify-center h-[44] rounded-[22] bg-[#1e293b] border border-[#334155] focus:bg-[#2b3a55] focus:border-sky-400"
+            style={{ width: Math.floor((panelW() - 8) / 2) }}
+          >
+            <Text class="text-sm text-slate-100">デッキを作る</Text>
+          </View>
+          <View
+            focusable
+            onPress={() => {
+              c.openBoardEditor();
+              props.refresh();
+            }}
+            class="flex-row items-center justify-center h-[44] rounded-[22] bg-[#1e293b] border border-[#334155] focus:bg-[#2b3a55] focus:border-sky-400"
+            style={{ width: Math.floor((panelW() - 8) / 2) }}
+          >
+            <Text class="text-sm text-slate-100">盤面を作る（検証）</Text>
+          </View>
         </View>
         <View
           focusable

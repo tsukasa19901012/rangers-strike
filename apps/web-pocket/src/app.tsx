@@ -30,6 +30,7 @@ import {
   type DeckBuilderView,
   type DeckMenuWindow,
   type DeckTextField,
+  type DragCard,
   type GuiView,
   type LogicalInput,
   type ScreenView,
@@ -46,13 +47,14 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { MatchView, unitStackPeek, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { CardSheet, MatchView, unitStackPeek, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
+import { EditorView } from "./EditorView";
 import { TitleView } from "./TitleView";
 import { ChoiceStep, DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
 import { ResultView } from "./ResultView";
 import { inside } from "./ui";
-import { shareBoard, sharedBoardFromLocation } from "./share";
+import { shareBoard, sharedBoardFromLocation, sharedBoardFromText } from "./share";
 import { applySettingsAction, SettingsPanel, settingsHit, settingsLayout } from "./SettingsPanel";
 import { deckPanelHit, deckPanelLayout, DeckSharePanelView, isHostAction, PASTE_PLACEHOLDER, type DeckPanel, type HostActionId } from "./DeckSharePanel";
 import { deckUrl, sharedDeckFromLocation } from "./deckShare";
@@ -60,8 +62,8 @@ import { qrBits } from "./qr";
 
 /** A pointer event as host/host.js sends it (logical px). */
 type PointerEvent = { kind: "move" | "down" | "up" | "wheel" | "leave"; x: number; y: number; button?: number; dy?: number };
-/** Text typed into one of the host's inputs (deck builder search / deck name / the paste box). */
-type TextEvent = { kind: "text"; id: "search" | "name" | "paste"; text: string };
+/** Text typed into one of the host's inputs (deck builder search / deck name / the paste box / the board editor's share URL). */
+type TextEvent = { kind: "text"; id: "search" | "name" | "paste" | "url"; text: string };
 /** A button the host page pressed itself (copy, save the QR image) and how it went. */
 type HostActionEvent = { kind: "hostAction"; id: HostActionId; result: "copied" | "saved" | "shared" | "cancelled" | "failed" };
 /** A text input the host lays over the canvas (`multiline`: a textarea). */
@@ -317,14 +319,14 @@ export default function App() {
     setSettingsHot(-1);
     setSettingsOpen(true);
   };
-  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings));
+  const panelLayout = () => (view(), settingsLayout(size().width, size().height, controller.matchSettings, controller.canEditBoard()));
   /** Pointer input while the panel is open: it takes every event (the screen under it waits). */
   function onSettingsPointer(e: PointerEvent): boolean {
     const layout = panelLayout();
     const p = { x: e.x, y: e.y };
     if (e.kind === "move" || e.kind === "leave") {
       const row = e.kind === "leave" ? -1 : layout.rows.findIndex((r) => inside(r.rect, p));
-      const hot = e.kind !== "leave" && inside(layout.close, p) ? -2 : row;
+      const hot = e.kind === "leave" ? -1 : inside(layout.close, p) ? -2 : layout.edit && inside(layout.edit, p) ? -3 : row;
       setCursor(hot !== -1);
       if (hot === settingsHot()) return false;
       setSettingsHot(hot);
@@ -342,6 +344,12 @@ export default function App() {
     const action = settingsHit(layout, p);
     if (!action) return false;
     if (action.type === "close") setSettingsOpen(false);
+    else if (action.type === "edit") {
+      setSettingsOpen(false);
+      setPeek(null);
+      setRewind(null);
+      controller.editMatchBoard();
+    }
     else applySettingsAction(controller, action);
     return true;
   }
@@ -523,7 +531,7 @@ export default function App() {
         ? [{ id: "paste", rect: layout.textBox, text: panel.text, placeholder: PASTE_PLACEHOLDER, maxLength: 8000, multiline: true }]
         : settingsOpen() || panel
           ? []
-          : (view().deck?.textFields ?? []);
+          : (view().deck?.textFields ?? (sheet() ? [] : (view().editor?.fields ?? [])));
     const key = JSON.stringify(fields);
     if (key !== fieldsKey) {
       fieldsKey = key;
@@ -623,6 +631,24 @@ export default function App() {
     if (Object.values(matchButtons(gui.geometry)).some((b) => inside(b, p))) return false;
     return ![gui.list?.rect, gui.popup?.rect, gui.dialog?.rect].some((r) => r && inside(r, p));
   }
+  /** Pointer input while a whole card is open over the match or the board editor. */
+  function onWholeCard(e: PointerEvent): boolean {
+    if (e.kind === "wheel") {
+      scrollCardText((e.dy ?? 0) > 0 ? 3 : -3);
+      return true;
+    }
+    if (e.kind === "down") pressed = e;
+    if (e.kind !== "up") return false;
+    const down = pressed;
+    pressed = null;
+    if (down && Math.abs(down.y - e.y) > 12) {
+      scrollCardText(Math.round((down.y - e.y) / 22));
+      return true;
+    }
+    setSheet(null);
+    setFullText(false);
+    return true;
+  }
   function onMatchPointer(e: PointerEvent, gui: GuiView): boolean {
     const p = { x: e.x, y: e.y };
     // The release of a long press only ends it; while the sheet is up, a tap closes it.
@@ -641,23 +667,7 @@ export default function App() {
     if (e.kind === "up" || e.kind === "leave") turnHoldAt = null;
     // An open whole card (the long-press sheet, or the full text): the wheel or a vertical swipe scrolls its text,
     // a tap closes it, and the pointer moving over the board behind it changes nothing.
-    if (sheet() || fullText()) {
-      if (e.kind === "wheel") {
-        scrollCardText((e.dy ?? 0) > 0 ? 3 : -3);
-        return true;
-      }
-      if (e.kind === "down") pressed = e;
-      if (e.kind !== "up") return false;
-      const down = pressed;
-      pressed = null;
-      if (down && Math.abs(down.y - e.y) > 12) {
-        scrollCardText(Math.round((down.y - e.y) / 22));
-        return true;
-      }
-      setSheet(null);
-      setFullText(false);
-      return true;
-    }
+    if (sheet() || fullText()) return onWholeCard(e);
     const buttons = matchButtons(gui.geometry);
     const state = controller.session!.state;
     const pileCard = () =>
@@ -907,7 +917,8 @@ export default function App() {
       }
     }
     if (inside(buttons.leave, p)) {
-      if (leaving()) {
+      // Back to 盤面を作る nothing is lost: no second press.
+      if (leaving() || controller.fromEditor) {
         setLeaving(false);
         // 対人戦: the second press resigns (the result screen comes with the server's answer).
         const remote = controller.remoteSession;
@@ -975,6 +986,93 @@ export default function App() {
       return tile.stack ? unitStackPeek(state, row.key.split(":")[0] as PlayerId, row.zone as "battle" | "rush", tile.instanceId, tile.rect) : null;
     }
     return null;
+  }
+
+  // 盤面を作る (EditorView): the core says what is under the pointer, this file only tells a tap, a drag, a long
+  // press and a swipe apart. `editorDrag`: the card a press may start dragging.
+  let editorDrag: DragCard | null = null;
+  function onEditorPointer(e: PointerEvent): boolean {
+    const editor = controller.boardEditor!;
+    const p = { x: e.x, y: e.y };
+    if (e.kind === "up" && longPressed) {
+      longPressed = false;
+      pressed = null;
+      return true;
+    }
+    if (sheet()) return onWholeCard(e);
+    const moved = pressed ? Math.max(Math.abs(pressed.x - e.x), Math.abs(pressed.y - e.y)) : 0;
+    if (e.kind === "leave") {
+      setCursor(false);
+      return editor.hover(null) && editorChanged();
+    }
+    if (e.kind === "move") {
+      if (pressed && moved > 12) pressCard = null;
+      if (pressed && editorDrag && (drag() || moved > 12)) {
+        setDrag({ cardId: editorDrag.cardId, x: e.x, y: e.y, w: editorDrag.rect.w, h: editorDrag.rect.h });
+        setCursor(true);
+        editor.dragTo(p);
+        return editorChanged();
+      }
+      setCursor(editor.pressable(p));
+      return editor.hover(p) && editorChanged();
+    }
+    if (e.kind === "wheel") return editor.turn(p, (e.dy ?? 0) > 0 ? 1 : -1) && editorChanged();
+    if (e.kind === "down") {
+      pressed = e;
+      const card = e.button === 0 ? editor.cardAt(p) : null;
+      pressCard = card ? { ...card, progress: 0 } : null;
+      pressFrames = 0;
+      editorDrag = e.button === 0 ? editor.grab(p) : null;
+      return false;
+    }
+    const down = pressed;
+    const card = editorDrag;
+    pressed = null;
+    pressCard = null;
+    editorDrag = null;
+    if (drag()) {
+      setDrag(null);
+      if (card) editor.drop(card, p);
+      return editorChanged();
+    }
+    if (!down) return false;
+    if (moved > 12) {
+      // A swipe up or to the left shows the next page.
+      const dx = down.x - e.x;
+      const dy = down.y - e.y;
+      const by = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+      return Math.abs(by) > 30 && editor.turn(down, by > 0 ? 1 : -1) && editorChanged();
+    }
+    if (e.button === 2) editor.back();
+    else if (e.button === 0) editor.tap(p);
+    return editorChanged();
+  }
+  /** Passes the editor's change on to the controller and does what is left to the shell (the share URL, a pasted URL). */
+  function editorChanged(): boolean {
+    const request = controller.editorChanged();
+    if (request?.type === "share") {
+      const say = (text: string) => {
+        controller.boardEditor?.toast(text);
+        controller.editorChanged();
+        refresh();
+      };
+      if (sharing()) return true;
+      setSharing(true);
+      shareBoard(request.payload)
+        .then((r) => say(r.copied ? "この盤面の URL をコピーしました" : "URL を表示しました"))
+        .catch(() => say("共有 URL を作れませんでした"))
+        .finally(() => setSharing(false));
+    } else if (request?.type === "loadUrl") {
+      void sharedBoardFromText(request.text).then((payload) => {
+        if (payload) controller.loadEditorBoard(payload);
+        else {
+          controller.boardEditor?.toast("この URL の盤面は開けませんでした");
+          controller.editorChanged();
+        }
+        refresh();
+      });
+    }
+    return true;
   }
 
   function onDeckPointer(e: PointerEvent, deck: DeckBuilderView): boolean {
@@ -1105,9 +1203,13 @@ export default function App() {
       }
     } else if (current.gui && replayHoldsInput(controller.replayView())) {
       repeater.frame(buttons);
-    } else if (current.gui || current.deck) {
+    } else if (current.gui || current.deck || current.editor) {
       for (const event of repeater.frame(buttons)) {
-        controller.dispatch(event);
+        // Esc closes an open whole card first (the editor's Esc would leave the screen behind it).
+        if (current.editor && sheet()) {
+          if (event.type === "cancel") setSheet(null);
+        } else controller.dispatch(event);
+        if (current.editor) editorChanged();
         changed = true;
       }
     } else repeater.frame(buttons);
@@ -1116,7 +1218,10 @@ export default function App() {
         const panel = deckPanel();
         if (event.id === "paste") {
           if (panel?.kind === "paste") setDeckPanel({ ...panel, text: event.text, parsed: parseDeckText(event.text, knownIds) });
-        } else controller.setDeckText(event.id, event.text);
+        } else if (controller.boardEditor) {
+          controller.boardEditor.setText(event.id, event.text);
+          controller.editorChanged();
+        } else if (event.id !== "url") controller.setDeckText(event.id, event.text);
         changed = true;
         continue;
       }
@@ -1133,6 +1238,7 @@ export default function App() {
       else if (screen.gui && replayHoldsInput(controller.replayView())) continue;
       else if (screen.gui) changed = onMatchPointer(event, screen.gui) || changed;
       else if (screen.deck) changed = onDeckPointer(event, screen.deck) || changed;
+      else if (screen.editor) changed = onEditorPointer(event) || changed;
       else if (event.kind === "move") setCursor(false);
     }
     if (leaveFrames > 0 && --leaveFrames === 0) setLeaving(false);
@@ -1168,6 +1274,7 @@ export default function App() {
       longPressed = true;
       pressCard = null;
       dragFrom = null;
+      editorDrag = null;
       setDrag(null);
       changed = true;
     }
@@ -1209,7 +1316,7 @@ export default function App() {
       setPress(null);
       changed = true;
     }
-    if (sheet() && !controller.view().gui) setSheet(null);
+    if (sheet() && !controller.view().gui && !controller.view().editor) setSheet(null);
     lobby.frame();
     if (controller.remoteSession && controller.view().screen === "result") {
       postGame.follow(savedRoom());
@@ -1260,6 +1367,7 @@ export default function App() {
             peek={gui().dialog ? null : peek()}
             endingTurn={(gui(), controller.endingTurn)}
             turnWarning={turnWarning()}
+            fromEditor={(gui(), controller.fromEditor)}
             drag={drag()}
             press={press()}
             fullText={fullText()}
@@ -1275,6 +1383,14 @@ export default function App() {
         )}
       </Match>
       <Match when={view().deck}>{(deck) => <DeckView view={{ ...deck(), menu: undefined }} hot={hot()} footer={isPortrait(deck().geometry) ? DECK_TOUCH_FOOTER : DECK_FOOTER} fullText={fullText()} />}</Match>
+      <Match when={view().editor}>
+        {(editor) => (
+          <>
+            <EditorView view={editor()} drag={drag()} press={press()} />
+            <Show when={sheet()}>{(cardId) => <CardSheet g={size()} state={controller.boardEditor!} cardId={cardId()} />}</Show>
+          </>
+        )}
+      </Match>
       <Match when={view().screen === "result"}>
         <ResultView
           controller={controller}

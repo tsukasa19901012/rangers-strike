@@ -328,9 +328,19 @@ export class GameSession {
     this.logDropped += this.log.length;
     this.log.length = 0;
     this.loggedEntries = 0;
-    this.loggedTurnEnds = 0;
+    this.resetTurnCount(next);
     this.turnMoves = { turn: -1, count: 0 };
     this.syncLog();
+  }
+
+  /**
+   * The turns counted before the log's first entry. A board made with the board editor (app/boardDraft.ts) starts at any turn with an
+   * empty log: the banners then count on from its turn, and its own turn gets one.
+   */
+  private resetTurnCount(state: GameState): void {
+    const ends = state.log.filter((entry) => /^player[12]\|end_turn$/.test(entry)).length;
+    this.loggedTurnEnds = state.log[0] === "game_created" ? 0 : Math.max(0, state.turn - 1 - ends);
+    if (state.log.length === 0) this.log.push(turnBanner(state.turn, state.activePlayer, this.labels));
   }
 
   private turnStartOf(state: GameState): TurnStart {
@@ -382,12 +392,12 @@ export class GameSession {
     this.logDropped += this.log.length;
     this.log.length = 0;
     this.loggedEntries = 0;
-    this.loggedTurnEnds = 0;
+    this.resetTurnCount(target.state);
     this.heldStartPhase = null;
     this.turnMoves = { turn: -1, count: 0 };
     this.replayBuffer.length = 0;
     this.syncLog();
-    this.note(`↩ ターン${target.turn}のスタートフェイズに戻しました`);
+    this.note(`↩ ${rewoundTo(target.state)}に戻しました`);
     return target.turn;
   }
 
@@ -483,6 +493,11 @@ export class GameSession {
     const sample = this.options.memory?.sample(this.state) ?? null;
     if (sample) this.metrics.memory = sample;
   }
+}
+
+/** Where 巻き戻し went: a turn's start phase, or the board as it was made (a board from the board editor starts part-way through a turn). */
+export function rewoundTo(state: GameState): string {
+  return state.phase === "start" || state.log.length > 0 ? `ターン${state.turn}のスタートフェイズ` : "作った盤面";
 }
 
 /** 「━━ ターン5：CPUのターン ━━」, the line that marks a new turn player in the log. */
