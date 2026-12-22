@@ -11,7 +11,7 @@ export const CATALOG_TIERS = [
 
 export type CatalogTier = (typeof CATALOG_TIERS)[number];
 
-export const FULL_PLAYABLE_CARD_COUNT = 1832;
+export const FULL_PLAYABLE_CARD_COUNT = 1833;
 
 /** コアプレイアブル（L1–L3 + RS-179..690 + SR-* + BK-* + RK-*）。 */
 export const CORE_PLAYABLE_CARD_COUNT = 1052;
@@ -24,7 +24,7 @@ export const PLAYABLE_EXCLUDED_CARD_TYPES = ["commander"] as const;
 
 export type PlayableExcludedCardType = (typeof PLAYABLE_EXCLUDED_CARD_TYPES)[number];
 
-export const COMPLEXITY_PROMOTED_CARD_COUNT = 620;
+export const COMPLEXITY_PROMOTED_CARD_COUNT = 621;
 
 export const CORE_PLAYABLE_EXPANSIONS = ["legend1", "legend2", "legend3"] as const;
 

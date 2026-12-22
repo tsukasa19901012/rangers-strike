@@ -152,6 +152,7 @@ import {
   skipXg4BeforeBattle,
 } from "../rules/xg4/xg4Effects";
 import { applyRm2AfterAction, rm2CyberianOnEntry } from "../rules/rm/rm2Effects";
+import { xg4GinkuronOnEntry } from "../rules/xg4/xg4eEffects";
 import { activateXg5HandEffect, applyXg5AfterAction, applyXg5StrikeResolved, openXg5Attacked } from "../rules/xg5/xg5Effects";
 import { openXg5BattleEntryEffects } from "../rules/xg5/xg5aEffects";
 import { openXg5ConfineVentWindow, playXg5ConfineVent } from "../rules/xg5/xg5dEffects";
@@ -4470,6 +4471,9 @@ function applyActionCore(
       if (!action.rideOff) nextState = rm2CyberianOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
       // RM-045 ガンギブソン ※: これからコンビネーションする「メカ」の S ユニットは、ライドしたまま進んでも RC の効果を発動する（rules/rm/rm3Effects.ts）。
       if (!action.rideOff) nextState = rm3GunGibsonOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
+      // XG4-103 ギンクロン【ブレーザーカノン】: OT を持つライドしていない S ユニットからコンビネーションしたら、ライドしたまま進んでも RC の効果を発動する
+      // （rules/xg4/xg4eEffects.ts）。
+      if (!action.rideOff) nextState = xg4GinkuronOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
       // 並び順が確定したので、進入時に遅らせた NC を判定する（ナンバーに数字を持つユニット。rules/combo.ts
       // resolveDeferredNcAfterRideOffChoice）。ライドオフで RC を発動したときは、ナンバーの欄の効果を重ねて発動しない。
       let decidedEntry: PendingBattleEntry = { ...pending.battleEntry, rideOffDecided: true };

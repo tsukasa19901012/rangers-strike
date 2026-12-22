@@ -1,14 +1,14 @@
 {
   "summary": {
     "generatedAt": "2026-10-10T03:55:08.271Z",
-    "wikiTotal": 1849,
+    "wikiTotal": 1850,
     "catalogRegistered": 1052,
-    "stubCount": 797,
+    "stubCount": 798,
     "byGrade": {
       "B": 12,
       "C": 436,
       "E": 127,
-      "D": 184,
+      "D": 185,
       "A": 38
     }
   },
@@ -6147,6 +6147,17 @@
       "rarity": "N",
       "expansion": "wiki_stub",
       "powerCost": 3,
+      "grade": "D",
+      "wikiFound": true
+    },
+    {
+      "id": "XG4-103",
+      "name": "ギンクロン",
+      "type": "vehicle",
+      "category": "OT",
+      "rarity": "N",
+      "expansion": "wiki_stub",
+      "powerCost": 4,
       "grade": "D",
       "wikiFound": true
     },

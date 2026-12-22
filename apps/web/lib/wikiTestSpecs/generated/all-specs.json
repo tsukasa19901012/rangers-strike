@@ -27978,6 +27978,23 @@
     "size": "S"
   },
   {
+    "cardId": "XG4-103",
+    "wikiRef": "docs/wiki/cards/XG4-103.md",
+    "name": "ギンクロン",
+    "cardType": "vehicle",
+    "powerCost": 4,
+    "category": "OT",
+    "textSnippets": [
+      "【ブレーザーカノン】"
+    ],
+    "expectedDslKeywords": [
+      "ride_bp_boost_500",
+      "xg4::XG4-103::blazer_cannon"
+    ],
+    "sp": null,
+    "size": "S"
+  },
+  {
     "cardId": "XG5-001",
     "wikiRef": "docs/wiki/cards/XG5-001.md",
     "name": "ゴーグルレッド",

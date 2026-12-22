@@ -5,10 +5,10 @@
     "src/generated/catalog/vanilla-promoted/cards.json",
     "src/generated/catalog/complexity-promoted/cards.json"
   ],
-  "total": 1832,
+  "total": 1833,
   "byTier": {
     "core": 1052,
     "vanilla-promoted": 160,
-    "complexity-promoted": 620
+    "complexity-promoted": 621
   }
 }

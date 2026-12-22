@@ -1,6 +1,6 @@
 /**
  * Auto-generated full-playable smoke test (M12)
- * Full playable: 1832
+ * Full playable: 1833
  */
 import { describe, it, expect } from "vitest";
 import { createFullPlayableRegistry } from "../registry";

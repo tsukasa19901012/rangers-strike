@@ -18,6 +18,10 @@ describe("resolveCardImageUrl", () => {
     expect(resolveCardImageUrl("SX-002")).toBe("/cards/promoted/SX-002.jpg");
   });
 
+  it("returns local imageUrl for XG4-103 ギンクロン (added 2026-12-22; atwiki's XG4 list labels it XG3-103)", () => {
+    expect(resolveCardImageUrl("XG4-103")).toBe("/cards/promoted/XG4-103.jpg");
+  });
+
   it("falls back to grnrngr URL when promoted has no local imageUrl (XC-001)", () => {
     expect(resolveCardImageUrl("XC-001")).toBe(grnrngrCardImageUrl("XC-001"));
     expect(resolveCardImageUrl("XC-001")).toBe(
