@@ -52,7 +52,7 @@ describe("cardNameReading", () => {
     }
   });
 
-  it("ユーザーが確かめた読み（2026-12-22 24件）。略号のものはルビも同じ正式名にする", () => {
+  it("ユーザーが確かめた読み（2026-12-22 26件）。略号のものはルビも同じ正式名にする", () => {
     // 略号（BS・SS・SM・SWAT）: 読みとルビの両方。
     const abbreviations: Record<string, string> = {
       BSフォーメーション: "ブルースワットフォーメーション",
@@ -82,8 +82,10 @@ describe("cardNameReading", () => {
       獣騎神キングブラキオン: "ジュウキシンキングブラキオン",
       異次元からの翼: "イジゲンカラノトモ",
       "隊員コード011 サラ": "タイインコードゼロイチイチサラ",
+      磁雷神: "ジライシン",
+      火焔大将: "カエンダイショウ",
     };
-    expect(Object.keys({ ...abbreviations, ...readingsOnly })).toHaveLength(24);
+    expect(Object.keys({ ...abbreviations, ...readingsOnly })).toHaveLength(26);
     for (const [name, reading] of Object.entries({ ...abbreviations, ...readingsOnly })) {
       expect(names, name).toContain(name);
       expect(cardNameReading(name), name).toBe(reading);
