@@ -13,6 +13,7 @@
  * - `xg5NotSelectable`: XG5-041【兄妹の絆】（keywords/effectTargetability.ts）。
  * - `xg5EffectiveSp`: XG5-051 ※・XG5-054【歩く完全ライダー図鑑】（rules/legend3/fieldEffects.ts）。
  */
+import { isUnitNow } from "../unitNow";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import type { Xg5Flag } from "./xg5Types";
@@ -239,7 +240,8 @@ function xg5SamuraiBp(state: GameState, playerId: PlayerId, instance: CardInstan
   const n = fieldOf(state, playerId).filter((c) => {
     if (c.instanceId === instance.instanceId) return false;
     const d = state.definitions[c.cardId];
-    return d?.type === "unit" && d.size === "S" && (d.features ?? []).includes("侍");
+    // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）は数えない（rules/unitNow.ts）。
+    return d?.type === "unit" && d.size === "S" && isUnitNow(state, playerId, c) && (d.features ?? []).includes("侍");
   }).length;
   return 2000 * n;
 }

@@ -407,4 +407,13 @@ describe("XG6-036 仮面ライダーW・CJ", () => {
       expect(zoneOf(s, "player1", "XG6-036:cj")).toBe("command");
     },
   );
+
+  it(
+    `XG6-036: RC — 置き換えて出したユニットはライドオフした直後のユニットとして、その場でアタックかストライクを選ぶ（出典: ${PAGE}「ライドオフした直後のユニットとして扱い」・利用者の報告 2026-12-22 ?s=GcWrq6Vh と同じ形）`,
+    () => {
+      const s = resolveAll(pick(rc(), "XG2-045:lt"));
+      expect(s.pendingBattleEntry?.instanceId).toBe("XG2-045:lt");
+      expect(legal(s).some((a) => a.type === "move_to_battle")).toBe(false);
+    },
+  );
 });

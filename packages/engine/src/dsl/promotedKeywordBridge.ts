@@ -1,4 +1,4 @@
-import { isSmallUnitOnField } from "../rules/unitNow";
+import { isSmallUnitOnField, isUnitNow } from "../rules/unitNow";
 import { xg2DefenderBlocksAttack } from "../rules/xg2/xg2Fields";
 import { rk8SkipsPromotedSpFloor } from "../rules/rk/rk8UnitEffects";
 import { xg3NoAttackTextDisabled } from "../rules/xg3/xg3Fields";
@@ -590,7 +590,8 @@ function playerHasAllyWithFeatureInBattle(
     if (card.instanceId === excludeInstanceId) return false;
     const def = getDefinition(state.definitions, card.cardId);
     // 今の特徴で見る（RK-079 仮面ライダーの称号で追加された「仮面ライダー」等。rules/addedFeatures.ts）。
-    return def?.type === "unit" && featuresMatchKeywordSlug(unitFeatures(state, playerId, card), featureSlugValue);
+    // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでない（rules/unitNow.ts）。
+    return def?.type === "unit" && isUnitNow(state, playerId, card) && featuresMatchKeywordSlug(unitFeatures(state, playerId, card), featureSlugValue);
   });
 }
 

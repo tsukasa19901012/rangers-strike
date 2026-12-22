@@ -1,4 +1,5 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
+import { isUnitNow } from "./unitNow";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { getDefinition } from "../core/catalog";
@@ -27,7 +28,8 @@ export function rkPassiveBpBonus(
       // RK-117 仮面ライダータイガ「※これはホールド状態の敵軍ユニット1体につきBP+1000される。」— 数えるのは敵軍の場（バトル・ラッシュ）の
       // ホールド状態のユニット（エリア・サイズを問わない。atwiki/page-635 コメント欄）。ホールド状態のコマンドは数えない。
       bonus +=
-        [...enemy.battle, ...enemy.rush].filter((c) => c.commandHeld && getDefinition(state.definitions, c.cardId)?.type === "unit").length *
+        // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでない（rules/unitNow.ts）。
+        [...enemy.battle, ...enemy.rush].filter((c) => c.commandHeld && isUnitNow(state, enemyId, c)).length *
         Number(perHeldEnemy[1]);
     }
 

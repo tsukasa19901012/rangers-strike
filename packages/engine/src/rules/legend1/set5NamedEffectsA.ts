@@ -590,7 +590,8 @@ export const ECHO_OPPONENT_EFFECT_ID = "midare_yamabiko_opponent";
 export const ECHO_DESTROY_EFFECT_ID = "midare_yamabiko_destroy";
 
 registerOptionalEffect(ECHO_CONFIRM_EFFECT_ID, {
-  apply: (state, pending) => {
+  // オモテにする前に、敵軍山札の持ち主の分身魔球（SR-006）・グランナスカ【ワープ】（XG5-085）を挟む（rules/promo/promoRegistry.ts）。
+  apply: optionalApplyWithSwaps("rs294_echo_swaps", 1, (_s, p) => opponent(p.playerId), (state, pending) => {
     const enemyId = opponent(pending.playerId);
     const top = state.players[enemyId].deck[0];
     if (!top) return promoteDeferredBattleEntry(state);
@@ -606,7 +607,7 @@ registerOptionalEffect(ECHO_CONFIRM_EFFECT_ID, {
       selectCount: 1,
       optional: true,
     });
-  },
+  }),
 });
 
 function echoDestroyTargets(state: GameState, ownerId: PlayerId): string[] {

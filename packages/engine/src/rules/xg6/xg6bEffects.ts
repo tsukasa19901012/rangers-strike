@@ -21,6 +21,7 @@ import { patchPlayer } from "../playerPatches";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { promoteDeferredBattleEntry } from "../battleEntry";
+import { retargetBattleEntry } from "../battleEntryRetarget";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
@@ -474,6 +475,8 @@ CHOICE_RESOLVERS[MEMORY_CHANGE] = (state, playerId, instanceId) => {
     cards.splice(Math.min(index, cards.length), 0, entered);
     return { ...p, [zone]: cards };
   });
+  // 進入中のこれと置き換えたなら、出したユニットがその場でアタックかストライクを選ぶ（rules/battleEntryRetarget.ts）。
+  next = retargetBattleEntry(next, selfId, instanceId);
   // ライドオフした直後のユニットとして、RC の効果を発動する。
   const rc = resolveRidingComboOnRideOff(next, playerId, entered);
   next = { ...rc.state, log: [...rc.state.log, ...rc.logs] };

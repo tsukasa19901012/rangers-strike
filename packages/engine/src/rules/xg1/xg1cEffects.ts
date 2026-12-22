@@ -460,8 +460,8 @@ const CALIBUR_REVEAL_EFFECT_ID = "xg1_054_shining_calibur_reveal";
 XG1_KEYWORDS["XG1-054::shining_calibur"] = (state, ctx) => {
   if (ctx.phasePlayerId !== ctx.playerId) return { state, detail: "xg1_054:not_own_turn" };
   if (state.players[ctx.playerId].deck.length === 0) return { state, detail: "xg1_054:empty_deck" };
-  // 分身魔球（オモテにしたカードを対象にする前に手札と差し替える）が使えるときは、オモテにするかを先に聞き、差し替えの後で敵軍ユニットを選ぶ。
-  if (deckTopSwapsAvailable(state, ctx.playerId)) {
+  // 分身魔球（オモテにしたカードを対象にする前に手札と差し替える）・グランナスカ【ワープ】が使えるときは、オモテにするかを先に聞き、差し替えの後で敵軍ユニットを選ぶ。
+  if (deckTopSwapsAvailable(state, ctx.playerId, 2)) {
     return { state: openAfter(state, confirmOptions(ctxBase(ctx), "XG1-054", CALIBUR_REVEAL_EFFECT_ID, ["accept"], true)), detail: CALIBUR_REVEAL_EFFECT_ID };
   }
   return { state: openAfter(state, caliburChoice(state, ctxBase(ctx), true)), detail: CALIBUR_EFFECT_ID };

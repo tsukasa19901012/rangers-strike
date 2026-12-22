@@ -1,5 +1,5 @@
 import { tryXg6OnEnterBattle } from "./xg6/xg6Hooks";
-import { actsAsVehicleNow, isSmallUnitOnField } from "./unitNow";
+import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { xg6BlocksStrike } from "./xg6/xg6Fields";
 import { tryRm3OnEnterBattle } from "./rm/rm3Effects";
 import { tryXg7OnEnterBattle } from "./xg7/xg7Effects";
@@ -988,9 +988,8 @@ export function canStrikeUnit(
     if (
       (cardHasGrantKeyword(instance.cardId, "no_strike_if_enemy_battle") ||
         hasUnnamedRule(instance.cardId, "no_strike_if_enemy_battle")) &&
-      state.players[opponent(playerId)].battle.some((c) =>
-        isUnit(getDefinition(state.definitions, c.cardId)),
-      )
+      // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットに数えない（rules/unitNow.ts）。
+      state.players[opponent(playerId)].battle.some((c) => isUnitNow(state, opponent(playerId), c))
     ) {
       return false;
     }
@@ -1026,19 +1025,17 @@ export function canStrikeUnit(
     );
     if (instance.cardId === "RS-370" && ownDamage < 4) {
       const enemy = state.players[opponent(playerId)];
-      const enemyHasFemale = [...enemy.rush, ...enemy.battle].some((c) =>
-        (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("女"),
+      const enemyHasFemale = [...enemy.rush, ...enemy.battle].some(
+        (c) => isUnitNow(state, opponent(playerId), c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("女"),
       );
       if (enemyHasFemale) return false;
     }
     // XG2-101: can't strike if enemy has any メカ unit
     if (instance.cardId === "XG2-101") {
       const enemyId = opponent(playerId);
+      // 「特徴「メカ」を持つ敵軍ユニット」— ビークル・ビークルとして扱っているユニットのカードは数えない。
       const enemyHasMecha = [...state.players[enemyId].rush, ...state.players[enemyId].battle].some(
-        (c) => {
-          const d = getDefinition(state.definitions, c.cardId);
-          return d?.features?.includes("メカ");
-        },
+        (c) => isUnitNow(state, enemyId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("メカ"),
       );
       if (enemyHasMecha) return false;
     }

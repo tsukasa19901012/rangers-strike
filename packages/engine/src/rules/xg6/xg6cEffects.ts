@@ -13,6 +13,7 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { retargetBattleEntry } from "../battleEntryRetarget";
 import { categorySetsMatch } from "../categoryMatch";
 import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -609,6 +610,8 @@ CHOICE_RESOLVERS[COMBO_CHANGE] = (state, playerId, instanceId) => {
   const replaced = selfId ? replaceFromHand(next, playerId, selfId, instanceId, pending.phasePlayerId) : null;
   if (!replaced) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-055", `${COMBO_CHANGE}:gone`) };
   next = addXg6Mark(replaced, { key: "XG6-055:bp", playerId, instanceId });
+  // 進入中のこれと置き換えたなら、出したユニットがその場でアタックかストライクを選ぶ（rules/battleEntryRetarget.ts）。
+  if (selfId) next = retargetBattleEntry(next, selfId, instanceId);
   next = fireRc(next, playerId, instanceId);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-055", `${COMBO_CHANGE}:${instanceId}`) };
 };

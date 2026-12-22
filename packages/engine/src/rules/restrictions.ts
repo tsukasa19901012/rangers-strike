@@ -328,10 +328,10 @@ function noteOtherNcBattleEntryBlock(
 
   // RS-414: can't enter if enemy has ピンク unit
   if (cardId === "RS-414") {
-    const enemyHasPink = [...enemy.rush, ...enemy.battle].some((c) => {
-      const d = getDefinition(state.definitions, c.cardId);
-      return d?.features?.includes("ピンク");
-    });
+    // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでない（rules/unitNow.ts）。
+    const enemyHasPink = [...enemy.rush, ...enemy.battle].some(
+      (c) => isUnitNow(state, opponent(playerId), c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("ピンク"),
+    );
     if (enemyHasPink) return true;
   }
 
@@ -784,7 +784,8 @@ function allyHasVCommanderFeature(
   return [...player.rush, ...player.battle].some((c) => {
     if (excludeInstanceId && c.instanceId === excludeInstanceId) return false;
     const def = getDefinition(state.definitions, c.cardId);
-    return def?.type === "unit" && (def.features ?? []).includes("Vコマンダー");
+    // ビークルとして扱っているユニットのカードは「自軍ユニット」でない（rules/unitNow.ts）。
+    return def?.type === "unit" && isUnitNow(state, playerId, c) && (def.features ?? []).includes("Vコマンダー");
   });
 }
 

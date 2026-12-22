@@ -19,6 +19,7 @@ import { spBecomesInZone } from "../fractionalSp";
 import { isSmallUnitNow, turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { recordReveal } from "../revealNotice";
+import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import type { ChoiceOutcome } from "../rm/rm1Effects";
 import { patchPlayer } from "../playerPatches";
 import {
@@ -37,6 +38,7 @@ import {
   shuffleDeck,
   simpleSkip,
   skipLog,
+  stripForZone,
 } from "../rm/rm1Effects";
 import { applyZorobTopDeckReveal } from "../batch06FieldEffects";
 import { plasmaShockwaveActive, srBigBatonHasFeature } from "../srEffects";
@@ -710,47 +712,140 @@ registerPromoChoice(
 // 山札の上から N 枚をオモテにして使う効果（RK-190 フォッグマザー【孵化を迎える厄災】ほか。promoRegistry.ts startDeckTopSwaps）では、
 // 1 枚オモテになるたびに分身魔球を発動できる。i 枚目（山札の上から i 番目）について選ぶ。選んだ手札のカードはその位置に置いた
 // ものとして元の効果が処理する（上の RS-367 と同じ）。見送れば次の 1 枚へ。count 枚終わったら元の効果の続きへ。
+//
+// XG5-085 超時空戦闘母艦グランナスカ【ワープ】も同じ時点に割り込む（atwiki/page-2220）:
+// 「これが自軍山札にある間、このカードがオモテになったとき、これを効果の対象にする前に自軍ラッシュエリアに出してもよい。
+//  そうしたとき、自軍山札の上から1枚をオモテにして、かわりに効果の対象にする。」
+// オモテにするカードの中にグランナスカがあれば、その持ち主に【ワープ】を先に確かめる（見送れば同じカードに分身魔球。page-2220 Q1・page-811 Q1）。
+// 出したら、オモテにする範囲のすぐ下のカード（山札の上から次の1枚）をグランナスカの位置に置き、元の効果はそれを対象にする。
+// かわりにオモテにしたカードには【ワープ】も分身魔球も割り込ませない（最初にオモテにしたカード ids だけを確かめる）。
+// 利用者の報告（2026-12-22 ?s=uGt4hc3C）: 乗車拒否でオモテにしたグランナスカがワープせずに山札の下に戻っていた（ゾロー兵だけ対応していた）。
 const BUNSHIN_EACH = "sr006_bunshin_makyu_each";
+const WARP_EACH = "xg5_085_warp_each";
 
-type BunshinEachMeta = { i: number; count: number; key: string; orig: PendingEffectChoice };
+type BunshinEachMeta = { i: number; count: number; key: string; orig: PendingEffectChoice; ids?: string[]; warpDone?: boolean };
 
-function openBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): GameState | null {
+function isWarpTarget(state: GameState, meta: BunshinEachMeta, card: CardInstance | undefined): boolean {
+  return !!card && !meta.warpDone && isSameCardIdentity(card.cardId, "XG5-085") && (!meta.ids || meta.ids.includes(card.instanceId));
+}
+
+function openRevealEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): GameState | null {
   const { orig } = meta;
   const playerId = orig.playerId;
   const p = state.players[playerId];
-  const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
   const top = p.deck[meta.i];
-  if (!fm || !top || meta.i >= meta.count) return null;
-  const choice: PendingEffectChoice = {
-    ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),
-    effectId: BUNSHIN_EACH,
-    kind: "select_hand",
-    // 先頭はオモテにしたカード自身（それを選べば元の効果の対象は変わらない）。
-    validInstanceIds: [top.instanceId, ...p.hand.map((c) => c.instanceId)],
-    viewedInstanceIds: [top.instanceId],
-    selectCount: 1,
-    optional: true,
-    promoMeta: { ...meta, top: top.instanceId },
-    resumeChoice: resume,
-  };
+  if (!top || meta.i >= meta.count) return null;
+  // かわりにオモテにしたカード（最初の ids にないもの）には割り込ませない。
+  if (meta.ids && !meta.ids.includes(top.instanceId)) return null;
+  let choice: PendingEffectChoice | null = null;
+  if (isWarpTarget(state, meta, top)) {
+    choice = {
+      ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: top.instanceId }, "XG5-085"),
+      effectId: WARP_EACH,
+      kind: "confirm",
+      validInstanceIds: [],
+      viewedInstanceIds: [top.instanceId],
+      optional: true,
+      promoMeta: { ...meta, top: top.instanceId },
+      resumeChoice: resume,
+    };
+  } else {
+    const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
+    if (!fm) return null;
+    choice = {
+      ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),
+      effectId: BUNSHIN_EACH,
+      kind: "select_hand",
+      // 先頭はオモテにしたカード自身（それを選べば元の効果の対象は変わらない）。
+      validInstanceIds: [top.instanceId, ...p.hand.map((c) => c.instanceId)],
+      viewedInstanceIds: [top.instanceId],
+      selectCount: 1,
+      optional: true,
+      promoMeta: { ...meta, top: top.instanceId },
+      resumeChoice: resume,
+    };
+  }
   // ほかの選択が開いていれば（同時に誘発した効果等）、その後に積む。
   if (state.pendingEffectChoice) return { ...state, pendingEffectChoice: appendResume(state.pendingEffectChoice, choice) };
   return openEffectChoice(state, choice);
 }
 
-/** 次のカードの分身魔球を開く。最後まで済んだら元の効果の続き（resume は分身魔球の後で待っていた選択）。 */
-function nextBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): ChoiceOutcome {
-  for (let i = meta.i + 1; i < meta.count; i++) {
-    const opened = openBunshinEach(state, { ...meta, i }, resume);
-    if (opened) return { state: opened };
+/** i 枚目から順に、割り込める最初のカードの選択を開く。どれにも割り込めなければ null。 */
+function openRevealFrom(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): GameState | null {
+  for (let i = meta.i; i < meta.count; i++) {
+    const opened = openRevealEach(state, { ...meta, i, warpDone: i === meta.i ? meta.warpDone : undefined }, resume);
+    if (opened) return opened;
   }
+  return null;
+}
+
+/** 元の効果の続き（resume は割り込みの後で待っていた選択）。 */
+function finishRevealEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): ChoiceOutcome {
   const orig: PendingEffectChoice = resume ? { ...meta.orig, resumeChoice: meta.orig.resumeChoice ? appendResume(resume, meta.orig.resumeChoice) : resume } : meta.orig;
   const step = deckRevealStep(meta.key);
   if (step) return { state: proceed(step(state, orig.promoMeta?.stepCtx), orig) };
   return runDeckRevealContinuation(meta.key, state, orig);
 }
 
-registerDeckTopSwapsStarter((state, pending, count, key, from = 0) => openBunshinEach(state, { i: from, count: from + count, key, orig: pending }));
+/** 次のカードの割り込みを開く。最後まで済んだら元の効果の続き。 */
+function nextBunshinEach(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): ChoiceOutcome {
+  const opened = openRevealFrom(state, { ...meta, i: meta.i + 1, warpDone: undefined }, resume);
+  if (opened) return { state: opened };
+  return finishRevealEach(state, meta, resume);
+}
+
+registerDeckTopSwapsStarter((state, pending, count, key, from = 0) => {
+  const ids = state.players[pending.playerId].deck.slice(from, from + count).map((c) => c.instanceId);
+  return openRevealFrom(state, { i: from, count: from + count, key, orig: pending, ids });
+});
+
+/** 【ワープ】を見送ったら、同じカードに分身魔球、なければ次のカードへ。 */
+function afterWarpDeclined(state: GameState, meta: BunshinEachMeta, resume?: PendingEffectChoice): ChoiceOutcome {
+  const opened = openRevealEach(state, { ...meta, warpDone: true }, resume);
+  if (opened) return { state: opened };
+  return nextBunshinEach(state, meta, resume);
+}
+
+registerPromoChoice(
+  WARP_EACH,
+  () => ({ error: "invalid_target" }),
+  (state, playerId) => {
+    const pending = state.pendingEffectChoice!;
+    const meta = pending.promoMeta as unknown as BunshinEachMeta & { top: string };
+    const next = close(state, pending);
+    return afterWarpDeclined({ ...next, log: [...next.log, skipLog(state, playerId, "XG5-085", WARP_EACH)] }, meta, pending.resumeChoice);
+  },
+);
+
+registerPromoChoice(WARP_EACH, () => ({ error: "invalid_target" }), undefined, (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const meta = pending.promoMeta as unknown as BunshinEachMeta & { top: string };
+  let next = close(state, pending);
+  const deck = next.players[playerId].deck;
+  const self = deck[meta.i];
+  if (!self || self.instanceId !== meta.top) return nextBunshinEach(next, meta, pending.resumeChoice);
+  // 自軍山札の上から次の1枚（オモテにする範囲のすぐ下）を、グランナスカの位置に置いて元の効果の対象にする。
+  const replacement = deck[meta.count];
+  next = patchPlayer(next, playerId, (p) => {
+    const rest = p.deck.filter((c, i) => i !== meta.i && i !== meta.count);
+    const out = [...rest];
+    if (replacement) out.splice(meta.i, 0, replacement);
+    return { ...p, deck: out, rush: [...p.rush, { ...stripForZone(self), faceDown: false }] };
+  });
+  next = recordReveal(next, {
+    playerId,
+    ownerId: playerId,
+    sourceCardId: "XG5-085",
+    effectLabel: "ワープ",
+    from: "deck_top",
+    cards: [{ instanceId: self.instanceId, cardId: self.cardId, destination: "rush" }],
+  });
+  const rushed = finalizeEffectRush(next, playerId, [self.instanceId], pending.phasePlayerId);
+  next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs, logFor(state, playerId, "XG5-085", `${WARP_EACH}:${self.instanceId}`)] };
+  // かわりに置いたカードは次へ進む（ids にないので割り込まない）。山札が足りず置けなければ、この位置から次を見る。
+  const nextMeta = replacement ? meta : { ...meta, i: meta.i - 1, count: meta.count - 1 };
+  return nextBunshinEach(next, nextMeta, pending.resumeChoice);
+});
 
 registerPromoChoice(
   BUNSHIN_EACH,

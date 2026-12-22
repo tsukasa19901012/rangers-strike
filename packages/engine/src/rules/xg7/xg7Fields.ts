@@ -21,6 +21,7 @@ import { unitFeatures } from "../addedFeatures";
 import { flagsOf, hasFlag } from "./xg7Registry";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { fieldUnitSpBlank } from "../legend3/fieldEffects";
+import { isUnitNow } from "../unitNow";
 
 type Defs = Pick<GameState, "definitions">;
 
@@ -38,7 +39,8 @@ function isUnit(state: Defs, cardId: string): boolean {
 }
 
 function areaUnits(state: GameState, playerId: PlayerId): CardInstance[] {
-  return areaCards(state, playerId).filter((c) => isUnit(state, c.cardId));
+  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットに数えない（rules/unitNow.ts）。
+  return areaCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 
 function ownTurn(state: Pick<GameState, "activePlayer">, playerId: PlayerId): boolean {
