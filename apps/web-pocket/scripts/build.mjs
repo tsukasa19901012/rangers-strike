@@ -81,7 +81,7 @@ run(bunBinary(), [
 
 // 4. Host: our page + the PocketJS WASM core and its binding.
 mkdirSync(join(DIST, "pocket"), { recursive: true });
-for (const name of ["index.html", "host.js"]) copyFileSync(join(APP_ROOT, "host", name), join(DIST, name));
+for (const name of ["index.html", "host.js", "proto-frame.html"]) copyFileSync(join(APP_ROOT, "host", name), join(DIST, name));
 for (const name of ["pocketjs.wasm", "wasm-ops.js"]) copyFileSync(join(FRAMEWORK_ROOT, "hosts/web", name), join(DIST, "pocket", name));
 
 // 5. Card images: one JPEG per card id, the same files the Next.js app serves.

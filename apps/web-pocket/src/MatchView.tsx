@@ -30,6 +30,7 @@ import {
   type ReplayView,
   type TurnCutInView,
 } from "@rangers-strike/client-core";
+import { getStackUiMode, setStackUiMode, stackSliverW, STACK_SPREAD_MAX, type GuiTileStack } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { at, CardFace, inside, type Box } from "./ui";
 import { ReplayLayer, replayHoldsInput, replayShake } from "./ReplayLayer";
@@ -162,6 +163,76 @@ export function rowMarks(row: GuiRowView): { direction: -1 | 1; text: string; re
 
 const CARD_RATIO = 190 / 130;
 
+// PROTOTYPE (stack-ui-proto): ?stackui=a|b|c picks how cards stacked under a unit are drawn; ?peekstack=1 opens the
+// first stacked unit's enlarged view. Read when the module loads (the share loader cleans the address afterwards).
+const protoParams = (() => {
+  const loc = (globalThis as unknown as { location?: { search: string } }).location;
+  return new URLSearchParams(loc?.search ?? "");
+})();
+{
+  const m = protoParams.get("stackui");
+  if (m === "a" || m === "b" || m === "c") setStackUiMode(m);
+}
+export const protoPeekStack = protoParams.get("peekstack") === "1";
+
+/** 「重3」 (any face up) or 「裏4」 (all face down), the 常駐 pile's words. */
+function stackLabel(stack: GuiTileStack): string {
+  return `${stack.hidden === stack.count ? "裏" : "重"}${stack.count}`;
+}
+function stackChipClass(stack: GuiTileStack): string {
+  return stack.hidden === stack.count
+    ? "absolute flex-row items-center justify-center rounded-[4] bg-[#1e1b4bf0] border border-violet-300"
+    : "absolute flex-row items-center justify-center rounded-[4] bg-[#422006f0] border border-amber-300";
+}
+
+/** Behind or left of a unit tile: the cards stacked under it (modes b and c). */
+function StackUnder(props: { stack: GuiTileStack; rect: Box }) {
+  const mode = getStackUiMode();
+  const shown = () => props.stack.ids.slice(-STACK_SPREAD_MAX);
+  if (mode === "b") {
+    // Up to 3 cards peek out above and right of the unit, the deepest furthest away.
+    return (
+      <Index each={shown()}>
+        {(id, i) => {
+          const depth = () => shown().length - i;
+          return <CardFace cardId={id()} hidden={id() === "back"} rect={{ x: props.rect.x + depth() * 4, y: props.rect.y - depth() * 4, w: props.rect.w, h: props.rect.h }} />;
+        }}
+      </Index>
+    );
+  }
+  if (mode === "c") {
+    const s = () => stackSliverW(props.rect.w);
+    const spread = () => shown().length * s();
+    return (
+      <>
+        <Index each={shown()}>
+          {(id, i) => <CardFace cardId={id()} hidden={id() === "back"} rect={{ x: props.rect.x - spread() + i * s(), y: props.rect.y, w: props.rect.w, h: props.rect.h }} />}
+        </Index>
+      </>
+    );
+  }
+  return null;
+}
+
+/** The count chip of a unit's stack. */
+function StackChip(props: { stack: GuiTileStack; rect: Box; riding: boolean }) {
+  const mode = getStackUiMode();
+  const w = () => Math.ceil(measureText(stackLabel(props.stack), 12)) + 8;
+  const box = (): Box => {
+    if (mode === "c") {
+      const spread = Math.min(props.stack.count, STACK_SPREAD_MAX) * stackSliverW(props.rect.w);
+      return { x: props.rect.x - spread - 2, y: props.rect.y + 2, w: Math.max(w(), spread), h: 18 };
+    }
+    if (mode === "b") return { x: props.rect.x + props.rect.w - w() + 6, y: props.rect.y - 8, w: w(), h: 18 };
+    return { x: props.rect.x + props.rect.w - w() - 2, y: props.rect.y + (props.riding ? 20 : 2), w: w(), h: 18 };
+  };
+  return (
+    <View class={stackChipClass(props.stack)} style={at(box())}>
+      <Text class="text-xs text-white font-bold">{stackLabel(props.stack)}</Text>
+    </View>
+  );
+}
+
 /** Cards stacked on an operation card (クロックアップ: face down, ミラーワールド: face up). */
 type PileStack = { count: number; hidden: number; topId: string };
 /** `peek`: an operation card shows itself and the cards stacked on it when hovered or tapped. */
@@ -198,7 +269,7 @@ function operationPeek(state: GameState, who: string, card: ZoneCard): { title: 
  * it: face-up ones one by one, face-down ones as one back with their count
  * (nobody looks at them).
  */
-function peekCards(cards: readonly ZoneCard[]): PeekCard[] {
+export function peekCards(cards: readonly ZoneCard[]): PeekCard[] {
   return cards.flatMap((card) => {
     const stacked = card.stackedCards ?? [];
     if (stacked.length === 0) return [{ cardId: card.cardId, hidden: !!card.faceDown }];
@@ -409,7 +480,9 @@ function Tile(props: TileState) {
   const badgeW = () => Math.max(props.rect.w - 4, Math.ceil(measureText(props.tile.sub, 12)) + 8);
   return (
     <>
+      <Show when={props.tile.stack}>{(stack) => <StackUnder stack={stack()} rect={props.rect} />}</Show>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
+      <Show when={props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
       <Show when={props.tile.ridingOn}>
         <View
           class="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]"

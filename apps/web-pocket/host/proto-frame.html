@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- PROTOTYPE (stack-ui-proto): shows the app at a phone size inside a larger window, for screenshots.
+     proto-frame.html?w=402&h=874&q=stackui%3Da#s=RS1.... -->
+<html><head><meta charset="utf-8"><title>proto frame</title>
+<style>html,body{margin:0;background:#111;}iframe{border:0;display:block;margin:8px;}</style></head>
+<body><iframe id="f"></iframe>
+<script>
+const p = new URLSearchParams(location.search);
+const f = document.getElementById("f");
+f.width = p.get("w") || "402"; f.height = p.get("h") || "874";
+f.src = "/?" + (p.get("q") || "") + location.hash;
+</script></body></html>

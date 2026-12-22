@@ -45,7 +45,33 @@ export type GuiTile = {
   selected: boolean;
   /** Board rows: the vehicle this unit rides (it is the tile just before; the two are drawn stacked). */
   ridingOn?: string;
+  /** Board rows (rush/battle): cards stacked under this unit. topId is the card nearest the unit ("back" when face down). */
+  stack?: GuiTileStack;
 };
+
+export type GuiTileStack = { count: number; hidden: number; topId: string; ids: string[] };
+
+/**
+ * PROTOTYPE (stack-ui-proto): how cards stacked under a unit are drawn.
+ * "a": a corner badge only. "b": the stack peeks out behind the unit. "c": the stack is spread to the unit's left.
+ */
+export type StackUiMode = "a" | "b" | "c";
+let stackUiMode: StackUiMode = "b";
+export function setStackUiMode(mode: StackUiMode): void {
+  stackUiMode = mode;
+}
+export function getStackUiMode(): StackUiMode {
+  return stackUiMode;
+}
+/** Mode "c": how many stacked cards show as slivers left of the unit, and each sliver's width. */
+export const STACK_SPREAD_MAX = 3;
+export function stackSliverW(tileW: number): number {
+  return Math.max(8, Math.round(tileW * 0.2));
+}
+function spreadW(tile: { stack?: GuiTileStack }, tileW: number): number {
+  if (stackUiMode !== "c" || !tile.stack) return 0;
+  return Math.min(tile.stack.count, STACK_SPREAD_MAX) * stackSliverW(tileW);
+}
 
 export type GuiRow = {
   key: GuiRowKey;
@@ -296,7 +322,17 @@ export function cardTile(
     }
   }
   if (zone === "power") sub = card.faceDown ? "パワー裏" : "パワー";
+  const stacked = (zone === "battle" || zone === "rush") && !hidden ? (card.stackedCards ?? []) : [];
+  const stack: GuiTileStack | undefined = stacked.length
+    ? {
+        count: stacked.length,
+        hidden: stacked.filter((c) => c.faceDown).length,
+        topId: stacked[stacked.length - 1]!.faceDown ? "back" : stacked[stacked.length - 1]!.cardId,
+        ids: stacked.map((c) => (c.faceDown ? "back" : c.cardId)),
+      }
+    : undefined;
   return {
+    ...(stack ? { stack } : {}),
     instanceId: card.instanceId,
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),
@@ -486,7 +522,7 @@ export function ridingStep(geometry: GuiGeometry, row: number): number {
 /** A held command lies sideways, so its slot is this much wider than an upright card's. */
 export const HELD_SLOT_SCALE = 1.3;
 
-type RowTileFields = Pick<GuiTile, "ridingOn" | "instanceId" | "held">;
+type RowTileFields = Pick<GuiTile, "ridingOn" | "instanceId" | "held" | "stack">;
 
 /**
  * Tile rectangles of the visible window of a row: one slot per card, except that a riding unit is
@@ -499,6 +535,7 @@ export function rowTileRects(geometry: GuiGeometry, row: number, tiles: readonly
   let prevW = base.w;
   return tiles.map((tile, slot) => {
     if (slot > 0) x += tile.ridingOn && tiles[slot - 1]!.instanceId === tile.ridingOn ? ridingStep(geometry, row) : prevW + geometry.tileGap;
+    x += spreadW(tile, base.w);
     const w = tile.held ? Math.round(base.w * HELD_SLOT_SCALE) : base.w;
     prevW = w;
     return { ...base, x, w };
@@ -509,7 +546,7 @@ export function rowTileRects(geometry: GuiGeometry, row: number, tiles: readonly
 export function rowFit(geometry: GuiGeometry, row: number, tiles: readonly RowTileFields[], offset: number): number {
   const per = rowTiles(geometry, row).tilesPerRow;
   const window = tiles.slice(offset, offset + per);
-  if (!window.some((t) => t.held)) return window.length;
+  if (!window.some((t) => t.held || spreadW(t, rowTiles(geometry, row).tileW) > 0)) return window.length;
   const right = geometry.rows[row]!.x + geometry.rows[row]!.w;
   const rects = rowTileRects(geometry, row, window);
   let n = 1;
