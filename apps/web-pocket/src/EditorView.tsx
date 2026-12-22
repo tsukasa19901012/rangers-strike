@@ -24,10 +24,10 @@ const BOX: Record<EditorBoxTone, string> = {
   hand: "absolute rounded-[8] bg-[#131c2e] border border-[#334155]",
   slot: "absolute rounded-[6] border border-[#475569]",
   target: "absolute rounded-[8] border-[2] border-sky-400",
-  pick: "absolute rounded-[7] border-[2] border-emerald-400",
+  pick: "absolute rounded-[7] border border-emerald-400",
   fresh: "absolute rounded-[8] bg-[#065f46] border border-emerald-400",
-  focus: "absolute rounded-[8] border-[3] border-amber-300",
-  drop: "absolute rounded-[9] border-[3] border-emerald-300",
+  focus: "absolute rounded-[7] border border-amber-300",
+  drop: "absolute rounded-[7] border border-emerald-300",
   dim: "absolute rounded-[5] bg-[#02061790]",
 };
 

@@ -680,11 +680,11 @@ export class BoardEditor {
       fields.length = 0;
       this.drawWindow(pen, f, this.win, fields);
     }
-    if (this.dragOver) pen.box(grow(this.dragOver, 2), "drop");
+    if (this.dragOver) pen.ring(this.dragOver, "drop");
     if (this.cursor) {
       const at = this.cursor;
       const on = [...hits].reverse().find((h) => inside(h.rect, at) && (h.run || h.key.startsWith("shade")));
-      if (on?.run && !on.key.startsWith("shade")) pen.box(grow(on.rect, 1), "focus");
+      if (on?.run && !on.key.startsWith("shade")) pen.ring(on.rect, "focus");
     }
     if (this.toastFrames > 0) {
       const text = fitLine(this.toastText, { fontPx: 14, maxWidthPx: f.width - 60 });
@@ -883,8 +883,8 @@ export class BoardEditor {
       cards.forEach((card, k) => {
         const rect = rects[k]!;
         this.tile(pen, full, ref, player, card, rect, gap);
-        if (card.instanceId === this.menu) pen.box(grow(rect, 3), "focus");
-        else if (card.instanceId === this.dest.last) pen.box(grow(rect, 2), "pick");
+        if (card.instanceId === this.menu) pen.ring(rect, "focus");
+        else if (card.instanceId === this.dest.last) pen.ring(rect, "pick");
         // The part of an overlapped card that shows is its own; the topmost card wins the rest.
         pen.hit({
           rect,
@@ -943,7 +943,7 @@ export class BoardEditor {
         pen.card(rect, card.cardId, this.name(card.cardId), false, canHold(dest.ref) && !!card.commandHeld);
         if (canFaceDown(dest.ref) && card.faceDown) pen.badge({ x: rect.x + 1, y: rect.y + 1, w: rect.w - 2, h: 15 }, "裏", "down", 11);
         if (order) pen.badge({ x: rect.x + 1, y: rect.y + rect.h - 16, w: rect.w - 2, h: 15 }, String(first + i + 1), "order", 11);
-        if (card.instanceId === dest.last) pen.box(grow(rect, 2), "pick");
+        if (card.instanceId === dest.last) pen.ring(rect, "pick");
       });
       pen.text({ x, y, w: w - 8, h }, `${list.length}枚`, "body", 12, "right");
       y += h + 6;
@@ -1009,7 +1009,7 @@ export class BoardEditor {
       const rect = { x: x + (i % cols) * (cw + gap), y: y + Math.floor(i / cols) * (ch + gap), w: cw, h: ch };
       pen.card(rect, cardId, this.name(cardId), false, false);
       if (count !== null) pen.badge({ x: rect.x + rect.w - 26, y: rect.y + rect.h - 18, w: 26, h: 18 }, `×${count}`, "count", 12);
-      if (!f.portrait && this.focus === cardId && this.hot === `shelf:${cardId}`) pen.box(grow(rect, 2), "focus");
+      if (!f.portrait && this.focus === cardId && this.hot === `shelf:${cardId}`) pen.ring(rect, "focus");
       const source = this.source;
       pen.hit({ rect, key: `shelf:${cardId}`, cardId, page, run: () => this.put(cardId, source), ...(f.portrait ? {} : { drag: { cardId, rect, source } }) });
     });
@@ -1047,7 +1047,7 @@ export class BoardEditor {
     };
     push(wrapText(card.name, { fontPx: 14, maxWidthPx: w, maxLines: 2 }), "head", 14, 20);
     const facts = [card.id, cardKindLabel(card), card.bp !== undefined ? `BP${card.bp}` : "", card.powerCost !== undefined ? `必要パワー${card.powerCost}` : ""].filter(Boolean).join("  ");
-    push(wrapText(facts, { fontPx: 12, maxWidthPx: w }), "dim", 12, 17);
+    push(wrapText(facts, { fontPx: 12, maxWidthPx: w }).map((l) => l.trim()), "dim", 12, 17);
     push(wrapText(effectParagraphs(card.text ?? ""), { fontPx: 12, maxWidthPx: w }), "body", 12, 17);
     pen.hit({ rect: r, key: "detail", cardId: card.id });
   }
@@ -1128,8 +1128,8 @@ export class BoardEditor {
       }
       const no = String(index + 1);
       pen.badge({ x: rect.x + 2, y: rect.y + 2, w: Math.max(18, 8 + no.length * 8), h: 17 }, no, "order", 12);
-      if (index === picked) pen.box(grow(rect, 3), "focus");
-      else if (card.instanceId === this.dest.last) pen.box(grow(rect, 2), "pick");
+      if (index === picked) pen.ring(rect, "focus");
+      else if (card.instanceId === this.dest.last) pen.ring(rect, "pick");
       pen.hit({
         rect,
         key: `pile:${card.instanceId}`,
@@ -1466,6 +1466,11 @@ class Pen {
 
   box(rect: Rect, tone: EditorBoxTone): void {
     this.items.push({ kind: "box", rect, tone });
+  }
+
+  /** A frame around a card or a place, thick enough to see on a picture. */
+  ring(rect: Rect, tone: "focus" | "pick" | "drop"): void {
+    for (const by of [1, 2, 3]) this.box(grow(rect, by), tone);
   }
 
   text(rect: Rect, text: string, tone: EditorTextTone, px: 12 | 14 | 16, align: "left" | "center" | "right" = "left"): void {
