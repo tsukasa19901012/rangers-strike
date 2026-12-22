@@ -1,7 +1,7 @@
 // The deck builder's 絞り込み panel (2026-12-16 案B): every filter as a row of
 // toggle buttons in one panel. Inside a row any chosen option matches (OR),
-// across rows every row must match (AND). ユニット and ビークル sit in a frame
-// with their sizes. Wide screens get the panel over the card grid with each
+// across rows every row must match (AND). ユニット, ビークル and オペレーション sit
+// in a frame with their sizes / kinds, and so do マルチのみ / マルチ除外. Wide screens get the panel over the card grid with each
 // row's title on its left; narrow ones (phones, Vita) a sheet from the bottom
 // with the titles above the buttons. When the rows do not fit they scroll.
 // Pure layout: the DeckBuilder keeps the selection, focus and scroll.
@@ -22,7 +22,7 @@ export type DeckFilterPanelView = {
   noteRect: Rect;
   /** Row titles (種類, カテゴリ, ...) that are in view. */
   labels: { text: string; rect: Rect }[];
-  /** Frames around a kind and its sizes (one per line they take). */
+  /** Frames around options that belong together, like a kind and its sizes (one per line they take). */
   frames: Rect[];
   /** Buttons in view; `index` is what a tap sends back (select row). */
   items: { index: number; kind: FilterPanelItem["kind"]; key?: FilterKey; id?: string; text: string; on: boolean; focused: boolean; rect: Rect }[];
@@ -85,7 +85,7 @@ export function layoutFilterPanel(m: PanelMetrics, filters: readonly CardFilter[
     }
     let x = x0;
     let prevFamily: string | undefined;
-    const familyOf = (option: FilterOption) => option.parent ?? (f.options.some((o) => o.parent === option.id) ? option.id : undefined);
+    const familyOf = (option: FilterOption) => option.narrows ?? option.parent ?? (f.options.some((o) => o.parent === option.id) ? option.id : undefined);
     const widthOf = (option: FilterOption) => Math.ceil(measureText(option.short, m.fontPx) + checkW + padX * 2);
     for (const option of f.options) {
       const family = familyOf(option);

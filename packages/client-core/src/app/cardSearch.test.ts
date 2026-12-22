@@ -62,7 +62,7 @@ describe("card filters (2026-12-16: 項目内はOR・項目どうしはAND、ユ
   };
 
   it("offers each kind with the sizes its cards come in, and the rarities in the pool", () => {
-    expect(filter("type").options.map((o) => o.id)).toEqual(["unit", "unit:S", "unit:M", "unit:L", "operation", "operation:resident", "operation:counter", "vehicle", "vehicle:S", "vehicle:M"]);
+    expect(filter("type").options.map((o) => o.id)).toEqual(["unit", "unit:S", "unit:M", "unit:L", "vehicle", "vehicle:S", "vehicle:M", "operation", "operation:resident", "operation:counter"]);
     expect(filter("rarity").options.map((o) => o.id)).toEqual(["N", "R", "SR", "MR"]);
     expect(filter("type").options.find((o) => o.id === "unit:S")!.parent).toBe("unit");
   });
@@ -140,7 +140,7 @@ describe("card filters over the full pool (2026-12-23: NC・SP・常駐/カウ�
 
   it("narrows by NC, SP, multi-category and a minus cost, each value of the pool having its button", () => {
     expect(filter("nc").options.map((o) => o.short)).toEqual(["1", "2", "3", "4", "5", "6", "7", "L", "R", "RC", "なし"]);
-    expect(filter("sp").options.map((o) => o.short)).toEqual(["1/5", "1/4", "1/3", "1/2", "1", "2", "3", "4", "！", "なし"]);
+    expect(filter("sp").options.map((o) => o.short)).toEqual(["1/2", "1/3", "1/4", "1/5", "1", "2", "3", "4", "！", "なし"]);
     // Every card falls under exactly one NC and one SP button.
     for (const key of ["nc", "sp"] as const) {
       for (const card of api.cards) expect(filter(key).options.filter((o) => o.test(card, []))).toHaveLength(1);
@@ -149,7 +149,6 @@ describe("card filters over the full pool (2026-12-23: NC・SP・常駐/カウ�
     expect(ids(hits({ nc: ["1"] }))).toEqual(ids(api.cards.filter((c) => c.comboNumber === 1)));
     expect(ids(hits({ sp: ["1"] }))).toEqual(ids(api.cards.filter((c) => c.sp === 1)));
     expect(ids(hits({ sp: ["special", "1/2"] }))).toEqual(ids(api.cards.filter((c) => c.sp === "special" || c.sp === "1/2")));
-    expect(ids(hits({ category: ["multi"] }))).toEqual(ids(api.cards.filter((c) => Array.isArray(c.category) && c.category.length > 1)));
     const minus = hits({ cost: ["minus"] });
     expect(ids(minus)).toEqual(ids(api.cards.filter((c) => /-$/.test(String(c.powerCost)))));
     expect(minus.length).toBeGreaterThan(0);
@@ -157,6 +156,23 @@ describe("card filters over the full pool (2026-12-23: NC・SP・常駐/カウ�
     expect(filterSummary(filter("nc"), new Set(["none"]))).toBe("NCなし");
     expect(filterSummary(filter("sp"), new Set(["special"]))).toBe("SP！");
     expect(filterSummary(filter("cost"), new Set(["minus"]))).toBe("コスト－");
-    expect(filterSummary(filter("category"), new Set(["multi"]))).toBe("マルチカテゴリ");
+  });
+
+  it("narrows the chosen categories to multi-category cards, or leaves those out (2026-12-23: マルチのみ・マルチ除外)", () => {
+    const multi = (c: CardDefinition) => Array.isArray(c.category) && c.category.length > 1;
+    const has = (c: CardDefinition, id: string) => ([] as string[]).concat(c.category).includes(id);
+    expect(ids(hits({ category: ["multi"] }))).toEqual(ids(api.cards.filter(multi)));
+    expect(ids(hits({ category: ["single"] }))).toEqual(ids(api.cards.filter((c) => !multi(c))));
+    // With categories chosen it cuts into those (AND), while the categories still add up (OR).
+    expect(ids(hits({ category: ["ET", "multi"] }))).toEqual(ids(api.cards.filter((c) => has(c, "ET") && multi(c))));
+    expect(ids(hits({ category: ["ET", "WB", "single"] }))).toEqual(ids(api.cards.filter((c) => (has(c, "ET") || has(c, "WB")) && !multi(c))));
+    // Only one of the two at a time; the categories stay.
+    const chosen = new Set<string>();
+    for (const id of ["ET", "multi", "single"]) toggleFilterOption(filter("category"), chosen, id);
+    expect([...chosen]).toEqual(["ET", "single"]);
+    toggleFilterOption(filter("category"), chosen, "single");
+    expect([...chosen]).toEqual(["ET"]);
+    expect(filterSummary(filter("category"), new Set(["multi"]))).toBe("マルチのみ");
+    expect(filterSummary(filter("category"), new Set(["ET", "single"]))).toBe("ET・マルチ除外");
   });
 });
