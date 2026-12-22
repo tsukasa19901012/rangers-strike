@@ -3,7 +3,7 @@
 //   npm run web:build   (once; web:build:app after UI-only changes)
 //   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>]
 // Each viewport (phone 390x844, se 375x667, se-safari 375x553, se1-safari 320x454, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
-// the deck builder, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
+// the deck builder, 盤面を作る, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
 // checks the board, the every-action list (Tab), a card's popup, the log, a long replay toast, the settings panel and
 // the result screen.
 //
@@ -166,6 +166,16 @@ async function checkViewport(tag) {
   await settle();
   await check("deck");
   await ctl(() => globalThis.__rsApp.controller.backToTitle());
+  await settle();
+  // 盤面を作る, and back (an undealt board's Esc leaves it).
+  await ctl(() => globalThis.__rsApp.controller.openBoardEditor());
+  await settle();
+  await check("editor");
+  await ctl(() => {
+    const c = globalThis.__rsApp.controller;
+    c.boardEditor?.back();
+    c.editorChanged();
+  });
   await settle();
   if (await tapText("対人戦（オンライン）")) await check("online");
   await ctl(() => globalThis.__rsApp.controller.backToTitle());

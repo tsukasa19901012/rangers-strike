@@ -15,6 +15,8 @@ DOM・Node・PocketJS には依存しません（`lib` は ES2022、`types` な�
 | `src/app/controller.ts` | `AppController`: タイトル → 対戦 → 結果の状態機械。毎フレーム `tick()` で CPU を 1 手ずつ進める。CPU 戦の先攻は設定 `firstPlayer`（human / cpu / random、既定 random。コイントスは `Platform.random`、テストでは 0 ＝自分が先攻）で決め、対戦の記録に `firstPlayer` を残す（それ以前の記録は自分が先攻）。自動対戦（計測）は従来どおり自分側が先攻 |
 | `src/app/guiMatch.ts` | 対戦画面の GUI 状態（カードのフォーカス・操作メニュー）。合法手をカードごとに振り分ける。「すべての操作」はカードごとの行で、名前の列は幅の 42%（各カードの最初のボタンが横に入るなら 60% まで）、入らない名前は「…」で切る。カードのポップアップは画面の内側に置く |
 | `src/app/deckBuilder.ts` | デッキ構築画面の状態（一覧・絞り込み・保存）。`deckSharing` のシェルでは「共有する」「テキストから取り込む」も出す |
+| `src/app/boardDraft.ts` | 盤面を作るツールの盤面（純粋な関数）。両者のデッキを全部山札にした盤面から、どのカードもどの場所のどの位置にも足す・動かす・並べ替える・消す・裏にする・ホールドする・重ねる・ビークルに乗せる。対戦や共有 URL の盤面の読み込み（`loadBoard`。選択待ちは消す）と、共有形式への変換（`draftPayload`） |
+| `src/app/boardEditor.ts` | 盤面を作るツールの画面（`BoardEditor`）。開いている窓・選んだ場所・元に戻すを持ち、スマホと PC の配置を決めて、描くもの（`view().items`: 箱・文字・ボタン・カード・札を順番に）と、タップ・ドラッグ・ページ送り・文字入力への応答を返す。シェルは描いて指の動きを渡すだけ。`AppController` の `openBoardEditor`・`editMatchBoard`・`editorChanged`（保存と対戦開始）から使う |
 | `src/app/deckShare.ts` | デッキの共有形式（URL 用の `{v, name, cards}` とテキストのカードリスト）の作成と読み取り |
 | `src/session/session.ts` | 1 試合: 合法手 → ラベル付き選択肢、CPU 1 手の実行と時間計測、ログ整形（ターン交代の「━━ ターンN：〜のターン ━━」行、新しい 1000 行まで）、適用した手の記録（`actions`） |
 | `src/session/remoteSession.ts` | 対人戦の 1 試合（`RemoteSession`）: サーバーの表示を受け取って描き、選んだ手を送る。通信は `MatchTransport` に任せる |
@@ -35,7 +37,7 @@ DOM・Node・PocketJS には依存しません（`lib` は ES2022、`types` な�
 | `src/testing/engine.ts` | テスト用に TypeScript ソースのエンジンを `EngineApi` として渡す |
 | `src/testing/matchTransport.ts` | テスト用の同じプロセスの対人戦サーバー（engine `match.ts`）と、届かない・返事が消える通信 |
 
-保存キーは `rs.settings.v1`（設定）・`rs.decks.v1`（自作デッキ）・`rs.records.v1`（戦績）・`rs.autoplay.v1`（計測用の CPU 同士の自動対戦）です。
+保存キーは `rs.settings.v1`（設定）・`rs.decks.v1`（自作デッキ）・`rs.records.v1`（戦績）・`rs.board.v1`（盤面を作るツールの作りかけの盤面）・`rs.autoplay.v1`（計測用の CPU 同士の自動対戦）です。
 
 ## 新しいアプリから使う
 

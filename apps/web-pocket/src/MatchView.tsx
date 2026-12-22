@@ -151,6 +151,8 @@ export function turnWarningRect(g: GuiGeometry): Box {
 /** A card a finger is held on (phone long press): `progress` 0→1 fills the ring, at 1 the card's sheet opens. */
 export type PressView = { cardId: string; rect: Box; progress: number };
 
+type ScreenSize = { width: number; height: number };
+
 /** Dots of the long-press ring. */
 const RING_DOTS = 16;
 
@@ -398,7 +400,7 @@ function PilePanel(props: { state: GameState; player: PlayerId; rect: Box }) {
 }
 
 /** 12 px text drawn at `px` (12 or less): the baked fonts start at 12. It keeps its place, shrunk about its middle. */
-function ScaledText(props: { cls: string; text: string; px: number }) {
+export function ScaledText(props: { cls: string; text: string; px: number }) {
   return (
     <View style={{ scale: props.px / 12 }}>
       <Text class={props.cls}>{props.text}</Text>
@@ -657,7 +659,7 @@ export function MenuBox(props: { box: GuiBox; accent: boolean }) {
  * A held card lifted a little above its place, with a ring of dots over it that lights clockwise
  * from the top as the press goes on: the player sees the long press coming and can let go first.
  */
-function PressRing(props: { press: PressView }) {
+export function PressRing(props: { press: PressView }) {
   const r = () => props.press.rect;
   const lift = 8;
   const center = () => ({ x: r().x + r().w / 2, y: r().y - lift + r().h / 2 });
@@ -960,7 +962,7 @@ export function FullTextPanel(props: { area: Box; full: { name: string; fields: 
 }
 
 /** The highest a long-pressed card's sheet may reach (it grows up from the bottom of the screen to fit the card). */
-function cardSheetTop(g: GuiGeometry): number {
+function cardSheetTop(g: ScreenSize): number {
   return Math.round(g.height * (isPortrait(g) ? 0.2 : 0.12));
 }
 
@@ -968,7 +970,7 @@ function cardSheetTop(g: GuiGeometry): number {
  * A long-pressed card shown whole: a large image with its name and the
  * wiki-style attributes beside it, the effect text under it. A tap closes it.
  */
-function CardSheet(props: { g: GuiGeometry; state: GameState; cardId: string }) {
+export function CardSheet(props: { g: ScreenSize; state: Pick<GameState, "definitions">; cardId: string }) {
   const layout = () => {
     const g = props.g;
     const w = isPortrait(g) ? g.width : Math.min(720, g.width - 40);
@@ -1046,6 +1048,8 @@ export function MatchView(props: {
   /** The end-turn button was pressed once while moves are open: what it would skip (a second press ends the turn). */
   turnWarning: string | null;
   drag: DragView | null;
+  /** The match came from 盤面を作る: leaving it goes back there. */
+  fromEditor?: boolean;
   press: PressView | null;
   fullText: boolean;
   /** A long-pressed card shown whole from the bottom of the screen (CardSheet). */
@@ -1166,7 +1170,9 @@ export function MatchView(props: {
                 : "もう一度押すと退出"
             : online()
               ? "投了する"
-              : "対戦をやめる"}</Text>
+              : props.fromEditor
+                ? "編集に戻る"
+                : "対戦をやめる"}</Text>
       </View>
 
       <View

@@ -83,6 +83,11 @@ export async function shareBoard(payload: SharePayload): Promise<ShareResult> {
   return { url, short, copied };
 }
 
+/** 盤面を作る画面（検証用）: opened by adding ?board to the address; nothing in the app leads there. */
+export function boardModeFromLocation(): boolean {
+  return new URLSearchParams(g.location?.search ?? "").has("board");
+}
+
 /** The board the page was opened with (?s=<id> or #s=<code>), if any. The address is cleaned so a reload starts normally. */
 export async function sharedBoardFromLocation(): Promise<SharePayload | null | "error"> {
   const loc = g.location;
@@ -90,7 +95,12 @@ export async function sharedBoardFromLocation(): Promise<SharePayload | null | "
   const id = new URLSearchParams(loc.search).get("s");
   const hash = loc.hash.startsWith("#s=") ? loc.hash.slice(3) : null;
   if (!id && !hash) return null;
-  g.history?.replaceState(null, "", loc.pathname);
+  // ?board stays, so a reload opens the editor again.
+  g.history?.replaceState(null, "", boardModeFromLocation() ? `${loc.pathname}?board` : loc.pathname);
+  return (await readShared(id, hash)) ?? "error";
+}
+
+async function readShared(id: string | null, hash: string | null): Promise<SharePayload | null> {
   let code = hash;
   if (id) {
     try {
@@ -100,8 +110,14 @@ export async function sharedBoardFromLocation(): Promise<SharePayload | null | "
       code = null;
     }
   }
-  const payload = code ? await decodeShare(code) : null;
-  return payload ?? "error";
+  return code ? decodeShare(code) : null;
+}
+
+/** The board of a pasted share URL (盤面を作る の読み込み): ?s=<id>, #s=<code>, or either part alone. Only this site's own store is asked. */
+export async function sharedBoardFromText(text: string): Promise<SharePayload | null> {
+  const code = /RS1\.[A-Za-z0-9_-]+/.exec(text)?.[0] ?? null;
+  const id = code ? null : (/[?&]s=([A-Za-z0-9]{6,16})(?![A-Za-z0-9])/.exec(text)?.[1] ?? /^\s*([A-Za-z0-9]{6,16})\s*$/.exec(text)?.[1] ?? null);
+  return id || code ? readShared(id, code) : null;
 }
 
 /** Sends a finished match's record (gzip + base64url, "RG1.") to api/share.js. Failures are ignored. */

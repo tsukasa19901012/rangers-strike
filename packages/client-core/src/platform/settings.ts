@@ -59,6 +59,7 @@ const DECKS_KEY = "rs.decks.v1";
 const RECORDS_KEY = "rs.records.v1";
 const AUTOPLAY_KEY = "rs.autoplay.v1";
 const PLAYER_KEY = "rs.player.v1";
+const BOARD_KEY = "rs.board.v1";
 
 /** An anonymous player id: 12 random base-36 characters, nothing about the person. */
 export const PLAYER_ID_PATTERN = /^[0-9a-z]{12}$/;
@@ -158,6 +159,19 @@ export class SettingsStore {
   saveCustomDeck(deck: CustomDeck): void {
     const next = [deck, ...this.customDecks().filter((d) => d.id !== deck.id)];
     this.store.set(DECKS_KEY, JSON.stringify(next));
+  }
+
+  /** The board editor's last board (app/boardEditor.ts EditorSave, checked there), or null. */
+  boardDraft(): unknown {
+    try {
+      return JSON.parse(this.store.get(BOARD_KEY) ?? "null");
+    } catch {
+      return null;
+    }
+  }
+
+  saveBoardDraft(draft: unknown): void {
+    this.store.set(BOARD_KEY, JSON.stringify(draft));
   }
 
   deleteCustomDeck(id: string): void {

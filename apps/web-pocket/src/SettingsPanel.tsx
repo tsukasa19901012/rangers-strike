@@ -7,16 +7,16 @@ import { Text, View } from "@pocketjs/framework/solid/components";
 import { START_ORDERS, START_STEP_LABELS, startOrder, type AppController, type Settings, type StartStep } from "@rangers-strike/client-core";
 import { at, inside, type Box } from "./ui";
 
-export type SettingsAction = { type: "assist" } | { type: "start" } | { type: "order"; order: readonly StartStep[] } | { type: "close" };
+export type SettingsAction = { type: "assist" } | { type: "start" } | { type: "order"; order: readonly StartStep[] } | { type: "edit" } | { type: "close" };
 
 type Row = { rect: Box; label: string; note?: string; on?: boolean; selected?: boolean; dimmed?: boolean; action: SettingsAction };
 
-export type SettingsLayout = { frame: Box; title: Box; orderTitle: Box; rows: Row[]; close: Box };
+export type SettingsLayout = { frame: Box; title: Box; orderTitle: Box; rows: Row[]; close: Box; /** 「この盤面を編集」 beside 閉じる (a CPU match). */ edit: Box | null };
 
 const TOGGLE_H = 48;
 const ORDER_H = 38;
 
-export function settingsLayout(width: number, height: number, settings: Readonly<Settings>): SettingsLayout {
+export function settingsLayout(width: number, height: number, settings: Readonly<Settings>, editable = false): SettingsLayout {
   const w = Math.min(520, width - 24);
   const h = 16 + 30 + (TOGGLE_H + 8) * 2 + 30 + START_ORDERS.length * (ORDER_H + 4) + 12 + 40 + 16;
   const frame: Box = { x: Math.round((width - w) / 2), y: Math.max(8, Math.round((height - h) / 2)), w, h };
@@ -52,13 +52,16 @@ export function settingsLayout(width: number, height: number, settings: Readonly
     });
   });
   y += START_ORDERS.length * (ORDER_H + 4) + 12;
-  const close: Box = { x: frame.x + Math.round((w - 160) / 2), y, w: 160, h: 40 };
-  return { frame, title, orderTitle, rows, close };
+  const pair = Math.min(200, Math.floor((iw - 10) / 2));
+  const edit: Box | null = editable ? { x: frame.x + Math.round(w / 2) - 5 - pair, y, w: pair, h: 40 } : null;
+  const close: Box = editable ? { x: frame.x + Math.round(w / 2) + 5, y, w: pair, h: 40 } : { x: frame.x + Math.round((w - 160) / 2), y, w: 160, h: 40 };
+  return { frame, title, orderTitle, rows, close, edit };
 }
 
 /** What a click at `p` does: a row, the close button, or (outside the panel) closing it. */
 export function settingsHit(layout: SettingsLayout, p: { x: number; y: number }): SettingsAction | null {
   if (inside(layout.close, p) || !inside(layout.frame, p)) return { type: "close" };
+  if (layout.edit && inside(layout.edit, p)) return { type: "edit" };
   return layout.rows.find((row) => inside(row.rect, p))?.action ?? null;
 }
 
@@ -115,6 +118,16 @@ export function SettingsPanel(props: { layout: SettingsLayout; width: number; he
       >
         <Text class="text-sm text-slate-100">閉じる</Text>
       </View>
+      <Show when={l().edit}>
+        {(edit) => (
+          <View
+            class={props.hot === -3 ? "absolute flex-row items-center justify-center rounded-[10] bg-slate-600 border border-slate-400" : "absolute flex-row items-center justify-center rounded-[10] bg-[#1e293b] border border-sky-500"}
+            style={at(edit())}
+          >
+            <Text class="text-sm text-sky-100">この盤面を編集</Text>
+          </View>
+        )}
+      </Show>
     </>
   );
 }
