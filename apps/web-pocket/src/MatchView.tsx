@@ -79,13 +79,14 @@ export const TONE: Record<PanelTone, string> = {
  * The turn line in the top bar, within maxPx: 16 px if it fits, else 14 px,
  * else 「あなた」 shortened to 「自分」, else cut with 「…」.
  */
-export function fitTopBar(text: string, maxPx: number): { text: string; px: 14 | 16 } {
+export function fitTopBar(text: string, maxPx: number): { text: string; px: 12 | 14 | 16 } {
   if (measureText(text, 16) <= maxPx) return { text, px: 16 };
   if (measureText(text, 14) <= maxPx) return { text, px: 14 };
   const short = text.replace("あなた", "自分");
   if (measureText(short, 14) <= maxPx) return { text: short, px: 14 };
   // The badge's colour already says whose turn it is: 「ターン5 自分の番」 on a narrow phone.
   const shorter = short.replace(/のターン$/, "の番");
+  if (SE_PROTO && measureText(shorter, 14) > maxPx && measureText(shorter, 12) <= maxPx) return { text: shorter, px: 12 };
   return { text: fitLine(shorter, { fontPx: 14, maxWidthPx: maxPx }), px: 14 };
 }
 
@@ -96,7 +97,7 @@ function phaseTextRect(r: Box, portrait: boolean): Box {
 
 /** The current phase's mark: an underline on a phone, a bar on the left on the PC. */
 function phaseMarkRect(r: Box, portrait: boolean): Box {
-  return portrait ? { x: r.x + 10, y: r.y + r.h - 3, w: r.w - 20, h: 3 } : { x: r.x, y: r.y + 4, w: 4, h: r.h - 8 };
+  return portrait ? { x: r.x + 10, y: r.y + r.h - (r.h < 28 ? 1 : 3), w: r.w - 20, h: r.h < 28 ? 2 : 3 } : { x: r.x, y: r.y + 4, w: 4, h: r.h - 8 };
 }
 
 /** Buttons beside the end-phase button (not part of GuiView; the app handles their clicks). */
@@ -282,7 +283,7 @@ export function pileLayout(state: GameState, player: PlayerId, rect: Box): PileL
     y += 22;
     if (p.operation.length) {
       const labelRect = { x: rect.x, y, w: rect.w, h: 18 };
-      y += 18;
+      y += SE_PROTO && p.operation.some((c) => c.stackedCards?.length) ? 21 : 18;
       const n = p.operation.length;
       const w = Math.min(availW - 4, Math.floor((bottom - y - 4 * (n - 1)) / n / CARD_RATIO));
       const h = Math.round(w * CARD_RATIO);
@@ -472,9 +473,9 @@ function swapLabel(width: number): string {
 }
 
 /** The largest of 12, 11, 10, 9 px (12 px text drawn smaller) at which `text` is at most `room` wide. */
-function fitPx(text: string, room: number, max = 12): number {
-  for (let px = max; px > 9; px--) if (measureText(text, px) <= room) return px;
-  return 9;
+function fitPx(text: string, room: number, min = 9): number {
+  for (let px = 12; px > min; px--) if (measureText(text, px) <= room) return px;
+  return min;
 }
 
 /** A label drawn at `px` (at most 12): one filled box with its text in the middle. */
@@ -497,9 +498,13 @@ function SmallTileBadges(props: TileState) {
   const wide = SE_PROTO === "b";
   const over = () => (wide ? Math.max(0, (props.gap ?? 4) - 2) : 0);
   const room = () => r().w + over();
+  // 「コマ」「ビー」 are 「コマンド」「ビークル」 cut to 12 px letters: whole here, in smaller ones.
+  const sub = () => ({ コマ: "コマンド", ビー: "ビークル" })[props.tile.sub] ?? props.tile.sub;
+  const isBp = () => /^\d+$/.test(props.tile.sub);
+  const subPx = () => (isBp() ? bpPx() : fitPx(sub(), room() - 2, 8));
   const bpPx = () => fitPx("23000", room() - 4);
   const bpH = () => bpPx() + 4;
-  const bpW = () => Math.max(r().w - 2, Math.ceil(measureText(props.tile.sub, bpPx())) + 4);
+  const bpW = () => Math.max(r().w - 2, Math.ceil(measureText(sub(), subPx())) + (isBp() ? 4 : 2));
   const bpTop = () => r().y + r().h - bpH() - 1;
   const ridePx = () => fitPx("ライド中", room() - 1);
   const rideW = () => Math.max(r().w - 2, Math.ceil(measureText("ライド中", ridePx())) + 1);
@@ -533,8 +538,8 @@ function SmallTileBadges(props: TileState) {
       <Show when={props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
         <MiniBadge
           rect={{ x: mid(bpW()), y: bpTop(), w: bpW(), h: bpH() }}
-          text={props.tile.sub}
-          px={/^\d+$/.test(props.tile.sub) ? bpPx() : fitPx(props.tile.sub, r().w - 2)}
+          text={sub()}
+          px={subPx()}
           box="absolute flex-row items-center justify-center bg-[#000000d0] rounded-[3]"
           cls="text-xs text-white font-bold"
         />
@@ -1174,7 +1179,7 @@ export function MatchView(props: {
           }
         >
           <View class="w-[7] h-[7] mr-[6] rounded-[999] bg-white" />
-          <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
+          <Text class={topBarFit().px === 16 ? "text-base text-white font-bold" : topBarFit().px === 12 ? "text-xs text-white font-bold" : "text-sm text-white font-bold"}>{topBarFit().text}</Text>
         </View>
       </View>
       {/* the hold that turns the badge into 巻き戻し fills a bar under it */}

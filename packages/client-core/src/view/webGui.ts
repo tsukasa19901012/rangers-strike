@@ -183,7 +183,7 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   // A phone browser's bars leave under 640: the bars around the board get thinner so the whole screen fits.
   const short = height < WEB_MIN_PORTRAIT.height;
   const TOP = short ? 34 : PORTRAIT_TOP_H;
-  const PHASE = short ? 22 : PORTRAIT_PHASE_H;
+  const PHASE = short ? 23 : PORTRAIT_PHASE_H;
   const BUTTONS = short ? 40 : PORTRAIT_BUTTONS_H;
   const FOOT = short ? 18 : PORTRAIT_FOOTER_H;
   const sp = short ? 3 : 6;
@@ -193,7 +193,7 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   const phaseY = TOP + (short ? 2 : 4);
   const phaseW = Math.floor((width - pad * 2 - 4 * 4) / PHASE_ORDER.length);
   const phaseRects = PHASE_ORDER.map((_, i) => ({ x: pad + i * (phaseW + 4), y: phaseY, w: phaseW, h: PHASE }));
-  const boardY = phaseY + PHASE + sp;
+  const boardY = phaseY + PHASE + sp + (short ? 1 : 0);
   const board: Rect = { x: pad, y: boardY, w: width - pad * 2, h: buttonsY - sp - boardY };
   const detailY = board.y + Math.round(board.h * 0.45);
   const detail: Rect = { x: pad, y: detailY, w: board.w, h: board.y + board.h - detailY };
