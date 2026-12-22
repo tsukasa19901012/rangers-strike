@@ -60,6 +60,8 @@ export interface EngineApi {
   formatGameLog(entry: string, definitions: GameState["definitions"], labels?: Readonly<Record<PlayerId, string>>): string;
   formatActionError(error: string): string;
   effectiveBp(state: GameState, playerId: PlayerId, instance: CardInstance): number;
+  /** The SP a board unit has right now, with its SP column after effects and as printed (absent in older engine bundles). */
+  spView?(state: GameState, playerId: PlayerId, instance: CardInstance): { value: number; now: CardDefinition["sp"]; printed: CardDefinition["sp"] };
   /** The player's power: power zone + the opponent's multi-category commands (+ effect bonuses). */
   countAvailablePower(state: GameState, playerId: PlayerId): number;
   /** How much of that comes from multi-category cards in the opponent's command zone. */

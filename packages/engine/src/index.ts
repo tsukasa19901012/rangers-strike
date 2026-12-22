@@ -20,6 +20,7 @@ export * from "./rules/turnModifierBridge";
 export * from "./rules/staticRestrictions";
 export * from "./rules/battleEntry";
 export { strikeDamageFor } from "./rules/combo";
+export { spView, type SpView } from "./rules/spView";
 export {
   alignedFractionSp,
   battlePrintedSpBase,

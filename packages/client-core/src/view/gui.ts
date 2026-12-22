@@ -47,7 +47,33 @@ export type GuiTile = {
   ridingOn?: string;
   /** Board rows (rush/battle): the cards stacked under this unit, when it has any. */
   stack?: GuiTileStack;
+  /** Board rows (rush/battle): the SP the unit has right now (absent while the SP is blank). */
+  sp?: GuiTileSp;
 };
+
+/**
+ * A board unit's current SP. tone: "lit" as printed, "up" / "down" changed by an effect, "wait" not in force yet
+ * (a fraction off its position, 「！」 before its effect).
+ */
+export type GuiTileSp = { text: string; tone: "lit" | "up" | "down" | "wait" };
+
+/** PROTOTYPE (sp-ui-proto): where the current SP is drawn. "a" beside the BP, "b" above the BP, "c" top-right corner. */
+export type SpUiMode = "a" | "b" | "c";
+
+export function tileSp(view: { value: number; now: unknown; printed: unknown }): GuiTileSp | undefined {
+  const { value, now, printed } = view;
+  const isFraction = (sp: unknown): sp is string => typeof sp === "string" && sp.includes("/");
+  const base = typeof printed === "number" ? printed : 0;
+  if (value >= 1) {
+    // A fraction on its position is SP1 as printed.
+    if (value === base || (value === 1 && isFraction(printed))) return { text: String(value), tone: "lit" };
+    return { text: String(value), tone: value > base ? "up" : "down" };
+  }
+  if (isFraction(now)) return { text: now, tone: base > 0 ? "down" : "wait" };
+  if (base > 0) return { text: "0", tone: "down" };
+  if (now === "special") return { text: "！", tone: "wait" };
+  return undefined;
+}
 
 /** Cards stacked under a board unit. topId is the card nearest the unit ("back" when it is face down). */
 export type GuiTileStack = { count: number; hidden: number; topId: string };
@@ -309,9 +335,18 @@ export function cardTile(
     }
   }
   if (zone === "power") sub = card.faceDown ? "パワー裏" : "パワー";
+  let sp: GuiTileSp | undefined;
+  if ((zone === "battle" || zone === "rush") && !hidden && def?.type === "unit" && engine.spView) {
+    try {
+      sp = tileSp(engine.spView(state, player, card));
+    } catch {
+      // no SP badge
+    }
+  }
   const stack = (zone === "battle" || zone === "rush") && !hidden ? unitStack(card) : undefined;
   return {
     ...(stack ? { stack } : {}),
+    ...(sp ? { sp } : {}),
     instanceId: card.instanceId,
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),

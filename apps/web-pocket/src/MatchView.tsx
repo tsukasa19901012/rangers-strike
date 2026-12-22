@@ -30,6 +30,8 @@ import {
   type ReplayView,
   type TurnCutInView,
   type GuiTileStack,
+  type GuiTileSp,
+  type SpUiMode,
 } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { at, CardFace, inside, type Box } from "./ui";
@@ -427,14 +429,50 @@ function StackUnder(props: { stack: GuiTileStack; rect: Box; dimmed: boolean }) 
 }
 
 /** How many cards are under a unit, in its top-right corner (under the 「ライド中」 band when it rides). */
-function StackChip(props: { stack: GuiTileStack; rect: Box; riding: boolean }) {
+function StackChip(props: { stack: GuiTileStack; rect: Box; riding: boolean; down?: number }) {
   const w = () => Math.ceil(measureText(stackLabel(props.stack), 12)) + 8;
   return (
     <View
       class={props.stack.hidden === props.stack.count ? "absolute flex-row items-center justify-center rounded-[4] bg-[#1e1b4bf0] border border-violet-300" : "absolute flex-row items-center justify-center rounded-[4] bg-[#422006f0] border border-amber-300"}
-      style={at({ x: props.rect.x + props.rect.w - w() - 2, y: props.rect.y + (props.riding ? 20 : 2), w: w(), h: 18 })}
+      style={at({ x: props.rect.x + props.rect.w - w() - 2, y: props.rect.y + (props.riding ? 20 : 2) + (props.down ?? 0), w: w(), h: 18 })}
     >
       <Text class="text-xs text-white font-bold">{stackLabel(props.stack)}</Text>
+    </View>
+  );
+}
+
+// PROTOTYPE (sp-ui-proto): ?spui=a|b|c picks where the current SP is drawn. Read when the module loads.
+const spUi: SpUiMode | null = (() => {
+  const loc = (globalThis as unknown as { location?: { search: string } }).location;
+  const m = new URLSearchParams(loc?.search ?? "").get("spui");
+  return m === "a" || m === "b" || m === "c" ? m : null;
+})();
+const SP_BOX = {
+  lit: "absolute flex-row items-center justify-center rounded-[4] bg-[#fbbf24] border border-amber-100",
+  up: "absolute flex-row items-center justify-center rounded-[4] bg-[#15803d] border border-emerald-200",
+  down: "absolute flex-row items-center justify-center rounded-[4] bg-[#be123c] border border-rose-200",
+  wait: "absolute flex-row items-center justify-center rounded-[4] bg-[#1e293bf0] border border-slate-400",
+} as const;
+const SP_TEXT = {
+  lit: "text-xs text-slate-950 font-bold",
+  up: "text-xs text-white font-bold",
+  down: "text-xs text-white font-bold",
+  wait: "text-xs text-slate-300 font-bold",
+} as const;
+const SP_H = 20;
+
+function spLabel(sp: GuiTileSp): string {
+  return spUi === "b" ? `SP${sp.text}` : sp.text;
+}
+function spWidth(sp: GuiTileSp): number {
+  return Math.max(spUi === "b" ? 0 : 18, Math.ceil(measureText(spLabel(sp), 12)) + 6);
+}
+
+/** The unit's current SP. `box` is where it goes. */
+function SpBadge(props: { sp: GuiTileSp; box: Box }) {
+  return (
+    <View class={SP_BOX[props.sp.tone]} style={at(props.box)}>
+      <Text class={SP_TEXT[props.sp.tone]}>{spLabel(props.sp)}</Text>
     </View>
   );
 }
@@ -450,12 +488,25 @@ function swapLabel(width: number): string {
 function Tile(props: TileState) {
   const badgeH = 20;
   // A BP needs about 36 px (4 digits) or 44 px (5 digits, 「10000」); on narrow phones the badge may overhang the tile's edges a little.
-  const badgeW = () => Math.max(props.rect.w - 4, Math.ceil(measureText(props.tile.sub, 12)) + 8);
+  const sp = () => (spUi && !props.covered ? props.tile.sp : undefined);
+  /** Room the SP takes at the right end of the BP row (layout a). */
+  const spInRow = () => (spUi === "a" && sp() ? spWidth(sp()!) + 1 : 0);
+  const bpTextW = () => Math.ceil(measureText(props.tile.sub, 12)) + (spInRow() ? 4 : 8);
+  const badgeW = () => Math.max(props.rect.w - 4 - spInRow(), bpTextW());
+  const rowX = () => props.rect.x + Math.round((props.rect.w - badgeW() - spInRow()) / 2);
+  const rowY = () => props.rect.y + props.rect.h - badgeH - 2;
+  const spBox = (): Box => {
+    const w = spWidth(sp()!);
+    if (spUi === "a") return { x: rowX() + badgeW() + 1, y: rowY(), w, h: badgeH };
+    if (spUi === "b") return { x: props.rect.x + props.rect.w - w - 2, y: rowY() - 19, w, h: 18 };
+    return { x: props.rect.x + props.rect.w - w - 2, y: props.rect.y + (props.tile.ridingOn ? 20 : 2), w, h: SP_H };
+  };
   return (
     <>
       <Show when={props.tile.stack}>{(stack) => <StackUnder stack={stack()} rect={props.rect} dimmed={props.dimmed} />}</Show>
       <CardFace cardId={props.tile.cardId} hidden={props.tile.kind === "hidden"} name={props.tile.name} rect={props.rect} sideways={props.tile.held} />
-      <Show when={props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} />}</Show>
+      <Show when={props.tile.stack}>{(stack) => <StackChip stack={stack()} rect={props.rect} riding={!!props.tile.ridingOn} down={spUi === "c" && sp() ? SP_H + 1 : 0} />}</Show>
+      <Show when={sp()}>{(s) => <SpBadge sp={s()} box={spBox()} />}</Show>
       <Show when={props.tile.ridingOn}>
         <View
           class="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]"
@@ -467,7 +518,7 @@ function Tile(props: TileState) {
       <Show when={props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>
         <View
           class="absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]"
-          style={{ insetL: props.rect.x + Math.round((props.rect.w - badgeW()) / 2), insetT: props.rect.y + props.rect.h - badgeH - 2, width: badgeW(), height: badgeH }}
+          style={{ insetL: rowX(), insetT: rowY(), width: badgeW(), height: badgeH }}
         >
           <Text class="text-xs text-white font-bold">{props.tile.sub}</Text>
         </View>
