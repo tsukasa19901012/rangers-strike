@@ -39,7 +39,7 @@ function isUnit(state: Defs, cardId: string): boolean {
 }
 
 function areaUnits(state: GameState, playerId: PlayerId): CardInstance[] {
-  // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットに数えない（rules/unitNow.ts）。
+  // ビークルとして扱っているユニットのカード（ホールド状態のダークレイダー等）はユニットに数えない（rules/unitNow.ts）。
   return areaCards(state, playerId).filter((c) => isUnitNow(state, playerId, c));
 }
 

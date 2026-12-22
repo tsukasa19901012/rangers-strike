@@ -240,7 +240,7 @@ function xg5SamuraiBp(state: GameState, playerId: PlayerId, instance: CardInstan
   const n = fieldOf(state, playerId).filter((c) => {
     if (c.instanceId === instance.instanceId) return false;
     const d = state.definitions[c.cardId];
-    // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）は数えない（rules/unitNow.ts）。
+    // ビークルとして扱っているユニットのカード（ホールド状態のダークレイダー等）は数えない（rules/unitNow.ts）。
     return d?.type === "unit" && d.size === "S" && isUnitNow(state, playerId, c) && (d.features ?? []).includes("侍");
   }).length;
   return 2000 * n;
