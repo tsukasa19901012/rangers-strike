@@ -223,6 +223,8 @@ export class BoardEditor {
   private focus: string | null = null;
   private hot: string | null = null;
   private dragOver: Rect | null = null;
+  /** Where the arrow keys are (null while the pointer is used). */
+  private cursor: Point | null = null;
   private toastText = "";
   private toastFrames = 0;
   private revision = 0;
@@ -518,11 +520,60 @@ export class BoardEditor {
     const hit = p ? this.hitAt(p, (h) => !!h.run || !!h.cardId || h.key.startsWith("shade")) : undefined;
     const hot = hit?.run ? hit.key : null;
     const focus = hit?.cardId ?? this.focus;
-    if (hot === this.hot && focus === this.focus) return false;
+    const keys = p ? this.cursor : null;
+    if (p) this.cursor = null;
+    if (hot === this.hot && focus === this.focus && !keys) return false;
     this.hot = hot;
     this.focus = focus;
     this.touch();
     return true;
+  }
+
+  /** The arrow keys: on to the nearest thing that can be pressed in that direction. */
+  move(dx: -1 | 0 | 1, dy: -1 | 0 | 1): void {
+    const spots = this.layout().hits.flatMap((hit) => {
+      const at = hit.run && !hit.key.startsWith("shade") ? this.spotOn(hit) : null;
+      return at ? [at] : [];
+    });
+    if (!spots.length) return;
+    const from = this.cursor;
+    let best: Point | null = null;
+    let least = Infinity;
+    for (const at of spots) {
+      if (!from) {
+        const d = at.y * 4 + at.x;
+        if (d < least) (least = d), (best = at);
+        continue;
+      }
+      const ahead = (at.x - from.x) * dx + (at.y - from.y) * dy;
+      const aside = Math.abs((at.x - from.x) * dy) + Math.abs((at.y - from.y) * dx);
+      if (ahead <= 2) continue;
+      const d = ahead + aside * 3;
+      if (d < least) (least = d), (best = at);
+    }
+    if (!best) return;
+    this.hover(best);
+    this.cursor = best;
+    this.touch();
+  }
+
+  /** Enter: presses what the arrow keys are on. */
+  press(): void {
+    const at = this.cursor;
+    if (!at) return this.move(0, 1);
+    this.tap(at);
+    this.hover(at);
+    this.cursor = at;
+    this.touch();
+  }
+
+  /** A point where this hit is the one a tap reaches: its middle, or its left edge when another card lies over it. */
+  private spotOn(hit: Hit): Point | null {
+    const y = hit.rect.y + hit.rect.h / 2;
+    for (const p of [{ x: hit.rect.x + hit.rect.w / 2, y }, { x: hit.rect.x + 4, y }]) {
+      if (this.hitAt(p, (h) => !!h.run || h.key.startsWith("shade")) === hit) return p;
+    }
+    return null;
   }
 
   /** Something under the pointer can be pressed (the pointer cursor). */
@@ -629,6 +680,11 @@ export class BoardEditor {
       this.drawWindow(pen, f, this.win, fields);
     }
     if (this.dragOver) pen.box(grow(this.dragOver, 2), "drop");
+    if (this.cursor) {
+      const at = this.cursor;
+      const on = [...hits].reverse().find((h) => inside(h.rect, at) && (h.run || h.key.startsWith("shade")));
+      if (on?.run && !on.key.startsWith("shade")) pen.box(grow(on.rect, 1), "focus");
+    }
     if (this.toastFrames > 0) {
       const text = fitLine(this.toastText, { fontPx: 14, maxWidthPx: f.width - 60 });
       const w = Math.ceil(measureText(text, 14)) + 36;

@@ -255,8 +255,13 @@ export class AppController {
 
   dispatch(event: LogicalInput): void {
     if (this.editor && this.screen === "editor") {
-      // Keys: Esc / × closes what is open; the rest of the editor is pointer only.
+      // Keys, as on the other screens: the arrows move, Enter presses, Esc closes what is open.
       if (event.type === "cancel") this.editor.back();
+      else if (event.type === "confirm") this.editor.press();
+      else if (event.type === "prev") this.editor.move(0, -1);
+      else if (event.type === "next") this.editor.move(0, 1);
+      else if (event.type === "pagePrev") this.editor.move(-1, 0);
+      else if (event.type === "pageNext") this.editor.move(1, 0);
       this.touch();
       return;
     }

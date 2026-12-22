@@ -191,6 +191,34 @@ describe("board editor", () => {
     expect([...deckIds(e)].sort()).toEqual([...names(e, CPU, "deck")].sort());
   });
 
+  it("reaches every place and button with the arrow keys, and presses with Enter", () => {
+    for (const viewport of [PHONE, PC]) {
+      const e = open(viewport);
+      // Breadth first over the four arrows, from where the keys start.
+      const cursor = () => (e as unknown as { cursor: { x: number; y: number } | null }).cursor!;
+      const put = (p: { x: number; y: number }) => ((e as unknown as { cursor: unknown }).cursor = p);
+      e.move(0, 1);
+      const seen = new Map([[JSON.stringify(cursor()), cursor()]]);
+      const reached = new Set<string>();
+      for (const p of seen.values()) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          put(p);
+          e.move(dx, dy);
+          seen.set(JSON.stringify(cursor()), cursor());
+        }
+        reached.add(hitsOf(e).findLast((h) => p.x >= h.rect.x && p.x < h.rect.x + h.rect.w && p.y >= h.rect.y && p.y < h.rect.y + h.rect.h && "run" in h)!.key);
+      }
+      for (const key of ["play", "share", "clear", "leave", "decks", "load", "timing", `pile:${HUMAN}:deck`, `pile:${CPU}:exile`, `plus:${CPU}:hand`, `plus:${HUMAN}:battle`]) expect(reached, `${viewport.width} ${key}`).toContain(key);
+      put(at(e, "timing"));
+      e.press();
+      expect(has(e, "win:turn+")).toBe(true);
+      // With the window open the keys stay in it.
+      for (let i = 0; i < 12; i++) e.move(0, 1);
+      const p = cursor();
+      expect(hitsOf(e).findLast((h) => p.x >= h.rect.x && p.x < h.rect.x + h.rect.w && p.y >= h.rect.y && p.y < h.rect.y + h.rect.h)!.key).toMatch(/^win:/);
+    }
+  });
+
   it("clears the board but keeps the turn, and asks to leave, share, load and play", () => {
     const e = open();
     tap(e, "plus:player1:hand");
