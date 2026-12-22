@@ -20,6 +20,8 @@ export * from "./rules/turnModifierBridge";
 export * from "./rules/staticRestrictions";
 export * from "./rules/battleEntry";
 export { strikeDamageFor } from "./rules/combo";
+// 盤面に出す「今の SP」。ストライクの判定・点数（canStrike・strikeDamageFor）と同じ値。
+export { legend3EffectiveSp as effectiveSp } from "./rules/legend3/fieldEffects";
 export {
   alignedFractionSp,
   battlePrintedSpBase,

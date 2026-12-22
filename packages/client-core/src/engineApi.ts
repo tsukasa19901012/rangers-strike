@@ -60,6 +60,8 @@ export interface EngineApi {
   formatGameLog(entry: string, definitions: GameState["definitions"], labels?: Readonly<Record<PlayerId, string>>): string;
   formatActionError(error: string): string;
   effectiveBp(state: GameState, playerId: PlayerId, instance: CardInstance): number;
+  /** The SP a unit in the rush or battle area has right now: what a strike checks and deals (a fraction counts 1 on its position, else 0). */
+  effectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance): number;
   /** The player's power: power zone + the opponent's multi-category commands (+ effect bonuses). */
   countAvailablePower(state: GameState, playerId: PlayerId): number;
   /** How much of that comes from multi-category cards in the opponent's command zone. */

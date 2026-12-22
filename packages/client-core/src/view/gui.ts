@@ -47,6 +47,8 @@ export type GuiTile = {
   ridingOn?: string;
   /** Board rows (rush/battle): the cards stacked under this unit, when it has any. */
   stack?: GuiTileStack;
+  /** Rush/battle units: the SP the unit has right now, only while it is 1 or more. */
+  sp?: number;
 };
 
 /** Cards stacked under a board unit. topId is the card nearest the unit ("back" when it is face down). */
@@ -285,6 +287,7 @@ export function cardTile(
   const hidden = (player !== HUMAN && (zone === "hand" || zone === "deck")) || !!card.faceDown;
   let kind: GuiTileKind = hidden ? "hidden" : "other";
   let sub = "";
+  let sp = 0;
   if (!hidden && def) {
     if (zone === "command") {
       kind = "command";
@@ -297,6 +300,11 @@ export function cardTile(
           bp = engine.effectiveBp(state, player, card);
         } catch {
           // keep printed BP
+        }
+        try {
+          sp = engine.effectiveSp(state, player, card);
+        } catch {
+          // no SP badge
         }
       }
       // A held unit (sideways in the battle/rush area) keeps its BP too: the turned card already shows it is held.
@@ -312,6 +320,7 @@ export function cardTile(
   const stack = (zone === "battle" || zone === "rush") && !hidden ? unitStack(card) : undefined;
   return {
     ...(stack ? { stack } : {}),
+    ...(sp >= 1 ? { sp } : {}),
     instanceId: card.instanceId,
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),
