@@ -7,7 +7,7 @@
 import type { CardInstance, EngineApi, GameAction, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
 import { PHASE_LABELS, PLAYER_LABELS } from "../text/labels";
-import { clipLine, type WrapOptions } from "../text/wrap";
+import { clipLine, fitLine, measureText, type WrapOptions } from "../text/wrap";
 import type { Rect, Viewport } from "./layout";
 
 export type GuiZone = "battle" | "rush" | "command" | "hand";
@@ -88,6 +88,10 @@ export type GuiGeometry = {
   detailTextWidth: number;
   /** The strips spell their counts out and leave 山札・捨札・除外 to the pile column (the web layouts). */
   spelledStrip?: boolean;
+  /** Cards too small for 12 px badges (a short phone screen): the shell draws `smallTileBadges`. */
+  compact?: boolean;
+  /** Card size in the selection window (tileW / tileH / tileGap when absent). */
+  dialogTile?: { tileW: number; tileH: number; tileGap: number };
   /** Height of one pickable row in popups, lists and the selection window (lineHeight when absent; a phone uses a finger-sized row). */
   rowHeight?: number;
 };
@@ -98,7 +102,20 @@ export function menuRowHeight(geometry: GuiGeometry): number {
 }
 
 /** Tile size and how many fit, for one board row. */
-export type RowTiles = { tileW: number; tileH: number; tilesPerRow: number };
+export type RowTiles = {
+  tileW: number;
+  tileH: number;
+  tilesPerRow: number;
+  /** The space between this row's tiles, where it is not the geometry's `tileGap`. */
+  gap?: number;
+  /** How far the first tile sits from the row's left end (0 when absent). */
+  inset?: number;
+};
+
+/** The space between the tiles of board row `row`. */
+export function rowGap(geometry: GuiGeometry, row: number): number {
+  return geometry.rowTiles?.[row]?.gap ?? geometry.tileGap;
+}
 
 /** The tiles of board row `row` (rowTiles where it has its own, else the geometry's). */
 export function rowTiles(geometry: GuiGeometry, row: number): RowTiles {
@@ -277,7 +294,8 @@ export function cardTile(
   player: PlayerId,
   zone: string,
   card: CardInstance,
-  fit: WrapOptions,
+  /** `wholeSub`: the badge fits its text to the tile itself, so nothing is cut here (compact geometry). */
+  fit: WrapOptions & { wholeSub?: boolean },
   actionable = false,
   selected = false,
 ): GuiTile {
@@ -325,7 +343,7 @@ export function cardTile(
     cardId: card.cardId,
     name: hidden ? "" : clipLine(def?.name ?? card.cardId, fit),
     // The sub badge may overhang a narrow tile so a BP stays whole: never clip a number (5-digit BP 「10000」 too).
-    sub: /^-?\d+$/.test(sub) ? sub : clipLine(sub, { ...fit, maxWidthPx: Math.max(fit.maxWidthPx, 36) }),
+    sub: fit.wholeSub || /^-?\d+$/.test(sub) ? sub : clipLine(sub, { ...fit, maxWidthPx: Math.max(fit.maxWidthPx, 36) }),
     kind,
     held: !!card.commandHeld,
     actionable,
@@ -343,7 +361,7 @@ export function buildGuiRows(
 ): GuiRow[] {
   const actionable = new Set([...humanActions.flatMap(actionInstanceIds), ...extraActionable]);
   const selected = new Set(state.pendingEffectChoice?.selectedInstanceIds ?? []);
-  const fit: WrapOptions = { fontPx: geometry.fontPx, maxWidthPx: geometry.tileW - 4 };
+  const fit = { fontPx: geometry.fontPx, maxWidthPx: geometry.tileW - 4, wholeSub: geometry.compact };
   return (geometry.rowDefs ?? GUI_ROWS).map((def) => ({
     key: `${def.player}:${def.zone}` as GuiRowKey,
     player: def.player,
@@ -479,6 +497,25 @@ export function playerStrip(
   return parts.filter(Boolean).join(" ");
 }
 
+/**
+ * A player's strip within `width`. A spelled-out strip that is too long (a phone) first drops what the pile column
+ * beside the rows shows as well (常駐, then the power's breakdown, which the enlarged power zone spells out), so
+ * コマンド is not cut to 「コマン…」.
+ */
+export function fitStrip(strip: string, geometry: Pick<GuiGeometry, "fontPx" | "spelledStrip">, width: number): string {
+  const fits = (text: string, room: number) => measureText(text, geometry.fontPx) <= room;
+  if (fits(strip, width - 8)) return strip;
+  // The strip's text starts 12 px in; keep as much clear on the right.
+  const room = geometry.spelledStrip ? width - 24 : width - 8;
+  if (geometry.spelledStrip) {
+    const noResident = strip.replace(/ 常駐\d+$/, "");
+    const noNotes = noResident.replace(/(パワー-?\d+)\([^)]*\)/, "$1");
+    for (const shorter of [noResident, noNotes]) if (fits(shorter, room)) return shorter;
+    return fitLine(noNotes, { fontPx: geometry.fontPx, maxWidthPx: room });
+  }
+  return fitLine(strip, { fontPx: geometry.fontPx, maxWidthPx: room });
+}
+
 export function topBarText(state: GameState, labels: Readonly<Record<PlayerId, string>> = PLAYER_LABELS): string {
   if (state.winner) return `決着: ${labels[state.winner]}の勝利`;
   return `ターン${state.turn} ${labels[turnPlayer(state)]}のターン`;
@@ -522,7 +559,7 @@ export function rowTileRects(geometry: GuiGeometry, row: number, tiles: readonly
   let x = base.x;
   let prevW = base.w;
   return tiles.map((tile, slot) => {
-    if (slot > 0) x += tile.ridingOn && tiles[slot - 1]!.instanceId === tile.ridingOn ? ridingStep(geometry, row) : prevW + geometry.tileGap;
+    if (slot > 0) x += tile.ridingOn && tiles[slot - 1]!.instanceId === tile.ridingOn ? ridingStep(geometry, row) : prevW + rowGap(geometry, row);
     const w = tile.held ? Math.round(base.w * HELD_SLOT_SCALE) : base.w;
     prevW = w;
     return { ...base, x, w };
@@ -553,7 +590,7 @@ export function tileRect(geometry: GuiGeometry, row: number, slot: number): Rect
   const r = geometry.rows[row]!;
   const { tileW, tileH } = rowTiles(geometry, row);
   return {
-    x: r.x + slot * (tileW + geometry.tileGap),
+    x: r.x + (geometry.rowTiles?.[row]?.inset ?? 0) + slot * (tileW + rowGap(geometry, row)),
     y: r.y,
     w: tileW,
     h: tileH,

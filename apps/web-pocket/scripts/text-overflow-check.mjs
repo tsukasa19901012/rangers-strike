@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Finds text that runs out of its box, on the real screens (scripts/serve.mjs + the built dist/):
 //   npm run web:build   (once; web:build:app after UI-only changes)
-//   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,land,pc] [-- --shots=<dir>]
-// Each viewport (phone 390x844, se 375x667, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
+//   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>]
+// Each viewport (phone 390x844, se 375x667, se-safari 375x553, se1-safari 320x454, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
 // the deck builder, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
 // checks the board, the every-action list (Tab), a card's popup, the log, a long replay toast, the settings panel and
 // the result screen.
@@ -27,6 +27,9 @@ const SHOTS = arg("shots", null);
 const VIEWPORTS = {
   phone: { width: 390, height: 844, mobile: true },
   se: { width: 375, height: 667, mobile: true },
+  // Inside Safari's bars: iPhone SE 2nd/3rd and 1st.
+  "se-safari": { width: 375, height: 553, mobile: true },
+  "se1-safari": { width: 320, height: 454, mobile: true },
   land: { width: 844, height: 390, mobile: true },
   pc: { width: 1280, height: 800, mobile: false },
 };

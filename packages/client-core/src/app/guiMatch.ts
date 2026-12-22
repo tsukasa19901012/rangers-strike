@@ -46,6 +46,7 @@ import {
   type GuiGeometry,
   type GuiRow,
   type GuiTile,
+  fitStrip,
 } from "../view/gui";
 import type { Rect, Viewport } from "../view/layout";
 
@@ -2146,11 +2147,16 @@ export class GuiMatch {
     return { x: b.x + 4, y: b.y + 18, w: b.w - 8, h: 0 };
   }
 
+  /** Card size in the selection window. */
+  private dialogTile(): { tileW: number; tileH: number; tileGap: number } {
+    return this.geometry.dialogTile ?? this.geometry;
+  }
+
   /** Cards the selection window shows at once: rows of cards while the board has room (a phone shows few per row). */
   private dialogVisibleCards(count: number): number {
     const per = this.dialogCardsPerRow();
     const g = this.geometry;
-    const rowH = g.tileH + g.lineHeight + 2;
+    const rowH = this.dialogTile().tileH + g.lineHeight + 2;
     // 問いが3行以上に折り返すとき（「…」で切らない。2026-12-02）は、その分カードの段を減らす。
     const extra = Math.max(0, this.dialogQuestionLines(this.pendingView()).length - 2);
     const room = g.board.y + g.board.h - this.dialogRect().y - g.lineHeight * (6 + extra + this.dialogEffectLines());
@@ -2174,7 +2180,7 @@ export class GuiMatch {
   }
 
   private dialogCardsPerRow(): number {
-    return Math.max(1, Math.floor((this.dialogRect().w - 8 + this.geometry.tileGap) / (this.geometry.tileW + this.geometry.tileGap)));
+    return Math.max(1, Math.floor((this.dialogRect().w - 8 + this.dialogTile().tileGap) / (this.dialogTile().tileW + this.dialogTile().tileGap)));
   }
 
   /** Name, one-line stats, text, and the wiki-style attribute lines (cardFieldLines). */
@@ -2305,7 +2311,8 @@ export class GuiMatch {
       const visible = this.dialogVisibleCards(cardItems.length);
       const cards: GuiDialogView["cards"] = [];
       const marks: ScrollMark[] = [];
-      const fitTile: WrapOptions = { fontPx: g.fontPx, maxWidthPx: g.tileW - 4 };
+      const t = this.dialogTile();
+      const fitTile = { fontPx: g.fontPx, maxWidthPx: t.tileW - 4, wholeSub: g.compact };
       const orderChoice = state.pendingEffectChoice?.deckOrderMeta ? state.pendingEffectChoice : undefined;
       // 選んだ順で結果が変わる選択（orderedPicks: RS-108 出す順番など）のチェックは、チェックのかわりに選んだ順の番号（2026-11-21）。
       const orderedChecks = this.checkMode() && state.pendingEffectChoice?.orderedPicks ? this.checkDraft().numbered : null;
@@ -2339,7 +2346,7 @@ export class GuiMatch {
         shown.forEach((item, slot) => {
           const at = locateInstance(state, item.id)!;
           const index = this.dialogOffset + slot;
-          const rect = { x: base.x + 4 + (slot % per) * (g.tileW + g.tileGap), y: y + Math.floor(slot / per) * (g.tileH + g.lineHeight + 2), w: g.tileW, h: g.tileH };
+          const rect = { x: base.x + 4 + (slot % per) * (t.tileW + t.tileGap), y: y + Math.floor(slot / per) * (t.tileH + g.lineHeight + 2), w: t.tileW, h: t.tileH };
           if (item.pile !== undefined && piles) {
             // One face-down card for the pile, captioned with its name and size (the buttons' 「束1（5枚）」).
             const name = pileName(item.pile, piles);
@@ -2389,7 +2396,7 @@ export class GuiMatch {
           });
           if (index === this.dialogCursor) detailCard = { cardId: tile.kind === "hidden" ? null : at.card.cardId, hidden: tile.kind === "hidden" };
         });
-        y += Math.ceil(shown.length / per) * (g.tileH + g.lineHeight + 2);
+        y += Math.ceil(shown.length / per) * (t.tileH + g.lineHeight + 2);
         const moreRight = Math.max(0, cardItems.length - this.dialogOffset - visible);
         if (this.dialogOffset > 0 || moreRight > 0) {
           marks.push(...scrollMarks("cards", this.dialogOffset, moreRight, "枚", { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight }));
@@ -2452,16 +2459,17 @@ export class GuiMatch {
       });
       const per = this.dialogCardsPerRow();
       const shown = reveal.cards.slice(0, this.dialogVisibleCards(reveal.cards.length));
-      const fitTile: WrapOptions = { fontPx: g.fontPx, maxWidthPx: g.tileW - 4 };
+      const t = this.dialogTile();
+      const fitTile = { fontPx: g.fontPx, maxWidthPx: t.tileW - 4, wholeSub: g.compact };
       y += 2;
       const cards: GuiDialogView["cards"] = shown.map((card, slot) => {
         const tile = cardTile(this.engine, state, HUMAN, "revealed", { instanceId: card.instanceId, cardId: card.cardId } as never, fitTile, false, false);
-        const rect = { x: base.x + 4 + (slot % per) * (g.tileW + g.tileGap), y: y + Math.floor(slot / per) * (g.tileH + g.lineHeight + 2), w: g.tileW, h: g.tileH };
+        const rect = { x: base.x + 4 + (slot % per) * (t.tileW + t.tileGap), y: y + Math.floor(slot / per) * (t.tileH + g.lineHeight + 2), w: t.tileW, h: t.tileH };
         const note = revealDestination(card.destination);
         return { ...tile, rect, focused: slot === 0, caption: clipLine(note, fitTile), note, captionRect: { x: rect.x, y: rect.y + rect.h, w: rect.w, h: g.lineHeight } };
       });
       if (shown[0]) detailCard = { cardId: shown[0].cardId, hidden: false };
-      y += Math.ceil(shown.length / per) * (g.tileH + g.lineHeight + 2);
+      y += Math.ceil(shown.length / per) * (t.tileH + g.lineHeight + 2);
       const buttons: MenuRowView[] = [{ text: "閉じる", selected: true, rect: { x: base.x + 4, y, w: base.w - 8, h: g.lineHeight } }];
       y += g.lineHeight + 4;
       dialog = { rect: { ...base, h: y - base.y }, titleLines, cards, buttons, buttonOffset: 0, moreLeft: 0, moreRight: Math.max(0, reveal.cards.length - shown.length), marks: [] };
@@ -2668,8 +2676,8 @@ export class GuiMatch {
         rect: g.endButton,
       },
       strips: [
-        fitLine(playerStrip(this.engine, state, CPU, g.spelledStrip, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.strips[0].w - 8 }),
-        fitLine(playerStrip(this.engine, state, HUMAN, g.spelledStrip, this.session.labels), { fontPx: g.fontPx, maxWidthPx: g.strips[1].w - 8 }),
+        fitStrip(playerStrip(this.engine, state, CPU, g.spelledStrip, this.session.labels), g, g.strips[0].w),
+        fitStrip(playerStrip(this.engine, state, HUMAN, g.spelledStrip, this.session.labels), g, g.strips[1].w),
       ],
       rows,
       detailLines,

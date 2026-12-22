@@ -13,7 +13,7 @@
 //
 // Tiles keep the printed card's 130:190 aspect so the whole card image fits.
 import type { DeckChipKey, DeckGeometry } from "../app/deckBuilder";
-import { PHASE_ORDER, type GuiGeometry, type GuiRowDef } from "./gui";
+import { PHASE_ORDER, type GuiGeometry, type GuiRowDef, type RowTiles } from "./gui";
 import type { Rect, Viewport } from "./layout";
 import { CPU, HUMAN, type PlayerId } from "../engineApi";
 
@@ -30,6 +30,11 @@ const TILE_GAP = 6;
 export const WEB_MIN_VIEWPORT: Viewport = { width: 1024, height: 640 };
 /** The smallest portrait (phone) screen. */
 export const WEB_MIN_PORTRAIT: Viewport = { width: 360, height: 640 };
+/**
+ * The match screen goes shorter than that: inside Safari's bars an iPhone SE leaves about 375x553 (2nd/3rd) or
+ * 320x454 (1st, 360x511 logical). Below WEB_MIN_PORTRAIT.height the bars around the board are thinner (PORTRAIT_SHORT).
+ */
+const MATCH_MIN_PORTRAIT_H = 480;
 
 /** Board rows of the web match screen: both players' command zones are open cards. */
 export const WEB_GUI_ROWS: readonly GuiRowDef[] = [
@@ -161,9 +166,19 @@ export function computeWebGuiGeometry(viewport: Viewport): GuiGeometry {
 // board when a card is long-pressed, and the log (`detail`) over the board's
 // lower half when the log button is on.
 const PORTRAIT_TOP_H = 40;
-const PORTRAIT_PHASE_H = 28;
-const PORTRAIT_BUTTONS_H = 48;
 const PORTRAIT_FOOTER_H = 24;
+/** Heights around the board: `pad` between the parts, `strip` the players' lines, `rowGap` between card rows. */
+const PORTRAIT_BARS = { top: PORTRAIT_TOP_H, phaseTop: 4, phase: 28, phaseBottom: 6, pad: 6, buttons: 48, footer: PORTRAIT_FOOTER_H, strip: 22, rowGap: 4 };
+/** The same on a screen under 640 high: about 36 px less, all of it for the cards. */
+const PORTRAIT_SHORT: typeof PORTRAIT_BARS = { top: 34, phaseTop: 2, phase: 23, phaseBottom: 4, pad: 3, buttons: 40, footer: 18, strip: 18, rowGap: 3 };
+/** Cards narrower than this have no room for 12 px badges: `compact`. */
+const COMPACT_TILE_W = 50;
+/** Space between compact cards: at least 8 (a 5-digit BP reaches past its card), 10 when the row has it to spare. */
+const COMPACT_GAP: readonly [number, number] = [8, 10];
+/** Compact cards that fit across one row beside the pile column. */
+const COMPACT_BOARD_CARDS = 6;
+/** Selection-window cards on such a screen: the window has room for larger ones than the seven board rows. */
+const COMPACT_DIALOG_W = 44;
 /** Menu rows on a phone: about a fingertip (44 logical ≈ 40 CSS px on a 390-wide phone), not a text line. */
 const PORTRAIT_MENU_ROW_H = 44;
 /** Board cards that fit across one row beside the pile column. */
@@ -171,42 +186,55 @@ const PORTRAIT_BOARD_CARDS = 5;
 
 function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   const width = Math.max(WEB_MIN_PORTRAIT.width, Math.floor(viewport.width));
-  const height = Math.max(WEB_MIN_PORTRAIT.height, Math.floor(viewport.height));
+  const height = Math.max(MATCH_MIN_PORTRAIT_H, Math.floor(viewport.height));
+  const bars = height < WEB_MIN_PORTRAIT.height ? PORTRAIT_SHORT : PORTRAIT_BARS;
   const pad = 8;
-  const topBar: Rect = { x: 0, y: 0, w: width, h: PORTRAIT_TOP_H };
-  const footer: Rect = { x: 0, y: height - PORTRAIT_FOOTER_H, w: width, h: PORTRAIT_FOOTER_H };
-  const buttonsY = footer.y - 6 - PORTRAIT_BUTTONS_H;
-  const phaseY = PORTRAIT_TOP_H + 4;
+  const topBar: Rect = { x: 0, y: 0, w: width, h: bars.top };
+  const footer: Rect = { x: 0, y: height - bars.footer, w: width, h: bars.footer };
+  const buttonsY = footer.y - bars.pad - bars.buttons;
+  const phaseY = bars.top + bars.phaseTop;
   const phaseW = Math.floor((width - pad * 2 - 4 * 4) / PHASE_ORDER.length);
-  const phaseRects = PHASE_ORDER.map((_, i) => ({ x: pad + i * (phaseW + 4), y: phaseY, w: phaseW, h: PORTRAIT_PHASE_H }));
-  const boardY = phaseY + PORTRAIT_PHASE_H + 6;
-  const board: Rect = { x: pad, y: boardY, w: width - pad * 2, h: buttonsY - 6 - boardY };
+  const phaseRects = PHASE_ORDER.map((_, i) => ({ x: pad + i * (phaseW + 4), y: phaseY, w: phaseW, h: bars.phase }));
+  const boardY = phaseY + bars.phase + bars.phaseBottom;
+  const board: Rect = { x: pad, y: boardY, w: width - pad * 2, h: buttonsY - bars.pad - boardY };
   const detailY = board.y + Math.round(board.h * 0.45);
   const detail: Rect = { x: pad, y: detailY, w: board.w, h: board.y + board.h - detailY };
   // No side column: popups may use the whole width.
   const side: Rect = { x: width - pad, y: board.y, w: 0, h: board.h };
   const endW = Math.round(board.w * 0.42);
-  const endButton: Rect = { x: width - pad - endW, y: buttonsY, w: endW, h: PORTRAIT_BUTTONS_H };
+  const endButton: Rect = { x: width - pad - endW, y: buttonsY, w: endW, h: bars.buttons };
 
   const gap = 4;
-  const stripH = 22;
-  const stacked = stackRows(board, board.y, board.h, stripH, gap);
+  const stacked = stackRows(board, board.y, board.h, bars.strip, bars.rowGap);
   const { rows, strips } = stacked;
   // Every row, the hand too, uses one tile size: small enough for PORTRAIT_BOARD_CARDS beside the pile.
   const fitW = (w: number) => Math.floor((w + gap) / PORTRAIT_BOARD_CARDS) - gap;
   const pileFor = (tileW: number) => clamp(tileW + 12, 56, 80);
   let tileW = Math.floor(stacked.tileH / CARD_ASPECT);
   while (tileW > fitW(board.w - pileFor(tileW) - 6)) tileW--;
+  // Compact cards leave each other more room; COMPACT_BOARD_CARDS of them still share a row.
+  const compact = tileW < COMPACT_TILE_W;
+  if (compact) tileW = Math.min(tileW, Math.floor((board.w - pileFor(tileW) - 6 + COMPACT_GAP[0]) / COMPACT_BOARD_CARDS) - COMPACT_GAP[0]);
   const tileH = Math.min(stacked.tileH, Math.round(tileW * CARD_ASPECT));
   const pileW = pileFor(tileW);
   rows.forEach((row, i) => {
     if (WEB_GUI_ROWS[i]!.zone !== "hand") row.w -= pileW + 6;
   });
-  const tilesPerRow = Math.max(3, Math.floor((rows[0]!.w + gap) / (tileW + gap)));
+  // Compact cards: the row's spare width goes between them, so a badge wider than its card stays clear of the next one.
+  const spread = (rowW: number): RowTiles => {
+    const [minGap, maxGap] = COMPACT_GAP;
+    const n = Math.max(3, Math.floor((rowW + minGap) / (tileW + minGap)));
+    const spare = rowW - n * tileW;
+    const between = Math.min(maxGap, Math.floor(spare / (n - 1)));
+    return { tileW, tileH, tilesPerRow: n, gap: between, inset: Math.min(4, Math.floor((spare - between * (n - 1)) / 2)) };
+  };
+  const tilesPerRow = compact ? spread(rows[0]!.w).tilesPerRow : Math.max(3, Math.floor((rows[0]!.w + gap) / (tileW + gap)));
   // The hand has no pile beside it, so the same tiles fit more across.
-  const rowTiles = WEB_GUI_ROWS.map((def) =>
-    def.zone === "hand" ? { tileW, tileH, tilesPerRow: Math.max(3, Math.floor((board.w + gap) / (tileW + gap))) } : undefined,
-  );
+  const rowTiles = compact
+    ? rows.map((row) => spread(row.w))
+    : WEB_GUI_ROWS.map((def) =>
+        def.zone === "hand" ? { tileW, tileH, tilesPerRow: Math.max(3, Math.floor((board.w + gap) / (tileW + gap))) } : undefined,
+      );
   return {
     width,
     height,
@@ -225,6 +253,7 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
     tileGap: gap,
     tilesPerRow,
     rowTiles,
+    ...(compact ? { compact, dialogTile: { tileW: COMPACT_DIALOG_W, tileH: Math.round(COMPACT_DIALOG_W * CARD_ASPECT), tileGap: COMPACT_GAP[1] } } : {}),
     phaseRects,
     endButton,
     detailLines: Math.max(3, Math.floor((detail.h - 8) / WEB_LINE_H)),

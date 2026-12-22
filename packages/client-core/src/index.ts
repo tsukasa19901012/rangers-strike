@@ -20,6 +20,7 @@ export * from "./app/turnCutIn";
 export * from "./app/deckBuilder";
 export * from "./app/cardSearch";
 export * from "./view/gui";
+export * from "./view/tileBadges";
 export * from "./view/cardFields";
 export * from "./view/webGui";
 export * from "./input/devices";

@@ -4,7 +4,7 @@ import { input } from "../input/actions";
 import { hitTestGui } from "../input/devices";
 import { testPlatform } from "../testing/engine";
 import type { Rect } from "./layout";
-import { HELD_SLOT_SCALE, rowFit, rowMaxOffset, rowTileRects, rowTiles } from "./gui";
+import { HELD_SLOT_SCALE, rowFit, rowGap, rowMaxOffset, rowTileRects, rowTiles } from "./gui";
 import { CPU, HUMAN } from "../engineApi";
 import { computeWebDeckGeometry, computeWebGuiGeometry, isPortrait, webPileRect, WEB_GUI_ROWS, WEB_MIN_VIEWPORT } from "./webGui";
 
@@ -22,6 +22,12 @@ const PORTRAIT_SIZES = [
   { width: 430, height: 736 },
   { width: 430, height: 931 },
   { width: 600, height: 800 },
+];
+
+/** Inside Safari's bars: iPhone SE 2nd/3rd (375x553) and 1st (320x454, drawn 360x511). The match screen only. */
+const SHORT_SIZES = [
+  { width: 375, height: 553 },
+  { width: 360, height: 511 },
 ];
 
 const within = (inner: Rect, outer: Rect) =>
@@ -61,7 +67,7 @@ describe("web geometry", () => {
   });
 
   it("stacks the match screen on a phone held upright", () => {
-    for (const size of PORTRAIT_SIZES) {
+    for (const size of [...PORTRAIT_SIZES, ...SHORT_SIZES]) {
       const g = computeWebGuiGeometry(size);
       expect(isPortrait(g)).toBe(true);
       const screen = { x: 0, y: 0, w: size.width, h: size.height };
@@ -75,7 +81,7 @@ describe("web geometry", () => {
       g.rows.forEach((row, i) => {
         const tiles = rowTiles(g, i);
         expect(within(row, g.board)).toBe(true);
-        expect(tiles.tilesPerRow * (tiles.tileW + g.tileGap) - g.tileGap).toBeLessThanOrEqual(row.w);
+        expect((tiles.inset ?? 0) + tiles.tilesPerRow * (tiles.tileW + rowGap(g, i)) - rowGap(g, i)).toBeLessThanOrEqual(row.w);
         expect(tiles.tileH).toBeLessThanOrEqual(row.h);
       });
       // The hand takes the whole width with the board's card size, so it fits more across.
@@ -88,7 +94,7 @@ describe("web geometry", () => {
       const around = { x: g.board.x, y: g.board.y - 4, w: g.board.w, h: g.board.h + 8 };
       for (const player of [CPU, HUMAN]) expect(within(webPileRect(g, player), around)).toBe(true);
       expect(g.tilesPerRow).toBeGreaterThanOrEqual(5);
-      expect(g.tileH).toBeGreaterThanOrEqual(50);
+      expect(g.tileH).toBeGreaterThanOrEqual(size.height < 540 ? 44 : 50);
     }
   });
 
@@ -225,6 +231,14 @@ describe("pointer shell over the web layout", () => {
   it("plays a match on the narrowest phone layout (360 wide)", () => {
     playByClicks({ width: 360, height: 640 }, 44);
   });
+
+  it("plays a match inside Safari's bars on an iPhone SE (375x553)", () => {
+    playByClicks(SHORT_SIZES[0]!, 44);
+  });
+
+  it("plays a match inside Safari's bars on a 1st iPhone SE (360x511 logical)", () => {
+    playByClicks(SHORT_SIZES[1]!, 44);
+  });
 });
 
 /** Plays by clicking the centre of drawn rectangles; every popup, list and selection-window row is `rowH` high. */
@@ -285,7 +299,7 @@ describe("held command slots", () => {
   const tile = (n: number, held: boolean) => ({ instanceId: `c${n}`, held });
 
   it("widens held commands and keeps the visible window inside the row", () => {
-    for (const size of [...SIZES, ...PORTRAIT_SIZES]) {
+    for (const size of [...SIZES, ...PORTRAIT_SIZES, ...SHORT_SIZES]) {
       const g = computeWebGuiGeometry(size);
       const row = WEB_GUI_ROWS.findIndex((r) => r.zone === "command");
       const { tileW, tilesPerRow } = rowTiles(g, row);
