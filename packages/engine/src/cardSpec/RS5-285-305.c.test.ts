@@ -9,6 +9,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { revealedBy } from "./revealNotice.helpers";
 import { allCardsCatalog, validateDeckEntries } from "@rangers-strike/cards";
 import {
   attack,
@@ -271,6 +272,13 @@ describe("RS-301 Vレックスロボ", () => {
     let s = roboEnters({ battle: [inst("TST-UNIT-0", "e")], power: damageCards(1, "dm"), damage: 1 });
     s = pick(s, "TST-UNIT-0:e");
     expect(choiceIds(s)).toContain("TST-P:dm0");
+  });
+
+  it("RS-301: ダメージになっているカードが捨札になったら、何のカードだったかを両プレイヤーに見せる（ウラ向きのカードは選ぶまで誰も見られない: atwiki/page-109 Q4。2026-12-23 報告の横展開）", () => {
+    let s = roboEnters({ battle: [inst("TST-UNIT-0", "e")], power: damageCards(1, "dm"), damage: 1 });
+    s = pick(pick(s, "TST-UNIT-0:e"), "TST-P:dm0");
+    expect(revealedBy(s, "RS-301")).toEqual([]);
+    expect(revealedBy(pick(s, "TST-P:dm0"), "RS-301")).toEqual(["TST-P:dm0"]);
   });
 
   // faq-card-5 RS-301 Q2「いいえ、できません。…選ぶことが出来ない場合は、その効果を発動できません。」

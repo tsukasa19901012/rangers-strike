@@ -2,7 +2,7 @@
 // returned lines; nothing here depends on screen size except the wrap width.
 import type { EngineApi, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
-import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeckIds, choiceViewedHandIds, indexInstances, instanceName } from "../text/labels";
+import { PHASE_LABELS, PLAYER_LABELS, cardName, choiceDeckNote, choiceViewedDeckIds, choiceViewedDiscardIds, choiceViewedHandIds, indexInstances, instanceName } from "../text/labels";
 import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
@@ -448,7 +448,8 @@ export function viewedCardIds(state: GameState): string[] {
   const choice = state.pendingEffectChoice;
   if (!choice || choice.playerId !== HUMAN) return [];
   // 相手の手札で見ているカード（RS-185 カーナビックなど。text/labels.ts choiceViewedHandIds）も、山札のカードの後に並べる。
-  return [...choiceViewedDeckIds(state, choice), ...choiceViewedHandIds(state, choice)];
+  // 捨札にしたあと「置き直してもよい」と聞くカード（XG7-060 など。choiceViewedDiscardIds）も出す。
+  return [...choiceViewedDeckIds(state, choice), ...choiceViewedHandIds(state, choice), ...choiceViewedDiscardIds(state, choice)];
 }
 
 

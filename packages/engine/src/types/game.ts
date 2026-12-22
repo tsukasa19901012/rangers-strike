@@ -524,8 +524,10 @@ export type RevealDestination =
   | "deck_bottom"
   | "discard"
   | "rush"
+  | "battle"
   | "power"
   | "command"
+  | "exile"
   /** 山札に戻してシャッフルした（「山札に戻してシャッフルする」）。 */
   | "deck_shuffle"
   | "stay";
@@ -554,8 +556,13 @@ export type RevealNotice = {
   sourceCardId?: string;
   /** 効果名（例: 潜行捜索）。 */
   effectLabel: string;
-  /** どこから公開したか（deck: 山札の中から選んで見せた。「自軍山札から…を1枚選び、相手に見せてから手札に加える」）。 */
-  from: "deck_top" | "deck_bottom" | "deck" | "hand" | "power" | "discard";
+  /**
+   * どこから公開したか（deck: 山札の中から選んで見せた。「自軍山札から…を1枚選び、相手に見せてから手札に加える」。
+   * operation: 常駐置き場のカードとそれに重ねたカード、stack: ユニットの下に重ねたカード）。
+   */
+  from: "deck_top" | "deck_bottom" | "deck" | "hand" | "power" | "discard" | "operation" | "stack";
+  /** ウラ向きだったカードが、効果で捨札やオモテになって見えるようになった（rules/faceDownReveal.ts）。 */
+  faceDown?: boolean;
   /** 数字を宣言した効果なら宣言した数字。 */
   declaredNumber?: number;
   /** 条件に一致したか（一致で行き先が変わる効果のみ）。 */

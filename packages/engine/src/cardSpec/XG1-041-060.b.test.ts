@@ -228,6 +228,13 @@ describe("XG1-051 仮面ライダーZX", () => {
     expect(choiceIds(s)).toContain("TST-OP:fd");
   });
 
+  it("XG1-051: ウラ向きのカードを選んでコマンドゾーンに置いたら、何のカードだったかを両プレイヤーに見せる（ウラ向きのカードは選ぶまで誰も見られない: atwiki/page-109 Q4。2026-12-23 報告の横展開）", () => {
+    const s = rcAt("XG1-051:zx", {}, { operation: [{ ...inst("RS-436", "o1"), stackedCards: [{ ...inst("TST-OP", "fd"), faceDown: true }] }, inst("RS-437", "o2")] });
+    expect(revealedBy(pick(s, "TST-OP:fd"), "XG1-051")).toEqual(["TST-OP:fd"]);
+    // オモテ向きの常駐カードを選んだときは、もう見えているので出さない。
+    expect(revealedBy(pick(s, "RS-437:o2"), "XG1-051")).toEqual([]);
+  });
+
   it("XG1-051: 敵軍常駐置き場のカードが1枚なら選択は開かない（出典: atwiki/page-1637「2枚以上あれば」）", () => {
     const s = rcAt("XG1-051:zx", {}, { operation: [inst("RS-436", "o1")] });
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG1-051");

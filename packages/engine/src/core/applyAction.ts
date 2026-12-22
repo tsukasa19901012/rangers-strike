@@ -162,6 +162,7 @@ import { xg1cBlackFangOnRide, xg1cOnAttackDeclared } from "../rules/xg1/xg1cEffe
 import { openAttackRevealSwaps, registerAttackRerun } from "../rules/attackRevealSwaps";
 import { applyXg3AfterAction } from "../rules/xg3/xg3Effects";
 import { gatedAfterAction } from "../rules/setHookGates";
+import { revealTurnedUpFaceDownCards } from "../rules/faceDownReveal";
 import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "../rules/deckSearchReveal";
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
 import { rk16NoteStrike } from "../rules/rk/rk16Fields";
@@ -1315,7 +1316,8 @@ function applyActionUncached(
   // 「自軍山札を見て…」の選択には、山札の全部を見るだけのカードとして足す（rules/deckLook.ts）。
   // 「相手に選ばれない」敵軍のカードは、どの効果の選択の候補にも入れない（rules/pendingChoices.ts guardOpponentProtectedTargets）。
   // ほかの選択の後ろで待っていた選択が開いたら、待っている間に場から消えた候補を外す（rules/waitingChoiceCandidates.ts）。
-  const settled = (s: GameState) => (applyActionDepth === 0 ? settleWaitingChoiceCandidates(s) : s);
+  // 効果で捨札やオモテになったウラ向きのカードが何だったかを、両プレイヤーに公開する（rules/faceDownReveal.ts）。
+  const settled = (s: GameState) => (applyActionDepth === 0 ? revealTurnedUpFaceDownCards(state, settleWaitingChoiceCandidates(s), action) : s);
   const result = raw.ok && raw.state ? { ...raw, state: withDeckLookView(guardOpponentProtectedTargets(settled(raw.state))) } : raw;
   if (!result.ok || rngState === undefined) return result;
   const withRng = { ...result.state, rngState };

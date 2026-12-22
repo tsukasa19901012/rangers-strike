@@ -639,7 +639,9 @@ function registerStarPiece(cardId: string, pickId: string, backId: string, owner
     const moved = powerToDiscard(close(state, pending), ownerId, instanceId);
     const log = logFor(state, playerId, cardId, `${pickId}:${moved.card ? cardName(state.definitions, moved.card.cardId) : "-"}`);
     if (!moved.card || !isOperationCard(state, moved.card.cardId)) return { state: proceed(moved.state, pending), log };
-    return { state: openNext(moved.state, pending, confirmOne(pendingBase(pending), cardId, backId, { xg7Meta: { target: instanceId, owner: ownerId } })), log };
+    // 置き直すかを、捨札にしたカードを見ながら決める（viewedInstanceIds。2026-12-23 報告）。
+    const back = confirmOne(pendingBase(pending), cardId, backId, { xg7Meta: { target: instanceId, owner: ownerId }, viewedInstanceIds: [instanceId] });
+    return { state: openNext(moved.state, pending, back), log };
   };
   CHOICE_SKIPPERS[pickId] = simpleSkip();
   CHOICE_RESOLVERS[backId] = (state, playerId) => {
