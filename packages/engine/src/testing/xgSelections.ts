@@ -7,6 +7,8 @@
 export const XG_SELECTIONS: Record<string, string> = {
   // XG1-001 バトルジャパン
   xg1_001_karate: "レジストを持つ敵軍Sユニット",
+  // XG4-049 アクロバッター・XG4-050 ロボイザー・XG4-051 マックジャバー（※自軍ターン開始時の置き換え）
+  turn_start_swap_hand_named: "@本文",
   // XG1-002 デンジレッド
   xg1_002_denji_stick: "？敵軍常駐置き場のカード",
   // XG1-004 ゴーグルレッド
