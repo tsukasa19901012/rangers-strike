@@ -24,6 +24,9 @@
     "test:sim:vehicle": {
       "dependsOn": ["^build", "build"]
     },
+    "test:sim:cards": {
+      "dependsOn": ["^build", "build"]
+    },
     "test:sim:rest": {
       "dependsOn": ["^build", "build"]
     },

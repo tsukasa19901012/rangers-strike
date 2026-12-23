@@ -8,6 +8,9 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
+import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
+import { battleNeighbors } from "../battleLine";
 import { fieldUnitsNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { fieldCardMatchesPartner } from "../zord";
 import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
@@ -22,7 +25,7 @@ import type {
 } from "../../types/game";
 import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { namesWithAliases } from "../../core/cardNames";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
@@ -708,10 +711,8 @@ export function set7AFieldBpBonus(state: GameState, playerId: PlayerId, instance
 /** 「SP1」になる継続効果（rules/legend3/fieldEffects.ts から呼ぶ）。 */
 export function set7AEffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number): number {
   if (sp >= 1) return sp;
-  const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === instance.instanceId);
-  if (index <= 0) return sp;
-  const prev = battle[index - 1]!;
+  const prev = battleNeighbors(state.players[playerId].battle, instance.instanceId).left;
+  if (!prev) return sp;
   if (
     spanishDanceActive(prev) &&
     isSmallUnitOnField(state, instance) &&
@@ -766,8 +767,8 @@ function openTetraBuster(state: GameState, playerId: PlayerId, card: CardInstanc
   if (!from) return state;
   const fromDef = getDefinition(state.definitions, from.cardId);
   if (fromDef?.type !== "unit" || unitSizeOf(state.definitions, from) !== "L") return state;
-  const own = categoriesOf(state, card.cardId);
-  if (!categoriesOf(state, from.cardId).some((c) => own.includes(c))) return state;
+  // 「同カテゴリ」— 一方が他方をすべて含めば同じ（R-CAT-04）。
+  if (!categorySetsMatch(fieldCategories(state, playerId, from), fieldCategories(state, playerId, card))) return state;
   const enemyId = opponent(playerId);
   const ids = fieldUnits(state, enemyId)
     .filter((c) => {
@@ -1344,7 +1345,7 @@ export function applySet7AStrikeDamageTriggers(state: GameState, pending: Pendin
   const ownerId = pending.strikerPlayerId;
   const striker = state.players[ownerId].battle.find((c) => c.instanceId === pending.strikerInstanceId);
   if (!striker) return state;
-  const cats = categoriesOf(state, striker.cardId);
+  const cats = fieldCategories(state, ownerId, striker);
   const op = state.players[ownerId].operation.find((c) => {
     const m = cardTextOf(state, c.cardId).match(LIFE_BIRD_RE);
     return !!m && cats.includes(m[1]!);
@@ -1421,7 +1422,7 @@ export function applySet7AAfterDiscard(
   if (ctx.phasePlayerId === ctx.ownerPlayerId) return state;
   const owner = state.players[ctx.ownerPlayerId];
   if (!owner.discard.some((c) => c.instanceId === ctx.instanceId)) return state;
-  const features = getDefinition(state.definitions, ctx.cardId)?.features ?? [];
+  const features = featuresBeforeLeaving(state, ctx.ownerPlayerId, ctx.instanceId, ctx.cardId);
   const op = owner.operation.find((c) => {
     const m = cardTextOf(state, c.cardId).match(ARE_STACK_RE);
     return !!m && features.includes(m[1]!);

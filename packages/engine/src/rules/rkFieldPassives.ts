@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import { isUnitNow } from "./unitNow";
@@ -63,10 +64,9 @@ export function rkPassiveBpBonus(
     if (perFeatureField) {
       const feature = perFeatureField[1]!;
       const amount = Number(perFeatureField[2]);
-      const count = [...own.rush, ...own.battle].filter((c) => {
-        const def = getDefinition(state.definitions, c.cardId);
-        return def?.features?.includes(feature);
-      }).length;
+      const count = [...own.rush, ...own.battle].filter(
+        (c) => isUnitNow(state, playerId, c) && unitFeatures(state, playerId, c).includes(feature),
+      ).length;
       bonus += count * amount;
     }
   }

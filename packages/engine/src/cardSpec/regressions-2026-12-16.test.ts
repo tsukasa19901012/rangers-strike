@@ -27,6 +27,7 @@ import { applyFlowerBombDeclaredNumber } from "../rules/legend1/coreGapEffects";
 import { fieldUnitPowerCost, powerCostOf } from "../rules/fieldUnitPowerCost";
 import { addTurnRuleModifier } from "../core/scopedModifiers";
 import type { CardInstance, GameState } from "../types/game";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const E500 = sUnit("SPEC-E500", { bp: 500, sp: undefined, powerCost: 2 });
 const E1000 = sUnit("SPEC-E1000", { bp: 1000, sp: undefined, powerCost: 2 });
@@ -287,6 +288,7 @@ describe("必要パワーを読む効果の読み漏れ（全量テスト powerC
   });
 
   it("XG3-066 仮面ライダーサソードRF【ライダースラッシュ】: 花忍者ランで「1」を宣言したターンは、敵軍 S ユニットが「必要パワーの数字が1」になって選べる（出典: XG3-066 本文「必要パワーの数字が1か…を持つ敵軍Sユニットを1体選び」・RS-460 本文）", () => {
+    boardChangesSelections("RS-460 花忍者ランが必要パワーの数字を変える");
     let s = st(
       { player1: { battle: [], rush: [inst("XG3-066", "s")], deck: deckCards(3) }, player2: { battle: [inst("SPEC-C3", "a")], deck: deckCards(3, "e") } },
       DEFS,

@@ -6,12 +6,13 @@
  *   このモジュールが開いた選択の解決。
  * - `applySet6TurnEnd`: 「自分がターンを終えるとき」の処理（RS-371【マスキーリボン】の後半）。
  */
-import { isMediumUnitOnField, isVehicleNow } from "../unitNow";
+import { unitFeatures } from "../addedFeatures";
+import { isUnitNow, isMediumUnitOnField, isVehicleNow } from "../unitNow";
 import { placeForDeckOrder } from "../deckOrder";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { cardCategories, cardName, effectiveBp, getDefinition, parsePowerCost, rushPowerCost, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardCategories, cardName, effectiveBp, getDefinition, parsePowerCost, rushPowerCost, unitSizeOf } from "../../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../../core/helpers";
 import { redRacerPowerCostBonus } from "../../core/power";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
@@ -746,8 +747,7 @@ function houhouDanCandidates(state: GameState, playerId: PlayerId, selected: str
   return [...enemy.battle, ...enemy.rush]
     .filter((c) => {
       if (selected.includes(c.instanceId)) return false;
-      const def = getDefinition(state.definitions, c.cardId);
-      if (def?.type !== "unit" || (def.features ?? []).includes("メカ")) return false;
+      if (!isUnitNow(state, opponent(playerId), c) || unitFeatures(state, opponent(playerId), c).includes("メカ")) return false;
       if (!isSelectableByOpponentEffect(state, playerId, c.instanceId, "RS-423")) return false;
       return used + effectiveBp(state, opponent(playerId), c) <= HOUHOU_DAN_BP_BUDGET;
     })
@@ -757,8 +757,7 @@ function houhouDanCandidates(state: GameState, playerId: PlayerId, selected: str
 function ownWbMediumCount(state: GameState, playerId: PlayerId): number {
   const own = state.players[playerId];
   return [...own.battle, ...own.rush].filter((c) => {
-    const def = getDefinition(state.definitions, c.cardId);
-    return !!def && cardCategories(def).includes("WB") && isMediumUnitOnField(state, c);
+    return isMediumUnitOnField(state, c) && fieldCategories(state, playerId, c).includes("WB");
   }).length;
 }
 

@@ -3,7 +3,7 @@ import type { EffectChoiceKind, TargetSelector } from "@rangers-strike/cards/dsl
 import { xg3SizeNow } from "../rules/xg3/xg3Fields";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
-import { cardCategories, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
+import { handCardCategories, currentCommandCategories, fieldCategories, cardCategories, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { opponent } from "../core/helpers";
 import { findOwnUnit } from "../core/modifiers";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
@@ -31,6 +31,18 @@ function currentFeatures(state: GameState, card: CardInstance): string[] {
     if (p.battle.some((c) => c.instanceId === card.instanceId) || p.rush.some((c) => c.instanceId === card.instanceId)) return unitFeatures(state, pid, card);
   }
   return getDefinition(state.definitions, card.cardId)?.features ?? [];
+}
+
+/** いまのカテゴリ（エリア・コマンドゾーン・手札で増えたもの・変わったものを含む。山札・捨札などは印刷のもの）。 */
+function currentCategories(state: GameState, card: CardInstance): readonly string[] {
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    const has = (list: readonly CardInstance[]) => list.some((c) => c.instanceId === card.instanceId);
+    if (has(p.battle) || has(p.rush)) return fieldCategories(state, pid, card);
+    if (has(p.command)) return currentCommandCategories(state, pid, card);
+    if (has(p.hand)) return handCardCategories(state, pid, card);
+  }
+  return cardCategories(getDefinition(state.definitions, card.cardId));
 }
 
 function matchesFilter(
@@ -98,7 +110,7 @@ function matchesFilter(
   if (filter.noRushAdditionalCondition && resolveRushAdditionalCondition(card.cardId, def)) {
     return false;
   }
-  const cats = cardCategories(def);
+  const cats = filter.category || filter.categoryExcept ? currentCategories(state, card) : [];
   if (filter.categoryExcept && cats.includes(filter.categoryExcept as never)) return false;
   if (filter.category && !cats.includes(filter.category as never)) return false;
   return true;

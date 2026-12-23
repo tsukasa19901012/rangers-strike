@@ -47,6 +47,7 @@ import {
 } from "./RS5-306-326.helpers";
 import type { GameAction } from "../types/actions";
 import type { GameState, PlayerId } from "../types/game";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const M_UNIT = sUnit("SPEC-M", { size: "M", bp: 3000, sp: 1 });
 const L_16K = sUnit("SPEC-L16K", { size: "L", bp: 16000, sp: 1, powerCost: "7+" });
@@ -892,6 +893,7 @@ describe("RS-326 魔法猫スモーキー", () => {
   });
   // faq-card-6 RS-394 Q1「はい、捨札にならずに済むことになります。」
   it("RS-326: 公式Q&A — 猫だましで出したタイムロボβが【チェンジフォーメーション】でタイムロボαと置き換わったなら、αは捨札にならない（出典: grnrngr/faq-card-6 RS-394）", () => {
+    boardChangesSelections("RS-203 大帝ラー・デウスが、すべてのユニットに「仮面ライダー」を追加する");
     const KAMEN = sUnit("SPEC-KAMEN-RIDER", { features: ["仮面ライダー"] });
     let s = st(
       {

@@ -104,7 +104,7 @@ export function ncEffectiveNumber(
       state,
       playerId,
       card,
-      effectiveComboNumber(state, playerId, printedNumber, card.cardId),
+      effectiveComboNumber(state, playerId, printedNumber, card),
     ),
     crossReductionFor(state.players[playerId].battle, card.instanceId),
   );

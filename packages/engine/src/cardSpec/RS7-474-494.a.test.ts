@@ -460,6 +460,25 @@ describe("RS-477 ガオウルフ", () => {
     expect(s.players.player2.command).toHaveLength(3);
   });
 
+  it("RS-477: 【威圧する咆哮】2つのカテゴリどうしは、一方が他方をすべて含むときだけ「同じカテゴリ」— ギンガブルー（WB/MA）が NC を発動すると、WB・MA・WB/MA のコマンドは捨札、MA/ET のコマンドは残る（出典: atwiki/page-770・docs/rules/02-zones-cards.md R-CAT-04）", () => {
+    const board = st({
+      activePlayer: "player2",
+      player1: { rush: [inst("RS-477", "wf")], deck: deckCards(3) },
+      player2: {
+        battle: fillers(1, "ef"),
+        rush: [inst("XG2-026", "gb")],
+        discard: [inst("XG2-026", "dis")],
+        command: [released("TST-OP-MA", "ma"), released("TST-OP", "wb"), released("XG1-032", "wbma"), released("XG1-007", "maet")],
+        deck: deckCards(5, "e"),
+      },
+    });
+    const s = resolveAll(enter(board, "XG2-026:gb", "player2"), ["RS-477:wf"]);
+    expect(zoneOf(s, "player2", "TST-OP-MA:ma")).toBe("discard");
+    expect(zoneOf(s, "player2", "TST-OP:wb")).toBe("discard");
+    expect(zoneOf(s, "player2", "XG1-032:wbma")).toBe("discard");
+    expect(zoneOf(s, "player2", "XG1-007:maet")).toBe("command");
+  });
+
   it("RS-477: 【威圧する咆哮】これが自軍エリア（ラッシュ・バトル）にないとき（手札）は発動しない（出典: atwiki/page-770「これが自軍エリアにある間」）", () => {
     const s = resolveAll(blueEnters({ wolfZone: "none" }), ["RS-477:wf"]);
     expect(s.players.player2.command).toHaveLength(3);

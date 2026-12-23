@@ -11,7 +11,7 @@ import { fieldUnitsNow, isUnitNow } from "../unitNow";
 import { lookCtx, openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { beginTagBold, registerTagResident, tagBoldExecutable } from "./set8NamedEffectsA";
 import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
@@ -640,7 +640,7 @@ type SoulPair = { rushId: string; battleId: string; battleCardId: string };
 function soulEligible(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   const def = getDefinition(state.definitions, card.cardId);
   if (!def || def.type !== "unit" || typeof def.comboNumber !== "number") return false;
-  if (cardCategories(def).includes("DA")) return false;
+  if (fieldCategories(state, playerId, card).includes("DA")) return false;
   return isSmallUnitNow(state, playerId, card);
 }
 

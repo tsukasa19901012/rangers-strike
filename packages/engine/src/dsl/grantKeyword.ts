@@ -358,8 +358,7 @@ function resolveJudgmentKeyword(
     return { state };
   }
 
-  const targetDef = getDefinition(state.definitions, targetFound.card.cardId);
-  const targetSize = targetDef?.size;
+  const targetSize = unitSizeOf(state.definitions, targetFound.card);
   if (!targetSize) return { state };
 
   const player = state.players[ctx.playerId];

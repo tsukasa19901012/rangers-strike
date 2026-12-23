@@ -7,11 +7,12 @@
  *   それぞれの処理（rules/legend3/restrictions.ts・rules/operationCounters.ts・rules/turnEndingEffects.ts・core/applyAction.ts）から呼ぶ。
  * 構成は rules/legend1/set7NamedEffectsC.ts と同じ。
  */
+import { sizeBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../../dsl/zordBridge";
 import { canonicalCardName } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
-import { cardName, cardCategories, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardName, cardCategories, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -507,8 +508,7 @@ export function triConcordVanishSource(state: GameState, pending: PendingLeave):
   if (pending.toZone !== "discard" || pending.notDestruction) return null;
   const ownerId = pending.ownerPlayerId;
   if (pending.phasePlayerId === ownerId) return null;
-  const def = getDefinition(state.definitions, pending.leavingCardId);
-  if (def?.type !== "unit" || def.size !== "L") return null;
+  if (sizeBeforeLeaving(state, ownerId, pending.instanceId, pending.leavingCardId) !== "L") return null;
   if (!requiresFusionPartnerReturn(pending.leavingCardId)) return null;
   const owner = state.players[ownerId];
   const condor = [...owner.battle, ...owner.rush].find(
@@ -945,7 +945,7 @@ function openSaintHorn(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const enemyId = opponent(ctx.playerId);
   const limit = state.players[ctx.playerId].damage;
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => cardCategories(getDefinition(state.definitions, c.cardId)).includes("DA"))
+    .filter((c) => fieldCategories(state, enemyId, c).includes("DA"))
     .filter((c) => powerNumber(state, c) <= limit)
     .filter((c) => isSelectableByOpponentEffect(state, ctx.playerId, c.instanceId, ctx.sourceCardId))
     .map((c) => c.instanceId);

@@ -1,3 +1,4 @@
+import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
@@ -711,8 +712,8 @@ export function tryRk10OnEnterBattle(state: GameState, playerId: PlayerId, card:
 
 export const OMEGA_DRAW_EFFECT_ID = "rk199_opponent_draw";
 
-export function openRk10OmegaDraw(state: GameState, ownerId: PlayerId, cardId: string, phasePlayerId: PlayerId): GameState {
-  if (!(getDefinition(state.definitions, cardId)?.features ?? []).includes("レイヨウ型")) return state;
+export function openRk10OmegaDraw(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId): GameState {
+  if (!featuresBeforeLeaving(state, ownerId, instanceId, cardId).includes("レイヨウ型")) return state;
   const omegas = fieldCards(state, ownerId).filter((c) => getDefinition(state.definitions, c.cardId)?.name === "オメガゼール");
   let next = state;
   for (const omega of omegas) next = drawConfirm(next, opponent(ownerId), phasePlayerId, "RK-199", OMEGA_DRAW_EFFECT_ID, omega.instanceId);

@@ -49,6 +49,7 @@ import {
   zoneOf,
 } from "./RS4-201-221.helpers";
 import type { GameState } from "../types/game";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const E3000 = sUnit("SPEC-E3000", { bp: 3000 });
 
@@ -727,6 +728,7 @@ describe("RS-212 オーグリーン", () => {
 
   // R-SIM-01 / faq-card-4 RS-212 Q1 — 同じ段階 4 なので処理順はターンプレイヤーの選択（simultaneous_order）。AM を先にもできる。
   it("RS-212: 公式Q&A — ターンプレイヤーは アバレッドAM の効果を先に処理させることもでき、そのあと敵軍捨札（アバレッドが出たあと）から選ぶ（出典: grnrngr/faq-card-4 RS-212 Q1、R-SIM-01）", () => {
+    boardChangesSelections("同時に発動した効果の順番を選ぶ間、候補は先に決まっている");
     let s = st({
       player1: { battle: fillers(2), rush: [{ ...inst("RS-212", "g"), bpSetValue: 9000 }] },
       player2: { battle: [inst("RS-230", "am")], discard: [inst("RS-054", "red")], power: powerCards(2, "e") },

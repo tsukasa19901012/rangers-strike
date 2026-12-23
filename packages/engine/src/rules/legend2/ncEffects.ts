@@ -152,7 +152,7 @@ function destroyAllEnemyAtBp(
     for (const unit of enemy[zone]) {
       // ビークル（ビークルとして扱っているユニットのカードも）は BP を持たずユニットではない（RS-103。rules/unitNow.ts）。
       if (!isUnitNow(state, enemyId, unit)) continue;
-      if (unitBp(getDefinition(state.definitions, unit.cardId)) <= maxBp) {
+      if (effectiveBp(state, enemyId, unit) <= maxBp) {
         destroyIds.add(unit.instanceId);
       }
     }

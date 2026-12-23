@@ -309,12 +309,13 @@ export function effectiveComboNumber(
   state: GameState,
   playerId: PlayerId,
   rawComboNumber: number,
-  cardId?: string,
+  /** ナンバーを持つユニット（いまのサイズで S かを見る）。カード ID だけなら印刷のサイズ。 */
+  card?: CardInstance | string,
 ): number {
   const turnDelta = getComboNumberDelta(state.players[playerId]);
   let effective =
     rawComboNumber <= 2 ? rawComboNumber : Math.max(2, rawComboNumber - turnDelta);
-  if (cardId && isSmallUnit(state.definitions, cardId)) {
+  if (card && isSmallUnit(state.definitions, card)) {
     effective += legend3EnemySComboDelta(state, playerId);
   }
   return effective;
@@ -369,7 +370,7 @@ export function passiveBpBonus(
   const auraTarget = getAuraPowerInstanceId(player);
   if (
     auraTarget === instance.instanceId &&
-    isSmallUnit(state.definitions, instance.cardId)
+    isSmallUnit(state.definitions, instance)
   ) {
     bonus += player.damage * 2000;
   }
@@ -456,6 +457,7 @@ export function bpPlusInvertedFor(
 ): boolean {
   const def = getDefinition(state.definitions, instance.cardId);
   if (def?.type !== "unit" || def.comboNumber == null) return false;
+  // 巨大化爆弾で L になったユニットも対象（公式Q&A faq-card-5 RS-255 Q1: BP3000以下のユニットに使うと撃破される）なので、印刷のサイズで見る。
   if (!isSmallUnit(state.definitions, instance.cardId)) return false;
   for (const p of Object.values(state.players)) {
     for (const c of [...p.rush, ...p.battle]) {
@@ -528,6 +530,12 @@ export function unitEffectiveCategories(
   return xg6.length > 0 ? [...withGill, ...xg6] : withGill;
 }
 
+/** エリアのユニット・ビークルのいまのカテゴリ（どちらのエリアにあるかは盤面から見る）。 */
+export function fieldCategories(state: GameState, ownerId: PlayerId, instance: CardInstance): string[] {
+  const zone = state.players[ownerId].battle.some((c) => c.instanceId === instance.instanceId) ? "battle" : "rush";
+  return unitEffectiveCategories(state, ownerId, instance, zone) as string[];
+}
+
 /**
  * 手札のユニットカードの今のカテゴリ（効果で追加されたものを含む）。
  * XG1-031 ゴーオンレッドの※（手札の炎神に WB）・XG6-035 の※（自軍コマンドゾーンにあるカテゴリが追加される。Q1「手札にある間も追加されます」）。
@@ -560,42 +568,28 @@ function unitEffectiveCategoriesBase(
 ): Category[] {
   // RS-350 暗黒の鎧を重ねたユニットは、カテゴリが DA になる（追加ではなく置きかえ）。
   if ((instance.stackedCards ?? []).some((c) => c.cardId === "RS-350")) return ["DA"];
-  const def = getDefinition(state.definitions, instance.cardId);
-  const cats = cardCategories(def);
-  if (zone === "battle" && hasUnnamedRule(instance.cardId, "battle_adds_ma_category")) {
-    return cats.includes("MA") ? cats : [...cats, "MA"];
-  }
+  const cats = cardCategories(getDefinition(state.definitions, instance.cardId));
+  const added: Category[] = [];
+  if (zone === "battle" && hasUnnamedRule(instance.cardId, "battle_adds_ma_category")) added.push("MA");
+  // RS-315 など「自軍バトルエリアにある間、WB が追加される」。
   if (
     zone === "battle" &&
-    (hasUnnamedRule(instance.cardId, "category_wb_in_battle") ||
+    (instance.cardId === "RS-315" ||
+      hasUnnamedRule(instance.cardId, "category_wb_in_battle") ||
       cardHasGrantKeyword(instance.cardId, "category_wb_in_battle"))
   ) {
-    return cats.includes("WB") ? cats : [...cats, "WB"];
+    added.push("WB");
   }
+  const ownTurn = turnPlayerOf(state) === playerId;
   // XG6-021/022: 自軍バトルフェイズ中はカテゴリに WB が追加される
-  if (
-    state.phase === "battle" &&
-    turnPlayerOf(state) === playerId &&
-    cardHasGrantKeyword(instance.cardId, "category_wb_battle_phase")
-  ) {
-    return cats.includes("WB") ? cats : [...cats, "WB"];
-  }
-  // RS-315: gains WB category when in battle zone
-  if (zone === "battle" && instance.cardId === "RS-315") {
-    return cats.includes("WB") ? cats : [...cats, "WB"];
-  }
-  // RS-535: gains ドラゴン feature when in battle (handled via features, not here)
+  if (ownTurn && state.phase === "battle" && cardHasGrantKeyword(instance.cardId, "category_wb_battle_phase")) added.push("WB");
   // XG7-055 through XG7-059: gain category during own turn (also in command zone)
-  if (turnPlayerOf(state) === playerId) {
-    const extra: Category | null = XG7_OWN_TURN_ADDED_CATEGORY[instance.cardId] ?? null;
-    if (extra !== null) {
-      return cats.includes(extra) ? cats : [...cats, extra];
-    }
-  }
-  if (rs339AddsDaCategory(state, playerId, instance.cardId)) {
-    return cats.includes("DA") ? cats : [...cats, "DA"];
-  }
-  return cats;
+  const xg7 = ownTurn ? XG7_OWN_TURN_ADDED_CATEGORY[instance.cardId] : undefined;
+  if (xg7) added.push(xg7);
+  // RS-339 闇のヤイバ【闇への誘い】。上の追加とは別の効果なので、どちらも追加される。
+  if (rs339AddsDaCategory(state, playerId, instance)) added.push("DA");
+  const extra = [...new Set(added)].filter((c) => !cats.includes(c));
+  return extra.length > 0 ? [...cats, ...extra] : cats;
 }
 
 /** applyAction / getLegalActions の入口の状態で、playerId のターン中か（反応の窓で優先権が移っていてもターンのプレイヤーで見る）。 */

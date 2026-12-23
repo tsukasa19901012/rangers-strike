@@ -14,7 +14,7 @@ import { set7DDefenderBlocksAttack } from "../legend1/set7NamedEffectsD";
 import { set8ADefenderBlocksAttack } from "../legend1/set8NamedEffectsA";
 import { set8DDefenderBlocksAttack } from "../legend1/set8NamedEffectsD";
 import { rk1DefenderBlocksAttack } from "../rk/rk1NamedEffects";
-import { rk2DefenderBlocksAttack, rk2KamenRiderRushDiscardable, rk2NeedsKamenRiderRushDiscard } from "../rk/rk2UnitEffects";
+import { rk2DefenderBlocksAttack, rk2NeedsKamenRiderRushDiscard } from "../rk/rk2UnitEffects";
 import { set9DAllowsRushAttack } from "../legend1/set9NamedEffectsD";
 import { xg2AllowsRushAttack } from "../xg2/xg2Fields";
 import { set8CAllowsRushAttack, set8CDefenderBlocksAttack } from "../legend1/set8NamedEffectsC";
@@ -121,45 +121,38 @@ export function needsBattleEntryRushDiscard(cardId: string): boolean {
 }
 
 /** 進入するユニット（enteringCardId）の※で捨札にできる自軍ラッシュエリアのユニットか。 */
-function isBattleEntryRushDiscardable(
-  definitions: GameState["definitions"],
-  card: CardInstance,
-  enteringCardId: string | undefined,
-  player: PlayerState,
-): boolean {
+function isBattleEntryRushDiscardable(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, card: CardInstance, enteringCardId: string | undefined): boolean {
+  const definitions = state.definitions;
   // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでないので捨札にできない（rules/unitNow.ts）。
-  if (actsAsVehicleInPlayer(player, definitions, card)) return false;
-  const cardId = card.cardId;
+  if (!isUnitNow(state, playerId, card)) return false;
   // RK-032: 「特徴「仮面ライダー」を持つユニット」（サイズを問わない。rules/rk/rk2UnitEffects.ts）。
   if (enteringCardId && rk2NeedsKamenRiderRushDiscard(enteringCardId)) {
-    return rk2KamenRiderRushDiscardable(definitions, cardId);
+    return unitFeatures(state, playerId, card).includes("仮面ライダー");
   }
   // RK-220: 「特徴「アンデッド」を持つユニット」（サイズを問わない。rules/rk/rk11Fields.ts）。
   const feature = enteringCardId ? rk11EntryDiscardFeature(enteringCardId) : undefined;
-  if (feature) {
-    const def = getDefinition(definitions, cardId);
-    return def?.type === "unit" && (def.features ?? []).includes(feature);
-  }
-  return isSmallUnit(definitions, cardId);
+  if (feature) return unitFeatures(state, playerId, card).includes(feature);
+  return isSmallUnit(definitions, card);
 }
 
 export function canPayBattleEntryRushDiscard(
-  player: PlayerState,
-  definitions: GameState["definitions"],
+  state: Pick<GameState, "players" | "definitions">,
+  playerId: PlayerId,
   enteringCardId?: string,
 ): boolean {
-  return player.rush.some((c) => isBattleEntryRushDiscardable(definitions, c, enteringCardId, player));
+  return state.players[playerId].rush.some((c) => isBattleEntryRushDiscardable(state, playerId, c, enteringCardId));
 }
 
 /** 戦闘進入時に捨てる別の自軍S（進入ユニット自身は不可）。 */
 export function hasBattleEntryRushDiscardTarget(
-  player: PlayerState,
-  definitions: GameState["definitions"],
+  state: Pick<GameState, "players" | "definitions">,
+  playerId: PlayerId,
   enteringInstanceId: string,
 ): boolean {
+  const player = state.players[playerId];
   const enteringCardId = player.rush.find((c) => c.instanceId === enteringInstanceId)?.cardId;
   return player.rush.some(
-    (c) => isBattleEntryRushDiscardable(definitions, c, enteringCardId, player) && c.instanceId !== enteringInstanceId,
+    (c) => isBattleEntryRushDiscardable(state, playerId, c, enteringCardId) && c.instanceId !== enteringInstanceId,
   );
 }
 
@@ -270,7 +263,7 @@ export function tryStartBattleEntryRushDiscard(
   const player = state.players[playerId];
   // 捨札にするのは出るユニット以外の自軍 S ユニット（RS-242 ※「自軍ラッシュエリアのSユニットを1体」）。
   const targets = player.rush
-    .filter((c) => isBattleEntryRushDiscardable(state.definitions, c, entering.cardId, player) && c.instanceId !== entering.instanceId)
+    .filter((c) => isBattleEntryRushDiscardable(state, playerId, c, entering.cardId) && c.instanceId !== entering.instanceId)
     .map((c) => c.instanceId);
   if (targets.length === 0) return null;
 
@@ -314,13 +307,6 @@ export function defenderRequiresAircraftAttacker(defenderCardId: string): boolea
   return hasUnnamedRule(defenderCardId, "requires_aircraft_attacker");
 }
 
-export function attackerHasAircraftFeature(
-  definitions: GameState["definitions"],
-  attackerCardId: string,
-): boolean {
-  return (getDefinition(definitions, attackerCardId)?.features ?? []).includes("航空機");
-}
-
 /** Returns true if a note_other_* nc restriction blocks this attacker→defender pairing. */
 function noteOtherNcAttackRestriction(
   state: GameState,
@@ -332,9 +318,9 @@ function noteOtherNcAttackRestriction(
   const atkId = attackerCard.cardId;
   const defId = defenderCard.cardId;
   const atkDef = getDefinition(state.definitions, atkId);
-  const defDef = getDefinition(state.definitions, defId);
-  const atkFeatures = atkDef?.features ?? [];
-  const defFeatures = defDef?.features ?? [];
+  const attackerIsSmall = () => isSmallUnitOnField(state, attackerCard);
+  const atkFeatures = unitFeatures(state, attackerPlayerId, attackerCard);
+  const defFeatures = unitFeatures(state, defenderPlayerId, defenderCard);
   const atkPlayer = state.players[attackerPlayerId];
   const defPlayer = state.players[defenderPlayerId];
 
@@ -352,16 +338,16 @@ function noteOtherNcAttackRestriction(
   // RK-198: if defender is RK-198 and defender's owner has レイヨウ型 in battle, S-units can't attack
   if (defId === "RK-198") {
     // ビークルとして扱っているユニットのカードは「ユニット」でない（rules/unitNow.ts）。
-    const hasReiyo = defPlayer.battle.some((c) => isUnitNow(state, defenderPlayerId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("レイヨウ型"));
-    if (hasReiyo && atkDef?.type === "unit" && atkDef.size === "S") {
+    const hasReiyo = defPlayer.battle.some((c) => isUnitNow(state, defenderPlayerId, c) && unitFeatures(state, defenderPlayerId, c).includes("レイヨウ型"));
+    if (hasReiyo && attackerIsSmall()) {
       return true;
     }
   }
 
   // RK-255: if defender is RK-255 and defender's owner has 仮面ライダー in battle, S-units can't attack
   if (defId === "RK-255") {
-    const hasRider = defPlayer.battle.some((c) => isUnitNow(state, defenderPlayerId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("仮面ライダー"));
-    if (hasRider && atkDef?.type === "unit" && atkDef.size === "S") {
+    const hasRider = defPlayer.battle.some((c) => isUnitNow(state, defenderPlayerId, c) && unitFeatures(state, defenderPlayerId, c).includes("仮面ライダー"));
+    if (hasRider && attackerIsSmall()) {
       return true;
     }
   }

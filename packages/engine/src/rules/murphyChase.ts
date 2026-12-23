@@ -1,3 +1,5 @@
+import { isSmallUnitOnField } from "./unitNow";
+import { unitFeatures } from "./addedFeatures";
 import { canonicalCardName } from "@rangers-strike/cards";
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { cardName, getDefinition, unitSizeOf } from "../core/catalog";
@@ -14,9 +16,8 @@ export function collectMurphyChaseUnitTargets(state: GameState): string[] {
   for (const playerId of ["player1", "player2"] as const) {
     for (const zone of ["rush", "battle"] as const) {
       for (const card of state.players[playerId][zone]) {
-        const def = getDefinition(state.definitions, card.cardId);
-        if (def?.type !== "unit" || unitSizeOf(state.definitions, card) !== "S") continue;
-        if ((def.features ?? []).includes("メカ")) continue;
+        if (!isSmallUnitOnField(state, card)) continue;
+        if (unitFeatures(state, playerId, card).includes("メカ")) continue;
         ids.push(card.instanceId);
       }
     }

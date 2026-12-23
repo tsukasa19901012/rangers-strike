@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { unitFeatures } from "./addedFeatures";
 import { battleNeighbors, logicalBattlePosition } from "./battleLine";
 import { currentCommandCategories, unitEffectiveCategories } from "../core/catalog";
 import { fieldNamedTextLive } from "./namedTextLive";
@@ -365,7 +366,7 @@ function resolveImaginPower(
     case "ウラタロス": {
       // 特徴「女」を持つ敵軍ユニットを1体選び、持ち主のパワーゾーンに送る。
       const targets = fieldUnitsNow(next, opponent(playerId))
-        .filter((c) => (getDefinition(next.definitions, c.cardId)?.features ?? []).includes("女"))
+        .filter((c) => unitFeatures(next, opponent(playerId), c).includes("女"))
         .map((c) => c.instanceId);
       if (targets.length > 0) {
         return {
@@ -1282,7 +1283,7 @@ function needsBeastSwordHold(state: GameState, playerId: PlayerId, unit: CardIns
     (c) =>
       c.instanceId !== unit.instanceId &&
       isUnitNow(state, playerId, c) &&
-      (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("獣奏剣"),
+      unitFeatures(state, playerId, c).includes("獣奏剣"),
   );
 }
 

@@ -32,7 +32,11 @@ export function resolveLegend2OnRushEffects(
   switch (effectId) {
     case "rescue_activity": {
       const targets = rusher.discard
-        .filter((c) => getDefinition(state.definitions, c.cardId)?.features?.includes("メカ"))
+        .filter((c) => {
+          // 「特徴「メカ」を持つユニットのカード」— ビークルのカードは選べない。
+          const def = getDefinition(state.definitions, c.cardId);
+          return def?.type === "unit" && def.features?.includes("メカ");
+        })
         .map((c) => c.instanceId);
       if (targets.length > 0) {
         const withChoice = startSelectUnitChoice(nextState, {

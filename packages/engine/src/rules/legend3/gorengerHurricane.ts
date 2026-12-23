@@ -9,9 +9,11 @@
  *
  * 出典: atwiki（RS-259）、grnrngr/faq-card-3 RS-126 Q1。
  */
+import { battleNeighbors } from "../battleLine";
 import { canonicalCardName } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { effectiveBp, getDefinition } from "../../core/catalog";
+import { isUnitNow } from "../unitNow";
 import { opponent, updatePlayer } from "../../core/helpers";
 import { buildLogEntry } from "../../log/formatLog";
 import { applyConfirmEffectChoice, applyUnitLeave, openEffectChoice } from "../pendingChoices";
@@ -36,12 +38,18 @@ export function gorengerHurricaneApplies(
   playerId: PlayerId,
   enteredInstanceId: string,
 ): boolean {
+  return !!hurricaneMomo(state, playerId, enteredInstanceId);
+}
+
+/** 並びを後ろからたどり、成立していれば先頭のモモレンジャー（ライド中のビークルとユニットは1つの並び）。 */
+function hurricaneMomo(state: GameState, playerId: PlayerId, enteredInstanceId: string): CardInstance | undefined {
   const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === enteredInstanceId);
-  if (index < CHAIN.length) return false;
-  const momo = battle[index - CHAIN.length]!;
-  if (!hasHurricane(state, momo)) return false;
-  return CHAIN.every((name, i) => nameOf(state, battle[index - CHAIN.length + 1 + i]!) === name);
+  let at = battle.find((c) => c.instanceId === enteredInstanceId);
+  for (const name of [...CHAIN].reverse()) {
+    if (!at || nameOf(state, at) !== name) return undefined;
+    at = battleNeighbors(battle, at.instanceId).left;
+  }
+  return at && hasHurricane(state, at) ? at : undefined;
 }
 
 /** 成立していれば、アカレンジャーを「SP2」にして BP8000 以下の敵軍ユニットをすべて撃破する。 */
@@ -51,11 +59,11 @@ export function applyGorengerHurricaneOnEnter(
   enteredInstanceId: string,
 ): { state: GameState; logs: string[] } {
   if (state.phase !== "battle" || state.activePlayer !== playerId) return { state, logs: [] };
-  if (!gorengerHurricaneApplies(state, playerId, enteredInstanceId)) return { state, logs: [] };
+  const momo = hurricaneMomo(state, playerId, enteredInstanceId);
+  if (!momo) return { state, logs: [] };
 
   const player = state.players[playerId];
   const battle = player.battle;
-  const momo = battle[battle.findIndex((c) => c.instanceId === enteredInstanceId) - CHAIN.length]!;
   let next: GameState = {
     ...state,
     ...updatePlayer(state, playerId, {
@@ -70,7 +78,7 @@ export function applyGorengerHurricaneOnEnter(
   const enemyId = opponent(playerId);
   const enemy = next.players[enemyId];
   const targets = [...enemy.rush, ...enemy.battle]
-    .filter((c) => getDefinition(next.definitions, c.cardId)?.type === "unit")
+    .filter((c) => isUnitNow(next, enemyId, c))
     .filter((c) => effectiveBp(next, enemyId, c) <= 8000)
     .map((c) => c.instanceId);
   if (targets.length === 0) return { state: next, logs };

@@ -2,7 +2,7 @@ import { xg1cOnMorphSwap } from "../rules/xg1/xg1cEffects";
 import { filthyAirActive } from "../rules/legend1/otherLinesNamedEffects";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingMorph, PlayerId, PlayerState } from "../types/game";
-import { getDefinition } from "../core/catalog";
+import { cardCategories, currentCommandCategories, getDefinition } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
@@ -195,8 +195,9 @@ function holdCommands(state: GameState, player: PlayerState, count: number, excl
     command: player.command.map((c) => {
       if (left <= 0 || c.commandHeld || exclude.includes(c.instanceId)) return c;
       if (daOnly) {
-        const cat = getDefinition(state.definitions, c.cardId)?.category as string | string[] | undefined;
-        if (!(Array.isArray(cat) ? cat.includes("DA") : cat === "DA")) return c;
+        const ownerId = (["player1", "player2"] as const).find((pid) => state.players[pid].command.some((x) => x.instanceId === c.instanceId));
+        const cats = ownerId ? currentCommandCategories(state, ownerId, c) : cardCategories(getDefinition(state.definitions, c.cardId));
+        if (!cats.includes("DA")) return c;
       }
       left -= 1;
       return { ...c, commandHeld: true };

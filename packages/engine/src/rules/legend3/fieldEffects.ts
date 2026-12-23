@@ -26,6 +26,7 @@ import { activeNamedEffect, namedEffectActive } from "../ncGatedEffects";
 import { countJointLGrant, jointLGrantSpPlus, jointRGrantActive } from "../jointComboGrants";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import {
+  fieldCategories,
   effectiveBp,
   getDefinition,
   unitEffectiveCategories,
@@ -69,8 +70,7 @@ export function legend3FieldBpBonus(
   if (activeNamedEffect(instance, "furious_shark_shot") ||
       activeNamedEffect(instance, "heaven_earth_animal_heart")) {
     const wbMCount = state.players[playerId].battle.filter((c) => {
-      const d = getDefinition(state.definitions, c.cardId);
-      return d?.category === "WB" && isMediumUnitOnField(state, c);
+      return isMediumUnitOnField(state, c) && fieldCategories(state, playerId, c).includes("WB");
     }).length;
     bonus += wbMCount * 2000;
   }
@@ -159,12 +159,13 @@ function hasScorchingRoarOnField(state: GameState, playerId: PlayerId): boolean 
 
 /** RS-152 灼熱の咆哮: 場のガオライオンが WB M の※ホールド進入を無効化（捨札に同名あり）。 */
 export function scorchingRoarBypassesHold(
-  cardId: string,
+  card: CardInstance,
   state: GameState,
   playerId: PlayerId,
 ): boolean {
-  const def = getDefinition(state.definitions, cardId);
-  if (def?.category !== "WB" || !isMediumUnitOnField(state, cardId)) return false;
+  const def = getDefinition(state.definitions, card.cardId);
+  if (!def || !isMediumUnitOnField(state, card)) return false;
+  if (!fieldCategories(state, playerId, card).includes("WB")) return false;
   if (!hasScorchingRoarOnField(state, playerId)) return false;
   return state.players[playerId].discard.some(
     (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
@@ -233,7 +234,7 @@ export function earthConquestDeclarationActive(
   if (player.power.length < 12) return false;
   if (![...player.rush, ...player.battle].some((c) => c.cardId === "RS-188")) return false;
   if (!isSmallUnitOnField(state, instance)) return false;
-  return getDefinition(state.definitions, instance.cardId)?.features?.includes("メカ") ?? false;
+  return unitFeatures(state, playerId, instance).includes("メカ");
 }
 
 /**
@@ -389,8 +390,7 @@ function legend3EffectiveSpUncached(
   // 【俺に惚れろ！】は CN：3 の NC の効果。NC が成立していなければ発動しない（atwiki/page-469・R-CN-02）。
   if (instance.cardId === "RS-281" && instance.activatedNcEffects?.includes("nirero")) {
     const femaleCount = state.players[playerId].rush.filter((c) => {
-      const d = getDefinition(state.definitions, c.cardId);
-      return d?.features?.includes("女");
+      return unitFeatures(state, playerId, c).includes("女");
     }).length;
     if (femaleCount >= 2) sp = Math.max(sp, 1);
   }

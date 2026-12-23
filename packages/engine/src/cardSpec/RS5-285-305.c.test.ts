@@ -44,6 +44,7 @@ import {
   zoneOf,
 } from "./RS5-285-305.helpers";
 import type { CardInstance, GameState } from "../types/game";
+import { addTurnFeatureModifier, KIRIGAKURE_RULE_ID } from "../rules/addedFeatures";
 
 const MECHA_M = sUnit("SPEC-MECHA-M", { size: "M", category: "OT", bp: 4000, sp: undefined, features: ["メカ"], powerCost: 9 });
 const PLAIN_M = sUnit("SPEC-PLAIN-M", { size: "M", category: "OT", bp: 4000, sp: undefined, powerCost: 9 });
@@ -419,6 +420,12 @@ describe("RS-303 タイムファイヤー", () => {
   // 「これは自軍バトルエリアの特徴「戦闘員」を持つユニット1体につきBP＋1000され」
   it("RS-303: 【シティガーディアンズ隊長】自軍バトルエリアの「戦闘員」1体につき BP＋1000（出典: atwiki/page-443）", () => {
     const s = st({ player1: { battle: [inst("RS-303", "tf"), inst("RS-298", "a"), inst("RS-300", "b")] } });
+    expect(bpOf(s, "player1", "RS-303:tf")).toBe(4000);
+  });
+
+  it("RS-303: 【シティガーディアンズ隊長】これ自身に特徴「戦闘員」が付いていれば、これも数える（出典: atwiki/page-443。これ以外という指定はない）", () => {
+    const s0 = st({ player1: { battle: [inst("RS-303", "tf"), inst("RS-298", "a")] } });
+    const s = { ...s0, players: { ...s0.players, player1: addTurnFeatureModifier(s0.players.player1, KIRIGAKURE_RULE_ID, { features: ["戦闘員"], instanceId: "RS-303:tf" }, "RS-463") } };
     expect(bpOf(s, "player1", "RS-303:tf")).toBe(4000);
   });
 

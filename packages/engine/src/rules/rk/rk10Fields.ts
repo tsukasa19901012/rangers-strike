@@ -9,6 +9,7 @@
  * - `rk10WolfBlocks`: RK-206 ウルフオルフェノク【望まない争い】（core/legalActions.ts・core/applyAction.ts）。
  * - `RK10_GARAI_SP1_RULE`: RK-191 ガライ【ガライソード】の「このターン、これはSP1になる」の記録。
  */
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
@@ -27,10 +28,6 @@ const PLAYERS: PlayerId[] = ["player1", "player2"];
 function fieldOf(state: Pick<GameState, "players">, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
   return [...p.battle, ...p.rush];
-}
-
-function printedFeatures(state: Pick<GameState, "definitions">, cardId: string): string[] {
-  return getDefinition(state.definitions, cardId)?.features ?? [];
 }
 
 /** このターンの記録（kind "rule"・scope "turn"）の payload。 */
@@ -52,10 +49,10 @@ export function rk10HasInstancePayload(state: Pick<GameState, "players">, player
 export function rk10AntlordGrantsResist(
   state: Pick<GameState, "players" | "definitions">,
   ownerId: PlayerId,
-  card: Pick<CardInstance, "cardId">,
+  card: Pick<CardInstance, "cardId" | "instanceId">,
 ): boolean {
   if (getDefinition(state.definitions, card.cardId)?.type !== "unit") return false;
-  if (!printedFeatures(state, card.cardId).includes("女")) return false;
+  if (!unitFeatures(state, ownerId, card).includes("女")) return false;
   return state.players[ownerId].battle.some((c) => isSameCardIdentity(c.cardId, "RK-197"));
 }
 
@@ -101,7 +98,7 @@ export function rk10BlocksBattleEntry(state: GameState, playerId: PlayerId, unit
 export function rk10OmegaIgnoresEntryHold(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, unit: CardInstance): boolean {
   const def = getDefinition(state.definitions, unit.cardId);
   if (!def || def.name === "オメガゼール") return false;
-  if (!printedFeatures(state, unit.cardId).includes("レイヨウ型")) return false;
+  if (!unitFeatures(state, playerId, unit).includes("レイヨウ型")) return false;
   return fieldOf(state, playerId).some((c) => c.instanceId !== unit.instanceId && getDefinition(state.definitions, c.cardId)?.name === "オメガゼール");
 }
 

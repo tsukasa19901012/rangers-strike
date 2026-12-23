@@ -54,6 +54,7 @@ import {
   wingTests,
   zoneOf,
 } from "./RS9-648-669.helpers";
+import { addTurnFeatureModifier, KIRIGAKURE_RULE_ID } from "../rules/addedFeatures";
 
 const E_S = sUnit("SPEC-ES", { bp: 2000 });
 const E_M = sUnit("SPEC-EM", { bp: 3000, size: "M" });
@@ -603,6 +604,13 @@ describe("RS-654 ガオイエロー（2nd）", () => {
     expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-654");
     expect(choiceIds(s)).toEqual(["RS-160:red"]);
     expect(canSkip(s)).toBe(true);
+  });
+
+  it("RS-654: 【先輩戦士の教え】これ自身に特徴「レッド」が付いていれば、これも「自軍Sユニット」として選べる（出典: atwiki/page-1519。これ以外という指定はない）", () => {
+    const s0 = p1Battle({ rush: [inst("TST-UNIT-0", "f0"), inst("RS-654", "gy")] }, { battle: [inst("SPEC-ES", "es")] }, [E_S, E_M]);
+    const red = addTurnFeatureModifier(s0.players.player1, KIRIGAKURE_RULE_ID, { features: ["レッド"], instanceId: "RS-654:gy" }, "RS-463");
+    const s = enterKeep({ ...s0, players: { ...s0.players, player1: red } }, ["TST-UNIT-0:f0", "RS-654:gy"]);
+    expect(choiceIds(s)).toEqual(["RS-654:gy"]);
   });
 
   it("RS-654: 【先輩戦士の教え】レッドをホールドしたとき、敵軍バトルエリアの S ユニットだけを選んで撃破する（強制）（出典: atwiki/page-1519「そうしたとき、敵軍バトルエリアからSユニットを1体選び撃破する」）", () => {

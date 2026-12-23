@@ -13,7 +13,7 @@ import { hellSaturnGrantCount } from "./hellSaturn";
 import { activeNamedEffect } from "./ncGatedEffects";
 import { countActiveFieldKeyword } from "../dsl/fieldKeywords";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { effectiveCommandCategories, getDefinition, cardName, unitOnlySize, unitSizeOf } from "../core/catalog";
+import { fieldCategories, effectiveCommandCategories, getDefinition, cardName, unitOnlySize, unitSizeOf } from "../core/catalog";
 import { opponent } from "../core/helpers";
 import { legend2FieldBpBonus } from "./legend2/fieldEffects";
 import { legend3FieldBpBonus } from "./legend3/fieldEffects";
@@ -216,7 +216,7 @@ export function passiveNamedFieldBpBonus(
 
   // RS-034 大獣神【守護獣の神】（RS-286 同）: これ以外の「ワイルドビースト」のユニットすべては BP+2000。
   // 敵軍の WB ユニットにも適用される（faq-card-1 RS-034 Q）。複数あれば重複する（R-CONT-01）。
-  if (categoriesInclude(def.category, "WB")) {
+  {
     const gods = (["player1", "player2"] as const).reduce(
       (sum, pid) =>
         sum +
@@ -226,18 +226,18 @@ export function passiveNamedFieldBpBonus(
         ).length,
       0,
     );
-    bonus += 2000 * gods;
+    if (gods > 0 && fieldCategories(state, playerId, instance).includes("WB")) bonus += 2000 * gods;
   }
 
   // ルール: R-CONT-01 同じ継続効果は枚数分重複する（RS-045 / RS-037 は体数分 BP+1000）
-  if (role === "defending" && unitOnlySize(state.definitions, instance) === "M" && categoriesInclude(def.category, "OT")) {
-    bonus +=
-      1000 *
-      countActiveFieldKeyword(state, playerId, "over_technology_m_bp_plus_on_attacked", ["rush"]);
+  if (role === "defending" && unitOnlySize(state.definitions, instance) === "M") {
+    const trailers = countActiveFieldKeyword(state, playerId, "over_technology_m_bp_plus_on_attacked", ["rush"]);
+    if (trailers > 0 && fieldCategories(state, playerId, instance).includes("OT")) bonus += 1000 * trailers;
   }
 
-  if (role === "attacking" && unitOnlySize(state.definitions, instance) === "M" && categoriesInclude(def.category, "WB")) {
-    bonus += 1000 * state.players[playerId].rush.filter((c) => c.cardId === "RS-037").length;
+  if (role === "attacking" && unitOnlySize(state.definitions, instance) === "M") {
+    const triceras = state.players[playerId].rush.filter((c) => c.cardId === "RS-037").length;
+    if (triceras > 0 && fieldCategories(state, playerId, instance).includes("WB")) bonus += 1000 * triceras;
   }
 
   // RK-046【バスターホイール】: これが自軍バトルエリアにある間、敵軍バトルエリアのすべての S ユニットは BP-500。
@@ -303,7 +303,7 @@ export function passiveNamedFieldBpBonus(
   if (role === "general") {
     bonus += noteOtherNcBpBonus(state, playerId, instance);
     bonus += rkPassiveBpBonus(state, playerId, instance);
-    bonus += rs560BeastMBpBonus(state, playerId, instance.cardId);
+    bonus += rs560BeastMBpBonus(state, playerId, instance);
     bonus += kakuhengeDamageBpBonus(state, playerId, instance);
     // RS-372 X1マスク【チェンジパワー】: 自軍ダメージ1点につき BP+1000。
     bonus += changePowerBpBonus(state, playerId, instance);

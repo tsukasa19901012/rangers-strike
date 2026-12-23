@@ -512,6 +512,12 @@ describe("RS-086 ポリスファイター", () => {
     expect(canEnter(s, "TST-UNIT-0:s2", "player2")).toBe(true);
   });
 
+  it("RS-086: 「ユニット」のサイズだけを比べる — 相手のユニットがライドしている M ビークルは数えない（出典: atwiki/page-299「バトルエリアに並べるユニットはすべて同じサイズ」・R-TGT-01）", () => {
+    const s = police({ battle: [{ ...inst("TST-UNIT-0", "s1"), mountedOnInstanceId: "RS-466:v" }, inst("RS-466", "v")], rush: [inst("TST-UNIT-2", "m"), inst("TST-UNIT-0", "s2")] });
+    expect(canEnter(s, "TST-UNIT-2:m", "player2")).toBe(false);
+    expect(canEnter(s, "TST-UNIT-0:s2", "player2")).toBe(true);
+  });
+
   it("RS-086: 相手のバトルエリアが空なら、最初のユニットはどのサイズでも出せる（出典: atwiki/page-299）", () => {
     const s = police({ rush: [inst("TST-UNIT-2", "m")] });
     expect(canEnter(s, "TST-UNIT-2:m", "player2")).toBe(true);

@@ -12,7 +12,7 @@ import { isUnitNow } from "../unitNow";
 import { isSmallUnitOnField } from "../unitNow";
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, parsePowerCost, unitBp, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardName, effectiveBp, getDefinition, parsePowerCost, unitBp, unitSizeOf } from "../../core/catalog";
 import { opponent, updatePlayer } from "../../core/helpers";
 import { addNextTurnRuleModifier, getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { loopWinner, registerLoopDetector } from "../loopPriority";
@@ -342,8 +342,7 @@ CHOICE_SKIPPERS[MULTI_DESTROY_EFFECT_ID] = (state) => {
 
 function wbMUnitCount(state: GameState, playerId: PlayerId): number {
   return fieldUnits(state, playerId).filter((c) => {
-    const def = getDefinition(state.definitions, c.cardId);
-    return def?.type === "unit" && unitSizeOf(state.definitions, c) === "M" && definitionCategories(def).includes("WB");
+    return isUnitNow(state, playerId, c) && unitSizeOf(state.definitions, c) === "M" && fieldCategories(state, playerId, c).includes("WB");
   }).length;
 }
 

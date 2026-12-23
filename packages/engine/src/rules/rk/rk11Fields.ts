@@ -11,6 +11,7 @@
  * - `rk11CounterCostReduction`: RK-225 仮面ライダー朱鬼【陰陽術】（core/catalog.ts canPlayOperationExceptCommandHold）。
  * - `rk11EntryDiscardFeature`: RK-220 アルビノジョーカーの※（rules/legend3/restrictions.ts のバトル進入の捨札）。
  */
+import { isSmallUnitOnField } from "../unitNow";
 import { turnPlayerOf } from "../../core/helpers";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -113,8 +114,7 @@ export function rk11KyosukeWinButDestroyed(state: Pick<GameState, "players" | "d
   if (turnPlayerOf(state) !== enemyId) return false;
   const unit = state.players[ownerId].battle.find((c) => c.instanceId === instanceId);
   if (!unit) return false;
-  const d = def(state, unit.cardId);
-  if (d?.type !== "unit" || d.size !== "S") return false;
+  if (!isSmallUnitOnField(state, unit)) return false;
   return fieldOf(state, enemyId).some((c) => isSameCardIdentity(c.cardId, "RK-224") && fieldNamedTextLive(state, c));
 }
 
@@ -126,8 +126,7 @@ export function rk11KyosukeWinButDestroyed(state: Pick<GameState, "players" | "d
 export function rk11KyosukeTreatsAsWritten(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, instanceId: string): boolean {
   const unit = state.players[ownerId].battle.find((c) => c.instanceId === instanceId);
   if (!unit) return false;
-  const d = def(state, unit.cardId);
-  if (d?.type !== "unit" || d.size !== "S") return false;
+  if (!isSmallUnitOnField(state, unit)) return false;
   return fieldOf(state, opponentOf(ownerId)).some((c) => isSameCardIdentity(c.cardId, "RK-224") && fieldNamedTextLive(state, c));
 }
 

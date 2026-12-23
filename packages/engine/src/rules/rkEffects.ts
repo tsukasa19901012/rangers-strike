@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import type { GameState, PlayerId } from "../types/game";
 import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
@@ -168,7 +169,7 @@ export function applyMirrorRiderDestroyEnemyS(
   const player = state.players[ctx.playerId];
   // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ownValid = [...player.rush, ...player.battle]
-    .filter((c) => isUnitNow(state, ctx.playerId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("ミラーライダー"))
+    .filter((c) => isUnitNow(state, ctx.playerId, c) && unitFeatures(state, ctx.playerId, c).includes("ミラーライダー"))
     .map((c) => c.instanceId);
   if (ownValid.length === 0) return null;
   return openChoice(state, ctx, {

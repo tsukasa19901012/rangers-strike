@@ -251,10 +251,10 @@ const GIANT_DRAGON_EFFECT_ID = "rk149_giant_dragon";
 
 function completesGiantDragon(state: GameState, playerId: PlayerId, reckouId: string): boolean {
   const battle = state.players[playerId].battle;
-  const i = battle.findIndex((c) => c.instanceId === reckouId);
-  if (i < 3) return false;
+  const before = (c: CardInstance | undefined) => c && battleNeighbors(battle, c.instanceId).left;
+  const third = battleNeighbors(battle, reckouId).left;
   const named = (c: CardInstance | undefined, name: string) => !!c && cardName(state.definitions, c.cardId) === name;
-  return named(battle[i - 1], "デンライナーイスルギ") && named(battle[i - 2], "デンライナーゴウカ") && named(battle[i - 3], "デンライナーイカヅチ");
+  return named(third, "デンライナーイスルギ") && named(before(third), "デンライナーゴウカ") && named(before(before(third)), "デンライナーイカヅチ");
 }
 
 function applyFrontAxe(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -607,7 +607,7 @@ export const KING_LINER_STORE_EFFECT_ID = "rk155_king_liner_store";
 function applyKingLinerStore(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (!ownTurn(ctx)) return { state, detail: "rk155:not_own_turn" };
   const ids = state.players[ctx.playerId].battle
-    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnitCard(state, c.cardId) && isMediumNow(state, c) && unitFeatures(state, ctx.playerId, c).includes("車両"))
+    .filter((c) => isUnitNow(state, ctx.playerId, c) && isMediumNow(state, c) && unitFeatures(state, ctx.playerId, c).includes("車両"))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk155:no_targets" };
   return {

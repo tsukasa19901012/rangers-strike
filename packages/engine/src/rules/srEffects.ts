@@ -8,6 +8,8 @@ import { activeNamedEffect } from "./ncGatedEffects";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../types/game";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import {
+  fieldCategories,
+  currentCommandCategories,
   cardCategories,
   effectiveBp,
   getDefinition,
@@ -100,7 +102,7 @@ export function holdPlacedCommandUnderMaChikara(
   const idx = player.command.findIndex((c) => c.instanceId === instanceId);
   const card = player.command[idx];
   if (!card || card.commandHeld) return state;
-  const cats = cardCategories(getDefinition(state.definitions, card.cardId));
+  const cats = currentCommandCategories(state, playerId, card);
   if (!cats.includes("OT") && !cats.includes("ET")) return state;
   const command = [...player.command];
   command[idx] = { ...card, commandHeld: true, mothershipHold: false };
@@ -262,7 +264,7 @@ function collectRushUnitsByCategory(
   // 「「ET」のユニットを1体選び」— ビークルはユニットではない（RS-268。2026-12-14 横展開）。
   return state.players[playerId].rush
     .filter((c) => isUnitNow(state, playerId, c))
-    .filter((c) => cardCategories(getDefinition(state.definitions, c.cardId)).includes(category))
+    .filter((c) => fieldCategories(state, playerId, c).includes(category))
     .map((c) => c.instanceId);
 }
 

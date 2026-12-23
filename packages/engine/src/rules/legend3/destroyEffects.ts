@@ -1,3 +1,4 @@
+import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { getConditionalNamedEffect } from "@rangers-strike/cards";
 import { activeNamedEffect, namedEffectActive } from "../ncGatedEffects";
@@ -94,7 +95,7 @@ export function resolveLegend3OnBattleWin(
   }
 
   if (ownTurn && activeNamedEffect(attacker.card, "blue_bados_life_sword")) {
-    const features = getDefinition(state.definitions, defender.cardId)?.features ?? [];
+    const features = featuresBeforeLeaving(state, defenderOwnerId, defender.instanceId, defender.cardId);
     if (features.includes("女")) {
       const owner = nextState.players[defenderOwnerId];
       const discardIdx = owner.discard.findIndex((c) => c.instanceId === defender.instanceId);

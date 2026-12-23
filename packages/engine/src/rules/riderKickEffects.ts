@@ -1,3 +1,5 @@
+import { isUnitNow } from "./unitNow";
+import { unitFeatures } from "./addedFeatures";
 import { canRushFromCurrentZone } from "./rushFromHandOnly";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
@@ -20,7 +22,7 @@ import { openImaginPowerChoice } from "./errataCardEffects";
 import { FEATURE_KEYWORDS } from "../dsl/featureKeywords";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../dsl/grantKeyword";
-import { cardCategories, cardName, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
+import { currentCommandCategories, cardCategories, cardName, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { opponent, updatePlayer } from "../core/helpers";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { openEffectChoice } from "./pendingChoices";
@@ -55,9 +57,8 @@ function hasPowerOneTwoThree(state: GameState, playerId: PlayerId): boolean {
 
 // ---- RK-065 系: OT コマンドを N ホールド → SP 付与 ----
 
-function commandIsOt(state: GameState, cardId: string): boolean {
-  const def = getDefinition(state.definitions, cardId);
-  return !!def && cardCategories(def).includes("OT");
+function commandIsOt(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
+  return currentCommandCategories(state, playerId, card).includes("OT");
 }
 
 const HOLD_SP_RE = /^hold_(\d+)_ot_commands_then_sp(\d+)$/;
@@ -73,7 +74,7 @@ function beginHoldOtCommandsThenSp(
   if (state.activePlayer !== ctx.playerId) return null;
   const player = state.players[ctx.playerId];
   const released = player.command
-    .filter((c) => !c.commandHeld && commandIsOt(state, c.cardId))
+    .filter((c) => !c.commandHeld && commandIsOt(state, ctx.playerId, c))
     .map((c) => c.instanceId);
   if (released.length < holdCount) return null;
   return openEffectChoice(state, {
@@ -529,8 +530,8 @@ export function tryPowerFaceupRaidaOnAllyEnter(
   phasePlayerId: PlayerId,
 ): GameState {
   const def = getDefinition(state.definitions, entering.cardId);
-  if (!def || def.type !== "unit") return state;
-  if (!(def.features ?? []).includes("仮面ライダー")) return state;
+  if (!isUnitNow(state, playerId, entering)) return state;
+  if (!unitFeatures(state, playerId, entering).includes("仮面ライダー")) return state;
 
   const powerIds = faceUpPowerFaceupRaidaIds(state, playerId);
   if (powerIds.length === 0) return state;

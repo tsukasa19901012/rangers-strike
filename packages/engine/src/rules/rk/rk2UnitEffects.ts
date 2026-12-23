@@ -7,6 +7,8 @@
  * - 常時の効果（BP・アタックの制限・特徴・カウンター・スタートフェイズ等）は、それぞれの処理の場所から呼ぶ。
  * 構成は rules/rk/rk1NamedEffects.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive, contextNamedTextLive } from "../namedTextLive";
 import { resolveRushAdditionalCondition, isSameCardIdentity } from "@rangers-strike/cards";
 import { rk9ContractCovers } from "./rk9Fields";
@@ -21,7 +23,7 @@ import type {
   PlayerState,
 } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardCategories, cardName, effectiveBp, getDefinition, parsePowerCost } from "../../core/catalog";
+import { effectiveCommandCategories, cardCategories, cardName, effectiveBp, getDefinition, parsePowerCost } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
@@ -470,7 +472,7 @@ export const SEIGI_EFFECT_ID = "rk026_seigi_no_mikata";
 function applySeigi(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (state.activePlayer !== ctx.playerId) return { state };
   const ids = state.players[ctx.playerId].battle
-    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnitCard(state, c.cardId) && featuresOf(state, ctx.playerId, c).includes("仮面ライダー"))
+    .filter((c) => isUnitNow(state, ctx.playerId, c) && featuresOf(state, ctx.playerId, c).includes("仮面ライダー"))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk026:no_targets" };
   return {
@@ -628,12 +630,6 @@ export function rk2NeedsKamenRiderRushDiscard(cardId: string): boolean {
   return cardId === "RK-032";
 }
 
-/** 「自軍ラッシュエリアの特徴「仮面ライダー」を持つユニット」（RK-032 ※の捨札にできるユニット）か。 */
-export function rk2KamenRiderRushDiscardable(definitions: GameState["definitions"], cardId: string): boolean {
-  const def = getDefinition(definitions, cardId);
-  return def?.type === "unit" && (def.features ?? []).includes("仮面ライダー");
-}
-
 // ---------------------------------------------------------------------------
 // RK-033 仮面ライダー龍騎・RK-038 仮面ライダーガイ（コンビネーション）
 // RK-033「【ドラゴンライダーキック】特徴「ドラゴン」を持つユニットからコンビネーションするとき、このターン、これは次の能力を得る⇒「SP1」」（atwiki/page-178）
@@ -755,10 +751,8 @@ export function tryRk2OnEnterBattle(
 // 常時の効果
 
 function adjacentBattleCardIds(state: GameState, playerId: PlayerId, instanceId: string): string[] {
-  const battle = state.players[playerId].battle;
-  const i = battle.findIndex((c) => c.instanceId === instanceId);
-  if (i < 0) return [];
-  return [battle[i - 1], battle[i + 1]].filter((c): c is CardInstance => !!c).map((c) => c.cardId);
+  const { left, right } = battleNeighbors(state.players[playerId].battle, instanceId);
+  return [left, right].filter((c): c is CardInstance => !!c).map((c) => c.cardId);
 }
 
 function isMirrorRiderS(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
@@ -880,10 +874,8 @@ export function rk2RaiaDiscardCandidates(p: PlayerState, definitions: GameState[
   if (categories.length === 0) return [];
   return p.command
     .filter((c) => {
-      const def = getDefinition(definitions, c.cardId);
-      if (!def) return false;
-      const cats = cardCategories(def) as readonly string[];
-      return categories.every((cat) => cats.includes(cat));
+      // 「同じカテゴリ」— 一方が他方をすべて含めば同じ（R-CAT-04）。コマンドゾーンで増えたカテゴリを含む。
+      return categorySetsMatch(categories, effectiveCommandCategories(p, definitions, c));
     })
     .map((c) => c.instanceId);
 }

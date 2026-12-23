@@ -75,6 +75,7 @@ import {
   zoneIds,
   zoneOf,
 } from "./RK3-043-063.helpers";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const MIRROR3 = sUnit("SPEC-MIRROR3", { category: "WB", bp: 3000, powerCost: 3, features: ["仮面ライダー", "ミラーライダー"] });
 const MIRROR6 = sUnit("SPEC-MIRROR6", { category: "WB", bp: 4000, powerCost: 6, features: ["仮面ライダー", "ミラーライダー"] });
@@ -410,6 +411,7 @@ describe("RK-046 オートバジンBM", () => {
 
   // 公式 Q3「はい、できます。」
   it("RK-046: 公式Q&A（相互参照）— 下三桁が 500 になった敵軍 S ユニットを RK-064 仮面ライダーファイズ【ファイズエッジ】で撃破できる（出典: grnrngr/faq-rider-1 RK-046 Q3）", () => {
+    boardChangesSelections("RK-046 オートバジンBM が BP を変える");
     let s = enter(board({ battle: [inst("RK-046", "bm")], rush: [inst("RK-064", "fz")] }, { battle: [inst("SPEC-E3000", "b")] }), "RK-064:fz");
     expect(choiceIds(s)).toEqual(["SPEC-E3000:b"]);
     s = resolveAll(pick(s, "SPEC-E3000:b"));

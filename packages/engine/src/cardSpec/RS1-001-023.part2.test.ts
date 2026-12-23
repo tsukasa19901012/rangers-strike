@@ -109,6 +109,16 @@ describe("RS-009 パワーバズーカ", () => {
     expect(zoneOf(s, "player2", ao.instanceId)).toBe("discard");
   });
 
+  it("RS-009: ラッシュエリアの敵軍Lユニットも選べ、合体素材はバトルエリアに戻る（出典: grnrngr/errata RS-009「敵軍Ｌユニットを１体選んで撃破する」— エリアの指定はない）", () => {
+    const ao = inst("RS-050", "ao");
+    const m = [inst("RS-051", "m1"), inst("RS-052", "m2"), inst("RS-053", "m3")];
+    const { s: s0, baz } = bazState({ battle: [], discard: m, released: 3 });
+    const s1 = { ...s0, players: { ...s0.players, player2: { ...s0.players.player2, rush: [ao] } } };
+    const s = drain(fire(s1, baz.instanceId, ao.instanceId), "player2");
+    expect(zoneOf(s, "player2", ao.instanceId)).toBe("discard");
+    expect(zoneIds(s, "player2", "battle")).toEqual(expect.arrayContaining(m.map((c) => c.instanceId)));
+  });
+
   it("RS-009: S／Mユニットは選べない（出典: grnrngr/errata RS-009 「敵軍Ｌユニット」）", () => {
     const m = inst("CS-M", "m");
     const sU = inst("CS-S1", "s");
@@ -353,6 +363,13 @@ describe("RS-011 オーラパワー", () => {
     });
     return { s, op };
   }
+
+  it("RS-011: バトルエリアの自軍Sユニットも選べる（出典: atwiki/page-241「自軍Sユニットを1体選ぶ」— エリアの指定はない）", () => {
+    const { s, op } = auraState(inst("TST-UNIT-0", "r"), 1);
+    const s1 = { ...s, players: { ...s.players, player1: { ...s.players.player1, battle: [inst("TST-UNIT-0", "b")] } } };
+    const targets = legal(s1).filter((a) => (a as { sourceInstanceId?: string }).sourceInstanceId === op.instanceId || (a as { instanceId?: string }).instanceId === op.instanceId).map((a) => (a as { targetInstanceId?: string }).targetInstanceId);
+    expect(targets).toEqual(expect.arrayContaining(["TST-UNIT-0:r", "TST-UNIT-0:b"]));
+  });
 
   it("RS-011: カタログ本文が atwiki 本文と一致する（出典: atwiki/page-241）", () => {
     expectSourceText("RS-011", TEXT);

@@ -7,6 +7,8 @@
  *   それぞれの処理の場所（operationCounters・restrictions・addedFeatures・fieldAuras・leaveEffects 等）から呼ぶ。
  * 構成は rules/legend1/set9NamedEffectsD.ts と同じ。
  */
+import { sizeBeforeLeaving } from "../traitsBeforeLeaving";
+import { battleNeighbors } from "../battleLine";
 import { categorySetsMatch } from "../categoryMatch";
 import { unitFeatures } from "../addedFeatures";
 import type { Category } from "@rangers-strike/cards";
@@ -318,8 +320,8 @@ export function applyRk1AfterDiscard(
   if (ctx.phasePlayerId === ownerId) return state;
   const op = state.players[ownerId].operation.find((c) => c.cardId === "RK-003");
   if (!op) return state;
-  const def = getDefinition(state.definitions, ctx.cardId);
-  if (def?.type !== "unit" || def.size !== "S") return state;
+  // 撃破される前（場にいたとき）のサイズで見る。
+  if (sizeBeforeLeaving(state, ownerId, ctx.instanceId, ctx.cardId) !== "S") return state;
   if (!state.players[ownerId].discard.some((c) => c.instanceId === ctx.instanceId)) return state;
   if (!state.players[ownerId].command.some((c) => !c.commandHeld)) return state;
   return openOrQueue(state, {
@@ -1327,12 +1329,13 @@ export function tryRk1OnEnterBattle(state: GameState, playerId: PlayerId, card: 
   const pairs = turnPayloads<{ ids: [string, string] }>(state.players[playerId], DOUBLE_KICK_RULE);
   if (pairs.length === 0) return state;
   const battle = state.players[playerId].battle;
-  const pos = (id: string) => battle.findIndex((c) => c.instanceId === id);
+  // ライド中のビークルとユニットは1つの並び（隣は乗っているユニット）。
+  const nextTo = (id: string) => battleNeighbors(battle, id);
   let next = state;
   for (const pair of pairs) {
     if (!pair.ids.includes(card.instanceId)) continue;
-    const [a, b] = pair.ids.map(pos);
-    if (a === undefined || b === undefined || a < 0 || b < 0 || Math.abs(a - b) !== 1) continue;
+    const { left, right } = nextTo(pair.ids[0]);
+    if (left?.instanceId !== pair.ids[1] && right?.instanceId !== pair.ids[1]) continue;
     const ids = doubleKickTargets(next, playerId);
     if (ids.length === 0) continue;
     next = openOrQueue(next, {

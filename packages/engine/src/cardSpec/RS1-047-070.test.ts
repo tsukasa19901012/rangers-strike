@@ -49,6 +49,7 @@ import {
   playOp,
   enterHold,
 } from "./RS1-047-070.helpers";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 /** 印刷スペック（BP・SP・必要パワー・CN・サイズ・カテゴリ）。 */
 function expectStats(
@@ -1320,6 +1321,7 @@ describe("RS-057 マジレッド", () => {
   // 「はい、可能です。」— バトルエリアからラッシュエリアへ戻す「なんらかの効果」には、RS-203 大帝ラー・デウスで特徴「仮面ライダー」を
   // 得たマジレッドを RK-026 がんがんじい【日本一の正義の味方】で戻す手順を使う。
   it("RS-057: 公式Q&A — バトルコサックの【コサックダンス】で手札に戻したマジレッドの「同じカード名」としてマジフェニックスをラッシュできる（出典: grnrngr/faq-card-1 RS-057 Q2）", () => {
+    boardChangesSelections("RS-203 大帝ラー・デウスが、すべてのユニットに「仮面ライダー」を追加する");
     const KAMEN = sUnit("SPEC-KAMEN-RIDER", { features: ["仮面ライダー"] });
     const choose = (t: GameState, id: string) => act(t, { type: "resolve_effect_choice", playerId: "player1", instanceId: id });
     let s = st(

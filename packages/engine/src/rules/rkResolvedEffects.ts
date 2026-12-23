@@ -72,8 +72,8 @@ function collectEnemyBattleS(
   maxPower?: number,
   sourceCardId?: string,
 ): string[] {
-  return collectEnemyBattleUnits(state, playerId, (cardId, card) => {
-    if (!isSmallUnitOnField(state, cardId)) return false;
+  return collectEnemyBattleUnits(state, playerId, (_cardId, card) => {
+    if (!isSmallUnitOnField(state, card)) return false;
     if (maxPower === undefined) return true;
     return powerCostOf(state, card, 99) <= maxPower;
   }, sourceCardId);

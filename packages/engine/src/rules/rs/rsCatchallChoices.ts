@@ -1,7 +1,10 @@
-import { isLargeUnitOnField, isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
+import { unitFeatures } from "../addedFeatures";
+import { isUnitNow, isLargeUnitOnField, isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
 import type { Category } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import {
+  fieldCategories,
+  unitEffectiveCategories,
   cardCategories,
   effectiveBp,
   getDefinition,
@@ -54,11 +57,11 @@ function unitMatchesFilter(
     return false;
   }
   if (filter.held && !card.commandHeld) return false;
-  if (filter.category && !cardCategories(def).includes(filter.category)) return false;
-  if (filter.requireFeature && !(def.features ?? []).includes(filter.requireFeature)) {
+  if (filter.category && !fieldCategories(state, ownerId, card).includes(filter.category)) return false;
+  if (filter.requireFeature && !unitFeatures(state, ownerId, card).includes(filter.requireFeature)) {
     return false;
   }
-  if (filter.excludeFeature && (def.features ?? []).includes(filter.excludeFeature)) {
+  if (filter.excludeFeature && unitFeatures(state, ownerId, card).includes(filter.excludeFeature)) {
     return false;
   }
   const bp = effectiveBp(state, ownerId, card);
@@ -173,8 +176,7 @@ export function countFieldFeatureUnits(
   let count = 0;
   for (const z of zones) {
     for (const card of player[z]) {
-      const def = getDefinition(state.definitions, card.cardId);
-      if (def?.type === "unit" && (def.features ?? []).includes(feature)) {
+      if (isUnitNow(state, playerId, card) && unitFeatures(state, playerId, card).includes(feature)) {
         count += 1;
       }
     }

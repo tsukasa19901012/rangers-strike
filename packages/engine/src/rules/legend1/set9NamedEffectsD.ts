@@ -6,6 +6,8 @@
  * - 継続効果・誘発（BP、敵軍ラッシュエリアへのアタック、撃破されて捨札になったとき、チャージフェイズにパワーへ置いたとき）。
  * 構成は rules/legend1/set8NamedEffectsD.ts と同じ。
  */
+import { sizeBeforeLeaving } from "../traitsBeforeLeaving";
+import { battleNeighbors } from "../battleLine";
 import { isUnitNow } from "../unitNow";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -180,9 +182,7 @@ export const GORODER_ATTACK_EFFECT_ID = "rs672_goroder_attack";
 
 function applyGoroderAttack(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const selfId = ctx.triggerSourceInstanceId;
-  const battle = state.players[ctx.playerId].battle;
-  const index = selfId ? battle.findIndex((c) => c.instanceId === selfId) : -1;
-  const partner = index > 0 ? battle[index - 1] : undefined;
+  const partner = selfId ? battleNeighbors(state.players[ctx.playerId].battle, selfId).left : undefined;
   if (!partner) return { state, detail: `${GORODER_ATTACK_EFFECT_ID}:no_partner` };
   const maxBp = effectiveBp(state, ctx.playerId, partner);
   const opened = startGenericEnemyUnitChoice(state, {
@@ -385,8 +385,7 @@ export function applySet9DAfterDiscard(
   const pending = getPlayerModifiers(owner).filter((m) => m.kind === "rule" && m.ruleId === LAND_SLICER_RULE && m.scope === "turn");
   if (pending.length === 0) return state;
   if (!owner.discard.some((c) => c.instanceId === ctx.instanceId)) return state;
-  const def = getDefinition(state.definitions, ctx.cardId);
-  if (def?.type !== "unit" || def.size !== "S") return state;
+  if (sizeBeforeLeaving(state, ctx.ownerPlayerId, ctx.instanceId, ctx.cardId) !== "S") return state;
   // 「次に」— この1回で使い終わる（戻すかどうかを問わない。atwiki/page-1427 Q&A A1）。
   const consumed = patchPlayer(state, ctx.ownerPlayerId, (p) => ({
     ...p,

@@ -1104,11 +1104,7 @@ describe("RS catchall full implementation", () => {
       phase: "rush",
       activePlayer: "player1",
       definitions: legendDefinitions,
-      players: {
-        player1: {
-          rush: [inst("RS-281", "self")],
-        },
-      },
+      player1: { rush: [inst("RS-281", "self")] },
     });
     const result = applyGrantKeyword(state, {
       playerId: "player1",

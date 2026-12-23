@@ -53,8 +53,9 @@ const M_UNIT = sUnit("SPEC-M", { name: "Mユニット", size: "M" });
 const CN4 = sUnit("SPEC-CN4", { name: "CN4", comboNumber: 4 });
 const CN5 = sUnit("SPEC-CN5", { name: "CN5", comboNumber: 5 });
 /** ET の L ユニット（追加条件なし）。 */
+const ETMA_L = sUnit("SPEC-ETMAL", { name: "ET MA L", category: ["ET", "MA"], size: "L", bp: 6000 });
 const ET_L = sUnit("SPEC-ETL", { name: "ET L", category: "ET", size: "L", bp: 6000 });
-const SPECS = [BP6000, BP5000, BP4000, M_UNIT, CN4, CN5, ET_L, NOSP_ATTACKER];
+const SPECS = [BP6000, BP5000, BP4000, M_UNIT, CN4, CN5, ET_L, ETMA_L, NOSP_ATTACKER];
 
 function stx(o: Parameters<typeof st>[0] = {}) {
   return st(o, SPECS);
@@ -603,6 +604,12 @@ describe("RS-452 テトラボーイ", () => {
     const s = resolveAll(buster("TST-UNIT-7"), ["TST-UNIT-7:l7"]);
     expect(zoneOf(s, "player2", "TST-UNIT-7:l7")).toBe("battle");
     expect(zoneOf(s, "player2", "RS-216:ex")).toBe("rush");
+  });
+
+  it("RS-452: 【テトラバスター】2つのカテゴリ（ET/MA）を持つ L ユニットも「同カテゴリ」（出典: atwiki/page-788・docs/rules/02-zones-cards.md R-CAT-04）", () => {
+    const s = buster("SPEC-ETMAL");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-452");
+    expect(choiceIds(s)).toEqual(["RS-216:ex", "TST-UNIT-7:l7"]);
   });
 
   it("RS-452: 【テトラバスター】S ユニットの次に出ても発動しない（出典: atwiki/page-788「Lユニットからコンビネーションするとき」）", () => {

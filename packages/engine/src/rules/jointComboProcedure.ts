@@ -1,3 +1,4 @@
+import { battleNeighbors } from "./battleLine";
 import { unitFeatures } from "./addedFeatures";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isSameCardIdentity, type CardDefinition, type Category, type ComboNumber } from "@rangers-strike/cards";
@@ -231,9 +232,7 @@ const jointRWhileEstablishedHandler = {
   apply: (state: GameState, pending: { playerId: PlayerId; sourceCardId: string; sourceInstanceId?: string; effectId: string }) => {
     const rId = pending.sourceInstanceId;
     if (!rId) return state;
-    const battle = state.players[pending.playerId].battle;
-    const index = battle.findIndex((c) => c.instanceId === rId);
-    const left = index > 0 ? battle[index - 1] : undefined;
+    const left = battleNeighbors(state.players[pending.playerId].battle, rId).left;
     if (!left) return state;
     return addJointComboGrant(state, pending.playerId, rId, {
       kind: "r",

@@ -5,6 +5,7 @@
  * - `tryResolveSet4Choice` / `trySkipSet4Choice` / `tryConfirmSet4Choice`: このモジュールが開いた選択の解決。
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { handLookChoice, lookCtx, openDeckLook } from "../deckLook";
@@ -223,8 +224,7 @@ function battleUnitsWithFeature(state: GameState, feature: string): string[] {
   const ids: string[] = [];
   for (const pid of ["player1", "player2"] as const) {
     for (const c of state.players[pid].battle) {
-      const def = getDefinition(state.definitions, c.cardId);
-      if (def?.type === "unit" && (def.features ?? []).includes(feature)) ids.push(c.instanceId);
+      if (isUnitNow(state, pid, c) && unitFeatures(state, pid, c).includes(feature)) ids.push(c.instanceId);
     }
   }
   return ids;
@@ -785,7 +785,7 @@ function beginSliderEvolution(state: GameState, ctx: GrantKeywordContext): GameS
   if (ctx.phasePlayerId !== ctx.playerId) return null;
   // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   const ids = fieldUnits(state, ctx.playerId)
-    .filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnitNow(state, ctx.playerId, c))
+    .filter((c) => isUnitNow(state, ctx.playerId, c))
     .filter((c) => (getDefinition(state.definitions, c.cardId)?.text ?? "").includes(ONE_HOLD_ENTRY_TEXT))
     .map((c) => c.instanceId);
   if (ids.length === 0) return null;

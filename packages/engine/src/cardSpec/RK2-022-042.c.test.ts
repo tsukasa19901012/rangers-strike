@@ -138,6 +138,11 @@ describe("RK-036 仮面ライダーライア", () => {
     expect(canCounter(attacked({ battle: [inst("RK-036", "l")], command: [held("TST-OP-ET", "h0")] }))).toBe(false);
   });
 
+  it("RK-036: 2つのカテゴリを持つカード（XG1-032 ゲキレッド。WB/MA）も「同じカテゴリのカード」として捨札にできる（出典: atwiki/page-181・docs/rules/02-zones-cards.md R-CAT-04）", () => {
+    expect(canCounter(attacked({ battle: [inst("RK-036", "l")], command: [held("XG1-032", "h0")] }))).toBe(true);
+    expect(canCounter(attacked({ battle: [inst("RK-036", "l")], command: [held("XG1-075", "h0")] }))).toBe(false);
+  });
+
   it("RK-036: ライアがいなければ、コマンドがすべてホールド状態のときカウンターは使えない（出典: R-CTR-01・atwiki/page-181「これが自軍バトルエリアにある間」）", () => {
     expect(canCounter(attacked({ command: [held("TST-OP", "h0")] }))).toBe(false);
   });

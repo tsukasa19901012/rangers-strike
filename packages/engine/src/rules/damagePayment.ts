@@ -7,7 +7,7 @@ import type {
   PlayerId,
   PlayerState,
 } from "../types/game";
-import { cardCategories, getDefinition } from "../core/catalog";
+import { currentCommandCategories, cardCategories, getDefinition } from "../core/catalog";
 import { meditationActive } from "../core/createGame";
 import { applyPlayerDamage, removeAt, updatePlayer } from "../core/helpers";
 import { emitDamageAppliedAndResolve } from "../events/emitDamageApplied";
@@ -72,8 +72,7 @@ function akanetakaHoldCommandId(
   const cats = def ? cardCategories(def) : [];
   return state.players[playerId].command.find((c) => {
     if (c.commandHeld) return false;
-    const cdef = getDefinition(state.definitions, c.cardId);
-    return !!cdef && cardCategories(cdef).some((cat) => cats.includes(cat));
+    return currentCommandCategories(state, playerId, c).some((cat) => cats.includes(cat));
   })?.instanceId;
 }
 

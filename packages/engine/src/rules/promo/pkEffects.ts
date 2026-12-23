@@ -151,7 +151,7 @@ registerPromoChoice(
     const pending = state.pendingEffectChoice!;
     const enemyId = opponent(playerId);
     let next = close(state, pending);
-    next = patchPlayer(next, enemyId, (p) => ({ ...p, power: p.power.map((c) => (c.instanceId === instanceId ? { ...c, faceDown: true } : c)) }));
+    next = patchPlayer(next, enemyId, (p) => ({ ...p, power: p.power.map((c) => (c.instanceId === instanceId ? { ...c, faceDown: true } : c)), damage: p.damage + 1 }));
     const log = logFor(state, playerId, pending.sourceCardId, `${MAKKO_POWER}:${instanceId}`);
     const returnIds = makkoReturnIds(next, playerId, meta<MakkoMeta>(pending).f2);
     if (returnIds.length === 0) return { state: proceed(next, pending), log };

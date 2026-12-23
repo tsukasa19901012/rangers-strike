@@ -1,3 +1,4 @@
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
@@ -11,7 +12,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import { xg3SizeNow } from "../xg3/xg3Fields";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, fieldCategories, cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
@@ -463,9 +464,8 @@ CHOICE_RESOLVERS[FIRST_AID_OPPONENT_EFFECT_ID] = resolveFirstAidOpponent;
 /** card の並びのすぐ前（このユニットがコンビネーションした元）が、ライドされたままのコマンドアタッカーか。 */
 function comboFromRiddenAttacker(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === card.instanceId);
-  const before = index >= 0 ? battle.slice(0, index) : battle;
-  const left = before.at(-1);
+  // 自分がライドしているビークルは自分と同じ並びなので、その前の並びを見る。まだ出ていなければ最後の並び。
+  const left = battle.some((c) => c.instanceId === card.instanceId) ? battleNeighbors(battle, card.instanceId).left : battle.at(-1);
   if (!left) return false;
   if (isSameVehicleTextIdentity(left.cardId, "RS-393")) return battle.some((c) => c.mountedOnInstanceId === left.instanceId);
   if (!left.mountedOnInstanceId) return false;
@@ -888,8 +888,7 @@ export function trySet6BOnComboEnter(
   const from = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
   // ビークル（ビークルとして扱っているユニットのカードも）からはコンビネーションしない（rules/unitNow.ts）。
   if (!from || !isUnitNow(state, playerId, from)) return state;
-  const fromDef = getDefinition(state.definitions, from.cardId);
-  const cats = Array.isArray(fromDef?.category) ? fromDef!.category : fromDef?.category ? [fromDef.category] : [];
+  const cats = fieldCategories(state, playerId, from);
   if (!cats.some((c) => c !== "DA")) return state;
   const fromBp = effectiveBp(state, playerId, from);
   const enemyId = opponent(playerId);
@@ -1213,8 +1212,6 @@ export function shifuSubstituteAvailable(state: GameState, playerId: PlayerId, c
   const released = player.command.filter((c) => !c.commandHeld);
   if (released.length < 2) return false;
   return released.some((c) => {
-    const def = getDefinition(state.definitions, c.cardId);
-    const cats = Array.isArray(def?.category) ? def!.category : def?.category ? [def.category] : [];
-    return cats.includes("WB" as never);
+    return currentCommandCategories(state, playerId, c).includes("WB");
   });
 }

@@ -7,8 +7,8 @@
  * CN を持つカード（NC の欄の効果）は NC の成立が必要なので対象外（各カードの実装に任せる）。
  * 自軍ターンに限る文言（「自軍ターン中、」）があれば自軍ターンだけ。アタックしたとき以外（アタックされて勝ったとき）も対象。
  */
-import type { GameState, PlayerId } from "../types/game";
-import { getDefinition } from "../core/catalog";
+import type { CardInstance, GameState, PlayerId } from "../types/game";
+import { unitOnlySize, getDefinition } from "../core/catalog";
 import { opponent, turnPlayerOf } from "../core/helpers";
 import { applyDamageToPlayer } from "./damagePayment";
 import { buildLogEntry } from "../log/formatLog";
@@ -20,7 +20,7 @@ export function resolveDestroyerDamageByText(
   state: GameState,
   winnerOwner: PlayerId,
   winnerCardId: string,
-  destroyedCardId: string,
+  destroyed: CardInstance,
 ): { state: GameState; logs: string[] } {
   const def = getDefinition(state.definitions, winnerCardId);
   if (!def?.text || def.comboNumber !== undefined) return { state, logs: [] };
@@ -28,7 +28,7 @@ export function resolveDestroyerDamageByText(
   if (!m) return { state, logs: [] };
   if (m[1] && state.activePlayer !== winnerOwner) return { state, logs: [] };
   const size = m[3];
-  if (size && getDefinition(state.definitions, destroyedCardId)?.size !== size) return { state, logs: [] };
+  if (size && unitOnlySize(state.definitions, destroyed) !== size) return { state, logs: [] };
   const amount = Number(m[4]);
   const next = applyDamageToPlayer(state, opponent(winnerOwner), amount, {
     kind: "none",

@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { collectXg1TurnEndQueue, openXg1TurnEndEntry } from "./xg1/xg1cEffects";
 import { collectXg6TurnEndQueue, openXg6TurnEndEntry } from "./xg6/xg6Hooks";
 import { clearRk8SeizedFor, collectRk8TurnEndQueue, openRk8TurnEndEntry } from "./rk/rk8UnitEffects";
@@ -97,16 +98,12 @@ function destroyUnitToDiscard(
   };
 }
 
-function isVehicleUnit(state: GameState, cardId: string): boolean {
-  return !!getDefinition(state.definitions, cardId)?.features?.includes("車両");
-}
-
 /**
  * RS-216 の「特徴「車両」を持つ自軍ユニット」か。ライドされていないビークルはユニットではないので数えない。XG3-103【噛みつき】で
  * S ユニットとして扱っているライジンゴーは、ターンを終えるときの判定の時点ではまだ S ユニットなので数える（atwiki/page-385 Q2）。
  */
 function isOwnVehicleFeatureUnit(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  if (!isVehicleUnit(state, card.cardId)) return false;
+  if (!unitFeatures(state, playerId, card).includes("車両")) return false;
   if (getDefinition(state.definitions, card.cardId)?.type !== "vehicle") return true;
   if (isXg3RaijingoUnit(state, card)) return true;
   const p = state.players[playerId];
@@ -121,7 +118,7 @@ function applyExodusTurnEnd(state: GameState, endingPlayerId: PlayerId): GameSta
     if (card.cardId !== "RS-216") continue;
     if (!findUnitInField(nextState, endingPlayerId, card.instanceId)) continue;
     const hasVehicleUnit = units().some(
-      (c) => c.instanceId !== card.instanceId && isOwnVehicleFeatureUnit(nextState, endingPlayerId, c),
+      (c) => isOwnVehicleFeatureUnit(nextState, endingPlayerId, c),
     );
     if (!hasVehicleUnit) {
       nextState = returnUnitToDeckShuffle(nextState, endingPlayerId, card.instanceId);
@@ -146,7 +143,7 @@ function exodusOrderChoice(state: GameState, endingPlayerId: PlayerId): GameStat
   const units = [...player.rush, ...player.battle];
   const exodus = units.find((c) => c.cardId === "RS-216");
   if (!exodus) return null;
-  const vehicles = units.filter((c) => c.instanceId !== exodus.instanceId && isOwnVehicleFeatureUnit(state, endingPlayerId, c));
+  const vehicles = units.filter((c) => isOwnVehicleFeatureUnit(state, endingPlayerId, c));
   if (vehicles.length === 0) return null;
   const surviving = vehicles.filter((c) => !kakuhengeWillDestroy(state, endingPlayerId, c));
   if (surviving.length > 0) return null;
@@ -210,8 +207,7 @@ function applyNoteOtherNcTurnEndEffects(
     if (card.cardId === "RS-281") {
       const hasFemalUnit = allUnits().some((c) => {
         if (c.instanceId === card.instanceId) return false;
-        const d = getDefinition(nextState.definitions, c.cardId);
-        return d?.features?.includes("女");
+        return unitFeatures(nextState, endingPlayerId, c).includes("女");
       });
       if (!hasFemalUnit) {
         const bounced = bounceToHand(nextState, {

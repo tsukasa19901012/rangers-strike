@@ -43,6 +43,7 @@ import {
 } from "./RS5-306-326.helpers";
 import type { GameState } from "../types/game";
 
+const DINO_VEHICLE = sUnit("SPEC-DINO-VEHICLE", { type: "vehicle", features: ["恐竜"], category: "DA" });
 const DINO = sUnit("SPEC-DINO", { bp: 1000, features: ["恐竜"], category: "DA" });
 const DA_S = sUnit("SPEC-DA", { bp: 1000, category: "DA" });
 const HUMANOID = sUnit("SPEC-HUMANOID", { size: "L", bp: 1000, sp: undefined, features: ["人型"] });
@@ -59,7 +60,7 @@ const POLICE_M = sUnit("SPEC-POLICE-M", { size: "M", category: "OT", bp: 4000, f
 const MALE_WB = sUnit("SPEC-MALE-WB", { category: "WB", bp: 1000, features: ["男"] });
 const BP1500 = sUnit("SPEC-1500", { bp: 1500 });
 const BP2500_M = sUnit("SPEC-2500-M", { size: "M", bp: 2500 });
-const SPECS = [DINO, DA_S, HUMANOID, NON_HUMANOID, POLICE_S, POLICE_MINUS, POLICE_M, MALE_WB, BP1500, BP2500_M];
+const SPECS = [DINO, DINO_VEHICLE, DA_S, HUMANOID, NON_HUMANOID, POLICE_S, POLICE_MINUS, POLICE_M, MALE_WB, BP1500, BP2500_M];
 
 /** 「好きな枚数入れてもよい」の確認用に、同名3枚制限に触れない埋め草（各1枚）。 */
 function filler20() {
@@ -347,6 +348,11 @@ describe("RS-317 爆竜カスモシールドン", () => {
     expect(zoneOf(s, "player1", "SPEC-DA:v")).toBe("battle");
     expect(zoneOf(s, "player1", "SPEC-DINO:d1")).toBe("discard");
     expect(zoneOf(s, "player1", "SPEC-DINO:d2")).toBe("discard");
+  });
+
+  it("RS-317: 特徴「恐竜」を持つビークルは「ユニット」ではないので選べない（出典: atwiki/page-442「特徴「恐竜」を持つユニットを2体選び」・R-TGT-01）", () => {
+    const s = shieldCase("SPEC-DA", [inst("SPEC-DINO", "d1"), inst("SPEC-DINO-VEHICLE", "veh")]);
+    expect(choiceIds(s)).toEqual(["RS-317:k", "SPEC-DINO:d1"]);
   });
 
   // 「してもよい」
