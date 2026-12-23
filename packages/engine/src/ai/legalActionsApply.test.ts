@@ -1,13 +1,17 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { allCardsCatalog, expandDeck, type DeckDefinition } from "@rangers-strike/cards";
 import { applyAction } from "../core/applyAction";
 import { createGameForDecks } from "../core/createGame";
 import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import { createStarterGame } from "../verticalSlice/createStarterGame";
 import type { GameState } from "../types/game";
+import { yieldToEventLoop } from "../testing/yieldToEventLoop";
 import { isCpuTurn, pickCpuAction, pickCpuFallbackAction } from "./index";
+
+// 対戦を続けて回すので、テストごとにイベントループへ譲る（vitest の進捗の RPC を待たせない）。
+beforeEach(yieldToEventLoop);
 
 /** arena-decks/<id>.json があればそのデッキ、なければスターター。 */
 function deckSide(id: string) {
