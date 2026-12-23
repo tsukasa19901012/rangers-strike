@@ -161,6 +161,7 @@ import { openXg1bSakanamaru, xg1bOnAttackDeclared } from "../rules/xg1/xg1bEffec
 import { xg1cBlackFangOnRide, xg1cOnAttackDeclared } from "../rules/xg1/xg1cEffects";
 import { openAttackRevealSwaps, registerAttackRerun } from "../rules/attackRevealSwaps";
 import { applyXg3AfterAction } from "../rules/xg3/xg3Effects";
+import { xg3OnAttackEffectApplies } from "../rules/xg3/xg3eEffects";
 import { gatedAfterAction } from "../rules/setHookGates";
 import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "../rules/deckSearchReveal";
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
@@ -591,15 +592,18 @@ function continueAttackAfterDeclaration(
       findInZone(attacker, "rush", pending.attackerInstanceId);
     let afterOnAttack = battleState;
     if (found) {
+      // バトル相手を見る効果（XG3-093【ソニックプレッシャー】）のため、アタックの続きを先に state に置いてから解決する。
       const fx = tryResolveDslTriggeredEffects({
-        state: battleState,
+        state: { ...battleState, deferredAttack: { battle: marked, wingAttackFromRush } },
         cardId: found.card.cardId,
         instanceId: pending.attackerInstanceId,
         playerId,
         phasePlayerId: pending.phasePlayerId,
         triggerType: "on_attack",
+        effectFilter: (e) => xg3OnAttackEffectApplies(battleState, pending, e.id),
       });
-      afterOnAttack = fx.logs.length > 0 ? { ...fx.state, log: [...fx.state.log, ...fx.logs] } : fx.state;
+      afterOnAttack = { ...fx.state, deferredAttack: undefined };
+      if (fx.logs.length > 0) afterOnAttack = { ...afterOnAttack, log: [...afterOnAttack.log, ...fx.logs] };
       // RS-529【電撃剣スーパーサンダーボルト】「これがアタックまたはストライクしたとき」（DSL は on_strike だけ）。
       afterOnAttack = applyThunderboltSword(afterOnAttack, playerId, found.card.cardId);
     }

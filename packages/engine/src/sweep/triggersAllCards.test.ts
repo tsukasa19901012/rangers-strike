@@ -10,7 +10,8 @@
  * 見ること: 止まらない・合法手が断られない・例外が出ない（全部）。撃破とターン終了は、そのカードの選択が出るか、ログに
  * そのカードの効果の行が残るか、効果の無いユニットに置きかえた盤面と結果（カードの置き場所・ダメージ）が違うこと
  * （条件を満たさない等で何も起きないカードは下の一覧）。同じ効果が 2 回解決されない（撃破時の効果の行が 1 枚に 2 種類出ない）。
- * アタックの効果は BP の変化が多く結果を比べられないので、止まらないことだけを見る（BP はカード仕様テストの役目）。
+ * アタックの効果は BP の変化が多く結果を比べられないので、止まらないことと、文面に無いのに敵軍ユニットがコマンドゾーンに置かれないことを
+ * 見る（BP はカード仕様テストの役目）。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
 import { describe, expect, it } from "vitest";
@@ -20,7 +21,7 @@ import { checkAttack, checkDestroyed, checkTurnEnd, destroyTurn, movementSignatu
 
 const DESTROY = /(?<!ユニットは、)これが撃破されて捨札にな(った|る)(とき|時)/;
 const TURN_END = /自分がターンを終えるとき/;
-const ATTACK = /(これ|このユニット)(が|は)アタックする(とき|時)/;
+const ATTACK = /(これ|このユニット)(が|は)([^。、]*(に|で))?アタックする(とき|時)/;
 const text = (c: CardDefinition) => (c.text ?? "").normalize("NFKC");
 
 /** この盤面では何も起きない（条件を満たさない・別の効果の後半等）「撃破されて捨札になったとき」。 */
@@ -151,6 +152,11 @@ describe("全カードの撃破時・ターン終了時・アタック時の効�
         const o = checkAttack(u, policy);
         if (o.kind === "error") bad.push(`${u.id} ${u.name}: ${o.why}`);
         else if (o.kind === "not-offered" && !CANNOT_ENTER[u.id]) bad.push(`${u.id} ${u.name}: アタックできない`);
+        // 文面に「コマンドゾーン」が無いのに、敵軍ユニットがコマンドゾーンに置かれない（XG3-093 の「ホールドしてもよい」。2026-12-23 の報告）。
+        else if (o.start && o.state && !/コマンドゾーン|持ち主のゾーン/.test(text(u))) {
+          const field = new Set([...o.start.players.player2.battle, ...o.start.players.player2.rush].map((c) => c.instanceId));
+          if (o.state.players.player2.command.some((c) => field.has(c.instanceId))) bad.push(`${u.id} ${u.name}: 敵軍ユニットがコマンドゾーンに置かれた`);
+        }
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);

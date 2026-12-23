@@ -1,5 +1,5 @@
 /**
- * 敵軍のカードを「選んで」いない効果の選択（「すべて」「好きな順に並べ替える」。候補は出す順・並べる順）。
+ * 敵軍のカードを「選んで」いない効果の選択（「すべて」「好きな順に並べ替える」「バトル相手」。候補は出す順・並べる順・バトル相手）。
  * 「相手に選ばれない」（rules/pendingChoices.ts withoutOpponentProtectedTargets）も RK-016 ミラーワールドの「選べない」
  * （rules/mirrorWorldSelection.ts）も効かない。
  */
@@ -10,4 +10,6 @@ export const NOT_CHOOSING_EFFECT_IDS: ReadonlySet<string> = new Set([
   "swan_wing_order",
   "rk286_battle_reset",
   "rk305_special_destroy",
+  // 「バトル相手のユニットをホールド」（XG3-093）。相手はアタックで決まっていて、効果では選ばない。
+  "xg3093_sonic_pressure",
 ]);
