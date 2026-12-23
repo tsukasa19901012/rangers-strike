@@ -1823,6 +1823,8 @@ export type EffectRushSourceZone = "command" | "hand" | "discard" | "power" | "d
 export type PendingEffectRush = {
   /** 効果ラッシュの選択を開いたときに後ろで待っていた選択（RS-558 のドロー等）。効果ラッシュを終えたら開く。 */
   resumeChoice?: PendingEffectChoice;
+  /** 効果ラッシュを終えたら続ける「ラッシュしたとき」（2枚目の RS-180 ライドラプター。rules/onRushUnitEffects.ts）。 */
+  resumeTriggers?: EffectRushTrigger[];
   /** 出すユニットの持ち主。 */
   playerId: PlayerId;
   phasePlayerId: PlayerId;

@@ -35,6 +35,10 @@ function hasInArea(state: Board, playerId: PlayerId, cardId: string): boolean {
   return areaCards(state, playerId).some((c) => isSameCardIdentity(c.cardId, cardId));
 }
 
+function countInArea(state: Board, playerId: PlayerId, cardId: string): number {
+  return areaCards(state, playerId).filter((c) => isSameCardIdentity(c.cardId, cardId)).length;
+}
+
 /** 印刷されたカテゴリ（1つなら文字列のこともある）。 */
 function printedCategories(state: Board, cardId: string): string[] {
   const cat = getDefinition(state.definitions, cardId)?.category as string | string[] | undefined;
@@ -165,12 +169,12 @@ export function xg2BlocksBattleEntry(state: Board, playerId: PlayerId, unit: Pic
 
 /**
  * XG2-083 宇宙刑事ギャバン「※これが自軍エリアにある間、特徴「宇宙刑事」を持つ自軍ユニットは、アタックされるとき、BP+1000される」（atwiki/page-981）。
- * ギャバンが何枚あっても1回分（同じ能力を重ねて得ない）。かわりにバトルするユニットはアタックされていないので上がらない。
+ * 自軍エリアのギャバン1体ごとに重複する（R-CONT-01）。かわりにバトルするユニットはアタックされていないので上がらない。
  */
 function xg2GavanDefenderBonus(state: GameState, owner: PlayerId, defender: CardInstance): number {
-  if (!hasInArea(state, owner, "XG2-083")) return 0;
-  if (getDefinition(state.definitions, defender.cardId)?.type !== "unit") return 0;
-  return unitFeatures(state, owner, defender).includes("宇宙刑事") ? 1000 : 0;
+  const gavans = countInArea(state, owner, "XG2-083");
+  if (gavans === 0 || getDefinition(state.definitions, defender.cardId)?.type !== "unit") return 0;
+  return unitFeatures(state, owner, defender).includes("宇宙刑事") ? 1000 * gavans : 0;
 }
 
 /** XG2-093 ソルドーザー【道路封鎖】「これが自軍バトルエリアにある間、自軍コマンドゾーンのカードは、相手の効果で選ばれない。」（keywords/effectTargetability.ts）。 */
@@ -236,7 +240,8 @@ export function xg2ReturnToRushBlocked(state: Pick<GameState, "players" | "defin
 
 /**
  * XG2-007 ランドガンマ【ガンマカノン砲】「これが自軍エリアにある間、カテゴリを2つ以上持つ自軍Mユニットは次の能力を得る⇒アタックされるとき、
- * カテゴリを2つ以上持つ自軍コマンド1つにつきBP＋3000される。」（atwiki/page-1789）。ランドガンマが何枚あっても1回分（同じ能力を重ねて得ない）。
+ * カテゴリを2つ以上持つ自軍コマンド1つにつきBP＋3000される。」（atwiki/page-1789）。自軍エリアのランドガンマ1体ごとに重複する
+ * （R-CONT-01。「次の能力を得る⇒…BP+」の形も、公式 Q&A のヘルサターン総統・ロボタフは「重複します」）。
  * かわりにバトルするユニットはアタックされていないので上がらない。
  */
 export function xg2DefenderBattleBonus(state: GameState, pending: PendingBattle, owner: PlayerId, defender: CardInstance): number {
@@ -245,11 +250,12 @@ export function xg2DefenderBattleBonus(state: GameState, pending: PendingBattle,
 }
 
 function xg2LandGammaBonus(state: GameState, owner: PlayerId, defender: CardInstance): number {
-  if (!hasInArea(state, owner, "XG2-007")) return 0;
+  const gammas = countInArea(state, owner, "XG2-007");
+  if (gammas === 0) return 0;
   if (getDefinition(state.definitions, defender.cardId)?.type !== "unit" || unitSizeOf(state.definitions, defender) !== "M") return 0;
   const zone = state.players[owner].rush.some((c) => c.instanceId === defender.instanceId) ? "rush" : "battle";
   if ((unitEffectiveCategories(state, owner, defender, zone) as string[]).length < 2) return 0;
-  return 3000 * xg2MultiCategoryCommands(state, owner);
+  return 3000 * gammas * xg2MultiCategoryCommands(state, owner);
 }
 
 /** 「自軍合体ユニットまたは自軍「X」1体を捨札にする」（XG2-012 牙大王・XG2-017 大連王）。 */

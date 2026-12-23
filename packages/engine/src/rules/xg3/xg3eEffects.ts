@@ -238,8 +238,13 @@ UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) 
   const ctx = { state, playerId: rusherPlayerId };
   if (!cardHasKeyword(state.definitions, rushed.cardId, "register", ctx) && !cardHasKeyword(state.definitions, rushed.cardId, "wing", ctx)) return state;
   const ownerId = opponent(rusherPlayerId);
+  return openHardock(state, ownerId, rusherPlayerId, rushedInstanceId, phasePlayerId, state.players[ownerId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG3-088")).map((c) => c.instanceId));
+});
+
+/** 手札のビーザック（handIds）から1枚選ぶ選択を開く。1枚出したら、残りの分も続けて尋ねる（手札のこれ1枚ごとに発動する。R-TIME-05・R-TIME-03）。 */
+function openHardock(state: GameState, ownerId: PlayerId, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId, handIds: string[]): GameState {
   if (releasedCommandIds(state, ownerId, "DA").length === 0) return state;
-  const ids = state.players[ownerId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG3-088")).map((c) => c.instanceId);
+  const ids = handIds.filter((id) => state.players[ownerId].hand.some((c) => c.instanceId === id));
   if (ids.length === 0) return state;
   return openAfter(state, {
     ...base({ playerId: ownerId, phasePlayerId }, "XG3-088"),
@@ -250,13 +255,13 @@ UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) 
     optional: true,
     xg3Meta: { targetInstanceId: rushedInstanceId, ownerId: rusherPlayerId },
   });
-});
+}
 CHOICE_SKIPPERS[HARDOCK_EFFECT_ID] = skipThen();
 CHOICE_RESOLVERS[HARDOCK_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = close(state, pending);
   const ctx: BaseCtx = { playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: instanceId };
-  const held = holdThen(next, ctx, "XG3-088", HARDOCK_HOLD_EFFECT_ID, releasedCommandIds(next, playerId, "DA"), 1, { xg3Meta: pending.xg3Meta, resumeChoice: pending.resumeChoice });
+  const held = holdThen(next, ctx, "XG3-088", HARDOCK_HOLD_EFFECT_ID, releasedCommandIds(next, playerId, "DA"), 1, { xg3Meta: { ...pending.xg3Meta, picked: pending.validInstanceIds.filter((id) => id !== instanceId) }, resumeChoice: pending.resumeChoice });
   return { state: held, log: logFor(state, playerId, "XG3-088", `${HARDOCK_EFFECT_ID}:${instanceId}`) };
 };
 HOLD_COMPLETERS[HARDOCK_HOLD_EFFECT_ID] = (state, pending) => {
@@ -267,7 +272,9 @@ HOLD_COMPLETERS[HARDOCK_HOLD_EFFECT_ID] = (state, pending) => {
   next = { ...next, log: [...next.log, logFor(state, pending.playerId, "XG3-088", `${HARDOCK_HOLD_EFFECT_ID}:${target ?? ""}`)] };
   // 敵軍ユニットのホールドまでが1つの効果。出したことによる誘発はその後に通す。
   const rushed = finalizeEffectRush(next, pending.playerId, [self], pending.phasePlayerId);
-  return proceed({ ...rushed.state, log: [...rushed.state.log, ...rushed.logs] }, pending);
+  next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
+  if (target) next = openHardock(next, pending.playerId, pending.xg3Meta?.ownerId ?? opponent(pending.playerId), target, pending.phasePlayerId, pending.xg3Meta?.picked ?? []);
+  return proceed(next, pending);
 };
 
 // ---------------------------------------------------------------------------

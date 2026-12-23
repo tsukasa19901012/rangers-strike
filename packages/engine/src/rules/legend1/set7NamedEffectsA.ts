@@ -797,21 +797,25 @@ CHOICE_SKIPPERS[TETRA_BUSTER_EFFECT_ID] = simpleSkip("RS-452");
 
 function openTetraBoyReturn(state: GameState, enteringPlayerId: PlayerId, entered: CardInstance): GameState {
   const ownerId = opponent(enteringPlayerId);
-  const boys = state.players[ownerId].battle.filter((c) => c.cardId === "RS-452");
+  const boys = state.players[ownerId].battle.filter((c) => c.cardId === "RS-452").map((c) => c.instanceId);
   if (boys.length === 0) return state;
   if (!state.players[enteringPlayerId].battle.some((c) => c.instanceId === entered.instanceId)) return state;
   if (effectiveBp(state, enteringPlayerId, entered) < 6000) return state;
-  return openEffectChoice(state, {
-    playerId: ownerId,
+  return openEffectChoice(state, tetraBoyChoice(ownerId, enteringPlayerId, boys));
+}
+
+function tetraBoyChoice(playerId: PlayerId, phasePlayerId: PlayerId, boys: string[]): PendingEffectChoice {
+  return {
+    playerId,
     effectId: TETRA_BOY_RETURN_EFFECT_ID,
     sourceCardId: "RS-452",
-    sourceInstanceId: boys[0]!.instanceId,
+    sourceInstanceId: boys[0]!,
     kind: "select_unit",
-    phasePlayerId: enteringPlayerId,
-    validInstanceIds: boys.map((c) => c.instanceId),
+    phasePlayerId,
+    validInstanceIds: boys,
     selectCount: 1,
     optional: true,
-  });
+  };
 }
 
 CHOICE_RESOLVERS[TETRA_BOY_RETURN_EFFECT_ID] = (state, playerId, instanceId) => {
@@ -823,7 +827,13 @@ CHOICE_RESOLVERS[TETRA_BOY_RETURN_EFFECT_ID] = (state, playerId, instanceId) => 
     battle: p.battle.filter((c) => c.instanceId !== instanceId),
     rush: [...p.rush, card],
   }));
-  return { state: finish(next, pending), log: logFor(state, playerId, "RS-452", `${TETRA_BOY_RETURN_EFFECT_ID}:return`) };
+  const log = logFor(state, playerId, "RS-452", `${TETRA_BOY_RETURN_EFFECT_ID}:return`);
+  // 「これをラッシュエリアに戻してもよい」は1体ごとに発動する（R-TIME-05）。残りのテトラボーイも続けて戻すか選ぶ。
+  const rest = pending.validInstanceIds.filter((id) => next.players[playerId].battle.some((c) => c.instanceId === id));
+  if (rest.length > 0) {
+    return { state: openEffectChoice({ ...next, pendingEffectChoice: undefined }, { ...tetraBoyChoice(playerId, pending.phasePlayerId, rest), resumeChoice: pending.resumeChoice }), log };
+  }
+  return { state: finish(next, pending), log };
 };
 CHOICE_SKIPPERS[TETRA_BOY_RETURN_EFFECT_ID] = simpleSkip("RS-452");
 

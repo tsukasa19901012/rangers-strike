@@ -1,10 +1,13 @@
-import type { GameState, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { cardName } from "../core/catalog";
 import { unitFeatures } from "./addedFeatures";
 import { findInZone } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { getCardDslDocument } from "../dsl/effectLookup";
+import { registerChoiceRefresher } from "./choiceRefreshers";
 import { startSelectHandChoice } from "./pendingChoices";
+
+const FORMATION_REFRESH_KEY = "rs296_formation_deploy";
 
 function cardHasFormationDeploy(cardId: string): boolean {
   const doc = getCardDslDocument(cardId);
@@ -34,27 +37,41 @@ export function tryFormationDeployOnRush(
   if (!unitFeatures(state, rusherPlayerId, rushed).includes("航空機")) return { state, logs: [] };
 
   const rushedName = cardName(state.definitions, rushed.cardId);
-  for (const carrier of player.rush) {
-    if (carrier.instanceId === rushedInstanceId) continue;
-    if (!cardHasFormationDeploy(carrier.cardId)) continue;
-
-    const withChoice = startSelectHandChoice(state, {
-      playerId: rusherPlayerId,
-      effectId: "geki_e7b7a8",
-      sourceCardId: carrier.cardId,
-      sourceInstanceId: carrier.instanceId,
-      phasePlayerId,
-      cardName: rushedName,
-      optional: true,
-    });
-    if (!withChoice) continue;
+  const carriers = player.rush.filter((c) => c.instanceId !== rushedInstanceId && cardHasFormationDeploy(c.cardId));
+  const choiceOf = (carrier: CardInstance) => ({
+    playerId: rusherPlayerId,
+    effectId: "geki_e7b7a8",
+    sourceCardId: carrier.cardId,
+    sourceInstanceId: carrier.instanceId,
+    phasePlayerId,
+    cardName: rushedName,
+    optional: true,
+  });
+  const first = carriers[0];
+  const withChoice = first ? startSelectHandChoice(state, choiceOf(first)) : null;
+  if (first && withChoice?.pendingEffectChoice) {
+    // 自軍ラッシュエリアのこれ1体ごとに発動する（R-TIME-05）。2体目からは、前の1体の分を出したあとの手札から選ぶ。
+    const { cardName: _name, ...rest } = choiceOf(first);
+    const more = carriers.slice(1).reduceRight<PendingEffectChoice | undefined>(
+      (resumeChoice, carrier) => ({
+        ...rest,
+        sourceCardId: carrier.cardId,
+        sourceInstanceId: carrier.instanceId,
+        kind: "select_hand",
+        validInstanceIds: [],
+        selectCount: 1,
+        refreshOnOpen: { key: FORMATION_REFRESH_KEY, sameCardIds: [rushedInstanceId] },
+        resumeChoice,
+      }),
+      undefined,
+    );
     return {
-      state: withChoice,
+      state: more ? { ...withChoice, pendingEffectChoice: { ...withChoice.pendingEffectChoice, resumeChoice: more } } : withChoice,
       logs: [
         buildLogEntry(
           rusherPlayerId,
           "named_effect",
-          carrier.cardId,
+          first.cardId,
           state.definitions,
           "choice:formation_deploy",
         ),
@@ -64,3 +81,21 @@ export function tryFormationDeployOnRush(
 
   return { state, logs: [] };
 }
+
+// 2体目からのバラクティカ: ラッシュしたユニット（sameCardIds）と同じカード名の、いまの手札のカードから選ぶ。
+registerChoiceRefresher(FORMATION_REFRESH_KEY, (state, choice) => {
+  const player = state.players[choice.playerId];
+  const rushedId = choice.refreshOnOpen?.sameCardIds?.[0];
+  const rushed = [...player.rush, ...player.battle, ...player.discard, ...player.hand, ...player.command, ...player.power, ...player.deck].find((c) => c.instanceId === rushedId);
+  if (!rushed) return null;
+  const { resumeChoice: _resume, ...params } = choice;
+  const opened = startSelectHandChoice({ ...state, pendingEffectChoice: undefined }, {
+    playerId: params.playerId,
+    effectId: params.effectId,
+    sourceCardId: params.sourceCardId,
+    sourceInstanceId: params.sourceInstanceId ?? "",
+    phasePlayerId: params.phasePlayerId,
+    cardName: cardName(state.definitions, rushed.cardId),
+  })?.pendingEffectChoice;
+  return opened ? { ...choice, validInstanceIds: opened.validInstanceIds } : null;
+});

@@ -2,6 +2,7 @@
  * クロスギャザー プロモーションカード XP-017〜XP-032 のカード固有の効果（cardSpec XP-017-032 の監査）。
  * 起点は DSL の grant_keyword（`promo::XP-NNN::name`。rules/promo/promoRegistry.ts）。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -103,12 +104,12 @@ registerPromoKeywordGrant((state, ownerId, unit, keyword) => {
 // 「カテゴリを2つ以上持つSユニットのうち、MAを持つSユニットは次の能力を得る⇒このユニットは敵軍ターン中BP+1000され、MAのオペレーション
 //  カードを使用するためのコマンドとしてホールドできる。」（atwiki/page-2127）
 // どちらの常駐置き場にあっても、お互いのユニットが得る（カード評価「自分だけでなく相手も効果の対象」）。2つの能力は独立（公式コラム）。
-// 同じ能力を2枚の護星天使から得ても1回分（BP+1000）。カテゴリ・サイズは今のもので見る。コマンド扱いは「リードMA」と同じ処理（rules/callLead.ts）。
+// BP+1000 は両軍の常駐の護星天使1枚ごとに重複する（R-CONT-01）。カテゴリ・サイズは今のもので見る。コマンド扱いは「リードMA」と同じ処理（rules/callLead.ts）。
 
 const GOSEI_ANGEL_ID = "XP-020";
 
-function goseiAngelActive(state: GameState): boolean {
-  return (["player1", "player2"] as const).some((pid) => state.players[pid].operation.some((c) => isSameCardIdentity(c.cardId, GOSEI_ANGEL_ID)));
+function goseiAngels(state: GameState): number {
+  return (["player1", "player2"] as const).reduce((n, pid) => n + state.players[pid].operation.filter((c) => isSameCardIdentity(c.cardId, GOSEI_ANGEL_ID)).length, 0);
 }
 
 function goseiAngelTarget(state: GameState, ownerId: PlayerId, unit: CardInstance): boolean {
@@ -117,12 +118,13 @@ function goseiAngelTarget(state: GameState, ownerId: PlayerId, unit: CardInstanc
 }
 
 registerPromoBpBonus((state, playerId, unit) => {
-  if (!goseiAngelActive(state) || turnPlayerOf(state) === playerId) return 0;
+  const angels = goseiAngels(state);
+  if (angels === 0 || turnPlayerOf(state) === playerId) return 0;
   const onField = state.players[playerId].battle.some((c) => c.instanceId === unit.instanceId) || state.players[playerId].rush.some((c) => c.instanceId === unit.instanceId);
-  return onField && goseiAngelTarget(state, playerId, unit) ? 1000 : 0;
+  return onField && goseiAngelTarget(state, playerId, unit) ? 1000 * angels : 0;
 });
 
-registerPromoKeywordGrant((state, ownerId, unit, keyword) => keyword === "lead_MA" && goseiAngelActive(state) && goseiAngelTarget(state, ownerId, unit));
+registerPromoKeywordGrant((state, ownerId, unit, keyword) => keyword === "lead_MA" && goseiAngels(state) > 0 && goseiAngelTarget(state, ownerId, unit));
 
 // ---------------------------------------------------------------------------
 // XP-021 ファイナルカメンアタックフォームライド（オペレーション）
@@ -425,26 +427,37 @@ registerPromoAfterAction(
           !(after.resolvingOperations ?? []).some((e) => e.card.instanceId === c.instanceId),
       );
       if (finished.length === 0) continue;
-      out.push({ kind: SUMMON, playerId: pid, sourceInstanceId: holders[0]!.instanceId, phasePlayerId: turnPlayerOf(after) });
+      // 手札のこれ1枚ごとに発動する（R-TIME-05）。1枚目を出し終えたら、残り（data.rest）を続けて尋ねる。
+      out.push({ kind: SUMMON, playerId: pid, sourceInstanceId: holders[0]!.instanceId, phasePlayerId: turnPlayerOf(after), data: { rest: holders.slice(1).map((c) => c.instanceId) } });
     }
     return out;
   },
-  (state, trigger) => {
-    const self = state.players[trigger.playerId].hand.find((c) => c.instanceId === trigger.sourceInstanceId);
-    if (!self) return null;
-    const ids = summonFirsts(state, trigger.playerId);
-    if (ids.length === 0) return null;
-    return {
-      ...base({ playerId: trigger.playerId, phasePlayerId: trigger.phasePlayerId, sourceInstanceId: self.instanceId }, self.cardId),
-      effectId: SUMMON,
-      kind: "select_command",
-      validInstanceIds: ids,
-      selectedInstanceIds: [],
-      selectCount: 1,
-      optional: true,
-    };
-  },
+  (state, trigger) => summonChoice(state, trigger.playerId, trigger.phasePlayerId, [trigger.sourceInstanceId, ...((trigger.data?.rest as string[] | undefined) ?? [])]),
 );
+
+/** 手札のワンダーゴセイグレート（handIds）の先頭の1枚で発動する選択。残りは promoMeta.rest に持たせる。 */
+function summonChoice(state: GameState, playerId: PlayerId, phasePlayerId: PlayerId, handIds: string[]): PendingEffectChoice | null {
+  const [self, ...rest] = handIds.flatMap((id) => state.players[playerId].hand.filter((c) => c.instanceId === id));
+  const ids = summonFirsts(state, playerId);
+  if (!self || ids.length === 0) return null;
+  return {
+    ...base({ playerId, phasePlayerId, sourceInstanceId: self.instanceId }, self.cardId),
+    effectId: SUMMON,
+    kind: "select_command",
+    validInstanceIds: ids,
+    selectedInstanceIds: [],
+    selectCount: 1,
+    optional: true,
+    promoMeta: { rest: rest.map((c) => c.instanceId) },
+  };
+}
+
+// 2枚目からは、前の1枚でホールドしたコマンドを除いて選び直す。
+registerWaitingChoiceRefresher(SUMMON, (state, choice) => {
+  if (!state.players[choice.playerId].hand.some((c) => c.instanceId === choice.sourceInstanceId)) return null;
+  const ids = summonFirsts(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 registerPromoChoice(
   SUMMON,
@@ -458,7 +471,7 @@ registerPromoChoice(
         validInstanceIds: summonPartners(state, playerId, instanceId),
         selectedInstanceIds: [],
         optional: true,
-        promoMeta: { first: instanceId },
+        promoMeta: { ...pending.promoMeta, first: instanceId },
       }),
       log: logFor(state, playerId, pending.sourceCardId, `${SUMMON}:${instanceId}`),
     };
@@ -496,9 +509,12 @@ registerPromoChoice(
     const rushed = !next.players[playerId].hand.some((c) => c.instanceId === self.instanceId);
     const enemyId = opponent(playerId);
     const ops = next.players[enemyId].discard.filter((c) => getDefinition(next.definitions, c.cardId)?.type === "operation").map((c) => c.instanceId);
-    if (!rushed || ops.length === 0) return { state: proceed(next, pending), log };
+    // 2枚目（あれば）は、1枚目のダメージを終えてから。
+    const second = summonChoice(next, playerId, pending.phasePlayerId, (pending.promoMeta?.rest as string[] | undefined) ?? []);
+    if (!rushed || ops.length === 0) return { state: proceed(second ? openAfter(next, second) : next, pending), log };
+    const damage: PendingEffectChoice = { ...pending, effectId: SUMMON_DAMAGE, kind: "select_unit", validInstanceIds: ops, selectedInstanceIds: [], selectCount: 1, optional: true, promoMeta: undefined };
     return {
-      state: openAfter(next, { ...pending, effectId: SUMMON_DAMAGE, kind: "select_unit", validInstanceIds: ops, selectedInstanceIds: [], selectCount: 1, optional: true, promoMeta: undefined }),
+      state: openAfter(next, second ? { ...damage, resumeChoice: { ...second, resumeChoice: pending.resumeChoice } } : damage),
       log,
     };
   },

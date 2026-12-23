@@ -291,7 +291,9 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
   // RS-180 ライドラプター（自軍コマンドをホールドして S ユニットをラッシュしたとき）。
-  runOrDefer("ride_raptor");
+  // 常駐置き場のこれ1枚ごとに発動する（R-TIME-05）。2枚目からは、前の1枚の分のラッシュを終えてから尋ねる。
+  const raptors = Math.max(1, nextState.players[ownerPlayerId].operation.filter((c) => c.cardId === "RS-180").length);
+  for (let i = 0; i < raptors; i += 1) runOrDefer("ride_raptor");
   // RS-299 VRVマスター【乗ってみないか？】: 自分が S ユニットをラッシュするたび。
   nextState = applyVrvMasterOnRush(nextState, ownerPlayerId, instanceId);
   nextState = cut(nextState);
@@ -410,6 +412,20 @@ export function runDeferredOtherRushSteps(
   for (let i = 0; i < steps.length; i += 1) {
     if (next.pendingEffectChoice) {
       next = deferOtherRushSteps(next, ctx, entry.otherRushSteps.zone, steps.slice(i));
+      break;
+    }
+    if (steps[i] === "ride_raptor" && next.pendingEffectRush) {
+      // 前の RS-180 の効果のラッシュがまだ終わっていない。終えてから続ける（rules/effectRush.ts finishEffectRush）。
+      // 同じユニットの「ラッシュされたとき」の窓も、その後に回す（R-TIME-01）。
+      const queue = next.effectRushTriggerQueue ?? [];
+      const own = queue.filter((t) => t.instanceId === ctx.instanceId);
+      const others = queue.filter((t) => t.instanceId !== ctx.instanceId);
+      const waiting = deferOtherRushSteps({ ...next, effectRushTriggerQueue: own }, ctx, entry.otherRushSteps.zone, steps.slice(i)).effectRushTriggerQueue ?? [];
+      next = {
+        ...next,
+        effectRushTriggerQueue: others.length > 0 ? others : undefined,
+        pendingEffectRush: { ...next.pendingEffectRush, resumeTriggers: [...(next.pendingEffectRush.resumeTriggers ?? []), ...waiting] },
+      };
       break;
     }
     const r = runOtherRushStep(next, steps[i]!, ctx);
