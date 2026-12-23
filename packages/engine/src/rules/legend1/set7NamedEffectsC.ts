@@ -6,6 +6,7 @@
  * - 他の処理から呼ぶ誘発の起点（NC の発動前・ストライクしたとき・ラッシュされたとき・ターンを終えるとき・撃破時など）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
 import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
@@ -21,7 +22,7 @@ import { opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
-import { applyConfirmEffectChoice, applyUnitLeave, openEffectChoice } from "../pendingChoices";
+import { appendResumeChoice, applyConfirmEffectChoice, applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
 import { findCardInField } from "../fieldLookup";
 import { unitFeatures } from "../addedFeatures";
@@ -992,13 +993,13 @@ export function openProphecyOnEnemyRush(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): GameState {
-  if (state.pendingEffectChoice) return state;
   if (phasePlayerId !== rusherPlayerId) return state;
   const ownerId = opponent(rusherPlayerId);
   const owner = state.players[ownerId];
   const mamas = [...owner.battle, ...owner.rush].filter((c) => c.cardId === "RS-490");
   if (mamas.length === 0 || owner.deck.length === 0) return state;
-  if (!state.players[rusherPlayerId].rush.some((c) => c.instanceId === rushedInstanceId)) return state;
+  // ラッシュされたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
+  if (!rushedUnitView(state, rusherPlayerId, rushedInstanceId)) return state;
   if (fieldUnits(state, ownerId).length >= fieldUnits(state, rusherPlayerId).length) return state;
   let choice: PendingEffectChoice | undefined;
   for (const mama of [...mamas].reverse()) {
@@ -1015,6 +1016,8 @@ export function openProphecyOnEnemyRush(
       ...(choice ? { resumeChoice: choice } : {}),
     };
   }
+  // 同じラッシュに反応したほかのカード（RS-318【出動指令】等）の選択が開いていれば、その後に尋ねる。
+  if (state.pendingEffectChoice) return { ...state, pendingEffectChoice: appendResumeChoice(state.pendingEffectChoice, choice!) };
   return { ...state, pendingEffectChoice: choice, activePlayer: ownerId };
 }
 
@@ -1022,8 +1025,8 @@ CHOICE_RESOLVERS[PROPHECY_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const rusherId = opponent(playerId);
-  const rushed = findCardInField(state, pending.selectedInstanceIds?.[0] ?? "");
-  const rushedFeatures = rushed ? unitFeatures(state, rusherId, rushed.card) : [];
+  const rushed = rushedUnitView(state, rusherId, pending.selectedInstanceIds?.[0] ?? "");
+  const rushedFeatures = rushed ? unitFeatures(rushed.view, rusherId, rushed.card) : [];
   let next = close(state, pending);
   const top = next.players[playerId].deck[0];
   if (!top) return { state: proceed(next, pending) };

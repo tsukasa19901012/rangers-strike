@@ -7,14 +7,15 @@
  * ルール: R-RUSH-20 — 効果でラッシュエリアに出すのにコマンドのホールドは不要（RS-318 Q1）。
  * ルール: R-ADD-02 — 「－」も「追加条件を持つ」（RS-318 Q3）。
  */
+import { rushedUnitView } from "./rushedUnitView";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { recordReveal } from "./revealNotice";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { cardName, getDefinition, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
-import { openEffectChoice } from "./pendingChoices";
-import { findInZone, opponent, updatePlayer } from "../core/helpers";
+import { appendResumeChoice, openEffectChoice } from "./pendingChoices";
+import { opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { finalizeEffectRush } from "../events/emitUnitRushed";
 
@@ -34,11 +35,11 @@ export function tryDispatchOrderOnEnemyRush(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): GameState {
-  if (state.pendingEffectChoice) return state;
-  const rushed = findInZone(state.players[rusherPlayerId], "rush", rushedInstanceId);
+  // ラッシュされたユニットが先に場を離れていても（同じプレイヤーの RS-279【サイカッター】で撃破された等）発動する（rules/rushedUnitView.ts）。
+  const rushed = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
   if (!rushed) return state;
   // 効果で追加されたカテゴリ（RS-339 闇のヤイバ【闇への誘い】の DA 等）も含める（faq-card-5 RS-318 Q4）。
-  if (!unitEffectiveCategories(state, rusherPlayerId, rushed.card, "rush").includes("DA")) {
+  if (!unitEffectiveCategories(rushed.view, rusherPlayerId, rushed.card, "rush").includes("DA")) {
     return state;
   }
   const ownerId = opponent(rusherPlayerId);
@@ -61,6 +62,8 @@ export function tryDispatchOrderOnEnemyRush(
       ...(choice ? { resumeChoice: choice } : {}),
     };
   }
+  // 同じラッシュに反応したほかのカード（RS-656・RM-007 等）の選択が開いていれば、その後に尋ねる。
+  if (state.pendingEffectChoice) return { ...state, pendingEffectChoice: appendResumeChoice(state.pendingEffectChoice, choice!) };
   return { ...state, pendingEffectChoice: choice, activePlayer: ownerId };
 }
 
@@ -76,11 +79,15 @@ export function resolveDispatchOrder(
   if (choice !== "reveal") return { error: "invalid_target" };
 
   const result = revealDispatchOrder(state, playerId, pending);
-  // 2体目以降のドギー・クルーガーの【出動指令】（重複）を続けて処理する。
-  if (pending.resumeChoice && !result.state.pendingEffectChoice && result.state.players[playerId].deck.length > 0) {
-    return { ...result, state: openEffectChoice(result.state, pending.resumeChoice) };
+  // 2体目以降のドギー・クルーガーの【出動指令】（重複）と、同じラッシュに反応したほかのカードの選択を続けて処理する。
+  // オモテにする山札がなくなった【出動指令】は尋ねない。
+  let rest = pending.resumeChoice;
+  while (rest?.effectId === DISPATCH_ORDER_EFFECT_ID && result.state.players[playerId].deck.length === 0) rest = rest.resumeChoice;
+  if (!rest) return result;
+  if (result.state.pendingEffectChoice) {
+    return { ...result, state: { ...result.state, pendingEffectChoice: appendResumeChoice(result.state.pendingEffectChoice, rest) } };
   }
-  return result;
+  return { ...result, state: openEffectChoice(result.state, rest) };
 }
 
 function revealDispatchOrder(

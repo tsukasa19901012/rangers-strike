@@ -14,6 +14,7 @@
  * - `rk8KaiserBmOnEntry`: RK-167 の（）書き（サイドバッシャーBM からコンビネーションするとき。rules/battleEntry.ts）。
  * 構成は rules/rk/rk7UnitEffects.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -657,12 +658,14 @@ export function openRk8JaguarOnEnemyRush(state: GameState, rusherPlayerId: Playe
   const defenderId = opponent(rusherPlayerId);
   const jaguar = fieldCards(state, defenderId).find((c) => isSameCardIdentity(c.cardId, "RK-160"));
   if (!jaguar) return state;
-  const rushed = fieldCards(state, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || !isUnitCard(state, rushed.cardId) || !rk1IsSmallNow(state, rushed)) return state;
+  // ラッシュされたユニットが先に場を離れていても出せる（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen || !isUnitCard(state, seen.card.cardId) || !rk1IsSmallNow(seen.view, seen.card)) return state;
+  const rushed = seen.card;
   const def = getDefinition(state.definitions, rushed.cardId);
   if (!def || resolveRushAdditionalCondition(rushed.cardId, def as never)) return state;
   if (!releasedDaCommand(state, defenderId)) return state;
-  const cost = powerCostOf(state, rushed);
+  const cost = powerCostOf(seen.view, rushed);
   if (!Number.isFinite(cost)) return state;
   const ids = state.players[defenderId].hand
     .filter((c) => isUnitCard(state, c.cardId) && categoriesOfCard(state, c.cardId).includes("DA") && powerCostOf(state, c) === cost)

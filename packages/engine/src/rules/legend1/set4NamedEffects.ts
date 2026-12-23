@@ -5,6 +5,7 @@
  * - `tryResolveSet4Choice` / `trySkipSet4Choice` / `tryConfirmSet4Choice`: このモジュールが開いた選択の解決。
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "../unitNow";
@@ -949,8 +950,10 @@ export function tryRideRaptorOnRush(
   const player = state.players[rusherPlayerId];
   const raptor = player.operation.find((c) => c.cardId === "RS-180");
   if (!raptor) return state;
-  const rushed = findInZone(player, "rush", rushedInstanceId)?.card;
-  if (!rushed || !isSmallUnitOnField(state, rushed)) return state;
+  // ラッシュしたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen || !isSmallUnitOnField(seen.view, seen.card)) return state;
+  const rushed = seen.card;
   // 「Sユニットをラッシュしたとき」— S ビークル（XG4-049 アクロバッター等）のラッシュでは発動しない。
   if (getDefinition(state.definitions, rushed.cardId)?.type !== "unit") return state;
   // 自軍コマンド（コールのユニットを含む）をホールドしてラッシュしたか。

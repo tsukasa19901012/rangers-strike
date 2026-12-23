@@ -14,6 +14,7 @@
  *   - `xg1ForcedAttackFilter`: XG1-053 の「可能なら追加でアタックする」（core/legalActions.ts getLegalActions）。
  * 継続効果（XG1-043 のアタック先・XG1-044 のコマンドゾーンから出す・XG1-045 の特徴・XG1-058 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { allCategorySetsMatch } from "../categoryMatch";
 import { collectXg1eTurnEndQueue, openXg1eTurnEndEntry } from "./xg1eEffects";
@@ -549,8 +550,9 @@ export function openXg1cMantisOnEnemyRush(state: GameState, rusherPlayerId: Play
   const defenderId = opponent(rusherPlayerId);
   const mantis = state.players[defenderId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG1-055"));
   if (mantis.length === 0) return state;
-  const rushed = findField(state, rusherPlayerId, rushedInstanceId);
-  if (!rushed || !isUnitDef(state, rushed.cardId) || !rk1IsSmallNow(state, rushed) || !hasPlusCost(state, rushed.cardId)) return state;
+  // ラッシュされたユニットが先に場を離れていても出せる（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen || !isUnitDef(state, seen.card.cardId) || !rk1IsSmallNow(seen.view, seen.card) || !hasPlusCost(state, seen.card.cardId)) return state;
   if (releasedDaCommands(state, defenderId).length === 0) return state;
   return openAfter(
     state,

@@ -2,6 +2,7 @@
  * クロスギャザー XG5 XG5-061〜XG5-080（バッファローアンデッド〜マシンディケイダー）のカード固有の効果（cardSpec XG5-061-080 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
+import { cancelRushReactions } from "../rushedUnitView";
 import { battleNeighbors } from "../battleLine";
 import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
@@ -125,7 +126,7 @@ CHOICE_RESOLVERS[INSTEAD] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[INSTEAD] = simpleSkip();
 CHOICE_CONFIRMERS[INSTEAD] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  let next = rushToDiscard(close(state, pending), playerId, pending.sourceInstanceId ?? "");
+  let next = rushToDiscard(cancelRushReactions(close(state, pending), pending.sourceInstanceId), playerId, pending.sourceInstanceId ?? "");
   const log = logFor(state, playerId, pending.sourceCardId, `${INSTEAD}:discard`);
   if (isSameCardIdentity(pending.sourceCardId, "XG5-062")) {
     next = patch(next, playerId, (p) => addTurnRuleModifier(p, TURN_RULE_IDS.INFINITE_CHAIN, { sourceCardId: "XG5-062" }));
@@ -172,7 +173,7 @@ XG5_KEYWORDS["XG5-063::rapid"] = (state, ctx) => {
 };
 CHOICE_RESOLVERS[RAPID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  let next = rushToDiscard(close(state, pending), playerId, pending.sourceInstanceId ?? "");
+  let next = rushToDiscard(cancelRushReactions(close(state, pending), pending.sourceInstanceId), playerId, pending.sourceInstanceId ?? "");
   next = patch(next, playerId, (p) => addTurnRestrictionModifier(p, instanceId, "xg5_attack_and_strike_once"));
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-063", `${RAPID}:${instanceId}`) };
 };

@@ -65,3 +65,20 @@ export function titleFit(height: number, recordCount: number, notice: boolean): 
   const heading = total(true, true, false, 0) <= height;
   return { compact: true, heading, subtitle: false, records: 0, height: total(true, heading, false, 0) };
 }
+
+/** Row heights of the 自動進行 settings panel. */
+const SETTINGS_ROOMY = { pad: 16, title: 30, toggle: 48, toggleGap: 8, order: 38, gap: 4, foot: 12 };
+const SETTINGS_LOW: typeof SETTINGS_ROOMY = { pad: 12, title: 26, toggle: 44, toggleGap: 6, order: 32, gap: 4, foot: 8 };
+/** 閉じる. */
+export const SETTINGS_BUTTON_H = 40;
+
+/**
+ * The settings panel's rows and height on a screen `screenH` high, with `orders` orders of the start phase to choose
+ * from. The panel also opens over a match, whose page goes down to 480 on a low phone: there the rows are lower
+ * (until 2026-12-24 the panel was always 508 high, and 閉じる fell off the bottom).
+ */
+export function settingsRows(screenH: number, orders: number): typeof SETTINGS_ROOMY & { height: number } {
+  const total = (m: typeof SETTINGS_ROOMY) => m.pad * 2 + m.title * 2 + (m.toggle + m.toggleGap) * 2 + orders * (m.order + m.gap) + m.foot + SETTINGS_BUTTON_H;
+  const m = total(SETTINGS_ROOMY) + 16 <= screenH ? SETTINGS_ROOMY : SETTINGS_LOW;
+  return { ...m, height: total(m) };
+}

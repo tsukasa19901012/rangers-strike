@@ -1,3 +1,4 @@
+import { rushedUnitView } from "./rushedUnitView";
 import { unitFeatures } from "./addedFeatures";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField } from "./unitNow";
@@ -317,10 +318,11 @@ export function tryZubazubanOnAllyRush(
 ): GameState {
   if (!playerHasRs420OnRush(state, rusherPlayerId)) return state;
   const rusher = state.players[rusherPlayerId];
-  const found = findInZone(rusher, "rush", rushedInstanceId);
+  // ラッシュしたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
+  const found = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
   if (!found) return state;
   const def = getDefinition(state.definitions, found.card.cardId);
-  if (unitOnlySize(state.definitions, found.card) !== "L" || !unitFeatures(state, rusherPlayerId, found.card).includes("メカ")) return state;
+  if (unitOnlySize(state.definitions, found.card) !== "L" || !unitFeatures(found.view, rusherPlayerId, found.card).includes("メカ")) return state;
   // 「その追加条件を満たすために捨札にした合体ユニット」— 追加条件が「自軍合体ユニットを捨札にする」のユニットだけ
   // （faq-card-6 RS-420 Q1: トラベリオンエクスプレスを捨札にしたトラベリオンでは発動しない）。
   if (resolveRushAdditionalCondition(found.card.cardId, def)?.conditionId !== "discard_fusion_unit") return state;

@@ -4,7 +4,7 @@
 // the same over the match, whose input is not focus-based.
 import { Index, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { START_ORDERS, START_STEP_LABELS, startOrder, type AppController, type Settings, type StartStep } from "@rangers-strike/client-core";
+import { settingsRows, START_ORDERS, START_STEP_LABELS, startOrder, type AppController, type Settings, type StartStep } from "@rangers-strike/client-core";
 import { at, inside, type Box } from "./ui";
 
 export type SettingsAction = { type: "assist" } | { type: "start" } | { type: "order"; order: readonly StartStep[] } | { type: "edit" } | { type: "close" };
@@ -13,25 +13,23 @@ type Row = { rect: Box; label: string; note?: string; on?: boolean; selected?: b
 
 export type SettingsLayout = { frame: Box; title: Box; orderTitle: Box; rows: Row[]; close: Box; /** 「この盤面を編集」 beside 閉じる (a CPU match). */ edit: Box | null };
 
-const TOGGLE_H = 48;
-const ORDER_H = 38;
-
 export function settingsLayout(width: number, height: number, settings: Readonly<Settings>, editable = false): SettingsLayout {
   const w = Math.min(520, width - 24);
-  const h = 16 + 30 + (TOGGLE_H + 8) * 2 + 30 + START_ORDERS.length * (ORDER_H + 4) + 12 + 40 + 16;
+  const m = settingsRows(height, START_ORDERS.length);
+  const h = m.height;
   const frame: Box = { x: Math.round((width - w) / 2), y: Math.max(8, Math.round((height - h) / 2)), w, h };
   const x = frame.x + 16;
   const iw = w - 32;
-  let y = frame.y + 16;
+  let y = frame.y + m.pad;
   const title: Box = { x, y, w: iw, h: 26 };
-  y += 30;
+  y += m.title;
   const assist = settings.autoAssist ?? true;
   const start = settings.autoStart ?? true;
   const current = startOrder(settings.startOrder);
   const rows: Row[] = [
-    { rect: { x, y, w: iw, h: TOGGLE_H }, label: "自動進行", note: "何もないフェイズ・1通りの支払いを自動で", on: assist, action: { type: "assist" } },
+    { rect: { x, y, w: iw, h: m.toggle }, label: "自動進行", note: "何もないフェイズ・1通りの支払いを自動で", on: assist, action: { type: "assist" } },
     {
-      rect: { x, y: y + TOGGLE_H + 8, w: iw, h: TOGGLE_H },
+      rect: { x, y: y + m.toggle + m.toggleGap, w: iw, h: m.toggle },
       label: "スタートフェイズ自動",
       note: assist ? "リリース・戻す・ドローを自動で" : "自動進行が OFF のため使われません",
       on: assist && start,
@@ -39,19 +37,19 @@ export function settingsLayout(width: number, height: number, settings: Readonly
       action: { type: "start" },
     },
   ];
-  y += (TOGGLE_H + 8) * 2;
+  y += (m.toggle + m.toggleGap) * 2;
   const orderTitle: Box = { x, y, w: iw, h: 26 };
-  y += 30;
+  y += m.title;
   START_ORDERS.forEach((order, i) => {
     rows.push({
-      rect: { x, y: y + i * (ORDER_H + 4), w: iw, h: ORDER_H },
+      rect: { x, y: y + i * (m.order + m.gap), w: iw, h: m.order },
       label: order.map((step) => START_STEP_LABELS[step]).join(" → "),
       selected: order === current,
       dimmed: !(assist && start),
       action: { type: "order", order },
     });
   });
-  y += START_ORDERS.length * (ORDER_H + 4) + 12;
+  y += START_ORDERS.length * (m.order + m.gap) + m.foot;
   const pair = Math.min(200, Math.floor((iw - 10) / 2));
   const edit: Box | null = editable ? { x: frame.x + Math.round(w / 2) - 5 - pair, y, w: pair, h: 40 } : null;
   const close: Box = editable ? { x: frame.x + Math.round(w / 2) + 5, y, w: pair, h: 40 } : { x: frame.x + Math.round((w - 160) / 2), y, w: 160, h: 40 };

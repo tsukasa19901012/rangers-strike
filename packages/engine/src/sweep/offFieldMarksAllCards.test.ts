@@ -7,6 +7,8 @@
  * ユニット用の印（ラッシュ済み等）と「ラッシュフェイズに1度」の使用記録を付けておく。合法手を1つ適用するたびに、
  * 場にいないカードに印・記録が残っていないかを見る。あわせて、どの行き先（手札・山札・捨札・パワー・コマンド・除外・
  * 重ねる）に離れたかを数え、主な行き先がすべて一度は通ったことを確かめる。
+ * 2026-12-24 X の報告（12/22: RK-203 のあとウラ向きのカードがコマンドに置かれた）の横展開で、カードそのものに付く印（ウラ向き・
+ * 「BPが500になる」等の値・このターンだけの付与。rules/resist.ts stripAreaState）も同じように見る。
  * 出し直す側（手札からのラッシュ・ゾーンからのラッシュ・効果ラッシュ）は src/unitReentryAllPaths.test.ts で見る。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
@@ -24,6 +26,7 @@ import {
   checkOperation,
   hasEnterBattleTrigger,
   hasOnRushTrigger,
+  mk,
   type Probe,
 } from "./effectBoard";
 
@@ -36,6 +39,15 @@ const UNIT_MARKS = [
 ] as const;
 const MARK_SET: ReadonlySet<string> = new Set(UNIT_MARKS);
 const PLAYERS = ["player1", "player2"] as const;
+
+/** 場のユニットに付く値・付与（効果の確認の邪魔にならない値にしておく）。 */
+const CARD_MARKS: Partial<CardInstance> = { spUntilLeave: 1, electroBeamTurn: 99, xg7Turn: { cross: 0 }, battleCommandReleaseCost: 0, activatedNcEffects: ["mark"] };
+/** 場を離れたカードに残っていてはいけないもの（全部）。 */
+const AREA_FIELDS = [
+  ...Object.keys(CARD_MARKS), "bpSetValue", "sizeOverride", "sizeFromSync", "tempDiscardAtTurnEnd", "bpModifier", "spModifier", "spOverride",
+  "registerHeld", "battleActed", "jointComboGrants", "jointComboGrantsKept", "mountedOnInstanceId", "ridePausedOnInstanceId",
+] as const;
+const OFF_FIELD = ["hand", "deck", "discard", "power", "command", "exile"] as const;
 
 const fieldIds = (p: PlayerState) => new Set([...p.rush, ...p.battle].map((c) => c.instanceId));
 const mark = (instanceId: string, restriction: string): ScopedModifier => ({ kind: "restriction", instanceId, restriction, scope: "turn" });
@@ -55,6 +67,11 @@ function markField(s: GameState): GameState {
     players[pid] = {
       ...p,
       modifiers: [...(p.modifiers ?? []), ...ids.flatMap((id) => marks.map((m) => mark(id, m)))],
+      rush: p.rush.map((c) => ({ ...c, ...CARD_MARKS })),
+      battle: p.battle.map((c) => ({ ...c, ...CARD_MARKS })),
+      // ダメージのカード（ウラ向き）を、オモテ向きのパワーの前に足しておく。
+      damage: p.damage + 2,
+      power: [mk("RS-001", { faceDown: true }), mk("RS-029", { faceDown: true }), ...p.power],
       ...(pid === "player2" ? { fieldAbilityUsedThisRush: ids } : {}),
     };
   }
@@ -95,6 +112,13 @@ function staleProblems(s: GameState): string[] {
     for (const m of p.modifiers ?? []) {
       if (m.kind === "restriction" && m.scope === "turn" && MARK_SET.has(m.restriction) && !onField.has(m.instanceId)) {
         out.push(`${pid} ${m.restriction} ${m.instanceId}`);
+      }
+    }
+    for (const zone of OFF_FIELD) {
+      for (const c of p[zone] ?? []) {
+        for (const f of AREA_FIELDS) if ((c as Record<string, unknown>)[f] !== undefined) out.push(`${pid} ${zone} ${c.instanceId} に ${f} が残っている`);
+        // 捨札をウラ向きにしてシャッフルする効果（RS-475・XG3-049）の選択の間は除く。
+        if (c.faceDown && zone !== "power" && zone !== "exile" && !(zone === "discard" && s.pendingEffectChoice)) out.push(`${pid} ${zone} ${c.instanceId} がウラ向き`);
       }
     }
     for (const id of p.fieldAbilityUsedThisRush ?? []) if (!onField.has(id)) out.push(`${pid} fieldAbilityUsedThisRush ${id}`);

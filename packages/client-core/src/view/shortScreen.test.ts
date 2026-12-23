@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pickerPageSize, pickerWindowHeight, portraitMinHeight, titleFit } from "./shortScreen";
+import { START_ORDERS } from "../app/assist";
+import { pickerPageSize, pickerWindowHeight, portraitMinHeight, settingsRows, titleFit } from "./shortScreen";
 import { computeWebDeckGeometry } from "./webGui";
 
 /** The logical screen host.js makes for an upright phone (`viewportFor`): 360〜600 wide, no lower than the screen's least height. */
@@ -43,6 +44,12 @@ describe("背の低いスマホで画面の下が切れない", () => {
       expect(pickerPageSize(760, h)).toBe(12);
       expect(pickerWindowHeight(760, 12)).toBeLessThanOrEqual(h - 16);
     }
+  });
+
+  // 2026-12-24 横展開: 対戦中はページの高さが 480 まで下がるのに、設定の窓はいつも 508 で「閉じる」が切れていた。
+  it("自動進行の設定は、対戦中（480〜）でもタイトル（640〜）でも「閉じる」まで画面に入る", () => {
+    for (let h = portraitMinHeight("match"); h <= 1050; h += 1) expect(settingsRows(h, START_ORDERS.length).height).toBeLessThanOrEqual(h - 16);
+    expect(settingsRows(640, START_ORDERS.length)).toMatchObject({ toggle: 48, order: 38, height: 508 });
   });
 
   it("高さが足りる画面は今までどおり（見出し・説明・記録4件、一覧は12件）", () => {

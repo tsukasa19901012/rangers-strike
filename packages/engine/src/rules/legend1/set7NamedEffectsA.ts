@@ -8,6 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { battleNeighbors } from "../battleLine";
@@ -1264,11 +1265,13 @@ export function applySet7AOnRush(
 
 function openNekomaru(state: GameState, ownerPlayerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
   if (state.phase !== "rush" || state.activePlayer !== ownerPlayerId) return state;
-  const unit = fieldUnits(state, ownerPlayerId).find((c) => c.instanceId === instanceId);
+  // ラッシュしたユニットが自身の「ラッシュしたとき」で場を離れていても、ラッシュした事実は残る（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, ownerPlayerId, instanceId);
+  const unit = seen && fieldUnits(seen.view, ownerPlayerId).find((c) => c.instanceId === instanceId);
   if (!unit) return state;
   const op = state.players[ownerPlayerId].operation.find((c) => {
     const m = cardTextOf(state, c.cardId).match(NEKOMARU_RE);
-    return !!m && hasFeature(state, ownerPlayerId, unit, m[1]!);
+    return !!m && hasFeature(seen.view, ownerPlayerId, unit, m[1]!);
   });
   if (!op) return state;
   const ids = state.players[ownerPlayerId].hand.map((c) => c.instanceId);
