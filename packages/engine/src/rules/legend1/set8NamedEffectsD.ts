@@ -48,6 +48,7 @@ import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability"
 import { recordReveal, revealedCards } from "../revealNotice";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { arrivedCards } from "../zoneTransits";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -1196,10 +1197,9 @@ export function applyMeeMegaloAfterAction(before: GameState, after: GameState, a
   if (beforeHand === after.players[actorId].hand) return after;
   if (!fieldUnits(after, actorId).some((c) => c.cardId === "RS-582")) return after;
   let next = after;
-  const discardIds = new Set(after.players[actorId].discard.map((c) => c.instanceId));
-  const beforeDiscard = new Set(before.players[actorId].discard.map((c) => c.instanceId));
+  const discardIds = new Set(arrivedCards(before, after, actorId, "discard").map((c) => c.instanceId));
   for (const card of beforeHand) {
-    if (!discardIds.has(card.instanceId) || beforeDiscard.has(card.instanceId)) continue;
+    if (!discardIds.has(card.instanceId)) continue;
     if (!isCounterOperation(getDefinition(after.definitions, card.cardId))) continue;
     next = openMeeMegalo(next, actorId, card.cardId);
   }

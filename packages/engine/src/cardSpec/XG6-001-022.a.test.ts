@@ -530,6 +530,18 @@ describe("XG6-005 セイントカイザー", () => {
     );
   }
 
+  it("XG6-005: 置き換えて出てバトルで負けても「バトルエリアに出た」ことは変わらず、RM-017 オメデトロフィーが発動する（2026-12-23 横展開。R-TIME-03）", () => {
+    const ATK = sUnit("SPEC-ATK9", { category: "WB", bp: 9000 });
+    let s = enemyAttacks(
+      enemyTurn({ hand: [inst("XG6-005", "sk")], battle: [inst("SPEC-MAG", "m")], operation: [inst("RM-017", "tr")], deck: deckCards(4) }, { battle: [inst("SPEC-ATK9", "atk")] }, [...EXTRA, ATK]),
+      "SPEC-ATK9:atk",
+      "SPEC-MAG:m",
+    );
+    s = accept(s);
+    expect(zoneOf(s, "player1", "XG6-005:sk")).toBe("discard");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RM-017");
+  });
+
   it(`XG6-005: 特徴「魔法」を持たない自軍ユニットがアタックされても置き換えられない（出典: ${PAGE}「特徴「魔法」を持つ自軍ユニットがアタックされたとき」）`, () => {
     const s = showTime(inst("SPEC-NOMAG", "m"));
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG6-005");

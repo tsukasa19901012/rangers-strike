@@ -4,6 +4,7 @@ import { buildUnitEnteredBattleEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 import { resolveUntilBlocked } from "./EventResolver";
+import { noteEnteredBattle } from "../rules/zoneTransits";
 
 export function emitUnitEnteredBattleEffects(
   state: GameState,
@@ -37,7 +38,8 @@ export function emitUnitEnteredBattleEffects(
     }),
   );
 
-  const resolved = resolveUntilBlocked(state, queue, getEngineEventDispatcher());
+  // このあとの効果で同じアクションの中で場を離れても「出た」ことは変わらない（RK-157 バットイマジンの※等）。
+  const resolved = resolveUntilBlocked(noteEnteredBattle(state, playerId, card), queue, getEngineEventDispatcher());
   return {
     state: resolved.state,
     logs: resolved.logs,

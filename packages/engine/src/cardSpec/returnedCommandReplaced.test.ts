@@ -3,7 +3,7 @@
  *
  * 2026-12-23 報告（?s=RQFnd6Ad）: 戻したオーズ（XG6-055）がまた置かれ、RS-363 バルパンサー【パンサークロー】でプテラノドンしか選べなかった。
  * 「コマンドゾーンに置かれた・離れた・ホールドされた」をアクションの前後の instanceId だけで比べると、戻って置き直されたカードは
- * ずっとそこにあったように見える。どの効果も rules/commandZoneChanges.ts の keptCommandIds で比べる。
+ * ずっとそこにあったように見える。どの効果も rules/zoneTransits.ts の keptIds で比べる。
  *
  * 相手の山札を0枚にしておくと、戻したカードがそのまま全部置き直される（シャッフルの結果によらない）。
  */
@@ -108,7 +108,7 @@ describe("RS-173【ウォールシュート】で戻したカードがまた置�
   it("置き直されたカードに支払い済みの印は残らず、アクション中だけの印も盤面に残らない（出典: R-ZONE-04）", () => {
     const s = shoot([{ ...held("TST-OP", "a"), paymentHeld: true, mothershipHold: true }]);
     expect(s.players.player2.command).toEqual([{ instanceId: "TST-OP:a", cardId: "TST-OP", commandHeld: true }]);
-    expect("returnedCommandIds" in s && s.returnedCommandIds !== undefined).toBe(false);
+    expect("zoneTransits" in s && s.zoneTransits !== undefined).toBe(false);
   });
 
   it("動いていないコマンドは、ほかの行動をしても「置かれた」ことにならない（出典: faq-card-6 RS-363 Q1）", () => {

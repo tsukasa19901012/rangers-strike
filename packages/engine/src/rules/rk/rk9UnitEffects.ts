@@ -62,6 +62,7 @@ import {
   rk9HasInstancePayload,
 } from "./rk9Fields";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { powerCounts } from "../zoneTransits";
 import { isUnitNow, isVehicleNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
@@ -294,7 +295,10 @@ export function applyRk9AfterAction(before: GameState, after: GameState, turnPla
   if (after.winner) return after;
   const opens: PendingEffectChoice[] = [...(after.rk9DeferredChoices ?? [])];
   for (const pid of [turnPlayer, opponent(turnPlayer)] as const) {
-    if (passedEight(before.players[pid].power.length, after.players[pid].power.length)) {
+    // 1つの処理の中で8枚を2回経過したら、2回発動する（rules/zoneTransits.ts の powerCounts）。
+    const counts = powerCounts(before, after, pid);
+    const times = counts.filter((n, i) => i > 0 && passedEight(counts[i - 1]!, n)).length;
+    for (let i = 0; i < times; i++) {
       for (const vf of fieldCards(after, pid).filter((c) => isSameCardIdentity(c.cardId, "RK-169") && fieldNamedTextLive(after, c))) {
         opens.push(confirmChoice({ playerId: pid, phasePlayerId: turnPlayer, sourceInstanceId: vf.instanceId }, "RK-169", GRAND_STRIKE_EFFECT_ID));
       }

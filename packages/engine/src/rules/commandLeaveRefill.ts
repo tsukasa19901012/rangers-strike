@@ -13,7 +13,7 @@ import { findInZone, removeAt, updatePlayer, turnPlayerOf } from "../core/helper
 import { cardName } from "../core/catalog";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
 import { buildLogEntry } from "../log/formatLog";
-import { keptCommandIds } from "./commandZoneChanges";
+import { keptIds } from "./zoneTransits";
 
 export const COMMAND_LEAVE_REFILL_EFFECT_ID = "command_leave_refill_from_discard";
 const KEYWORD = "while_command_leave_hold_from_discard";
@@ -190,7 +190,7 @@ export function commandLeaveRefillChoicesAfterAction(prev: GameState, next: Game
     const sources = next.players[ownerId].rush.filter((c) => cardHasGrantKeyword(c.cardId, KEYWORD));
     const first = sources[0];
     if (!first) continue;
-    const kept = keptCommandIds(prev, next, ownerId);
+    const kept = keptIds(prev, next, ownerId, "command");
     const left = prev.players[ownerId].command.filter((c) => !kept.has(c.instanceId)).length;
     if (left === 0) continue;
     const head = prev.pendingEffectChoice;

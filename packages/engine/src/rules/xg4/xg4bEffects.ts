@@ -20,6 +20,7 @@ import { bounceToHand } from "../bounce";
 import { isRocketBoosterDeclaredName, startRocketBoosterChoice } from "../rocketBooster";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { rm1CostNumber } from "../rm/rm1Fields";
+import { enteredBattleCards } from "../zoneTransits";
 import {
   base,
   close,
@@ -101,9 +102,8 @@ function ninjaMisen(before: GameState, after: GameState): GameState {
   for (const pid of ["player1", "player2"] as const) {
     const misen = after.players[pid].rush.filter((c) => isCard(c.cardId, "XG4-022") && fieldNamedTextLive(after, c));
     if (misen.length === 0) continue;
-    const prev = new Set(before.players[pid].battle.map((c) => c.instanceId));
-    for (const unit of after.players[pid].battle) {
-      if (prev.has(unit.instanceId) || !isUnit(after, unit.cardId) || !unitFeatures(after, pid, unit).includes("メカ")) continue;
+    for (const unit of enteredBattleCards(before, after, pid)) {
+      if (!isUnit(after, unit.cardId) || !unitFeatures(after, pid, unit).includes("メカ")) continue;
       for (const src of misen) {
         const ids = next.players[pid].command.filter((c) => c.commandHeld).map((c) => c.instanceId);
         if (ids.length === 0) continue;

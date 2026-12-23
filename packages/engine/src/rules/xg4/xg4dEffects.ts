@@ -44,6 +44,7 @@ import { deckOrderChoice } from "../deckOrder";
 import { registerChoiceRefresher } from "../choiceRefreshers";
 import { WAKE_UP_ENTRY_TAKER, takeEntryTrigger, triggerOrderChoice } from "../triggerOrder";
 import { swapsBeforeConfirm } from "../promo/promoRegistry";
+import { noteLeftZone } from "../zoneTransits";
 
 const COMMAND_LIMIT = 5;
 
@@ -633,6 +634,8 @@ export function openXg4dTurnEndEntry(state: GameState, endingPlayerId: PlayerId,
 XG4_KEYWORDS["XG4-076::fusion"] = (state) => {
   let next = state;
   for (const pid of ["player1", "player2"] as const) {
+    // 追加条件で捨札にしたばかりの「アポロガイスト」も「捨札に置かれた」と数える（XG4-007 の※等）。
+    next = noteLeftZone(next, pid, "discard", next.players[pid].discard);
     next = patchPlayer(next, pid, (p) => ({ ...p, deck: shuffleCards([...p.deck, ...p.discard.map(stripForZone)]), discard: [] }));
   }
   return { state: next, detail: "xg4076:world_fusion" };

@@ -54,6 +54,7 @@ import {
 } from "./xg4Common";
 import { DRAGON_ARMOR_CARD_ID, XG4_HARIKEN_RULE, XG4_RUSH_DISCARD_RULE as RUSH_DISCARD_RULE_ID } from "./xg4Fields";
 import { type CardRef } from "../fieldUnitPowerCost";
+import { arrivedCards } from "../zoneTransits";
 
 function ownTurn(state: GameState, playerId: PlayerId): boolean {
   return state.activePlayer === playerId;
@@ -784,8 +785,7 @@ export function applyXg4aAfterAction(before: GameState, after: GameState): GameS
   // XG4-007 の※: ラッシュフェイズ中に自分のカードが自軍捨札に置かれた（このターンの記録）。
   if (before.phase === "rush") {
     for (const pid of ["player1", "player2"] as const) {
-      const prev = new Set(before.players[pid].discard.map((c) => c.instanceId));
-      if (!next.players[pid].discard.some((c) => !prev.has(c.instanceId))) continue;
+      if (arrivedCards(before, next, pid, "discard").length === 0) continue;
       if (hasTurnRecordFor(next, pid, RUSH_DISCARD_RULE_ID, "any")) continue;
       next = addTurnRecord(next, pid, RUSH_DISCARD_RULE_ID, "XG4-007", { instanceId: "any" });
     }

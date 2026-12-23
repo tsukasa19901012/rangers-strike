@@ -37,6 +37,7 @@ import { applyXg2AfterUnitLeft } from "../xg2/xg2Core";
 import { patchPlayer } from "../playerPatches";
 import { KIRIGAKURE_RULE_ID, addTurnFeatureModifier, unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
+import { enteredBattleAndLeft } from "../zoneTransits";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { rk1IsSmallNow } from "../rk/rk1Features";
@@ -1181,6 +1182,11 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
     for (const unit of after.players[pid].battle) {
       if (prev.has(unit.instanceId) || !battleUnitIds(after, pid).has(unit.instanceId)) continue;
       for (const op of ops) queue.push({ kind: "rm017", playerId: pid, sourceInstanceId: op.instanceId, unitCardId: unit.cardId, unitCategories: fieldCategories(after, pid, unit) });
+    }
+    // バトルエリアに出て、同じアクションの中でもう離れたユニット（RK-157 バットイマジンの※等）も「出た」と数える（R-TIME-03）。
+    for (const unit of enteredBattleAndLeft(before, after, pid)) {
+      if (!isUnitCard(after, unit.cardId) || actsAsVehicleNow(after, pid, unit)) continue;
+      for (const op of ops) queue.push({ kind: "rm017", playerId: pid, sourceInstanceId: op.instanceId, unitCardId: unit.cardId, unitCategories: unitEffectiveCategories(after, pid, unit, "battle") });
     }
   }
   if (queue.length === 0) return after.rm1PendingTriggers ? { ...after, rm1PendingTriggers: undefined } : after;

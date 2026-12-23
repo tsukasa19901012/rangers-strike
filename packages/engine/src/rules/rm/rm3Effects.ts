@@ -26,6 +26,8 @@ import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { deferredForInterrupt } from "../choiceRefreshers";
 import { buildEffectHoldPayment } from "../commandPayment";
 import { patchPlayer } from "../playerPatches";
+import { enteredBattleAndLeft } from "../zoneTransits";
+import { actsAsVehicleNow } from "../unitNow";
 import { unitFeatures } from "../addedFeatures";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
@@ -671,8 +673,9 @@ export function applyRm3AfterAction(before: GameState, after: GameState): GameSt
     if (kabutos.length === 0) continue;
     const prev = battleUnitIds(before, pid);
     const now = battleUnitIds(after, pid);
-    for (const unit of after.players[pid].battle) {
-      if (prev.has(unit.instanceId) || !now.has(unit.instanceId)) continue;
+    // 出てすぐ同じアクションの中で離れたユニットも「出た」と数える（rules/zoneTransits.ts）。
+    const gone = enteredBattleAndLeft(before, after, pid).filter((c) => isUnitCard(after, c.cardId) && !actsAsVehicleNow(after, pid, c));
+    for (const unit of [...after.players[pid].battle.filter((c) => !prev.has(c.instanceId) && now.has(c.instanceId)), ...gone]) {
       if (!rk1IsSmallNow(after, unit) || !(unitEffectiveCategories(after, pid, unit, "battle") as string[]).includes("WB")) continue;
       for (const k of kabutos) queue.push({ kind: "rm059", playerId: pid, sourceInstanceId: k.instanceId });
     }

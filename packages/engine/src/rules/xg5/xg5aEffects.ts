@@ -43,7 +43,7 @@ import {
   stripForZone,
 } from "../rm/rm1Effects";
 import { AFTER_ACTION_HOOKS, CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, HAND_ACTIVATIONS, STRIKE_RESOLVED_HOOKS, WATCH_HANDLERS, XG5_KEYWORDS, noop } from "./xg5Core";
-import { keptCommandIds } from "../commandZoneChanges";
+import { enteredBattleCards, keptIds, noteEnteredBattle } from "../zoneTransits";
 import { printedCostNumber, xg5CostNumber, xg5Flags } from "./xg5Fields";
 import {
   addBp,
@@ -53,7 +53,6 @@ import {
   defOf,
   fieldCategories,
   isNamed,
-  newBattleUnits,
   opp,
   patchXg5,
   printedCategories,
@@ -69,7 +68,7 @@ const PLAYERS: PlayerId[] = ["player1", "player2"];
 const ENTRY_OFFERED = "xg5-entry-offered";
 function freshBattleUnits(before: GameState, after: GameState, pid: PlayerId): CardInstance[] {
   const offered = new Set(xg5Flags(after, ENTRY_OFFERED).map((f) => f.target));
-  return newBattleUnits(before, after, pid).filter((c) => !offered.has(c.instanceId));
+  return enteredBattleCards(before, after, pid).filter((c) => defOf(after, c.cardId)?.type === "unit").filter((c) => !offered.has(c.instanceId));
 }
 
 // ---------------------------------------------------------------------------
@@ -266,7 +265,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   for (const pid of PLAYERS) {
     if (!(after.xg5?.flags ?? []).some((f) => f.kind === "xg5-007" && f.playerId === pid && f.turn === after.turn)) continue;
-    const had = keptCommandIds(before, after, pid);
+    const had = keptIds(before, after, pid, "command");
     for (const c of after.players[pid].command) {
       if (had.has(c.instanceId) || !c.commandHeld) continue;
       next = openAfter(next, {
@@ -389,11 +388,12 @@ AFTER_ACTION_HOOKS.push((before, after) => {
 export function openXg5BattleEntryEffects(state: GameState, ownerId: PlayerId, instanceIds: readonly string[]): GameState {
   const entered = state.players[ownerId].battle.filter((c) => instanceIds.includes(c.instanceId) && defOf(state, c.cardId)?.type === "unit");
   if (entered.length === 0) return state;
-  let next = openCommandOps(state, ownerId, entered);
+  const noted = entered.reduce((s, u) => noteEnteredBattle(s, ownerId, u), state);
+  let next = openCommandOps(noted, ownerId, entered);
   const pinks = state.players[opp(ownerId)].battle.filter((c) => isSameCardIdentity(c.cardId, "XG5-005"));
   next = openPinks(next, opp(ownerId), pinks, entered);
   // 何も開かなければ印も付けない（後処理でも何も開かない）。
-  if (next === state) return state;
+  if (next === noted) return noted;
   for (const u of entered) next = addFlag(next, { kind: ENTRY_OFFERED, playerId: ownerId, turn: state.turn, target: u.instanceId });
   return next;
 }
@@ -531,7 +531,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   const pid = turnPlayerOf(after);
   if (after.phase !== "battle") return after;
-  for (const u of newBattleUnits(before, after, pid)) {
+  for (const u of enteredBattleCards(before, after, pid).filter((c) => defOf(after, c.cardId)?.type === "unit")) {
     const n = (u.stackedCards ?? []).filter((c) => isSameCardIdentity(c.cardId, "XG5-015")).length;
     for (let i = 0; i < n; i++) {
       const ids = next.players[pid].hand.filter((c) => defOf(next, c.cardId)?.type === "unit" && printedFeatures(next, c.cardId).includes("恐竜")).map((c) => c.instanceId);

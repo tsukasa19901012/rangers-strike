@@ -10,7 +10,7 @@ import {
   startSelectCommandChoice,
 } from "../pendingChoices";
 import type { ComboOutcome } from "../comboTypes";
-import { noteReturnedCommands } from "../commandZoneChanges";
+import { noteLeftZone } from "../zoneTransits";
 
 export function resolveLegend3JointCombo(
   state: GameState,
@@ -172,7 +172,7 @@ registerOptionalEffect("wall_shoot", {
       }),
     };
     // 戻したカードがまた置かれても「置かれた」と数える（RS-363【パンサークロー】等）。
-    nextState = noteReturnedCommands(nextState, enemy.command);
+    nextState = noteLeftZone(nextState, enemyId, "command", enemy.command);
     for (let i = 0; i < returned; i++) {
       const p = nextState.players[enemyId];
       if (p.deck.length === 0 || p.command.length >= 5) break;

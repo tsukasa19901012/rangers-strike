@@ -1695,10 +1695,10 @@ export type GameState = {
    */
   fieldEntryHandledIds?: string[];
   /**
-   * このアクション中に、コマンドゾーンから一度山札に戻ったカード（RS-173【ウォールシュート】。同じカードがまたコマンドゾーンに置かれても
-   * 「置かれた」「離れた」と数える。rules/commandZoneChanges.ts）。applyAction の後処理で消える。
+   * このアクション中にゾーンを離れたカード・バトルエリアに出たカードのうち、前後の盤面の差だけでは見えないことがあるもの
+   * （離れて戻った・置かれてすぐ離れた。rules/zoneTransits.ts）。applyAction の後処理で消える。
    */
-  returnedCommandIds?: string[];
+  zoneTransits?: import("../rules/zoneTransits").ZoneTransit[];
   /** 「選んだ1枚ごとにラッシュエリアに出す」効果の進行（R-RUSH-21, R-RUSH-23）。 */
   pendingEffectRush?: PendingEffectRush;
   /** RS-325【マジチケット】で発動したオペレーション（捨札になるときの「かわりに」の選択待ち。rules/legend1/set5NamedEffects.ts）。 */
