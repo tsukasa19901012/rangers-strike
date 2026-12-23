@@ -2,7 +2,8 @@
 import type { CardDefinition } from "@rangers-strike/cards";
 import { describe, expect, it } from "vitest";
 import { bpOf, spOf, st } from "../cardSpec/XG7-047-068.helpers";
-import { getLegalActions } from "../core/legalActions";
+import { applyAction } from "../core/applyAction";
+import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import type { CardInstance, GameState, PlayerState } from "../types/game";
 
 const defs = new Map<string, CardDefinition>();
@@ -53,3 +54,25 @@ export const canStrike = (me: Side, foe: Side, a: CardInstance) => L(S(me, foe))
 export const canMove = (me: Side, foe: Side, a: CardInstance) => L(S(me, foe)).some((x) => (x.type === "move_to_battle" && x.instanceId === a.instanceId) || (x.type === "initiate_command_payment" && x.kind === "battle_entry" && x.sourceInstanceId === a.instanceId));
 /** 「可能ならバトルエリアに出る」ために、まだバトルフェイズを終えられないか。 */
 export const must = (me: Side, foe: Side) => !L(S(me, foe)).some((x) => x.type === "end_phase");
+/** x を自軍バトルエリアの n 番目に出した直後に、そのカードの選択が開くか。 */
+export function asksOnEnter(x: CardInstance, n: number, foe: Side): boolean {
+  const s = S({ battle: many(n - 1, () => u()), rush: [x] }, foe);
+  const r = applyAction(s, { type: "move_to_battle", playerId: "player1", instanceId: x.instanceId } as never);
+  if (!r.ok) throw new Error(r.error);
+  return r.state!.pendingEffectChoice?.sourceCardId === x.cardId;
+}
+/** x を自軍バトルエリアの n 番目に出し（ナンバーコンビネーション）、選択を見送って落ち着いた盤面。 */
+export function nc(x: CardInstance, n: number, me: Side = {}, foe: Side = {}): GameState {
+  let s = S({ ...me, battle: [...(me.battle ?? []), ...many(n - 1 - (me.battle?.length ?? 0), () => u())], rush: [x, ...(me.rush ?? [])], command: me.command ?? [] }, foe);
+  const r = applyAction(s, { type: "move_to_battle", playerId: "player1", instanceId: x.instanceId } as never);
+  if (!r.ok) throw new Error(r.error);
+  s = r.state!;
+  for (let i = 0; i < 20 && s.pendingEffectChoice; i++) {
+    const a = getLegalActions(s).filter((q) => q.playerId === getActionPlayerId(s)).find((q) => /^(skip_|confirm_|resolve_)/.test(q.type));
+    const next = a && applyAction(s, a);
+    if (!next?.ok) break;
+    s = next.state!;
+  }
+  return s;
+}
+

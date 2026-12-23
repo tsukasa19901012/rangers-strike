@@ -34,6 +34,9 @@
 | sweep/effectDurationRest.* | 「このターン」の効果が消える時 |
 | sweep/operationTargetsAllCards | オペレーションの対象が文面どおりか（全カード） |
 | testing/selectionAudit.ts・otherSelections.ts | 選択の候補が文面どおりか（全 cardSpec で動く） |
+| cardSpec/sameCardTwice | 同じカードが2枚あるとき、効果が1枚ごとに働くか（きっかけ・BP+・選択） |
+| sweep/sameClauseAllCards | 同じ一文を持つカードが同じ動きをするか（文面から一文ずつ読む） |
+| sweep/restStatConditions・restRestrictions・restActivationTiming | BP・SP の条件、アタック・ストライク・出る条件の境目、起動できる効果のゾーン×フェイズ×ターンと「1度だけ」（XG 以外。XG は sweep/xg*） |
 | 各 cardSpec | 上の表の、特徴・カテゴリ以外の不具合をカードごとに1件ずつ |
 
 `sweep/*Rest.*` は時間がかかるので CI の engine-sim `cards` で回す（`npm run test:sim:cards`）。
@@ -51,3 +54,6 @@
 | 12/23 | RS-173 ゴーゴーミキサー【ウォールシュート】で山札に戻したカードがまた置かれると、RS-363【パンサークロー】で選べない（RS-238・RS-385・XG6-060 も同じ。RS-377 は逆に、ホールドされたと数えていた） | 「置かれた」「離れた」をアクションの前後の instanceId だけで比べていた。カード別のテストは、戻したカードがまた置かれる場面を作っていなかった | `cardSpec/returnedCommandReplaced.test.ts`。下の見張りにまとめた |
 | 12/23 | 同じ数え間違いを、コマンドゾーン以外（手札・捨札・パワーゾーン・バトルエリア・除外・常駐）に広げて調べた。バトルエリアに出てすぐ撃破されたユニット（RK-157 バットイマジン等）を RM-017・RM-059・XG4-022・XG4-095・XG5-005・XG5-010・XG5-015〜017 が数えない。捨札に置かれてすぐ山札に戻ったカード（XG4-076【世界の融合】、RS-580 ン・マの※）を XG4-007・RK-129・XG5-057・XG1-063・XP-028・RS-582・XG1-082 が数えない。パワーゾーンに置かれてすぐ離れたカード（RS-092【天の災】× RS-124 超電子レーダー）を RS-352 が数えない。RK-169 は1つの処理で8枚を2回経過しても1回も発動しない（RS-092）。手札（前後）・除外・常駐では見つからなかった | 同上 | `rules/zoneTransits.ts` に印と数え方をまとめた。`cardSpec/zoneTransitWatchers.test.ts`。印の付け忘れは、全 cardSpec（`testing/applyAudit.setup.ts`）と、全カードの効果を2通りの盤面で動かす `sweep/zoneTransitsRest.test.ts` で見張る |
 | 12/23 | 手札から使ったオペレーションが捨札になったとき、XG1-063 シャドーチェイサーが発動しない。XG5-057 レッドランバスは、選択のあるオペレーションのときだけ発動しない | 同じ文面の RK-129 の公式 Q（オペレーションの使用でも発動する）と照らしていなかった | `cardSpec/zoneTransitWatchers.test.ts`。手札から捨札に置かれたカードの数え方は `discardedFromHand` の1つにした |
+| 12/23 | 同じカードが2枚あっても1枚分しか働かない。きっかけ・選択: RK-129・RS-180・RS-296・RS-452・XG1-038・XG1-055・XG1-063・XG2-090・XG3-088・XG4-053・XP-012・XP-028。BP+: RS-560・XG2-007・XG2-083・XP-020 | カードごとのテストは1枚だけの盤面で確かめていた。R-TIME-05・R-CONT-01 | cardSpec/sameCardTwice |
+| 12/23 | アタックするときの BP+ が、バトルのあともバトルフェイズが終わるまで残る（PR-002・RS-346） | 同じ文面のほかのカードと比べていなかった | sweep/sameClauseAllCards |
+| 12/23 | 「ユニットの数」「ユニットがSユニットだけ」にビークルまで入れる（RS-456・RS-552・RS-624・RK-329・XG2-024） | ビークルのある盤面で条件を確かめていなかった | sweep/restRestrictions・restStatConditions |

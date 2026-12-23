@@ -1,3 +1,4 @@
+import { isUnitNow } from "./unitNow";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 import { xg7CanDeployFromPower, xg7HandDeployCondition } from "./xg7/xg7Fields";
@@ -159,7 +160,8 @@ export function keywordAllowsAttackIntoRush(
   }
   if (
     (attackerCard ? grantKeywordActiveOnCard(attackerCard, "attack_rush_if_more_units") : cardHasGrantKeyword(attackerCardId, "attack_rush_if_more_units")) &&
-    enemy.rush.length > enemy.battle.length
+    // 「ユニットの数」— ビークルは数えない（2026-12-23 全カード確認で直した）。
+    enemy.rush.filter((c) => isUnitNow(state, defenderPlayerId, c)).length > enemy.battle.filter((c) => isUnitNow(state, defenderPlayerId, c)).length
   ) {
     return true;
   }

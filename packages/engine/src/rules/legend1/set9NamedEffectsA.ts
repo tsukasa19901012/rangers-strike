@@ -1360,7 +1360,9 @@ function hasAdditionalCondition(state: GameState, cardId: string): boolean {
 function openWingerCannon(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const self = ctx.triggerSourceInstanceId;
   if (!self || turnPlayerOf(state) !== ctx.playerId) return { state, detail: `${WINGER_CANNON_EFFECT_ID}:not_own_turn` };
-  if (state.players[opponent(ctx.playerId)].battle.length !== 4) return { state, detail: `${WINGER_CANNON_EFFECT_ID}:not_four` };
+  // 「ユニットが4体なら」— ビークルは数えない。
+  const enemyId = opponent(ctx.playerId);
+  if (state.players[enemyId].battle.filter((c) => isUnitNow(state, enemyId, c)).length !== 4) return { state, detail: `${WINGER_CANNON_EFFECT_ID}:not_four` };
   return {
     state: openAfter(state, {
       ...base({ ...ctx, sourceInstanceId: self }),
