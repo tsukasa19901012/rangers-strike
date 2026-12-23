@@ -1,13 +1,13 @@
 // The deck builder's 絞り込み panel (2026-12-16 案B): every filter as a row of
 // toggle buttons in one panel. Inside a row any chosen option matches (OR),
-// across rows every row must match (AND). ユニット and ビークル sit in a frame
-// with their sizes. Wide screens get the panel over the card grid with each
+// across rows every row must match (AND). ユニット, ビークル and オペレーション sit
+// in a frame with their sizes / kinds, and so do マルチのみ / マルチ除外. Wide screens get the panel over the card grid with each
 // row's title on its left; narrow ones (phones, Vita) a sheet from the bottom
 // with the titles above the buttons. When the rows do not fit they scroll.
 // Pure layout: the DeckBuilder keeps the selection, focus and scroll.
 import { fitLine, measureText } from "../text/wrap";
 import type { Rect } from "../view/layout";
-import type { CardFilter, FilterKey, FilterSelection } from "./cardSearch";
+import type { CardFilter, FilterKey, FilterOption, FilterSelection } from "./cardSearch";
 
 /** One button of the panel: a filter option, or 「すべて解除」 / 「閉じる」 at the bottom. */
 export type FilterPanelItem =
@@ -22,7 +22,7 @@ export type DeckFilterPanelView = {
   noteRect: Rect;
   /** Row titles (種類, カテゴリ, ...) that are in view. */
   labels: { text: string; rect: Rect }[];
-  /** Frames around a kind and its sizes (one per line they take). */
+  /** Frames around options that belong together, like a kind and its sizes (one per line they take). */
   frames: Rect[];
   /** Buttons in view; `index` is what a tap sends back (select row). */
   items: { index: number; kind: FilterPanelItem["kind"]; key?: FilterKey; id?: string; text: string; on: boolean; focused: boolean; rect: Rect }[];
@@ -85,12 +85,17 @@ export function layoutFilterPanel(m: PanelMetrics, filters: readonly CardFilter[
     }
     let x = x0;
     let prevFamily: string | undefined;
+    const familyOf = (option: FilterOption) => option.narrows ?? option.parent ?? (f.options.some((o) => o.parent === option.id) ? option.id : undefined);
+    const widthOf = (option: FilterOption) => Math.ceil(measureText(option.short, m.fontPx) + checkW + padX * 2);
     for (const option of f.options) {
-      const family = option.parent ?? (f.options.some((o) => o.parent === option.id) ? option.id : undefined);
+      const family = familyOf(option);
       // A little more room where a framed kind starts or ends.
       if (x > x0 && family !== prevFamily) x += gap;
-      const w = Math.ceil(measureText(option.short, m.fontPx) + checkW + padX * 2);
-      if (x > x0 && x + w > x1) {
+      const w = widthOf(option);
+      // A framed kind that fits on one line is not split over two (「S M L」 alone would not say of what).
+      const whole = family && family !== prevFamily ? f.options.filter((o) => familyOf(o) === family).reduce((sum, o) => sum + widthOf(o) + gap, -gap) : 0;
+      const need = whole <= x1 - x0 ? Math.max(w, whole) : w;
+      if (x > x0 && x + need > x1) {
         x = x0;
         y += btnH + gap;
         line++;
