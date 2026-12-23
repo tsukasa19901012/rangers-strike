@@ -9,6 +9,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { revealedBy } from "./revealNotice.helpers";
 import type { CardDefinition } from "@rangers-strike/cards";
 import {
   act,
@@ -290,6 +291,13 @@ describe("RS-265 ジェットシーカー", () => {
   it("RS-265: 公式Q&A — ダメージになっている敵軍パワーゾーンのカードも選べる（出典: grnrngr/faq-card-5 RS-265 Q2）", () => {
     const s = useAnimalHeart(radarState(), "TST-UNIT-0:e1");
     expect(s.pendingEffectChoice?.validInstanceIds).toContain("TST-P:qd0");
+  });
+
+  it("RS-265: ラウンドレーダー — ダメージになっているカードを捨札にしたら、何のカードだったかを両プレイヤーに見せる（ウラ向きのカードは選ぶまで誰も見られない: atwiki/page-109 Q4。2026-12-23 報告の横展開）", () => {
+    const s = pick(useAnimalHeart(radarState(), "TST-UNIT-0:e1"), "TST-P:qd0");
+    const done = s.players.player2.discard.some((c) => c.instanceId === "TST-P:qd0") ? s : act(s, { type: "confirm_effect_choice", playerId: "player1" });
+    expect(done.players.player2.discard.map((c) => c.instanceId)).toContain("TST-P:qd0");
+    expect(revealedBy(done, "RS-265")).toContain("TST-P:qd0");
   });
 
   // faq-card-5 RS-265 Q3「はい、重複します。」

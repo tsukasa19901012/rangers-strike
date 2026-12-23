@@ -266,8 +266,10 @@ const REVEAL_DESTINATIONS: Record<string, string> = {
   deck_bottom: "山札の下へ",
   discard: "捨札へ",
   rush: "ラッシュエリアへ",
+  battle: "バトルエリアへ",
   power: "パワーゾーンへ",
   command: "コマンドゾーンへ",
+  exile: "ゲームから除外",
   deck_shuffle: "山札に戻した",
   stay: "そのまま",
 };
@@ -279,6 +281,8 @@ const REVEAL_FROM: Record<string, string> = {
   hand: "手札",
   power: "パワーゾーン",
   discard: "捨札",
+  operation: "常駐置き場",
+  stack: "ユニットの下",
 };
 
 type RevealNoticeLike = NonNullable<GameState["lastReveal"]>;
@@ -291,6 +295,11 @@ export function revealSummary(state: GameState, reveal: RevealNoticeLike, labels
   const source = reveal.sourceCardId ? cardName(state, reveal.sourceCardId) : "";
   const label = reveal.effectLabel || source;
   const declared = reveal.declaredNumber !== undefined ? ` 宣言:${reveal.declaredNumber}${reveal.matched === undefined ? "" : reveal.matched ? "（一致）" : "（不一致）"}` : "";
+  // ウラ向きだったカードが見えるようになった（engine rules/faceDownReveal.ts）: 「あなたがパワーゾーンのウラ向きのカードを1枚捨札にした」。
+  if (reveal.faceDown) {
+    const verb = reveal.cards.every((c) => c.destination === "discard") ? "捨札にした" : "オモテにした";
+    return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}のウラ向きのカードを${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}`;
+  }
   // 山札の中から選んで見せた（「…を1枚選び、相手に見せてから手札に加える」）: 「CPUが山札から1枚選んで見せた（デネブキャンディー）」。
   const verb = reveal.from === "deck" ? "選んで見せた" : "オモテにした";
   return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}から${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}${declared}`;
@@ -596,6 +605,17 @@ export function choiceViewedHandIds(state: GameState, choice: PendingChoice): st
   const inHand = new Set(state.players[other].hand.map((c) => c.instanceId));
   const options = new Set(choice.validInstanceIds);
   return [...new Set(choice.viewedInstanceIds ?? [])].filter((id) => inHand.has(id) && !options.has(id));
+}
+
+/**
+ * The discard pile card an effect choice asks about without offering it: 「捨札にしたカードがオペレーションカードなら…置き直してもよい」
+ * (XG7-060, XG7-061). The window names no card, so it shows the one the answer moves (report 2026-12-23).
+ */
+export function choiceViewedDiscardIds(state: GameState, choice: PendingChoice): string[] {
+  if (choice.revealGate || !state.players?.player1 || !state.players.player2) return [];
+  const inDiscard = new Set([...state.players.player1.discard, ...state.players.player2.discard].map((c) => c.instanceId));
+  const options = new Set(choice.validInstanceIds);
+  return [...new Set(choice.viewedInstanceIds ?? [])].filter((id) => inDiscard.has(id) && !options.has(id));
 }
 
 /** Whether the chooser of an effect choice looks at this card of the other player's hand (drawn face up in the window). */

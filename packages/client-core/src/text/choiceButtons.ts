@@ -69,6 +69,8 @@ export function effectChoiceButton(
   const answer = action.type === "confirm_effect_choice" || action.type === "skip_effect_choice";
   const own = EFFECT_BUTTONS[pending.effectId];
   if (own && answer) return action.type === "confirm_effect_choice" ? own[0] : own[1];
+  // 「する」が選択肢1つ（"confirm"）の確認（XG7-060・XG7-061 の「置き直してもよい」）も同じ言葉にする（いつもは「発動する」になっていた）。
+  if (own && action.type === "resolve_effect_choice" && action.instanceId === "confirm") return own[0];
   // 「〜してもよい」の確認: 発動する／発動しない。
   if (isActivationConfirm(pending)) {
     if (action.type === "confirm_effect_choice") return "発動する";
