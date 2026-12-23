@@ -32,10 +32,9 @@ import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
 import { namedTextNegated } from "../legend1/set6NamedEffects348";
 import { rk1IsSmallNow } from "./rk1Features";
-import { rk14ActsAsVehicle } from "./rk14Fields";
 import { rk16CostNumber, rk16StrikesReceived } from "./rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
-import { isUnitNow } from "../unitNow";
+import { actsAsVehicleNow, isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -389,7 +388,7 @@ CHOICE_SKIPPERS[SEARCH_EFFECT_ID] = (state, playerId) => {
 function applyIxaJudgment(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
-    .filter((c) => isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c) && effectiveBp(state, enemyId, c) !== printedBp(state, c.cardId) && selectableEnemy(state, ctx.playerId, "RK-319", c))
+    .filter((c) => isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, enemyId, c) && effectiveBp(state, enemyId, c) !== printedBp(state, c.cardId) && selectableEnemy(state, ctx.playerId, "RK-319", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk319:no_targets" };
   return {
@@ -468,8 +467,10 @@ function underCards(state: GameState, enemyId: PlayerId): string[] {
   const ids: string[] = [];
   for (const zone of ["battle", "rush"] as const) {
     for (const unit of p[zone]) {
-      if (!isUnitCard(state, unit.cardId) || rk14ActsAsVehicle(p, unit) || !rk1IsSmallNow(state, unit)) continue;
-      if (unit.mountedOnInstanceId && p[zone].some((c) => c.instanceId === unit.mountedOnInstanceId)) ids.push(unit.mountedOnInstanceId);
+      if (!isUnitCard(state, unit.cardId) || actsAsVehicleNow(state, enemyId, unit) || !rk1IsSmallNow(state, unit)) continue;
+      // 「ビークルとして扱う」が無効で重ねられているカード扱いのダークレイダー等（rules/pausedRide.ts）も下のカード。
+      const under = unit.mountedOnInstanceId ?? unit.ridePausedOnInstanceId;
+      if (under && p[zone].some((c) => c.instanceId === under)) ids.push(under);
       ids.push(...(unit.stackedCards ?? []).map((c) => c.instanceId));
     }
   }
@@ -785,7 +786,7 @@ export const WISH_EFFECT_ID = "rk332_wish";
 function openWish(state: GameState, playerId: PlayerId, self: CardInstance, battleBeforeEnter: CardInstance[]): GameState {
   const p = state.players[playerId];
   const prev = [...battleBeforeEnter]
-    .filter((c) => c.instanceId !== self.instanceId && isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(p, c))
+    .filter((c) => c.instanceId !== self.instanceId && isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, playerId, c))
     .pop();
   if (!prev || !unitFeatures(state, playerId, prev).includes("ドラゴン")) return state;
   const limit = rk16CostNumber(state, prev);
@@ -794,7 +795,7 @@ function openWish(state: GameState, playerId: PlayerId, self: CardInstance, batt
   const ids = state.players[enemyId].battle
     .filter((c) => {
       const n = rk16CostNumber(state, c);
-      return isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c) && Number.isFinite(n) && n <= limit && selectableEnemy(state, playerId, "RK-332", c);
+      return isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, enemyId, c) && Number.isFinite(n) && n <= limit && selectableEnemy(state, playerId, "RK-332", c);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;

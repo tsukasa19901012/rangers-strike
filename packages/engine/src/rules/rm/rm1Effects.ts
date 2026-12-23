@@ -42,10 +42,9 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { rk1LeaveCounterConditionMet, rk1OngekiMarked } from "../rk/rk1NamedEffects";
 import { rk11KyosukeTreatsAsWritten } from "../rk/rk11Fields";
-import { rk14ActsAsVehicle } from "../rk/rk14Fields";
 import { MULTI_PACK_CARD_ID, TURBO_UNIT_CARD_ID, hasRm1MultiPack, rm1CostNumber, rm1ResidentActive, rm1ResidentCount } from "./rm1Fields";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
-import { isUnitNow } from "../unitNow";
+import { actsAsVehicleNow, isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -900,7 +899,7 @@ function jpChoice(state: GameState, pending: PendingEffectChoice, step: JpStep):
   const ctx = pendingBase(pending);
   const enemyS = (zone: "battle" | "rush") =>
     state.players[enemyId][zone]
-      .filter((c) => isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c) && rk1IsSmallNow(state, c) && selectableEnemy(state, playerId, JP_CARD_ID, c))
+      .filter((c) => isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, enemyId, c) && rk1IsSmallNow(state, c) && selectableEnemy(state, playerId, JP_CARD_ID, c))
       .map((c) => c.instanceId);
   if (step === "WB") {
     const ids = enemyS("battle");
@@ -1152,7 +1151,7 @@ CHOICE_RESOLVERS[TROPHY_EFFECT_ID] = (state, playerId, mode) => {
 
 function battleUnitIds(state: GameState, playerId: PlayerId): Set<string> {
   const p = state.players[playerId];
-  return new Set(p.battle.filter((c) => isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(p, c)).map((c) => c.instanceId));
+  return new Set(p.battle.filter((c) => isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, playerId, c)).map((c) => c.instanceId));
 }
 
 function hasOtherBlocking(state: GameState): boolean {

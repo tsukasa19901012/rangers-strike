@@ -6,6 +6,8 @@
  * RK-280・RK-281（ホールド状態かライドされている間）、XG2-082（同）、RM-020・RM-023（チェイスを持つ自軍ユニットがあるかライドされている間）は
  * ビークルとして扱うので数えない。
  */
+import { isUnderPausedRider } from "./pausedRide";
+import { promoNegatesUnnamedText } from "./promo/promoHooks";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { getDefinition, isLargeUnit, isMediumUnit, isSmallUnit } from "../core/catalog";
 import { cardHasKeyword } from "../keywords/cardKeywords";
@@ -20,11 +22,25 @@ export function isUnitNow(state: Pick<GameState, "players" | "definitions">, own
 }
 
 /**
- * ユニットのカードが今ビークルとして扱われているか（RK-280・RK-281・XG2-082 のホールド中かライドされている間、
- * RM-020・RM-023 のチェイスを持つ自軍ユニットがある間かライドされている間）。
- * アタック・ストライクの可否（ビークルはアタックもストライクもできず、アタックの対象にもならない）に使う。
+ * ユニットのカードが今「ユニット」でないか（ビークルとして扱われている、または重ねられているカード扱い）。
+ * ビークルとして扱うのは RK-280・RK-281・XG2-082 のホールド中かライドされている間、RM-020・RM-023 のチェイスを持つ自軍ユニットがある間か
+ * ライドされている間。アタック・ストライクの可否（アタックもストライクもできず、アタックの対象にもならない）に使う。
+ *
+ * 効果名を持たないテキストが無効の間（SX-003・XG6-052）は「ビークルとして扱う」の※も無効で、ユニットに戻る（atwiki/page-2017 コメント
+ * 「ダークレイダー等はビークルになるテキストが無効化されているので、ビークル化されません」・利用者の指摘 2026-12-23）。ただし、上にユニットが
+ * 乗っているものは、オモテ向きで重ねられているカードとして扱い、ユニットともビークルとも数えない（rules/pausedRide.ts）。
  */
 export function actsAsVehicleNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
+  if (isUnderPausedRider(state.players[ownerId], card)) return true;
+  if (!textMakesVehicle(state, ownerId, card)) return false;
+  return !textNegated(state, ownerId, card) || isRidden(state.players[ownerId], card);
+}
+
+const textNegated = (state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance) =>
+  promoNegatesUnnamedText(state as GameState, ownerId, card.instanceId);
+const isRidden = (player: PlayerState, card: CardInstance) => player.battle.some((c) => c.mountedOnInstanceId === card.instanceId);
+
+function textMakesVehicle(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
   const player = state.players[ownerId];
   if (rk14ActsAsVehicle(player, card) || xg2ActsAsVehicle(player, card)) return true;
   const hasChase = (cardId: string) => cardHasKeyword(state.definitions, cardId, "chase");
@@ -60,13 +76,16 @@ export function actsAsVehicleOnField(state: Pick<GameState, "players" | "definit
  */
 export function isVehicleNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: CardInstance): boolean {
   if (getDefinition(state.definitions, card.cardId)?.type === "vehicle") return true;
-  return actsAsVehicleNow(state, ownerId, card);
+  return actsAsVehicleNow(state, ownerId, card) && !textNegated(state, ownerId, card);
 }
 
 /** isVehicleNow を、持ち主を場から探して見る（場にないカードはビークルのカードだけ true）。 */
 export function isVehicleNowOnField(state: Pick<GameState, "players" | "definitions">, card: CardInstance): boolean {
   if (getDefinition(state.definitions, card.cardId)?.type === "vehicle") return true;
-  return actsAsVehicleOnField(state, card);
+  const ownerId = (["player1", "player2"] as const).find((id) =>
+    [...state.players[id].battle, ...state.players[id].rush].some((c) => c.instanceId === card.instanceId),
+  );
+  return !!ownerId && isVehicleNow(state, ownerId, card);
 }
 
 /** 自軍エリア（バトルエリア・ラッシュエリア）のユニット（ビークル・ビークルとして扱っているものを除く）。 */

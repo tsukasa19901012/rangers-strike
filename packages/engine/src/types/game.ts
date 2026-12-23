@@ -91,6 +91,11 @@ export type CardInstance = {
   zordMaterialCardId?: string;
   /** ラッシュでこのユニットが乗車しているビークル（RCサポート）。 */
   mountedOnInstanceId?: string;
+  /**
+   * 乗っていたカードの※「ビークルとして扱う」が無効の間だけ、mountedOnInstanceId の代わりに持つ（ライド中ではなく、下のカードは
+   * オモテ向きで重ねられているカード扱い。rules/pausedRide.ts）。
+   */
+  ridePausedOnInstanceId?: string;
   /** RS-013: このラッシュフェイズで使用済み（パーマネントな操作インスタンス）。 */
   shironLightUsedThisRush?: boolean;
   /** 常駐 OP: このラッシュフェイズで太字/発動効果を使用済み。 */

@@ -19,6 +19,7 @@ import { resolveDestroyedFactEffects } from "./leaveEffects";
 import { riddenVehicleGrantsResist } from "./legend1/set7NamedEffectsB";
 import { set8BGrantsResist } from "./legend1/set8NamedEffectsB";
 import { promoGrantsKeyword, promoNegatesUnnamedText } from "./promo/promoHooks";
+import { syncPausedRides } from "./pausedRide";
 import { stackOntoLargeGrantsKeyword } from "./stackOntoLargeGrants";
 import { rk9EnemyKeywordsNullified } from "./rk/rk9Fields";
 import { rk10AntlordGrantsResist } from "./rk/rk10Fields";
@@ -198,6 +199,7 @@ const AREA_ONLY_FIELDS = [
   "jointComboGrants",
   "jointComboGrantsKept",
   "mountedOnInstanceId",
+  "ridePausedOnInstanceId",
 ] as const;
 
 function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number]): CardInstance {
@@ -211,7 +213,8 @@ function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number
     card.activatedNcEffects !== undefined ||
     card.jointComboGrants !== undefined ||
     card.jointComboGrantsKept !== undefined ||
-    card.mountedOnInstanceId !== undefined;
+    card.mountedOnInstanceId !== undefined ||
+    card.ridePausedOnInstanceId !== undefined;
   // コマンドゾーン以外ではホールド（横向き）という状態自体がない。
   const staleHold = zone !== "command" && (card.commandHeld || card.mothershipHold || card.paymentHeld);
   // レジストのホールドが残ったままコマンドゾーンへ来たカードはリリース状態で置く（R-ZONE-09）。
@@ -236,7 +239,7 @@ function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number
  * 場を離れたカードに残った registerHeld / commandHeld / bpModifier 等をここで消す。
  */
 export function clearRegisterHoldOffField(state: GameState): GameState {
-  let next = state;
+  let next = syncPausedRides(state);
   const cleanZones = activeSearchCache()?.cleanZones;
   for (const pid of ["player1", "player2"] as const) {
     const player = next.players[pid];

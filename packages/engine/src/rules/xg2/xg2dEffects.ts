@@ -391,6 +391,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
     mothershipHold: morph.mothershipHold,
     registerHeld: morph.registerHeld,
     mountedOnInstanceId: morph.mountedOnInstanceId,
+    ...(morph.ridePausedOnInstanceId ? { ridePausedOnInstanceId: morph.ridePausedOnInstanceId } : {}),
     bpModifier: morph.bpModifier,
     spModifier: morph.spModifier,
     spOverride: morph.spOverride,

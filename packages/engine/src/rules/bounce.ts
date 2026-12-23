@@ -57,6 +57,7 @@ function sanitizeBouncedCard(
     delete next.registerHeld;
     delete next.battleActed;
     delete next.mountedOnInstanceId;
+    delete next.ridePausedOnInstanceId;
     delete next.activatedNcEffects;
     delete next.jointComboGrants;
     delete next.jointComboGrantsKept;

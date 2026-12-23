@@ -16,6 +16,10 @@ const MIN_PX = 9;
 /** The longest BP printed: every BP on the board takes the size at which this one fits. */
 const LONGEST_BP = "00000";
 const RIDING = "ライド中";
+/** The card under the unit is only a stacked card right now (GuiTile.ridePaused). */
+const STACKED_ON = "重ね";
+/** The badge of a unit drawn on another card. */
+export const ridingLabel = (tile: Pick<GuiTile, "ridePaused">): string => (tile.ridePaused ? STACKED_ON : RIDING);
 
 /** The largest size from 12 px down to `min` at which `text` is at most `room` wide. */
 export function fitTextPx(text: string, room: number, min = MIN_PX): number {
@@ -32,7 +36,7 @@ export function stackLabel(stack: Pick<GuiTileStack, "count" | "hidden">): strin
  * The badges of a small card at `rect`, whose neighbours are `gap` away: a badge wider than the card may reach
  * into the gap, short of its middle on either side. `covered`: a vehicle under its rider shows no BP and no SP.
  */
-export function smallTileBadges(tile: Pick<GuiTile, "sub" | "sp" | "stack" | "ridingOn" | "kind" | "held">, rect: Rect, gap: number, covered = false): TileBadges {
+export function smallTileBadges(tile: Pick<GuiTile, "sub" | "sp" | "stack" | "ridingOn" | "ridePaused" | "kind" | "held">, rect: Rect, gap: number, covered = false): TileBadges {
   const over = Math.max(0, gap - 2);
   // A held card's slot is wider; its texts keep the size of the upright cards beside it.
   const room = (tile.held ? Math.round(rect.w / HELD_SLOT_SCALE) : rect.w) + over;
@@ -54,7 +58,7 @@ export function smallTileBadges(tile: Pick<GuiTile, "sub" | "sp" | "stack" | "ri
   const ridePx = fitTextPx(RIDING, room - 1);
   if (tile.ridingOn) {
     const w = Math.max(rect.w - 2, width(RIDING, ridePx, 1));
-    out.ride = { text: RIDING, px: ridePx, rect: { x: centred(w), y: rect.y + 1, w, h: ridePx + 2 } };
+    out.ride = { text: ridingLabel(tile), px: ridePx, rect: { x: centred(w), y: rect.y + 1, w, h: ridePx + 2 } };
   }
 
   const px = Math.min(11, bpPx);

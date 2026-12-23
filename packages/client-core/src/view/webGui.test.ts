@@ -1,3 +1,4 @@
+import { ridingLabel } from "./tileBadges";
 import { afterEach, describe, expect, it } from "vitest";
 import { AppController } from "../app/controller";
 import { input } from "../input/actions";
@@ -178,6 +179,18 @@ describe("riding pairs", () => {
     const r = gui.rows.indexOf(row);
     expect(hitTestGui(gui, { x: rider!.rect.x + 2, y: rider!.rect.y + 10 })).toMatchObject({ type: "focusTile", row: r, slot: 1 });
     expect(hitTestGui(gui, { x: vehicle!.rect.x + 2, y: vehicle!.rect.y + 10 })).toMatchObject({ type: "focusTile", row: r, slot: 0 });
+
+    // A paused ride (engine rules/pausedRide.ts) is drawn the same way, but says 「重ね」 instead of 「ライド中」.
+    const me = session.state.players[HUMAN];
+    session.state = {
+      ...session.state,
+      players: { ...session.state.players, [HUMAN]: { ...me, battle: me.battle.map((c) => (c.mountedOnInstanceId ? { instanceId: c.instanceId, cardId: c.cardId, ridePausedOnInstanceId: c.mountedOnInstanceId } : c)) } },
+    };
+    session.version++;
+    const paused = app.view().gui!.rows.find((x) => x.key === `${HUMAN}:battle`)!.tiles;
+    expect(paused.map((t) => t.instanceId)).toEqual(["RK-058:v", "RK-023:r", "RK-024:x"]);
+    expect(paused[1]!).toMatchObject({ ridingOn: "RK-058:v", ridePaused: true });
+    expect([ridingLabel(rider!), ridingLabel(paused[1]!)]).toEqual(["ライド中", "重ね"]);
   });
 });
 

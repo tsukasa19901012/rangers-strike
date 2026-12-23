@@ -55,6 +55,7 @@ function inheritFieldState(from: CardInstance, to: CardInstance): CardInstance {
     mothershipHold: from.mothershipHold,
     registerHeld: from.registerHeld,
     mountedOnInstanceId: from.mountedOnInstanceId,
+    ...(from.ridePausedOnInstanceId ? { ridePausedOnInstanceId: from.ridePausedOnInstanceId } : {}),
     bpModifier: from.bpModifier,
     spModifier: from.spModifier,
     spOverride: from.spOverride,

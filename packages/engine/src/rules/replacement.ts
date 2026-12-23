@@ -21,6 +21,7 @@ export function enterInPlaceOf(leaving: CardInstance, entering: CardInstance, ki
     ...bare(entering),
     ...(leaving.commandHeld ? { commandHeld: true } : {}),
     ...(kind === "unit" && leaving.mountedOnInstanceId ? { mountedOnInstanceId: leaving.mountedOnInstanceId } : {}),
+    ...(kind === "unit" && leaving.ridePausedOnInstanceId ? { ridePausedOnInstanceId: leaving.ridePausedOnInstanceId } : {}),
   };
 }
 

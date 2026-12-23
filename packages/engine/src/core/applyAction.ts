@@ -130,6 +130,7 @@ import {
 } from "@rangers-strike/cards";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { checkWinner, advancePhase } from "./createGame";
+import { syncPausedRides } from "../rules/pausedRide";
 import { drainDeferredDestroyTriggers } from "../rules/destroyTriggerQueue";
 import { drainQueuedFieldLeaves, emitMaterialsLeftField } from "../rules/fieldLeaveQueue";
 import { applyStrikeDamageDealtDslTriggers } from "../rules/strikeDamageTriggers";
@@ -798,7 +799,8 @@ function finalizeTurnEnd(state: GameState): GameState {
       player2: clearTurnModifiers(next.players.player2),
     },
   };
-  next = advancePhase(next);
+  // ターンが変わると、※「ビークルとして扱う」の無効（SX-003・XG6-052）が始まるか終わる（rules/pausedRide.ts）。
+  next = syncPausedRides(advancePhase(next));
 
   if (next.phase === "start" && (next.activePlayer !== prevPlayer || next.turn !== afterEffects.turn)) {
     // ルール: R-START-06, R-TIME-06 — 「スタートフェイズ開始時」「ターン開始時」の効果は

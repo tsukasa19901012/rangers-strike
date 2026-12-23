@@ -193,9 +193,10 @@ function hasManOrWoman(state: Board, ownerId: PlayerId, card: CardInstance): boo
  * XG2-100 善と悪で「男」「女」にアタックできなくなったユニット（このターン）。
  */
 function xg2AttackerBlockedByGender(state: Board & Partial<Pick<GameState, "xg2" | "turn">>, attackerPlayerId: PlayerId, attacker: CardInstance, defender: CardInstance): boolean {
-  if (!hasManOrWoman(state, otherPlayer(attackerPlayerId), defender)) return false;
-  if (isSameCardIdentity(attacker.cardId, "XG2-102") && !state.players[attackerPlayerId].command.some((c) => currentCommandCategories(state, attackerPlayerId, c).includes("DA"))) return true;
-  return turnEntries(state, XG2_ZENTOAKU_KEY).some((e) => e.ownerId === attackerPlayerId && e.instanceId === attacker.instanceId);
+  const blocked =
+    (isSameCardIdentity(attacker.cardId, "XG2-102") && !state.players[attackerPlayerId].command.some((c) => currentCommandCategories(state, attackerPlayerId, c).includes("DA"))) ||
+    turnEntries(state, XG2_ZENTOAKU_KEY).some((e) => e.ownerId === attackerPlayerId && e.instanceId === attacker.instanceId);
+  return blocked && hasManOrWoman(state, otherPlayer(attackerPlayerId), defender);
 }
 
 /** XG2-038【真・水流の舞い】（NC）で敵軍ラッシュエリアのユニットにアタックできるか（rules/legend3/restrictions.ts）。 */

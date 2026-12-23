@@ -1,3 +1,4 @@
+import { isUnderPausedRider } from "./pausedRide";
 import { DECLARABLE_NUMBERS, declarableNumberIds } from "./declarableNumbers";
 import { residentsGuarded } from "./xg1/xg1Shared";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
@@ -933,6 +934,16 @@ function withoutVehicleActingUnits(state: GameState, choice: PendingEffectChoice
   const ids = choice.validInstanceIds;
   if (!ids || ids.length === 0) return choice;
   if (VEHICLE_ORDER_ONLY_SOURCES.has(choice.sourceCardId)) return choice;
+  // 「ビークルとして扱う」が無効で重ねられているカード扱いのもの（rules/pausedRide.ts）は、ユニットとしてもビークルとしても選べない。
+  // 「下に重ねたカード」を選ぶ効果（RK-321）だけが選べる。
+  if (!/下に重ねたカード/.test(getDefinition(state.definitions, choice.sourceCardId)?.text ?? "")) {
+    const stacked = new Set([state.players.player1, state.players.player2].flatMap((p) => (p ? [...p.battle, ...p.rush].filter((c) => isUnderPausedRider(p, c)).map((c) => c.instanceId) : [])));
+    if (ids.some((id) => stacked.has(id))) {
+      const kept = ids.filter((id) => !stacked.has(id));
+      if (kept.length === 0) return null;
+      return withoutVehicleActingUnits(state, { ...choice, validInstanceIds: kept, ...(choice.selectedInstanceIds ? { selectedInstanceIds: choice.selectedInstanceIds.filter((id) => !stacked.has(id)) } : {}) });
+    }
+  }
   if (/ビークル/.test(getDefinition(state.definitions, choice.sourceCardId)?.text ?? "")) return choice;
   const vehicleIds = new Set<string>();
   for (const pid of ["player1", "player2"] as const) {

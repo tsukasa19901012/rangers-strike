@@ -31,12 +31,11 @@ import { hasAdditionalCondition } from "../dispatchOrder";
 import { filterEffectRushCandidates, startEffectRush } from "../effectRush";
 import { turnPlayerOf } from "../legend1/set6NamedEffectsB";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
-import { rk14ActsAsVehicle } from "./rk14Fields";
 import { applySelfHold, isRk12SelfHoldCard, openRk12SelfHold } from "./rk12UnitEffects";
 import { RK15_APEX_RULE, RK15_DARK_KICK_RULE, RK15_KINTAROS_RULE, rk15IsWormPupa } from "./rk15Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
-import { isUnitNow } from "../unitNow";
+import { actsAsVehicleNow, isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -297,7 +296,7 @@ export const KICK_EFFECT_ID = "rk296_rider_kick";
 function kickTargets(state: GameState, playerId: PlayerId, budget: number, exclude: string[]): string[] {
   return state.players[opponent(playerId)].battle
     .filter((c) => {
-      if (exclude.includes(c.instanceId) || !isUnitCard(state, c.cardId) || rk14ActsAsVehicle(state.players[opponent(playerId)], c)) return false;
+      if (exclude.includes(c.instanceId) || !isUnitCard(state, c.cardId) || actsAsVehicleNow(state, opponent(playerId), c)) return false;
       const n = costNumber(state, c);
       return Number.isFinite(n) && n <= budget && selectableEnemy(state, playerId, "RK-296", c);
     })
@@ -385,7 +384,7 @@ export const NAKED_EFFECT_ID = "rk298_naked_intent";
 
 function soleEnemyBattleS(state: GameState, playerId: PlayerId): CardInstance | undefined {
   const enemyId = opponent(playerId);
-  const units = state.players[enemyId].battle.filter((c) => isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c));
+  const units = state.players[enemyId].battle.filter((c) => isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, enemyId, c));
   return units.length === 1 && rk1IsSmallNow(state, units[0]!) ? units[0] : undefined;
 }
 
@@ -570,7 +569,7 @@ function applyWildShot(state: GameState, ctx: GrantKeywordContext): GrantKeyword
   const ids = state.players[enemyId].rush
     .filter((c) => {
       const n = costNumber(state, c);
-      return isUnitCard(state, c.cardId) && !rk14ActsAsVehicle(state.players[enemyId], c) && Number.isFinite(n) && n <= 3 && selectableEnemy(state, ctx.playerId, "RK-307", c);
+      return isUnitCard(state, c.cardId) && !actsAsVehicleNow(state, enemyId, c) && Number.isFinite(n) && n <= 3 && selectableEnemy(state, ctx.playerId, "RK-307", c);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk307:no_targets" };
@@ -710,7 +709,7 @@ CHOICE_RESOLVERS[CAT_EFFECT_ID] = (state, playerId, instanceId) => {
   }));
   const enemyId = opponent(playerId);
   const ids = next.players[enemyId].rush
-    .filter((c) => isUnitCard(next, c.cardId) && !rk14ActsAsVehicle(next.players[enemyId], c) && printedBp(next, c.cardId) <= 3000 && selectableEnemy(next, playerId, "RK-308", c))
+    .filter((c) => isUnitCard(next, c.cardId) && !actsAsVehicleNow(next, enemyId, c) && printedBp(next, c.cardId) <= 3000 && selectableEnemy(next, playerId, "RK-308", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "RK-308", `${CAT_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };

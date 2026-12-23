@@ -410,19 +410,20 @@ export function promotedKeywordSpFloor(
   if (keywords.length === 0) return 0;
 
   // 「BP○以上のとき」はいまの BP（常駐・場のユニットによる増減、「BP○になる」も含む。R-BP-01）。
-  const bp = effectiveBp(state, playerId, instance);
+  let bpNow: number | undefined;
+  const bp = () => (bpNow ??= effectiveBp(state, playerId, instance));
 
   let floor = 0;
   for (const keyword of keywords) {
     const threshold = keyword.match(/^sp_at_bp(\d+)_sp(\d+)$/);
-    if (threshold && bp >= Number(threshold[1])) {
+    if (threshold && bp() >= Number(threshold[1])) {
       floor = Math.max(floor, Number(threshold[2]));
       continue;
     }
 
     const featureSp = keyword.match(/^power_feature_bp_sp_.+_\d+_(\d+)_sp(\d+)$/);
     // RK-152 電王PF は「SP1」でなく「SP1/4」になる（rules/rk/rk8UnitEffects.ts rk8EffectiveSp）。
-    if (featureSp && bp >= Number(featureSp[1]) && !rk8SkipsPromotedSpFloor(instance.cardId)) {
+    if (featureSp && bp() >= Number(featureSp[1]) && !rk8SkipsPromotedSpFloor(instance.cardId)) {
       floor = Math.max(floor, Number(featureSp[2]));
       continue;
     }
@@ -686,7 +687,9 @@ export function promotedDefenderBlocksAttack(
     return true;
   }
 
-  const attackerBp = effectiveBp(state, attackerPlayerId, attacker.card);
+  // BP は要るときだけ計算する（アタックできる組み合わせごとに呼ばれる）。
+  let attackerBpNow: number | undefined;
+  const attackerBp = () => (attackerBpNow ??= effectiveBp(state, attackerPlayerId, attacker.card));
   // XG3-037【烏賊墨砲】で「アタックされない」テキストが無効になったユニット（rules/xg3/xg3Fields.ts）。
   // SX-003 W・FJ の※: 効果名を持たないテキストが無効なユニットの※は働かない（rules/promo/promoHooks.ts）。
   const keywords =
@@ -720,7 +723,7 @@ export function promotedDefenderBlocksAttack(
     if (
       enemySBp &&
       isSmallUnitOnField(state, attacker.card) &&
-      attackerBp >= Number(enemySBp[1])
+      attackerBp() >= Number(enemySBp[1])
     ) {
       return true;
     }
@@ -759,7 +762,9 @@ export function promotedAttackerCannotTarget(
     findInZone(state.players[defenderPlayerId], "rush", defenderInstanceId);
   if (!attacker || !defender) return false;
 
-  const defenderBp = effectiveBp(state, defenderPlayerId, defender.card);
+  // BP は要るときだけ計算する（アタックできる組み合わせごとに呼ばれる）。
+  let defenderBpNow: number | undefined;
+  const defenderBp = () => (defenderBpNow ??= effectiveBp(state, defenderPlayerId, defender.card));
   const keywords = cachedCardGrantKeywords(attacker.card.cardId);
 
   const defenderZone = findInZone(state.players[defenderPlayerId], "battle", defenderInstanceId)
@@ -774,7 +779,7 @@ export function promotedAttackerCannotTarget(
 
   for (const keyword of keywords) {
     const lowBp = keyword.match(/^cannot_attack_bp(\d+)_or_less$/);
-    if (lowBp && defenderBp <= Number(lowBp[1])) return true;
+    if (lowBp && defenderBp() <= Number(lowBp[1])) return true;
 
     if (keyword === "cannot_attack_non_da" && !defenderCats.includes("DA")) return true;
 

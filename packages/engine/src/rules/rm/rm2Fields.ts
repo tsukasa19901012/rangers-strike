@@ -8,6 +8,7 @@
  *   keywords/chase.ts・keywords/index.ts canInitiateChase）。
  * - `rm2CostNumber`: 必要パワーの数字（「+」「-」を除く）。
  */
+import { promoNegatesUnnamedText } from "../promo/promoHooks";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { rm1ActsAsVehicle } from "./rm1Fields";
@@ -80,5 +81,7 @@ export function rmChaseVehicleCandidate(
   hasChase: (cardId: string) => boolean,
 ): boolean {
   if (state.definitions[card.cardId]?.type === "vehicle") return true;
+  // 無効の間（SX-003）はビークルとして扱わない（rules/unitNow.ts と同じ）。
+  if (promoNegatesUnnamedText(state as GameState, playerId, card.instanceId)) return false;
   return rm1ActsAsVehicle(state, playerId, card, hasChase) || rm2ActsAsVehicle(state, playerId, card, hasChase) || xg2ActsAsVehicle(state.players[playerId], card);
 }

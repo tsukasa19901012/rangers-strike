@@ -3,6 +3,7 @@
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-082 のビークルとしての扱い・XG2-083 のアタックされるときの BP・XG2-085 の BP・
  * XG2-088 の BP と SP・XG2-093 の選ばれない・XG2-099 のリリースできない・XG2-100・XG2-102 のアタックできない）は rules/xg2/xg2Fields.ts。
  */
+import { actsAsVehicleNow } from "../unitNow";
 import { openDeckLook } from "../deckLook";
 import { registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -88,7 +89,7 @@ function enemyUnits(state: GameState, playerId: PlayerId, sourceCardId: string, 
   const enemyId = opponent(playerId);
   return fieldUnits(state, enemyId).filter((c) => {
     if (area && zoneOfField(state, enemyId, c.instanceId) !== area) return false;
-    if (xg2ActsAsVehicle(state.players[enemyId], c)) return false;
+    if (actsAsVehicleNow(state, enemyId, c)) return false;
     return selectableEnemy(state, playerId, sourceCardId, c) && filter(c);
   });
 }
@@ -188,7 +189,7 @@ registerXg2Choice(DOL_FIRE_EFFECT_ID, {
 const PATROL_EFFECT_ID = "xg2_083_patrol";
 
 function applyPatrol(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const ids = sortedIds(state.players[ctx.playerId].rush.filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnit(state, c.cardId) && defOf(state, c.cardId)?.comboNumber === "RC" && !xg2ActsAsVehicle(state.players[ctx.playerId], c)));
+  const ids = sortedIds(state.players[ctx.playerId].rush.filter((c) => c.instanceId !== ctx.triggerSourceInstanceId && isUnit(state, c.cardId) && defOf(state, c.cardId)?.comboNumber === "RC" && !actsAsVehicleNow(state, ctx.playerId, c)));
   if (ids.length === 0) return { state, detail: "xg2_083:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG2-083", PATROL_EFFECT_ID, ids, true)), detail: PATROL_EFFECT_ID };
 }
@@ -222,7 +223,7 @@ registerXg2Choice(LASER_EFFECT_ID, {
     const enemyId = opponent(playerId);
     const top = state.players[enemyId].deck[0];
     if (!top || top.instanceId !== instanceId) return { error: "invalid_target" };
-    const ids = sortedIds(fieldUnits(state, enemyId).filter((c) => !xg2ActsAsVehicle(state.players[enemyId], c) && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, top.cardId))));
+    const ids = sortedIds(fieldUnits(state, enemyId).filter((c) => !actsAsVehicleNow(state, enemyId, c) && sharesCardName(getDefinition(state.definitions, c.cardId), getDefinition(state.definitions, top.cardId))));
     let next = destroyAll(close(state, pending), pendingBase(pending), "XG2-084", `${LASER_EFFECT_ID}_destroy`, ids);
     next = patchPlayer(next, enemyId, (p) => {
       const card = p.deck.find((c) => c.instanceId === instanceId);
@@ -377,7 +378,7 @@ const PILE_EFFECT_ID = "xg2_092_pile_tornado";
 function applyPile(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = sortedIds(
-    fieldUnits(state, enemyId).filter((c) => !xg2ActsAsVehicle(state.players[enemyId], c) && selectableOwnByEnemyEffect(state, enemyId, ctx.playerId, "XG2-092", c)),
+    fieldUnits(state, enemyId).filter((c) => !actsAsVehicleNow(state, enemyId, c) && selectableOwnByEnemyEffect(state, enemyId, ctx.playerId, "XG2-092", c)),
   );
   if (ids.length === 0) return { state, detail: "xg2_092:no_targets" };
   return {
