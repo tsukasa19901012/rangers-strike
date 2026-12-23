@@ -1,6 +1,6 @@
 {
   "id": "record-dmxd7t5kmjl",
-  "name": "対戦記録のデッキ（ガライ・異次元からの翼・ジェットラス）",
+  "name": "対戦記録のデッキ（ガライ・ジェットラス・ジャン・ボエール）",
   "source": "本番の対戦記録 custom:dmxd7t5kmjl",
   "entries": [
     {
@@ -9,11 +9,15 @@
     },
     {
       "cardId": "RK-066",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RK-191",
       "count": 3
+    },
+    {
+      "cardId": "RS-285",
+      "count": 1
     },
     {
       "cardId": "RS-410",
@@ -24,7 +28,7 @@
       "count": 2
     },
     {
-      "cardId": "RS-492",
+      "cardId": "RS-504",
       "count": 2
     },
     {
@@ -37,7 +41,7 @@
     },
     {
       "cardId": "RS-605",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-666",
@@ -57,10 +61,6 @@
     },
     {
       "cardId": "SK-001",
-      "count": 2
-    },
-    {
-      "cardId": "XG2-067",
       "count": 1
     },
     {

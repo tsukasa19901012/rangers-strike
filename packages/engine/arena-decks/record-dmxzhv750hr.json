@@ -1,0 +1,71 @@
+{
+  "id": "record-dmxzhv750hr",
+  "name": "対戦記録のデッキ（ゲキトージャ・ゲキバイオレット・ゲキチョッパー）",
+  "source": "本番の対戦記録 custom:dmxzhv750hr",
+  "entries": [
+    {
+      "cardId": "PR-018",
+      "count": 3
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RM-057",
+      "count": 2
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "RS-514",
+      "count": 3
+    },
+    {
+      "cardId": "RS-682",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-018",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-031",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-032",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-031",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-024",
+      "count": 2
+    }
+  ]
+}

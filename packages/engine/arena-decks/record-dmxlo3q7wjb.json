@@ -1,0 +1,87 @@
+{
+  "id": "record-dmxlo3q7wjb",
+  "name": "対戦記録のデッキ（ガオジュラフ・ガオファルコン・ガオライノス）",
+  "source": "本番の対戦記録 custom:dmxlo3q7wjb",
+  "entries": [
+    {
+      "cardId": "RK-244",
+      "count": 2
+    },
+    {
+      "cardId": "RK-250",
+      "count": 1
+    },
+    {
+      "cardId": "RS-027",
+      "count": 1
+    },
+    {
+      "cardId": "RS-039",
+      "count": 2
+    },
+    {
+      "cardId": "RS-157",
+      "count": 3
+    },
+    {
+      "cardId": "RS-439",
+      "count": 2
+    },
+    {
+      "cardId": "RS-607",
+      "count": 1
+    },
+    {
+      "cardId": "RS-648",
+      "count": 2
+    },
+    {
+      "cardId": "RS-649",
+      "count": 3
+    },
+    {
+      "cardId": "RS-650",
+      "count": 3
+    },
+    {
+      "cardId": "RS-651",
+      "count": 2
+    },
+    {
+      "cardId": "RS-652",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-052",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-058",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-057",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 2
+    },
+    {
+      "cardId": "XP-027",
+      "count": 3
+    }
+  ]
+}
