@@ -3,6 +3,7 @@
  * 入口は rules/xg4/xg4Effects.ts。
  */
 import { fieldNamedTextLive } from "../namedTextLive";
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { allCategorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { currentCommandCategories, cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
@@ -184,19 +185,32 @@ function agito(before: GameState, after: GameState): GameState {
   let next = after;
   for (const pid of ["player1", "player2"] as const) {
     if (after.activePlayer === pid) continue;
-    const card = after.players[pid].hand.find((c) => isCard(c.cardId, "XG4-053"));
-    if (!card) continue;
+    const cards = after.players[pid].hand.filter((c) => isCard(c.cardId, "XG4-053"));
+    if (cards.length === 0) continue;
     const prevUnits = fieldUnits(before, pid).filter((c) => isUnit(before, c.cardId));
     if (prevUnits.length === 0 || fieldUnits(after, pid).some((c) => isUnit(after, c.cardId))) continue;
     if (!prevUnits.some((c) => unitFeatures(before, pid, c).includes("仮面ライダー"))) continue;
-    const ids = after.players[pid].command
-      .filter((c) => !c.commandHeld && (currentCommandCategories(after, pid, c) as string[]).includes("MA"))
-      .map((c) => c.instanceId);
+    const ids = agitoCommands(after, pid);
     if (ids.length === 0) continue;
-    next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: card.instanceId }, "XG4-053"), effectId: AGITO_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: true });
+    // 手札のこれ1枚ごとに発動する（R-TIME-05）。2枚目の候補は、1枚目でホールドしたコマンドを除いて作り直す。
+    for (const card of cards) {
+      next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: card.instanceId }, "XG4-053"), effectId: AGITO_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: true });
+    }
   }
   return next;
 }
+
+function agitoCommands(state: GameState, playerId: PlayerId): string[] {
+  return state.players[playerId].command
+    .filter((c) => !c.commandHeld && (currentCommandCategories(state, playerId, c) as string[]).includes("MA"))
+    .map((c) => c.instanceId);
+}
+
+registerWaitingChoiceRefresher(AGITO_EFFECT_ID, (state, choice) => {
+  if (!state.players[choice.playerId].hand.some((c) => c.instanceId === choice.sourceInstanceId)) return null;
+  const ids = agitoCommands(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 XG4_RESOLVERS[AGITO_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

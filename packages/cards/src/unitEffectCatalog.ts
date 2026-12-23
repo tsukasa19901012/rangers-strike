@@ -73,6 +73,8 @@ export const IMPLEMENTED_ON_ATTACK_EFFECT_IDS = [
   "dump_punch",
   "ptera_dagger",
   "adventure_drive_sword",
+  "gosukopagobika",
+  "kami_hikari_ken_ri",
   "super_live_crush",
   "surging_chopper",
   "moonlight_sonic",

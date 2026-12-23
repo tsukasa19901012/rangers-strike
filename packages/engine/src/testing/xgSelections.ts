@@ -71,6 +71,8 @@ export const XG_SELECTIONS: Record<string, string> = {
   xg1_054_shining_calibur: "？数字の小さい方以上~数字が大きい方以下の必要パワーの数字を持つ敵軍ユニットがあれば",
   // XG1-054 仮面ライダーアギトSHF
   xg1_054_shining_calibur_hand: "？数字の小さい方以上~数字が大きい方以下の必要パワーの数字を持つ敵軍ユニットがあれば",
+  // XG1-055 マンティスロード
+  xg1_055_mantis_hold: "リリース状態のDAを持つ自軍コマンド",
   // XG1-056 水のエル
   xg1_056_agito_annihilation: "カテゴリにMAを持つ敵軍Sユニット",
   // XG1-058 ウルフアンデッド
@@ -431,6 +433,8 @@ export const XG_SELECTIONS: Record<string, string> = {
   xg3086_hundred_feeler: "自軍捨札から同じ必要パワーの数字を持つカード",
   // XG3-087 魔剣鎧将キルマンティス
   xg3087_feelinger_snipe: "敵軍バトルエリアから特徴「メカ」または「昆虫」を持つSユニット",
+  // XG3-088 変幻鎧将ビーザック
+  xg3088_hardock_shocker_hold: "リリース状態のDAを持つ自軍コマンド",
   // XG3-089 ブルービート
   xg3089_stinger_drill: "敵軍バトルエリアから、レジストを持つSユニット",
   // XG3-090 スーパーブルービート

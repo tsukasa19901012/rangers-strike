@@ -586,7 +586,9 @@ function closeChoice(state: GameState): GameState {
 /** 効果ラッシュを終える。預かっていた選択があれば開く（開いている選択があればその後に積む）。 */
 function finishEffectRush(state: GameState): GameState {
   const resume = state.pendingEffectRush?.resumeChoice;
-  const done = withPending(state, undefined);
+  const triggers = state.pendingEffectRush?.resumeTriggers ?? [];
+  const closed = withPending(state, undefined);
+  const done = triggers.length > 0 ? { ...closed, effectRushTriggerQueue: [...triggers, ...(closed.effectRushTriggerQueue ?? [])] } : closed;
   if (!resume) return promoteDeferredBattleEntry(done);
   if (done.pendingEffectChoice) return { ...done, pendingEffectChoice: appendResumeChoice(done.pendingEffectChoice, resume) };
   return openEffectChoice(done, resume);

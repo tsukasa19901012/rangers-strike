@@ -551,10 +551,16 @@ export function openXg1cMantisOnEnemyRush(state: GameState, rusherPlayerId: Play
   if (mantis.length === 0) return state;
   const rushed = findField(state, rusherPlayerId, rushedInstanceId);
   if (!rushed || !isUnitDef(state, rushed.cardId) || !rk1IsSmallNow(state, rushed) || !hasPlusCost(state, rushed.cardId)) return state;
-  if (releasedDaCommands(state, defenderId).length === 0) return state;
+  return openMantis(state, defenderId, rusherPlayerId, rushedInstanceId, phasePlayerId, mantis.map((c) => c.instanceId));
+}
+
+/** 手札のマンティスロード（handIds）から1枚選ぶ選択を開く。1枚出したら、残りの分も続けて尋ねる（手札のこれ1枚ごとに発動する。R-TIME-05・R-TIME-03）。 */
+function openMantis(state: GameState, defenderId: PlayerId, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId, handIds: string[]): GameState {
+  const ids = handIds.filter((id) => state.players[defenderId].hand.some((c) => c.instanceId === id));
+  if (ids.length === 0 || releasedDaCommands(state, defenderId).length === 0) return state;
   return openAfter(
     state,
-    { ...pickOne({ playerId: defenderId, phasePlayerId }, "XG1-055", MANTIS_EFFECT_ID, mantis.map((c) => c.instanceId), true), kind: "select_hand", xg1Meta: { target: rushedInstanceId, ownerId: rusherPlayerId } },
+    { ...pickOne({ playerId: defenderId, phasePlayerId }, "XG1-055", MANTIS_EFFECT_ID, ids, true), kind: "select_hand", xg1Meta: { target: rushedInstanceId, ownerId: rusherPlayerId } },
   );
 }
 
@@ -563,7 +569,7 @@ XG1_RESOLVERS[MANTIS_EFFECT_ID] = (state, playerId, instanceId) => {
   const ids = releasedDaCommands(state, playerId);
   if (ids.length === 0) return { error: "invalid_target" };
   const ctx = { ...pendingBase(pending), sourceInstanceId: instanceId };
-  const next = holdThen(close(state, pending), ctx, "XG1-055", MANTIS_HOLD_EFFECT_ID, ids, 1, { xg1Meta: pending.xg1Meta, resumeChoice: pending.resumeChoice });
+  const next = holdThen(close(state, pending), ctx, "XG1-055", MANTIS_HOLD_EFFECT_ID, ids, 1, { xg1Meta: { ...pending.xg1Meta, steps: pending.validInstanceIds.filter((id) => id !== instanceId) }, resumeChoice: pending.resumeChoice });
   return { state: next, log: logFor(state, playerId, "XG1-055", `${MANTIS_EFFECT_ID}:${instanceId}`) };
 };
 XG1_SKIPPERS[MANTIS_EFFECT_ID] = simpleSkip();
@@ -577,6 +583,7 @@ registerHold(MANTIS_HOLD_EFFECT_ID, (state, pending) => {
   const target = pending.xg1Meta?.target;
   const ownerId = pending.xg1Meta?.ownerId;
   if (card && target && ownerId && zoneOfField(next, ownerId, target)) next = destroyAll(next, pendingBase(pending), "XG1-055", `${MANTIS_EFFECT_ID}_destroy`, [target]);
+  if (card && target && ownerId) next = openMantis(next, playerId, ownerId, target, pending.phasePlayerId, pending.xg1Meta?.steps ?? []);
   return proceed(next, pending);
 });
 

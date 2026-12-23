@@ -418,13 +418,20 @@ export function openXg1bSakanamaru(state: GameState, move: MoveRef): GameState |
   const unit = state.players[move.playerId].rush.find((c) => c.instanceId === move.instanceId);
   if (!unit || !rk1IsSmallNow(state, unit)) return null;
   const ownerId = opponent(move.playerId);
-  const gold = state.players[ownerId].rush.find((c) => isSameCardIdentity(c.cardId, "XG1-038") && fieldNamedTextLive(state, c));
-  if (!gold) return null;
-  const choice = confirmOptions({ playerId: ownerId, phasePlayerId: move.playerId, sourceInstanceId: gold.instanceId }, gold.cardId, SAKANAMARU_EFFECT_ID, ["accept"], true, {
-    selectedInstanceIds: [move.instanceId],
-    xg1Meta: { target: move.instanceId, ownerId: move.playerId },
-  });
-  return { ...openEffectChoice(state, choice), xg1ResumeMove: move, xg1SakanamaruDone: move.instanceId };
+  const golds = state.players[ownerId].rush.filter((c) => isSameCardIdentity(c.cardId, "XG1-038") && fieldNamedTextLive(state, c));
+  if (golds.length === 0) return null;
+  // シンケンゴールド1体ごとに発動する（R-TIME-05）。先の1体の効果で相手のユニットがいなくなっても、残りも出してドローできる（R-TIME-03）。
+  let next = state;
+  for (const gold of golds) {
+    next = openAfter(
+      next,
+      confirmOptions({ playerId: ownerId, phasePlayerId: move.playerId, sourceInstanceId: gold.instanceId }, gold.cardId, SAKANAMARU_EFFECT_ID, ["accept"], true, {
+        selectedInstanceIds: [move.instanceId],
+        xg1Meta: { target: move.instanceId, ownerId: move.playerId },
+      }),
+    );
+  }
+  return { ...next, xg1ResumeMove: move, xg1SakanamaruDone: move.instanceId };
 }
 
 XG1_RESOLVERS[SAKANAMARU_EFFECT_ID] = (state, playerId) => {
@@ -432,9 +439,9 @@ XG1_RESOLVERS[SAKANAMARU_EFFECT_ID] = (state, playerId) => {
   const goldId = pending.sourceInstanceId;
   const gold = state.players[playerId].rush.find((c) => c.instanceId === goldId);
   let next = close(state, pending);
-  if (gold) {
-    next = patchPlayer(next, playerId, (p) => drawOne({ ...p, rush: p.rush.filter((c) => c.instanceId !== goldId), battle: [...p.battle, stripForZone(gold)] }));
-  }
+  // 先に解決した効果でラッシュエリアを離れていたら、出すことができない（「そうしたとき」以降もない）。
+  if (!gold) return { state: proceed(next, pending), log: logFor(state, playerId, pending.sourceCardId, `${SAKANAMARU_EFFECT_ID}:gone`) };
+  next = patchPlayer(next, playerId, (p) => drawOne({ ...p, rush: p.rush.filter((c) => c.instanceId !== goldId), battle: [...p.battle, stripForZone(gold)] }));
   const ids = next.players[playerId].hand.map((c) => c.instanceId);
   const log = logFor(state, playerId, pending.sourceCardId, `${SAKANAMARU_EFFECT_ID}:enter`);
   if (ids.length === 0) return { state: proceed(next, pending), log };

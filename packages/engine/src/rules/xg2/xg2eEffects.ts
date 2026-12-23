@@ -5,7 +5,7 @@
  */
 import { actsAsVehicleNow } from "../unitNow";
 import { openDeckLook } from "../deckLook";
-import { registerZoneChoiceRefresher } from "../choiceRefreshers";
+import { registerWaitingChoiceRefresher, registerZoneChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -326,12 +326,20 @@ const COMPUTER_EFFECT_ID = "xg2_090_computer";
 
 type ComputerMeta = { vehicleId: string };
 
+registerWaitingChoiceRefresher(COMPUTER_EFFECT_ID, (state, choice) => {
+  const battle = state.players[choice.playerId].battle;
+  const vehicle = battle.find((c) => c.instanceId === choice.sourceInstanceId);
+  if (!vehicle || dolRidden(state, choice.playerId, vehicle)) return null;
+  const ids = choice.validInstanceIds.filter((id) => battle.some((c) => c.instanceId === id && c.commandHeld && !c.mountedOnInstanceId));
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
+
 xg2Hook("afterAction", (before, after) => {
   let next = after;
   for (const playerId of ["player1", "player2"] as const) {
     if (turnPlayerOf(after) === playerId) continue;
-    const vehicle = after.players[playerId].battle.find((c) => isSameCardIdentity(c.cardId, "XG2-090") && !dolRidden(after, playerId, c));
-    if (!vehicle) continue;
+    const vehicles = after.players[playerId].battle.filter((c) => isSameCardIdentity(c.cardId, "XG2-090") && !dolRidden(after, playerId, c));
+    if (vehicles.length === 0) continue;
     const wasReleased = new Set(before.players[playerId].battle.filter((c) => !c.commandHeld).map((c) => c.instanceId));
     const ids = sortedIds(
       after.players[playerId].battle.filter(
@@ -344,8 +352,10 @@ xg2Hook("afterAction", (before, after) => {
           defOf(after, c.cardId)?.comboNumber === "RC",
       ),
     );
-    if (ids.length === 0) continue;
-    next = openAfter(next, selectOne({ playerId, phasePlayerId: turnPlayerOf(after), sourceInstanceId: vehicle.instanceId }, "XG2-090", COMPUTER_EFFECT_ID, ids, true, { xg2Meta: { vehicleId: vehicle.instanceId } satisfies ComputerMeta }));
+    // レゾン1台ごとに発動する（R-TIME-05）。先の1台に乗ったユニットは、下の作り直しで候補から外れる。
+    for (const vehicle of ids.length > 0 ? vehicles : []) {
+      next = openAfter(next, selectOne({ playerId, phasePlayerId: turnPlayerOf(after), sourceInstanceId: vehicle.instanceId }, "XG2-090", COMPUTER_EFFECT_ID, ids, true, { xg2Meta: { vehicleId: vehicle.instanceId } satisfies ComputerMeta }));
+    }
   }
   return next;
 });

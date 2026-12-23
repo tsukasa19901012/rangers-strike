@@ -124,7 +124,10 @@ export function legend2AttackerBpBonus(
   const atkEffect = activeOnAttackNamedEffect(attacker.card);
 
   if (atkEffect?.effectId === "dump_punch") bonus += 2000;
-  if (atkEffect?.effectId === "adventure_drive_sword") bonus += 4000;
+  // PR-002 ダイボウケン【ゴースコッパー＆ゴービッカー】は RS-117 と同じ文面。
+  if (atkEffect?.effectId === "adventure_drive_sword" || atkEffect?.effectId === "gosukopagobika") bonus += 4000;
+  // RS-346 バトルフィーバーロボ【雷光剣唐竹割り】。
+  if (atkEffect?.effectId === "kami_hikari_ken_ri") bonus += 2000;
   // RK-134【ライダーキック】は RC を発動したターンだけ（rules/rk/rk7UnitEffects.ts）。
   if (atkEffect?.effectId === "raidakiku" && attacker.card.commandHeld && rk7RiderKickEnabled(state, pending.attackerPlayerId, attacker.card)) bonus += 2000;
 

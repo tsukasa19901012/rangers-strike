@@ -485,7 +485,8 @@ export function applyRk7AfterAction(before: GameState, after: GameState, shuffle
     const spaders = riddenSpaders(after, pid);
     if (spaders.length > 0) {
       const n = handToDiscardCount(before, after, pid);
-      for (let i = 0; i < n; i++) queue.push({ kind: "rk129", playerId: pid, sourceInstanceId: spaders[0]!.instanceId });
+      // ライドしているブルースペイダー1台ごとに発動する（R-TIME-05。2026-12-23 までは2台あっても1台分だった）。
+      for (let i = 0; i < n; i++) for (const spader of spaders) queue.push({ kind: "rk129", playerId: pid, sourceInstanceId: spader.instanceId });
     }
     if (deckShuffledSince(after, opponent(pid), shuffleEpochAtStart)) {
       for (const c of fieldCards(after, pid)) {

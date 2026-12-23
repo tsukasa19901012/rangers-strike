@@ -2,6 +2,7 @@
  * クロスギャザー XG2-021〜XG2-041（重騎士〜スーパーシンケンイエロー）のカード固有の効果（cardSpec XG2-021-041 の監査）。
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-028・029 の SP・BP、XG2-031 の BP、XG2-038 のアタック先等）は rules/xg2/xg2Fields.ts。
  */
+import { isUnitNow } from "../unitNow";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -298,7 +299,9 @@ const IKKI_KEY = "ikkiuchi";
 type IkkiEntry = { ownerId: PlayerId; instanceId: string; turn: number };
 
 function applyIkki(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  if (state.players[opponent(ctx.playerId)].battle.length !== 1) return { state, detail: "xg2_024:not_one" };
+  // 「ユニットが1体だけ」— ビークルは数えない（ライド中のユニット1体なら1体）。
+  const enemyId = opponent(ctx.playerId);
+  if (state.players[enemyId].battle.filter((c) => isUnitNow(state, enemyId, c)).length !== 1) return { state, detail: "xg2_024:not_one" };
   return { state: openAfter(state, confirmChoice(ctxBase(ctx), "XG2-024", IKKI_EFFECT_ID)), detail: IKKI_EFFECT_ID };
 }
 

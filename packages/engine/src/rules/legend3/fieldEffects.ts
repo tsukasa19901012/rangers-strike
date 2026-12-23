@@ -1,6 +1,6 @@
 import { fieldNamedTextLive } from "../namedTextLive";
 import { mutedUnitIn, muteUnnamedTexts } from "../unnamedTextNegation";
-import { isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
+import { isMediumUnitOnField, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { rm3EffectiveSp } from "../rm/rm3Fields";
 import { xg5EffectiveSp } from "../xg5/xg5Fields";
 import { xg7EffectiveSp } from "../xg7/xg7Fields";
@@ -412,7 +412,8 @@ function legend3EffectiveSpUncached(
   // RK-329: SP1 if all enemy units are S-units (no M or L)
   if (instance.cardId === "RK-329") {
     const enemyId = opponent(playerId);
-    const enemyUnits = [...state.players[enemyId].rush, ...state.players[enemyId].battle];
+    // 「敵軍ユニットがSユニットだけなら」— ビークルはユニットではないので見ない。
+    const enemyUnits = [...state.players[enemyId].rush, ...state.players[enemyId].battle].filter((c) => isUnitNow(state, enemyId, c));
     const allEnemyAreS = enemyUnits.length > 0 && enemyUnits.every((c) =>
       isSmallUnitOnField(state, c),
     );

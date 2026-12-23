@@ -8,6 +8,7 @@
  *   - `openXg1dBeforeFlip`: XG1-071 の【アタックライド】（rules/damagePayment.ts flipPowerForDamage。「ウラ返すとき」）。
  * 継続効果（XG1-068 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { battleNeighbors } from "../battleLine";
 import { allCategorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity, fusionMaterialAliasNames } from "@rangers-strike/cards";
@@ -162,27 +163,36 @@ const TORNADO_EFFECT_ID = "xg1_063_tornado_chaser";
 
 XG1_KEYWORDS["XG1-063::tornado_chaser"] = noop("xg1_063:hand_discard");
 
-function shadowChaserRidden(state: GameState, ownerId: PlayerId): string | undefined {
+function shadowChasersRidden(state: GameState, ownerId: PlayerId): string[] {
   const field = [...state.players[ownerId].rush, ...state.players[ownerId].battle];
-  return field.find((v) => isSameVehicleTextIdentity(v.cardId, "XG1-063") && field.some((c) => c.mountedOnInstanceId === v.instanceId))?.instanceId;
+  return field.filter((v) => isSameVehicleTextIdentity(v.cardId, "XG1-063") && field.some((c) => c.mountedOnInstanceId === v.instanceId)).map((v) => v.instanceId);
 }
 
 export function xg1dTrackHandDiscards(before: GameState, after: GameState): GameState {
   if (after.winner) return after;
   let next = after;
   for (const pid of ["player1", "player2"] as const) {
-    const chaser = shadowChaserRidden(after, pid);
-    if (!chaser) continue;
+    // ライドしているシャドーチェイサー1台ごとに発動する（R-TIME-05。2026-12-23 までは2台あっても1台分だった）。
+    const chasers = shadowChasersRidden(after, pid);
+    if (chasers.length === 0) continue;
     const moved = discardedFromHand(before, after, pid);
     const phasePlayerId = after.pendingEffectChoice?.phasePlayerId ?? before.pendingEffectChoice?.phasePlayerId ?? after.activePlayer;
     for (const card of moved) {
       const ids = releasedCommands(next, opponent(pid));
       if (ids.length === 0) break;
-      next = openAfter(next, { ...pickOne({ playerId: pid, phasePlayerId, sourceInstanceId: chaser }, "XG1-063", TORNADO_EFFECT_ID, ids, true), kind: "select_commands", xg1Meta: { target: card.instanceId } });
+      for (const chaser of chasers) {
+        next = openAfter(next, { ...pickOne({ playerId: pid, phasePlayerId, sourceInstanceId: chaser }, "XG1-063", TORNADO_EFFECT_ID, ids, true), kind: "select_commands", xg1Meta: { target: card.instanceId } });
+      }
     }
   }
   return next;
 }
+
+// 前の1枚分でホールドしたコマンドは、もう選べない。
+registerWaitingChoiceRefresher(TORNADO_EFFECT_ID, (state, choice) => {
+  const ids = releasedCommands(state, opponent(choice.playerId));
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 XG1_RESOLVERS[TORNADO_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

@@ -1,5 +1,5 @@
 import { unitFeatures } from "../addedFeatures";
-import { anyLiveNamedOnField } from "../namedTextLive";
+import { anyLiveNamedOnField, fieldNamedTextLive } from "../namedTextLive";
 import { isMediumUnitOnField } from "../unitNow";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import {
@@ -110,20 +110,22 @@ export function rs339AddsDaCategory(
   return unitFeatures(state, playerId, card).includes("男");
 }
 
-/** RS-560: 捨札に同名があれば獣MにBP+1000。 */
+/** RS-560: 捨札に同名があれば獣MにBP+1000。自軍エリアのガオレオン1体ごとに重複する（R-CONT-01）。 */
 export function rs560BeastMBpBonus(
   state: GameState,
   playerId: PlayerId,
   card: CardInstance,
 ): number {
-  if (!playerHasFieldCard(state, playerId, "RS-560")) return 0;
+  const player = state.players[playerId];
+  const lions = [...player.rush, ...player.battle].filter((c) => c.cardId === "RS-560" && fieldNamedTextLive(state, c)).length;
+  if (lions === 0) return 0;
   const def = getDefinition(state.definitions, card.cardId);
   if (!isMediumUnitOnField(state, card)) return 0;
   if (!def || !unitFeatures(state, playerId, card).includes("獣")) return 0;
   const hasCopy = state.players[playerId].discard.some(
     (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
   );
-  return hasCopy ? 1000 : 0;
+  return hasCopy ? 1000 * lions : 0;
 }
 
 export function anyRsCatchallFieldCard(
