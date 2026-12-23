@@ -1,3 +1,4 @@
+import { promoNegatesUnnamedText } from "../rules/promo/promoHooks";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getDefinition } from "../core/catalog";
 import { opponent } from "../core/helpers";
@@ -61,6 +62,8 @@ export function isSelectableByOpponentEffect(
 ): boolean {
   const found = findCardInField(state, targetInstanceId);
   if (!found) return false;
+  // SX-003・XG6-052: 効果名を持たないテキスト（※ブレイカー・※「相手に選ばれない」）が無効なユニット（rules/promo/promoHooks.ts）。
+  const unnamedOff = found.zone === "battle" && promoNegatesUnnamedText(state, found.playerId, found.card.instanceId);
   const sourceOwnerId = sourceOwnerIdArg ?? inferEffectSourceOwnerId(state, selectorPlayerId, sourceCardId);
 
   // ブレイカーは「敵軍」（ブレイカーの持ち主から見て）の効果だけを防ぐ。選ぶのが持ち主でも防ぐ。
@@ -69,6 +72,7 @@ export function isSelectableByOpponentEffect(
   // 捨札・手札にあるブレイカー持ちは選べる。2026-12-18 ユーザー報告）。
   if (
     !opts.sourceNotUnit &&
+    !unnamedOff &&
     (found.zone === "battle" || found.zone === "rush") &&
     found.playerId !== sourceOwnerId &&
     breakerBlocksEffectTarget(state.definitions, found.card.cardId, sourceCardId)
@@ -82,8 +86,8 @@ export function isSelectableByOpponentEffect(
   // XG2-093 ソルドーザー【道路封鎖】（rules/xg2/xg2Fields.ts）。
   if (found.zone === "command" && xg2CommandZoneProtected(state, found.playerId)) return false;
 
-  if (cardHasPlainNotSelectable(found.card.cardId)) return false;
-  if (cardHasNotSelectableExceptAttack(found.card.cardId)) return false;
+  if (!unnamedOff && cardHasPlainNotSelectable(found.card.cardId)) return false;
+  if (!unnamedOff && cardHasNotSelectableExceptAttack(found.card.cardId)) return false;
   if (rs627NotSelectable(state, found.playerId, targetInstanceId)) return false;
   // RS-464 花忍者ユリ【斬撃の回避】「次の相手ターン、相手はこのユニットを選べない。」（rules/legend1/set7NamedEffectsB.ts）。
   if (set7BNotSelectable(state, found.playerId, targetInstanceId)) return false;

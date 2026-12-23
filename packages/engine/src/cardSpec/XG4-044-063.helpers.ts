@@ -24,6 +24,7 @@ import {
   toStartEnd,
   zoneOf,
 } from "./XG4-022-043.helpers";
+import { skip } from "./RK1-001-021.helpers";
 
 export * from "./XG4-022-043.helpers";
 
@@ -78,12 +79,44 @@ export function swapTests(id: string, partners: [string, string], other: string,
     expect(zoneOf(s, "player1", `${id}:me`)).toBe("hand");
   });
 
-  // 3枚とも、捨札からの置き換えは今のエンジンで働かない（既知の不具合。docs/verification/unverified/XG4-gaps.md）。
-  it.fails(`${id}: 公式Q&A — 捨札にあっても置き換えられる（公開情報なら有効。捨札のこれと手札のカードを置き換える）（出典: ${page} Q1「ゲームから除外されている以外で公開情報になっていれば、そのテキストは有効であり置き換えることができます」）（既知の不具合: CARD-${id} 捨札にあるときの置き換え（公式Q&A）が働かない）`, () => {
+  it(`${id}: 公式Q&A — 捨札にあっても置き換えられる（公開情報なら有効。捨札のこれと手札のカードを置き換える）（出典: ${page} Q1「ゲームから除外されている以外で公開情報になっていれば、そのテキストは有効であり置き換えることができます」）（既知の不具合: CARD-${id} 捨札にあるときの置き換え（公式Q&A）が働かない）`, () => {
     let s = toMyTurnStart({ discard: [inst(id, "me")], hand: [inst(a, "ha")] }, id);
     expectChoiceFrom(s, "player1", id);
     s = resolveAll(pick(s, `${a}:ha`));
     expect(zoneOf(s, "player1", `${a}:ha`)).toBe("discard");
     expect(zoneOf(s, "player1", `${id}:me`)).toBe("hand");
+  });
+
+  // 「ゲームから除外されている以外で公開情報になっていれば」: 場・コマンドゾーン・オモテ向きのパワーゾーンでも置き換えられる。
+  it.each(["battle", "rush", "command", "power"] as const)(`${id}: 公式Q&A — %s にあっても置き換えられ、選んだカードが同じ場所に入る（出典: ${page} Q1）`, (zone: "battle" | "rush" | "command" | "power") => {
+    const s = toMyTurnStart({ [zone]: [inst("TST-UNIT-0", "x"), inst(id, "me"), inst("TST-UNIT-1", "y")], hand: [inst(a, "ha")] }, id);
+    expectChoiceFrom(s, "player1", id);
+    const done = pick(s, `${a}:ha`);
+    expect(done.players.player1[zone].map((c) => c.instanceId).filter((x) => !x.startsWith("TST-OP"))).toEqual(["TST-UNIT-0:x", `${a}:ha`, "TST-UNIT-1:y"]);
+    expect(zoneOf(done, "player1", `${id}:me`)).toBe("hand");
+  });
+
+  it(`${id}: ウラ向きのパワー（公開情報でない）では置き換えられない（出典: ${page} Q1）`, () => {
+    const s = toMyTurnStart({ power: [{ ...inst(id, "me"), faceDown: true }], hand: [inst(a, "ha")] }, id);
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe(id);
+  });
+
+  it(`${id}: 何枚もあれば1枚ずつ尋ねる。捨札の同じカードは、見送ったらもう尋ねない（出典: ${page} Q1）`, () => {
+    const start = () => toMyTurnStart({ rush: [inst(id, "r")], discard: [inst(id, "d1"), inst(id, "d2")], hand: [inst(a, "ha"), inst(a, "hb"), inst(a, "hc")] }, id);
+    let s = start();
+    const asked: string[] = [];
+    while (s.pendingEffectChoice?.sourceCardId === id) {
+      asked.push(s.pendingEffectChoice.sourceInstanceId!);
+      s = pick(s, s.pendingEffectChoice.validInstanceIds[0]!);
+    }
+    expect(asked).toEqual([`${id}:r`, `${id}:d1`, `${id}:d2`]);
+    expect(s.players.player1.hand.filter((c) => c.cardId === id)).toHaveLength(3);
+    s = start();
+    const skipped: string[] = [];
+    while (s.pendingEffectChoice?.sourceCardId === id) {
+      skipped.push(s.pendingEffectChoice.sourceInstanceId!);
+      s = skip(s);
+    }
+    expect(skipped).toEqual([`${id}:r`, `${id}:d1`]);
   });
 }

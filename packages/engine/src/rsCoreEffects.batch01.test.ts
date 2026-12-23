@@ -994,7 +994,8 @@ describe("RS-042 Justice Flasher", () => {
     ).toBe(true);
     expect(
       canRunEnterBattleConditionalEffect(
-        { ...next, activePlayer: "player2" },
+        // 選択の窓が開いている間はターンプレイヤーのターンのままなので、窓を閉じた相手ターンの盤面で見る。
+        { ...next, pendingEffectChoice: undefined, activePlayer: "player2" },
         "player1",
         "justice_flasher",
       ),

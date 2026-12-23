@@ -1,5 +1,4 @@
 import { fieldNamedTextLive } from "./namedTextLive";
-import { cardNameContains } from "@rangers-strike/cards";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 import { xg7CanDeployFromPower, xg7HandDeployCondition } from "./xg7/xg7Fields";
 import { hasScopedRestriction } from "../core/scopedModifiers";
@@ -11,17 +10,19 @@ import { hasNameOrAlias, sameCardName } from "../core/cardNames";
  *
  * 各キーワードの意味は wiki カードテキスト準拠（docs/wiki/cards/*.md）。
  */
-import type { CardInstance, GameState, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../types/game";
 import { grantKeywordActiveOnCard } from "./ncGatedEffects";
 import { getDefinition, isSmallUnit, unitEffectiveCategories } from "../core/catalog";
 import { rk1IsSmallNow } from "./rk/rk1Features";
 import { unitFeatures } from "./addedFeatures";
 import { leaveCommandZone, updatePlayer } from "../core/helpers";
 import { cardHasGrantKeyword, listCardGrantKeywords } from "../dsl/promotedKeywordBridge";
-import { applyUnitLeave, openEffectChoice } from "./pendingChoices";
+import { appendResumeChoice, applyUnitLeave, openEffectChoice } from "./pendingChoices";
+import { registerChoiceRefresher } from "./choiceRefreshers";
 import { countLogicalBattleSlots } from "./battleLine";
 import { buildLogEntry } from "../log/formatLog";
 import { bounceToHand } from "./bounce";
+import { discardStackOf, replaceInArea } from "./replacement";
 
 /**
  * ターン終了時のキーワード効果:
@@ -288,7 +289,7 @@ export function applySelfRushFromZone(
 
 /* --- attack_and_strike_once（PR-013 / RS-236 / XG5-063） --- */
 
-import type { PlayerState } from "../types/game";
+
 import { hasBakiBakiExtraAttack } from "./turnModifierBridge";
 import { markTurnBattleAct } from "./rk/rk10Fields";
 import { rk16CanDeployFromCommand } from "./rk/rk16Fields";
@@ -365,42 +366,66 @@ export function isAliasKeyword(keyword: string): boolean {
 
 /* --- turn_start_swap_hand_named（XG4-049/050/051） --- */
 
+const TURN_START_SWAP_KEY = "turn_start_swap_hand_named";
+/** オモテ向きなら※が有効な場所（除外以外の公開情報。atwiki/page-2076 Q1）。 */
+const TURN_START_SWAP_ZONES = ["battle", "rush", "command", "power", "discard"] as const;
+
+function turnStartSwapZone(player: PlayerState, instanceId: string): (typeof TURN_START_SWAP_ZONES)[number] | undefined {
+  return TURN_START_SWAP_ZONES.find((zone) => player[zone].some((c) => c.instanceId === instanceId && c.faceDown !== true));
+}
+
+/** これと置き換えられる手札のカード。 */
+function turnStartSwapTargets(state: GameState, playerId: PlayerId, cardId: string): string[] {
+  const keyword = listCardGrantKeywords(cardId).find((k) => k.startsWith(`${TURN_START_SWAP_KEY}::`));
+  if (!keyword) return [];
+  const names = keyword.split("::")[1]?.split("_") ?? [];
+  return state.players[playerId].hand
+    .filter((h) => names.some((n) => hasNameOrAlias(getDefinition(state.definitions, h.cardId), n)))
+    .map((h) => h.instanceId);
+}
+
+// 前の置き換えのあとに開くとき: 手札の候補を作り直す。捨札の同じカードを見送っていたら、もう一度は尋ねない。
+registerChoiceRefresher(TURN_START_SWAP_KEY, (state, choice) => {
+  const player = state.players[choice.playerId];
+  if (!choice.sourceInstanceId || !turnStartSwapZone(player, choice.sourceInstanceId)) return null;
+  if (choice.refreshOnOpen?.sameCardIds?.some((id) => player.discard.some((c) => c.instanceId === id))) return null;
+  const ids = turnStartSwapTargets(state, choice.playerId, choice.sourceCardId);
+  return ids.length === 0 ? null : { ...choice, validInstanceIds: ids };
+});
+
 /**
- * 自軍ターン開始時: 手札の指定名カードとフィールドのこれを置き換えてもよい。
- * スタートフェイズ開始時（3行程より前）に選択を開く（ルール: R-START-06）。
+ * 自軍ターン開始時: 手札の指定名カードと、場・ゾーン・捨札でオモテ向きのこれを置き換えてもよい（公式Q&A atwiki/page-2076 Q1）。
+ * 何枚もあれば1枚ずつ続けて尋ねる。スタートフェイズ開始時（3行程より前）に選択を開く（ルール: R-START-06）。
  */
-export function beginTurnStartSwaps(
-  state: GameState,
-  playerId: PlayerId,
-): GameState {
+export function beginTurnStartSwaps(state: GameState, playerId: PlayerId): GameState {
   const player = state.players[playerId];
-  for (const zone of ["rush", "battle"] as const) {
+  let first: PendingEffectChoice | undefined;
+  for (const zone of TURN_START_SWAP_ZONES) {
+    const seen: CardInstance[] = [];
     for (const card of player[zone]) {
-      const keyword = listCardGrantKeywords(card.cardId).find((k) =>
-        k.startsWith("turn_start_swap_hand_named::"),
-      );
-      if (!keyword) continue;
-      const names = keyword.split("::")[1]?.split("_") ?? [];
-      const handTargets = player.hand.filter((h) => {
-        const def = getDefinition(state.definitions, h.cardId);
-        return names.some((n) => cardNameContains(def?.name, n));
-      });
-      if (handTargets.length === 0) continue;
-      const opened = openEffectChoice(state, {
+      if (card.faceDown === true) continue;
+      const validInstanceIds = turnStartSwapTargets(state, playerId, card.cardId);
+      if (validInstanceIds.length === 0) continue;
+      const choice: PendingEffectChoice = {
         playerId,
-        effectId: "turn_start_swap_hand_named",
+        effectId: TURN_START_SWAP_KEY,
         sourceCardId: card.cardId,
         sourceInstanceId: card.instanceId,
         phasePlayerId: playerId,
         kind: "select_hand",
-        validInstanceIds: handTargets.map((h) => h.instanceId),
+        validInstanceIds,
         selectCount: 1,
         optional: true,
-      });
-      if (opened) return opened;
+        refreshOnOpen: {
+          key: TURN_START_SWAP_KEY,
+          ...(zone === "discard" ? { sameCardIds: seen.filter((c) => c.cardId === card.cardId).map((c) => c.instanceId) } : {}),
+        },
+      };
+      seen.push(card);
+      first = first ? appendResumeChoice(first, choice) : choice;
     }
   }
-  return state;
+  return first ? openEffectChoice(state, first) : state;
 }
 
 export function resolveTurnStartSwap(
@@ -412,22 +437,23 @@ export function resolveTurnStartSwap(
   const handCard = player.hand.find((c) => c.instanceId === handInstanceId);
   const fieldId = pending.sourceInstanceId;
   if (!handCard || !fieldId) return null;
-  const zone = player.rush.some((c) => c.instanceId === fieldId)
-    ? "rush"
-    : player.battle.some((c) => c.instanceId === fieldId)
-      ? "battle"
-      : null;
+  const zone = turnStartSwapZone(player, fieldId);
   if (!zone) return null;
   const fieldCard = player[zone].find((c) => c.instanceId === fieldId)!;
-  const { commandHeld: _ch, battleActed: _ba, mountedOnInstanceId: _m, stackedCards: stacked, ...fieldClean } = fieldCard;
-  const nextPlayer = {
-    ...player,
-    hand: [...player.hand.filter((c) => c.instanceId !== handInstanceId), fieldClean],
-    [zone]: [
-      ...player[zone].filter((c) => c.instanceId !== fieldId),
-      { ...handCard, ...(stacked ? { stackedCards: stacked } : {}) },
-    ],
-  };
+  // 状態・並び順・ライドを引き継ぐ（R-REPL-04。rules/replacement.ts）。
+  const nextPlayer = discardStackOf(
+    {
+      ...player,
+      hand: [...player.hand.filter((c) => c.instanceId !== handInstanceId), { instanceId: fieldCard.instanceId, cardId: fieldCard.cardId }],
+      [zone]:
+        zone === "rush" || zone === "battle"
+          ? replaceInArea(player[zone], fieldId, handCard, "vehicle")
+          : player[zone].map((c) =>
+              c.instanceId === fieldId ? { instanceId: handCard.instanceId, cardId: handCard.cardId, ...(c.commandHeld !== undefined ? { commandHeld: c.commandHeld } : {}) } : c,
+            ),
+    },
+    fieldCard,
+  );
   return { ...state, ...updatePlayer(state, pending.playerId, nextPlayer) };
 }
 

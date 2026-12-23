@@ -136,8 +136,8 @@ export function deferFieldLeaveForStay(
  * 「ユニットでなくなるとき」の効果（留まる・下のカードの扱い・RS-580 等）を通す。
  * 2026-12-16: 除外では離場のイベントが出ず、下に重ねたカードが除外ゾーンのユニットの下に残り、留まる効果も出なかった。
  */
-export function exileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
-  const deferred = deferFieldLeaveForStay(state, ownerId, instanceId, phasePlayerId, "exile");
+export function exileFieldUnit(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, extra: Pick<PendingLeave, "unnamedTextOff"> = {}): GameState {
+  const deferred = deferFieldLeaveForStay(state, ownerId, instanceId, phasePlayerId, "exile", extra);
   if (deferred) return deferred;
   const from = fieldZoneOf(state, ownerId, instanceId);
   if (!from) return state;

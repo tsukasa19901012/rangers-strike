@@ -51,6 +51,10 @@ import {
   vehicleCard,
   wingTests,
   zoneOf,
+  MORPH_RUSHER,
+  enemyRushes,
+  morphCandidates,
+  released,
 } from "./XG4-064-083.helpers";
 
 const KAIJIN = sUnit("SPEC-KAIJIN", { category: "DA", bp: 1000, sp: undefined, features: ["怪人"] });
@@ -157,7 +161,12 @@ describe("XG4-073 仮面ライダークウガDF（XG4）", () => {
     expectRarityIn("XG4-073", ["N"]);
   });
 
-  morphTests("XG4-073", "XG4-052", "XG4-067", "atwiki/page-2067");
+  morphTests("XG4-073", "XG2-073", "XG4-067", "atwiki/page-2067");
+
+  it("XG4-073: ※モーフ — 手札または常駐置場からしかラッシュできない仮面ライダークウガUF（XG4-052）は、特徴が一致してもモーフで出せない（出典: atwiki XG4-052 カード評価「仮面ライダークウガDF（XG4）からのモーフでは出せない」）", () => {
+    const s = enemyRushes({ battle: [inst("XG4-073", "me")], command: [released("XG4-052", "uf"), released("XG2-073", "k")] }, "SPEC-MORPH-RUSHER:e", [MORPH_RUSHER]);
+    expect(morphCandidates(s)).toEqual(["XG2-073:k"]);
+  });
 
   const attacked = (commands: number) =>
     settle(enemyAttack(enemyBoard({ battle: [inst("XG4-073", "df")], command: releasedCat("MA", commands) }, { battle: [inst("TST-UNIT-7", "atk")] }, EXTRA), "TST-UNIT-7:atk", "XG4-073:df"));

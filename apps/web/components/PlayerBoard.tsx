@@ -238,8 +238,10 @@ function ZoneCards({
     >
       {cards.map((card) => {
         const definition = definitions[card.cardId];
-        const mountCard = card.mountedOnInstanceId
-          ? mountLookup.find((c) => c.instanceId === card.mountedOnInstanceId)
+        // 「ビークルとして扱う」が無効の間は、ライド中ではなく重ねられているカード（エンジンの rules/pausedRide.ts）。並べ方は同じ。
+        const mountId = card.mountedOnInstanceId ?? card.ridePausedOnInstanceId;
+        const mountCard = mountId
+          ? mountLookup.find((c) => c.instanceId === mountId)
           : undefined;
         const mountDefinition = mountCard
           ? definitions[mountCard.cardId]

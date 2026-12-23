@@ -1,4 +1,5 @@
 import { rm2AttackerBattleBonus, rm2DefenderBattleBonus } from "./rm/rm2Effects";
+import { muteUnnamedTexts } from "./unnamedTextNegation";
 import { xg7AttackerBattleBonus } from "./xg7/xg7Fields";
 import { xg4AttackerBattleBonus } from "./xg4/xg4Fields";
 import { unitFeatures as xg4UnitFeatures } from "./addedFeatures";
@@ -211,6 +212,9 @@ export function battleDefenderBp(
   state: GameState,
   pending: PendingBattle,
 ): number {
+  // SX-003・XG6-052: 無効になった※の「アタックされるときBP+」（rules/unnamedTextNegation.ts）。
+  const muted = muteUnnamedTexts(state, "bp");
+  if (muted) return battleDefenderBp(muted, pending);
   const defenderOwner = pending.substituteInstanceId
     ? findSubstituteOwner(state, pending)
     : pending.defenderPlayerId;
@@ -667,10 +671,10 @@ export function canRunEnterBattleConditionalEffect(
   effectId: string,
 ): boolean {
   if (ERRATA_OWN_TURN_ENTER_EFFECTS.has(effectId)) {
-    return state.activePlayer === ownerId;
+    return turnPlayerOf(state) === ownerId;
   }
   if (OWN_TURN_BATTLE_ENTRY_EFFECTS.has(effectId)) {
-    return state.phase === "battle" && state.activePlayer === ownerId;
+    return state.phase === "battle" && turnPlayerOf(state) === ownerId;
   }
   return true;
 }

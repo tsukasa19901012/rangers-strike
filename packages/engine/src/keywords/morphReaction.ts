@@ -12,7 +12,6 @@ import { listUsableRushCounters } from "../rules/operationCounters";
 import { cardHasKeyword } from "./cardKeywords";
 import { rushedCardIsVehicle } from "../rules/unitNow";
 import {
-  featuresExactlyMatch,
   listPlaceableMorphReplacementCandidates,
   MORPH_REPLACEMENT_ZONES,
 } from "./morph";
@@ -108,6 +107,7 @@ function inheritFieldState(from: CardInstance, to: CardInstance): CardInstance {
     mothershipHold: from.mothershipHold,
     registerHeld: from.registerHeld,
     mountedOnInstanceId: from.mountedOnInstanceId,
+    ...(from.ridePausedOnInstanceId ? { ridePausedOnInstanceId: from.ridePausedOnInstanceId } : {}),
     bpModifier: from.bpModifier,
     spModifier: from.spModifier,
     spOverride: from.spOverride,
@@ -134,12 +134,7 @@ export function applyMorphSwap(
     return { error: "invalid_target" };
   }
 
-  const morphFeatures = morphDef.features ?? [];
-  const replacementFeatures = replacementDef.features ?? [];
-  if (!featuresExactlyMatch(morphFeatures, replacementFeatures)) {
-    return { error: "invalid_target" };
-  }
-
+  // 特徴の完全一致（効果で追加された特徴も数える。R-KW-MORPH-03）は候補の一覧が見る。
   const candidates = listPlaceableMorphReplacementCandidates(state, defenderId, morphFound.card);
   if (!candidates.some((c) => c.instanceId === replacementInstanceId)) {
     return { error: "invalid_target" };

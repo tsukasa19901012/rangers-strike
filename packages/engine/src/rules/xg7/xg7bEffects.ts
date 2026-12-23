@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
@@ -214,9 +215,9 @@ export function xg7bOnAttackWin(state: GameState, before: GameState, attackerId:
   }
   if (isCard(attacker.cardId, "XG7-025") && fieldNamedTextLive(next, attacker) && hasFlag(next, WINGS_FLAG, attackerId, attacker.instanceId)) {
     const row = before.players[defenderOwner].battle;
-    const at = row.findIndex((c) => c.instanceId === defenderInstanceId);
-    const ids = [row[at - 1], row[at + 1]]
-      .filter((c): c is CardInstance => !!c && at >= 0)
+    const { left, right } = battleNeighbors(row, defenderInstanceId);
+    const ids = [left, right]
+      .filter((c): c is CardInstance => !!c)
       .filter((c) => findField(next, defenderOwner, c.instanceId) && isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && selectableEnemy(next, attackerId, "XG7-025", c))
       .map((c) => c.instanceId);
     if (ids.length > 0) {
@@ -283,7 +284,7 @@ export function applyXg7bRushCounter(state: GameState, playerId: PlayerId, count
   const card = state.players[playerId].hand.find((c) => c.instanceId === counterInstanceId);
   if (!card) return { state, log: logFor(state, playerId, "XG7-027", "failed") };
   let next = patchPlayer(state, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== counterInstanceId), discard: [...p.discard, stripForZone(card)] }));
-  const ids = next.players[playerId].rush.filter((c) => isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && categoriesOf(next, c.cardId).includes("MA")).map((c) => c.instanceId);
+  const ids = next.players[playerId].rush.filter((c) => isUnitCard(next, c.cardId) && rk1IsSmallNow(next, c) && unitEffectiveCategories(next, playerId, c, "rush").includes("MA")).map((c) => c.instanceId);
   if (ids.length > 0) next = openAfter(next, selectOne({ playerId, phasePlayerId, sourceInstanceId: counterInstanceId }, "XG7-027", DISC_EFFECT_ID, ids, false));
   return { state: next, log: buildLogEntry(playerId, "play_counter", card.cardId, state.definitions, DISC_EFFECT_ID) };
 }

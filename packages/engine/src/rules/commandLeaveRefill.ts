@@ -19,7 +19,7 @@ const KEYWORD = "while_command_leave_hold_from_discard";
 const COMMAND_ZONE_MAX = 5;
 
 function refillSources(state: GameState, ownerId: PlayerId) {
-  if (state.activePlayer === ownerId) return [];
+  if (turnPlayerOf(state) === ownerId) return [];
   return state.players[ownerId].rush.filter((c) => cardHasGrantKeyword(c.cardId, KEYWORD));
 }
 

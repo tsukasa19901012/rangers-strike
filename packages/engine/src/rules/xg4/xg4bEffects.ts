@@ -3,11 +3,12 @@
  * 入口は rules/xg4/xg4Effects.ts。継続効果（XG4-027 のライド・XG4-034 のアタックされない・XG4-039 の合体の素材）は rules/xg4/xg4Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
+import { categoriesBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField } from "../unitNow";
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
-import { unitOnlySize, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, unitOnlySize, cardCategories, cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
@@ -16,7 +17,7 @@ import { openEffectChoice } from "../pendingChoices";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { holdFieldUnit } from "../errataCardEffects";
 import { bounceToHand } from "../bounce";
-import { getRocketBoosterDeclaredName, startRocketBoosterChoice } from "../rocketBooster";
+import { isRocketBoosterDeclaredName, startRocketBoosterChoice } from "../rocketBooster";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { rm1CostNumber } from "../rm/rm1Fields";
 import {
@@ -401,7 +402,7 @@ export const XG4_DECK_BOTTOM = "deck_bottom";
 
 function releasedEt(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("ET")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (currentCommandCategories(state, playerId, c) as string[]).includes("ET")).map((c) => c.instanceId);
 }
 
 export function isXg4bFieldAbilityCard(cardId: string): boolean {
@@ -577,9 +578,8 @@ export function xg4bOnBattleDestroy(state: GameState, winnerId: PlayerId, winner
   if (!fromRush && !hasTurnRecordFor(state, winnerId, DAGGER_RULE, winnerInstanceId)) return state;
   const owner = state.players[defeatedOwnerId];
   const defeated = [...owner.discard, ...owner.power, ...owner.command, ...owner.battle, ...owner.rush, ...owner.hand].find((c) => c.instanceId === defeatedInstanceId);
-  const defDef = defeated ? getDefinition(state.definitions, defeated.cardId) : undefined;
-  if (!defDef) return state;
-  const cats = cardCategories(defDef) as string[];
+  if (!defeated) return state;
+  const cats = categoriesBeforeLeaving(state, defeatedOwnerId, defeatedInstanceId, defeated.cardId);
   const ids = owner.power
     .filter((c) => {
       if (c.faceDown) return false;
@@ -608,11 +608,8 @@ export function applyXg4bAfterAction(before: GameState, after: GameState): GameS
 export function collectXg4bTurnEndQueue(state: GameState, endingPlayerId: PlayerId): string[] {
   const p = state.players[endingPlayerId];
   const queue: string[] = [];
-  const declared = getRocketBoosterDeclaredName(state, endingPlayerId);
-  if (declared) {
-    for (const c of p.rush) {
-      if (isUnit(state, c.cardId) && isSmallUnitOnField(state, c) && cardName(state.definitions, c.cardId) === declared) queue.push(`rocket:${c.instanceId}`);
-    }
+  for (const c of p.rush) {
+    if (isUnit(state, c.cardId) && isSmallUnitOnField(state, c) && isRocketBoosterDeclaredName(state, endingPlayerId, c.cardId)) queue.push(`rocket:${c.instanceId}`);
   }
   for (const c of [...p.battle, ...p.rush]) if (isCard(c.cardId, "XG4-039")) queue.push(`danen:${c.instanceId}`);
   return queue;

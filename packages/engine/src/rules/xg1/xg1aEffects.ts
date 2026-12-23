@@ -12,7 +12,7 @@ import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent } from "../../core/helpers";
 import { sharesCardName } from "../../core/cardNames";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
@@ -45,7 +45,8 @@ import { XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from "./xg1Core";
 import { xg1bAfterBattle } from "./xg1bEffects";
 import { xg1cAfterBattle } from "./xg1cEffects";
 import { xg1eAfterBattle } from "./xg1eEffects";
-import { costNumber, enemySUnits, fieldUnitToCommandReleased, holdThen, isUnitDef, registerHold, releasedCommands, residentZoneCards, residentsGuarded, unitCatsNow } from "./xg1Shared";
+import { costNumber, enemySUnits, fieldUnitToCommandReleased, holdThen, isUnitDef, registerHold, releasedCommands, residentZoneCards, unitCatsNow } from "./xg1Shared";
+import { residentsGuarded } from "./xg1Residents";
 
 const CATEGORIES = ["WB", "MA", "OT", "ET", "DA"];
 
@@ -232,7 +233,7 @@ const DREAM_GALAXY_EFFECT_ID = "xg1_005_dream_galaxy";
 function commandCategoryKinds(state: GameState, playerId: PlayerId): number {
   const p = state.players[playerId];
   const cats = new Set<string>();
-  for (const c of p.command) for (const cat of effectiveCommandCategories(p, state.definitions, c) as string[]) cats.add(cat);
+  for (const c of p.command) for (const cat of currentCommandCategories(state, playerId, c) as string[]) cats.add(cat);
   return cats.size;
 }
 

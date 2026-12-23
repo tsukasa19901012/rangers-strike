@@ -2,10 +2,13 @@
  * クロスギャザー XG5 XG5-061〜XG5-080（バッファローアンデッド〜マシンディケイダー）のカード固有の効果（cardSpec XG5-061-080 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
+import { battleNeighbors } from "../battleLine";
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
+import { canReplaceWith, discardStackOf, intoZoneInPlaceOf, replaceInArea } from "../replacement";
 import { effectiveBp } from "../../core/catalog";
 import { countAvailablePower } from "../../core/power";
 import { consumeRideShooterRushRule, isRideShooterRushTarget } from "../fieldActivatedAbilities";
@@ -80,22 +83,25 @@ function rushToDiscard(state: GameState, playerId: PlayerId, instanceId: string)
 }
 
 /**
- * 場のユニット（fieldId）と、自軍パワーゾーン・捨札のカード（cardId）を置き換える（その場所に置くだけで、出したユニットの効果は発動しない）。
- * 場のユニットは、置き換えたカードがあったゾーンにオモテ向きで置く。
+ * 場のカード（fieldId）と、自軍パワーゾーン・コマンドゾーンのカード（otherId）を置き換える（R-REPL-04。状態・ライド・並び順を引き継ぐ。
+ * rules/replacement.ts）。場のカードは、置き換えたカードがあったゾーンにオモテ向きで置く。
  */
 function swapFieldWith(state: GameState, playerId: PlayerId, fieldId: string, otherId: string): GameState {
   return patch(state, playerId, (p) => {
     const zone = p.rush.some((c) => c.instanceId === fieldId) ? "rush" : p.battle.some((c) => c.instanceId === fieldId) ? "battle" : null;
-    const from = p.power.some((c) => c.instanceId === otherId) ? "power" : p.discard.some((c) => c.instanceId === otherId) ? "discard" : null;
+    const from = p.power.some((c) => c.instanceId === otherId) ? "power" : p.command.some((c) => c.instanceId === otherId) ? "command" : null;
     if (!zone || !from) return p;
     const self = p[zone].find((c) => c.instanceId === fieldId)!;
     const other = p[from].find((c) => c.instanceId === otherId)!;
-    const placedSelf = from === "power" ? { ...stripForZone(self), faceDown: false } : stripForZone(self);
-    return {
-      ...p,
-      [zone]: p[zone].map((c) => (c.instanceId === fieldId ? stripForZone(other) : c)),
-      [from]: p[from].map((c) => (c.instanceId === otherId ? placedSelf : c)),
-    };
+    const placedSelf = from === "power" ? { ...stripForZone(self), faceDown: false } : intoZoneInPlaceOf(other, self);
+    return discardStackOf(
+      {
+        ...p,
+        [zone]: replaceInArea(p[zone], fieldId, other, defOf(state, other.cardId)?.type === "vehicle" ? "vehicle" : "unit"),
+        [from]: p[from].map((c) => (c.instanceId === otherId ? placedSelf : c)),
+      },
+      self,
+    );
   });
 }
 
@@ -130,7 +136,7 @@ CHOICE_CONFIRMERS[INSTEAD] = (state, playerId) => {
   return { state: openNext(next, pending, { ...selectOne(pendingBase(pending), "XG5-061", MAGNET, ids, true), multiPick: { limit: ids.length }, orderedPicks: true }), log };
 };
 function magnetTargets(state: GameState, playerId: PlayerId): string[] {
-  return state.players[opp(playerId)].rush.filter((c) => isSUnit(state, c) && printedFeatures(state, c.cardId).includes("メカ")).map((c) => c.instanceId);
+  return state.players[opp(playerId)].rush.filter((c) => isSUnit(state, c) && unitFeatures(state, opp(playerId), c).includes("メカ")).map((c) => c.instanceId);
 }
 CHOICE_RESOLVERS[MAGNET] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -160,7 +166,7 @@ const RAPID = "xg5_063_rapid";
 XG5_KEYWORDS["XG5-063::rapid"] = (state, ctx) => {
   const self = ctx.triggerSourceInstanceId;
   if (!self || !ownRushPhase(state, ctx.playerId) || !state.players[ctx.playerId].rush.some((c) => c.instanceId === self)) return { state, detail: "xg5_063:no_instead" };
-  const ids = fieldUnits(state, ctx.playerId).filter((c) => c.instanceId !== self && printedFeatures(state, c.cardId).includes("仮面ライダー")).map((c) => c.instanceId);
+  const ids = fieldUnits(state, ctx.playerId).filter((c) => c.instanceId !== self && unitFeatures(state, ctx.playerId, c).includes("仮面ライダー")).map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_063:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-063", RAPID, ids, true)), detail: RAPID };
 };
@@ -241,13 +247,14 @@ XG5_KEYWORDS["XG5-065::time_vent"] = (state, ctx) => {
 // XG5-066 仮面ライダーベルデ【コピーベント】
 // 「これが自軍エリアにある間、自軍ラッシュフェイズ中、次の効果を発動できる⇒自軍ゾーンのオモテ向きのカードから、特徴「ミラーライダー」を持つユニットのカードを
 //  1枚選びこれと置き換えてもよい。ただし、必要パワーは満たすこと。」（atwiki/page-2212）。合法手は activate_field_unit_ability（場のこのカード）。
-// 自軍ゾーンのオモテ向きのカードは、パワーゾーンのオモテ向きのカードと捨札。必要パワーは自軍パワーの数。
+// 自軍ゾーンのオモテ向きのカードは、パワーゾーンのオモテ向きのカードとコマンドゾーンのカード（R-ZONE-01。捨札は自軍ゾーンではない）。必要パワーは自軍パワーの数。
+// 置き換えなので、出たカードはこれの状態・ライドを引き継ぎ、これは選んだカードのいた場所に入る（R-REPL-04）。
 
 const COPY_VENT = "xg5_066_copy_vent";
 function copyVentTargets(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
   const power = countAvailablePower(state, playerId);
-  return [...p.power.filter((c) => !c.faceDown), ...p.discard]
+  return [...p.power.filter((c) => !c.faceDown), ...p.command]
     .filter((c) => isUnit(state, c) && printedFeatures(state, c.cardId).includes("ミラーライダー") && copyVentCost(state, playerId, c.cardId) <= power)
     .map((c) => c.instanceId);
 }
@@ -274,7 +281,7 @@ HAND_ACTIVATIONS.push({
 });
 CHOICE_RESOLVERS[COPY_VENT] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const incoming = [...state.players[playerId].power, ...state.players[playerId].discard].find((c) => c.instanceId === instanceId);
+  const incoming = [...state.players[playerId].power, ...state.players[playerId].command].find((c) => c.instanceId === instanceId);
   let next = swapFieldWith(close(state, pending), playerId, pending.sourceInstanceId ?? "", instanceId);
   // 【突入】の「次にラッシュする」ミラーライダーはこのカードで終わる。
   if (incoming) next = patch(next, playerId, (p) => consumeRideShooterRushRule(next, playerId, p, incoming.cardId));
@@ -492,7 +499,7 @@ ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId) => 
   const flag = xg5Flags(state, "xg5-075").find((f) => f.playerId === attackerId && f.turn === state.turn);
   if (!flag) return state;
   const attacker = findField(state, attackerId, attackerInstanceId);
-  if (!attacker || !printedFeatures(state, attacker.cardId).includes("女")) return state;
+  if (!attacker || !unitFeatures(state, attackerId, attacker).includes("女")) return state;
   let next = patchXg5(state, (x) => ({ ...x, flags: (x.flags ?? []).map((f) => (f === flag ? { ...f, kind: "xg5-075-done" } : f)) }));
   const ids = next.players[attackerId].discard.filter((c) => isUnit(next, c) && printedFeatures(next, c.cardId).includes("男")).map((c) => c.instanceId);
   if (ids.length === 0) return next;
@@ -521,8 +528,8 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     for (const u of newBattleUnits(before, after, pid)) {
       if (!isSameCardIdentity(u.cardId, "XG5-076") || !fieldNamedTextLive(after, u)) continue;
       const battle = after.players[pid].battle;
-      const i = battle.findIndex((c) => c.instanceId === u.instanceId);
-      if (i <= 0 || !printedFeatures(after, battle[i - 1]!.cardId).includes("女")) continue;
+      const prev = battleNeighbors(battle, u.instanceId).left;
+      if (!prev || !unitFeatures(after, pid, prev).includes("女")) continue;
       const enemyId = opp(pid);
       const n = after.players[pid].command.length;
       const ids = fieldUnits(after, enemyId).filter((c) => isSUnit(after, c) && xg5CostNumber(after, pid, enemyId, c) <= n && selectableEnemy(after, pid, "XG5-076", c)).map((c) => c.instanceId);
@@ -560,7 +567,7 @@ CHOICE_CONFIRMERS[SONIC] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const next = setFieldHeld(close(state, pending), playerId, pending.sourceInstanceId ?? "", true);
   const enemyId = opp(playerId);
-  const ids = next.players[enemyId].battle.filter((c) => isUnit(next, c) && printedFeatures(next, c.cardId).includes("男") && selectableEnemy(next, playerId, "XG5-077", c)).map((c) => c.instanceId);
+  const ids = next.players[enemyId].battle.filter((c) => isUnit(next, c) && unitFeatures(next, enemyId, c).includes("男") && selectableEnemy(next, playerId, "XG5-077", c)).map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG5-077", `${SONIC}:held`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, selectOne(pendingBase(pending), "XG5-077", SONIC_TARGET, ids, false)), log };
@@ -595,25 +602,25 @@ CHOICE_RESOLVERS[SONIC_RETURN] = (state, playerId, instanceId) => {
 
 const FFR_UNIT = "xg5_078_ffr_unit";
 const FFR_CARD = "xg5_078_ffr_card";
-function ffrCards(state: GameState, playerId: PlayerId): string[] {
+function ffrCards(state: GameState, playerId: PlayerId, targetId: string): string[] {
   const power = countAvailablePower(state, playerId);
   return state.players[playerId].power
     .filter((c) => {
       if (c.faceDown) return false;
       const d = defOf(state, c.cardId);
-      return (d?.type === "unit" || d?.type === "vehicle") && sizeOf(state, c) === "S" && printedCostNumber(state, c) <= power;
+      return (d?.type === "unit" || d?.type === "vehicle") && sizeOf(state, c) === "S" && printedCostNumber(state, c) <= power && canReplaceWith(state, playerId, c, targetId);
     })
     .map((c) => c.instanceId);
 }
 XG5_KEYWORDS["XG5-078::final_form_ride"] = (state, ctx) => {
-  const ids = fieldUnits(state, ctx.playerId).filter((c) => isSUnit(state, c)).map((c) => c.instanceId);
-  if (ids.length === 0 || ffrCards(state, ctx.playerId).length === 0) return { state, detail: "xg5_078:no_targets" };
+  const ids = fieldUnits(state, ctx.playerId).filter((c) => isSUnit(state, c) && ffrCards(state, ctx.playerId, c.instanceId).length > 0).map((c) => c.instanceId);
+  if (ids.length === 0) return { state, detail: "xg5_078:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-078", FFR_UNIT, ids, false)), detail: FFR_UNIT };
 };
 CHOICE_RESOLVERS[FFR_UNIT] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = close(state, pending);
-  const ids = ffrCards(next, playerId);
+  const ids = ffrCards(next, playerId, instanceId);
   const log = logFor(state, playerId, "XG5-078", `${FFR_UNIT}:${instanceId}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, { ...selectOne(pendingBase(pending), "XG5-078", FFR_CARD, ids, false), xg5Meta: { target: instanceId } }), log };
@@ -691,7 +698,7 @@ XG5_KEYWORDS["XG5-080::attack_ride"] = (state, ctx) => {
   if (!self || !findField(state, ctx.playerId, self)) return { state, detail: "xg5_080:no_source" };
   const power = countAvailablePower(state, ctx.playerId);
   const ids = state.players[ctx.playerId].power
-    .filter((c) => !c.faceDown && defOf(state, c.cardId)?.type === "vehicle" && sizeOf(state, c) === "S" && !defOf(state, c.cardId)?.rushAdditionalCondition && printedCostNumber(state, c) <= power)
+    .filter((c) => !c.faceDown && defOf(state, c.cardId)?.type === "vehicle" && sizeOf(state, c) === "S" && !defOf(state, c.cardId)?.rushAdditionalCondition && printedCostNumber(state, c) <= power && canReplaceWith(state, ctx.playerId, c, self))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_080:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-080", ATTACK_RIDE, ids, true)), detail: ATTACK_RIDE };

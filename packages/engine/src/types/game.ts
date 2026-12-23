@@ -91,6 +91,11 @@ export type CardInstance = {
   zordMaterialCardId?: string;
   /** ラッシュでこのユニットが乗車しているビークル（RCサポート）。 */
   mountedOnInstanceId?: string;
+  /**
+   * 乗っていたカードの※「ビークルとして扱う」が無効の間だけ、mountedOnInstanceId の代わりに持つ（ライド中ではなく、下のカードは
+   * オモテ向きで重ねられているカード扱い。rules/pausedRide.ts）。
+   */
+  ridePausedOnInstanceId?: string;
   /** RS-013: このラッシュフェイズで使用済み（パーマネントな操作インスタンス）。 */
   shironLightUsedThisRush?: boolean;
   /** 常駐 OP: このラッシュフェイズで太字/発動効果を使用済み。 */
@@ -388,6 +393,8 @@ export type PendingLeave = {
   xg7Exile?: boolean;
   /** XG6-031 ジョーカーアンデッドの※「自軍捨札を3枚選びゲームから除外すれば、その場に留まる」を見送った（rules/xg6/）。 */
   xg6StayDeclined?: boolean;
+  /** 離れるユニットの効果名を持たないテキスト（※）が無効（XG5-058。留まる※・※チェイスを使えない）。 */
+  unnamedTextOff?: true;
   /** RK-128 仮面ライダーレンゲルの※「かわりに…捨札にしてもよい」を見送った（再度は尋ねない）。 */
   rk7SubstituteDeclined?: boolean;
   ownerPlayerId: PlayerId;
@@ -1116,7 +1123,7 @@ export type PendingEffectChoice = {
    * 再開（resumeChoice）で開くときに候補を作り直す選択（rules/choiceRefreshers.ts registerChoiceRefresher）。
    * 他の処理を先に解決したあとで開く選択の候補が、その間に移動したカードを含まないようにする。
    */
-  refreshOnOpen?: { key: string; destroyedBattleBp?: number };
+  refreshOnOpen?: { key: string; destroyedBattleBp?: number; sameCardIds?: string[] };
   /**
    * ほかの選択の後ろで待っている間に書いておく、候補のカードがいた場所（候補のインスタンスID → "player1:field" 等）。
    * 開いたときにその場所にもういない候補は外す（rules/waitingChoiceCandidates.ts）。

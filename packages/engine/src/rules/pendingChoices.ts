@@ -1,4 +1,6 @@
+import { isUnderPausedRider } from "./pausedRide";
 import { DECLARABLE_NUMBERS, declarableNumberIds } from "./declarableNumbers";
+import { residentsGuarded } from "./xg1/xg1Residents";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
@@ -899,7 +901,21 @@ function guardedChoice(state: GameState, choice: PendingEffectChoice): PendingEf
   const unitsOnly = withoutVehicleActingUnits(state, choice);
   if (!unitsOnly) return null;
   const guarded = withoutOpponentProtectedTargets(state, unitsOnly);
-  return guarded === unitsOnly && unitsOnly !== choice ? unitsOnly : guarded;
+  return guarded && withoutGuardedResidents(state, guarded);
+}
+
+/**
+ * XG1-081 磁雷神【パコの守護神】「これが自軍エリアにある間、自軍常駐置き場にあるカードは相手に選ばれない。」: 相手の常駐置き場の
+ * カード（重ねたカードも常駐置き場にある）を、どの効果の候補からも外す。外した結果、候補が無くなったら null。
+ */
+function withoutGuardedResidents(state: GameState, choice: PendingEffectChoice): PendingEffectChoice | null {
+  const enemyId = opponent(choice.playerId);
+  const ids = choice.validInstanceIds;
+  if (!ids || ids.length === 0 || state.players[enemyId].operation.length === 0 || !residentsGuarded(state, enemyId)) return choice;
+  const guarded = new Set(state.players[enemyId].operation.flatMap((c) => [c.instanceId, ...(c.stackedCards ?? []).map((x) => x.instanceId)]));
+  const kept = ids.filter((id) => !guarded.has(id));
+  if (kept.length === ids.length) return choice;
+  return kept.length === 0 ? null : { ...choice, validInstanceIds: kept };
 }
 
 /** 選ばずに並べ替えるだけの効果（RS-397【超力変形】のバトルエリアの並べ替え。ビークルも場所を持つ）。 */
@@ -918,6 +934,16 @@ function withoutVehicleActingUnits(state: GameState, choice: PendingEffectChoice
   const ids = choice.validInstanceIds;
   if (!ids || ids.length === 0) return choice;
   if (VEHICLE_ORDER_ONLY_SOURCES.has(choice.sourceCardId)) return choice;
+  // 「ビークルとして扱う」が無効で重ねられているカード扱いのもの（rules/pausedRide.ts）は、ユニットとしてもビークルとしても選べない。
+  // 「下に重ねたカード」を選ぶ効果（RK-321）だけが選べる。
+  if (!/下に重ねたカード/.test(getDefinition(state.definitions, choice.sourceCardId)?.text ?? "")) {
+    const stacked = new Set([state.players.player1, state.players.player2].flatMap((p) => (p ? [...p.battle, ...p.rush].filter((c) => isUnderPausedRider(p, c)).map((c) => c.instanceId) : [])));
+    if (ids.some((id) => stacked.has(id))) {
+      const kept = ids.filter((id) => !stacked.has(id));
+      if (kept.length === 0) return null;
+      return withoutVehicleActingUnits(state, { ...choice, validInstanceIds: kept, ...(choice.selectedInstanceIds ? { selectedInstanceIds: choice.selectedInstanceIds.filter((id) => !stacked.has(id)) } : {}) });
+    }
+  }
   if (/ビークル/.test(getDefinition(state.definitions, choice.sourceCardId)?.text ?? "")) return choice;
   const vehicleIds = new Set<string>();
   for (const pid of ["player1", "player2"] as const) {

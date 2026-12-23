@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isSameCardIdentity, type CardDefinition, type Category, type ComboNumber } from "@rangers-strike/cards";
 import {
@@ -29,19 +30,23 @@ import { addJointComboGrant } from "./jointComboGrants";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
 import { trySet9CJointR } from "./legend1/set9NamedEffectsC";
 
-/** カードの効果を判定するときのカテゴリ（バトルエリアで追加されるカテゴリを含む。RS-166 ガインガイン）。 */
-export type JointCategoriesOf = (card: CardInstance) => Category[] | undefined;
+/**
+ * カードの効果を判定するときのカテゴリと特徴（バトルエリアで追加されるカテゴリ（RS-166 ガインガイン）、効果で追加された・失った特徴
+ * （RK-035【ソニックブレイカー】等）を含む）。
+ */
+export type JointTraitsOf = (card: CardInstance) => { categories?: Category[]; features?: string[] } | undefined;
 
-function definitionWithCategories(
+function definitionWithTraits(
   definitions: GameState["definitions"],
   card: CardInstance,
-  categoriesOf: JointCategoriesOf | undefined,
+  traitsOf: JointTraitsOf | undefined,
 ): CardDefinition | undefined {
   const def = getDefinition(definitions, card.cardId);
-  if (!def || !categoriesOf) return def;
-  const categories = categoriesOf(card);
-  if (!categories || categories.length === 0) return def;
-  return { ...def, category: categories.length === 1 ? categories[0]! : categories } as CardDefinition;
+  if (!def || !traitsOf) return def;
+  const { categories, features } = traitsOf(card) ?? {};
+  const next = features ? { ...def, features } : def;
+  if (!categories || categories.length === 0) return next as CardDefinition;
+  return { ...next, category: categories.length === 1 ? categories[0]! : categories } as CardDefinition;
 }
 
 /** wiki p266 / combo-number: ナンバー L または R はジョイントコンビネーション。 */
@@ -87,11 +92,11 @@ function isJointLPartnerMatch(
   definitions: GameState["definitions"],
   anchor: CardInstance,
   partner: CardInstance,
-  categoriesOf?: JointCategoriesOf,
+  traitsOf?: JointTraitsOf,
   battle?: CardInstance[],
 ): boolean {
-  const anchorDef = definitionWithCategories(definitions, anchor, categoriesOf);
-  const partnerDef = definitionWithCategories(definitions, partner, categoriesOf);
+  const anchorDef = definitionWithTraits(definitions, anchor, traitsOf);
+  const partnerDef = definitionWithTraits(definitions, partner, traitsOf);
   if (!anchorDef || !partnerDef) return false;
   return matchesJointLPartnerById(
     anchor.cardId,
@@ -104,10 +109,10 @@ function isJointRPartnerMatch(
   definitions: GameState["definitions"],
   rUnit: CardInstance,
   leftPartner: CardInstance,
-  categoriesOf?: JointCategoriesOf,
+  traitsOf?: JointTraitsOf,
 ): boolean {
-  const rDef = definitionWithCategories(definitions, rUnit, categoriesOf);
-  const partnerDef = definitionWithCategories(definitions, leftPartner, categoriesOf);
+  const rDef = definitionWithTraits(definitions, rUnit, traitsOf);
+  const partnerDef = definitionWithTraits(definitions, leftPartner, traitsOf);
   if (!rDef || !partnerDef) return false;
   return matchesJointRPartnerById(rUnit.cardId, rDef, withInstanceSize(definitions, partnerDef, leftPartner));
 }
@@ -136,7 +141,7 @@ export function findJointComboTriggersOnEnter(
   battle: CardInstance[],
   definitions: GameState["definitions"],
   enterIndex: number,
-  categoriesOf?: JointCategoriesOf,
+  traitsOf?: JointTraitsOf,
 ): JointComboTrigger[] {
   const triggers: JointComboTrigger[] = [];
   const entering = battle[enterIndex];
@@ -147,7 +152,7 @@ export function findJointComboTriggersOnEnter(
 
   if (enteringDef.comboNumber === "L") {
     const partner = battle[enterIndex + 1];
-    if (partner && isJointLPartnerMatch(definitions, entering, partner, categoriesOf, battle)) {
+    if (partner && isJointLPartnerMatch(definitions, entering, partner, traitsOf, battle)) {
       triggers.push({ kind: "joint_l", lIndex: enterIndex, partnerIndex: enterIndex + 1 });
     }
   }
@@ -162,7 +167,7 @@ export function findJointComboTriggersOnEnter(
 
   if (enteringDef.comboNumber === "R") {
     const partner = battle[leftIndex];
-    if (partner && isJointRPartnerMatch(definitions, entering, partner, categoriesOf)) {
+    if (partner && isJointRPartnerMatch(definitions, entering, partner, traitsOf)) {
       triggers.push({ kind: "joint_r", rIndex: enterIndex, partnerIndex: leftIndex });
     }
   }
@@ -172,7 +177,7 @@ export function findJointComboTriggersOnEnter(
   if (
     left &&
     leftDef?.comboNumber === "L" &&
-    isJointLPartnerMatch(definitions, left, entering, categoriesOf, battle)
+    isJointLPartnerMatch(definitions, left, entering, traitsOf, battle)
   ) {
     triggers.push({ kind: "joint_l", lIndex: leftIndex, partnerIndex: enterIndex });
   }
@@ -460,14 +465,14 @@ function xg7050JointTriggers(
   battle: CardInstance[],
   definitions: GameState["definitions"],
   enterIndex: number,
-  categoriesOf: JointCategoriesOf,
+  traitsOf: JointTraitsOf,
   namedTextLive: (card: CardInstance) => boolean,
 ): JointComboTrigger[] {
   const out: JointComboTrigger[] = [];
   const isXg7050 = (c: CardInstance | undefined) => !!c && isSameCardIdentity(c.cardId, "XG7-050") && namedTextLive(c);
   const etWithNumber = (c: CardInstance | undefined, n: "L" | "R") => {
     if (!c) return false;
-    const def = definitionWithCategories(definitions, c, categoriesOf);
+    const def = definitionWithTraits(definitions, c, traitsOf);
     return def?.comboNumber === n && (Array.isArray(def.category) ? def.category : [def.category]).includes("ET");
   };
   const entering = battle[enterIndex];
@@ -495,15 +500,16 @@ export function resolveJointCombosOnEnter(
     return { state, logs: [] };
   }
 
+  const traitsOf: JointTraitsOf = (c) => ({ categories: unitEffectiveCategories(state, playerId, c, "battle"), features: unitFeatures(state, playerId, c) });
   const triggers = findJointComboTriggersOnEnter(
     player.battle,
     state.definitions,
     enterIndex,
-    (c) => unitEffectiveCategories(state, playerId, c, "battle"),
+    traitsOf,
   );
   // XG7-050【行けますって、俺達が力を合わせれば】（atwiki/page-2392）。
   if (turnPlayerOf(state) === playerId) {
-    for (const t of xg7050JointTriggers(player.battle, state.definitions, enterIndex, (c) => unitEffectiveCategories(state, playerId, c, "battle"), (c) => fieldNamedTextLive(state, c))) {
+    for (const t of xg7050JointTriggers(player.battle, state.definitions, enterIndex, traitsOf, (c) => fieldNamedTextLive(state, c))) {
       if (!triggers.some((x) => x.kind === t.kind && x.partnerIndex === t.partnerIndex)) triggers.push(t);
     }
   }

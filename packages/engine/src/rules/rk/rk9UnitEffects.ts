@@ -608,12 +608,12 @@ CHOICE_RESOLVERS[NEW_NIGO_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: proceed(placed, pending), log: logFor(state, playerId, "RK-176", `${NEW_NIGO_EFFECT_ID}:${target.cardId}`) };
 };
 
-/** ライドせずに出た新2号の直前が「仮面ライダー1号」なら RC の効果を発動する（rules/battleEntry.ts から呼ぶ）。対象外なら null。 */
+/** ライドせずに出た、またはライドしたまま進んだ新2号の直前が「仮面ライダー1号」なら RC の効果を発動する（rules/battleEntry.ts・core/applyAction.ts から呼ぶ）。対象外なら null。 */
 export function rk9NewNigoOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {
   const battle = state.players[playerId].battle;
   const i = battle.findIndex((c) => c.instanceId === instanceId);
   const unit = battle[i];
-  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-176") || !fieldNamedTextLive(state, unit)) return null;
+  if (!unit || !isSameCardIdentity(unit.cardId, "RK-176") || !fieldNamedTextLive(state, unit)) return null;
   if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
   const prev = comboPartner(state, battle.slice(0, i));
   if (!prev || !hasName(state, prev.cardId, "仮面ライダー1号")) return null;

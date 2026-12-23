@@ -11,6 +11,7 @@
  * - `rk11CounterCostReduction`: RK-225 仮面ライダー朱鬼【陰陽術】（core/catalog.ts canPlayOperationExceptCommandHold）。
  * - `rk11EntryDiscardFeature`: RK-220 アルビノジョーカーの※（rules/legend3/restrictions.ts のバトル進入の捨札）。
  */
+import { turnPlayerOf } from "../../core/helpers";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
@@ -109,7 +110,7 @@ export function rk11AttackerCanAttackRush(attacker: CardInstance, defenderHasRes
  */
 export function rk11KyosukeWinButDestroyed(state: Pick<GameState, "players" | "definitions" | "activePlayer">, ownerId: PlayerId, instanceId: string): boolean {
   const enemyId = opponentOf(ownerId);
-  if (state.activePlayer !== enemyId) return false;
+  if (turnPlayerOf(state) !== enemyId) return false;
   const unit = state.players[ownerId].battle.find((c) => c.instanceId === instanceId);
   if (!unit) return false;
   const d = def(state, unit.cardId);

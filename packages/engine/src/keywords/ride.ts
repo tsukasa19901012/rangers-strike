@@ -3,7 +3,8 @@ import { xg4HoldRideAllowed } from "../rules/xg4/xg4Fields";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { FEATURE_KEYWORDS } from "../dsl/featureKeywords";
 import type { CardInstance, GameState, PlayerId, PlayerState, ZoneName } from "../types/game";
-import { getDefinition, isUnit, unitSizeOf } from "../core/catalog";
+import { getDefinition, isUnit, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
+import { unitFeatures } from "../rules/addedFeatures";
 import { findInZone } from "../core/helpers";
 import { updatePlayer } from "../core/helpers";
 import { canMoveUnitToBattle } from "../rules/restrictions";
@@ -130,6 +131,24 @@ export function holdCommandForGaleoPulsarRide(
   return { ...state, players: { ...state.players, [playerId]: { ...player, command } } };
 }
 
+/**
+ * ライドするユニットのいまの特徴・カテゴリ（効果で追加された・失ったものを反映。「特徴「メカ」を持つSユニットは…ライドできる」等の判定に使う）
+ * を入れた定義表。印刷のままなら state の定義表をそのまま返す。「本来のカテゴリ」で判定する RS-527 には使わない。
+ */
+function currentRiderDefinitions(state: GameState, playerId: PlayerId, rider: CardInstance): GameState["definitions"] {
+  const def = getDefinition(state.definitions, rider.cardId);
+  if (!def) return state.definitions;
+  const features = unitFeatures(state, playerId, rider);
+  const zone = state.players[playerId].battle.some((c) => c.instanceId === rider.instanceId) ? "battle" : "rush";
+  const category = unitEffectiveCategories(state, playerId, rider, zone);
+  const printedCats = Array.isArray(def.category) ? def.category : def.category ? [def.category] : [];
+  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  if (same(features, def.features ?? []) && same(category, printedCats)) return state.definitions;
+  const definitions = Object.create(state.definitions) as GameState["definitions"];
+  definitions[rider.cardId] = { ...def, features, category } as CardDefinition;
+  return definitions;
+}
+
 /** ラッシュ進入時にライド可能な未搭乗ビークル（自軍ラッシュ、未バトル進入）。 */
 export function findRideVehicleForRider(
   state: GameState,
@@ -137,7 +156,8 @@ export function findRideVehicleForRider(
   rider: CardInstance,
 ): CardInstance | null {
   const player = state.players[playerId];
-  const riderDef = getDefinition(state.definitions, rider.cardId);
+  const definitions = currentRiderDefinitions(state, playerId, rider);
+  const riderDef = getDefinition(definitions, rider.cardId);
   if (!riderDef || !isUnit(riderDef)) return null;
   if (rider.mountedOnInstanceId) return null;
 
@@ -156,7 +176,7 @@ export function findRideVehicleForRider(
       continue;
     }
     if (
-      (riderMatchesVehicleRideWithoutRc(state.definitions, vehicle.cardId, rider) ||
+      (riderMatchesVehicleRideWithoutRc(definitions, vehicle.cardId, rider) ||
         // RM-058 老師グルで「昆虫」を追加された「メカ」の S ユニット（rules/rm/rm3Fields.ts）。
         rm3GuruInsectRide(state, playerId, vehicle.cardId, rider.cardId)) &&
       (!vehicleRideWithoutRcNeedsHold(vehicle.cardId) || player.command.some((cmd) => !cmd.commandHeld))
@@ -191,7 +211,7 @@ export function findRideVehicleForRider(
   return (
     candidates.find(
       (vehicle) =>
-        riderMatchesVehicleRideWithoutRc(state.definitions, vehicle.cardId, rider) &&
+        riderMatchesVehicleRideWithoutRc(definitions, vehicle.cardId, rider) &&
         (!vehicleRideWithoutRcNeedsHold(vehicle.cardId) || player.command.some((cmd) => !cmd.commandHeld)),
     ) ?? null
   );
@@ -214,8 +234,10 @@ export function canRiderMountVehicle(
   if (vehicleAlreadyRidden(player.rush, vehicleInstanceId)) return false;
   if (options.allowBattleVehicle && vehicleAlreadyRidden(player.battle, vehicleInstanceId)) return false;
 
-  const riderDef = getDefinition(state.definitions, rider.cardId);
-  if (!riderDef || !isUnit(riderDef)) return false;
+  const printedDef = getDefinition(state.definitions, rider.cardId);
+  if (!printedDef || !isUnit(printedDef)) return false;
+  const definitions = currentRiderDefinitions(state, playerId, rider);
+  const riderDef = getDefinition(definitions, rider.cardId)!;
   // RK-166 仮面ライダーG3「※これはホールド状態のときビークルにライドできない。」（rules/rk/rk8UnitEffects.ts）。
   if (rk8BlocksMount(rider)) return false;
 
@@ -223,19 +245,19 @@ export function canRiderMountVehicle(
   // ライドでき、それ以外のユニットはライドできない」（atwiki/page-1156。page-474 Q3）。
   const categoryRide = vehicleCategoryRideWithoutRc(state.definitions, vehicle.card.cardId);
   if (categoryRide) {
-    const cats = Array.isArray(riderDef.category) ? riderDef.category : riderDef.category ? [riderDef.category] : [];
+    const cats = Array.isArray(printedDef.category) ? printedDef.category : printedDef.category ? [printedDef.category] : [];
     return unitSizeOf(state.definitions, rider) === "S" && cats.includes(categoryRide as never);
   }
 
   // ルール: R-KW-RIDE-02 — ビークルに「それ以外のユニットはライドできない」とあれば、
   // RC を持っていても指定外のユニットはライドできない。
   if (vehicleRideIsExclusive(state.definitions, vehicle.card.cardId)) {
-    return riderMatchesVehicleRideWithoutRc(state.definitions, vehicle.card.cardId, rider);
+    return riderMatchesVehicleRideWithoutRc(definitions, vehicle.card.cardId, rider);
   }
 
   if (riderHasRc(riderDef, rider)) return true;
   // クロスギャザー ザ・ジェットアクセル XG4-018 ウルフローダー等「自軍コマンドを1つホールドすれば…ライドできる」（rules/xg4/xg4Fields.ts）。
-  if (xg4HoldRideAllowed(state, vehicle.card.cardId, rider, unitSizeOf(state.definitions, rider))) return player.command.some((cmd) => !cmd.commandHeld);
+  if (xg4HoldRideAllowed({ ...state, definitions }, vehicle.card.cardId, rider, unitSizeOf(state.definitions, rider))) return player.command.some((cmd) => !cmd.commandHeld);
 
   // 「※ETのSユニットは、ＲＣを持っていなくてもこのビークルにライドできる。」（RS-393 コマンドアタッカー、atwiki/page-539）
   // 「※DAのSユニットは、ＲＣを持っていなくてもこのビークルにライドできる。」（RS-492 炎の騎馬、atwiki/page-815）
@@ -249,7 +271,7 @@ export function canRiderMountVehicle(
   if (vehicle.card.cardId === "RS-381") return galeoPulsarHoldRideAllowed(state, playerId, rider, riderDef);
 
   if (
-    riderMatchesVehicleRideWithoutRc(state.definitions, vehicle.card.cardId, rider) ||
+    riderMatchesVehicleRideWithoutRc(definitions, vehicle.card.cardId, rider) ||
     // RM-058 老師グルで「昆虫」を追加された「メカ」の S ユニット（rules/rm/rm3Fields.ts）。
     rm3GuruInsectRide(state, playerId, vehicle.card.cardId, rider.cardId)
   ) {
@@ -297,7 +319,8 @@ export function rideNeedsCommandHold(
   const riderDef = getDefinition(state.definitions, rider.cardId);
   if (!riderDef || riderHasRc(riderDef, rider)) return false;
   if (riderKeywordAllowsRide(rider.cardId, getDefinition(state.definitions, vehicleCardId))) return false;
-  if (xg4HoldRideAllowed(state, vehicleCardId, rider, unitSizeOf(state.definitions, rider))) return true;
+  const owner = [...state.players.player2.rush, ...state.players.player2.battle].some((c) => c.instanceId === rider.instanceId) ? "player2" : "player1";
+  if (xg4HoldRideAllowed({ ...state, definitions: currentRiderDefinitions(state, owner, rider) }, vehicleCardId, rider, unitSizeOf(state.definitions, rider))) return true;
   return vehicleRideWithoutRcNeedsHold(vehicleCardId);
 }
 
@@ -419,6 +442,7 @@ export function sanitizeUnitLeavingField(
       delete next.registerHeld;
       delete next.battleActed;
       delete next.mountedOnInstanceId;
+      delete next.ridePausedOnInstanceId;
       delete next.activatedNcEffects;
       delete next.jointComboGrants;
     }

@@ -2,7 +2,7 @@
  * クロスギャザー ザ・Wインパクト（XG3）のバッチのファイルが共通で使う小さな部品（rules/rm/rm1Effects.ts の部品に足りないもの）。
  */
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { effectiveCommandCategories, getDefinition, unitEffectiveCategories } from "../../core/catalog";
+import { currentCommandCategories, getDefinition, unitEffectiveCategories } from "../../core/catalog";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { openEffectChoice } from "../pendingChoices";
 import { buildEffectHoldPayment } from "../commandPayment";
@@ -23,7 +23,7 @@ export function skipThen(after?: (state: GameState, pending: PendingEffectChoice
 export function releasedCommandIds(state: GameState, playerId: PlayerId, category?: string): string[] {
   const p = state.players[playerId];
   return p.command
-    .filter((c) => !c.commandHeld && (!category || (effectiveCommandCategories(p, state.definitions, c) as string[]).includes(category)))
+    .filter((c) => !c.commandHeld && (!category || (currentCommandCategories(state, playerId, c) as string[]).includes(category)))
     .map((c) => c.instanceId);
 }
 

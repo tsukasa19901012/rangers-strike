@@ -56,3 +56,22 @@ export function isInLastBattleSlot(battle: CardInstance[], instanceId: string): 
   const position = logicalBattlePosition(battle, instanceId);
   return position !== null && position === countLogicalBattleSlots(battle);
 }
+
+/**
+ * バトルエリアで隣り合うカード（左右）。ライド中のビークルとユニットは1つの並びなので、
+ * ライドしているユニット自身のビークルは隣に数えず、隣の並びがライド中の組なら乗っているユニットを返す。
+ */
+export function battleNeighbors(
+  battle: CardInstance[],
+  instanceId: string,
+): { left?: CardInstance; right?: CardInstance } {
+  const slots: CardInstance[][] = [];
+  for (let i = 0; i < battle.length; ) {
+    const size = isRiddenVehiclePair(battle, i) ? 2 : 1;
+    slots.push(battle.slice(i, i + size));
+    i += size;
+  }
+  const at = slots.findIndex((slot) => slot.some((c) => c.instanceId === instanceId));
+  if (at < 0) return {};
+  return { left: slots[at - 1]?.at(-1), right: slots[at + 1]?.at(-1) };
+}

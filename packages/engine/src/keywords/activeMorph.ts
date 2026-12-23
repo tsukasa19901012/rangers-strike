@@ -1,3 +1,4 @@
+import { unitFeatures } from "../rules/addedFeatures";
 import { breakerBlocksSameNameRush } from "./battleKeywords";
 import { retargetBattleEntry } from "../rules/battleEntryRetarget";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
@@ -10,7 +11,6 @@ import { markFieldEntryHandled } from "../events/emitUnitRushed";
 import { openEffectChoice } from "../rules/pendingChoices";
 import { resolveRidingComboOnRideOff } from "../rules/ridingComboEffects";
 import {
-  featuresExactlyMatch,
   listMorphReplacementCandidates,
   type MorphReplacementCandidate,
 } from "./morph";
@@ -55,6 +55,7 @@ function inheritFieldState(from: CardInstance, to: CardInstance): CardInstance {
     mothershipHold: from.mothershipHold,
     registerHeld: from.registerHeld,
     mountedOnInstanceId: from.mountedOnInstanceId,
+    ...(from.ridePausedOnInstanceId ? { ridePausedOnInstanceId: from.ridePausedOnInstanceId } : {}),
     bpModifier: from.bpModifier,
     spModifier: from.spModifier,
     spOverride: from.spOverride,
@@ -186,11 +187,9 @@ export function applyActiveFeatureMorphSwap(
     state.definitions,
     fieldFound.card.cardId,
     ["hand", "rush", "power", "command"],
+    unitFeatures(state, playerId, fieldFound.card),
   );
   if (!candidates.some((c) => c.instanceId === replacementInstanceId)) {
-    return { error: "invalid_target" };
-  }
-  if (!featuresExactlyMatch(fieldDef.features ?? [], replacementDef.features ?? [])) {
     return { error: "invalid_target" };
   }
 

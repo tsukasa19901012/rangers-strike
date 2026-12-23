@@ -1,3 +1,4 @@
+import { turnPlayerOf } from "./helpers";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { cardCategories } from "@rangers-strike/cards";
 import type { GameState, PlayerId, PlayerState } from "../types/game";
@@ -97,7 +98,7 @@ export function residentStackPowerCostReduction(
   cardId: string,
 ): number {
   const phase = (state as { phase?: GameState["phase"] }).phase;
-  if (phase !== "rush" || state.activePlayer !== ownerId) return 0;
+  if (phase !== "rush" || turnPlayerOf(state) !== ownerId) return 0;
   if (getDefinition(state.definitions, cardId)?.type !== "unit") return 0;
   let reduction = 0;
   for (const op of state.players[ownerId].operation) {

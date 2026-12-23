@@ -973,7 +973,7 @@ export function isValidZordUpMaterial(
         !!condition.requiredFeature &&
         (anyOfFeatures(condition)?.some((f) => features.includes(f)) ?? features.includes(condition.requiredFeature)) &&
         (condition.requiredFeatures ?? []).every((f) => features.includes(f)) &&
-        (!condition.requiredSize || def.size === condition.requiredSize)
+        (!condition.requiredSize || unitSizeOf(definitions, card) === condition.requiredSize)
       );
     }
     case "discard_name_contains_unit":

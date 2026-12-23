@@ -1,0 +1,52 @@
+/**
+ * XG の全カードを、条件に合う特徴・カテゴリ・サイズ・BP を「印刷で持つ」カードと「効果で得た」カードで動かして比べる
+ * （2026-12-23 全カード確認。盤面と進め方は traitSource.ts）。1つの性質につき1ファイル（traitSourceXg.*.test.ts。並列に回すため）。
+ *
+ * カードごとのテストは条件に合うカードを印刷の値で用意していたので、処理が印刷の値だけを見ていても通っていた。
+ * 違ってよいのは、文面が「本来の」値（印刷の値）を見ると書いているカードだけ。
+ */
+import { describe, expect, it } from "vitest";
+import { all } from "./rushBoard";
+import { compareTraitSource, mentions, type Trait } from "./traitSource";
+
+/** 印刷の値を見るのが正しいカード。文面に「本来の」とある。 */
+const PRINTED: Record<Trait, Record<string, string>> = {
+  features: {
+    "XG2-088": "本来の特徴に「メカ」または「警察」",
+    "XG3-011": "本来の特徴に「獣」",
+    "XG3-056": "本来の特徴に「猛士」",
+    "XG4-011": "本来の特徴に「ギンガの光」",
+  },
+  category: { "XG3-011": "本来のカテゴリにDA" },
+  size: {},
+  bp: {
+    "XG1-029": "本来のBPが8000以下",
+    "XG2-053": "本来のBPを足した値になる",
+    "XG2-056": "BPが本来のBPでない",
+    "XG2-071": "本来のBPが8000以下",
+    "XG3-084": "本来のBPが5000以下",
+    "XG3-095": "本来のBPが8000以下",
+    "XG4-054": "本来のBPが6000以下",
+    "XG5-021": "本来のBPが8000以下",
+    "XG5-026": "本来のBPが6000以下",
+    "XG5-088": "そのバトルは本来のBPで行う",
+  },
+};
+const NAME: Record<Trait, string> = { features: "特徴", category: "カテゴリ", size: "サイズ", bp: "BP" };
+const TIMEOUT = 60_000;
+/** 1枚が数百ミリ秒かかるので、カードごとにイベントループへ返す（effectsAllCards.test.ts と同じ）。 */
+const breathe = () => new Promise((resolve) => setImmediate(resolve));
+
+export function traitSourceSuite(trait: Trait): void {
+  describe(`${NAME[trait]}を印刷で持つカードと効果で得たカードで、同じように動く`, () => {
+    for (const card of all.filter((d) => /^XG/.test(d.id) && mentions(d, trait))) {
+      const why = PRINTED[trait][card.id];
+      it(`${card.id} ${card.name}${why ? `（「${why}」なので違う）` : ""}`, async () => {
+        await breathe();
+        const { diffs } = compareTraitSource(card, trait);
+        if (why) expect(diffs.length).toBeGreaterThan(0);
+        else expect(diffs).toEqual([]);
+      }, TIMEOUT);
+    }
+  });
+}

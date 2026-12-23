@@ -1,3 +1,4 @@
+import { canRushFromCurrentZone } from "../rushFromHandOnly";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー XG5 XG5-001〜XG5-020（ゴーグルレッド〜ボウケンレッド）のカード固有の効果（cardSpec XG5-001-020 の監査）。
@@ -243,6 +244,13 @@ CHOICE_RESOLVERS[ROBO_PICK] = (state, playerId, instanceId) => {
 };
 CHOICE_SKIPPERS[ROBO_PICK] = simpleSkip();
 
+// XG5-006【ストップ・ザ・バトル】「これをラッシュしたとき、次の効果を発動する⇒次の相手ターン、BP9000以下のユニットはアタックすることができない。」
+// 次の相手ターンの番号を記録し、アタックできるかは rules/xg5/xg5Fields.ts の xg5AttackerBlocked で見る。
+XG5_KEYWORDS["XG5-006::stop_the_battle"] = (state, ctx) => ({
+  state: addFlag(state, { kind: "xg5-006", playerId: ctx.playerId, turn: state.turn + (turnPlayerOf(state) === ctx.playerId ? 1 : 2) }),
+  detail: "xg5_006:stop_the_battle",
+});
+
 // ---------------------------------------------------------------------------
 // XG5-007 ゴーグルジェット【ゴーゴーチェンジ】（NC）
 // 「このターン、自軍コマンドゾーンにホールド状態でカードを置くとき、かわりにリリース状態で置くか捨札にしてもよい。」（atwiki/page-2188）。
@@ -449,7 +457,7 @@ COMMAND_OPS.push({ cardId: "XG5-010", category: "WB", run: godHorn });
 // XG5-012 ゴレムカード（オペレーション）
 // 「自軍捨札から、追加条件を持たないDAのSユニットのカードを1枚選び、このカードに重ねて自軍ラッシュエリアに出す。このとき出したユニットの効果は
 //  発動しない。このカードに重ねたユニットはLユニットになる。重ねたユニットがユニットでなくなるとき、このカードは捨札になる。」（atwiki/page-2192）。
-// 出すのは「ラッシュ」ではない（ラッシュしたときの効果は発動しない）。L ユニットになるのは core/catalog.ts の重ねたカードによるサイズ。
+// 「手札からしかラッシュできない」カードは出せない（ジョーカーアンデッドのカード評価「ゴレムカードやファイナルフォームライドは使えない」）。L ユニットになるのは core/catalog.ts の重ねたカードによるサイズ。
 
 const GOLEM = "xg5_012_golem_card";
 XG5_KEYWORDS["XG5-012::golem_card"] = (state, ctx) => {
@@ -457,7 +465,7 @@ XG5_KEYWORDS["XG5-012::golem_card"] = (state, ctx) => {
     .filter((c) => {
       const d = defOf(state, c.cardId);
       // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
-      return d?.type === "unit" && d.size === "S" && !d.rushAdditionalCondition && printedCategories(state, c.cardId).includes("DA") && !breakerBlocksSameNameRush(state.players[ctx.playerId], state.definitions, c.cardId);
+      return d?.type === "unit" && d.size === "S" && !d.rushAdditionalCondition && printedCategories(state, c.cardId).includes("DA") && canRushFromCurrentZone(state, ctx.playerId, c) && !breakerBlocksSameNameRush(state.players[ctx.playerId], state.definitions, c.cardId);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_012:no_targets" };

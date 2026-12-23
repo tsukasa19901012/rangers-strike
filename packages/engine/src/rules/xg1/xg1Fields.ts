@@ -2,6 +2,9 @@
  * クロスギャザー XG1 の継続効果の判定（低水準。SP・アタックの制限・特徴やキーワードの付与など）。
  * 選択を開く処理（rules/xg1/xg1Effects.ts）からは独立させ、core/catalog.ts・rules/legend3/fieldEffects.ts 等から循環なく読めるようにする。
  */
+import { unitFeatures } from "../addedFeatures";
+import { unitEffectiveCategories, unitOnlySize } from "../../core/catalog";
+import { turnPlayerOf } from "../../core/helpers";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { anyLiveNamedOnField } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
@@ -93,10 +96,10 @@ export function xg1DefenderBlocksAttack(state: GameState, attackerPlayerId: Play
   ) {
     return true;
   }
-  if (def(state, attacker.cardId)?.size !== "S") return false;
+  if (unitOnlySize(state.definitions, attacker) !== "S") return false;
   const d = def(state, defender.cardId);
   if (!d || d.type !== "unit") return false;
-  const size = d.size;
+  const size = unitOnlySize(state.definitions, defender);
   if ((size === "M" || size === "SC") && d.rushAdditionalCondition && anyLiveNamedOnField(state, "XG1-017")) return true;
   if ((size === "M" || size === "SC" || size === "L") && areaHas(state, other(attackerPlayerId), "XG1-018", ["battle"])) return true;
   void defenderPlayerId;
@@ -121,8 +124,7 @@ export function xg1RushProtected(state: Pick<GameState, "players">, defenderPlay
  */
 export function xg1HostageStaysAtStart(state: GameState, playerId: PlayerId, instanceId: string): boolean {
   const card = state.players[playerId].battle.find((c) => c.instanceId === instanceId);
-  const d = card ? def(state, card.cardId) : undefined;
-  if (!card || !card.commandHeld || d?.type !== "unit" || d.size !== "S") return false;
+  if (!card || !card.commandHeld || unitOnlySize(state.definitions, card) !== "S") return false;
   return state.players[other(playerId)].battle.some((c) => isSameCardIdentity(c.cardId, "XG1-084"));
 }
 
@@ -150,9 +152,10 @@ function policeResidentActive(state: Pick<GameState, "players">, ownerId: Player
   return rm1ResidentCount(state, ownerId, "XG1-015") > 0;
 }
 
-function isPoliceS(state: Defs, cardId: string, features?: string[]): boolean {
+/** 「特徴「警察」を持つSユニット」。card があれば、効果で変わったいまのサイズで見る。 */
+function isPoliceS(state: Defs, cardId: string, features?: string[], card?: CardInstance): boolean {
   const d = def(state, cardId);
-  return !!d && d.type === "unit" && d.size === "S" && (features ?? d.features ?? []).includes("警察");
+  return !!d && d.type === "unit" && (card ? unitOnlySize(state.definitions, card) : d.size) === "S" && (features ?? d.features ?? []).includes("警察");
 }
 
 /** XG1-015: 追加される特徴（rules/addedFeatures.ts unitFeatures。features はいまの特徴）。 */
@@ -163,28 +166,65 @@ export function xg1AddedFeatures(state: Pick<GameState, "players" | "definitions
     state.players[ownerId].battle.some((c) => c.instanceId === instanceId) &&
     state.players[other(ownerId)].battle.some((c) => isSameCardIdentity(c.cardId, "XG1-045"))
   ) {
-    return [...xg1AddedFeatures(state, ownerId, cardId, features), "ブラック"];
+    return [...spacePoliceFeatures(state, ownerId, cardId, features, instanceId), "ブラック"];
   }
+  return spacePoliceFeatures(state, ownerId, cardId, features, instanceId);
+}
+
+function spacePoliceFeatures(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, cardId: string, features: string[], instanceId?: string): string[] {
   if (!policeResidentActive(state, ownerId)) return [];
-  if (!isPoliceS(state, cardId, features) || !cats(state, cardId).includes("OT")) return [];
+  const { rush, battle } = state.players[ownerId];
+  const card = instanceId ? [...rush, ...battle].find((c) => c.instanceId === instanceId) : undefined;
+  if (!isPoliceS(state, cardId, features, card) || !hasOtNow(state, ownerId, cardId, card)) return [];
   return ["宇宙刑事"];
 }
 
+let readingPoliceCategories = false;
+
+/**
+ * 「そのユニットがOTを持つ」: 場のユニットは、効果で追加されたカテゴリも含めて見る。
+ * カテゴリの追加には特徴を見るもの（ギルの笛の音）があり、その中でまたここに戻るので、2重に入ったら印刷のカテゴリで答える
+ * （ギルの笛の音が見るのは「メカ」「人型」で、ここで足す「宇宙刑事」には左右されない）。
+ */
+function hasOtNow(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, cardId: string, card?: CardInstance): boolean {
+  if (cats(state, cardId).includes("OT")) return true;
+  if (!card || readingPoliceCategories) return false;
+  readingPoliceCategories = true;
+  try {
+    const zone = state.players[ownerId].battle.some((c) => c.instanceId === card.instanceId) ? "battle" : "rush";
+    return unitEffectiveCategories(state as GameState, ownerId, card, zone).includes("OT");
+  } finally {
+    readingPoliceCategories = false;
+  }
+}
+
 /** XG1-015: コールOT（rules/callLead.ts。owner はユニットの持ち主）。 */
-export function xg1GrantsCallLead(owner: Pick<GameState["players"]["player1"], "operation">, definitions: GameState["definitions"], cardId: string, kind: "call" | "lead", category: string): boolean {
+export function xg1GrantsCallLead(owner: GameState["players"]["player1"], definitions: GameState["definitions"], card: CardInstance, kind: "call" | "lead", category: string): boolean {
   if (kind !== "call" || category !== "OT") return false;
   if (!owner.operation.some((c) => isSameCardIdentity(c.cardId, "XG1-015"))) return false;
+  // いまの特徴・カテゴリ（効果で追加された・失ったものを反映）。場全体の効果はこのアクションの入口の盤面から見る。
+  const context = actionContextState();
+  const live = context && context.players[owner.id];
+  if (live && [...live.rush, ...live.battle].some((c) => c.instanceId === card.instanceId)) {
+    const zone = live.battle.some((c) => c.instanceId === card.instanceId) ? "battle" : "rush";
+    return isPoliceS(context, card.cardId, unitFeatures(context, owner.id, card), card) && unitEffectiveCategories(context, owner.id, card, zone).includes("OT");
+  }
   const state = { definitions };
-  return isPoliceS(state, cardId) && cats(state, cardId).includes("OT");
+  return isPoliceS(state, card.cardId) && cats(state, card.cardId).includes("OT");
 }
 
 /**
  * XG1-015: チェイス（keywords/cardKeywords.ts cardHasKeyword）。持ち主が分からないときは、宇宙警察を常駐させたプレイヤーの場にそのカードがあるかで見る。
  */
 export function xg1GrantsChase(state: GameState | null, playerId: PlayerId | undefined, cardId: string): boolean {
-  if (!state || !isPoliceS(state, cardId)) return false;
+  if (!state) return false;
   const owners: PlayerId[] = playerId ? [playerId] : (["player1", "player2"] as PlayerId[]).filter((pid) => [...state.players[pid].rush, ...state.players[pid].battle].some((c) => c.cardId === cardId));
-  return owners.some((pid) => policeResidentActive(state, pid));
+  // 特徴は、効果で追加された・失ったものを反映したいまの特徴（どこにも無いカードは印刷の特徴）。
+  const police = (pid: PlayerId) => {
+    const card = [...state.players[pid].rush, ...state.players[pid].battle].find((c) => c.cardId === cardId);
+    return isPoliceS(state, cardId, card ? unitFeatures(state, pid, card) : undefined, card);
+  };
+  return owners.some((pid) => policeResidentActive(state, pid) && police(pid));
 }
 
 // ---------------------------------------------------------------------------
@@ -221,7 +261,7 @@ export function xg1HoldSubstituteAvailable(
 // XG1-026 ヤミマル【ヤミオノ】は xg1EffectiveSp。XG1-033 害地大臣ヨゴシュタイン【汚れた大地】
 // 「これが自軍エリアにある間、コマンドゾーンにある本来のカテゴリにDAを持たないカードのうち、必要パワーの数字が3以下のカードは、カテゴリにDAが
 //  追加される（この効果は重複しない）。」（atwiki/page-1581）— 軍の限定がないので敵軍のコマンドゾーンのカードにも追加される。
-// コマンドのカテゴリはプレイヤー単位で判定する（core/catalog.ts effectiveCommandCategories）ので、敵軍エリアのものは applyAction / getLegalActions の
+// コマンドのカテゴリはプレイヤー単位で判定する（core/catalog.ts ）ので、敵軍エリアのものは applyAction / getLegalActions の
 // 入口の状態で見る。
 
 export function xg1YogosteinOnEitherField(): boolean {
@@ -235,7 +275,7 @@ export function xg1YogosteinOnEitherField(): boolean {
 // 追加される。」（atwiki/page-1638）。手札のカードのカテゴリを見る判定（rules/residentAllyEnterRush.ts 激気）から呼ぶ。
 
 export function xg1HandCardAddedCategories(state: GameState, playerId: PlayerId, cardId: string): string[] {
-  if (state.phase !== "battle" || state.activePlayer !== playerId) return [];
+  if (state.phase !== "battle" || turnPlayerOf(state) !== playerId) return [];
   const d = def(state, cardId);
   if (!d || d.type !== "unit" || !(d.features ?? []).includes("炎神")) return [];
   return areaHas(state, playerId, "XG1-031") ? ["WB"] : [];
@@ -297,8 +337,7 @@ export function xg1BpBonus(state: GameState, ownerId: PlayerId, card: CardInstan
   if (isSameCardIdentity(card.cardId, "XG1-068") && rk12TurnPayloads<{ instanceId?: string }>(state, ownerId, XG1_068_KUUGA_RULE).some((p) => p.instanceId === card.instanceId)) {
     const field = [...state.players[ownerId].rush, ...state.players[ownerId].battle];
     const police = field.filter((c) => {
-      const printed = def(state, c.cardId)?.features ?? [];
-      return def(state, c.cardId)?.type === "unit" && [...printed, ...rk12AddedFeatures(state, ownerId, c, printed)].includes("警察");
+      return def(state, c.cardId)?.type === "unit" && unitFeatures(state, ownerId, c).includes("警察");
     });
     bonus += 1000 * police.length;
   }

@@ -40,6 +40,7 @@ import { namesWithAliases, sameCardName } from "../../core/cardNames";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
 import { rk1ResidentLeaving } from "./rk1NamedEffects";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { battleNeighbors } from "../battleLine";
 import { isUnitNow } from "../unitNow";
 
 // ---------------------------------------------------------------------------
@@ -870,14 +871,14 @@ function applyKaiserBlaygun(state: GameState, ctx: GrantKeywordContext): GrantKe
   };
 }
 
-/** ライドせずに出たカイザの直前が RK-121 サイドバッシャーBM なら RC の効果を発動する（rules/battleEntry.ts から呼ぶ）。対象外なら null。 */
+/** ライドせずに出た、またはライドしたまま進んだカイザの直前が RK-121 サイドバッシャーBM なら RC の効果を発動する（rules/battleEntry.ts・core/applyAction.ts から呼ぶ）。対象外なら null。 */
 export function rk8KaiserBmOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {
   const battle = state.players[playerId].battle;
   const i = battle.findIndex((c) => c.instanceId === instanceId);
   const unit = battle[i];
-  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-167") || !fieldNamedTextLive(state, unit)) return null;
+  if (!unit || !isSameCardIdentity(unit.cardId, "RK-167") || !fieldNamedTextLive(state, unit)) return null;
   if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
-  const prev = battle[i - 1];
+  const prev = battleNeighbors(battle, instanceId).left;
   if (!prev || !isSameCardIdentity(prev.cardId, "RK-121")) return null;
   const marked = patchPlayer(state, playerId, (p) => ({
     ...p,

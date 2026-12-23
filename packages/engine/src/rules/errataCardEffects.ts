@@ -4,6 +4,8 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { battleNeighbors, logicalBattlePosition } from "./battleLine";
+import { currentCommandCategories, unitEffectiveCategories } from "../core/catalog";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isUnitNow } from "./unitNow";
 import { allCategorySetsMatch } from "./categoryMatch";
@@ -485,10 +487,11 @@ function resolveElectroBeam(state: GameState, playerId: PlayerId, instanceId: st
 export function applyElectroBeamTurnEnd(state: GameState, endingPlayerId: PlayerId): GameState {
   const battle = state.players[endingPlayerId].battle;
   const adjacent = new Set<string>();
-  battle.forEach((c, i) => {
+  battle.forEach((c) => {
     if (c.electroBeamTurn !== state.turn) return;
-    if (i > 0) adjacent.add(battle[i - 1]!.instanceId);
-    if (i + 1 < battle.length) adjacent.add(battle[i + 1]!.instanceId);
+    // 「隣り合っているユニット」: ライド中のビークルは並びに数えず、ビークル（ユニットでないカード）は撃破しない。
+    const { left, right } = battleNeighbors(battle, c.instanceId);
+    for (const n of [left, right]) if (n && isUnitNow(state, endingPlayerId, n)) adjacent.add(n.instanceId);
   });
   let next = state;
   for (const id of adjacent) {
@@ -686,7 +689,9 @@ function resolveCounterStrike(state: GameState, playerId: PlayerId, _instanceId:
   const position = parsePowerCost(def?.powerCost);
   const enemyId = opponent(playerId);
   const enemyBattle = next.players[enemyId].battle;
-  const target = position >= 1 ? enemyBattle[position - 1] : undefined;
+  // 「同じ並び」: ライド中のビークルとユニットは1つの並び。その並びではユニットが対象（ライドされているビークルは対象外）。
+  const inSlot = enemyBattle.filter((c) => logicalBattlePosition(enemyBattle, c.instanceId) === position);
+  const target = position >= 1 ? inSlot.at(-1) : undefined;
   const targetDef = target ? getDefinition(state.definitions, target.cardId) : undefined;
   const ridden = (id: string) =>
     [...next.players[enemyId].battle, ...next.players[enemyId].rush].some(
@@ -695,7 +700,7 @@ function resolveCounterStrike(state: GameState, playerId: PlayerId, _instanceId:
   const valid =
     !!target &&
     !!targetDef &&
-    targetDef.size === "S" &&
+    isSmallUnitOnField(next, target) &&
     (targetDef.type === "unit" || (targetDef.type === "vehicle" && !ridden(target.instanceId)));
   if (valid) next = moveFieldCardToDiscard(next, enemyId, target!.instanceId);
   // その後、オモテにしたカードは山札の下に戻す（atwiki/page-2322 Q2）。
@@ -1012,9 +1017,9 @@ const KIRYOKU_DESTROY = "kiryoku_youryoku_destroy";
 
 type MaDaKind = "both" | "ma" | "da" | null;
 
-function maDaKind(state: GameState, cardId: string): MaDaKind {
-  const def = getDefinition(state.definitions, cardId);
-  const cats = def ? cardCategories(def) : [];
+/** コマンドのカテゴリは、効果で追加・変更されたものを含む（カンドロイドで DA を足した MA のコマンドは「両方を持つ」）。 */
+function maDaKind(state: GameState, playerId: PlayerId, card: CardInstance): MaDaKind {
+  const cats: string[] = currentCommandCategories(state, playerId, card);
   const ma = cats.includes("MA");
   const da = cats.includes("DA");
   if (ma && da) return "both";
@@ -1025,7 +1030,7 @@ function maDaKind(state: GameState, cardId: string): MaDaKind {
 
 function releasedOfKind(state: GameState, playerId: PlayerId, kinds: MaDaKind[]): string[] {
   return state.players[playerId].command
-    .filter((c) => !c.commandHeld && kinds.includes(maDaKind(state, c.cardId)))
+    .filter((c) => !c.commandHeld && kinds.includes(maDaKind(state, playerId, c)))
     .map((c) => c.instanceId);
 }
 
@@ -1077,7 +1082,7 @@ function resolveKiryoku(state: GameState, playerId: PlayerId, instanceId: string
     }),
   };
   const card = player.command.find((c) => c.instanceId === instanceId)!;
-  const kind = maDaKind(state, card.cardId);
+  const kind = maDaKind(state, playerId, card);
   const selected = [...(pending.selectedInstanceIds ?? []), instanceId];
   if (kind !== "both" && selected.length < 2) {
     // MAのみを選んだら DAのみ、DAのみを選んだら MAのみをもう1つ。
@@ -1152,8 +1157,7 @@ function resolveDragonSoul(state: GameState, playerId: PlayerId, instanceId: str
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const enemyId = opponent(playerId);
   const target = state.players[enemyId].battle.find((c) => c.instanceId === instanceId);
-  const def = target ? getDefinition(state.definitions, target.cardId) : undefined;
-  const hadDa = !!def && cardCategories(def).includes("DA");
+  const hadDa = !!target && unitEffectiveCategories(state, enemyId, target, "battle").includes("DA");
   const leave = applyUnitLeave(state, instanceId, "discard", pending.phasePlayerId);
   if ("error" in leave) return leave;
   let next = leave.state;
@@ -1548,7 +1552,6 @@ function beginChokiScissors(state: GameState, ctx: GrantKeywordContext): GameSta
     ...enemy.hand,
     ...enemy.command.filter((c) => !c.faceDown),
     ...enemy.power.filter((c) => !c.faceDown),
-    ...enemy.operation.filter((c) => !c.faceDown),
   ].map((c) => c.instanceId);
   if (valid.length === 0) return null;
   return openEffectChoice(state, {
@@ -1568,7 +1571,7 @@ function resolveChokiScissors(state: GameState, playerId: PlayerId, instanceId: 
   const pending = state.pendingEffectChoice!;
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const player = state.players[playerId];
-  const zones = ["hand", "command", "power", "operation"] as const;
+  const zones = ["hand", "command", "power"] as const;
   let picked: CardInstance | undefined;
   const patch: Partial<PlayerState> = {};
   for (const zone of zones) {

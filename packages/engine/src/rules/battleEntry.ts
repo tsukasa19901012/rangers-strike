@@ -1,6 +1,6 @@
 import { getRidingComboEffect } from "@rangers-strike/cards";
 import type { GameState, PendingBattleEntry, PlayerId } from "../types/game";
-import { continueEnterBattleEffects } from "./combo";
+import { continueEnterBattleEffects, isOwnBattlePhase } from "./combo";
 import { hasScopedRestriction } from "../core/scopedModifiers";
 import { rideOffBlockedBySet7D } from "./legend1/set7NamedEffectsD";
 import { rk1MissionMemoryOnEntry } from "./rk/rk1NamedEffects";
@@ -9,6 +9,9 @@ import { rk8KaiserBmOnEntry } from "./rk/rk8UnitEffects";
 import { rk9NewNigoOnEntry } from "./rk/rk9UnitEffects";
 import { rk11IbukiOnEntry } from "./rk/rk11UnitEffects";
 import { rm3GunGibsonOnEntry } from "./rm/rm3Effects";
+import { xg1eOnEnterTail } from "./xg1/xg1eEffects";
+import { xg3InsectComboOnStay } from "./xg3/xg3eEffects";
+import { xg4GunGibsonOnEntry } from "./xg4/xg4eEffects";
 import { xg6TeddyComboOnEntry } from "./xg6/xg6Hooks";
 
 export function riderHasRidingComboOnRideOff(cardId: string): boolean {
@@ -97,7 +100,9 @@ export function openBattleEntryOrRideOffChoice(
       // （ユーザー決定 2026-10-19。rules/rm/rm3Effects.ts）。
       rm3GunGibsonOnEntry(state, entry.playerId, entry.instanceId) ??
       // XG6-045 テディ ※: これからコンビネーションする「仮面ライダーNEW電王SF」は、ライドオフしなくても RC を発動する（rules/xg6/xg6cEffects.ts）。
-      xg6TeddyComboOnEntry(state, entry.playerId, entry.instanceId);
+      xg6TeddyComboOnEntry(state, entry.playerId, entry.instanceId) ??
+      // XG4-091 ガンギブソン ※: これからコンビネーションする「メカ」を持つ DA 以外の RC の S ユニット（rules/xg4/xg4eEffects.ts）。
+      xg4GunGibsonOnEntry(state, entry.playerId, entry.instanceId);
     if (rc) return afterEnterBattle(rc, entry);
   }
   if (shouldPromptRideOffChoice(state, entry)) {
@@ -117,6 +122,23 @@ export function openBattleEntryOrRideOffChoice(
     };
   }
   return afterEnterBattle(state, entry);
+}
+
+/**
+ * ライドしたまま進んだユニットが、直前のユニットからコンビネーションして発動する RC（R-CN-05）。
+ * 「○○からコンビネーションするときはナンバーに関係なく発動する」と、XG6-045 テディ・XG4-091 ガンギブソンの※・XG1-085【レディスナイパー】。
+ * ライドオフしたユニットはビークルからコンビネーションするので対象にならない（RC はふつうに発動する）。
+ */
+export function partnerRcOnStay(state: GameState, playerId: PlayerId, instanceId: string): GameState {
+  let next = state;
+  for (const fire of [rk8KaiserBmOnEntry, rk9NewNigoOnEntry, rk11IbukiOnEntry, xg6TeddyComboOnEntry, xg4GunGibsonOnEntry]) next = fire(next, playerId, instanceId) ?? next;
+  const battle = next.players[playerId].battle;
+  const at = battle.findIndex((c) => c.instanceId === instanceId);
+  const unit = battle[at];
+  if (!unit || !isOwnBattlePhase(next, playerId)) return next;
+  const before = battle.slice(0, unit.mountedOnInstanceId ? Math.max(0, at - 1) : at);
+  const tail = xg1eOnEnterTail(next, playerId, unit, before, false);
+  return xg3InsectComboOnStay({ ...tail.state, log: [...tail.state.log, ...tail.logs] }, playerId, unit, before);
 }
 
 export function promoteDeferredBattleEntry(state: GameState): GameState {

@@ -13,14 +13,16 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { registerPromoUnnamedTextNegation } from "../promo/promoHooks";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { retargetBattleEntry } from "../battleEntryRetarget";
 import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
+import { enterInPlaceOf } from "../replacement";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardCategories, effectiveBp, effectiveCommandCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower, countOpponentMultiCategoryCommands } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -73,7 +75,7 @@ import {
   setHeld,
   skipped,
 } from "./xg6Common";
-import { XG6_CANDROID_RULE_ID, addXg6Mark, hasXg6Mark, xg6ArkIsLarge, xg6TeddyCombo } from "./xg6Fields";
+import { XG6_CANDROID_RULE_ID, addXg6Mark, hasXg6Mark, xg6ArkIsLarge, xg6NegatesUnnamedText, xg6TeddyCombo } from "./xg6Fields";
 import { choice, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEffects";
 
 type Outcome = { state: GameState; log?: string };
@@ -127,9 +129,10 @@ function replaceFromHand(state: GameState, playerId: PlayerId, selfId: string, p
   const picked = state.players[playerId].hand.find((c) => c.instanceId === pickedId);
   if (!zone || !picked) return null;
   const index = state.players[playerId][zone].findIndex((c) => c.instanceId === selfId);
+  // 状態・ライドを引き継ぐ（R-REPL-04）。
+  const entered = enterInPlaceOf(state.players[playerId][zone][index]!, picked, "unit");
   let next = patchPlayer(state, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== pickedId) }));
   next = moveFieldUnit(next, playerId, selfId, phasePlayerId, "hand");
-  const entered = stripForZone(picked);
   return patchPlayer(next, playerId, (p) => {
     const cards = [...p[zone]];
     cards.splice(Math.min(index, cards.length), 0, entered);
@@ -140,8 +143,8 @@ function replaceFromHand(state: GameState, playerId: PlayerId, selfId: string, p
 // ---------------------------------------------------------------------------
 // XG6-045 テディ
 // ※「このユニットからコンビネーションする「仮面ライダーNEW電王SF」は、ナンバーにRCを持っていればライドオフしなくてもその効果を発動できる。」
-//  （BP+2000 は rules/xg6/xg6Fields.ts）。バトルエリアでテディの次に並んだ XG6-044 がライドせずに出たとき RC を発動する
-//  （RM-045 ガンギブソンと同じ形。ライドしたままの進入は RC がもともと発動しない並び）。
+//  （BP+2000 は rules/xg6/xg6Fields.ts）。バトルエリアでテディの次に並んだ NEW電王SF（どの弾の同名カードも）がライドしたまま進んだとき・ライドせずに出たとき
+//  RC を発動する（RM-045 ガンギブソンと同じ形。ユーザー決定 2026-10-19）。
 // 【危険の排除】「これをラッシュしたとき、自軍山札の上から1枚を見て、そのカードを自軍パワーゾーンのオモテ向きのカード1枚と置き換えるか、
 //  山札の上に戻す。」（atwiki/page-2305）。置き換えたパワーは山札の上へ。置き換えないことを選べる（見送り＝山札の上に戻す）。
 
@@ -712,11 +715,11 @@ CHOICE_RESOLVERS[VOID_OWN] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const player = state.players[playerId];
   const cmd = player.command.find((c) => c.instanceId === instanceId)!;
-  const own = effectiveCommandCategories(player, state.definitions, cmd) as string[];
+  const own = currentCommandCategories(state, playerId, cmd) as string[];
   const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId), discard: [...p.discard, stripForZone(cmd)] }));
   const enemyId = opponent(playerId);
   const enemy = next.players[enemyId];
-  const ids = enemy.command.filter((c) => categorySetsMatch(effectiveCommandCategories(enemy, next.definitions, c) as string[], own)).map((c) => c.instanceId);
+  const ids = enemy.command.filter((c) => categorySetsMatch(currentCommandCategories(next, enemyId, c) as string[], own)).map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG6-058", `${VOID_OWN}:${instanceId}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, choice(pendingBase(pending), "XG6-058", VOID_ENEMY, "select_command", ids, false)), log };
@@ -1038,6 +1041,9 @@ CHOICE_RESOLVERS[FORTRESS_RETURN] = (state, playerId, instanceId) => {
   );
 };
 
+
+// XG6-052【ハイパークロックアップ】: ※が無効な敵軍 S ユニット（ディケイドCF のメタカード W・FJ と同じ判定に足す。rules/promo/promoHooks.ts）。
+registerPromoUnnamedTextNegation(xg6NegatesUnnamedText);
 
 Object.assign(XG6_KEYWORDS, {
   "XG6-045::field": noop("xg6045:field"),

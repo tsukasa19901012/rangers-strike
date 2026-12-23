@@ -1,3 +1,4 @@
+import { turnPlayerOf } from "../core/helpers";
 import { fieldNamedTextLive } from "../rules/namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "../rules/unitNow";
 import { xg2DefenderBlocksAttack } from "../rules/xg2/xg2Fields";
@@ -7,7 +8,7 @@ import { isDivingOrochi } from "../rules/errataCardEffects";
 import { cardCategories } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { commandCategoriesOf, getDefinition, instanceBp, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
+import { commandCategoriesOf, getDefinition, effectiveBp, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
 import { findInZone, opponent } from "../core/helpers";
 import { fieldUnitPowerCost } from "../rules/fieldUnitPowerCost";
 import { lastBattleProtectsOtherS } from "../rules/promotedNcEffects";
@@ -107,7 +108,25 @@ export function rideMountedVehicleBpBonus(
     player.battle.find((c) => c.instanceId === vehicleInstanceId) ??
     player.rush.find((c) => c.instanceId === vehicleInstanceId);
   if (!vehicle) return 0;
-  return rideBpBoostAmount(vehicle.cardId) + riddenVehicleEnemyTurnBpBonus(state, playerId, vehicle.cardId);
+  const boost = rideBoostRiderMatches(state, playerId, vehicle.cardId, instance) ? rideBpBoostAmount(vehicle.cardId) : 0;
+  return boost + riddenVehicleEnemyTurnBpBonus(state, playerId, vehicle.cardId);
+}
+
+/**
+ * 「特徴「○○」を持つ（自軍S）ユニットは、RCを持っていなくてもこのビークルにライドすることができ、ライド中BP+○○される」（XG4-048 ウガッツバイク・
+ * XG4-056 ドラグランザー（バイク形態））の BP は、文の主語の「その特徴を持つユニット」だけに付く（atwiki/page-2070「BP増加の対象が戦闘員限定」）。
+ */
+const rideBoostFeatureCache = new Map<string, string | null>();
+
+function rideBoostRiderMatches(state: GameState, playerId: PlayerId, vehicleCardId: string, rider: CardInstance): boolean {
+  const raw = getDefinition(state.definitions, vehicleCardId)?.text ?? "";
+  let feature = rideBoostFeatureCache.get(raw);
+  if (feature === undefined) {
+    const m = raw.normalize("NFKC").replace(/\s+/g, "").match(/特徴「([^」]+)」を持つ(?:自軍)?S?ユニットは、?RC[^。]*?ライド(?:でき|することができ)、(?:これにライドしている間|ライド中)BP\+\d+される/);
+    feature = m ? m[1]! : null;
+    rideBoostFeatureCache.set(raw, feature);
+  }
+  return feature === null || unitFeatures(state, playerId, rider).includes(feature);
 }
 
 /** ターンプレイヤー（保留中の処理があればそのフェイズのプレイヤー）。 */
@@ -170,18 +189,6 @@ export function listCardGrantKeywords(cardId: string): string[] {
 
 export function cardHasGrantKeyword(cardId: string, keyword: string): boolean {
   return cachedCardGrantKeywords(cardId).includes(keyword);
-}
-
-function quickBpForAttackCheck(
-  state: GameState,
-  playerId: PlayerId,
-  instance: CardInstance,
-): number {
-  return (
-    instanceBp(state.definitions, instance) +
-    (instance.bpModifier ?? 0) +
-    promotedKeywordBpBonus(state, playerId, instance)
-  );
 }
 
 function countFaceUpPowerCards(state: GameState, playerId: PlayerId): number {
@@ -258,7 +265,7 @@ export function promotedKeywordBpBonus(
 
     // XG5-014: 自軍ターン中、自軍ラッシュエリアのSユニット1体につき BP+1000
     if (keyword === "bp_per_own_rush_s_1000_own_turn") {
-      if (state.activePlayer === playerId) {
+      if (turnPlayerOf(state) === playerId) {
         const sCount = state.players[playerId].rush.filter((c) =>
           isSmallUnitOnField(state, c),
         ).length;
@@ -402,22 +409,21 @@ export function promotedKeywordSpFloor(
   const keywords = cachedCardGrantKeywords(instance.cardId);
   if (keywords.length === 0) return 0;
 
-  // instanceBp は bpModifier を含む（二重に足さない。XG6-044 の BP4500 で SP1 にならない）。
-  const bp =
-    instanceBp(state.definitions, instance) +
-    promotedKeywordBpBonus(state, playerId, instance);
+  // 「BP○以上のとき」はいまの BP（常駐・場のユニットによる増減、「BP○になる」も含む。R-BP-01）。
+  let bpNow: number | undefined;
+  const bp = () => (bpNow ??= effectiveBp(state, playerId, instance));
 
   let floor = 0;
   for (const keyword of keywords) {
     const threshold = keyword.match(/^sp_at_bp(\d+)_sp(\d+)$/);
-    if (threshold && bp >= Number(threshold[1])) {
+    if (threshold && bp() >= Number(threshold[1])) {
       floor = Math.max(floor, Number(threshold[2]));
       continue;
     }
 
     const featureSp = keyword.match(/^power_feature_bp_sp_.+_\d+_(\d+)_sp(\d+)$/);
     // RK-152 電王PF は「SP1」でなく「SP1/4」になる（rules/rk/rk8UnitEffects.ts rk8EffectiveSp）。
-    if (featureSp && bp >= Number(featureSp[1]) && !rk8SkipsPromotedSpFloor(instance.cardId)) {
+    if (featureSp && bp() >= Number(featureSp[1]) && !rk8SkipsPromotedSpFloor(instance.cardId)) {
       floor = Math.max(floor, Number(featureSp[2]));
       continue;
     }
@@ -681,7 +687,9 @@ export function promotedDefenderBlocksAttack(
     return true;
   }
 
-  const attackerBp = quickBpForAttackCheck(state, attackerPlayerId, attacker.card);
+  // BP は要るときだけ計算する（アタックできる組み合わせごとに呼ばれる）。
+  let attackerBpNow: number | undefined;
+  const attackerBp = () => (attackerBpNow ??= effectiveBp(state, attackerPlayerId, attacker.card));
   // XG3-037【烏賊墨砲】で「アタックされない」テキストが無効になったユニット（rules/xg3/xg3Fields.ts）。
   // SX-003 W・FJ の※: 効果名を持たないテキストが無効なユニットの※は働かない（rules/promo/promoHooks.ts）。
   const keywords =
@@ -715,7 +723,7 @@ export function promotedDefenderBlocksAttack(
     if (
       enemySBp &&
       isSmallUnitOnField(state, attacker.card) &&
-      attackerBp >= Number(enemySBp[1])
+      attackerBp() >= Number(enemySBp[1])
     ) {
       return true;
     }
@@ -754,7 +762,9 @@ export function promotedAttackerCannotTarget(
     findInZone(state.players[defenderPlayerId], "rush", defenderInstanceId);
   if (!attacker || !defender) return false;
 
-  const defenderBp = quickBpForAttackCheck(state, defenderPlayerId, defender.card);
+  // BP は要るときだけ計算する（アタックできる組み合わせごとに呼ばれる）。
+  let defenderBpNow: number | undefined;
+  const defenderBp = () => (defenderBpNow ??= effectiveBp(state, defenderPlayerId, defender.card));
   const keywords = cachedCardGrantKeywords(attacker.card.cardId);
 
   const defenderZone = findInZone(state.players[defenderPlayerId], "battle", defenderInstanceId)
@@ -769,7 +779,7 @@ export function promotedAttackerCannotTarget(
 
   for (const keyword of keywords) {
     const lowBp = keyword.match(/^cannot_attack_bp(\d+)_or_less$/);
-    if (lowBp && defenderBp <= Number(lowBp[1])) return true;
+    if (lowBp && defenderBp() <= Number(lowBp[1])) return true;
 
     if (keyword === "cannot_attack_non_da" && !defenderCats.includes("DA")) return true;
 

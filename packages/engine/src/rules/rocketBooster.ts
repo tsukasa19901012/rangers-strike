@@ -16,12 +16,22 @@ function isRocketBoosterModifier(
   return m.kind === "rule" && m.ruleId === ROCKET_BOOSTER_RULE && m.scope === "turn";
 }
 
-export function getRocketBoosterDeclaredName(
+/** このターン宣言したカード名（2枚使えば2つ）。 */
+function getRocketBoosterDeclaredNames(
   state: GameState,
   playerId: PlayerId,
-): string | undefined {
-  const mod = getPlayerModifiers(state.players[playerId]).find(isRocketBoosterModifier);
-  return (mod?.payload as RocketBoosterPayload | undefined)?.declaredName;
+): string[] {
+  return getPlayerModifiers(state.players[playerId])
+    .filter(isRocketBoosterModifier)
+    .map((m) => (m.payload as RocketBoosterPayload | undefined)?.declaredName)
+    .filter((name): name is string => !!name);
+}
+
+/** 宣言したカード名のカードか（「としてつかえる」別名も同名。atwiki/page-1668 Q1）。 */
+export function isRocketBoosterDeclaredName(state: GameState, playerId: PlayerId, cardId: string): boolean {
+  return getRocketBoosterDeclaredNames(state, playerId).some(
+    (name) => cardName(state.definitions, cardId) === name || hasNameOrAlias(state.definitions[cardId], name),
+  );
 }
 
 export function rocketBoosterMatchesCard(
@@ -29,11 +39,12 @@ export function rocketBoosterMatchesCard(
   playerId: PlayerId,
   cardId: string,
 ): boolean {
-  const declared = getRocketBoosterDeclaredName(state, playerId);
-  if (!declared) return false;
-  if (!isSmallUnitOnField(state, cardId)) return false;
-  // 「としてつかえる」別名でも宣言したカード名と同名（atwiki/page-1668 Q1）。
-  return cardName(state.definitions, cardId) === declared || hasNameOrAlias(state.definitions[cardId], declared);
+  if (!isRocketBoosterDeclaredName(state, playerId, cardId)) return false;
+  // 「Sユニット」は、場にあれば効果で変わったいまのサイズで見る（場に無いカードは印刷のサイズ）。
+  const { rush, battle } = state.players[playerId];
+  const onField = [...rush, ...battle].filter((c) => c.cardId === cardId);
+  if (!(onField.length > 0 ? onField : [cardId]).some((c) => isSmallUnitOnField(state, c))) return false;
+  return true;
 }
 
 export function listRocketBoosterNameChoices(

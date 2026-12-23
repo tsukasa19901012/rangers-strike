@@ -19,6 +19,7 @@ import { resolveDestroyedFactEffects } from "./leaveEffects";
 import { riddenVehicleGrantsResist } from "./legend1/set7NamedEffectsB";
 import { set8BGrantsResist } from "./legend1/set8NamedEffectsB";
 import { promoGrantsKeyword, promoNegatesUnnamedText } from "./promo/promoHooks";
+import { syncPausedRides } from "./pausedRide";
 import { stackOntoLargeGrantsKeyword } from "./stackOntoLargeGrants";
 import { rk9EnemyKeywordsNullified } from "./rk/rk9Fields";
 import { rk10AntlordGrantsResist } from "./rk/rk10Fields";
@@ -45,14 +46,11 @@ export function canOfferRegister(
     );
     if (card?.commandHeld) return false;
   }
-  if (
-    cardHasRegisterKeyword(state, pending.leavingCardId) &&
-    // SX-003 W・FJ の※: 効果名を持たないテキスト（※レジスト）が無効なユニット（rules/promo/promoHooks.ts）。
-    !(pending.ownerPlayerId && pending.instanceId && promoNegatesUnnamedText(state, pending.ownerPlayerId, pending.instanceId))
-  )
-    return true;
+  // SX-003・XG6-052: 効果名を持たないテキスト（※レジスト・※「〜があればレジストを得る」）が無効なユニット（rules/promo/promoHooks.ts）。
+  const unnamedOff = !!pending.ownerPlayerId && !!pending.instanceId && promoNegatesUnnamedText(state, pending.ownerPlayerId, pending.instanceId);
+  if (!unnamedOff && cardHasRegisterKeyword(state, pending.leavingCardId)) return true;
   // RK-278 仮面ライダーナイト（2nd）の※（自軍捨札に「女」のユニットカードがあればレジスト。rules/rk/rk14Fields.ts）。
-  if (pending.ownerPlayerId && rk14GrantsRegister(state, pending.ownerPlayerId, pending.leavingCardId)) return true;
+  if (!unnamedOff && pending.ownerPlayerId && rk14GrantsRegister(state, pending.ownerPlayerId, pending.leavingCardId)) return true;
   // RS-466 ギンガレオン【炎の星獣】: ライドしている S ユニットはレジストを得る（rules/legend1/set7NamedEffectsB.ts）。
   if (!pending.ownerPlayerId || !pending.instanceId) return false;
   if (riddenVehicleGrantsResist(state, pending.ownerPlayerId, pending.instanceId)) return true;
@@ -65,7 +63,7 @@ export function canOfferRegister(
   // RK-197 アントロード【女王の僕】: 特徴「女」を持つ自軍ユニットはレジストを得る（自軍だけ。rules/rk/rk10Fields.ts）。
   if (rk10AntlordGrantsResist(state, pending.ownerPlayerId, { cardId: pending.leavingCardId })) return true;
   // XG6-043 仮面ライダーゼロノスZF の※（特徴「女」を持つ自軍ユニットがあればレジスト。rules/xg6/xg6Fields.ts）。
-  if (xg6GrantsRegister(state, pending.ownerPlayerId, pending.instanceId, (c) => unitFeatures(state, pending.ownerPlayerId!, c))) return true;
+  if (!unnamedOff && xg6GrantsRegister(state, pending.ownerPlayerId, pending.instanceId, (c) => unitFeatures(state, pending.ownerPlayerId!, c))) return true;
   // XG4-099 ホバリアン【バリア】: ライドしている「メカ」のユニットはレジストを得る（rules/xg4/xg4Fields.ts）。
   if (xg4GrantsResist(state, pending.ownerPlayerId, pending.instanceId)) return true;
   // RS-647 ピヨちゃん【ソウルバード】「このカードに重ねたユニットは、次の能力を得る⇒※レジスト」（rules/stackOntoLargeUnit.ts）。
@@ -201,6 +199,7 @@ const AREA_ONLY_FIELDS = [
   "jointComboGrants",
   "jointComboGrantsKept",
   "mountedOnInstanceId",
+  "ridePausedOnInstanceId",
 ] as const;
 
 function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number]): CardInstance {
@@ -214,7 +213,8 @@ function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number
     card.activatedNcEffects !== undefined ||
     card.jointComboGrants !== undefined ||
     card.jointComboGrantsKept !== undefined ||
-    card.mountedOnInstanceId !== undefined;
+    card.mountedOnInstanceId !== undefined ||
+    card.ridePausedOnInstanceId !== undefined;
   // コマンドゾーン以外ではホールド（横向き）という状態自体がない。
   const staleHold = zone !== "command" && (card.commandHeld || card.mothershipHold || card.paymentHeld);
   // レジストのホールドが残ったままコマンドゾーンへ来たカードはリリース状態で置く（R-ZONE-09）。
@@ -239,7 +239,7 @@ function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number
  * 場を離れたカードに残った registerHeld / commandHeld / bpModifier 等をここで消す。
  */
 export function clearRegisterHoldOffField(state: GameState): GameState {
-  let next = state;
+  let next = syncPausedRides(state);
   const cleanZones = activeSearchCache()?.cleanZones;
   for (const pid of ["player1", "player2"] as const) {
     const player = next.players[pid];

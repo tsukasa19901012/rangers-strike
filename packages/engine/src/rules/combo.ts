@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { tryXg6OnEnterBattle } from "./xg6/xg6Hooks";
 import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { xg6BlocksStrike } from "./xg6/xg6Fields";
@@ -36,7 +37,7 @@ import {
   isVehicle,
   unitBp,
 } from "../core/catalog";
-import { opponent, removeAt, updatePlayer } from "../core/helpers";
+import { opponent, removeAt, updatePlayer, turnPlayerOf } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { applyCourageMagicRelease } from "./strikeReactions";
 import { sComboFinisherSetValues } from "./turnModifierBridge";
@@ -172,7 +173,7 @@ function destroyWeakestEnemy(
  * バトルエリアへ出たときだけ。敵軍のバトルフェイズに効果で自軍ユニットが出されても NC は成立しない。
  */
 export function isOwnBattlePhase(state: GameState, playerId: PlayerId): boolean {
-  return state.phase === "battle" && state.activePlayer === playerId;
+  return state.phase === "battle" && turnPlayerOf(state) === playerId;
 }
 
 function shouldRunEnterStep(
@@ -808,7 +809,8 @@ export function resolveEnterBattleEffectsImpl(
     nextState = cut(nextState);
 
     // XG1-085【レディスナイパー】・「○○からコンビネーションするときはナンバーに関係なく発動する」RC（XG1-088・094〜096。rules/xg1/xg1eEffects.ts）。
-    if (isOwnBattlePhase(nextState, playerId)) {
+    // ライドオフするかを選ぶ前なら、ライドしたまま進んだとき（rules/battleEntry.ts partnerRcOnStay）に発動する。
+    if (!rideOffChoiceAhead && isOwnBattlePhase(nextState, playerId)) {
       const xg1e = xg1eOnEnterTail(nextState, playerId, card, battleBeforeEnter, !!options?.rideOff);
       nextState = xg1e.state;
       logs.push(...xg1e.logs);
@@ -860,7 +862,7 @@ export function resolveEnterBattleEffectsImpl(
 registerEnterBattleEffectsImpl(resolveEnterBattleEffectsImpl);
 
 /** ライドしたまま出たユニットが、このあとライドオフするかを選ぶか（rules/battleEntry.ts shouldPromptRideOffChoice と同じ条件）。 */
-function rideOffChoiceAheadFor(state: GameState, playerId: PlayerId, instanceId: string): boolean {
+export function rideOffChoiceAheadFor(state: GameState, playerId: PlayerId, instanceId: string): boolean {
   const entered = state.players[playerId].battle.find((c) => c.instanceId === instanceId);
   return (
     !!entered?.mountedOnInstanceId &&
@@ -1026,7 +1028,7 @@ export function canStrikeUnit(
     if (instance.cardId === "RS-370" && ownDamage < 4) {
       const enemy = state.players[opponent(playerId)];
       const enemyHasFemale = [...enemy.rush, ...enemy.battle].some(
-        (c) => isUnitNow(state, opponent(playerId), c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("女"),
+        (c) => isUnitNow(state, opponent(playerId), c) && unitFeatures(state, opponent(playerId), c).includes("女"),
       );
       if (enemyHasFemale) return false;
     }
@@ -1035,7 +1037,7 @@ export function canStrikeUnit(
       const enemyId = opponent(playerId);
       // 「特徴「メカ」を持つ敵軍ユニット」— ビークル・ビークルとして扱っているユニットのカードは数えない。
       const enemyHasMecha = [...state.players[enemyId].rush, ...state.players[enemyId].battle].some(
-        (c) => isUnitNow(state, enemyId, c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("メカ"),
+        (c) => isUnitNow(state, enemyId, c) && unitFeatures(state, enemyId, c).includes("メカ"),
       );
       if (enemyHasMecha) return false;
     }

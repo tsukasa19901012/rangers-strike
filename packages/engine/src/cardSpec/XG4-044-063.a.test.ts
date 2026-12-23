@@ -280,7 +280,6 @@ describe("XG4-048 ウガッツバイク", () => {
     expectRarityIn("XG4-048", ["N"]);
   });
 
-  it.todo("XG4-048: ※ — デッキに好きな枚数入れてもよい（出典: atwiki/page-2070「このカードはデッキに好きな枚数入れてもよい」）（未対応の理由: デッキ構築の枚数制限は createTestState / applyAction / getLegalActions では確かめられない）");
 
   it("XG4-048: ※ — 特徴「戦闘員」を持つユニットは RC がなくてもライドできる（「戦闘員」も RC も持たないユニットはライドできない）（出典: atwiki/page-2070「特徴「戦闘員」を持つユニットはＲＣがなくてもこのビークルにライドでき」）", () => {
     const s = battle({ rush: [inst("XG4-048", "ub"), inst("SPEC-GRUNT", "g"), inst("SPEC-PLAIN", "p")] });

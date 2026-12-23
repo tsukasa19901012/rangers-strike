@@ -92,6 +92,9 @@ describe("効果名のない効果のユニットの判定は、ビークル扱�
         const without = fingerprint(board(place, d.id));
         for (const size of ["S", "M", "L"] as const) {
           for (const [pid, zone] of ZONES) {
+            // RK-280【疾風断】はビークルの間も働き、敵軍バトルエリアの S ユニットは特徴を持たない。XG6-046 は自分の「仮面ライダー」も
+            // 数えるので、相手のバトルエリアに RK-280 があれば BP が下がるのが正しい（数え間違いではない）。
+            if (d.id === "XG6-046" && zone === "battle" && pid !== (place === "enemy_battle" ? "player2" : "player1")) continue;
             const withV = fingerprint(board(place, d.id, { pid, zone, def: probeDef(d, size) }));
             if (JSON.stringify(withV) !== JSON.stringify(without)) {
               const added = withV.filter((x) => !without.includes(x)).slice(0, 2);

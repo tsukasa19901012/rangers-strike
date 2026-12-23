@@ -80,6 +80,8 @@ function fieldCard(s: GameState, id: string): CardInstance | undefined {
 
 /** 留まる効果を使えない理由がある（理由を書いて足す）。 */
 const ALLOWED: Record<string, string> = {};
+/** ユニット自身の※の「留まる」だけを使えなくする効果（常駐の「白熱する実況」では留まれる）。 */
+const UNNAMED_TEXT_OFF: Record<string, string> = { "XG5-058": "選ばれたユニットが持つ効果名を持たないテキストは無効になり、発動もできない" };
 
 type Trigger = "rush" | "enter" | "act" | "op";
 type Def = { id: string; name: string; type: string };
@@ -102,6 +104,7 @@ function probeCard(d: Def, trigger: Trigger, board: StayBoard = BOARDS[0]!): { s
         const was = fieldCard(before, id);
         if (!was) continue;
         if (fieldCard(after, id)) continue;
+        if (UNNAMED_TEXT_OFF[d.id] && board.name !== "白熱する実況") continue;
         if (board.canStay(before, was) && !ALLOWED[d.id]) hits.push(`${d.id} ${d.name} (${where}) ${id} が留まる効果を選べずに場を離れた`);
       }
     },

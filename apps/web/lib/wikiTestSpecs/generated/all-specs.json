@@ -28094,7 +28094,7 @@
     ],
     "expectedDslKeywords": [
       "xg5::XG5-006::hand_recover",
-      "effect_card::XG5-006::sutopuzabatoru"
+      "xg5::XG5-006::stop_the_battle"
     ],
     "bp": 9000,
     "sp": 1,

@@ -20,7 +20,7 @@ import { collectXg1eTurnEndQueue, openXg1eTurnEndEntry } from "./xg1eEffects";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardCategories, effectiveBp, effectiveCommandCategories, getDefinition } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
 import { drawOne, opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
@@ -69,9 +69,9 @@ import {
   registerHold,
   releasedCommands,
   residentZoneCards,
-  residentsGuarded,
   unitCatsNow,
 } from "./xg1Shared";
+import { residentsGuarded } from "./xg1Residents";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { recordReveal, revealedCards } from "../revealNotice";
 
@@ -542,7 +542,7 @@ function hasPlusCost(state: GameState, cardId: string): boolean {
 
 function releasedDaCommands(state: GameState, playerId: PlayerId): string[] {
   const p = state.players[playerId];
-  return p.command.filter((c) => !c.commandHeld && (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("DA")).map((c) => c.instanceId);
+  return p.command.filter((c) => !c.commandHeld && (currentCommandCategories(state, playerId, c) as string[]).includes("DA")).map((c) => c.instanceId);
 }
 
 export function openXg1cMantisOnEnemyRush(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {

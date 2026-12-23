@@ -13,8 +13,11 @@
  * - `xg5NotSelectable`: XG5-041【兄妹の絆】（keywords/effectTargetability.ts）。
  * - `xg5EffectiveSp`: XG5-051 ※・XG5-054【歩く完全ライダー図鑑】（rules/legend3/fieldEffects.ts）。
  */
+import { unitEffectiveCategories } from "../../core/catalog";
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
+import { effectiveBp, unitOnlySize } from "../../core/catalog";
 import { cardNameContains } from "@rangers-strike/cards";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -35,6 +38,12 @@ export function xg5Flags(state: Pick<GameState, "xg5">, kind: string): Xg5Flag[]
 
 export function hasXg5Flag(state: Pick<GameState, "xg5" | "turn">, kind: string, playerId: PlayerId): boolean {
   return xg5Flags(state, kind).some((f) => f.playerId === playerId && f.turn === state.turn);
+}
+
+/** XG5-006 ゴーグルロボ【ストップ・ザ・バトル】: 記録したターンの間、いまの BP が9000以下のユニット（両軍）はアタックできない。 */
+export function xg5AttackerBlocked(state: GameState, attackerPlayerId: PlayerId, attacker: CardInstance): boolean {
+  if (!xg5Flags(state, "xg5-006").some((f) => f.turn === state.turn)) return false;
+  return effectiveBp(state, attackerPlayerId, attacker) <= 9000;
 }
 
 function fieldOf(state: Pick<GameState, "players">, playerId: PlayerId): CardInstance[] {
@@ -118,8 +127,11 @@ export function xg5RequiresBattleEntry(state: Pick<GameState, "players"> & Parti
 
 function gillFluteApplies(state: Pick<GameState, "players" | "definitions">, card: CardInstance): boolean {
   const d = state.definitions[card.cardId];
-  if (d?.type !== "unit" || !(d.features ?? []).includes("メカ") || !(d.features ?? []).includes("人型")) return false;
-  return (["player1", "player2"] as const).some((pid) => state.players[pid].operation.some((c) => isSameCardIdentity(c.cardId, "XG5-096")));
+  if (d?.type !== "unit") return false;
+  if (!(["player1", "player2"] as const).some((pid) => state.players[pid].operation.some((c) => isSameCardIdentity(c.cardId, "XG5-096")))) return false;
+  const owner = fieldOf(state, "player2").some((c) => c.instanceId === card.instanceId) ? "player2" : "player1";
+  const features = unitFeatures(state, owner, card);
+  return features.includes("メカ") && features.includes("人型");
 }
 
 /** XG5-096 ギルの笛の音 ※常駐「…カテゴリにDAが追加され」（core/catalog.ts unitEffectiveCategories）。 */
@@ -134,7 +146,7 @@ export function xg5AddedCategories(state: Pick<GameState, "players" | "definitio
 export function xg5AttackForbidden(state: Pick<GameState, "players" | "definitions">, attacker: CardInstance, defenderPlayerId: PlayerId, defenderInstanceId: string): boolean {
   if (!isSameCardIdentity(attacker.cardId, "XG5-091")) return false;
   const defender = fieldOf(state, defenderPlayerId).find((c) => c.instanceId === defenderInstanceId);
-  const features = defender ? (state.definitions[defender.cardId]?.features ?? []) : [];
+  const features = defender ? unitFeatures(state, defenderPlayerId, defender) : [];
   return features.includes("男") || features.includes("女");
 }
 
@@ -203,7 +215,7 @@ export function xg5EffectiveSp(
 
 /**
  * 場のユニットの BP の増減（rules/fieldAuras.ts passiveNamedFieldBpBonus）。
- * XG5-034 シンケンレッド ※「これは自軍ターン中、これ以外の特徴「侍」を持つSユニット1体につきBP+2000される。」（atwiki/page-2263）。数えるのは自軍の場の S ユニット。
+ * XG5-034 シンケンレッド ※「これは自軍ターン中、これ以外の特徴「侍」を持つSユニット1体につきBP+2000される。」（atwiki/page-2263）。「自軍」の限定がないので、両軍のエリアの S ユニットを数える（questions-all.md U-2 の利用者の回答「両軍」）。
  */
 export function xg5FieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   return xg5SamuraiBp(state, playerId, instance) + xg5FlagBp(state, playerId, instance);
@@ -229,7 +241,7 @@ function xg5FlagBp(state: GameState, playerId: PlayerId, instance: CardInstance)
   if (isSameCardIdentity(instance.cardId, "XG5-089") && xg5TurnPlayer(state) === playerId) bonus += 3000;
   // XG5-090 クワジーロ【友情】「自軍ターン中、このユニットは、これ以外の自軍バトルエリアのSユニット1体につきBP+2000される。」（atwiki/page-2223）。
   if (isSameCardIdentity(instance.cardId, "XG5-090") && xg5TurnPlayer(state) === playerId) {
-    bonus += 2000 * state.players[playerId].battle.filter((c) => c.instanceId !== instance.instanceId && state.definitions[c.cardId]?.type === "unit" && state.definitions[c.cardId]?.size === "S").length;
+    bonus += 2000 * state.players[playerId].battle.filter((c) => c.instanceId !== instance.instanceId && unitOnlySize(state.definitions, c) === "S").length;
   }
   // XG5-091 キカイダー01 ※「これは自軍パワーゾーンにオモテ向きのカードが1枚もなければBP-5000される。」（atwiki/page-2238）。
   if (isSameCardIdentity(instance.cardId, "XG5-091") && !state.players[playerId].power.some((c) => !c.faceDown)) bonus -= 5000;
@@ -239,12 +251,16 @@ function xg5FlagBp(state: GameState, playerId: PlayerId, instance: CardInstance)
 
 function xg5SamuraiBp(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   if (!isSameCardIdentity(instance.cardId, "XG5-034") || xg5TurnPlayer(state) !== playerId) return 0;
-  const n = fieldOf(state, playerId).filter((c) => {
-    if (c.instanceId === instance.instanceId) return false;
-    const d = state.definitions[c.cardId];
-    // ビークルとして扱っているユニットのカード（ホールド状態のダークレイダー等）は数えない（rules/unitNow.ts）。
-    return d?.type === "unit" && d.size === "S" && isUnitNow(state, playerId, c) && (d.features ?? []).includes("侍");
-  }).length;
+  const n = (["player1", "player2"] as const).flatMap((pid) =>
+    fieldOf(state, pid).filter(
+      (c) =>
+        c.instanceId !== instance.instanceId &&
+        // ビークルとして扱っているユニットのカード（ホールド状態のダークレイダー等）は数えない（rules/unitNow.ts）。サイズは今のサイズ。
+        unitOnlySize(state.definitions, c) === "S" &&
+        isUnitNow(state, pid, c) &&
+        unitFeatures(state, pid, c).includes("侍"),
+    ),
+  ).length;
   return 2000 * n;
 }
 
@@ -321,10 +337,7 @@ function xg5CannonEndTurnChoice(state: GameState, playerId: PlayerId): { state: 
   const card = fieldOf(state, playerId).find((c) => isSameCardIdentity(c.cardId, "XG5-087") && !asked.has(c.instanceId));
   if (!card) return null;
   const ids = state.players[playerId].battle
-    .filter((c) => {
-      const d = state.definitions[c.cardId];
-      return d?.type === "unit" && d.size === "S" && cardCategories(d).includes("OT");
-    })
+    .filter((c) => unitOnlySize(state.definitions, c) === "S" && unitEffectiveCategories(state, playerId, c, "battle").includes("OT"))
     .map((c) => c.instanceId);
   const mark: Xg5Flag = { kind: "xg5-087-asked", playerId, turn: state.turn, target: card.instanceId };
   const marked = { ...state, xg5: { ...state.xg5, flags: [...(state.xg5?.flags ?? []), mark] } };

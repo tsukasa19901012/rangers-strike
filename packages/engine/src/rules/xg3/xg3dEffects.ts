@@ -7,8 +7,10 @@
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
+import { discardStackOf, replaceInArea } from "../replacement";
 import { getDefinition, parsePowerCost, unitOnlySize, unitSizeOf } from "../../core/catalog";
-import { opponent, turnPlayerOf } from "../../core/helpers";
+import { applyPlayerDamage, opponent, turnPlayerOf } from "../../core/helpers";
+import { meditationActive } from "../../core/createGame";
 import { countAvailablePower } from "../../core/power";
 import { fireCopiedCombo } from "../copiedCombo";
 import { patchPlayer } from "../playerPatches";
@@ -275,15 +277,31 @@ CHOICE_RESOLVERS[KIBARA_EFFECT_ID] = (state, playerId, instanceId) => {
       const mine = p.hand.find((c) => c.instanceId === self);
       const old = p[zone].find((c) => c.instanceId === instanceId);
       if (!mine || !old) return p;
-      const into: CardInstance = { ...stripForZone(mine), ...(old.commandHeld ? { commandHeld: true } : {}), ...(old.mountedOnInstanceId ? { mountedOnInstanceId: old.mountedOnInstanceId } : {}) };
-      return {
-        ...p,
-        hand: [...p.hand.filter((c) => c.instanceId !== self), stripForZone(old)],
-        [zone]: p[zone].map((c) => (c.instanceId === instanceId ? into : c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: self } : c)),
-      };
+      return discardStackOf({ ...p, hand: [...p.hand.filter((c) => c.instanceId !== self), stripForZone(old)], [zone]: replaceInArea(p[zone], instanceId, mine, "unit") }, old);
     });
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-072", `${KIBARA_EFFECT_ID}:${instanceId}`) };
+};
+
+// 【誘いの罠】の後半「撃破したユニットと特徴が完全一致するオモテ向きの敵軍パワーがあれば、１枚選びウラ向きにしてダメージにする」
+// （R-ERR-XG3-072）。前半は rules/keywordChoiceRuntime.ts beginHoldEntryDestroy・resolveHoldEntryDestroy。
+
+const KIBARA_DAMAGE = "xg3072_damage";
+
+/** オモテ向きの敵軍パワーをウラ向きにして、相手は1点受ける（「メディテーション」の追加ダメージも。atwiki/page-1963 Q1）。 */
+export function kibaraDamage(state: GameState, enemyId: PlayerId, instanceId: string): GameState {
+  let damaged = state.players[enemyId];
+  damaged = { ...damaged, power: damaged.power.map((c) => (c.instanceId === instanceId ? { ...c, faceDown: true } : c)), damage: damaged.damage + 1 };
+  if (meditationActive(state, enemyId)) damaged = applyPlayerDamage(damaged, 1);
+  return patchPlayer(state, enemyId, () => damaged);
+}
+
+export function openKibaraDamagePick(state: GameState, ctx: { playerId: PlayerId; phasePlayerId: PlayerId; sourceInstanceId: string }, ids: string[]): GameState {
+  return openAfter(state, { ...base(ctx, "XG3-072"), effectId: KIBARA_DAMAGE, kind: "select_power", validInstanceIds: ids, selectCount: 1, optional: false });
+}
+CHOICE_RESOLVERS[KIBARA_DAMAGE] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  return { state: proceed(kibaraDamage(close(state, pending), opponent(playerId), instanceId), pending), log: logFor(state, playerId, "XG3-072", `${KIBARA_DAMAGE}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------

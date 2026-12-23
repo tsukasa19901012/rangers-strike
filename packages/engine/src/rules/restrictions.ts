@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { rm2BlocksBattleEntry } from "./rm/rm2Fields";
 import { xg6BlocksBattleEntry } from "./xg6/xg6Fields";
 import { xg4BlocksBattleEntry } from "./xg4/xg4Fields";
@@ -261,7 +262,7 @@ export function accelMemoryHoldCount(
 ): number {
   const def = getDefinition(state.definitions, unit.cardId);
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, unit) !== "S") return 0;
-  if ((def.features ?? []).includes("加速")) return 0;
+  if (unitFeatures(state, playerId, unit).includes("加速")) return 0;
   const enemy = state.players[opponent(playerId)];
   const riders = [...enemy.battle, ...enemy.rush];
   return enemy.battle.filter(

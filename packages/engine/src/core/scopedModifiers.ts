@@ -63,7 +63,13 @@ function addScopedRuleModifier(
   scope: ModifierScope,
   options?: { sourceCardId?: string; payload?: unknown },
 ): PlayerState {
-  if (hasScopedRuleModifier(player, ruleId, scope)) return player;
+  // 中身（選んだユニット・宣言したカード名等）が違えば別の記録として重ねる。同じ規則が既にあるだけで捨てると、
+  // 同じ効果をこのターン2回使ったとき（同じカード2枚等）に、2回目に選んだものへ何も起きない。
+  const payload = JSON.stringify(options?.payload);
+  const recorded = getPlayerModifiers(player).some(
+    (m) => m.kind === "rule" && m.ruleId === ruleId && m.scope === scope && JSON.stringify(m.payload) === payload,
+  );
+  if (recorded) return player;
   const modifiers: ScopedModifier[] = [
     ...getPlayerModifiers(player),
     {

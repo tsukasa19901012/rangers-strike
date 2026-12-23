@@ -10,6 +10,7 @@ import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
+import { replaceInArea } from "../replacement";
 import { cardCategories, getDefinition, parsePowerCost, unitOnlySize, unitSizeOf, effectiveBp } from "../../core/catalog";
 import { countAvailablePower } from "../../core/power";
 import { effectivePowerCost, opponent, drawOne, turnPlayerOf } from "../../core/helpers";
@@ -171,7 +172,7 @@ export function swapFieldWithZoneCard(state: GameState, playerId: PlayerId, fiel
   const partner = partnerZone ? p[partnerZone].find((c) => c.instanceId === partnerId) : undefined;
   if (!zone || !found || !partnerZone || !partner) return state;
   const moved = patchPlayer(state, playerId, (pl) => {
-    const replaced = pl[zone].map((c) => (c.instanceId === fieldId ? stripForZone(partner) : c.mountedOnInstanceId === fieldId ? { ...c, mountedOnInstanceId: undefined } : c));
+    const replaced = replaceInArea(pl[zone], fieldId, partner, "unit");
     // コマンドゾーンの X と置き換えたときは、これが X のいた場所（コマンドゾーン。X のリリース／ホールドの状態のまま）に入る（XG3-095）。
     if (partnerZone === "command") {
       const into: CardInstance = { ...stripForZone(found), ...(partner.commandHeld ? { commandHeld: true } : {}) };

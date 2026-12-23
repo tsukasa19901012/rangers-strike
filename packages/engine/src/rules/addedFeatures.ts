@@ -1,3 +1,4 @@
+import { turnPlayerOf } from "../core/helpers";
 import { namedTextNegatedByPrintedFeatures } from "./legend1/set6NamedEffects348";
 import { xg7AddedFeatures } from "./xg7/xg7Fields";
 /**
@@ -109,7 +110,7 @@ export function phaseAddedFeatures(
   ownerId: PlayerId,
   instance: Pick<CardInstance, "cardId">,
 ): string[] {
-  if (state.phase !== "rush" || state.activePlayer !== ownerId) return [];
+  if (state.phase !== "rush" || !state.activePlayer || turnPlayerOf(state as Pick<GameState, "activePlayer">) !== ownerId) return [];
   const text = state.definitions[instance.cardId]?.text;
   if (!text) return [];
   let parsed = phaseFeatureCache.get(text);

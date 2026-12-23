@@ -1,4 +1,5 @@
 import { fieldNamedTextLive } from "../namedTextLive";
+import { mutedUnitIn, muteUnnamedTexts } from "../unnamedTextNegation";
 import { isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
 import { rm3EffectiveSp } from "../rm/rm3Fields";
 import { xg5EffectiveSp } from "../xg5/xg5Fields";
@@ -29,6 +30,7 @@ import {
   getDefinition,
   unitEffectiveCategories,
   spSetValueOf,
+  currentCommandCategories,
 } from "../../core/catalog";
 import { countReleasedCommands } from "../restrictions";
 import { opponent } from "../../core/helpers";
@@ -76,14 +78,14 @@ export function legend3FieldBpBonus(
   // 自軍ターン中の常時の BP 補正は "general"（effectiveBp）でだけ数える（アタック時に重ねて数えない）。
   // NC の効果は NC が成立していなければ有効にならない（R-CN-02、ncGatedEffects.namedEffectActive）。
   if (role === "general") {
-    if (namedEffectActive(instance, "star_raiser") && state.activePlayer === playerId) {
+    if (namedEffectActive(instance, "star_raiser") && turnPlayerOf(state) === playerId) {
       bonus += countReleasedCommands(state.players[playerId]) * 2000;
     }
     if (
-      (instance.cardId === "SR-003" ||
-        activeNamedEffect(instance, "ryu_geki_ken_ken")) &&
+      // XG7-007 も同じ名前の【龍撃剣＆獣奏剣】を持つが、数えるもの（場のユニット）が違う（rules/xg7/xg7Fields.ts）。
+      instance.cardId === "SR-003" &&
       fieldNamedTextLive(state, instance) &&
-      state.activePlayer === playerId
+      turnPlayerOf(state) === playerId
     ) {
       bonus += sr003DiscardDinoBpBonus(state, playerId);
     }
@@ -91,18 +93,18 @@ export function legend3FieldBpBonus(
     if (
       instance.cardId === "RS-280" && fieldNamedTextLive(state, instance) &&
       instance.activatedNcEffects?.includes("uingugantoreto") &&
-      state.activePlayer === playerId
+      turnPlayerOf(state) === playerId
     ) {
       bonus += 2000;
     }
-    if (namedEffectActive(instance, "iron_broken") && state.activePlayer === playerId) {
+    if (namedEffectActive(instance, "iron_broken") && turnPlayerOf(state) === playerId) {
       bonus += 3000;
     }
-    if (namedEffectActive(instance, "blazing_fire") && state.activePlayer === playerId) {
+    if (namedEffectActive(instance, "blazing_fire") && turnPlayerOf(state) === playerId) {
       bonus += 2000;
     }
     // JC で得た能力「自軍ターン中、BP+4000され」（RS-157【悪鬼貫徹ネックスラスト】、RS-171【マキシマムペネトレーション】）。
-    if (state.activePlayer === playerId) {
+    if (turnPlayerOf(state) === playerId) {
       bonus +=
         4000 *
         (countJointLGrant(instance, "oni_neck_last") + countJointLGrant(instance, "maximum_penetration"));
@@ -111,7 +113,7 @@ export function legend3FieldBpBonus(
     }
   }
 
-  if (role === "general" && state.activePlayer !== playerId) {
+  if (role === "general" && turnPlayerOf(state) !== playerId) {
     const hasMoaLoader = state.players[playerId].rush.some(
       (c) => activeNamedEffect(c, "super_moa_cannon"),
     );
@@ -260,6 +262,9 @@ function legend3EffectiveSpUncached(
   playerId: PlayerId,
   instance: CardInstance,
 ): number {
+  // SX-003・XG6-052: 無効になった※の「SP1になる」（rules/unnamedTextNegation.ts）。
+  const muted = muteUnnamedTexts(state, "sp");
+  if (muted) return legend3EffectiveSpUncached(muted, playerId, mutedUnitIn(muted, playerId, instance));
   let sp = legend2EffectiveSp(state, playerId, instance);
   // JC で得た能力「SP+N」（RS-224【ロックドバスター】）。
   sp += jointLGrantSpPlus(instance);
@@ -274,7 +279,7 @@ function legend3EffectiveSpUncached(
   }
   // XG4-088 仮面ライダーW・CC【旋風の右半身】: 能力を得た S ユニットは自軍ターン中、BP8000以上のとき「SP1」になる（atwiki/page-2039）。
   if (
-    state.activePlayer === playerId &&
+    turnPlayerOf(state) === playerId &&
     countJointLGrant(instance, "kaze_no") > 0 &&
     effectiveBp(state, playerId, instance) >= 8000
   ) {
@@ -323,17 +328,18 @@ function legend3EffectiveSpUncached(
   // XG1-011・XG1-012・XG1-020 の「SP1」になる継続効果（rules/xg1/xg1Fields.ts）。
   sp = xg1EffectiveSp(state, playerId, instance, sp, effectiveBp);
   // XG6-021【激臨剣】の能力（BP20000以上のとき「SP2」。rules/xg6/xg6Fields.ts）。
-  sp = xg6EffectiveSp(state, playerId, instance, sp, effectiveBp);
+  sp = xg6EffectiveSp(state, playerId, instance, sp, effectiveBp, alignedFractionSpIn);
   // クロスギャザー ザ・ジェットアクセル XG4-001【黒十字ハリケーン】等（rules/xg4/xg4Fields.ts）。
   sp = xg4EffectiveSp(state, playerId, instance, sp, effectiveBp);
   // XG2-004 ファイブロボ【超次元ソード】（rules/xg2/xg2Fields.ts）。
   sp = xg2EffectiveSp(state, playerId, instance, sp, effectiveBp);
   // クロスギャザー ザ・Wインパクト XG3（XG3-011【ジークブラスター】等。rules/xg3/xg3Fields.ts）。
   sp = xg3EffectiveSp(state, playerId, instance, sp);
-  if (state.activePlayer !== playerId) return sp;
 
+  // ここから下も、文面に「自軍ターン中」とあるものだけ自軍ターンに限る。「SP1以上のユニットとバトルしたとき撃破される」
+  // （XG2-014・XG2-088・XG6-053）は敵軍ターンのアタックされる側の SP を見るので、敵軍ターンでも同じ値でなければならない。
   // JC で得た能力「自軍ターン中、…BP20000以上のとき「SP2」になる」（RS-157）。
-  if (countJointLGrant(instance, "oni_neck_last") > 0) {
+  if (turnPlayerOf(state) === playerId && countJointLGrant(instance, "oni_neck_last") > 0) {
     const bp = effectiveBp(state, playerId, instance);
     if (bp >= 20000) {
       sp = Math.max(sp, 2);
@@ -373,11 +379,8 @@ function legend3EffectiveSpUncached(
     // 2番目か3番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
     const position = logicalBattlePosition(player.battle, instance.instanceId);
     if (position === 2 || position === 3) {
-      const hasMACommand = player.command.some((c) => {
-        const d = getDefinition(state.definitions, c.cardId);
-        const cats = Array.isArray(d?.category) ? d.category : d?.category ? [d.category] : [];
-        return cats.includes("MA");
-      });
+      // コマンドのカテゴリは、効果で追加・変更されたものを含む。
+      const hasMACommand = player.command.some((c) => (currentCommandCategories(state, playerId, c) as string[]).includes("MA"));
       if (hasMACommand) sp = Math.max(sp, 1);
     }
   }

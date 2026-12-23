@@ -165,7 +165,7 @@ export function tryResolveDslTriggeredEffects(args: {
     if (filthyAirActive(current) && (dslEffectSelectsPowerCards(effect.effects) || dslEffectSelectsPowerCards(effect.condition))) {
       continue;
     }
-    if (!evaluateDslCondition(current, args.playerId, effect.condition, args.instanceId, effect.effects)) {
+    if (!evaluateDslCondition(current, args.playerId, effect.condition, args.instanceId, effect.effects, args.cardId)) {
       continue;
     }
 

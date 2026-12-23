@@ -856,12 +856,22 @@ function applyShogunFubuki(state: GameState, ctx: GrantKeywordContext): GrantKey
   const enemyId = opponent(ctx.playerId);
   const enemy = state.players[enemyId];
   const returned: CardInstance[] = [];
-  const strip = (cards: CardInstance[]) =>
-    cards.map((c) => {
-      if (!c.stackedCards || c.stackedCards.length === 0) return c;
-      returned.push(...c.stackedCards.map(stripForZone));
-      return { ...c, stackedCards: [] };
-    });
+  // ライドされているビークルもユニットの下のカード（同じかっこ書きの RK-321 と同じ。atwiki/page-1253）。
+  // 「ビークルとして扱う」が無効で重ねられているカード扱いのもの（rules/pausedRide.ts）も同じ。
+  const under = new Set([...enemy.battle, ...enemy.rush].map((c) => c.mountedOnInstanceId ?? c.ridePausedOnInstanceId).filter((id): id is string => !!id));
+  const strip = (cards: CardInstance[]) => {
+    const kept: CardInstance[] = [];
+    for (const c of cards) {
+      returned.push(...(c.stackedCards ?? []).map(stripForZone));
+      if (under.has(c.instanceId)) {
+        returned.push(stripForZone(c));
+        continue;
+      }
+      const { mountedOnInstanceId: _m, ridePausedOnInstanceId: _r, ...off } = c;
+      kept.push(c.stackedCards?.length ? { ...off, stackedCards: [] } : off);
+    }
+    return kept;
+  };
   const battle = strip(enemy.battle);
   const rush = strip(enemy.rush);
   if (returned.length === 0) return { state, detail: "rs513_shogun_fubuki:none" };

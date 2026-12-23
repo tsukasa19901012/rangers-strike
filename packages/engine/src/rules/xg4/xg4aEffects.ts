@@ -3,6 +3,7 @@
  * DSL の grant_keyword（`xg4::cardId::name`）と、ほかの処理の場所から呼ぶ起点（rules/xg4/xg4Hooks.ts）の中身。
  * 継続効果の判定は rules/xg4/xg4Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts と同じ部品を使う。
  */
+import { unitEffectiveCategories } from "../../core/catalog";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isVehicleNow } from "../unitNow";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -156,7 +157,7 @@ const ARMOR_EFFECT_ID = "xg4006_dragon_armor";
 
 XG4_KEYWORDS["XG4-006::dragon_armor"] = (state, ctx) => {
   const ids = fieldUnits(state, ctx.playerId)
-    .filter((c) => rk1IsSmallNow(state, c) && cardCategories(getDefinition(state.definitions, c.cardId)).includes("WB"))
+    .filter((c) => rk1IsSmallNow(state, c) && unitEffectiveCategories(state, ctx.playerId, c, state.players[ctx.playerId].battle.includes(c) ? "battle" : "rush").includes("WB"))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg4006:no_targets" };
   return {

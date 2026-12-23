@@ -358,8 +358,8 @@ function featuresExactlyMatch(a: string[], b: string[]): boolean {
 }
 
 /** モーフの置き換え先に加える、自軍常駐置き場の XG2-070 に重ねたカード（keywords/morph.ts listPlaceableMorphReplacementCandidates）。 */
-export function xg2MorphStackCandidates(state: GameState, playerId: PlayerId, morphUnitCardId: string): Array<{ zone: "command"; instanceId: string; card: CardInstance }> {
-  const morphFeatures = defOf(state, morphUnitCardId)?.features ?? [];
+export function xg2MorphStackCandidates(state: GameState, playerId: PlayerId, morphUnit: CardInstance): Array<{ zone: "command"; instanceId: string; card: CardInstance }> {
+  const morphFeatures = unitFeatures(state, playerId, morphUnit);
   if (morphFeatures.length === 0) return [];
   const out: Array<{ zone: "command"; instanceId: string; card: CardInstance }> = [];
   for (const op of state.players[playerId].operation) {
@@ -381,7 +381,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
   const zone = zoneOfField(state, defenderId, morphUnitInstanceId);
   const morph = zone ? player[zone].find((c) => c.instanceId === morphUnitInstanceId) : undefined;
   if (!zone || !morph) return null;
-  if (!xg2MorphStackCandidates(state, defenderId, morph.cardId).some((c) => c.instanceId === replacementInstanceId)) return null;
+  if (!xg2MorphStackCandidates(state, defenderId, morph).some((c) => c.instanceId === replacementInstanceId)) return null;
   const op = player.operation.find((c) => (c.stackedCards ?? []).some((s) => s.instanceId === replacementInstanceId));
   const replacement = op?.stackedCards?.find((s) => s.instanceId === replacementInstanceId);
   if (!op || !replacement) return null;
@@ -391,6 +391,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
     mothershipHold: morph.mothershipHold,
     registerHeld: morph.registerHeld,
     mountedOnInstanceId: morph.mountedOnInstanceId,
+    ...(morph.ridePausedOnInstanceId ? { ridePausedOnInstanceId: morph.ridePausedOnInstanceId } : {}),
     bpModifier: morph.bpModifier,
     spModifier: morph.spModifier,
     spOverride: morph.spOverride,

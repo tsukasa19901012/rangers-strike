@@ -131,7 +131,6 @@ describe("XG7-049 仮面ライダーオーズ・ガタキリバコンボ", () =>
     expectRarityIn("XG7-049", ["N"]);
   });
 
-  it.todo("XG7-049: ※ デッキに好きな枚数入れてよい（XG6-056 が1枚でも入っていれば同名は3枚まで — atwiki/page-2398 Q1）— デッキ構築の枚数チェックは公開エンジン API（createTestState / applyAction / getLegalActions）の外で、ここでは確かめられない");
 
   it("XG7-049: ※「ガタ」を含む自軍ユニット1体につき BP+500 — これだけなら自身を数えて BP1000（出典: atwiki/page-2398「カード名に「ガタ」を含む自軍ユニット1体につきBP+500される」・カード評価「自身の効果で実質BP1000になる」）", () => {
     expect(bpOf(p1Battle({ battle: [inst("XG7-049", "g")] }, {}, EXTRA), "player1", "XG7-049:g")).toBe(1000);

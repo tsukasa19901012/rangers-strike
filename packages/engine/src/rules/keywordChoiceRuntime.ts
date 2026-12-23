@@ -10,8 +10,10 @@ import { cardCategories } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
 import type { GrantKeywordContext } from "../dsl/grantKeyword";
 import { cardName, getDefinition, isSmallUnit, unitSizeOf } from "../core/catalog";
-import { applyPlayerDamage, opponent, updatePlayer } from "../core/helpers";
-import { meditationActive } from "../core/createGame";
+import { opponent, updatePlayer } from "../core/helpers";
+import { featuresExactlyMatch } from "../keywords/morph";
+import { unitFeatures } from "./addedFeatures";
+import { kibaraDamage, openKibaraDamagePick } from "./xg3/xg3dEffects";
 import { openEffectChoice, applyUnitLeave } from "./pendingChoices";
 
 /** RS-496 / XP-010: 敵ダメージ1枚をオモテに→敵オモテ向きパワー1枚をダメージに。 */
@@ -262,9 +264,8 @@ export function beginHoldEntryDestroy(
   if (!selfId) return null;
   const enemyId = opponent(ctx.playerId);
   const enemy = state.players[enemyId];
-  const targets = [...enemy.battle, ...enemy.rush].filter((c) =>
-    (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("男"),
-  );
+  // 「特徴「男」を持つ敵軍ユニット」: ビークル（「男」を持つ XG4-062 アクセル バイクフォーム等）は選べず、効果で追加された特徴も見る。
+  const targets = [...enemy.battle, ...enemy.rush].filter((c) => isUnitNow(state, enemyId, c) && unitFeatures(state, enemyId, c).includes("男"));
   if (targets.length === 0) return null;
   return openEffectChoice(state, {
     playerId: ctx.playerId,
@@ -291,9 +292,7 @@ export function resolveHoldEntryDestroy(
     state.players[enemyId].battle.find((c) => c.instanceId === instanceId) ??
     state.players[enemyId].rush.find((c) => c.instanceId === instanceId);
   if (!target || !selfId) return null;
-  const targetFeatures = new Set(
-    getDefinition(state.definitions, target.cardId)?.features ?? [],
-  );
+  const targetFeatures = unitFeatures(state, enemyId, target);
 
   // 自身をホールド
   const battle = player.battle.map((c) =>
@@ -308,24 +307,13 @@ export function resolveHoldEntryDestroy(
   if ("error" in left) return null;
   nextState = left.state;
 
-  // 特徴完全一致の敵オモテ向きパワーを1枚ウラに（自動選択: 先頭）
-  const enemy = nextState.players[enemyId];
-  const matchIdx = enemy.power.findIndex((c) => {
-    if (c.faceDown) return false;
-    const fs = new Set(getDefinition(nextState.definitions, c.cardId)?.features ?? []);
-    return fs.size === targetFeatures.size && [...fs].every((f) => targetFeatures.has(f));
-  });
-  if (matchIdx >= 0) {
-    // ルール: R-ERR-XG3-072 — ウラ向きにしたカードは「ダメージにする」（相手は1点受ける）。
-    const power = enemy.power.map((c, i) => (i === matchIdx ? { ...c, faceDown: true } : c));
-    let damaged = { ...enemy, power, damage: enemy.damage + 1 };
-    // atwiki/page-1963 Q1: RS-348 メディテーションの追加ダメージも受ける（追加分に追加はない）。
-    if (meditationActive(nextState, enemyId)) {
-      damaged = applyPlayerDamage(damaged, 1);
-    }
-    nextState = { ...nextState, ...updatePlayer(nextState, enemyId, damaged) };
-  }
-  return nextState;
+  // 「特徴が完全一致するオモテ向きの敵軍パワーがあれば、1枚選び」: 完全一致は種類と並び順（R-KW-MORPH-03）。2枚以上あれば選ぶ。
+  const ids = nextState.players[enemyId].power
+    .filter((c) => !c.faceDown && featuresExactlyMatch(getDefinition(nextState.definitions, c.cardId)?.features ?? [], targetFeatures))
+    .map((c) => c.instanceId);
+  if (ids.length === 0) return nextState;
+  if (ids.length === 1) return kibaraDamage(nextState, enemyId, ids[0]!);
+  return openKibaraDamagePick(nextState, { playerId: pending.playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: selfId }, ids);
 }
 
 /** XG2-025 等: ライドされていない自軍ビークルを自身の下に重ねる。 */

@@ -1,5 +1,7 @@
 # XG1 照合：エンジンの不足（it.fails / it.todo の一覧）
 
+> 2026-12-23 の総点検で、この一覧の残りはすべて確かめた。XG の it.todo・it.fails は残っていない（最後の3件は XG4-049〜051 の捨札・ゾーンからの置き換え。実装した）。詳しくは docs/verification/xg-audit-2026-12-23.md。
+
 テストは packages/engine/src/cardSpec/XG1-<from>-<to>.{a,b,c}.test.ts。「カタログ」はカードデータ（packages/cards）の誤り、それ以外はエンジンの不足です。
 
 ## XG1-001〜020
@@ -26,5 +28,5 @@
 
 | カード | 内容 |
 |---|---|
-| XG1-081 | 【パコの守護神】で選べなくするのは XG1 の効果（XG1-002・XG1-051）の候補だけ。ほかのシリーズの、敵軍の常駐置き場のカードを選ぶ効果には効かせていない |
-| XG1-099 | 【採点】の「必要パワーの数字は、ホールドした自軍コマンドの必要パワーの数字になる」は記録（xg1_099_saiten）だけで、必要パワーを読む処理（印刷された値を見る）には効かない |
+| XG1-081 | 解決。相手が選ぶすべての効果の候補から外す（rules/pendingChoices.ts guardedChoice。sweep/residentsGuarded.test.ts） |
+| XG1-099 | 解決。必要パワーを読む効果はいまの値を見る（rules/fieldUnitPowerCost.ts。sweep/powerCostChangeAllCards・powerCostStaticReadersAllCards.test.ts） |

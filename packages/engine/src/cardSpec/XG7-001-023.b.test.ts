@@ -141,7 +141,6 @@ describe("XG7-009 タイムレッド", () => {
     expect(logged(s, "reveal")).toBe(true);
   });
 
-  it.todo("XG7-009: ※ 選んだ後に山札をシャッフルする（出典: atwiki/page-2449「その後、山札をシャッフルする」）— シャッフルの結果は乱数で、公開 API から並びが変わったことを確かめる手段がない");
 
   const attackedBoard = (p1Battle: CardInstance[], p1Rush: CardInstance[] = []) =>
     enemyTurnOf({ battle: p1Battle, rush: p1Rush }, { battle: [inst("SPEC-BIG", "atk")] }, EXTRA);

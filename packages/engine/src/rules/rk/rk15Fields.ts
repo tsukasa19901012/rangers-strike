@@ -8,6 +8,7 @@
  * - `rk15DefenderBlocksAttack`: RK-300【クロックアップ】（rules/legend3/restrictions.ts）。
  * - `rk15RequiresBattleEntry`: RK-308 の※（敵軍バトルエリアにユニットがあれば可能なら出る。rules/restrictions.ts）。
  */
+import { turnPlayerOf } from "../../core/helpers";
 import { isUnitNow } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
@@ -120,7 +121,7 @@ export function rk15DefenderBlocksAttack(
  * RK-308 リュウタロス（2nd）※「自軍ターン中、これは、敵軍バトルエリアにユニットがあれば、可能ならバトルエリアに出る。」（atwiki/page-1282）。
  */
 export function rk15RequiresBattleEntry(state: Pick<GameState, "players" | "definitions" | "activePlayer">, playerId: PlayerId, card: CardInstance): boolean {
-  if (!isSameCardIdentity(card.cardId, "RK-308") || state.activePlayer !== playerId) return false;
+  if (!isSameCardIdentity(card.cardId, "RK-308") || turnPlayerOf(state) !== playerId) return false;
   // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでない（rules/unitNow.ts）。
   return state.players[other(playerId)].battle.some((c) => isUnitNow(state, other(playerId), c));
 }

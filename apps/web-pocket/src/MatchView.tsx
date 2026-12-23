@@ -18,6 +18,7 @@ import {
   measureText,
   fitTextPx,
   rowGap,
+  ridingLabel,
   smallTileBadges,
   stackLabel,
   wrapText,
@@ -532,7 +533,7 @@ function Tile(props: TileState) {
           class="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]"
           style={{ insetL: props.rect.x + 2, insetT: props.rect.y + 2, width: props.rect.w - 4, height: 16 }}
         >
-          <Text class="text-xs text-white font-bold">ライド中</Text>
+          <Text class="text-xs text-white font-bold">{ridingLabel(props.tile)}</Text>
         </View>
       </Show>
       <Show when={!small() && props.tile.kind !== "hidden" && props.tile.sub && !props.covered}>

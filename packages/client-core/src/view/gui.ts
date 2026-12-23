@@ -45,6 +45,8 @@ export type GuiTile = {
   selected: boolean;
   /** Board rows: the vehicle this unit rides (it is the tile just before; the two are drawn stacked). */
   ridingOn?: string;
+  /** With ridingOn: the card under it is only a stacked card right now, not a ridden vehicle (engine rules/pausedRide.ts). */
+  ridePaused?: boolean;
   /** Board rows (rush/battle): the cards stacked under this unit, when it has any. */
   stack?: GuiTileStack;
   /** Rush/battle units: the SP the unit has right now, only while it is 1 or more. */
@@ -260,14 +262,18 @@ function zoneCards(state: GameState, player: PlayerId, zone: GuiZone): CardInsta
   return zone === "hand" ? p.hand : p[zone];
 }
 
+/** The card drawn under this unit: its vehicle, or the card its paused ride left stacked under it. */
+const cardUnder = (c: CardInstance): string | undefined => c.mountedOnInstanceId ?? c.ridePausedOnInstanceId;
+
 /** A row's cards with each vehicle placed just before the unit riding it (in the zone's own order otherwise). */
 function ridingOrder(cards: readonly CardInstance[]): CardInstance[] {
   const ids = new Set(cards.map((c) => c.instanceId));
-  const ridden = new Set(cards.flatMap((c) => (c.mountedOnInstanceId && ids.has(c.mountedOnInstanceId) ? [c.mountedOnInstanceId] : [])));
+  const ridden = new Set(cards.flatMap((c) => (ids.has(cardUnder(c) ?? "") ? [cardUnder(c)!] : [])));
   const out: CardInstance[] = [];
   for (const card of cards) {
     if (ridden.has(card.instanceId)) continue;
-    const vehicle = card.mountedOnInstanceId && ridden.has(card.mountedOnInstanceId) ? cards.find((c) => c.instanceId === card.mountedOnInstanceId) : undefined;
+    const under = cardUnder(card);
+    const vehicle = under && ridden.has(under) ? cards.find((c) => c.instanceId === under) : undefined;
     if (vehicle && !out.includes(vehicle)) out.push(vehicle);
     out.push(card);
   }
@@ -368,7 +374,9 @@ export function buildGuiRows(
     zone: def.zone,
     tiles: ridingOrder(zoneCards(state, def.player, def.zone)).map((card, i, cards) => {
       const tile = cardTile(engine, state, def.player, def.zone, card, fit, actionable.has(card.instanceId), selected.has(card.instanceId));
-      return card.mountedOnInstanceId && cards[i - 1]?.instanceId === card.mountedOnInstanceId ? { ...tile, ridingOn: card.mountedOnInstanceId } : tile;
+      const under = cardUnder(card);
+      if (!under || cards[i - 1]?.instanceId !== under) return tile;
+      return { ...tile, ridingOn: under, ...(card.mountedOnInstanceId ? {} : { ridePaused: true }) };
     }),
   }));
 }

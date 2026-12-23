@@ -117,6 +117,9 @@ const namesIn = (id: string, s: GameState) =>
   new Set([...(getDefinition(s.definitions, id)?.text ?? "").normalize("NFKC").matchAll(/「([^」]+)」/g)].map((m) => norm(m[1]!)));
 const mayPickVehicle = (id: string, s: GameState) => /ビークル/.test((getDefinition(s.definitions, id)?.text ?? "").normalize("NFKC"));
 
+/** 既定の乱数では、いまの進み方でその選択まで届かないカード（届く乱数の番号から始める）。 */
+const SEED_OFFSET: Record<string, number> = { "RK-308": 100 };
+
 function runFocused(d: CardDefinition, hits: Set<string>, covered: Set<string>) {
   // 届いたら、その選択の続き（2つ目の選択等）を見るため少し進めてから次のカードへ（全体の時間を抑える）
   let after = -1;
@@ -127,7 +130,8 @@ function runFocused(d: CardDefinition, hits: Set<string>, covered: Set<string>) 
   ] as const) {
     const start = boardFor(d, turn, phase);
     if (!start) return;
-    for (let seed = 1; seed <= SEEDS; seed++) {
+    const offset = SEED_OFFSET[d.id] ?? 0;
+    for (let seed = 1 + offset; seed <= SEEDS + offset; seed++) {
       const rng = mulberry32(seed * 7919 + d.id.length);
       let state = start;
       if (after === 0) return;
