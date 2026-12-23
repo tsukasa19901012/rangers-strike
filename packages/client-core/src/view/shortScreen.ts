@@ -30,7 +30,9 @@ export function pickerWindowHeight(windowW: number, count: number): number {
   return PICKER_CHROME_H + Math.ceil(count / (windowW < PICKER_TWO_COLUMNS_W ? 1 : 2)) * PICKER_ROW_H - 8;
 }
 
+/** 対戦設定: six blocks, so five gaps (gap-4, or gap-3 when compact). */
 const TITLE_PANEL_H = 437;
+const TITLE_PANEL_COMPACT_H = TITLE_PANEL_H - 5 * 4;
 const TITLE_HEAD_H = 28;
 const TITLE_SUB_H = 20;
 const TITLE_BUTTONS_H = 52 + 44 + 44;
@@ -48,7 +50,7 @@ export function titleFit(height: number, recordCount: number, notice: boolean): 
     const parts = [
       ...(heading ? [TITLE_HEAD_H] : []),
       ...(subtitle ? [TITLE_SUB_H] : []),
-      TITLE_PANEL_H,
+      compact ? TITLE_PANEL_COMPACT_H : TITLE_PANEL_H,
       TITLE_BUTTONS_H + inner * 2 + (notice ? TITLE_NOTICE_H + inner : 0),
       ...(records ? [TITLE_RECORDS_HEAD_H + records * TITLE_RECORD_H] : []),
     ];

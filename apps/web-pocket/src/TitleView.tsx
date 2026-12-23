@@ -106,7 +106,14 @@ export function TitleView(props: Props) {
         <Text class="text-sm text-slate-400">{`全カード（${engine.deckApi.cards.length}枚）— CPU対戦（Lv1〜7）・対人戦`}</Text>
       </Show>
 
-      <View class="flex-col gap-4 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg" style={{ width: panelW() }}>
+      <View
+        class={
+          fit().compact
+            ? "flex-col gap-3 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg"
+            : "flex-col gap-4 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg"
+        }
+        style={{ width: panelW() }}
+      >
         <Text class="text-xs text-slate-400 font-bold">対戦設定</Text>
         <SelectButton label="あなたのデッキ" width={panelW() - 40} value={nameOf(settings().humanDeck)} onPress={() => openPicker("humanDeck")} />
         <SelectButton label="CPUのデッキ" width={panelW() - 40} value={nameOf(settings().cpuDeck)} onPress={() => openPicker("cpuDeck")} />
