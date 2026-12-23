@@ -467,6 +467,7 @@ import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effect
 import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
+import { clearReturnedCommands } from "../rules/commandZoneChanges";
 import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, setEffectScopeEpoch, withRuleScope } from "../log/effectScope";
 
 export type ActionResult =
@@ -1696,6 +1697,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = noteIntermediateEffectStep(state, next, action);
   // 結果を書けなかった選択の最後の行には、選んだ公開カードを書く（log/effectStep.ts）。
   if (applyActionDepth === 0) next = noteFinalEffectTarget(state, next, action);
+  // コマンドゾーンから山札に戻って置き直されたカードの印は、このアクションの後処理だけで使う（rules/commandZoneChanges.ts）。
+  if (applyActionDepth === 0) next = clearReturnedCommands(next);
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。
   if (next.rk1CounterReplay) {
     const replay = next.rk1CounterReplay as GameAction;

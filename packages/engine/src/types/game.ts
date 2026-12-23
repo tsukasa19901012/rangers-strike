@@ -1694,6 +1694,11 @@ export type GameState = {
    * （モーフ等の置き換え。置き換え側の処理で扱う）。applyAction の後処理で消える。
    */
   fieldEntryHandledIds?: string[];
+  /**
+   * このアクション中に、コマンドゾーンから一度山札に戻ったカード（RS-173【ウォールシュート】。同じカードがまたコマンドゾーンに置かれても
+   * 「置かれた」「離れた」と数える。rules/commandZoneChanges.ts）。applyAction の後処理で消える。
+   */
+  returnedCommandIds?: string[];
   /** 「選んだ1枚ごとにラッシュエリアに出す」効果の進行（R-RUSH-21, R-RUSH-23）。 */
   pendingEffectRush?: PendingEffectRush;
   /** RS-325【マジチケット】で発動したオペレーション（捨札になるときの「かわりに」の選択待ち。rules/legend1/set5NamedEffects.ts）。 */

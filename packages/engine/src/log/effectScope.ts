@@ -243,6 +243,20 @@ export function recordedCardsSince(fromSeq: number): Map<string, { owner: Player
   return first;
 }
 
+/**
+ * この操作の中で、コマンドゾーンを離れてから同じ側のコマンドゾーンに置き直されたカード（テストの見張り用。testing/applyAudit.setup.ts）。
+ * 前後の盤面だけでは「ずっと置かれていた」ように見えるので、置き直す効果は rules/commandZoneChanges.ts の印を付ける。
+ */
+export function recordedCommandReturns(): string[] {
+  const left = new Set<string>();
+  const back = new Set<string>();
+  for (const r of records) {
+    if (r.from.zone === "command" && r.to.zone !== "command") left.add(`${r.from.owner}|${r.instanceId}`);
+    else if (r.to.zone === "command" && r.from.zone !== "command" && left.has(`${r.to.owner}|${r.instanceId}`)) back.add(r.instanceId);
+  }
+  return [...back];
+}
+
 /** `fromSeq` からいままでの記録を、この区切りのものとして使い済みにする（書かなかったものも外側の区切りには回さない）。 */
 export function consumeRecorded(fromSeq: number, opts: { anonymous?: boolean; keepGeneric?: boolean } = {}): void {
   for (let i = fromSeq; i < records.length; i++) {

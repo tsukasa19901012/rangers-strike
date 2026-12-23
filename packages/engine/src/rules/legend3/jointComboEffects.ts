@@ -10,6 +10,7 @@ import {
   startSelectCommandChoice,
 } from "../pendingChoices";
 import type { ComboOutcome } from "../comboTypes";
+import { noteReturnedCommands } from "../commandZoneChanges";
 
 export function resolveLegend3JointCombo(
   state: GameState,
@@ -166,9 +167,12 @@ registerOptionalEffect("wall_shoot", {
       ...updatePlayer(state, enemyId, {
         ...enemy,
         command: [],
-        deck: shuffleCards([...enemy.command.map((c) => ({ ...c, commandHeld: undefined })), ...enemy.deck]),
+        // 山札に戻るので、ホールド・支払い済みの印は残さない。
+        deck: shuffleCards([...enemy.command.map(({ commandHeld: _h, mothershipHold: _m, paymentHeld: _p, ...rest }) => rest), ...enemy.deck]),
       }),
     };
+    // 戻したカードがまた置かれても「置かれた」と数える（RS-363【パンサークロー】等）。
+    nextState = noteReturnedCommands(nextState, enemy.command);
     for (let i = 0; i < returned; i++) {
       const p = nextState.players[enemyId];
       if (p.deck.length === 0 || p.command.length >= 5) break;

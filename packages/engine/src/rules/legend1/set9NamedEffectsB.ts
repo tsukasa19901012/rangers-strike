@@ -23,6 +23,7 @@ import { patchPlayer } from "../playerPatches";
 import { parseEnemyTargetZone, parseEnemyUnitFilter, startGenericEnemyUnitChoice } from "../rs/rsCatchallChoices";
 import { isSmallUnitNow, turnPlayerOf } from "./set6NamedEffectsB";
 import { recordReveal, revealedCards } from "../revealNotice";
+import { keptCommandIds } from "../commandZoneChanges";
 import { residentZoneCardCount } from "../unitNow";
 import { residentZoneCards } from "../xg1/xg1Shared";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
@@ -199,7 +200,7 @@ export function queueMegaCapture(before: GameState, after: GameState): GameState
     );
     if (waits.length === 0) continue;
     const now = next.players[pid].command;
-    const beforeIds = new Set(before.players[pid].command.map((c) => c.instanceId));
+    const beforeIds = keptCommandIds(before, next, pid);
     let fired = false;
     for (const wait of waits) {
       if (wait.kind !== "rule") continue;

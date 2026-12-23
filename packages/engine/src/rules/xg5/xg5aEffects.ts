@@ -43,6 +43,7 @@ import {
   stripForZone,
 } from "../rm/rm1Effects";
 import { AFTER_ACTION_HOOKS, CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, HAND_ACTIVATIONS, STRIKE_RESOLVED_HOOKS, WATCH_HANDLERS, XG5_KEYWORDS, noop } from "./xg5Core";
+import { keptCommandIds } from "../commandZoneChanges";
 import { printedCostNumber, xg5CostNumber, xg5Flags } from "./xg5Fields";
 import {
   addBp,
@@ -265,7 +266,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   for (const pid of PLAYERS) {
     if (!(after.xg5?.flags ?? []).some((f) => f.kind === "xg5-007" && f.playerId === pid && f.turn === after.turn)) continue;
-    const had = new Set(before.players[pid].command.map((c) => c.instanceId));
+    const had = keptCommandIds(before, after, pid);
     for (const c of after.players[pid].command) {
       if (had.has(c.instanceId) || !c.commandHeld) continue;
       next = openAfter(next, {

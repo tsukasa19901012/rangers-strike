@@ -30,6 +30,7 @@ import { afterEnterBattle, promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice, type ChoiceOutcome } from "../pendingChoices";
 import { registerOptionalEffect } from "../optionalEffects";
 import { afterCommandCardsLeft, commandLeaveRefillWouldOpen, registerCommandLeaveRefillSelfHandled } from "../commandLeaveRefill";
+import { keptCommandIds } from "../commandZoneChanges";
 import { rk16NamedTextNegated } from "../rk/rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
@@ -375,7 +376,7 @@ export function queuePantherClaw(before: GameState, after: GameState): GameState
   for (const pid of ["player1", "player2"] as const) {
     if (!hasTurnRuleModifier(after.players[pid], PANTHER_CLAW_RULE)) continue;
     const enemyId = opponent(pid);
-    const prev = new Set(before.players[enemyId].command.map((c) => c.instanceId));
+    const prev = keptCommandIds(before, after, enemyId);
     for (const c of after.players[enemyId].command) {
       if (prev.has(c.instanceId) || !c.commandHeld) continue;
       if (getDefinition(after.definitions, c.cardId)?.type !== "unit") continue;
@@ -870,7 +871,7 @@ export function applySpecialExtinguisher(before: GameState, after: GameState): G
   let queue = after.specialExtinguisherQueue ?? [];
   for (const pid of ["player1", "player2"] as const) {
     if (!after.players[pid].rush.some((c) => c.cardId === "RS-385")) continue;
-    const prev = new Set(before.players[pid].command.map((c) => c.instanceId));
+    const prev = keptCommandIds(before, after, pid);
     for (const c of after.players[pid].command) {
       if (prev.has(c.instanceId) || !c.commandHeld || c.instanceId.includes("#")) continue;
       if (queue.some((q) => q.instanceId === c.instanceId)) continue;
