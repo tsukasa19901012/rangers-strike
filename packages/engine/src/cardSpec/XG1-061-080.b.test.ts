@@ -22,12 +22,14 @@ import {
   choiceIds,
   confirm,
   enemyBoard,
+  enter,
   enteredFromRush,
   expectCatalogText,
   holdOnField,
   expectChoiceFrom,
   expectRarityIn,
   expectUnitStats,
+  heldUnit,
   inst,
   isDamageCard,
   isHeldCard,
@@ -41,6 +43,7 @@ import {
   resolveAll,
   rushPhaseBoard,
   rushResults,
+  settle,
   skip,
   spOf,
   strikeFlipping,
@@ -49,6 +52,7 @@ import {
   toTurnEnd,
   zoneOf,
 } from "./XG1-061-080.helpers";
+import { applyAction } from "../core/applyAction";
 import type { GameState } from "../types/game";
 
 const POL = sUnit("SPEC-POL", { features: ["警察"] });
@@ -345,12 +349,80 @@ describe("XG1-074 仮面ライダーザビーRF", () => {
     expect(choiceIds(s)).not.toContain("XG1-074:zr");
   });
 
-  it("XG1-074: 【俺はもっと大事なものを見つけた】これ以外の自軍ラッシュエリアのユニットは、ラッシュエリアにアタックできる敵軍ユニット（RS-675）にもアタックされない（出典: atwiki/page-1570「これ以外の自軍ラッシュエリアのユニットはアタックされない」）", () => {
-    const s = enemyBoard({ rush: [inst("XG1-074", "zr"), inst("TST-UNIT-0", "o")] }, { battle: [inst("RS-675", "bl")] }, EXTRA);
-    expect(targetsOf(s, "RS-675:bl", "player2")).not.toContain("TST-UNIT-0:o");
+  // -------------------------------------------------------------------------
+  // 【俺はもっと大事なものを見つけた】「これが自軍エリアにある間、これ以外の自軍ラッシュエリアのユニットはアタックされない。」
+  // 攻撃側（player1）は敵軍ラッシュエリアのユニットにアタックできるカード、守る側（player2）にザビーRF。ザビーRF のない同じ盤面と比べる。
+  const RUSH = "TST-UNIT-0:o"; // 守られるラッシュエリアのユニット
+  const BATTLE = "TST-UNIT-0:b"; // バトルエリアのユニット（守られない）
+  type Side = { battle?: GameState["players"]["player1"]["battle"]; rush?: GameState["players"]["player1"]["rush"] };
+  const withGuard = (guard: Side): Side => ({ battle: [inst("TST-UNIT-0", "b"), ...(guard.battle ?? [])], rush: [inst("TST-UNIT-0", "o"), ...(guard.rush ?? [])] });
+  /** RK-315【飛翔する翼】（いつでも）・RS-675【ウォーターアロー】（NC4）・RK-262【ボルティックシューター】（RC）・RS-479 の※（いつでも）。 */
+  const ATTACKERS: Array<[string, string, (enemy: Side, own?: Side) => GameState]> = [
+    ["RK-315", "RK-315:a", (enemy, own = {}) => enter(p1Battle({ battle: own.battle ?? [], rush: [inst("RK-315", "a")] }, enemy, EXTRA), "RK-315:a")],
+    ["RS-675", "RS-675:a", (enemy) => resolveAll(ncAt("RS-675:a", 4, {}, enemy, EXTRA))],
+    ["RK-262", "RK-262:a", (enemy) => settle(rcAt("RK-262:a", {}, enemy, EXTRA))],
+    ["RS-479", "RS-479:a", (enemy, own = {}) => payCommands(p1Battle({ battle: own.battle ?? [], rush: [inst("RS-479", "a")], command: releasedCat("WB", 1) }, enemy, EXTRA))],
+  ];
+  const attacker = (id: string) => ATTACKERS.find((a) => a[0] === id)!;
+
+  for (const [id, a, board] of ATTACKERS) {
+    it(`XG1-074: 対照 — ザビーRF がなければ、ラッシュエリアのユニットは ${id} にアタックされる（出典: atwiki/page-1570・${id} 本文）`, () => {
+      expect(targetsOf(board(withGuard({})), a)).toContain(RUSH);
+    });
+
+    it(`XG1-074: 【俺はもっと大事なものを見つけた】これ以外の自軍ラッシュエリアのユニットは、${id} にもアタックされない（ザビーRF がバトルエリア・ラッシュエリアのどちらでも）（出典: atwiki/page-1570「これが自軍エリアにある間、これ以外の自軍ラッシュエリアのユニットはアタックされない」）`, () => {
+      expect(targetsOf(board(withGuard({ battle: [inst("XG1-074", "zr")] })), a)).not.toContain(RUSH);
+      expect(targetsOf(board(withGuard({ rush: [inst("XG1-074", "zr")] })), a)).not.toContain(RUSH);
+    });
+
+    it(`XG1-074: 「これ以外の」— ラッシュエリアのザビーRF 自身は ${id} にアタックされる（出典: atwiki/page-1570）`, () => {
+      expect(targetsOf(board(withGuard({ rush: [inst("XG1-074", "zr")] })), a)).toContain("XG1-074:zr");
+    });
+  }
+
+  it("XG1-074: アタックの手を直接送っても通らない（出典: atwiki/page-1570）", () => {
+    const [, a, board] = attacker("RK-315");
+    const s = board(withGuard({ rush: [inst("XG1-074", "zr")] }));
+    const r = applyAction(s, { type: "battle", playerId: "player1", attackerInstanceId: a, defenderInstanceId: RUSH });
+    expect(r.ok).toBe(false);
   });
 
-  it.todo(
-    "XG1-074: 対照 — ザビーRF がなければ、ラッシュエリアの同じユニットは RS-675 にアタックされる（組めない: RS-675【ウォーターアロー】でラッシュエリアにアタックする手がエンジンに出ないため、ザビーRF の有無で差を見られない）（出典: atwiki/page-1570・RS-675 本文）",
-  );
+  it("XG1-074: 守るのはラッシュエリアのユニットだけ（バトルエリアのユニットはアタックされる）（出典: atwiki/page-1570「自軍ラッシュエリアのユニット」）", () => {
+    const [, a, board] = attacker("RK-315");
+    expect(targetsOf(board(withGuard({ battle: [inst("XG1-074", "zr")] })), a)).toEqual([BATTLE, "XG1-074:zr"].sort());
+  });
+
+  it("XG1-074: 2体ともラッシュエリアにいれば互いに守り合い、どちらもアタックされない（出典: atwiki/page-1570 コメント「どっちもラッシュエリアにいるならＯＫ」）", () => {
+    const [, a, board] = attacker("RK-315");
+    expect(targetsOf(board(withGuard({ rush: [inst("XG1-074", "z1"), inst("XG1-074", "z2")] })), a)).toEqual([BATTLE]);
+  });
+
+  it("XG1-074: 1体がバトルエリア、1体がラッシュエリアなら、アタックされるのはバトルエリアのザビーRF だけ（出典: atwiki/page-1570「これ以外の自軍ラッシュエリアのユニット」）", () => {
+    const [, a, board] = attacker("RK-315");
+    expect(targetsOf(board(withGuard({ battle: [inst("XG1-074", "z1")], rush: [inst("XG1-074", "z2")] })), a)).toEqual([BATTLE, "XG1-074:z1"].sort());
+  });
+
+  it("XG1-074: 攻撃側のザビーRF は、相手のラッシュエリアを守らない（出典: atwiki/page-1570「自軍ラッシュエリア」）", () => {
+    const [, a, board] = attacker("RK-315");
+    expect(targetsOf(board(withGuard({}), { battle: [inst("XG1-074", "own")] }), a)).toContain(RUSH);
+  });
+
+  it("XG1-074: ホールド状態でも守る（出典: atwiki/page-1570「自軍エリアにある間」）", () => {
+    const [, a, board] = attacker("RK-315");
+    expect(targetsOf(board(withGuard({ rush: [heldUnit("XG1-074", "zr")] })), a)).not.toContain(RUSH);
+  });
+
+  it("XG1-074: RS-497【変身の妨害】で効果名を持つテキストが無効になったザビーRF は守らない（出典: RS-497 本文「効果名を持つテキストは無効になり」）", () => {
+    const [, a, board] = attacker("RS-479");
+    const s = board(withGuard({ rush: [inst("XG1-074", "zr")] }), { battle: [inst("RS-497", "k")] });
+    expect(targetsOf(s, a)).toContain(RUSH);
+  });
+
+  it("XG1-074: XG3-037【烏賊墨砲】で「アタックされない」のテキストが無効になったザビーRF は、そのターンだけ守らない（出典: XG3-037 本文）", () => {
+    const [, a, board] = attacker("RK-315");
+    const s = board(withGuard({ rush: [inst("XG1-074", "zr")] }));
+    const disabledOn = (turn: number): GameState => ({ ...s, xg3: { ...s.xg3, noAttackTextDisabled: [{ instanceId: "XG1-074:zr", turn }] } });
+    expect(targetsOf(disabledOn(s.turn), a)).toContain(RUSH);
+    expect(targetsOf(disabledOn(s.turn - 1), a)).not.toContain(RUSH);
+  });
 });

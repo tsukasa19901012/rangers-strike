@@ -1,8 +1,8 @@
 import { fieldNamedTextLive } from "../namedTextLive";
 import { xg6AttackerBlocked, xg6BlocksAttack, xg6DefenderBlocksAttack } from "../xg6/xg6Fields";
 import { actsAsVehicleInPlayer, actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
-import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack } from "../xg3/xg3Fields";
-import { set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
+import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack, xg3NoAttackTextDisabled } from "../xg3/xg3Fields";
+import { namedTextNegated, set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
 import { rk5AttackerCanAttackRush } from "../rk/rk5Fields";
 import { rk11AttackerCanAttackRush, rk11EntryDiscardFeature } from "../rk/rk11Fields";
 import { rk10UnitHasResist } from "../rk/rk10Fields";
@@ -64,7 +64,7 @@ import { xg5AttackForbidden } from "../xg5/xg5Fields";
 import { rk15DefenderBlocksAttack } from "../rk/rk15Fields";
 import { rk16DefenderBlocksAttack } from "../rk/rk16Fields";
 import { xg7DefenderBlocksAttack } from "../xg7/xg7Fields";
-import { xg1AttackerCanAttackRush, xg1DefenderBlocksAttack } from "../xg1/xg1Fields";
+import { xg1AttackerCanAttackRush, xg1DefenderBlocksAttack, xg1RushProtected } from "../xg1/xg1Fields";
 import { xg4DefenderBlocksAttack } from "../xg4/xg4Fields";
 import { isInLastBattleSlot } from "../battleLine";
 
@@ -533,6 +533,19 @@ export function canAttackDefender(
   if (defenderCard && xg7DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard)) return false;
   // XG1-017【許可なき戦いへの介入】・XG1-018【治安維持】（rules/xg1/xg1Fields.ts）。
   if (defenderCard && xg1DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard)) return false;
+  // XG1-074 仮面ライダーザビーRF【俺はもっと大事なものを見つけた】（これ以外の自軍ラッシュエリアのユニット。rules/xg1/xg1Fields.ts）。
+  // 効果名を持つテキストの無効（RS-497 等）・「アタックされない」の無効（XG3-037【烏賊墨砲】）を受けたザビーRF は守らない。
+  if (
+    defenderCard &&
+    xg1RushProtected(
+      state,
+      defenderPlayerId,
+      defenderCard,
+      (guard) => !namedTextNegated(state, defenderPlayerId, guard) && !xg3NoAttackTextDisabled(state, guard.instanceId),
+    )
+  ) {
+    return false;
+  }
   // クロスギャザー ザ・ジェットアクセル XG4-013 の※等（rules/xg4/xg4Fields.ts）。
   if (
     defenderCard &&
