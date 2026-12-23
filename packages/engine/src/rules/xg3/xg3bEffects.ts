@@ -3,6 +3,7 @@
  * 入口は rules/xg3/xg3Effects.ts、登録簿は rules/xg3/xg3Registry.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  * 継続効果（XG3-023 の BP、XG3-029 ※・【ウルサーベル】の BP/SP、XG3-031 の SP、XG3-037 の無効）は rules/xg3/xg3Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -560,7 +561,7 @@ export const DECADE_CF_CARD_ID = "XG3-041";
 const DECADE_EFFECT_ID = "xg3041_toorisugari";
 
 ENTER_BATTLE_HOOKS.push((state, playerId, card, battleBeforeEnter) => {
-  if (!isSameCardIdentity(card.cardId, DECADE_CF_CARD_ID)) return state;
+  if (!isSameCardIdentity(card.cardId, DECADE_CF_CARD_ID) || !fieldNamedTextLive(state, card)) return state;
   const left = battleBeforeEnter[battleBeforeEnter.length - 1];
   if (!left || (left.activatedNcEffects ?? []).length === 0) return state;
   if (!rk1IsSmallNow(state, left)) return state;

@@ -3,6 +3,7 @@
  * 入口は rules/xg4/xg4Effects.ts。継続効果（XG4-027 のライド・XG4-034 のアタックされない・XG4-039 の合体の素材）は rules/xg4/xg4Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品（openAfter・close・proceed 等）を使う。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField } from "../unitNow";
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -97,7 +98,7 @@ const MISEN_EFFECT_ID = "xg4022_ninjamisen";
 function ninjaMisen(before: GameState, after: GameState): GameState {
   let next = after;
   for (const pid of ["player1", "player2"] as const) {
-    const misen = after.players[pid].rush.filter((c) => isCard(c.cardId, "XG4-022"));
+    const misen = after.players[pid].rush.filter((c) => isCard(c.cardId, "XG4-022") && fieldNamedTextLive(after, c));
     if (misen.length === 0) continue;
     const prev = new Set(before.players[pid].battle.map((c) => c.instanceId));
     for (const unit of after.players[pid].battle) {
@@ -343,7 +344,7 @@ export function openXg4BeforeBattle(state: GameState, battle: PendingBattle, win
   if (battle.xg4FreezeOffered || battle.battleCancelled || battle.effectBattle) return null;
   const pid = battle.attackerPlayerId;
   const attacker = findField(state, pid, battle.attackerInstanceId);
-  if (!attacker || !isCard(attacker.cardId, "XG4-033")) return null;
+  if (!attacker || !isCard(attacker.cardId, "XG4-033") || !fieldNamedTextLive(state, attacker)) return null;
   if (!wingAttackFromRush && !hasTurnRecordFor(state, pid, FREEZE_RULE, attacker.instanceId)) return null;
   const defender = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
   if (!defender || !rk1IsSmallNow(state, defender) || !selectableEnemy(state, pid, "XG4-033", defender)) return null;
@@ -571,7 +572,7 @@ XG4_RESOLVERS[SOUTEN_EFFECT_ID] = (state, playerId, instanceId) => {
 export function xg4bOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
   if (winnerId === defeatedOwnerId) return state;
   const winner = findField(state, winnerId, winnerInstanceId);
-  if (!winner || !isCard(winner.cardId, "XG4-032")) return state;
+  if (!winner || !isCard(winner.cardId, "XG4-032") || !fieldNamedTextLive(state, winner)) return state;
   const fromRush = state.players[winnerId].rush.some((c) => c.instanceId === winnerInstanceId);
   if (!fromRush && !hasTurnRecordFor(state, winnerId, DAGGER_RULE, winnerInstanceId)) return state;
   const owner = state.players[defeatedOwnerId];
@@ -592,7 +593,7 @@ export function xg4bOnBattleDestroy(state: GameState, winnerId: PlayerId, winner
 
 /** ライドオフしたとき（rider はライドオフ後のユニット）。XG4-025「（この効果は、ライドオフしたときナンバーに関係なく発動する）」。 */
 export function applyXg4bRideOff(state: GameState, playerId: PlayerId, rider: CardInstance): GameState {
-  if (!isCard(rider.cardId, "XG4-025")) return state;
+  if (!isCard(rider.cardId, "XG4-025") || !fieldNamedTextLive(state, rider)) return state;
   return sonicHammer(state, { playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: rider.instanceId }, true);
 }
 

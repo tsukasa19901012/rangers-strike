@@ -7,6 +7,7 @@
  * 登録先は関数の中に持つ（循環 import でカードのモジュールが先に評価されても登録できる。rules/legend1/set8NamedEffectsA.ts tagResidents と同じ）。
  * 選択の組み立ての部品は rules/rm/rm1Effects.ts のもの（openAfter・close・proceed・simpleSkip 等）を使う。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -330,7 +331,7 @@ export function keywordRevealWithSwaps(
 export function deckTopSwapsAvailable(state: GameState, playerId: PlayerId, count = 1): boolean {
   const p = state.players[playerId];
   if (p.deck.length === 0) return false;
-  if ([...p.rush, ...p.battle].some((c) => isSameCardIdentity(c.cardId, "SR-006"))) return true;
+  if ([...p.rush, ...p.battle].some((c) => isSameCardIdentity(c.cardId, "SR-006") && fieldNamedTextLive(state, c))) return true;
   return p.deck.slice(0, count).some((c) => isSameCardIdentity(c.cardId, "XG5-085"));
 }
 

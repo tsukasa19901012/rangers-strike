@@ -11,6 +11,7 @@
  * - `rk7RiderKickEnabled`: RK-134【ライダーキック】は RC を発動したターンだけ有効（rules/namedUnitEffects.ts・rules/legend2/battleEffects.ts から呼ぶ）。
  * 構成は rules/rk/rk6UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId, PlayerState } from "../../types/game";
@@ -490,7 +491,7 @@ export function applyRk7AfterAction(before: GameState, after: GameState, shuffle
     }
     if (deckShuffledSince(after, opponent(pid), shuffleEpochAtStart)) {
       for (const c of fieldCards(after, pid)) {
-        if (isSameCardIdentity(c.cardId, "RK-132") && c.commandHeld) queue.push({ kind: "rk132", playerId: pid, sourceInstanceId: c.instanceId });
+        if (isSameCardIdentity(c.cardId, "RK-132") && fieldNamedTextLive(after, c) && c.commandHeld) queue.push({ kind: "rk132", playerId: pid, sourceInstanceId: c.instanceId });
       }
     }
   }

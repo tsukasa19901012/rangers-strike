@@ -12,6 +12,7 @@
  * 継続効果の判定（RK-278・RK-280〜RK-282・RK-288・RK-292）は rules/rk/rk14Fields.ts・rules/rk/rk14Features.ts、RK-294 は keywords/battleKeywords.ts。
  * 構成は rules/rk/rk13UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -1008,10 +1009,10 @@ export function tryRk14OnEnterBattle(state: GameState, playerId: PlayerId, card:
   if (isSameCardIdentity(card.cardId, "RK-290")) next = openLobster(next, playerId, card);
   if (isSameCardIdentity(card.cardId, "RK-291")) next = openMajin(next, playerId, card);
   const partner = comboPartner(next, battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId));
-  if (isSameCardIdentity(card.cardId, "RK-278") && partner && isNamed(next, partner.cardId, "ダークウイング")) next = openKnightSlash(next, playerId, card);
-  if (isSameCardIdentity(card.cardId, "RK-284") && partner && isNamed(next, partner.cardId, "バイオグリーザ")) next = openDeathVanish(next, playerId, card);
+  if (isSameCardIdentity(card.cardId, "RK-278") && fieldNamedTextLive(next, card) && partner && isNamed(next, partner.cardId, "ダークウイング")) next = openKnightSlash(next, playerId, card);
+  if (isSameCardIdentity(card.cardId, "RK-284") && fieldNamedTextLive(next, card) && partner && isNamed(next, partner.cardId, "バイオグリーザ")) next = openDeathVanish(next, playerId, card);
   // RK-294【ブラッドベセル】（CN1 の NC。このターンの記録。keywords/battleKeywords.ts isBloodVesselStrikeActive）。
-  if (isSameCardIdentity(card.cardId, "RK-294")) {
+  if (isSameCardIdentity(card.cardId, "RK-294") && fieldNamedTextLive(next, card)) {
     const def = getDefinition(next.definitions, card.cardId);
     if (def && ncEffectiveNumber(next, playerId, card, def) === battlePosition) {
       next = addTurnPayload(next, playerId, RK14_BLOOD_VESSEL_RULE, "RK-294", { instanceId: card.instanceId });

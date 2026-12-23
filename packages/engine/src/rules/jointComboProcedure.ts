@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSameCardIdentity, type CardDefinition, type Category, type ComboNumber } from "@rangers-strike/cards";
 import {
   getJointLNamedEffect,
@@ -460,9 +461,10 @@ function xg7050JointTriggers(
   definitions: GameState["definitions"],
   enterIndex: number,
   categoriesOf: JointCategoriesOf,
+  namedTextLive: (card: CardInstance) => boolean,
 ): JointComboTrigger[] {
   const out: JointComboTrigger[] = [];
-  const isXg7050 = (c: CardInstance | undefined) => !!c && isSameCardIdentity(c.cardId, "XG7-050");
+  const isXg7050 = (c: CardInstance | undefined) => !!c && isSameCardIdentity(c.cardId, "XG7-050") && namedTextLive(c);
   const etWithNumber = (c: CardInstance | undefined, n: "L" | "R") => {
     if (!c) return false;
     const def = definitionWithCategories(definitions, c, categoriesOf);
@@ -501,7 +503,7 @@ export function resolveJointCombosOnEnter(
   );
   // XG7-050【行けますって、俺達が力を合わせれば】（atwiki/page-2392）。
   if (turnPlayerOf(state) === playerId) {
-    for (const t of xg7050JointTriggers(player.battle, state.definitions, enterIndex, (c) => unitEffectiveCategories(state, playerId, c, "battle"))) {
+    for (const t of xg7050JointTriggers(player.battle, state.definitions, enterIndex, (c) => unitEffectiveCategories(state, playerId, c, "battle"), (c) => fieldNamedTextLive(state, c))) {
       if (!triggers.some((x) => x.kind === t.kind && x.partnerIndex === t.partnerIndex)) triggers.push(t);
     }
   }

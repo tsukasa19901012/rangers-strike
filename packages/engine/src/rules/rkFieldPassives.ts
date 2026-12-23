@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import { isUnitNow } from "./unitNow";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
@@ -21,6 +22,7 @@ export function rkPassiveBpBonus(
 
   for (const effect of doc.effects ?? []) {
     if (effect.trigger?.type !== "while_in_field" && !effect.text?.startsWith("※")) continue;
+    if (effect.name && !fieldNamedTextLive(state, instance)) continue;
     const text = effect.text ?? "";
 
     const perHeldEnemy = text.match(/ホールド状態の敵軍ユニット1体につきBP\+(\d+)/);

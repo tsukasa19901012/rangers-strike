@@ -1,3 +1,4 @@
+import { anyLiveNamedOnField } from "../namedTextLive";
 import { isMediumUnitOnField } from "../unitNow";
 import type { GameState, PlayerId } from "../../types/game";
 import {
@@ -54,7 +55,7 @@ export function rs579BlocksAttackStrikeOnRushTurn(
   instanceId: string,
 ): boolean {
   const enemyId: PlayerId = playerId === "player1" ? "player2" : "player1";
-  if (!playerHasFieldCard(state, playerId, "RS-579") && !playerHasFieldCard(state, enemyId, "RS-579")) return false;
+  if (!anyLiveNamedOnField(state, "RS-579")) return false;
   const player = state.players[playerId];
   const card = [...player.rush, ...player.battle].find((c) => c.instanceId === instanceId);
   if (!card) return false;

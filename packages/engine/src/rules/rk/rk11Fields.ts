@@ -11,6 +11,7 @@
  * - `rk11CounterCostReduction`: RK-225 仮面ライダー朱鬼【陰陽術】（core/catalog.ts canPlayOperationExceptCommandHold）。
  * - `rk11EntryDiscardFeature`: RK-220 アルビノジョーカーの※（rules/legend3/restrictions.ts のバトル進入の捨札）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
@@ -113,7 +114,7 @@ export function rk11KyosukeWinButDestroyed(state: Pick<GameState, "players" | "d
   if (!unit) return false;
   const d = def(state, unit.cardId);
   if (d?.type !== "unit" || d.size !== "S") return false;
-  return fieldOf(state, enemyId).some((c) => isSameCardIdentity(c.cardId, "RK-224"));
+  return fieldOf(state, enemyId).some((c) => isSameCardIdentity(c.cardId, "RK-224") && fieldNamedTextLive(state, c));
 }
 
 /**
@@ -126,7 +127,7 @@ export function rk11KyosukeTreatsAsWritten(state: Pick<GameState, "players" | "d
   if (!unit) return false;
   const d = def(state, unit.cardId);
   if (d?.type !== "unit" || d.size !== "S") return false;
-  return fieldOf(state, opponentOf(ownerId)).some((c) => isSameCardIdentity(c.cardId, "RK-224"));
+  return fieldOf(state, opponentOf(ownerId)).some((c) => isSameCardIdentity(c.cardId, "RK-224") && fieldNamedTextLive(state, c));
 }
 
 /**
@@ -136,7 +137,7 @@ export function rk11KyosukeTreatsAsWritten(state: Pick<GameState, "players" | "d
 export function rk11CounterCostReduction(state: Pick<GameState, "players">, definition: Pick<CardDefinition, "type" | "text">): number {
   if (definition.type !== "operation") return 0;
   if (!/※カウンター/.test((definition.text ?? "").normalize("NFKC"))) return 0;
-  return PLAYERS.some((pid) => fieldOf(state, pid).some((c) => isSameCardIdentity(c.cardId, "RK-225"))) ? 3 : 0;
+  return PLAYERS.some((pid) => fieldOf(state, pid).some((c) => isSameCardIdentity(c.cardId, "RK-225") && fieldNamedTextLive(state, c))) ? 3 : 0;
 }
 
 /** RK-220「※これは自軍ラッシュエリアの特徴「アンデッド」を持つユニットを1体捨札にしなければバトルエリアに出られない。」（atwiki/page-947）。 */

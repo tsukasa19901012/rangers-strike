@@ -15,6 +15,7 @@
  *   - `canActivateXg1eFieldAbility` / `activateXg1eFieldAbility`: XG1-099【採点】（rules/fieldActivatedAbilities.ts）。
  * 継続効果（XG1-081 の選ばれない・XG1-084 のアタック／戻すの制限・XG1-085／092 の BP・XG1-086 の SP）は rules/xg1/xg1Fields.ts と xg1Shared.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -333,7 +334,7 @@ export function xg1eOnEnterTail(
   let next = state;
   let rcNow = false;
   if (
-    isSameCardIdentity(left.cardId, "XG1-085") &&
+    isSameCardIdentity(left.cardId, "XG1-085") && fieldNamedTextLive(state, left) &&
     rk1IsSmallNow(next, self) &&
     unitCatsNow(next, playerId, self).includes("OT") &&
     unitFeatures(next, playerId, self).includes("男")
@@ -568,7 +569,7 @@ export function xg1eAfterBattle(
     { self: r.defender, selfOwner: r.defenderOwner, enemy: r.attacker, enemyOwner: pending.attackerPlayerId, enemyDestroyed: r.attackerDestroyed },
   ];
   for (const side of sides) {
-    if (side.selfOwner === side.enemyOwner || !side.enemyDestroyed || !isSameCardIdentity(side.self.cardId, "XG1-095")) continue;
+    if (side.selfOwner === side.enemyOwner || !side.enemyDestroyed || !isSameCardIdentity(side.self.cardId, "XG1-095") || !fieldNamedTextLive(state, side.self)) continue;
     if (!hasTurnMark(state, side.selfOwner, XG1_095_KABUTO_RULE, side.self.instanceId)) continue;
     const features = new Set(unitFeatures(state, side.enemyOwner, side.enemy));
     const { selfOwner, enemyOwner } = side;

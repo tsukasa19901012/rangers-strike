@@ -2,6 +2,7 @@
  * クロスギャザー XG5 XG5-061〜XG5-080（バッファローアンデッド〜マシンディケイダー）のカード固有の効果（cardSpec XG5-061-080 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { queueEffectEnteredBattle } from "../effectEnteredBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
@@ -262,7 +263,7 @@ HAND_ACTIVATIONS.push({
   list: (state, playerId) => {
     if (!ownRushPhase(state, playerId) || state.activePlayer !== playerId || xg5Busy(state)) return [];
     if (copyVentTargets(state, playerId).length === 0) return [];
-    return fieldCards(state, playerId).filter((c) => isSameCardIdentity(c.cardId, "XG5-066")).map((c) => c.instanceId);
+    return fieldCards(state, playerId).filter((c) => isSameCardIdentity(c.cardId, "XG5-066") && fieldNamedTextLive(state, c)).map((c) => c.instanceId);
   },
   activate: (state, playerId, instanceId) => {
     if (!findField(state, playerId, instanceId)) return null;
@@ -475,7 +476,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   const pid = pay.playerId;
   const source = before.players[pid].hand.find((c) => c.instanceId === pay.sourceInstanceId);
   if (!source || defOf(before, source.cardId)?.type !== "unit" || !printedCategories(before, source.cardId).includes("DA")) return after;
-  const wasReleased = new Set(fieldCards(before, pid).filter((c) => isSameCardIdentity(c.cardId, "XG5-074") && !c.commandHeld).map((c) => c.instanceId));
+  const wasReleased = new Set(fieldCards(before, pid).filter((c) => isSameCardIdentity(c.cardId, "XG5-074") && fieldNamedTextLive(before, c) && !c.commandHeld).map((c) => c.instanceId));
   if (!fieldCards(after, pid).some((c) => wasReleased.has(c.instanceId) && c.commandHeld)) return after;
   return addFlag(after, { kind: "xg5-074", playerId: pid, turn: after.turn, target: source.instanceId });
 });
@@ -518,7 +519,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   for (const pid of PLAYERS) {
     for (const u of newBattleUnits(before, after, pid)) {
-      if (!isSameCardIdentity(u.cardId, "XG5-076")) continue;
+      if (!isSameCardIdentity(u.cardId, "XG5-076") || !fieldNamedTextLive(after, u)) continue;
       const battle = after.players[pid].battle;
       const i = battle.findIndex((c) => c.instanceId === u.instanceId);
       if (i <= 0 || !printedFeatures(after, battle[i - 1]!.cardId).includes("女")) continue;

@@ -371,6 +371,53 @@ describe("RS-497 冥獣人ニンジャキリカゲ", () => {
     expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-141");
   });
 
+  // 2026-12-23 報告 ?s=4cQ5YaQJ: キリカゲが敵軍バトルエリアにいるのに、XG7-047 タカキリーター（BP500・WB・男）の【カマキリソード】（敵軍Sユニットに
+  // アタックするとき BP+5000）が働き、BP5500 でキリカゲ（BP5000）を撃破した。カード ID を直接見る継続効果が、無効の判定を通っていなかった
+  // （rules/namedTextLive.ts。全カードは sweep/namedTextNegatedAllCards.test.ts）。
+  describe("RS-497 × カード ID を直接見る継続効果", () => {
+    const TAKA = "XG7-047"; // 仮面ライダーオーズ・タカキリーター
+    const PLAIN = sUnit("SPEC-PLAIN5000", { category: "WB", bp: 5000 });
+    /** 敵軍バトルエリアに kirikage の並びがある盤面で、タカキリーターが target にアタックする。 */
+    const takaAttacks = (enemyBattle: CardInstance[], target: string, own: CardInstance[] = []) =>
+      resolveAll(
+        settle(
+          attack(
+            st({ player1: { battle: [inst(TAKA, "tk"), ...own], deck: deckCards(3) }, player2: { battle: enemyBattle, deck: deckCards(3, "e") } }, [PLAIN]),
+            `${TAKA}:tk`,
+            target,
+          ),
+        ),
+      );
+
+    it("RS-497: 【変身の妨害】敵軍バトルエリアのキリカゲにタカキリーターがアタックしても【カマキリソード】は無効（BP500 のまま負け、キリカゲは残る）（出典: atwiki/page-819「効果名を持つテキストは無効になり」）", () => {
+      const s = takaAttacks([inst("RS-497", "k")], "RS-497:k");
+      expect(zoneOf(s, "player2", "RS-497:k")).toBe("battle");
+      expect(zoneOf(s, "player1", `${TAKA}:tk`)).toBe("discard");
+    });
+
+    it("RS-497: 【変身の妨害】キリカゲ以外の S ユニットへのアタックでも、キリカゲが自軍・敵軍どちらのバトルエリアにいても【カマキリソード】は無効（出典: atwiki/page-819「これが自軍バトルエリアにある間」自軍・敵軍の限定なし）", () => {
+      const enemy = takaAttacks([inst("RS-497", "k"), inst("SPEC-PLAIN5000", "p")], "SPEC-PLAIN5000:p");
+      expect(zoneOf(enemy, "player2", "SPEC-PLAIN5000:p")).toBe("battle");
+      const own = takaAttacks([inst("SPEC-PLAIN5000", "p")], "SPEC-PLAIN5000:p", [inst("RS-497", "k")]);
+      expect(zoneOf(own, "player2", "SPEC-PLAIN5000:p")).toBe("battle");
+    });
+
+    it("RS-497: 効果名を持たない※は無効にならない（XP-029 仮面ライダーW・CAX「※これはホールド状態のコマンド1つにつきBP+1000される。」はキリカゲがいても同じ BP）（出典: atwiki/page-819「効果名を持つテキストは無効になり」）", () => {
+      const cax = (kirikage: CardInstance[]) => {
+        const command = releasedCat("WB", 2).map((c) => ({ ...c, commandHeld: true }));
+        return bpOf(st({ player1: { battle: [inst("XP-029", "w")], command, deck: deckCards(3) }, player2: { battle: kirikage, deck: deckCards(3, "e") } }), "player1", "XP-029:w");
+      };
+      expect(cax([inst("RS-497", "k")])).toBe(cax([]));
+      expect(cax([])).toBe((resolvePlayableCard("XP-029")?.bp ?? 0) + 2000);
+    });
+
+    it("RS-497: 対照 — キリカゲがいなければ【カマキリソード】は有効（BP5500 で BP5000 を撃破）（出典: atwiki/page-2422）", () => {
+      const s = takaAttacks([inst("SPEC-PLAIN5000", "p")], "SPEC-PLAIN5000:p");
+      expect(zoneOf(s, "player2", "SPEC-PLAIN5000:p")).toBe("discard");
+      expect(zoneOf(s, "player1", `${TAKA}:tk`)).toBe("battle");
+    });
+  });
+
   // atwiki/page-819 Q1「ターンプレイヤーが効果の優先順を選択して処理してください。」— 1体目（敵軍バトルエリアの、DA を持たない「男」の S ユニット）が
   // コピーした【変身の妨害】で自分自身の効果名を持つテキストを無効にするループ。選ばなかった側の効果は適用しない（docs/rules R-RES-08。rules/loopPriority.ts）。
   // 観測は自軍のガオブラック（4番目で NC【アイアンブロークン】BP+3000）。

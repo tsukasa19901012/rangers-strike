@@ -13,6 +13,7 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { retargetBattleEntry } from "../battleEntryRetarget";
 import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
@@ -201,7 +202,7 @@ function gekijoubanCandidates(state: GameState, playerId: PlayerId, shownIds: st
 
 export function openXg6OnHandRush(state: GameState, playerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
   const self = findField(state, playerId, instanceId);
-  if (!self || !isCard(self.cardId, "XG6-046")) return state;
+  if (!self || !isCard(self.cardId, "XG6-046") || !fieldNamedTextLive(state, self)) return state;
   if (state.players[playerId].deck.length === 0) return state;
   // オモテにする前に シュリケンジャーFM【超忍法・分身魔球】を挟める（オモテにする8枚それぞれ）。
   const c: DeckRevealStepCtx = { playerId, phasePlayerId, sourceCardId: "XG6-046", sourceInstanceId: instanceId };

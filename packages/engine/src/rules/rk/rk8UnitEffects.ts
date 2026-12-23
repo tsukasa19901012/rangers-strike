@@ -14,6 +14,7 @@
  * - `rk8KaiserBmOnEntry`: RK-167 の（）書き（サイドバッシャーBM からコンビネーションするとき。rules/battleEntry.ts）。
  * 構成は rules/rk/rk7UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -874,7 +875,7 @@ export function rk8KaiserBmOnEntry(state: GameState, playerId: PlayerId, instanc
   const battle = state.players[playerId].battle;
   const i = battle.findIndex((c) => c.instanceId === instanceId);
   const unit = battle[i];
-  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-167")) return null;
+  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-167") || !fieldNamedTextLive(state, unit)) return null;
   if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
   const prev = battle[i - 1];
   if (!prev || !isSameCardIdentity(prev.cardId, "RK-121")) return null;

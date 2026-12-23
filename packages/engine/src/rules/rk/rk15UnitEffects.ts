@@ -13,6 +13,7 @@
  * 継続効果の判定（RK-295・RK-299・RK-300・RK-302・RK-308）は rules/rk/rk15Fields.ts。
  * 構成は rules/rk/rk14UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattleEntry, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
@@ -864,10 +865,10 @@ export function tryRk15OnEnterBattle(state: GameState, playerId: PlayerId, card:
       if (previousIsRiddenKabutoExtender(next, before)) next = openExtendDrop(next, playerId, vehicle);
     }
   }
-  if (isSameCardIdentity(card.cardId, "RK-298")) next = openNakedIntent(next, playerId, card);
-  if (isSameCardIdentity(card.cardId, "RK-299")) next = openDarkKick(next, playerId, card);
-  if (isSameCardIdentity(card.cardId, "RK-306")) next = openDynamicChop(next, playerId, card);
-  if (isSameCardIdentity(card.cardId, "RK-314")) next = openMonsterFever(next, playerId, card);
+  if (isSameCardIdentity(card.cardId, "RK-298") && fieldNamedTextLive(next, card)) next = openNakedIntent(next, playerId, card);
+  if (isSameCardIdentity(card.cardId, "RK-299") && fieldNamedTextLive(next, card)) next = openDarkKick(next, playerId, card);
+  if (isSameCardIdentity(card.cardId, "RK-306") && fieldNamedTextLive(next, card)) next = openDynamicChop(next, playerId, card);
+  if (isSameCardIdentity(card.cardId, "RK-314") && fieldNamedTextLive(next, card)) next = openMonsterFever(next, playerId, card);
   return next;
 }
 

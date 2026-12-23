@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-044〜XG4-063 のカード固有の効果（選択・誘発）。継続効果（BP・SP・アタックの制限）は rules/xg4/xg4Fields.ts。
  * 入口は rules/xg4/xg4Effects.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { allCategorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, effectiveCommandCategories, getDefinition } from "../../core/catalog";
@@ -310,11 +311,11 @@ XG4_RESOLVERS[NEGAI_POWER_EFFECT_ID] = (state, playerId, instanceId) => {
 XG4_SKIPPERS[NEGAI_POWER_EFFECT_ID] = simpleSkip();
 
 export function applyXg4cRideOff(state: GameState, playerId: PlayerId, rider: CardInstance): GameState {
-  if (isCard(rider.cardId, "XG4-057")) {
+  if (isCard(rider.cardId, "XG4-057") && fieldNamedTextLive(state, rider)) {
     return openAfter(state, confirmChoice({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: rider.instanceId }, "XG4-057", NEGAI_EFFECT_ID));
   }
   // XG4-060【フォトンブレイカー】は RC（ライドオフしたこのターン）。
-  if (isCard(rider.cardId, "XG4-060")) return addTurnRecord(state, playerId, XG4_PHOTON_RULE, "XG4-060", { instanceId: rider.instanceId });
+  if (isCard(rider.cardId, "XG4-060") && fieldNamedTextLive(state, rider)) return addTurnRecord(state, playerId, XG4_PHOTON_RULE, "XG4-060", { instanceId: rider.instanceId });
   return state;
 }
 
@@ -388,7 +389,7 @@ XG4_SKIPPERS[AUTOVAJIN_BM_EFFECT_ID] = simpleSkip();
 export function xg4cOnAttackWin(state: GameState, pending: Pick<PendingBattle, "attackerPlayerId" | "attackerInstanceId">, defenderBp: number): GameState {
   const pid = pending.attackerPlayerId;
   const attacker = findField(state, pid, pending.attackerInstanceId);
-  if (!attacker || !isCard(attacker.cardId, "XG4-060")) return state;
+  if (!attacker || !isCard(attacker.cardId, "XG4-060") || !fieldNamedTextLive(state, attacker)) return state;
   const wing = state.players[pid].rush.some((c) => c.instanceId === attacker.instanceId);
   if (!wing && !hasTurnRecordFor(state, pid, XG4_PHOTON_RULE, attacker.instanceId)) return state;
   if (defenderBp % 1000 !== 500) return state;

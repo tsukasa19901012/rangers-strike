@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { fieldUnitsNow, isSmallUnitOnField } from "../unitNow";
 import { categorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -339,7 +340,7 @@ export function applySwanIllusionOnStrike(state: GameState, pending: PendingStri
   const strikerId = pending.strikerPlayerId;
   const defenderId = opponent(strikerId);
   if (pending.battlePhasePlayer !== strikerId) return state;
-  if (!state.players[defenderId].rush.some((c) => c.cardId === "RS-320")) return state;
+  if (!state.players[defenderId].rush.some((c) => c.cardId === "RS-320" && fieldNamedTextLive(state, c))) return state;
   const striker = findInZone(state.players[strikerId], "battle", pending.strikerInstanceId)?.card;
   if (!striker || !isSmallUnitOnField(state, striker)) return state;
   const next = blockRushAreaEntry(state, strikerId, "RS-320");
@@ -361,7 +362,7 @@ export function magiMotherSubstitutes(state: GameState, intent: PendingLeave): s
   if (intent.notDestruction || intent.toZone !== "discard") return [];
   if (intent.phasePlayerId === intent.ownerPlayerId) return [];
   return state.players[intent.ownerPlayerId].rush
-    .filter((c) => c.cardId === "RS-324" && c.instanceId !== intent.instanceId)
+    .filter((c) => c.cardId === "RS-324" && fieldNamedTextLive(state, c) && c.instanceId !== intent.instanceId)
     .map((c) => c.instanceId);
 }
 
@@ -433,7 +434,7 @@ export function magiTicketUsable(
 ): boolean {
   if (state.phase !== "rush" || state.activePlayer !== playerId) return false;
   const player = state.players[playerId];
-  if (!player.rush.some((c) => c.cardId === "RS-325")) return false;
+  if (!player.rush.some((c) => c.cardId === "RS-325" && fieldNamedTextLive(state, c))) return false;
   if (command.commandHeld) return false;
   const def = getDefinition(state.definitions, command.cardId);
   if (!def || def.type !== "operation" || !isNormalOperation(command.cardId)) return false;
@@ -634,7 +635,7 @@ export function set5AttackerBpBonus(
 ): number {
   let total = 0;
   if (
-    attacker.cardId === "RS-342" &&
+    attacker.cardId === "RS-342" && fieldNamedTextLive(state, attacker) &&
     state.activePlayer === attackerPlayerId &&
     isNamedEffectActive(attacker, "gekirodo")
   ) {
@@ -642,7 +643,7 @@ export function set5AttackerBpBonus(
     const defender = findInZone(enemy, "battle", defenderInstanceId) ?? findInZone(enemy, "rush", defenderInstanceId);
     if (defender && isSmallUnitOnField(state, defender.card)) total += 4000;
   }
-  if (attacker.cardId === "RS-344") {
+  if (attacker.cardId === "RS-344" && fieldNamedTextLive(state, attacker)) {
     total += state.players[attackerPlayerId].command.filter((c) => !c.commandHeld).length * 1000;
   }
   return total;

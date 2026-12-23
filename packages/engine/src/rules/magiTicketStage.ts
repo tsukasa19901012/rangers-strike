@@ -3,6 +3,7 @@
  * マジチケットで発動できるコマンドゾーンのカウンター。反応の窓を開く判定（rules/operationCounters.ts）からも使うので、
  * 循環 import を避けて rules/legend1/set5NamedEffects.ts から分けた（効果の本体はそちら）。
  */
+import { fieldNamedTextLive } from "./namedTextLive";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getDefinition, isCounterOperation } from "../core/catalog";
 import { satisfyCostWindow } from "../core/costWindow";
@@ -17,7 +18,7 @@ export const MAGI_TICKET_STAND_IN_SUFFIX = "#magi_ticket";
  */
 export function magiTicketCounterCandidates(state: GameState, playerId: PlayerId): CardInstance[] {
   const player = state.players[playerId];
-  if (!player.rush.some((c) => c.cardId === "RS-325")) return [];
+  if (!player.rush.some((c) => c.cardId === "RS-325" && fieldNamedTextLive(state, c))) return [];
   return player.command.filter((c) => !c.commandHeld && isCounterOperation(getDefinition(state.definitions, c.cardId)));
 }
 

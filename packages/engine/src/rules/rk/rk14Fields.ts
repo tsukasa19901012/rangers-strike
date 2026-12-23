@@ -10,6 +10,7 @@
  * - `rk14EffectiveSp`: RK-281【ドラゴンファイヤーストーム】・RK-282【シザースアタック】・RK-292 の※（rules/legend3/fieldEffects.ts）。
  * - `rk14FieldBpBonus`: RK-288【デルタムーバー】（rules/fieldAuras.ts）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
@@ -89,7 +90,7 @@ export function rk14EffectiveSp(
     const vehicle = [...player.battle, ...player.rush].find((c) => c.instanceId === instance.mountedOnInstanceId);
     if (vehicle && isSameCardIdentity(vehicle.cardId, "RK-281") && featuresOf(state, playerId, instance).includes("サバイブ")) sp = Math.max(sp, 1);
   }
-  if (isSameCardIdentity(instance.cardId, "RK-282") && player.rush.some((c) => nameIs(state, c.cardId, "ボルキャンサー"))) {
+  if (isSameCardIdentity(instance.cardId, "RK-282") && fieldNamedTextLive(state, instance) && player.rush.some((c) => nameIs(state, c.cardId, "ボルキャンサー"))) {
     const position = battlePositionOneBased(player.battle, instance.instanceId);
     if (position !== null) sp = Math.max(sp, alignedFractionSp("1/2", position, crossReductionFor(player.battle, instance.instanceId)));
   }

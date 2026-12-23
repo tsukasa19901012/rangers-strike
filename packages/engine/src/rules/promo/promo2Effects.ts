@@ -3,6 +3,7 @@
  * （cardSpec PROMO2-SX-SR の監査）。起点は DSL の grant_keyword（`promo::<ID>::name`。rules/promo/promoRegistry.ts）と、
  * rules/promo/promoHooks.ts の継続効果の登録。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { payMirrorWorldTarget } from "../mirrorWorldSelection";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -676,7 +677,7 @@ registerPromoDeckRevealIntercept((state, pending, topInstanceId) => {
   if (pending.effectId !== "arino") return null;
   const playerId = pending.playerId;
   const p = state.players[playerId];
-  const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
+  const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006") && fieldNamedTextLive(state, c));
   if (!fm) return null;
   const choice: PendingEffectChoice = {
     ...base({ playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),
@@ -750,7 +751,7 @@ function openRevealEach(state: GameState, meta: BunshinEachMeta, resume?: Pendin
       resumeChoice: resume,
     };
   } else {
-    const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006"));
+    const fm = [...p.rush, ...p.battle].find((c) => isSameCardIdentity(c.cardId, "SR-006") && fieldNamedTextLive(state, c));
     if (!fm) return null;
     choice = {
       ...base({ playerId, phasePlayerId: orig.phasePlayerId, sourceInstanceId: fm.instanceId }, "SR-006"),

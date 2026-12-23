@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField } from "./unitNow";
 import { openDeckLook } from "./deckLook";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
@@ -80,7 +81,7 @@ export function canUseLionDance(
   const found = findInZone(player, "battle", attackerInstanceId);
   if (!found || !LION_DANCE_CARD_IDS.has(found.card.cardId)) return false;
   // CN を満たしてバトルエリアに出たとき（NC 成立）だけ使える。
-  if (!found.card.activatedNcEffects?.includes("super_ninpo_lion_dance")) return false;
+  if (!found.card.activatedNcEffects?.includes("super_ninpo_lion_dance") || !fieldNamedTextLive(state, found.card)) return false;
   if (found.card.battleActed) return false;
   if (cannotAttackOrStrikeThisTurn(player, found.card, state, playerId)) return false;
   return !gomaPalaceForcesAttack(state, playerId, attackerInstanceId);
@@ -156,7 +157,7 @@ export function canUseJuuKunDo(
   // ルール: R-CN-02 — CN の欄の効果。CN を満たしてバトルエリアに出たとき（NC 成立）だけ発動できる
   // （atwiki/page-23「CN：1」、faq-card-2 RS-106 Q2 のコロンで CN が変わる場合も含む。rules/numberComboEffects.ts
   // の markOnAttackNcEffectOnEnter が成立を記録する）。
-  if (!attackerFound.card.activatedNcEffects?.includes("juu_kun_do")) return false;
+  if (!attackerFound.card.activatedNcEffects?.includes("juu_kun_do") || !fieldNamedTextLive(state, attackerFound.card)) return false;
   // RS-222【戦闘指揮】で成立させたときは、ナンバーと同じ数の敵軍コマンドをリリースできなければ発動できない。
   if (!canPayBattleCommandReleaseCost(state, playerId, attackerFound.card)) return false;
   if (attackerFound.card.battleActed) return false;

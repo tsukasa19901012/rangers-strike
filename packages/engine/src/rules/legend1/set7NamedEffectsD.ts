@@ -7,6 +7,7 @@
  * - 継続効果（ナンバー・NC・SP・BP の参照、アタック・ライドオフの制限、撃破の置換、ストライクのダメージの誘発）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { anyLiveNamedOnField, fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import { isSmallUnitOnField } from "../unitNow";
 import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
@@ -478,7 +479,7 @@ export const BAT_LEE_DESTROY_EFFECT_ID = "rs502_bat_lee_destroy";
 export function openBatLeeChoice(state: GameState, intent: PendingLeave): GameState | null {
   if (intent.batLeeDeclined || intent.notDestruction || intent.toZone !== "discard") return null;
   if (intent.resumePendingStrike || state.pendingEffectChoice) return null;
-  if (!anyFieldHas(state, "RS-502", ["rush"])) return null;
+  if (!anyLiveNamedOnField(state, "RS-502", ["rush"])) return null;
   const owner = state.players[intent.ownerPlayerId];
   const leaving = owner[intent.fromZone].find((c) => c.instanceId === intent.instanceId);
   if (!leaving || !isSmallUnitOnField(state, leaving)) return null;
@@ -489,7 +490,7 @@ export function openBatLeeChoice(state: GameState, intent: PendingLeave): GameSt
   if (candidates.length === 0) return null;
   const source = (["player1", "player2"] as const)
     .flatMap((pid) => state.players[pid].rush)
-    .find((c) => c.cardId === "RS-502");
+    .find((c) => c.cardId === "RS-502" && fieldNamedTextLive(state, c));
   return {
     ...state,
     pendingEffectChoice: {
@@ -585,7 +586,7 @@ CHOICE_RESOLVERS[BAT_LEE_DESTROY_EFFECT_ID] = (state, playerId, instanceId) => {
 
 /** アタックされたユニットの BP を本来の値としてバトルするか（rules/namedUnitEffects.ts battleDefenderBp から呼ぶ）。 */
 export function set7DUsePrintedDefenderBp(state: GameState, pending: PendingBattle): boolean {
-  if (!anyFieldHas(state, "RS-503", ["rush"])) return false;
+  if (!anyLiveNamedOnField(state, "RS-503", ["rush"])) return false;
   const attacker = fieldUnits(state, pending.attackerPlayerId).find((c) => c.instanceId === pending.attackerInstanceId);
   if (!attacker || !isSmallUnitOnField(state, attacker)) return false;
   return unitFeatures(state, pending.attackerPlayerId, attacker).includes("レッド");

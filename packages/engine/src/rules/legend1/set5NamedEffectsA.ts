@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP/SP 補正、バトル進入・アタック・支払いの制限）。
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import { unitFeatures } from "../addedFeatures";
 import { magiTicketCounterCandidates } from "./set5NamedEffects";
@@ -208,7 +209,7 @@ export function hasGiantBomb(instance: CardInstance): boolean {
 
 export function set5AFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   let bonus = 0;
-  if (instance.cardId === "RS-303") {
+  if (instance.cardId === "RS-303" && fieldNamedTextLive(state, instance)) {
     const n = state.players[playerId].battle.filter(
       (c) => c.instanceId !== instance.instanceId && hasFeature(state, c.cardId, "戦闘員"),
     ).length;
@@ -221,7 +222,7 @@ export function set5AFieldBpBonus(state: GameState, playerId: PlayerId, instance
 /** SP の下限・置き換え（legend3EffectiveSp から呼ぶ）。 */
 export function set5AEffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number): number {
   if (hasGiantBomb(instance)) return 1;
-  if (instance.cardId === "RS-303" && effectiveBp(state, playerId, instance) >= 5000) return Math.max(sp, 1);
+  if (instance.cardId === "RS-303" && fieldNamedTextLive(state, instance) && effectiveBp(state, playerId, instance) >= 5000) return Math.max(sp, 1);
   return sp;
 }
 
@@ -853,7 +854,7 @@ export function applyVrvMasterOnRush(state: GameState, playerId: PlayerId, rushe
   const player = state.players[playerId];
   const rushed = player.rush.find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || defOf(state, rushed.cardId)?.type !== "unit" || defOf(state, rushed.cardId)?.size !== "S") return state;
-  const masters = player.rush.filter((c) => c.cardId === "RS-299" && c.instanceId !== rushedInstanceId);
+  const masters = player.rush.filter((c) => c.cardId === "RS-299" && fieldNamedTextLive(state, c) && c.instanceId !== rushedInstanceId);
   if (masters.length === 0) return state;
   return vrvNext(state, { playerId, phasePlayerId: state.activePlayer, sourceCardId: "RS-299", sourceInstanceId: masters[0]!.instanceId, remaining: masters.length, revealed: [] });
 }
@@ -1393,6 +1394,7 @@ function cityGuardiansCandidates(state: GameState, ownerId: PlayerId, selfId: st
 
 export function openCityGuardiansSubstitute(state: GameState, intent: PendingLeave): GameState | null {
   if (intent.cityGuardiansDeclined || intent.leavingCardId !== "RS-303") return null;
+  if (!fieldNamedTextLive(state, { cardId: intent.leavingCardId, instanceId: intent.instanceId })) return null;
   if (intent.toZone !== "discard" || intent.notDestruction) return null;
   if (state.pendingEffectChoice) return null;
   const ids = cityGuardiansCandidates(state, intent.ownerPlayerId, intent.instanceId);

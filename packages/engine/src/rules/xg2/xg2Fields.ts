@@ -2,6 +2,7 @@
  * クロスギャザー XG2 の継続効果の判定（軽い・純粋な判定だけ。cardSpec XG2-* の監査）。
  * 選択を開く効果は rules/xg2/xg2aEffects.ts ほか。central のファイル（SP・BP・制限の計算）から呼ぶ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -76,7 +77,7 @@ export function xg2FaceDownStacked(card: CardInstance): CardInstance[] {
 export function xg2FieldBpBonus(state: Board & Partial<Pick<GameState, "activePlayer" | "turn" | "xg2">>, playerId: PlayerId, instance: CardInstance): number {
   let bonus = 0;
   // XG2-046 仮面ライダースーパー1・PH【怪力】「自軍ターン中、これはBP+5000される。」（atwiki/page-1745）。
-  if (isSameCardIdentity(instance.cardId, "XG2-046") && state.activePlayer === playerId) bonus += 5000;
+  if (isSameCardIdentity(instance.cardId, "XG2-046") && fieldNamedTextLive(state, instance) && state.activePlayer === playerId) bonus += 5000;
   bonus += xg2TigerUndeadBonus(state, playerId, instance);
   // XG2-061 リョクオオザル「このターン、すべての自軍ユニットは、カテゴリを2つ以上持つ自軍コマンド1つにつきBP+1000される。」（使った回数分）。
   const ryoku = ((state.xg2?.[XG2_RYOKU_KEY] as Xg2TurnEntry[] | undefined) ?? []).filter((e) => e.ownerId === playerId && e.turn === state.turn).length;
@@ -350,7 +351,7 @@ function residentZoneCount(state: Board, playerId: PlayerId): number {
  */
 export function xg2DefenderBlocksAttack(state: Board, attackerPlayerId: PlayerId, attacker: CardInstance, defenderPlayerId: PlayerId, defender: CardInstance): boolean {
   if (xg2AttackerBlockedByGender(state as Board & Partial<Pick<GameState, "xg2" | "turn">>, attackerPlayerId, attacker, defender)) return true;
-  if (!isSameCardIdentity(defender.cardId, "XG2-065") || residentZoneCount(state, defenderPlayerId) < 5) return false;
+  if (!isSameCardIdentity(defender.cardId, "XG2-065") || !fieldNamedTextLive(state, defender) || residentZoneCount(state, defenderPlayerId) < 5) return false;
   return !(getDefinition(state.definitions, attacker.cardId)?.features ?? []).includes("加速");
 }
 

@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { Category } from "@rangers-strike/cards";
@@ -162,7 +163,7 @@ export function sr003SpFloor(
   playerId: PlayerId,
   instance: CardInstance,
 ): number {
-  if (instance.cardId !== "SR-003" || state.activePlayer !== playerId) return 0;
+  if (instance.cardId !== "SR-003" || state.activePlayer !== playerId || !fieldNamedTextLive(state, instance)) return 0;
   const bp = effectiveBp(state, playerId, instance);
   return bp >= 8000 ? 1 : 0;
 }
@@ -172,7 +173,7 @@ export function srBigBatonHasFeature(
   playerId: PlayerId,
   feature: (typeof BIG_BATON_FEATURES)[number],
 ): boolean {
-  const onField = playerZones(state.players[playerId]).some((c) => c.cardId === "SR-008");
+  const onField = playerZones(state.players[playerId]).some((c) => c.cardId === "SR-008" && fieldNamedTextLive(state, c));
   if (!onField) return false;
   return commandZoneFeatures(state, playerId).has(feature);
 }
@@ -249,7 +250,7 @@ export function grantSp1ToRushUnit(
 
 export function playerHasShurikenFm(state: GameState, playerId: PlayerId): boolean {
   const player = state.players[playerId];
-  return [...player.rush, ...player.battle].some((c) => c.cardId === "SR-006");
+  return [...player.rush, ...player.battle].some((c) => c.cardId === "SR-006" && fieldNamedTextLive(state, c));
 }
 
 function collectRushUnitsByCategory(

@@ -1,3 +1,4 @@
+import { namedTextNegatedByPrintedFeatures } from "./legend1/set6NamedEffects348";
 import { xg7AddedFeatures } from "./xg7/xg7Fields";
 /**
  * 効果で追加された特徴（このターンだけ）。
@@ -70,8 +71,7 @@ export function unitFeatures(
   // （自軍・敵軍とも。atwiki/page-508）。
   if (
     unitOnlySize(state.definitions, instance) === "S" &&
-    (state.players.player1.rush.some((c) => c.cardId === "RS-429") ||
-      state.players.player2.rush.some((c) => c.cardId === "RS-429"))
+    (["player1", "player2"] as const).some((pid) => state.players[pid].rush.some((c) => c.cardId === "RS-429" && !namedTextNegatedByPrintedFeatures(state, pid, c)))
   ) {
     extra.push("激気");
   }

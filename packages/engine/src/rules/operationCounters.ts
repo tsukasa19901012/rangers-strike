@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { collectCallLeadFieldUnits } from "./callLead";
 import { uncountHungerShuffle } from "../log/hungerShuffleLog";
@@ -2086,7 +2087,7 @@ function resolveBattlePendingCoreImpl(
     // PM-001【真っ向両断】等（rules/promo）。
     if (!finalDestroyAttacker) nextState = promoOnBattleDestroy(nextState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, refreshedDefenderFound.card.cardId);
 
-    if (refreshedAttackerFound.card.cardId === "RS-065") {
+    if (refreshedAttackerFound.card.cardId === "RS-065" && fieldNamedTextLive(nextState, refreshedAttackerFound.card)) {
       const fb = resolveFocusedBreakthroughDamage(
         nextState,
         attackerId,

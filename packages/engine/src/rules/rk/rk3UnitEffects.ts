@@ -7,6 +7,7 @@
  * - 常時の効果（バトルの BP・バトルエリアに出られない・敵軍のラッシュ・裁鬼のバトルの数字）は、それぞれの処理の場所から呼ぶ。
  * 構成は rules/rk/rk2UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import { hasAutoBattleEntryOnRushNote } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -457,7 +458,7 @@ export function openRk3OnEnemyRush(
   afterAutoEntry = false,
 ): GameState {
   const defenderId = opponent(rusherPlayerId);
-  if (!state.players[defenderId].battle.some((c) => c.cardId === "RK-053")) return state;
+  if (!state.players[defenderId].battle.some((c) => c.cardId === "RK-053" && fieldNamedTextLive(state, c))) return state;
   const found = findField(state, rusherPlayerId, rushedInstanceId);
   const rushed = found?.card;
   if (!rushed || !isUnitCard(state, rushed.cardId) || !rk1IsSmallNow(state, rushed)) return state;
@@ -654,7 +655,7 @@ function applyRiderSting(state: GameState, ctx: GrantKeywordContext): GrantKeywo
 export function rk3SpFloor(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   if (state.activePlayer !== playerId) return 0;
   const battle = state.players[playerId].battle;
-  if (!battle.some((c) => c.cardId === "RK-056")) return 0;
+  if (!battle.some((c) => c.cardId === "RK-056" && fieldNamedTextLive(state, c))) return 0;
   if (!isUnitCard(state, instance.cardId) || battlePositionOneBased(battle, instance.instanceId) !== 4) return 0;
   return featuresOf(state, playerId, instance).includes("戦闘員") ? 1 : 0;
 }
@@ -796,7 +797,7 @@ CHOICE_RESOLVERS[IPPON_ZURI_DISCARD_EFFECT_ID] = (state, playerId, instanceId) =
 // rules/legend2/battleEffects.ts legend2AttackerBpBonus が効果名で処理する（DSL はそれと重ならないよう rk3 キーワードにした）。
 
 function dankiBonus(state: GameState, ownerId: PlayerId, self: CardInstance, opponentOwner: PlayerId, other: CardInstance): number {
-  if (self.cardId !== "RK-052") return 0;
+  if (self.cardId !== "RK-052" || !fieldNamedTextLive(state, self)) return 0;
   const enemyBattle = state.players[opponent(ownerId)].battle;
   if (enemyBattle.some((c) => isUnitCard(state, c.cardId) && featuresOf(state, opponent(ownerId), c).includes("メカ"))) return 0;
   if (!isUnitCard(state, other.cardId) || !rk1IsSmallNow(state, other)) return 0;

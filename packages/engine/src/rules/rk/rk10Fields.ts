@@ -9,6 +9,7 @@
  * - `rk10WolfBlocks`: RK-206 ウルフオルフェノク【望まない争い】（core/legalActions.ts・core/applyAction.ts）。
  * - `RK10_GARAI_SP1_RULE`: RK-191 ガライ【ガライソード】の「このターン、これはSP1になる」の記録。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
@@ -115,7 +116,7 @@ export function rk10ElasmoHoldReduction(state: Pick<GameState, "players">, playe
  * そのターン中はアタックすることができない。また、ストライクを1度でも行った場合、そのターン中はストライクすることができない。」（atwiki/page-926）
  */
 export function rk10WolfBlocks(state: Pick<GameState, "players">, playerId: PlayerId, action: "attack" | "strike"): boolean {
-  if (!PLAYERS.some((pid) => fieldOf(state, pid).some((c) => isSameCardIdentity(c.cardId, "RK-206")))) return false;
+  if (!PLAYERS.some((pid) => fieldOf(state, pid).some((c) => isSameCardIdentity(c.cardId, "RK-206") && fieldNamedTextLive(state, c)))) return false;
   const rule = action === "attack" ? TURN_ATTACKED_RULE : TURN_STRUCK_RULE;
   return getPlayerModifiers(state.players[playerId]).some((m) => m.kind === "rule" && m.ruleId === rule && m.scope === "turn");
 }

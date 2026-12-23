@@ -14,6 +14,7 @@
  * - `trackRk12UnitHolds`: このターン自軍ユニットがホールドされたかの記録（RK-240・RK-247。core/applyAction.ts の後処理）。
  * 継続効果の判定は rules/rk/rk12Fields.ts。構成は rules/rk/rk11UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
@@ -791,7 +792,7 @@ export function rk12MarkHeldEntry(state: GameState, playerId: PlayerId, card: Ca
   ) {
     next = addTurnPayload(next, playerId, WAKE_UP_ENTRY_RULE, "RK-239", { instanceId: card.instanceId });
   }
-  if (isSameCardIdentity(card.cardId, "RK-243")) next = addTurnPayload(next, playerId, DRAGON_KICK_ENTRY_RULE, "RK-243", { instanceId: card.instanceId });
+  if (isSameCardIdentity(card.cardId, "RK-243") && fieldNamedTextLive(next, card)) next = addTurnPayload(next, playerId, DRAGON_KICK_ENTRY_RULE, "RK-243", { instanceId: card.instanceId });
   return next;
 }
 

@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 /**
  * 「選択を伴う能動効果」で、テキストパターン照合では受動扱いになり不発だった
@@ -429,7 +430,7 @@ export function listKamenRideAbilityUnits(state: GameState, playerId: PlayerId):
   const player = state.players[playerId];
   const used = new Set(player.fieldAbilityUsedThisRush ?? []);
   return [...player.rush, ...player.battle]
-    .filter((c) => !used.has(c.instanceId) && cardHasKeyword(c.cardId, KAMEN_RIDE_KEYWORD))
+    .filter((c) => !used.has(c.instanceId) && cardHasKeyword(c.cardId, KAMEN_RIDE_KEYWORD) && fieldNamedTextLive(state, c))
     .filter(() => kamenRideDeployTargets(state, playerId).length > 0)
     .map((c) => c.instanceId);
 }

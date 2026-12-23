@@ -12,6 +12,7 @@
  * 継続効果の判定（RK-317・RK-320 の※・RK-325・RK-327・RK-332・RK-334）は rules/rk/rk16Fields.ts。
  * 構成は rules/rk/rk15UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
@@ -416,7 +417,7 @@ export function applyRk16StrikeDamageTriggers(state: GameState, pending: Pending
   if (rk16StrikesReceived(state, defenderId) < 2) return state;
   let next = state;
   for (const card of next.players[defenderId].battle) {
-    if (!isSameCardIdentity(card.cardId, "RK-320")) continue;
+    if (!isSameCardIdentity(card.cardId, "RK-320") || !fieldNamedTextLive(next, card)) continue;
     next = openOrQueue(next, confirmChoice({ playerId: defenderId, phasePlayerId: pending.battlePhasePlayer, sourceInstanceId: card.instanceId }, "RK-320", BLAST_EFFECT_ID));
   }
   return next;
@@ -873,11 +874,11 @@ export function tryRk16OnEnterBattle(state: GameState, playerId: PlayerId, card:
     if (vehicle && isSameCardIdentity(vehicle.cardId, "RK-325")) next = openIxaPod(next, playerId, vehicle);
   }
   const self = next.players[playerId].battle.find((c) => c.instanceId === card.instanceId) ?? card;
-  if (isSameCardIdentity(card.cardId, "RK-318")) next = openBrokenFang(next, playerId, self);
-  if (isSameCardIdentity(card.cardId, "RK-321")) next = openSnakingDeathBreak(next, playerId, self);
+  if (isSameCardIdentity(card.cardId, "RK-318") && fieldNamedTextLive(next, card)) next = openBrokenFang(next, playerId, self);
+  if (isSameCardIdentity(card.cardId, "RK-321") && fieldNamedTextLive(next, card)) next = openSnakingDeathBreak(next, playerId, self);
   if (isSameCardIdentity(card.cardId, "RK-329")) next = openGiantPress(next, playerId, self);
-  if (isSameCardIdentity(card.cardId, "RK-331")) next = openAmazingKick(next, playerId, self);
-  if (isSameCardIdentity(card.cardId, "RK-332")) next = openWish(next, playerId, self, battleBeforeEnter);
+  if (isSameCardIdentity(card.cardId, "RK-331") && fieldNamedTextLive(next, card)) next = openAmazingKick(next, playerId, self);
+  if (isSameCardIdentity(card.cardId, "RK-332") && fieldNamedTextLive(next, card)) next = openWish(next, playerId, self, battleBeforeEnter);
   return next;
 }
 

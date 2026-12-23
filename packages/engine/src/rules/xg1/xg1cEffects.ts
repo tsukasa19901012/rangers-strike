@@ -14,6 +14,7 @@
  *   - `xg1ForcedAttackFilter`: XG1-053 の「可能なら追加でアタックする」（core/legalActions.ts getLegalActions）。
  * 継続効果（XG1-043 のアタック先・XG1-044 のコマンドゾーンから出す・XG1-045 の特徴・XG1-058 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { allCategorySetsMatch } from "../categoryMatch";
 import { collectXg1eTurnEndQueue, openXg1eTurnEndEntry } from "./xg1eEffects";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -144,7 +145,7 @@ export function xg1cAfterBattle(
     });
   }
   for (const [ownerId, card] of [[pending.attackerPlayerId, r.attacker], [r.defenderOwner, r.defender]] as const) {
-    if (!isSameCardIdentity(card.cardId, "XG1-053")) continue;
+    if (!isSameCardIdentity(card.cardId, "XG1-053") || !fieldNamedTextLive(state, card)) continue;
     const won = ownerId === pending.attackerPlayerId && !pending.effectBattle && r.defenderDestroyed && !r.attackerDestroyed;
     steps.push((s) => {
       if (!zoneOfField(s, ownerId, card.instanceId)) return s;
@@ -164,7 +165,7 @@ export function xg1cAfterBattle(
 export function xg1ForcedAttackFilter(state: GameState, actions: GameAction[]): GameAction[] {
   if (state.phase !== "battle" || state.pendingEffectChoice) return actions;
   const pid = state.activePlayer;
-  const forced = state.players[pid].battle.filter((c) => isSameCardIdentity(c.cardId, "XG1-053") && hasBakiBakiExtraAttackOnly(state, pid, c.instanceId));
+  const forced = state.players[pid].battle.filter((c) => isSameCardIdentity(c.cardId, "XG1-053") && fieldNamedTextLive(state, c) && hasBakiBakiExtraAttackOnly(state, pid, c.instanceId));
   if (forced.length === 0) return actions;
   const ids = new Set(forced.map((c) => c.instanceId));
   const attacks = actions.filter((a) => a.type === "battle" && a.playerId === pid && ids.has(a.attackerInstanceId));
@@ -406,8 +407,8 @@ function heldThisTurn(state: GameState, ownerId: PlayerId): string[] {
 export function collectXg1TurnEndQueue(state: GameState, endingPlayerId: PlayerId): string[] {
   const out: string[] = [];
   const otherId = opponent(endingPlayerId);
-  for (const c of fieldUnits(state, otherId)) if (isSameCardIdentity(c.cardId, "XG1-052")) out.push(`fire:${c.instanceId}`);
-  for (const c of fieldUnits(state, endingPlayerId)) if (isSameCardIdentity(c.cardId, "XG1-053")) out.push(`burn:${c.instanceId}`);
+  for (const c of fieldUnits(state, otherId)) if (isSameCardIdentity(c.cardId, "XG1-052") && fieldNamedTextLive(state, c)) out.push(`fire:${c.instanceId}`);
+  for (const c of fieldUnits(state, endingPlayerId)) if (isSameCardIdentity(c.cardId, "XG1-053") && fieldNamedTextLive(state, c)) out.push(`burn:${c.instanceId}`);
   // XG1-098【ポイズンアンカー】（rules/xg1/xg1eEffects.ts）。
   out.push(...collectXg1eTurnEndQueue(state));
   return out;

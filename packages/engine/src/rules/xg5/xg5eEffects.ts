@@ -3,6 +3,7 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（BP・SP・アタックできない相手・本来の BP のバトル・カテゴリの追加・可能ならバトルエリアに出る・
  * XG5-087 のバトルフェイズ終了時の選択）は rules/xg5/xg5Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
@@ -78,13 +79,13 @@ function despairStriker(before: GameState, after: GameState): { pid: PlayerId; s
   const strike = strikeOf(before);
   if (strike) {
     const striker = fieldCards(before, strike.strikerPlayerId).find((c) => c.instanceId === strike.strikerInstanceId);
-    return striker && isSameCardIdentity(striker.cardId, "XG5-081") ? { pid: strike.strikerPlayerId, striker, phasePlayerId: strike.battlePhasePlayer } : null;
+    return striker && isSameCardIdentity(striker.cardId, "XG5-081") && fieldNamedTextLive(before, striker) ? { pid: strike.strikerPlayerId, striker, phasePlayerId: strike.battlePhasePlayer } : null;
   }
   const fresh = after.log.slice(before.log.length);
   for (const pid of ["player1", "player2"] as const) {
     if (!fresh.some((l) => l.startsWith(`${pid}|strike|XG5-081|`))) continue;
     const striker = fieldCards(after, pid).find((c) => isSameCardIdentity(c.cardId, "XG5-081")) ?? fieldCards(before, pid).find((c) => isSameCardIdentity(c.cardId, "XG5-081"));
-    if (striker) return { pid, striker, phasePlayerId: pid };
+    if (striker && fieldNamedTextLive(before, striker)) return { pid, striker, phasePlayerId: pid };
   }
   return null;
 }

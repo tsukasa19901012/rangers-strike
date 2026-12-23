@@ -7,6 +7,7 @@
  *   それぞれの処理（rules/legend3/restrictions.ts・rules/operationCounters.ts・rules/turnEndingEffects.ts・core/applyAction.ts）から呼ぶ。
  * 構成は rules/legend1/set7NamedEffectsC.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../../dsl/zordBridge";
 import { canonicalCardName } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -216,7 +217,7 @@ export function set8CDefenderBlocksAttack(
   if (attackerPlayerId === defenderPlayerId) return false;
   if (turnPlayerOf(state) === defenderPlayerId) return false;
   const owner = state.players[defenderPlayerId];
-  if (!owner.battle.some((c) => c.cardId === "RS-578")) return false;
+  if (!owner.battle.some((c) => c.cardId === "RS-578" && fieldNamedTextLive(state, c))) return false;
   if (canonicalCardName(cardName(state.definitions, defender.cardId)) === canonicalCardName("レジェンドマジグリーンRA")) return false;
   if (!isSmallUnitNow(state, defenderPlayerId, defender)) return false;
   return unitFeatures(state, defenderPlayerId, defender).includes("魔法");

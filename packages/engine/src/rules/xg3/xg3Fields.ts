@@ -5,6 +5,7 @@
  * - `isXg3StackedUnderUnitCard`: XG3-004 芋長の芋ヨーカン・XG3-010 ジークジェンヌ（ユニットの下に重ね、ユニットでなくなるとき捨札。rules/rk/rk1Features.ts）。
  * - `xg3FieldBpBonus`: BP の増減（rules/fieldAuras.ts）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
@@ -47,11 +48,11 @@ export function xg3FieldBpBonus(state: View, playerId: PlayerId, instance: CardI
   if (role === "general") {
     bonus += 3000 * stackedCount(instance, IMOYOKAN_CARD_ID);
     if (instance.commandHeld && isSameCardIdentity(instance.cardId, MAX_LINER_CARD_ID)) bonus -= 2000;
-    if (isSameCardIdentity(instance.cardId, JUMA_HUNTER_CARD_ID) && enemyUnitPrinted(state, playerId, (d) => (d.features ?? []).includes("獣"))) bonus += 2000;
+    if (isSameCardIdentity(instance.cardId, JUMA_HUNTER_CARD_ID) && fieldNamedTextLive(state, instance) && enemyUnitPrinted(state, playerId, (d) => (d.features ?? []).includes("獣"))) bonus += 2000;
     bonus += abareMaxBonus(state, playerId, instance);
     for (const b of turnBuffsOf(state, instance.instanceId)) bonus += b.bp ?? 0;
     // XG3-051 仮面ライダー王蛇【ここが祭りの場所か】特徴「仮面ライダー」を持つオモテ向きの敵軍パワー1枚につき BP+1000（印刷の特徴。atwiki/page-1915）。
-    if (isSameCardIdentity(instance.cardId, "XG3-051")) {
+    if (isSameCardIdentity(instance.cardId, "XG3-051") && fieldNamedTextLive(state, instance)) {
       bonus += 1000 * state.players[opponent(playerId)].power.filter((c) => !c.faceDown && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("仮面ライダー")).length;
     }
     // XG3-052 オックスオルフェノク【強力無双の怪腕】自軍ターン中 BP+2000（atwiki/page-1916）。
@@ -188,7 +189,7 @@ export function xg3EffectiveSp(state: View, playerId: PlayerId, instance: CardIn
     const vehicle = [...p.battle, ...p.rush].find((c) => c.instanceId === instance.mountedOnInstanceId);
     if (vehicle && isSameCardIdentity(vehicle.cardId, "XG3-077")) sp = Math.max(sp, 1);
   }
-  if (isSameCardIdentity(instance.cardId, JUMA_HUNTER_CARD_ID) && enemyUnitPrinted(state, playerId, (d) => (cardCategories(d) as string[]).includes("DA"))) {
+  if (isSameCardIdentity(instance.cardId, JUMA_HUNTER_CARD_ID) && fieldNamedTextLive(state, instance) && enemyUnitPrinted(state, playerId, (d) => (cardCategories(d) as string[]).includes("DA"))) {
     return Math.max(sp, 1);
   }
   return sp;
@@ -208,7 +209,7 @@ function turnBuffsOf(state: View, instanceId: string) {
 function abareMaxBonus(state: View, playerId: PlayerId, instance: CardInstance): number {
   const own = state.players[playerId].battle;
   if (!own.some((c) => c.instanceId === instance.instanceId)) return 0;
-  const solo = (battle: CardInstance[]) => battle.length === 1 && isSameCardIdentity(battle[0]!.cardId, ABARE_MAX_CARD_ID);
+  const solo = (battle: CardInstance[]) => battle.length === 1 && isSameCardIdentity(battle[0]!.cardId, ABARE_MAX_CARD_ID) && fieldNamedTextLive(state, battle[0]!);
   let bonus = 0;
   if (solo(own)) bonus += 2000;
   if (solo(state.players[opponent(playerId)].battle)) bonus -= 2000;

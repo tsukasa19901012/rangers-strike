@@ -13,6 +13,7 @@
  * - `xg5NotSelectable`: XG5-041【兄妹の絆】（keywords/effectTargetability.ts）。
  * - `xg5EffectiveSp`: XG5-051 ※・XG5-054【歩く完全ライダー図鑑】（rules/legend3/fieldEffects.ts）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import { cardNameContains } from "@rangers-strike/cards";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
@@ -94,7 +95,7 @@ export function xg5TurnPlayer(state: Pick<GameState, "pendingStrike" | "pendingB
  */
 export function xg5BlocksOwnTurnHold(state: GameState, playerId: PlayerId): boolean {
   if (xg5TurnPlayer(state) !== playerId) return false;
-  return fieldOf(state, opp(playerId)).some((c) => isSameCardIdentity(c.cardId, "XG5-025"));
+  return fieldOf(state, opp(playerId)).some((c) => isSameCardIdentity(c.cardId, "XG5-025") && fieldNamedTextLive(state, c));
 }
 
 /** XG5-031 ゲキガゼル【ガゼル脚】「アタックかストライクを選ぶとき、可能なら敵軍ユニットにアタックする」を得たユニットか（core/legalActions.ts）。 */
@@ -188,7 +189,7 @@ export function xg5EffectiveSp(
     const names = faceUp.map((c) => nameOf(state, c.cardId));
     if (["カブト", "ザビー", "ドレイク", "サソード"].every((k) => names.some((n) => cardNameContains(n, k)))) return Math.max(sp, 1);
   }
-  if (isSameCardIdentity(instance.cardId, "XG5-054")) {
+  if (isSameCardIdentity(instance.cardId, "XG5-054") && fieldNamedTextLive(state, instance)) {
     const counts = new Map<string, number>();
     for (const c of faceUp) {
       if (!(state.definitions[c.cardId]?.features ?? []).includes("仮面ライダー")) continue;

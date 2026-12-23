@@ -7,6 +7,7 @@
  *   （rules/legend3/fieldEffects.ts・rules/fieldAuras.ts・rules/resist.ts）。
  * - `rm3StaysInBattleAtStart`: RM-052 ビートルーダー【マグネアタッチメント】（rules/startPhase.ts）。
  */
+import { namedTextNegatedByPrintedFeatures } from "../legend1/set6NamedEffects348";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { listRideWithoutRcFeatures } from "../../dsl/promotedKeywordBridge";
@@ -36,8 +37,8 @@ export function rm3AreaHasName(state: Pick<GameState, "players" | "definitions">
  * ownerId のラッシュエリアに老師グルがあるか（追加されるのは自軍のユニット・ビークルだけ。ユーザー決定 2026-10-19「自軍だけ」、
  * docs/rules/README.md §5.7 n。カード評価「相手にも特徴を追加できる」は採らない）。
  */
-export function rm3GuruActive(state: Pick<GameState, "players">, ownerId: PlayerId): boolean {
-  return state.players[ownerId].rush.some((c) => isSameCardIdentity(c.cardId, GURU_CARD_ID));
+export function rm3GuruActive(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId): boolean {
+  return state.players[ownerId].rush.some((c) => isSameCardIdentity(c.cardId, GURU_CARD_ID) && !namedTextNegatedByPrintedFeatures(state, ownerId, c));
 }
 
 /** ownerId の features（今の特徴）を持つユニット・ビークルに、RM-058 で「昆虫」が追加されるか（自軍の老師グルだけを見る）。 */

@@ -2,6 +2,7 @@
  * クロスギャザー XG2-021〜XG2-041（重騎士〜スーパーシンケンイエロー）のカード固有の効果（cardSpec XG2-021-041 の監査）。
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-028・029 の SP・BP、XG2-031 の BP、XG2-038 のアタック先等）は rules/xg2/xg2Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitEffectiveCategories as unitEffectiveCategoriesSafe, unitSizeOf } from "../../core/catalog";
@@ -389,7 +390,7 @@ xg2Hook("unitLeftZone", (state, event) => {
   const phasePlayerId = event.phasePlayerId ?? turnPlayerOf(state);
   if (event.toZone === "discard" && event.battleOpponentInstanceId) {
     const killer = findField(next, killerOwner, event.battleOpponentInstanceId);
-    if (killer && isSameCardIdentity(killer.cardId, "XG2-026") && (hasBattleNcEffect(killer, GEKIRYU_MARK) || hasBattleNcEffect(killer, GEKIRYU_NC_EFFECT_ID))) {
+    if (killer && isSameCardIdentity(killer.cardId, "XG2-026") && fieldNamedTextLive(next, killer) && (hasBattleNcEffect(killer, GEKIRYU_MARK) || hasBattleNcEffect(killer, GEKIRYU_NC_EFFECT_ID))) {
       next = openAfter(next, confirmChoice({ playerId: killerOwner, phasePlayerId, sourceInstanceId: killer.instanceId }, "XG2-026", GEKIRYU_EFFECT_ID));
     }
   }
@@ -616,7 +617,7 @@ xg2Hook("strikeDamage", (state, pending) => {
   const victim = opponent(pending.strikerPlayerId);
   if (state.activePlayer !== pending.strikerPlayerId) return state;
   let next = state;
-  for (const db of next.players[victim].rush.filter((c) => isSameCardIdentity(c.cardId, "XG2-033") && !c.commandHeld)) {
+  for (const db of next.players[victim].rush.filter((c) => isSameCardIdentity(c.cardId, "XG2-033") && fieldNamedTextLive(next, c) && !c.commandHeld)) {
     next = openAfter(next, confirmChoice({ playerId: victim, phasePlayerId: pending.battlePhasePlayer, sourceInstanceId: db.instanceId }, "XG2-033", BARRIER_EFFECT_ID));
   }
   return next;

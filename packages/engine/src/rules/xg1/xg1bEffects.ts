@@ -5,6 +5,7 @@
  * - `xg1bOnAttackDeclared`: XG1-030【キラークロー】（ウイングでアタックするとき。core/applyAction.ts の attack）。
  * 継続効果（XG1-021 のアタック先・XG1-026 の SP・XG1-031 の手札のカテゴリ・XG1-033 の DA）は rules/xg1/xg1Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -196,11 +197,11 @@ export function xg1bOnAttackDeclared(state: GameState, playerId: PlayerId, attac
   const card = state.players[playerId].rush.find((c) => c.instanceId === attackerInstanceId);
   if (!card) return state;
   const sp1Card = Object.keys(WING_NC_SP1_CARDS).find((id) => isSameCardIdentity(card.cardId, id));
-  if (sp1Card) {
+  if (sp1Card && fieldNamedTextLive(state, card)) {
     const next = grantSp1ToRushUnit(state, playerId, attackerInstanceId);
     return { ...next, log: [...next.log, logFor(next, playerId, sp1Card, WING_NC_SP1_CARDS[sp1Card]!)] };
   }
-  if (!isSameCardIdentity(card.cardId, "XG1-030")) return state;
+  if (!isSameCardIdentity(card.cardId, "XG1-030") || !fieldNamedTextLive(state, card)) return state;
   const boosted = patchPlayer(state, playerId, (p) => ({
     ...p,
     rush: p.rush.map((c) => (c.instanceId === attackerInstanceId ? { ...c, bpModifier: (c.bpModifier ?? 0) + 2000 } : c)),
@@ -417,7 +418,7 @@ export function openXg1bSakanamaru(state: GameState, move: MoveRef): GameState |
   const unit = state.players[move.playerId].rush.find((c) => c.instanceId === move.instanceId);
   if (!unit || !rk1IsSmallNow(state, unit)) return null;
   const ownerId = opponent(move.playerId);
-  const gold = state.players[ownerId].rush.find((c) => isSameCardIdentity(c.cardId, "XG1-038"));
+  const gold = state.players[ownerId].rush.find((c) => isSameCardIdentity(c.cardId, "XG1-038") && fieldNamedTextLive(state, c));
   if (!gold) return null;
   const choice = confirmOptions({ playerId: ownerId, phasePlayerId: move.playerId, sourceInstanceId: gold.instanceId }, gold.cardId, SAKANAMARU_EFFECT_ID, ["accept"], true, {
     selectedInstanceIds: [move.instanceId],

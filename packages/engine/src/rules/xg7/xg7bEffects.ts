@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { queueEffectEnteredBattle } from "../effectEnteredBattle";
@@ -211,7 +212,7 @@ export function xg7bOnAttackWin(state: GameState, before: GameState, attackerId:
   if (isCard(attacker.cardId, "XG7-037") && rk1IsSmallNow(before, defender) && defenderBp % 1000 === 500) {
     next = applyDamageToPlayer(next, defenderOwner, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   }
-  if (isCard(attacker.cardId, "XG7-025") && hasFlag(next, WINGS_FLAG, attackerId, attacker.instanceId)) {
+  if (isCard(attacker.cardId, "XG7-025") && fieldNamedTextLive(next, attacker) && hasFlag(next, WINGS_FLAG, attackerId, attacker.instanceId)) {
     const row = before.players[defenderOwner].battle;
     const at = row.findIndex((c) => c.instanceId === defenderInstanceId);
     const ids = [row[at - 1], row[at + 1]]
@@ -487,7 +488,7 @@ export function isXg7bBattleToRushTrigger(card: CardInstance): boolean {
 }
 
 export function tryXg7bBattleToRush(state: GameState, playerId: PlayerId, card: CardInstance, phasePlayerId: PlayerId): GameState {
-  if (!isCard(card.cardId, "XG7-033") || card.commandHeld) return state;
+  if (!isCard(card.cardId, "XG7-033") || !fieldNamedTextLive(state, card) || card.commandHeld) return state;
   if (!state.players[playerId].rush.some((c) => c.instanceId === card.instanceId)) return state;
   return openAfter(state, selectOne({ playerId, phasePlayerId, sourceInstanceId: card.instanceId }, "XG7-033", REVENGE_EFFECT_ID, [card.instanceId], true));
 }
@@ -901,7 +902,7 @@ const RIDER_WAR_EFFECT_ID = "xg7042_rider_war";
 
 export function collectXg7bTurnEndQueue(state: GameState, endingPlayerId: PlayerId): string[] {
   return areaCards(state, endingPlayerId)
-    .filter((c) => isCard(c.cardId, "XG7-041") || isCard(c.cardId, "XG7-042"))
+    .filter((c) => isCard(c.cardId, "XG7-041") || (isCard(c.cardId, "XG7-042") && fieldNamedTextLive(state, c)))
     .map((c) => `${isCard(c.cardId, "XG7-041") ? "exile" : "search"}:${c.instanceId}`);
 }
 

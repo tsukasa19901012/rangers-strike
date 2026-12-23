@@ -2,6 +2,7 @@
  * プロモーションカード PK・PM・SM・SK のカード固有の効果（cardSpec PROMO1-PK-SK の監査）。
  * 起点は DSL の grant_keyword（`promo::<ID>::name`。rules/promo/promoRegistry.ts）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -120,7 +121,7 @@ registerPromoBattleDestroy(
   (state, winnerId, winnerInstanceId, defeated) => {
     if (turnPlayerOf(state) !== winnerId) return [];
     const winner = fieldUnits(state, winnerId).find((c) => c.instanceId === winnerInstanceId);
-    if (!winner || !isSameCardIdentity(winner.cardId, JIRAIYA_ID)) return [];
+    if (!winner || !isSameCardIdentity(winner.cardId, JIRAIYA_ID) || !fieldNamedTextLive(state, winner)) return [];
     const features = getDefinition(state.definitions, defeated.cardId)?.features ?? [];
     if (features.length !== 2) return [];
     return [{ kind: MAKKO_POWER, playerId: winnerId, sourceInstanceId: winnerInstanceId, phasePlayerId: winnerId, data: { f1: features[0], f2: features[1], sourceCardId: winner.cardId } }];
@@ -265,7 +266,7 @@ const FAMME_ID = "SK-003";
 registerPromoAttackStrikeBlock((state, playerId, unit) => {
   const fammeOwner = opponent(playerId);
   if (state.phase !== "battle" || turnPlayerOf(state) !== playerId) return false;
-  if (!state.players[fammeOwner].battle.some((c) => isSameCardIdentity(c.cardId, FAMME_ID))) return false;
+  if (!state.players[fammeOwner].battle.some((c) => isSameCardIdentity(c.cardId, FAMME_ID) && fieldNamedTextLive(state, c))) return false;
   if (!state.players[playerId].command.some((c) => c.commandHeld)) return false;
   if (getDefinition(state.definitions, unit.cardId)?.type !== "unit" || !isSmallUnitNow(state, playerId, unit)) return false;
   return unitFeatures(state, playerId, unit).includes("男");

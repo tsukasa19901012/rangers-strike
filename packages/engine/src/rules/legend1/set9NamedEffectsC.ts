@@ -7,6 +7,7 @@
  *   ジョイントコンビネーション R）は、それぞれの処理から呼ぶ。
  * 構成は rules/legend1/set8NamedEffectsC.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { canonicalCardName, getJointRNamedEffect, getUnitEffectBlock } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, cardCategories } from "../../core/catalog";
@@ -420,7 +421,7 @@ export function trySet9COnComboEnter(
     next = grantSp1ToBattleUnit(next, playerId, card.instanceId);
   }
   // RS-654: 「レッドファルコン」からコンビネーションするときはナンバーに関係なく発動する（2nd も同名。R-DECK-04）。
-  if (card.cardId === "RS-654" && sameName(state, left.cardId, "レッドファルコン")) {
+  if (card.cardId === "RS-654" && fieldNamedTextLive(state, card) && sameName(state, left.cardId, "レッドファルコン")) {
     next = startTeaching(next, playerId, card.instanceId);
     if (next.pendingEffectChoice) return next;
   }
