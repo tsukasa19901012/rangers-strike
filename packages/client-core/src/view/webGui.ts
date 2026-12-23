@@ -34,7 +34,7 @@ export const WEB_MIN_PORTRAIT: Viewport = { width: 360, height: 640 };
  * The match screen goes shorter than that: inside Safari's bars an iPhone SE leaves about 375x553 (2nd/3rd) or
  * 320x454 (1st, 360x511 logical). Below WEB_MIN_PORTRAIT.height the bars around the board are thinner (PORTRAIT_SHORT).
  */
-const MATCH_MIN_PORTRAIT_H = 480;
+export const MATCH_MIN_PORTRAIT_H = 480;
 
 /** Board rows of the web match screen: both players' command zones are open cards. */
 export const WEB_GUI_ROWS: readonly GuiRowDef[] = [

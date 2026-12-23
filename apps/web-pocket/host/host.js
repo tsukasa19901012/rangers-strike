@@ -29,6 +29,8 @@ const MIN_H = 640;
 const MAX_W = 1680;
 const MAX_H = 1050;
 const PORTRAIT_W = [360, 600];
+/** Least logical height of an upright phone's page. The guest names it per screen ("rs.minHeight": the match goes lower). */
+let portraitMinH = 640;
 const OVERLAY = "pocket.overlay";
 const PSM_8888 = 3;
 const IMG_FLAG_LINEAR = 2;
@@ -70,12 +72,16 @@ function fail(error) {
  * Logical viewport for the window. Landscape: CSS px, at least MIN, at most
  * MAX (the canvas is CSS-scaled outside that range). Portrait (phones held
  * upright): a narrow logical width, PORTRAIT_W[0]..[1], and the window's
- * aspect; the app switches to its stacked phone layout.
+ * aspect; the app switches to its stacked phone layout. A phone too short for
+ * the screen (inside Android Chrome's bars, 360x560 say) gets a wider page at
+ * portraitMinH, scaled down, so that the bottom is not cut off.
  */
 function viewportFor(cssW, cssH) {
   if (cssW < cssH) {
     const w = Math.max(PORTRAIT_W[0], Math.min(PORTRAIT_W[1], Math.round(cssW)));
-    return { w, h: Math.round((w * cssH) / cssW) };
+    const h = Math.round((w * cssH) / cssW);
+    if (h >= portraitMinH) return { w, h };
+    return { w: Math.min(portraitMinH - 1, Math.round((portraitMinH * cssW) / cssH)), h: portraitMinH };
   }
   const up = Math.max(MIN_W / cssW, MIN_H / cssH, 1);
   let w = cssW * up;
@@ -180,6 +186,10 @@ async function start() {
         fields = msg.fields || [];
         placeFields();
       } else if (msg && msg.type === "rs.actions") setActions(msg.actions || []);
+      else if (msg && msg.type === "rs.minHeight" && msg.height > 0 && msg.height !== portraitMinH) {
+        portraitMinH = msg.height;
+        pendingResize = true;
+      }
     } catch {
       // not ours
     }

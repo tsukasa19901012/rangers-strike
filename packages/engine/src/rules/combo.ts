@@ -943,6 +943,54 @@ export function resolveEnterBattleEffects(
   return emitUnitEnteredBattleEffects(state, playerId, card, battlePosition, options);
 }
 
+/**
+ * 出たユニットが、出たときの処理の途中で場を離れていた（自分の効果で自分をラッシュエリアや手札に戻した等）ときの続き。
+ * そのユニット自身の残りの処理（NC・JC・※）は行わないが、ほかのカードの「自軍ユニットがバトルエリアに出たとき」は
+ * 出た時点で発動しているので解決する（R-RES-03・R-SIM-01）。
+ * 2026-12-24 X の報告（12/15）: RS-203 で「獣」を得た RS-444 バトルケニアが【トロピカルダンス】で自分も戻すと、
+ * RS-029【勇気の魔法】でコマンドをリリースできなかった。
+ */
+export function resolveAllyEnterTriggersAfterLeave(
+  state: GameState,
+  playerId: PlayerId,
+  instanceId: string,
+  resumeFrom: EnterBattleResumeFrom | undefined,
+): ComboOutcome {
+  const card = findLeftCard(state, instanceId);
+  if (!card || state.winner) return { state, logs: [] };
+  const from = !resumeFrom || resumeFrom.startsWith("conditional") ? conditionalResumeIndex(resumeFrom) : Infinity;
+  const ownBattle = isOwnBattlePhase(state, playerId);
+  // 番号は resolveEnterBattleEffectsImpl の区切りと同じ（そこまでに解決した効果は繰り返さない）。
+  const steps: [number, (s: GameState) => GameState][] = [
+    [10, (s) => tryRk12OnEnterBattle(s, playerId, card, [])], // RK-239 ウエイクアップ！
+    [15, (s) => trySet8AOnEnterBattle(s, playerId, card, ownBattle)], // RS-521 スーパー戦隊魂・RS-523 臨気
+    [16, (s) => tryMereChameleonOnAllyEnterBattle(s, playerId, card, playerId)], // RS-504 獣人メレ
+    [18, (s) => tryResidentRushOnAllyEnterBattle(s, playerId, card)], // RS-436 激気 等
+  ];
+  let next = state;
+  for (const [index, resolve] of steps) {
+    if (index < from) continue;
+    next = resolve(next);
+    if (next.pendingEffectChoice) return { state: next, logs: [], enterResumeFrom: conditionalResumeMarker(index + 1, false) };
+  }
+  const courage = applyCourageMagicRelease(next, playerId, card);
+  return { state: courage.state, logs: courage.log ? [courage.log] : [] };
+}
+
+/** 場を離れたカードを、今あるゾーンから探す（重ねられた・除外されたカードも）。 */
+function findLeftCard(state: GameState, instanceId: string): CardInstance | undefined {
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    for (const zone of [p.battle, p.rush, p.hand, p.command, p.power, p.discard, p.deck, p.exile, p.operation]) {
+      for (const c of zone ?? []) {
+        const hit = c.instanceId === instanceId ? c : c.stackedCards?.find((x) => x.instanceId === instanceId);
+        if (hit) return { instanceId: hit.instanceId, cardId: hit.cardId };
+      }
+    }
+  }
+  return undefined;
+}
+
 /** コンボ選択後に戦闘進入解決を再開（攻撃/ストライクプロンプトの前）。 */
 export function continueEnterBattleEffects(
   state: GameState,
@@ -955,7 +1003,7 @@ export function continueEnterBattleEffects(
 
   const player = state.players[entry.playerId];
   const card = player.battle.find((c) => c.instanceId === entry.instanceId);
-  if (!card) return { state, logs: [] };
+  if (!card) return resolveAllyEnterTriggersAfterLeave(state, entry.playerId, entry.instanceId, entry.resumeEnterBattle.from);
 
   const battleBeforeEnter = entry.resumeEnterBattle.battleBeforeEnterInstanceIds
     .map((id) => player.battle.find((c) => c.instanceId === id))

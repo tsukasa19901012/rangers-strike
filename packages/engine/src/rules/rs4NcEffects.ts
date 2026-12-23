@@ -16,6 +16,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
  * - RS-208 キリンレンジャー【天時星・時間返し】（atwiki/page-119、grnrngr/faq-card-4 RS-208 Q1/Q5〜Q8）
  */
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
+import { applyCourageMagicRelease } from "./strikeReactions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import {
   cardCategories,
@@ -335,7 +336,11 @@ registerOptionalEffect(TIME_RETURN_EFFECT_ID, {
     };
     // やり直すときもバトルフェイズを終えてから移るので、「バトルフェイズを終えるとき」の効果は発動する（faq-card-4 RS-208 Q2）。
     // RS-432 隠流マキビシ（rules/legend1/set7NamedEffectsA.ts）・XG2-024・XG2-028 等（rules/xg2/xg2Core.ts）。
-    return applyXg2BattlePhaseEnd(applySet7ABattlePhaseEnd(restarted, playerId), playerId);
+    const rewound = applyXg2BattlePhaseEnd(applySet7ABattlePhaseEnd(restarted, playerId), playerId);
+    // これが出たときに発動していた RS-029【勇気の魔法】は、やり直しても解決する（R-RES-03・R-SIM-01）。
+    if (!state.deferredBattleEntry || !pending.sourceInstanceId) return rewound;
+    const courage = applyCourageMagicRelease(rewound, playerId, { instanceId: pending.sourceInstanceId, cardId: "RS-208" });
+    return courage.log ? { ...courage.state, log: [...courage.state.log, courage.log] } : courage.state;
   },
   cpuAccepts: () => false,
 });

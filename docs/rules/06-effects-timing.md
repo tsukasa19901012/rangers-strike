@@ -79,6 +79,7 @@
 「～にある間」などの期限がない限り、発動元が場を離れても効果は解決できる限り実行する。
 - 出典: `grnrngr/faq-card-2` RS-116「その効果を発動したユニットの有無に関わらず、その効果を解決できる限り実行してください」、RS-107 Q2、`atwiki/page-1869`「「このユニットが自軍エリアにある限り」などと期限が指定されていない限り…解決は行われる」
 - Web: https://www.grnrngr.com/documents/rangersstrike/faq/card_2.html , https://w.atwiki.jp/renst/pages/1869.html
+- 実装（2026-12-24 X の報告）: ✅ 修正: 出たユニットが自分の効果で自分を場から離すと、ほかのカードの「自軍ユニットがバトルエリアに出たとき」（RS-029【勇気の魔法】・RK-239・RS-436・RS-504・RS-521・RS-523）の残りが失われていた → `rules/combo.ts` `resolveAllyEnterTriggersAfterLeave` で続ける。離れたユニット自身の NC・JC・※ は行わない。テスト: `cardSpec/allyEnterAfterLeave.test.ts`、全 S ユニットは `sweep/courageMagicEveryEntryAllCards.test.ts`。
 
 #### R-RES-04 回数・空撃ち [wiki] `web照合済(2026-10-10)`
 「好きなだけ」「×回まで」の回数は解決中に決めてよい（事前宣言不要）。適切な対象がない状態での使用（空撃ち）は可能で、効果は不発。対象があるのに「0回」は「使わない」とみなす。対象を「0枚選ぶ」ことは可能だが、その後の処理は中断される。強制効果は対象があれば必ず選ぶ。
