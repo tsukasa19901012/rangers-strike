@@ -47,7 +47,7 @@ export function OperationPromptModal({
           ? "捨札から対象を選んでください"
           : "対象を選んでください"
       : pendingOp.targetType === "enemy_field_unit" ||
-          pendingOp.targetType === "enemy_battle_unit" ||
+          pendingOp.targetType === "enemy_l_unit" ||
           pendingOp.targetType === "enemy_field_unit_bp8000"
         ? "相手のユニットを選んでください"
         : "対象を選んでください";
