@@ -5,7 +5,8 @@
 import { fieldNamedTextLive } from "../namedTextLive";
 import { allCategorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardCategories, effectiveBp, effectiveCommandCategories, getDefinition } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
 import { patchPlayer } from "../playerPatches";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -189,7 +190,7 @@ function agito(before: GameState, after: GameState): GameState {
     if (prevUnits.length === 0 || fieldUnits(after, pid).some((c) => isUnit(after, c.cardId))) continue;
     if (!prevUnits.some((c) => unitFeatures(before, pid, c).includes("仮面ライダー"))) continue;
     const ids = after.players[pid].command
-      .filter((c) => !c.commandHeld && (effectiveCommandCategories(after.players[pid], after.definitions, c) as string[]).includes("MA"))
+      .filter((c) => !c.commandHeld && (currentCommandCategories(after, pid, c) as string[]).includes("MA"))
       .map((c) => c.instanceId);
     if (ids.length === 0) continue;
     next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: card.instanceId }, "XG4-053"), effectId: AGITO_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: true });
@@ -359,7 +360,8 @@ XG4_CONFIRMERS[AUTOVAJIN_EFFECT_ID] = (state, playerId) => {
     };
   });
   const log = logFor(state, playerId, "XG4-059", `${AUTOVAJIN_EFFECT_ID}:sent`);
-  const ids = next.players[playerId].command.filter((c) => isCard(c.cardId, "XG4-058")).map((c) => c.instanceId);
+  // 「オートバジンBM」のカード: 同じ名前のカードは別の弾にもある（名前で判定する）。
+  const ids = next.players[playerId].command.filter((c) => hasNameOrAlias(getDefinition(next.definitions, c.cardId), "オートバジンBM")).map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return {
     state: openNext(next, pending, { ...base(pendingBase(pending), "XG4-059"), effectId: AUTOVAJIN_BM_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: false }),

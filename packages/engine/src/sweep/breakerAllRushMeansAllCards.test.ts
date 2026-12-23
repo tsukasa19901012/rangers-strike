@@ -73,7 +73,10 @@ describe("ブレイカー × すべてのラッシュの手段", () => {
             players: { ...base.players, player1: { ...p1, rush: field, battle: [], hand: [], deck: [], discard: [], power: [], command: [], [zone]: [card] } },
           });
           expect(planEffectRush(make([mk(b.id)]), "player1", card, false, true)).toBeNull();
-          expect(planEffectRush(make([]), "player1", card, false, true)).not.toBeNull();
+          // 「※これは手札からしかラッシュできない」（XG6-035）は、手札以外からは同名がいなくても出せない（rules/rushFromHandOnly.ts）。
+          const plan = planEffectRush(make([]), "player1", card, false, true);
+          if (rushFromHandOnly(b.id) && zone !== "hand") expect(plan).toBeNull();
+          else expect(plan).not.toBeNull();
         });
       }
     }

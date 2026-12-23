@@ -157,6 +157,11 @@ describe("「ユニットでなくなるとき…その場に留まる」は、�
         // 見送ると、その離れ方の行き先へ離れる（対象にならない離れ方は場に残る）。
         const gone = route.run(stayBoard(c), unitId);
         const stayed = route.run(stayBoard(c), unitId, stayFinish(c.id, unitId));
+        // ロイヤルストレートフラッシュは「選ばれたユニットが持つ効果名を持たないテキストは無効」なので、※の「留まる」は使えない。
+        if (route.name.startsWith("XG5-058") && ["XG2-042", "XP-005", "XG6-031"].includes(c.id)) {
+          expect(fieldOf(stayed, unitId)).not.toBe("battle");
+          return;
+        }
         if (!moved(gone, unitId) && fieldOf(stayed, unitId) === "battle" && !stayed.log.some((l) => l.includes(c.id))) return; // 対象にならない
         reached++;
         expect(fieldOf(stayed, unitId)).toBe("battle");

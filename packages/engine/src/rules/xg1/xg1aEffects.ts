@@ -12,7 +12,7 @@ import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent } from "../../core/helpers";
 import { sharesCardName } from "../../core/cardNames";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
@@ -232,7 +232,7 @@ const DREAM_GALAXY_EFFECT_ID = "xg1_005_dream_galaxy";
 function commandCategoryKinds(state: GameState, playerId: PlayerId): number {
   const p = state.players[playerId];
   const cats = new Set<string>();
-  for (const c of p.command) for (const cat of effectiveCommandCategories(p, state.definitions, c) as string[]) cats.add(cat);
+  for (const c of p.command) for (const cat of currentCommandCategories(state, playerId, c) as string[]) cats.add(cat);
   return cats.size;
 }
 

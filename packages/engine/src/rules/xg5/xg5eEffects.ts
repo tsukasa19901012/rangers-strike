@@ -3,6 +3,7 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（BP・SP・アタックできない相手・本来の BP のバトル・カテゴリの追加・可能ならバトルエリアに出る・
  * XG5-087 のバトルフェイズ終了時の選択）は rules/xg5/xg5Fields.ts。
  */
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -11,7 +12,7 @@ import { applyZorobTopDeckReveal } from "../batch06FieldEffects";
 import { recordReveal } from "../revealNotice";
 import { promoInterceptDeckReveal } from "../promo/promoRegistry";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardName, effectiveBp } from "../../core/catalog";
+import { currentCommandCategories, cardName, effectiveBp } from "../../core/catalog";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
 import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { applyDamageToPlayer } from "../damagePayment";
@@ -309,7 +310,7 @@ XG5_KEYWORDS["XG5-091::blast_end"] = (state, ctx) => {
   const next = addFlag(state, { kind: "xg5-091", playerId: ctx.playerId, turn: state.turn, target: self });
   const enemyId = opp(ctx.playerId);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => isSUnit(next, c) && (printedFeatures(next, c.cardId).includes("メカ") || fieldCategories(next, enemyId, c).includes("DA")) && selectableEnemy(next, ctx.playerId, "XG5-091", c))
+    .filter((c) => isSUnit(next, c) && (unitFeatures(next, enemyId, c).includes("メカ") || fieldCategories(next, enemyId, c).includes("DA")) && selectableEnemy(next, ctx.playerId, "XG5-091", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: next, detail: "xg5_091:sp1" };
   return { state: openAfter(next, selectOne(ctxBase(ctx), "XG5-091", BLAST_END, ids, true)), detail: BLAST_END };
@@ -327,7 +328,7 @@ CHOICE_SKIPPERS[BLAST_END] = simpleSkip();
 // XG5-092 ビジンダー【天使と悪魔】
 // 「自軍ターン中、これがバトルエリアに出たとき、自軍コマンドゾーンにあるカテゴリが1つだけなら、そのカテゴリごとに次の効果を発動できる⇒DAなら、敵軍Sユニットを
 //  1体選び、このユニットと選んだユニットを撃破する。DA以外なら、敵軍バトルエリアからSユニットを1体選び、持ち主のコマンドゾーンにホールド状態で置く
-//  （置けなければ捨札にする）。」（atwiki/page-2224）。コマンドのカテゴリは印刷されたカテゴリ（リリース・ホールドを問わない）。選ぶことが発動の宣言。
+//  （置けなければ捨札にする）。」（atwiki/page-2224）。コマンドのカテゴリは追加されたものを含むいまのカテゴリ（リリース・ホールドを問わない）。選ぶことが発動の宣言。
 
 const DEVIL = "xg5_092_devil";
 const ANGEL = "xg5_092_angel";
@@ -335,7 +336,7 @@ XG5_KEYWORDS["XG5-092::angel_devil"] = (state, ctx) => {
   const pid = ctx.playerId;
   const self = ctx.triggerSourceInstanceId;
   if (xg5TurnPlayer(state) !== pid || !self || !findField(state, pid, self)) return { state, detail: "xg5_092:no_effect" };
-  const cats = new Set(state.players[pid].command.flatMap((c) => printedCategories(state, c.cardId)));
+  const cats = new Set<string>(state.players[pid].command.flatMap((c) => currentCommandCategories(state, pid, c)));
   if (cats.size !== 1) return { state, detail: "xg5_092:categories" };
   const enemyId = opp(pid);
   const da = cats.has("DA");
@@ -367,7 +368,7 @@ const DBP_FIRST = "xg5_093_first";
 const DBP_SECOND = "xg5_093_second";
 const DBP_TARGET = "xg5_093_target";
 function humanoids(state: GameState, playerId: PlayerId): string[] {
-  return fieldUnits(state, playerId).filter((c) => isUnit(state, c) && printedFeatures(state, c.cardId).includes("人型")).map((c) => c.instanceId);
+  return fieldUnits(state, playerId).filter((c) => isUnit(state, c) && unitFeatures(state, playerId, c).includes("人型")).map((c) => c.instanceId);
 }
 XG5_KEYWORDS["XG5-093::double_brother"] = (state, ctx) => {
   const ids = humanoids(state, ctx.playerId);

@@ -1,3 +1,4 @@
+import { unitEffectiveCategories } from "../core/catalog";
 import { fieldNamedTextLive } from "../rules/namedTextLive";
 import { isLargeUnitOnField, isSmallUnitOnField } from "../rules/unitNow";
 import { xg6GrantsBlast } from "../rules/xg6/xg6Fields";
@@ -143,7 +144,8 @@ export function taxisSpFloor(
   if (!def || def.type !== "unit") return 0;
   // ルール: R-KW-TAKUS-01 — 対象は指定カテゴリを持つ「S ユニット」だけ。
   if (!isSmallUnitOnField(state, instance)) return 0;
-  if (!cardCategories(def).includes(taxisCategory)) return 0;
+  // 効果で追加されたカテゴリ（XG5-096 ギルの笛の音の DA 等）も数える。
+  if (!unitEffectiveCategories(state, playerId, instance, "battle").includes(taxisCategory)) return 0;
   return 1;
 }
 

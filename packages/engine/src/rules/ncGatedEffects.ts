@@ -52,6 +52,7 @@ export function comboFromNamedPartner(
   named: OnAttackNamed,
   leftNeighborCardId: string | undefined,
   leftNeighborCategories?: readonly string[],
+  leftNeighborFeatures?: readonly string[],
 ): boolean {
   if (!leftNeighborCardId) return false;
   const ids = partnerCardIds(named);
@@ -64,7 +65,8 @@ export function comboFromNamedPartner(
   }
   const feature = (named.text ?? "").match(PARTNER_FEATURE_RE)?.[1];
   if (!feature) return false;
-  return (state.definitions[leftNeighborCardId]?.features ?? []).includes(feature);
+  // 特徴は、効果で追加された・失ったものを反映したいまの特徴（呼び出し側から渡す）。
+  return (leftNeighborFeatures ?? state.definitions[leftNeighborCardId]?.features ?? []).includes(feature);
 }
 
 /**
@@ -137,10 +139,11 @@ export function ncColumnEffectIdsEstablished(
   numberMatches: boolean,
   leftNeighborCardId: string | undefined,
   leftNeighborCategories?: readonly string[],
+  leftNeighborFeatures?: readonly string[],
 ): string[] {
   const ids: string[] = [];
   for (const named of listNcColumnNamedEffects(cardId)) {
-    if (numberMatches || comboFromNamedPartner(state, named, leftNeighborCardId, leftNeighborCategories)) {
+    if (numberMatches || comboFromNamedPartner(state, named, leftNeighborCardId, leftNeighborCategories, leftNeighborFeatures)) {
       ids.push(named.effectId);
     }
   }

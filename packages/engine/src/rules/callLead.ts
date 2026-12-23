@@ -92,7 +92,7 @@ function fieldUnitHasCallLead(
     // RK-249 アドベント「このターン、選んだユニットは次の能力を得る⇒※コールWB」（rules/rk/rk249Advent.ts）。
     adventGrantsCall(player, card, kind, category) ||
     // XG1-015 宇宙警察（OT の「警察」の S ユニットはコールOT。rules/xg1/xg1Fields.ts）。
-    xg1GrantsCallLead(player, definitions, card.cardId, kind, category) ||
+    xg1GrantsCallLead(player, definitions, card, kind, category) ||
     // XP-020 護星天使 等（rules/promo/promoHooks.ts）。
     promoGrantsCallLead(card, kind, category)
   );

@@ -1,4 +1,5 @@
 import { DECLARABLE_NUMBERS, declarableNumberIds } from "./declarableNumbers";
+import { residentsGuarded } from "./xg1/xg1Shared";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
@@ -899,7 +900,21 @@ function guardedChoice(state: GameState, choice: PendingEffectChoice): PendingEf
   const unitsOnly = withoutVehicleActingUnits(state, choice);
   if (!unitsOnly) return null;
   const guarded = withoutOpponentProtectedTargets(state, unitsOnly);
-  return guarded === unitsOnly && unitsOnly !== choice ? unitsOnly : guarded;
+  return guarded && withoutGuardedResidents(state, guarded);
+}
+
+/**
+ * XG1-081 磁雷神【パコの守護神】「これが自軍エリアにある間、自軍常駐置き場にあるカードは相手に選ばれない。」: 相手の常駐置き場の
+ * カード（重ねたカードも常駐置き場にある）を、どの効果の候補からも外す。外した結果、候補が無くなったら null。
+ */
+function withoutGuardedResidents(state: GameState, choice: PendingEffectChoice): PendingEffectChoice | null {
+  const enemyId = opponent(choice.playerId);
+  const ids = choice.validInstanceIds;
+  if (!ids || ids.length === 0 || state.players[enemyId].operation.length === 0 || !residentsGuarded(state, enemyId)) return choice;
+  const guarded = new Set(state.players[enemyId].operation.flatMap((c) => [c.instanceId, ...(c.stackedCards ?? []).map((x) => x.instanceId)]));
+  const kept = ids.filter((id) => !guarded.has(id));
+  if (kept.length === ids.length) return choice;
+  return kept.length === 0 ? null : { ...choice, validInstanceIds: kept };
 }
 
 /** 選ばずに並べ替えるだけの効果（RS-397【超力変形】のバトルエリアの並べ替え。ビークルも場所を持つ）。 */

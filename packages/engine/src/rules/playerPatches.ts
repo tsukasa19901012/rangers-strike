@@ -1,3 +1,4 @@
+import { turnPlayerOf } from "../core/helpers";
 import type { SpValue } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { updatePlayer } from "../core/helpers";
@@ -73,7 +74,7 @@ export function findBattleUnit(
  * （atwiki/page-141 Q10/A10）。置き直してもバトルエリアを離れたわけではないのでラッシュされたことにはならない（同 Q11/A11）。
  */
 export function moveRiddenOffToRight(state: GameState, ownerId: PlayerId, ids: readonly string[]): GameState {
-  if (state.activePlayer === ownerId) return state;
+  if (turnPlayerOf(state) === ownerId) return state;
   const set = new Set(ids);
   const battle = state.players[ownerId].battle;
   if (!battle.some((c) => set.has(c.instanceId))) return state;

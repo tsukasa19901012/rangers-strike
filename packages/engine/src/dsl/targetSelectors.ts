@@ -1,3 +1,4 @@
+import { unitFeatures } from "../rules/addedFeatures";
 import type { EffectChoiceKind, TargetSelector } from "@rangers-strike/cards/dsl/types";
 import { xg3SizeNow } from "../rules/xg3/xg3Fields";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -24,6 +25,14 @@ function currentSize(state: GameState, card: CardInstance): string | undefined {
   return size;
 }
 
+function currentFeatures(state: GameState, card: CardInstance): string[] {
+  for (const pid of ["player1", "player2"] as const) {
+    const p = state.players[pid];
+    if (p.battle.some((c) => c.instanceId === card.instanceId) || p.rush.some((c) => c.instanceId === card.instanceId)) return unitFeatures(state, pid, card);
+  }
+  return getDefinition(state.definitions, card.cardId)?.features ?? [];
+}
+
 function matchesFilter(
   state: GameState,
   card: CardInstance,
@@ -44,11 +53,14 @@ function matchesFilter(
     notRiding?: boolean;
   },
   ownerId?: PlayerId,
+  /** 効果の発生源カード（「本来のBP」と書かれているかを見る）。 */
+  sourceCardId?: string,
 ): boolean {
   if (!filter) return true;
   if (filter.notRiding && card.mountedOnInstanceId) return false;
   const def = getDefinition(state.definitions, card.cardId);
-  const features = def?.features ?? [];
+  // エリアのユニット・ビークルは、効果で追加された・失ったものを反映したいまの特徴で見る（「本来の特徴」の指定は DSL に無い）。
+  const features = filter.requireFeature || filter.excludeFeature ? currentFeatures(state, card) : [];
   if (filter.requireFeature && !features.includes(filter.requireFeature)) return false;
   if (filter.excludeFeature && features.includes(filter.excludeFeature)) return false;
   if (filter.bpLastThreeDigits !== undefined) {
@@ -74,9 +86,13 @@ function matchesFilter(
     if (def?.type !== "unit") return false;
     if (ownerId && !isUnitNow(state, ownerId, card)) return false;
   }
-  if (filter.maxBp !== undefined && (def?.bp ?? 0) > filter.maxBp) return false;
-  if (filter.minBp !== undefined && (def?.bp ?? 0) < filter.minBp) return false;
-  if (filter.bpLastThreeDigits !== undefined && (def?.bp ?? 0) % 1000 !== filter.bpLastThreeDigits) return false;
+  if (filter.maxBp !== undefined || filter.minBp !== undefined) {
+    // 「BP4000以下のユニット」はいまの BP、「カードに表記された本来のBPが3000以下」（RK-072・RS-345・XP-011）は印刷の BP で見る。
+    const printed = !ownerId || getDefinition(state.definitions, sourceCardId ?? "")?.text?.includes("本来のBP");
+    const bp = printed ? (def?.bp ?? 0) : effectiveBp(state, ownerId, card);
+    if (filter.maxBp !== undefined && bp > filter.maxBp) return false;
+    if (filter.minBp !== undefined && bp < filter.minBp) return false;
+  }
   if (filter.commandHeld !== undefined && !!card.commandHeld !== filter.commandHeld) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.noRushAdditionalCondition && resolveRushAdditionalCondition(card.cardId, def)) {
@@ -162,7 +178,7 @@ export function collectTargetInstanceIds(
         for (const ownerId of ownerIds) {
           ids.push(
             ...cardsInZone(state, ownerId, zone as FieldZone)
-              .filter((c) => matchesFilter(state, c, selector.filter, ownerId))
+              .filter((c) => matchesFilter(state, c, selector.filter, ownerId, sourceCardId))
               .filter((c) => {
                 if (ownerId === playerId) return true;
                 return isSelectableByOpponentEffect(state, playerId, c.instanceId, sourceCardId);

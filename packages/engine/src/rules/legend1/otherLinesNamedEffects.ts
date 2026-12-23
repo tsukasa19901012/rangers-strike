@@ -1,3 +1,5 @@
+import { sizeBeforeLeaving } from "../traitsBeforeLeaving";
+import { unitFeatures } from "../addedFeatures";
 import { sharesCardName } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
@@ -439,8 +441,8 @@ export function applyOtherLinesAfterDiscard(
     m.kind === "rule" && m.ruleId === SHIN_TSUCHIKEMURI_RULE && m.scope === "turn";
   if (!getPlayerModifiers(owner).some(isRule)) return state;
   if (!owner.discard.some((c) => c.instanceId === ctx.instanceId)) return state;
-  const def = getDefinition(state.definitions, ctx.cardId);
-  if (def?.type !== "unit" || def.size !== "S") return state;
+  // サイズは場を離れる前のいまのサイズ（ビークルは除く。J パワー等で L ユニットになっていれば S ユニットではない）。
+  if (sizeBeforeLeaving(state, ctx.ownerPlayerId, ctx.instanceId, ctx.cardId) !== "S") return state;
   const consumed = patchPlayer(state, ctx.ownerPlayerId, (p) => ({
     ...p,
     modifiers: getPlayerModifiers(p).filter((m) => !isRule(m)),
@@ -680,7 +682,7 @@ function uniteVentCandidates(state: GameState, playerId: PlayerId, targetId: str
     .filter((c) => c.instanceId !== targetId && !c.mountedOnInstanceId)
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
-      return def?.type === "unit" && (def.features ?? []).includes("獣");
+      return def?.type === "unit" && unitFeatures(state, playerId, c).includes("獣");
     })
     .map((c) => c.instanceId);
 }
@@ -790,14 +792,16 @@ function copyVentTargets(state: GameState, playerId: PlayerId, first?: CardInsta
 
 /** 1体目に選んだユニットの「効果名を持つ効果」をこのターン置きかえているカード ID（なければ undefined）。 */
 export function namedEffectCopySource(state: Pick<GameState, "players">, instanceId: string): string | undefined {
+  // 同じユニットを1体目に選んで2回使ったら、後から使ったほう。
+  let source: string | undefined;
   for (const pid of ["player1", "player2"] as const) {
     for (const m of getPlayerModifiers(state.players[pid])) {
       if (m.kind === "rule" && m.scope === "turn" && m.ruleId === `${COPY_VENT_RULE_PREFIX}${instanceId}`) {
-        return (m.payload as { sourceCardId?: string } | undefined)?.sourceCardId;
+        source = (m.payload as { sourceCardId?: string } | undefined)?.sourceCardId;
       }
     }
   }
-  return undefined;
+  return source;
 }
 
 function applyCopyVent(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {

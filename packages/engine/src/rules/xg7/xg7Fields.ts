@@ -12,12 +12,13 @@
  * - `xg7UsableAsName`: 条件つきの「「X」として使える」（rules/leaveEffects.ts RS-426）。
  * - `xg7AdjustLeaveIntent`: 撃破したユニットを捨札にするかわりに除外する（rules/operationCounters.ts tryLeaveField）。
  */
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { getCardById, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingLeave, PlayerId } from "../../types/game";
 import { effectiveBp, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
 import { unitFeatures } from "../addedFeatures";
 import { flagsOf, hasFlag } from "./xg7Registry";
@@ -46,7 +47,7 @@ function areaUnits(state: GameState, playerId: PlayerId): CardInstance[] {
 }
 
 function ownTurn(state: Pick<GameState, "activePlayer">, playerId: PlayerId): boolean {
-  return state.activePlayer === playerId;
+  return turnPlayerOf(state) === playerId;
 }
 
 /** バトルエリアのアタックしたユニット（ウイングのアタックならラッシュエリア）。 */
@@ -162,9 +163,9 @@ export function xg7DefenderBlocksAttack(state: GameState, attackerPlayerId: Play
 export function xg7NotSelectable(state: GameState, selectorPlayerId: PlayerId, ownerId: PlayerId, card: CardInstance): boolean {
   if (selectorPlayerId === ownerId) return false;
   const battle = state.players[ownerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === card.instanceId);
-  if (index >= 0 && unitOnlySize(state.definitions, card) === "L" && unitEffectiveCategories(state, ownerId, card, "battle").includes("OT")) {
-    const neighbors = [battle[index - 1], battle[index + 1]].filter((c): c is CardInstance => !!c);
+  if (battle.some((c) => c.instanceId === card.instanceId) && unitOnlySize(state.definitions, card) === "L" && unitEffectiveCategories(state, ownerId, card, "battle").includes("OT")) {
+    const { left, right } = battleNeighbors(battle, card.instanceId);
+    const neighbors = [left, right].filter((c): c is CardInstance => !!c);
     if (neighbors.some((c) => isId(c.cardId, "XG7-009") && fieldNamedTextLive(state, c))) return true;
   }
   return false;
@@ -331,7 +332,7 @@ export function xg7RiderCross(battle: readonly CardInstance[], index: number): n
 
 /** XG7-058 ※「これは自軍エリアまたは自軍ゾーンにある間、自軍ターン中、特徴「メカ」を得る。」（rules/addedFeatures.ts unitFeatures）。 */
 export function xg7AddedFeatures(state: Partial<Pick<GameState, "activePlayer">>, ownerId: PlayerId, instance: Pick<CardInstance, "cardId">): string[] {
-  if (isId(instance.cardId, "XG7-058") && state.activePlayer === ownerId) return ["メカ"];
+  if (isId(instance.cardId, "XG7-058") && state.activePlayer !== undefined && turnPlayerOf(state as Pick<GameState, "activePlayer">) === ownerId) return ["メカ"];
   return [];
 }
 
@@ -348,7 +349,7 @@ export function xg7CanDeployFromPower(state: GameState, playerId: PlayerId, card
 /** XG7-054 ◎2「このターン、次に自分が手札から使用するカードの必要パワーの数字は、3少なくなる。」（core/power.ts effectivePowerCost）。 */
 export function xg7NextCardCostReduction(state: Pick<GameState, "activePlayer">, playerId: PlayerId): number {
   const full = state as Partial<GameState>;
-  if (full.activePlayer !== playerId || full.turn === undefined) return 0;
+  if (turnPlayerOf(state) !== playerId || full.turn === undefined) return 0;
   // 2回発動していれば6少なくなる（重複する。atwiki/page-485 Q2・page-187 Q2）。
   return flagsOf(full as GameState, "xg7054_cost_minus3", playerId).length * 3;
 }

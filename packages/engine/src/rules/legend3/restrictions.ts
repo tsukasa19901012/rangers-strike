@@ -1,5 +1,7 @@
 import { fieldNamedTextLive } from "../namedTextLive";
+import { muteUnnamedTexts } from "../unnamedTextNegation";
 import { xg6AttackerBlocked, xg6BlocksAttack, xg6DefenderBlocksAttack } from "../xg6/xg6Fields";
+import { xg5AttackerBlocked } from "../xg5/xg5Fields";
 import { actsAsVehicleInPlayer, actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack, xg3NoAttackTextDisabled } from "../xg3/xg3Fields";
 import { namedTextNegated, set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
@@ -459,6 +461,9 @@ export function canAttackDefender(
     attackerInstanceId: string,
   ) => boolean,
 ): boolean {
+  // SX-003・XG6-052: 無効になった※の「アタックされない」「選ばれない」（rules/unnamedTextNegation.ts）。
+  const muted = muteUnnamedTexts(state, "defend");
+  if (muted) return canAttackDefender(muted, attackerPlayerId, attackerInstanceId, defenderPlayerId, defenderInstanceId, canAttackRushFn);
   const attackerPlayer = state.players[attackerPlayerId];
   const attacker =
     findInZone(attackerPlayer, "battle", attackerInstanceId) ??
@@ -472,6 +477,8 @@ export function canAttackDefender(
   if (xg6BlocksAttack(state, attackerPlayerId, attacker.card.cardId)) return false;
   // XG6-056【スキュラサイズ】の対象・XG6-063 の※（rules/xg6/xg6Fields.ts）。
   if (xg6AttackerBlocked(state, attackerPlayerId, attacker.card)) return false;
+  // XG5-006【ストップ・ザ・バトル】（次の相手ターン、BP9000以下のユニットはアタックできない。rules/xg5/xg5Fields.ts）。
+  if (xg5AttackerBlocked(state, attackerPlayerId, attacker.card)) return false;
   // XG6-030【唯一の弱点】（自軍コマンドがすべてホールド状態なら敵軍 S ユニットにアタックされない。rules/xg6/xg6Fields.ts）。
   if (xg6DefenderBlocksAttack(state, attacker.card, defenderPlayerId, defenderInstanceId)) return false;
 

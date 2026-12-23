@@ -2,8 +2,10 @@
  * クロスギャザー ザ・ジェットアクセル XG4-064〜XG4-083 のカード固有の効果（選択・誘発）。継続効果（BP・ウイング・必要パワー）は rules/xg4/xg4Fields.ts。
  * 入口は rules/xg4/xg4Effects.ts。
  */
+import { unitEffectiveCategories } from "../../core/catalog";
 import { fieldNamedTextLive } from "../namedTextLive";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
+import { discardStackOf, intoZoneInPlaceOf, replaceInArea } from "../replacement";
 import { cardCategories, getDefinition, parsePowerCost } from "../../core/catalog";
 import { countAvailablePower, opponent, turnPlayerOf } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
@@ -137,17 +139,8 @@ XG4_RESOLVERS[HANGER_COMMAND_EFFECT_ID] = (state, playerId, commandId) => {
     const zone = p.rush.some((c) => c.instanceId === instanceId) ? "rush" : p.battle.some((c) => c.instanceId === instanceId) ? "battle" : null;
     const vehicle = zone ? p[zone].find((c) => c.instanceId === instanceId) : undefined;
     if (!cmd || !zone || !vehicle) return p;
-    const unmount = (c: CardInstance): CardInstance => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c);
-    const incoming = stripForZone(cmd);
-    const outgoing: CardInstance = { ...stripForZone(vehicle), commandHeld: cmd.commandHeld };
-    const swapIn = (cards: CardInstance[]) => cards.map((c) => (c.instanceId === instanceId ? incoming : unmount(c)));
-    return {
-      ...p,
-      command: p.command.map((c) => (c.instanceId === commandId ? outgoing : c)),
-      rush: zone === "rush" ? swapIn(p.rush) : p.rush.map(unmount),
-      battle: zone === "battle" ? swapIn(p.battle) : p.battle.map(unmount),
-      discard: [...p.discard, ...(vehicle.stackedCards ?? []).map(stripForZone)],
-    };
+    // 状態・並び順・ライドはそのまま（R-REPL-04。ライドしていたユニットは、出たビークルにライドしたまま）。
+    return discardStackOf({ ...p, command: p.command.map((c) => (c.instanceId === commandId ? intoZoneInPlaceOf(cmd, vehicle) : c)), [zone]: replaceInArea(p[zone], instanceId, cmd, "vehicle") }, vehicle);
   });
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-064", `${HANGER_COMMAND_EFFECT_ID}:${commandId}:${instanceId}`) };
 };
@@ -366,7 +359,7 @@ XG4_KEYWORDS["XG4-071::nasca"] = (state, ctx) => {
     .filter(({ owner, card }) => {
       const def = getDefinition(state.definitions, card.cardId) as (ReturnType<typeof getDefinition> & { rushAdditionalCondition?: unknown }) | undefined;
       if (!def || def.type !== "unit" || !rk1IsSmallNow(state, card)) return false;
-      if ((cardCategories(def) as string[]).length !== 2 && !def.rushAdditionalCondition) return false;
+      if (unitEffectiveCategories(state, owner, card, state.players[owner].battle.includes(card) ? "battle" : "rush").length !== 2 && !def.rushAdditionalCondition) return false;
       return owner === ctx.playerId || selectableEnemy(state, ctx.playerId, "XG4-071", card);
     })
     .map(({ card }) => card.instanceId);

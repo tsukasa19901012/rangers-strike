@@ -2,6 +2,9 @@
  * クロスギャザー XG2 の継続効果の判定（軽い・純粋な判定だけ。cardSpec XG2-* の監査）。
  * 選択を開く効果は rules/xg2/xg2aEffects.ts ほか。central のファイル（SP・BP・制限の計算）から呼ぶ。
  */
+import { battleNeighbors } from "../battleLine";
+import { unitFeatures } from "../addedFeatures";
+import { turnPlayerOf } from "../../core/helpers";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { hasNameOrAlias } from "../../core/cardNames";
@@ -77,7 +80,7 @@ export function xg2FaceDownStacked(card: CardInstance): CardInstance[] {
 export function xg2FieldBpBonus(state: Board & Partial<Pick<GameState, "activePlayer" | "turn" | "xg2">>, playerId: PlayerId, instance: CardInstance): number {
   let bonus = 0;
   // XG2-046 仮面ライダースーパー1・PH【怪力】「自軍ターン中、これはBP+5000される。」（atwiki/page-1745）。
-  if (isSameCardIdentity(instance.cardId, "XG2-046") && fieldNamedTextLive(state, instance) && state.activePlayer === playerId) bonus += 5000;
+  if (isSameCardIdentity(instance.cardId, "XG2-046") && fieldNamedTextLive(state, instance) && state.activePlayer !== undefined && turnPlayerOf(state as Pick<GameState, "activePlayer">) === playerId) bonus += 5000;
   bonus += xg2TigerUndeadBonus(state, playerId, instance);
   // XG2-061 リョクオオザル「このターン、すべての自軍ユニットは、カテゴリを2つ以上持つ自軍コマンド1つにつきBP+1000される。」（使った回数分）。
   const ryoku = ((state.xg2?.[XG2_RYOKU_KEY] as Xg2TurnEntry[] | undefined) ?? []).filter((e) => e.ownerId === playerId && e.turn === state.turn).length;
@@ -87,13 +90,12 @@ export function xg2FieldBpBonus(state: Board & Partial<Pick<GameState, "activePl
   // 「仮面ライダーディエンド」は、次の能力を得る⇒BP+3000」（atwiki/page-1778）: 自軍バトルエリアでこれのすぐ次に並んでいるとき。
   if (XG2_DECADE_NAMES.some((n) => hasNameOrAlias(state.definitions[instance.cardId], n))) {
     const battle = state.players[playerId].battle;
-    const i = battle.findIndex((c) => c.instanceId === instance.instanceId);
-    if (i > 0 && isSameCardIdentity(battle[i - 1]!.cardId, "XG2-080")) bonus += 3000;
+    const prev = battleNeighbors(battle, instance.instanceId).left;
+    if (prev && isSameCardIdentity(prev.cardId, "XG2-080")) bonus += 3000;
   }
   const machines = (["player1", "player2"] as const).reduce((n, pid) => n + areaCards(state, pid).filter((c) => isSameCardIdentity(c.cardId, "XG2-031")).length, 0);
   if (machines > 0) {
-    const features = getDefinition(state.definitions, instance.cardId)?.features ?? [];
-    if (features.includes("警察")) bonus += 1000 * machines;
+    if (unitFeatures(state, playerId, instance).includes("警察")) bonus += 1000 * machines;
   }
   if (isSameCardIdentity(instance.cardId, "XG2-088") && xg2JibanKillerActive(state, playerId)) bonus += 2000;
   bonus += xg2NihontoPenalty(state, playerId, instance);
@@ -131,7 +133,7 @@ function printedFeatures(state: Board, cardId: string): string[] {
 function xg2NihontoPenalty(state: Board & Partial<Pick<GameState, "turn" | "xg2">>, playerId: PlayerId, instance: CardInstance): number {
   const uses = turnEntries(state, XG2_NIHONTO_KEY).filter((e) => e.ownerId === otherPlayer(playerId)).length;
   if (uses === 0 || !isSUnit(state, instance)) return 0;
-  const cats = printedCategories(state, instance.cardId);
+  const cats = unitEffectiveCategories(state as GameState, playerId, instance, state.players[playerId].battle.some((c) => c.instanceId === instance.instanceId) ? "battle" : "rush");
   return cats.includes("OT") || cats.includes("DA") ? -1000 * uses : 0;
 }
 
@@ -168,7 +170,7 @@ export function xg2BlocksBattleEntry(state: Board, playerId: PlayerId, unit: Pic
 function xg2GavanDefenderBonus(state: GameState, owner: PlayerId, defender: CardInstance): number {
   if (!hasInArea(state, owner, "XG2-083")) return 0;
   if (getDefinition(state.definitions, defender.cardId)?.type !== "unit") return 0;
-  return printedFeatures(state, defender.cardId).includes("宇宙刑事") ? 1000 : 0;
+  return unitFeatures(state, owner, defender).includes("宇宙刑事") ? 1000 : 0;
 }
 
 /** XG2-093 ソルドーザー【道路封鎖】「これが自軍バトルエリアにある間、自軍コマンドゾーンのカードは、相手の効果で選ばれない。」（keywords/effectTargetability.ts）。 */
@@ -181,8 +183,8 @@ export function xg2BlocksRelease(state: Partial<Pick<GameState, "xg2" | "turn">>
   return turnEntries(state, XG2_ZOOKA_KEY).some((e) => e.ownerId === playerId && e.instanceId === card.instanceId);
 }
 
-function hasManOrWoman(state: Board, card: CardInstance): boolean {
-  const f = printedFeatures(state, card.cardId);
+function hasManOrWoman(state: Board, ownerId: PlayerId, card: CardInstance): boolean {
+  const f = unitFeatures(state, ownerId, card);
   return f.includes("男") || f.includes("女");
 }
 
@@ -191,8 +193,8 @@ function hasManOrWoman(state: Board, card: CardInstance): boolean {
  * XG2-100 善と悪で「男」「女」にアタックできなくなったユニット（このターン）。
  */
 function xg2AttackerBlockedByGender(state: Board & Partial<Pick<GameState, "xg2" | "turn">>, attackerPlayerId: PlayerId, attacker: CardInstance, defender: CardInstance): boolean {
-  if (!hasManOrWoman(state, defender)) return false;
-  if (isSameCardIdentity(attacker.cardId, "XG2-102") && !state.players[attackerPlayerId].command.some((c) => printedCategories(state, c.cardId).includes("DA"))) return true;
+  if (!hasManOrWoman(state, otherPlayer(attackerPlayerId), defender)) return false;
+  if (isSameCardIdentity(attacker.cardId, "XG2-102") && !state.players[attackerPlayerId].command.some((c) => currentCommandCategories(state, attackerPlayerId, c).includes("DA"))) return true;
   return turnEntries(state, XG2_ZENTOAKU_KEY).some((e) => e.ownerId === attackerPlayerId && e.instanceId === attacker.instanceId);
 }
 
@@ -227,7 +229,7 @@ export function xg2KijouReplacesEntryHold(state: GameState, playerId: PlayerId, 
  * どちらかのエリアにキャリアベータがあり、playerId のターンでスタートフェイズ以外なら true。
  */
 export function xg2ReturnToRushBlocked(state: Pick<GameState, "players" | "definitions" | "activePlayer" | "phase">, playerId: PlayerId): boolean {
-  if (state.activePlayer !== playerId || state.phase === "start") return false;
+  if (turnPlayerOf(state) !== playerId || state.phase === "start") return false;
   return hasInArea(state, "player1", "XG2-006") || hasInArea(state, "player2", "XG2-006");
 }
 
@@ -304,10 +306,10 @@ function xg2TigerUndeadBonus(state: Board, playerId: PlayerId, instance: CardIns
   const player = state.players[playerId];
   if (cardName(state.definitions, instance.cardId) === "仮面ライダーレンゲル" && player.discard.some((c) => isSameCardIdentity(c.cardId, "XG2-058"))) bonus += 1000;
   if (isSameCardIdentity(instance.cardId, "XG2-058")) {
-    const own = getDefinition(state.definitions, instance.cardId)?.features ?? [];
+    const own = unitFeatures(state, playerId, instance);
     const others = player.battle.filter((c) => {
       if (c.instanceId === instance.instanceId || getDefinition(state.definitions, c.cardId)?.type !== "unit") return false;
-      return (getDefinition(state.definitions, c.cardId)?.features ?? []).some((f) => own.includes(f));
+      return unitFeatures(state, playerId, c).some((f) => own.includes(f));
     });
     bonus += 1000 * others.length;
   }
@@ -352,7 +354,7 @@ function residentZoneCount(state: Board, playerId: PlayerId): number {
 export function xg2DefenderBlocksAttack(state: Board, attackerPlayerId: PlayerId, attacker: CardInstance, defenderPlayerId: PlayerId, defender: CardInstance): boolean {
   if (xg2AttackerBlockedByGender(state as Board & Partial<Pick<GameState, "xg2" | "turn">>, attackerPlayerId, attacker, defender)) return true;
   if (!isSameCardIdentity(defender.cardId, "XG2-065") || !fieldNamedTextLive(state, defender) || residentZoneCount(state, defenderPlayerId) < 5) return false;
-  return !(getDefinition(state.definitions, attacker.cardId)?.features ?? []).includes("加速");
+  return !unitFeatures(state, attackerPlayerId, attacker).includes("加速");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { canRushFromCurrentZone } from "./rushFromHandOnly";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 /**
@@ -448,7 +449,7 @@ function kamenRideDeployTargets(state: GameState, playerId: PlayerId): string[] 
       if (d.rushAdditionalCondition) return false;
       if (typeof d.powerCost === "string" && d.powerCost.endsWith("+")) return false;
       // ブレイカー: 同名の自軍ユニット・ビークルがあれば出せない（R-KW-BREAKER-01。2026-12-20 異次元からの翼×スーパーゴセイレッドの横展開）。
-      if (breakerBlocksSameNameRush(state.players[playerId], state.definitions, c.cardId)) return false;
+      if (breakerBlocksSameNameRush(state.players[playerId], state.definitions, c.cardId) || !canRushFromCurrentZone(state, playerId, c)) return false;
       return true;
     })
     .map((c) => c.instanceId);

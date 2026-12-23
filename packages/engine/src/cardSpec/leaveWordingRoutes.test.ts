@@ -386,6 +386,12 @@ describe("チェイス（ユニットでなくなるとき／時）は、どの�
     for (const route of ROUTES) {
       it(`${id} × ${route.name}`, () => {
         const { s, seen } = run(route, mk(), unitId, { chase: "RM-028:v2" });
+        // ロイヤルストレートフラッシュは「選ばれたユニットが持つ効果名を持たないテキストは無効」なので、※チェイスは使えない。
+        if (route.name.startsWith("XG5-058")) {
+          expect(seen.offered).not.toContain("chase");
+          expect(["battle", "rush"]).not.toContain(zoneOf(s, unitId));
+          return;
+        }
         if (!seen.offered.has("chase") && zoneOf(s, unitId) === "battle") return; // 対象にならない
         reached++;
         expect(seen.offered).toContain("chase");

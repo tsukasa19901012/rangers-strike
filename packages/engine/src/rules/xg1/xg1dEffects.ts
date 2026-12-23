@@ -8,6 +8,7 @@
  *   - `openXg1dBeforeFlip`: XG1-071 の【アタックライド】（rules/damagePayment.ts flipPowerForDamage。「ウラ返すとき」）。
  * 継続効果（XG1-068 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { battleNeighbors } from "../battleLine";
 import { allCategorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity, fusionMaterialAliasNames } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -224,8 +225,7 @@ XG1_KEYWORDS["XG1-065::attack_ride"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
   if (!id || !ownTurn(ctx)) return { state, detail: "xg1_065:not_own_turn" };
   const battle = state.players[ctx.playerId].battle;
-  const idx = battle.findIndex((c) => c.instanceId === id);
-  const prev = idx > 0 ? battle[idx - 1] : undefined;
+  const prev = battleNeighbors(battle, id).left;
   if (!prev || !unitFeatures(state, ctx.playerId, prev).includes("ドラゴン")) return { state, detail: "xg1_065:no_dragon" };
   return { state: grantSp1ToRushUnit(state, ctx.playerId, id), detail: "xg1_065:sp1" };
 };

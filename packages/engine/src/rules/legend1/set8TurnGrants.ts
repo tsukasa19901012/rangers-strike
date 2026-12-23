@@ -23,7 +23,9 @@ function payloads<T>(player: PlayerState, ruleId: string): T[] {
 }
 
 export function addSet8NumberDelta(player: PlayerState, instanceId: string, delta: number, sourceCardId: string): PlayerState {
-  return addTurnRuleModifier(player, SET8_NUMBER_DELTA_RULE, { sourceCardId, payload: { instanceId, delta } satisfies NumberDeltaPayload });
+  // 同じユニットを2回選べば2増える（同じ中身でも重ねる）。
+  const payload = { instanceId, delta } satisfies NumberDeltaPayload;
+  return { ...player, modifiers: [...getPlayerModifiers(player), { kind: "rule", ruleId: SET8_NUMBER_DELTA_RULE, scope: "turn", sourceCardId, payload }] };
 }
 
 export function set8NumberDelta(player: PlayerState, instance: Pick<CardInstance, "instanceId">): number {

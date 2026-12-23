@@ -23,6 +23,7 @@ import {
 } from "../rules/xg7/xg7Effects";
 import { OOO_COST_FLAG } from "../rules/xg7/xg7cEffects";
 import { mirrorWorldBlocksAllChoices, payMirrorWorldSelection, payMirrorWorldTarget } from "../rules/mirrorWorldSelection";
+import { runApplyAudit } from "./applyAudit";
 import { activeSearchCache, memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
 import { isInstancePlacedAnywhere } from "./helpers";
 import { rk6RecordSnakeSelected } from "../rules/rk/rk6Fields";
@@ -447,6 +448,7 @@ import {
   createBattleEntryPrompt,
   finishBattleEntryIf,
   openBattleEntryOrRideOffChoice,
+  partnerRcOnStay,
   promoteDeferredBattleEntry,
 } from "../rules/battleEntry";
 import { resolveRidingComboOnRideOff } from "../rules/ridingComboEffects";
@@ -1248,7 +1250,9 @@ export function applyAction(
   // 結果は状態とアクションだけで決まる（乱数は状態の rngState から作る。イベント ID 等の採番は状態に残らない）。
   if (applyActionDepth !== 0 || hasActiveEngineRng()) return applyActionUncached(state, action, options);
   const key = `apply:${options?.trustLegality ? "T" : ""}${JSON.stringify(action)}`;
-  return memoizeInSearch(state, key, () => applyActionUncached(state, action, options));
+  const result = memoizeInSearch(state, key, () => applyActionUncached(state, action, options));
+  if (result.ok) runApplyAudit(state, action, result.state);
+  return result;
 }
 
 /** RK-172 ルリオオカミ・XG2-061 リョクオオザルの効果の後（バトルは行われない／反応の窓／バトルの解決）。 */
@@ -3445,13 +3449,11 @@ function applyActionCore(
         }
         if (effectId === "sage_ael") {
           const result = applySageAelCounter(state, playerId, action.instanceId, pending);
-          const nextState = finalizeLeaveReaction(result.state, pending, result.prevented);
-          return ok(clearCounterHoldReady(nextState, playerId), result.log);
+          return ok(clearCounterHoldReady(result.state, playerId), result.log);
         }
         if (effectId === "mag_load") {
           const result = applyMagLoadCounter(state, playerId, action.instanceId, pending);
-          const nextState = finalizeLeaveReaction(result.state, pending, result.prevented);
-          return ok(clearCounterHoldReady(nextState, playerId), result.log);
+          return ok(clearCounterHoldReady(result.state, playerId), result.log);
         }
         // RK-015 人類の進化: 撃破されて捨札になったあとで、山札の上から1枚ひく（rules/rk/rk1NamedEffects.ts）。
         {
@@ -4480,6 +4482,9 @@ function applyActionCore(
       // XG4-103 ギンクロン【ブレーザーカノン】: OT を持つライドしていない S ユニットからコンビネーションしたら、ライドしたまま進んでも RC の効果を発動する
       // （rules/xg4/xg4eEffects.ts）。
       if (!action.rideOff) nextState = xg4GinkuronOnEntry(nextState, playerId, pending.instanceId) ?? nextState;
+      // XG6-045 テディ ※・「○○からコンビネーションするときはナンバーに関係なく発動する」の RC（RK-167・176・223、XG1-088・094〜096、XG3-089・091・092）と
+      // XG1-085【レディスナイパー】: ライドしたまま進むと、直前のユニットからコンビネーションする（R-CN-05）。
+      if (!action.rideOff) nextState = partnerRcOnStay(nextState, playerId, pending.instanceId);
       // 並び順が確定したので、進入時に遅らせた NC を判定する（ナンバーに数字を持つユニット。rules/combo.ts
       // resolveDeferredNcAfterRideOffChoice）。ライドオフで RC を発動したときは、ナンバーの欄の効果を重ねて発動しない。
       let decidedEntry: PendingBattleEntry = { ...pending.battleEntry, rideOffDecided: true };

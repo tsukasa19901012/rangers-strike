@@ -45,14 +45,11 @@ export function canOfferRegister(
     );
     if (card?.commandHeld) return false;
   }
-  if (
-    cardHasRegisterKeyword(state, pending.leavingCardId) &&
-    // SX-003 W・FJ の※: 効果名を持たないテキスト（※レジスト）が無効なユニット（rules/promo/promoHooks.ts）。
-    !(pending.ownerPlayerId && pending.instanceId && promoNegatesUnnamedText(state, pending.ownerPlayerId, pending.instanceId))
-  )
-    return true;
+  // SX-003・XG6-052: 効果名を持たないテキスト（※レジスト・※「〜があればレジストを得る」）が無効なユニット（rules/promo/promoHooks.ts）。
+  const unnamedOff = !!pending.ownerPlayerId && !!pending.instanceId && promoNegatesUnnamedText(state, pending.ownerPlayerId, pending.instanceId);
+  if (!unnamedOff && cardHasRegisterKeyword(state, pending.leavingCardId)) return true;
   // RK-278 仮面ライダーナイト（2nd）の※（自軍捨札に「女」のユニットカードがあればレジスト。rules/rk/rk14Fields.ts）。
-  if (pending.ownerPlayerId && rk14GrantsRegister(state, pending.ownerPlayerId, pending.leavingCardId)) return true;
+  if (!unnamedOff && pending.ownerPlayerId && rk14GrantsRegister(state, pending.ownerPlayerId, pending.leavingCardId)) return true;
   // RS-466 ギンガレオン【炎の星獣】: ライドしている S ユニットはレジストを得る（rules/legend1/set7NamedEffectsB.ts）。
   if (!pending.ownerPlayerId || !pending.instanceId) return false;
   if (riddenVehicleGrantsResist(state, pending.ownerPlayerId, pending.instanceId)) return true;
@@ -65,7 +62,7 @@ export function canOfferRegister(
   // RK-197 アントロード【女王の僕】: 特徴「女」を持つ自軍ユニットはレジストを得る（自軍だけ。rules/rk/rk10Fields.ts）。
   if (rk10AntlordGrantsResist(state, pending.ownerPlayerId, { cardId: pending.leavingCardId })) return true;
   // XG6-043 仮面ライダーゼロノスZF の※（特徴「女」を持つ自軍ユニットがあればレジスト。rules/xg6/xg6Fields.ts）。
-  if (xg6GrantsRegister(state, pending.ownerPlayerId, pending.instanceId, (c) => unitFeatures(state, pending.ownerPlayerId!, c))) return true;
+  if (!unnamedOff && xg6GrantsRegister(state, pending.ownerPlayerId, pending.instanceId, (c) => unitFeatures(state, pending.ownerPlayerId!, c))) return true;
   // XG4-099 ホバリアン【バリア】: ライドしている「メカ」のユニットはレジストを得る（rules/xg4/xg4Fields.ts）。
   if (xg4GrantsResist(state, pending.ownerPlayerId, pending.instanceId)) return true;
   // RS-647 ピヨちゃん【ソウルバード】「このカードに重ねたユニットは、次の能力を得る⇒※レジスト」（rules/stackOntoLargeUnit.ts）。

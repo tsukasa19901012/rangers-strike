@@ -1,3 +1,5 @@
+import { turnPlayerOf } from "./helpers";
+import { mutedUnitIn, muteUnnamedTexts } from "../rules/unnamedTextNegation";
 import { hasNameOrAlias } from "./cardNames";
 import { rm1DorugiranWaivesCondition } from "../rules/rm/rm1Fields";
 import { xg4OperationCostIncrease } from "../rules/xg4/xg4Fields";
@@ -342,7 +344,7 @@ export function passiveBpBonus(
   const inField =
     player.rush.some((c) => c.instanceId === instance.instanceId) ||
     player.battle.some((c) => c.instanceId === instance.instanceId);
-  if (inField && isSmallUnit(state.definitions, instance.cardId)) {
+  if (inField && isSmallUnit(state.definitions, instance)) {
     // RS-203【デウス遺伝子】・RS-206【天幻星・霧隠れ】で追加された特徴も含める（rules/addedFeatures.ts）。
     // 特徴は、特徴で決まるオーラの常駐オペレーションがあるときだけ求める。
     let features: string[] | undefined;
@@ -351,7 +353,7 @@ export function passiveBpBonus(
       if (!aura) continue;
       // RS-017／RS-246 気力（常駐）: 敵軍ターン中、リリース状態の自軍コマンド1つにつき BP＋（枚数分重複、R-CONT-01）。
       if (aura.kind === "per_released_command_enemy_turn") {
-        if (state.activePlayer === playerId) continue;
+        if (turnPlayerOf(state) === playerId) continue;
         const released = player.command.filter((c) => !c.commandHeld).length;
         bonus += released * aura.amount;
       } else if ((features ??= unitFeatures(state, playerId, instance)).includes(aura.feature)) {
@@ -478,6 +480,9 @@ function effectiveBpUncached(
   playerId: PlayerId,
   instance: CardInstance,
 ): number {
+  // SX-003・XG6-052: 無効になった※の BP の増減（rules/unnamedTextNegation.ts）。
+  const muted = muteUnnamedTexts(state, "bp");
+  if (muted) return effectiveBpUncached(muted, playerId, mutedUnitIn(muted, playerId, instance));
   // ルール: R-BP-01 — 「BP○○になる」が最優先で、増減は計算しない。
   const setValue = bpSetValueOf(state, playerId, instance);
   if (setValue !== undefined) return setValue;
@@ -570,7 +575,7 @@ function unitEffectiveCategoriesBase(
   // XG6-021/022: 自軍バトルフェイズ中はカテゴリに WB が追加される
   if (
     state.phase === "battle" &&
-    state.activePlayer === playerId &&
+    turnPlayerOf(state) === playerId &&
     cardHasGrantKeyword(instance.cardId, "category_wb_battle_phase")
   ) {
     return cats.includes("WB") ? cats : [...cats, "WB"];
@@ -581,7 +586,7 @@ function unitEffectiveCategoriesBase(
   }
   // RS-535: gains ドラゴン feature when in battle (handled via features, not here)
   // XG7-055 through XG7-059: gain category during own turn (also in command zone)
-  if (state.activePlayer === playerId) {
+  if (turnPlayerOf(state) === playerId) {
     const extra: Category | null = XG7_OWN_TURN_ADDED_CATEGORY[instance.cardId] ?? null;
     if (extra !== null) {
       return cats.includes(extra) ? cats : [...cats, extra];

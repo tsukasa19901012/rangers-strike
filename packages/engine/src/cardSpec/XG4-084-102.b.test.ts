@@ -77,7 +77,6 @@ describe("XG4-091 ガンギブソン", () => {
     expectRarityIn("XG4-091", ["NR"]);
   });
 
-  it.todo("XG4-091: ※ — これからコンビネーションする、特徴「メカ」を持つ DA 以外の S ユニットは、ライドオフしなくても RC の効果を発動できる（出典: atwiki/page-2118）（未対応の理由: 「このユニットからコンビネーションする」が RC 持ちのユニットのどの並べ方を指すか出典で決まらず、盤面を決められない）");
 
   const ready = () => board({ rush: [inst("XG4-091", "gg")] }, { battle: [inst("SPEC-E-S", "a")], rush: [inst("SPEC-E-M", "m")], deck: deckCards(3, "e") });
 

@@ -524,25 +524,13 @@ function appendLeaveReactionActions(
       }
     } else if (effectId === "sage_ael") {
       if (
-        !canPlaySageAelLeaveCounter(
-          state,
-          pending.ownerPlayerId,
-          pending.leavingCardId,
-          pending.fromZone,
-          card.instanceId,
-        )
+        !canPlaySageAelLeaveCounter(state, pending, card.instanceId)
       ) {
         continue;
       }
     } else if (effectId === "mag_load") {
       if (
-        !canPlayMagLoadLeaveCounter(
-          state,
-          pending.ownerPlayerId,
-          pending.leavingCardId,
-          pending.fromZone,
-          card.instanceId,
-        )
+        !canPlayMagLoadLeaveCounter(state, pending, card.instanceId)
       ) {
         continue;
       }
@@ -864,6 +852,8 @@ function appendActivateResidentOperationActions(
     ) {
       continue;
     }
+    // 手に出すのは常駐オペレーションだけ（ユニットカードの起動効果を常駐置き場から使わせない）。
+    if (getDefinition(state.definitions, card.cardId)?.type !== "operation") continue;
     if (!canActivateResidentOperation(state, playerId, card.instanceId)) continue;
     // 置き換えの常駐（RK-022・RK-080・RK-082）: 置き換える場のユニットごとの手（場のユニットを先に選ぶ。2026-11-05 利用者の要望）。
     if (swapResidentFeature(card.cardId)) {

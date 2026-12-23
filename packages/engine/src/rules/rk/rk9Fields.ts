@@ -10,7 +10,7 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 
@@ -67,7 +67,7 @@ export function rk9UsePrintedDefenderBp(state: Pick<GameState, "players">, pendi
 /** RK-173 鬼の鎧「このカードに重ねたユニットは、敵軍ターン中、リリース状態の自軍コマンド1つにつきBP+1000される。」（重ねた枚数分） */
 export function rk9FieldBpBonus(state: Pick<GameState, "players" | "activePlayer">, playerId: PlayerId, instance: CardInstance): number {
   const armors = (instance.stackedCards ?? []).filter((c) => isSameCardIdentity(c.cardId, "RK-173")).length;
-  if (armors === 0 || state.activePlayer === playerId) return 0;
+  if (armors === 0 || turnPlayerOf(state) === playerId) return 0;
   const released = state.players[playerId].command.filter((c) => !c.commandHeld).length;
   return armors * released * 1000;
 }

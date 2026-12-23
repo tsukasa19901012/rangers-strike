@@ -388,6 +388,8 @@ export type PendingLeave = {
   xg7Exile?: boolean;
   /** XG6-031 ジョーカーアンデッドの※「自軍捨札を3枚選びゲームから除外すれば、その場に留まる」を見送った（rules/xg6/）。 */
   xg6StayDeclined?: boolean;
+  /** 離れるユニットの効果名を持たないテキスト（※）が無効（XG5-058。留まる※・※チェイスを使えない）。 */
+  unnamedTextOff?: true;
   /** RK-128 仮面ライダーレンゲルの※「かわりに…捨札にしてもよい」を見送った（再度は尋ねない）。 */
   rk7SubstituteDeclined?: boolean;
   ownerPlayerId: PlayerId;
@@ -1116,7 +1118,7 @@ export type PendingEffectChoice = {
    * 再開（resumeChoice）で開くときに候補を作り直す選択（rules/choiceRefreshers.ts registerChoiceRefresher）。
    * 他の処理を先に解決したあとで開く選択の候補が、その間に移動したカードを含まないようにする。
    */
-  refreshOnOpen?: { key: string; destroyedBattleBp?: number };
+  refreshOnOpen?: { key: string; destroyedBattleBp?: number; sameCardIds?: string[] };
   /**
    * ほかの選択の後ろで待っている間に書いておく、候補のカードがいた場所（候補のインスタンスID → "player1:field" 等）。
    * 開いたときにその場所にもういない候補は外す（rules/waitingChoiceCandidates.ts）。

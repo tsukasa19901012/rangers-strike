@@ -2,11 +2,13 @@
  * クロスギャザー XG5 XG5-021〜XG5-040（ボウケンブラック〜ゴセイブラック）のカード固有の効果（cardSpec XG5-021-040 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-025・031・032・034）は rules/xg5/xg5Fields.ts。
  */
+import { battleNeighbors, logicalBattlePosition } from "../battleLine";
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { unitOnlySize, cardWorks, effectiveBp } from "../../core/catalog";
+import { currentCommandCategories, unitOnlySize, cardWorks, effectiveBp } from "../../core/catalog";
 import { patchPlayer } from "../playerPatches";
 import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { exileFieldUnit, sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
@@ -229,7 +231,7 @@ CHOICE_CONFIRMERS[PRECIOUS] = (state, playerId) => {
 
 XG5_KEYWORDS["XG5-026::nakama"] = (state, ctx) => {
   const own = state.players[ctx.playerId].battle.filter((c) => isSUnit(state, c));
-  const all = ["レッド", "ブラック", "ブルー", "ピンク"].every((f) => own.some((c) => printedFeatures(state, c.cardId).includes(f)));
+  const all = ["レッド", "ブラック", "ブルー", "ピンク"].every((f) => own.some((c) => unitFeatures(state, ctx.playerId, c).includes(f)));
   if (!all) return { state, detail: "xg5_026:not_all_colors" };
   const enemyId = opp(ctx.playerId);
   const ids = fieldUnits(state, enemyId).filter((c) => printedBp(state, c.cardId) <= 6000).map((c) => c.instanceId);
@@ -316,7 +318,7 @@ ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId) => 
   }
   if (isSameCardIdentity(self.cardId, "XG5-034") && fieldNamedTextLive(state, self) && ncGateAllows(self, "to_hi_zan_to")) {
     const ids = fieldUnits(state, attackerId)
-      .filter((c) => c.instanceId !== attackerInstanceId && !c.commandHeld && isSUnit(state, c) && printedFeatures(state, c.cardId).includes("侍"))
+      .filter((c) => c.instanceId !== attackerInstanceId && !c.commandHeld && isSUnit(state, c) && unitFeatures(state, attackerId, c).includes("侍"))
       .map((c) => c.instanceId);
     return ids.length === 0 ? state : openAfter(state, selectOne(ctx, "XG5-034", NITORYU, ids, true));
   }
@@ -368,11 +370,12 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     const entered = new Set(newBattleUnits(before, after, pid).map((c) => c.instanceId));
     if (entered.size === 0) continue;
     const battle = after.players[pid].battle;
-    battle.forEach((u, i) => {
-      if (i === 0 || !entered.has(u.instanceId) || !isSameCardIdentity(battle[i - 1]!.cardId, "XG5-031")) return;
-      if (unitOnlySize(after.definitions, u) !== "M" || printedFeatures(after, u.cardId).includes("メカ")) return;
+    battle.forEach((u) => {
+      const prev = battleNeighbors(battle, u.instanceId).left;
+      if (!prev || !entered.has(u.instanceId) || !isSameCardIdentity(prev.cardId, "XG5-031")) return;
+      if (unitOnlySize(after.definitions, u) !== "M" || unitFeatures(after, pid, u).includes("メカ")) return;
       next = addBp(next, pid, u.instanceId, 3000);
-      if (i === 1) next = grantSp1ToBattleUnit(next, pid, u.instanceId);
+      if (logicalBattlePosition(battle, u.instanceId) === 2) next = grantSp1ToBattleUnit(next, pid, u.instanceId);
       next = addFlag(next, { kind: "xg5-031", playerId: pid, turn: after.turn, target: u.instanceId });
     });
   }
@@ -572,13 +575,13 @@ CHOICE_RESOLVERS[BLUE_PLACE] = (state, playerId, where) => {
 // ---------------------------------------------------------------------------
 // XG5-040 ゴセイブラック【スネークバレット】（NC）
 // 「「SP1」自軍コマンドゾーンにないカテゴリを持つ敵軍Sユニットを1体選び撃破する。（自分の手札が1枚以下なら、敵軍Sユニットを選ぶとき、自軍コマンドゾーンに
-//  あるカテゴリを持つ敵軍Sユニットを選んでもよい）」（atwiki/page-2241）。コマンドゾーンのカテゴリは本来のカテゴリ、敵軍ユニットはいまのカテゴリ。
+//  あるカテゴリを持つ敵軍Sユニットを選んでもよい）」（atwiki/page-2241）。コマンドゾーンのカテゴリは追加されたものを含むいまのカテゴリ、敵軍ユニットはいまのカテゴリ。
 
 const SNAKE = "xg5_040_snake_bullet";
 XG5_KEYWORDS["XG5-040::snake_bullet"] = (state, ctx) => {
   const pid = ctx.playerId;
   const enemyId = opp(pid);
-  const cmdCats = new Set(state.players[pid].command.flatMap((c) => printedCategories(state, c.cardId)));
+  const cmdCats = new Set<string>(state.players[pid].command.flatMap((c) => currentCommandCategories(state, pid, c)));
   const any = state.players[pid].hand.length <= 1;
   const ids = fieldUnits(state, enemyId)
     .filter((c) => isSUnit(state, c) && (any || fieldCategories(state, enemyId, c).some((cat) => !cmdCats.has(cat))) && selectableEnemy(state, pid, "XG5-040", c))

@@ -8,7 +8,7 @@ import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { effectiveBp, getDefinition } from "../../core/catalog";
+import { currentCommandCategories, effectiveBp, getDefinition } from "../../core/catalog";
 import { sharesCardName } from "../../core/cardNames";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addNextTurnRuleModifier, addTurnRestrictionModifier, addTurnRuleModifier } from "../../core/scopedModifiers";
@@ -317,7 +317,7 @@ function continueGas(state: GameState, pending: PendingEffectChoice, ot: boolean
 
 function applyGas(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].command
-    .filter((c) => !c.commandHeld && (hasCategory(state, c.cardId, "WB") || hasCategory(state, c.cardId, "OT")))
+    .filter((c) => !c.commandHeld && currentCommandCategories(state, ctx.playerId, c).some((cat) => cat === "WB" || cat === "OT"))
     .map((c) => c.instanceId)
     .sort();
   if (ids.length === 0) return { state, detail: "xg2_047:no_command" };
@@ -328,8 +328,9 @@ registerXg2Choice(GAS_HOLD_EFFECT_ID, {
   resolve: (state, playerId, commandId) => {
     const pending = state.pendingEffectChoice!;
     const command = state.players[playerId].command.find((c) => c.instanceId === commandId);
-    const wb = !!command && hasCategory(state, command.cardId, "WB");
-    const ot = !!command && hasCategory(state, command.cardId, "OT");
+    const cats = command ? currentCommandCategories(state, playerId, command) : [];
+    const wb = cats.includes("WB");
+    const ot = cats.includes("OT");
     const next = holdCommand(close(state, pending), playerId, commandId);
     const log = logFor(state, playerId, "XG2-047", `${GAS_HOLD_EFFECT_ID}:${commandId}`);
     const first = wb ? gasStep(next, pendingBase(pending), true) : null;
@@ -631,7 +632,7 @@ registerXg2Choice(HERO_EFFECT_ID, {
 const AMBUSH_EFFECT_ID = "xg2_054_ambush_hold";
 
 function wbReleased(state: GameState, playerId: PlayerId): string[] {
-  return state.players[playerId].command.filter((c) => !c.commandHeld && hasCategory(state, c.cardId, "WB")).map((c) => c.instanceId).sort();
+  return state.players[playerId].command.filter((c) => !c.commandHeld && currentCommandCategories(state, playerId, c).includes("WB")).map((c) => c.instanceId).sort();
 }
 
 export function xg2CanDeployFromDiscard(state: GameState, playerId: PlayerId, card: CardInstance): boolean {

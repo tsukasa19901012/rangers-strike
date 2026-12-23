@@ -262,7 +262,6 @@ describe("XG7-020 クワガライジャー×カブトライジャー", () => {
     expect(zoneOf(s, "player2", "SPEC-NINJA:h")).toBe("deck");
   });
 
-  it.todo("XG7-020: 【影に向かいて…】戻したあと持ち主の山札をシャッフルする（出典: atwiki/page-2435「持ち主の山札に戻してシャッフルする」）— シャッフルの結果は乱数で、公開 API から確かめる手段がない");
 
   it("XG7-020: 【影に向かいて…】特徴「忍者」を持たない敵軍ユニットのラッシュでは出せない（出典: atwiki/page-2435）", () => {
     const s = enemyRushes("SPEC-PLAIN-MA");

@@ -5,7 +5,7 @@
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardCategories, effectiveCommandCategories, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { openEffectChoice } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
@@ -24,7 +24,7 @@ export function holdCommands(state: GameState, playerId: PlayerId, ids: string[]
 export function releasedCommands(state: GameState, playerId: PlayerId, cat?: string): string[] {
   const p = state.players[playerId];
   return p.command
-    .filter((c) => !c.commandHeld && (!cat || (effectiveCommandCategories(p, state.definitions, c) as string[]).includes(cat)))
+    .filter((c) => !c.commandHeld && (!cat || (currentCommandCategories(state, playerId, c) as string[]).includes(cat)))
     .map((c) => c.instanceId);
 }
 

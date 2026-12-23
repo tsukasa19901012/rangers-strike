@@ -111,10 +111,10 @@ function rushFromHandByEffect(state: GameState, playerId: PlayerId, instanceIds:
   return { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
 }
 
-/** 「特徴「昆虫」を持つユニットからコンビネーションするとき」: 直前に並ぶユニットが「昆虫」で、ライドして出たのでない。 */
+/** 「特徴「昆虫」を持つユニットからコンビネーションするとき」: 直前に並ぶユニットが「昆虫」。 */
 function insectCombo(state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[]): boolean {
   const left = battleBeforeEnter[battleBeforeEnter.length - 1];
-  return !!left && !card.mountedOnInstanceId && unitFeatures(state, playerId, left).includes("昆虫");
+  return !!left && unitFeatures(state, playerId, left).includes("昆虫");
 }
 
 // ---------------------------------------------------------------------------
@@ -278,9 +278,17 @@ const INSECT_COMBO: Record<string, (state: GameState, ctx: BaseCtx) => GameState
 
 ENTER_BATTLE_HOOKS.push((state, playerId, card, battleBeforeEnter) => {
   const run = Object.entries(INSECT_COMBO).find(([id]) => isSameCardIdentity(card.cardId, id))?.[1];
-  if (!run || !fieldNamedTextLive(state, card) || !insectCombo(state, playerId, card, battleBeforeEnter)) return state;
+  // ライドして出てライドオフするかをこれから選ぶときは、選んだ後（xg3InsectComboOnStay）に見る。ライドオフすれば RC として発動する。
+  if (!run || card.mountedOnInstanceId || !fieldNamedTextLive(state, card) || !insectCombo(state, playerId, card, battleBeforeEnter)) return state;
   return run(state, { playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId });
 });
+
+/** ライドしたまま進んだとき（rules/battleEntry.ts partnerRcOnStay）の「昆虫」からのコンビネーション。 */
+export function xg3InsectComboOnStay(state: GameState, playerId: PlayerId, card: CardInstance, before: CardInstance[]): GameState {
+  const run = Object.entries(INSECT_COMBO).find(([id]) => isSameCardIdentity(card.cardId, id))?.[1];
+  if (!run || !fieldNamedTextLive(state, card) || !insectCombo(state, playerId, card, before)) return state;
+  return run(state, { playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId });
+}
 
 // XG3-089 ブルービート【スティンガードリル】「敵軍バトルエリアから、レジストを持つSユニットを1体選び撃破してもよい。」（atwiki/page-1973）
 

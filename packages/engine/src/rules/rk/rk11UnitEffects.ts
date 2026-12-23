@@ -751,12 +751,12 @@ CHOICE_CONFIRMERS[SHIPPU_EFFECT_ID] = (state, playerId) => {
 swapsBeforeConfirm(CHOICE_CONFIRMERS, SHIPPU_EFFECT_ID, (s, p) => Math.min(3, s.players[opponent(p.playerId)].deck.length), (_s, p) => opponent(p.playerId));
 swapsBeforeConfirm(CHOICE_CONFIRMERS, SHIPPU_EFFECT_ID, (s, p) => Math.min(3, s.players[p.playerId].deck.length));
 
-/** ライドせずに出た威吹鬼の直前が特徴「猛士」を持つユニットなら RC の効果を発動する（rules/battleEntry.ts から呼ぶ）。対象外なら null。 */
+/** ライドせずに出た、またはライドしたまま進んだ威吹鬼の直前が特徴「猛士」を持つユニットなら RC の効果を発動する（rules/battleEntry.ts・core/applyAction.ts から呼ぶ）。対象外なら null。 */
 export function rk11IbukiOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {
   const battle = state.players[playerId].battle;
   const i = battle.findIndex((c) => c.instanceId === instanceId);
   const unit = battle[i];
-  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-223") || !fieldNamedTextLive(state, unit)) return null;
+  if (!unit || !isSameCardIdentity(unit.cardId, "RK-223") || !fieldNamedTextLive(state, unit)) return null;
   if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
   let prev: CardInstance | undefined;
   for (let k = i - 1; k >= 0; k--) {

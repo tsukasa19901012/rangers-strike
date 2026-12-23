@@ -1,3 +1,4 @@
+import { turnPlayerOf } from "../core/helpers";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
@@ -149,7 +150,7 @@ export function sr003DiscardDinoBpBonus(
   state: GameState,
   playerId: PlayerId,
 ): number {
-  if (state.activePlayer !== playerId) return 0;
+  if (turnPlayerOf(state) !== playerId) return 0;
   const discard = state.players[playerId].discard;
   const count = discard.filter((c) =>
     getDefinition(state.definitions, c.cardId)?.features?.includes("恐竜"),
@@ -163,7 +164,7 @@ export function sr003SpFloor(
   playerId: PlayerId,
   instance: CardInstance,
 ): number {
-  if (instance.cardId !== "SR-003" || state.activePlayer !== playerId || !fieldNamedTextLive(state, instance)) return 0;
+  if (instance.cardId !== "SR-003" || turnPlayerOf(state) !== playerId || !fieldNamedTextLive(state, instance)) return 0;
   const bp = effectiveBp(state, playerId, instance);
   return bp >= 8000 ? 1 : 0;
 }

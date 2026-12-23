@@ -224,6 +224,7 @@ export function evaluateDslCondition(
   condition: EffectCondition | undefined,
   operationInstanceId?: string,
   effectEffects?: EffectPrimitive[],
+  sourceCardId?: string,
 ): boolean {
   if (!condition || condition.type === "always") return true;
   if (condition.type === "has_target") {
@@ -236,7 +237,7 @@ export function evaluateDslCondition(
       target = augmentChooseValidSelector(target, "select_unit");
     }
     return (
-      collectTargetInstanceIds(state, playerId, target, operationInstanceId)
+      collectTargetInstanceIds(state, playerId, target, operationInstanceId, sourceCardId)
         .length > 0
     );
   }
@@ -245,11 +246,11 @@ export function evaluateDslCondition(
   }
   if (condition.type === "and") {
     return condition.conditions.every((c) =>
-      evaluateDslCondition(state, playerId, c, operationInstanceId, effectEffects),
+      evaluateDslCondition(state, playerId, c, operationInstanceId, effectEffects, sourceCardId),
     );
   }
   if (condition.type === "not") {
-    return !evaluateDslCondition(state, playerId, condition.condition, operationInstanceId, effectEffects);
+    return !evaluateDslCondition(state, playerId, condition.condition, operationInstanceId, effectEffects, sourceCardId);
   }
   return true;
 }

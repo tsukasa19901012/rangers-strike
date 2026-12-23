@@ -1,0 +1,36 @@
+// XG のカードのテスト（src/cardSpec/XG*.test.ts）で合法手を適用するたびに、テストが見ていない所も見張る（2026-12-23）。
+//  - 盤面の決まり（stateIntegrity.ts）: カードが増えない・消えない・相手の側に移らない 等
+//  - 選べるカード（selectionAudit.ts）: 選択が開いたら、条件を1つだけ外したカードを足して、文面どおりの候補かを見る
+import { afterEach, beforeEach, expect } from "vitest";
+import { setApplyAudit } from "../core/applyAudit";
+import { auditSelection } from "./selectionAudit";
+import { integrityProblems } from "./stateIntegrity";
+import { yieldToEventLoop } from "./yieldToEventLoop";
+
+const XG_SPEC = /[\\/]cardSpec[\\/]XG[^\\/]*\.test\.ts$/;
+/** vitest 以外で動かすときは APPLY_AUDIT=1 で全テストを見張る。 */
+const watched = () => !!process.env.APPLY_AUDIT || XG_SPEC.test(expect.getState().testPath ?? "");
+let problems: string[] = [];
+
+beforeEach(() => {
+  problems = [];
+  if (!watched()) return;
+  setApplyAudit((before, action, after) => {
+    problems.push(...integrityProblems(before, after).map((p) => `${action.type}: ${p}`));
+    const choice = after.pendingEffectChoice;
+    if (!choice || !/^XG\d-/.test(choice.sourceCardId ?? "") || choice.effectId === before.pendingEffectChoice?.effectId) return;
+    if (choice.kind === "confirm" || choice.kind === "pick_effect_branch" || choice.kind === "declare_number") return;
+    const r = auditSelection(before, action, after);
+    if (r.kind === "unlisted") problems.push(`${choice.sourceCardId} の効果 ${choice.effectId} の選べる相手が testing/xgSelections.ts に無い。文面の「…を選ぶ」を書き写す`);
+    if (r.kind === "bad") problems.push(r.lines.join("\n"));
+  });
+});
+
+afterEach(async () => {
+  setApplyAudit(null);
+  const found = problems;
+  problems = [];
+  // 全カードの表のテストは1件が短い同期の処理なので、続けて回すと進捗の RPC が時間切れになる。1件ごとに譲る（yieldToEventLoop.ts）。
+  await yieldToEventLoop();
+  if (found.length > 0) throw new Error(`文面や盤面の決まりと違う:\n${[...new Set(found)].join("\n")}`);
+});

@@ -92,7 +92,7 @@ function listOf<T>(key: string): T[] {
   return (all[key] ??= []) as T[];
 }
 
-/** 効果名を持たないテキスト（※）が無効な場のユニット（SX-003 W・FJ）。dsl/promotedKeywordBridge.ts・rules/resist.ts から呼ぶ。 */
+/** 効果名を持たないテキスト（※）が無効な場のユニット（SX-003 W・FJ、XG6-052 コーカサス【ハイパークロックアップ】）。dsl/promotedKeywordBridge.ts・rules/resist.ts から呼ぶ。 */
 export function registerPromoUnnamedTextNegation(p: UnitPredicate): void {
   listOf<UnitPredicate>("negate").push(p);
 }

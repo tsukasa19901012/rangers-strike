@@ -45,6 +45,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    setupFiles: ["src/testing/effectResultGuard.setup.ts"],
+    setupFiles: ["src/testing/effectResultGuard.setup.ts", "src/testing/applyAudit.setup.ts"],
   },
 });

@@ -11,6 +11,8 @@
  *   core/legalActions.ts・core/applyAction.ts の activate_field_unit_ability）。
  * 継続効果（XG6-004 のブラスト・XG6-012・XG6-013・XG6-020・XG6-021 の能力）は rules/xg6/xg6Fields.ts。
  */
+import { battleNeighbors } from "../battleLine";
+import { categoriesBeforeLeaving } from "../traitsBeforeLeaving";
 import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
@@ -18,6 +20,7 @@ import { openDeckLook } from "../deckLook";
 import { openXg5BattleEntryEffects } from "../xg5/xg5aEffects";
 import { isSameCardIdentity, matchesJointLPartnerById, matchesJointRPartnerById } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId, ZoneName } from "../../types/game";
+import { replaceInArea } from "../replacement";
 import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
@@ -230,8 +233,7 @@ export function enemyUnitsWhere(state: GameState, playerId: PlayerId, sourceCard
 /** JC のパートナー（L なら次・R なら前）。XG6-003【爆竜マルチコンバイン】で手札から発動したときは XG6-003。 */
 function jcPartner(state: GameState, playerId: PlayerId, selfInstanceId: string, side: "l" | "r"): CardInstance | undefined {
   const battle = state.players[playerId].battle;
-  const idx = battle.findIndex((c) => c.instanceId === selfInstanceId);
-  if (idx >= 0) return battle[side === "l" ? idx + 1 : idx - 1];
+  if (battle.some((c) => c.instanceId === selfInstanceId)) return battleNeighbors(battle, selfInstanceId)[side === "l" ? "right" : "left"];
   const mark = xg6Marks(state, "XG6-003", playerId, selfInstanceId)[0];
   return mark?.ref ? findField(state, playerId, mark.ref) : undefined;
 }
@@ -264,7 +266,7 @@ function applyFireMountainOnUnitLeft(state: GameState, event: LeaveEvent): GameS
   for (const op of state.players[owner].operation.filter((c) => isCard(c.cardId, "XG6-001"))) {
     next = openAfter(next, {
       ...confirmChoice({ playerId: owner, phasePlayerId: tp, sourceInstanceId: op.instanceId }, "XG6-001", FIRE_MOUNTAIN_CONFIRM),
-      xg6Meta: { tags: printedCats(state, event.cardId) },
+      xg6Meta: { tags: categoriesBeforeLeaving(state, owner, event.instanceId, event.cardId) },
     });
   }
   return next;
@@ -573,7 +575,7 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
   next = patchPlayer(next, playerId, (p) => ({
     ...p,
     hand: [...p.hand.filter((c) => c.instanceId !== kaiserId), stripForZone(defender)],
-    battle: p.battle.map((c) => (c.instanceId === defenderId ? { ...stripForZone(kaiser), rushedThisTurn: true } : c)),
+    battle: replaceInArea(p.battle, defenderId, kaiser, "unit").map((c) => (c.instanceId === kaiserId ? { ...c, rushedThisTurn: true } : c)),
     discard: [...p.discard, ...(defender.stackedCards ?? []).map(stripForZone)],
   }));
   next = patchDeferredAttack(next, (b) => ({ ...b, defenderInstanceId: kaiserId }));

@@ -19,7 +19,7 @@ import { allEffectUnits, allOperations, checkActivations, checkEnterBattle, chec
 const TEXT = (d: CardDefinition) => (d.text ?? "").normalize("NFKC");
 const BREAKERS = all.filter((d) => real(d) && (d.type === "unit" || d.type === "vehicle") && /※ブレイカー/.test(TEXT(d)));
 const BREAKER_IDS = new Set(BREAKERS.map((d) => d.id));
-const PUTS_IN_RUSH = (d: CardDefinition) => /ラッシュエリアに出/.test(TEXT(d));
+const PUTS_IN_RUSH = (d: CardDefinition) => /ラッシュエリアに出|置き換え/.test(TEXT(d));
 const DEBUG = process.env.BR_DEBUG === "1";
 
 let n = 0;

@@ -9,8 +9,12 @@
  * - `xg6GrantsBlast`: XG6-004 フルブラスト・アクション（keywords/battleKeywords.ts）。
  * - ターン中の記録（`hasXg6Mark` 等。GameState.xg6）。
  */
+import { battleNeighbors } from "../battleLine";
+import { unitFeatures } from "../addedFeatures";
+import { turnPlayerOf } from "../../core/helpers";
 import { fieldNamedTextLive } from "../namedTextLive";
-import { unitOnlySize } from "../../core/catalog";
+import { unitEffectiveCategories, currentCommandCategories, unitOnlySize } from "../../core/catalog";
+import { hasNameOrAlias } from "../../core/cardNames";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
@@ -65,6 +69,12 @@ function hasGekirinken(state: GameState, playerId: PlayerId, instanceId: string)
   return hasXg6Mark(state, "XG6-021", playerId, instanceId);
 }
 
+/** 場のユニットのいまのカテゴリ（効果で追加されたものを含む）。 */
+function fieldCats(state: GameState, playerId: PlayerId, card: CardInstance): string[] {
+  const zone = state.players[playerId].battle.some((c) => c.instanceId === card.instanceId) ? "battle" : "rush";
+  return unitEffectiveCategories(state, playerId, card, zone) as string[];
+}
+
 export function xg6FieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   let bonus = 0;
   // XG6-013 英雄タイタン「※これは、「OT」以外のカテゴリを持つコマンド1つにつきBP-1000される。」（両軍のコマンド。atwiki/page-2326）
@@ -72,7 +82,7 @@ export function xg6FieldBpBonus(state: GameState, playerId: PlayerId, instance: 
     const count = (["player1", "player2"] as const).reduce(
       (sum, pid) =>
         sum +
-        state.players[pid].command.filter((c) => xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)).some((cat) => cat !== "OT")).length,
+        state.players[pid].command.filter((c) => currentCommandCategories(state, pid, c).some((cat) => cat !== "OT")).length,
       0,
     );
     bonus -= 1000 * count;
@@ -114,8 +124,8 @@ function eternalCount(state: Pick<GameState, "players">): number {
 /** XG6-035 仮面ライダーW・CJX「※これは自軍コマンドゾーンにあるカテゴリが追加される。」（atwiki/page-2317） */
 export function xg6AddedCategories<T extends string>(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, instance: CardInstance): T[] {
   if (!isCardId(instance.cardId, "XG6-035")) return [];
-  const cats = state.players[playerId].command.flatMap((c) => xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)));
-  return [...new Set(cats)] as T[];
+  const cats = state.players[playerId].command.flatMap((c) => currentCommandCategories(state, playerId, c));
+  return [...new Set(cats)] as unknown as T[];
 }
 
 function xg6bFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
@@ -131,7 +141,7 @@ function xg6bFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardIn
   if (isCardId(instance.cardId, "XG6-032") && (instance.stackedCards ?? []).some((c) => c.faceDown)) bonus += 1000 * fieldUnitsOf(state, enemyId).length;
   // XG6-035【ビッカーチャージブレイク】「これが持っているカテゴリ１つにつきBP＋2000される。」（atwiki/page-2317）
   if (isCardId(instance.cardId, "XG6-035") && fieldNamedTextLive(state, instance)) {
-    bonus += 2000 * new Set([...printedCategories(state, instance.cardId), ...xg6AddedCategories(state, playerId, instance)]).size;
+    bonus += 2000 * new Set(fieldCats(state, playerId, instance)).size;
   }
   // XG6-041【死神のパーティータイムだ】「本来のカード名にアルファベットを含むユニットはBP－1000され」（両軍。atwiki/page-2316）
   if (latinLetterCount(state, instance.cardId) > 0) bonus -= 1000 * eternalCount(state);
@@ -216,10 +226,11 @@ export function xg6EffectiveSp(
   instance: CardInstance,
   sp: number,
   bpOf: (state: GameState, playerId: PlayerId, instance: CardInstance) => number,
+  alignedFractionSpIn: AlignedFractionSpIn,
 ): number {
   // XG6-021【激臨剣】「BP20000以上のとき「SP2」になる」
   if (hasGekirinken(state, playerId, instance.instanceId) && bpOf(state, playerId, instance) >= 20000) sp = Math.max(sp, 2);
-  return xg6cEffectiveSp(state, playerId, instance, xg6bEffectiveSp(state, playerId, instance, sp, bpOf));
+  return xg6cEffectiveSp(state, playerId, instance, xg6bEffectiveSp(state, playerId, instance, sp, bpOf), alignedFractionSpIn);
 }
 
 /** XG6-013【未来の戦士達へ】「これが自軍コマンドゾーンにある間、このカードはカテゴリにWB、MA、ETが追加され」 */
@@ -260,25 +271,20 @@ export function xg6GrantsBlast(state: Pick<GameState, "players" | "definitions">
 
 function sizeOf(state: Pick<GameState, "definitions">, card: CardInstance): string | undefined {
   // 「S/Lユニット」の判定なのでビークルは除く（core/catalog.ts unitOnlySize）。
-  if (state.definitions[card.cardId]?.type === "vehicle") return undefined;
-  return card.sizeOverride ?? state.definitions[card.cardId]?.size;
+  return unitOnlySize(state.definitions, card);
 }
 
 /** バトルエリアで、card の組（ライドしていればビークルから）の1つ前のユニット。 */
 function previousInBattle(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, instanceId: string): CardInstance | undefined {
   const battle = state.players[playerId].battle;
-  const idx = battle.findIndex((c) => c.instanceId === instanceId);
-  const unit = battle[idx];
-  if (!unit) return undefined;
-  const start = unit.mountedOnInstanceId && battle[idx - 1]?.instanceId === unit.mountedOnInstanceId ? idx - 1 : idx;
-  const prev = battle[start - 1];
+  const prev = battleNeighbors(battle, instanceId).left;
   return prev && isUnitCardId(state, prev.cardId) ? prev : undefined;
 }
 
-/** XG6-045 テディ「このユニットからコンビネーションする「仮面ライダーNEW電王SF」」（バトルエリアでテディの次に並んだ XG6-044）。 */
+/** XG6-045 テディ「このユニットからコンビネーションする「仮面ライダーNEW電王SF」」（バトルエリアでテディの次に並んだ、その名前のユニット。どの弾の同名カードも）。 */
 export function xg6TeddyCombo(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, instanceId: string): boolean {
   const unit = state.players[playerId].battle.find((c) => c.instanceId === instanceId);
-  if (!unit || !isCardId(unit.cardId, "XG6-044")) return false;
+  if (!unit || !hasNameOrAlias(state.definitions[unit.cardId], "仮面ライダーNEW電王SF")) return false;
   const prev = previousInBattle(state, playerId, instanceId);
   return !!prev && isCardId(prev.cardId, "XG6-045");
 }
@@ -297,11 +303,11 @@ export function xg6ArkIsLarge(state: Pick<GameState, "players" | "definitions"> 
 
 function xg6cFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
   let bonus = 0;
-  // XG6-045「このコンビネーションが成立している間BP+2000される。」（XG6-044 のほう）
+  // XG6-045「このコンビネーションが成立している間BP+2000される。」（NEW電王SF のほう）
   if (xg6TeddyCombo(state, playerId, instance.instanceId)) bonus += 2000;
   // XG6-046 仮面ライダーディエンドCF「※これは特徴｢仮面ライダー｣を持つ自軍ユニット1体につきBP+1000される｡」（これ自身も数える）
   if (isCardId(instance.cardId, "XG6-046")) {
-    bonus += 1000 * fieldUnitsOf(state, playerId).filter((c) => (state.definitions[c.cardId]?.features ?? []).includes("仮面ライダー")).length;
+    bonus += 1000 * fieldUnitsOf(state, playerId).filter((c) => unitFeatures(state, playerId, c).includes("仮面ライダー")).length;
   }
   // XG6-053「これはLユニットになり、BP+2000される。」
   if (xg6ArkIsLarge(state, playerId, instance)) bonus += 2000;
@@ -309,20 +315,23 @@ function xg6cFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardIn
   for (const m of xg6Marks(state, "XG6-054:bp", playerId, instance.instanceId)) bonus += m.value ?? 0;
   if (hasXg6Mark(state, "XG6-055:bp", playerId, instance.instanceId)) bonus += 2000;
   // XG6-065【友情の証】「このユニットと隣り合うETを持つLユニットはBP+1000される。」（自軍バトルエリアの左右）
-  if (sizeOf(state, instance) === "L" && printedCategories(state, instance.cardId).includes("ET")) {
+  if (sizeOf(state, instance) === "L" && fieldCats(state, playerId, instance).includes("ET")) {
     const battle = state.players[playerId].battle;
-    const idx = battle.findIndex((c) => c.instanceId === instance.instanceId);
-    if (idx >= 0) bonus += 1000 * [battle[idx - 1], battle[idx + 1]].filter((c) => c && isCardId(c.cardId, "XG6-065")).length;
+    const { left, right } = battleNeighbors(battle, instance.instanceId);
+    bonus += 1000 * [left, right].filter((c) => c && isCardId(c.cardId, "XG6-065")).length;
   }
   return bonus;
 }
 
-function xg6cEffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number): number {
+/** rules/fractionalSp.ts の関数。import すると読み込みが循環するので、呼び出し側（rules/legend3/fieldEffects.ts）から渡す。 */
+type AlignedFractionSpIn = (battle: CardInstance[], instanceId: string, sp: "1/5") => number;
+
+function xg6cEffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number, alignedFractionSpIn: AlignedFractionSpIn): number {
   // XG6-063 ワンエイト【全弾発射】「このターン、これはSP1/5になり、…1と8だったなら、SP1になる。」
   if (hasXg6Mark(state, "XG6-063:sp1", playerId, instance.instanceId)) sp = Math.max(sp, 1);
   if (hasXg6Mark(state, "XG6-063:sp1_5", playerId, instance.instanceId)) {
-    const pos = state.players[playerId].battle.findIndex((c) => c.instanceId === instance.instanceId) + 1;
-    if (pos >= 5) sp = Math.max(sp, 1);
+    // 「SP1/5」: 並び順が分母と同じ間だけ SP1（ライド中の組は1つの並び、左側のクロスで分母が減る。rules/fractionalSp.ts）。
+    sp = Math.max(sp, alignedFractionSpIn(state.players[playerId].battle, instance.instanceId, "1/5"));
   }
   return sp;
 }
@@ -345,8 +354,7 @@ export function xg6TurnCommandCategories<T extends string>(player: PlayerState, 
 }
 
 function commandHasDa(state: Pick<GameState, "players" | "definitions">, pid: PlayerId): boolean {
-  const player = state.players[pid];
-  return player.command.some((c) => [...xg6CommandCategories(c.cardId, printedCategories(state, c.cardId)), ...xg6TurnCommandCategories(player, c)].includes("DA"));
+  return state.players[pid].command.some((c) => currentCommandCategories(state, pid, c).includes("DA"));
 }
 
 /**
@@ -372,7 +380,7 @@ export function xg6WinButDestroyed(state: GameState, selfCard: CardInstance, opp
  */
 export function xg6NegatesUnnamedText(state: Pick<GameState, "players" | "definitions" | "activePlayer">, ownerId: PlayerId, card: CardInstance): boolean {
   const enemyId = enemyOf(ownerId);
-  if (state.activePlayer !== enemyId) return false;
+  if (turnPlayerOf(state) !== enemyId) return false;
   if (!state.players[ownerId].battle.some((c) => c.instanceId === card.instanceId) || sizeOf(state, card) !== "S") return false;
-  return state.players[enemyId].battle.some((c) => isCardId(c.cardId, "XG6-052"));
+  return state.players[enemyId].battle.some((c) => isCardId(c.cardId, "XG6-052") && fieldNamedTextLive(state, c));
 }

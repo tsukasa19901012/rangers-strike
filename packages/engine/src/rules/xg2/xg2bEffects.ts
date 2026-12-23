@@ -5,7 +5,7 @@
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardName, effectiveBp, getDefinition, unitEffectiveCategories as unitEffectiveCategoriesSafe, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories as unitEffectiveCategoriesSafe, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -247,7 +247,7 @@ const BLACK_DESTROY_EFFECT_ID = "xg2_023_black_destroy";
 const BLACK_HOLD_EFFECT_ID = "xg2_023_black_hold";
 
 function blackHoldChoice(state: GameState, ctx: BaseCtx): PendingEffectChoice | null {
-  const ids = state.players[ctx.playerId].command.filter((c) => !c.commandHeld && hasCategory(state, c.cardId, "DA")).map((c) => c.instanceId);
+  const ids = state.players[ctx.playerId].command.filter((c) => !c.commandHeld && currentCommandCategories(state, ctx.playerId, c).includes("DA")).map((c) => c.instanceId);
   if (ids.length === 0) return null;
   return { ...selectOne(ctx, "XG2-023", BLACK_HOLD_EFFECT_ID, ids, true), kind: "select_command" as PendingEffectChoice["kind"] };
 }

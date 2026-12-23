@@ -15,6 +15,7 @@
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
+import { enterInPlaceOf } from "../replacement";
 import { effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { advancePhase, loseDamageThreshold } from "../../core/createGame";
@@ -469,9 +470,10 @@ CHOICE_RESOLVERS[MEMORY_CHANGE] = (state, playerId, instanceId) => {
   const picked = next.players[playerId].command.find((c) => c.instanceId === instanceId);
   if (!selfId || !zone || !picked) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-036", `${MEMORY_CHANGE}:gone`) };
   const index = next.players[playerId][zone].findIndex((c) => c.instanceId === selfId);
+  // 状態・ライドを引き継ぐ（R-REPL-04・R-KW-MORPH-02）。
+  const entered: CardInstance = enterInPlaceOf(next.players[playerId][zone][index]!, picked, "unit");
   next = patchPlayer(next, playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId) }));
-  next = relocateFieldUnit(next, playerId, selfId, pending.phasePlayerId, "command", { commandHeld: false });
-  const entered: CardInstance = stripForZone(picked);
+  next = relocateFieldUnit(next, playerId, selfId, pending.phasePlayerId, "command", { commandHeld: !!picked.commandHeld });
   next = patchPlayer(next, playerId, (p) => {
     const cards = [...p[zone]];
     cards.splice(Math.min(index, cards.length), 0, entered);

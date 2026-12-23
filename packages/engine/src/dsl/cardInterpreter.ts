@@ -496,7 +496,7 @@ export function tryResolveDslOperation(args: {
     discardOperation: true,
   };
 
-  if (!evaluateDslCondition(args.state, args.playerId, effect.condition, ctx.operationInstanceId, effect.effects)) {
+  if (!evaluateDslCondition(args.state, args.playerId, effect.condition, ctx.operationInstanceId, effect.effects, ctx.sourceCardId)) {
     return {
       state: args.state,
       detail: "no_valid_target",

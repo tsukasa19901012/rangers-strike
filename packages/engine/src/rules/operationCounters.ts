@@ -1,4 +1,5 @@
 import { fieldNamedTextLive } from "./namedTextLive";
+import { promoNegatesUnnamedText } from "./promo/promoHooks";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { collectCallLeadFieldUnits } from "./callLead";
 import { uncountHungerShuffle } from "../log/hungerShuffleLog";
@@ -960,120 +961,70 @@ export function hasLeaveCounterReactions(
   return hasDinoChronicleLeaveReaction(state, ownerId, leavingCardId);
 }
 
-/** XG3-055 (セイガエル): own S-unit with BP≤3000 destroyed in battle → return to hand. */
-export function canPlaySageAelLeaveCounter(
-  state: GameState,
-  ownerId: PlayerId,
-  leavingCardId: string,
-  fromZone: "rush" | "battle",
-  counterInstanceId: string,
-): boolean {
-  if (fromZone !== "battle") return false;
-  if (!isSmallUnitOnField(state, leavingCardId)) return false;
-  const found = findInZone(state.players[ownerId], "hand", counterInstanceId);
-  if (!found || found.card.cardId !== "XG3-055") return false;
-  if (!canPlayHandCounter(state, ownerId, counterInstanceId)) return false;
-  const leavingDef = getDefinition(state.definitions, leavingCardId);
-  const rawBp = typeof leavingDef?.bp === "number" ? leavingDef.bp : 0;
-  return rawBp <= 3000;
+/** 離場の応答で見る、場を離れようとしているユニット（バトルで撃破されて捨札になるときだけ。エリアは問わない）。 */
+type BattleDestroyedLeave = Pick<PendingLeave, "ownerPlayerId" | "instanceId" | "fromZone" | "toZone" | "registerEligible" | "battleOpponentInstanceId">;
+
+function smallUnitDestroyedInBattle(state: GameState, leave: BattleDestroyedLeave): CardInstance | null {
+  if (leave.toZone !== "discard") return null;
+  // バトルによる撃破は、BP の比較によるもの（registerEligible）か、バトルの相手が記録されているもの。効果での撃破では使えない。
+  if (leave.registerEligible !== true && leave.battleOpponentInstanceId === undefined) return null;
+  const card = state.players[leave.ownerPlayerId][leave.fromZone].find((c) => c.instanceId === leave.instanceId);
+  if (!card || !isUnitNow(state, leave.ownerPlayerId, card) || !isSmallUnitOnField(state, card)) return null;
+  return card;
 }
 
-export function hasSageAelLeaveReaction(
-  state: GameState,
-  ownerId: PlayerId,
-  leavingCardId: string,
-  fromZone: "rush" | "battle",
-): boolean {
-  const owner = state.players[ownerId];
-  for (const card of owner.hand) {
-    if (card.cardId !== "XG3-055") continue;
-    if (canPlaySageAelLeaveCounter(state, ownerId, leavingCardId, fromZone, card.instanceId)) {
-      return true;
-    }
-  }
-  return false;
+/**
+ * XG3-055 セイジガエル「BP3000以下の自軍Sユニットがバトルで撃破されて捨札になるとき発動できる⇒そのユニットを捨札にするかわりに、自分の
+ * 手札に戻す。」（atwiki/page-1919）。サイズと BP はいまの値。ラッシュエリアでアタックされて撃破されるときも使える。
+ */
+export function canPlaySageAelLeaveCounter(state: GameState, leave: BattleDestroyedLeave, counterInstanceId: string): boolean {
+  const unit = smallUnitDestroyedInBattle(state, leave);
+  if (!unit || effectiveBp(state, leave.ownerPlayerId, unit) > 3000) return false;
+  const found = findInZone(state.players[leave.ownerPlayerId], "hand", counterInstanceId);
+  return found?.card.cardId === "XG3-055" && canPlayHandCounter(state, leave.ownerPlayerId, counterInstanceId);
 }
 
-export function applySageAelCounter(
-  state: GameState,
-  playerId: PlayerId,
-  counterInstanceId: string,
-  pending: PendingLeave,
-): { state: GameState; log: string; prevented: boolean } {
+export function hasSageAelLeaveReaction(state: GameState, leave: BattleDestroyedLeave): boolean {
+  return state.players[leave.ownerPlayerId].hand.some((c) => canPlaySageAelLeaveCounter(state, leave, c.instanceId));
+}
+
+/** 捨札にするかわりに手札に戻す（重ねていたカードは捨札、乗っていたビークルは残る。離場の処理は手札に戻すときと同じ）。 */
+export function applySageAelCounter(state: GameState, playerId: PlayerId, counterInstanceId: string, pending: PendingLeave): { state: GameState; log: string } {
+  const log = (s: GameState, result: string) => buildLogEntry(playerId, "play_counter", "XG3-055", s.definitions, result);
   const discarded = discardHandCounter(state, playerId, counterInstanceId);
-  if (!discarded) {
-    return { state, log: buildLogEntry(playerId, "play_counter", "XG3-055", state.definitions, "failed"), prevented: false };
-  }
-  let nextState = discarded.state;
-  const player = nextState.players[pending.ownerPlayerId];
-  const found = findInZone(player, pending.fromZone, pending.instanceId);
-  if (!found) {
-    return { state: nextState, log: buildLogEntry(playerId, "play_counter", "XG3-055", nextState.definitions, "failed"), prevented: false };
-  }
-  const [, zone] = removeAt(player[pending.fromZone], found.index);
-  const nextPlayer = {
-    ...player,
-    [pending.fromZone]: zone,
-    hand: [...player.hand, found.card],
-  };
-  nextState = { ...nextState, ...updatePlayer(nextState, pending.ownerPlayerId, nextPlayer) };
-  return { state: nextState, log: buildLogEntry(playerId, "play_counter", "XG3-055", nextState.definitions, "sage_ael"), prevented: true };
+  if (!discarded) return { state, log: log(state, "failed") };
+  const next = finalizeLeaveReaction(discarded.state, { ...pending, toZone: "hand", skipRegister: true }, false);
+  return { state: next, log: log(next, "sage_ael") };
 }
 
-/** XG5-083 (マグロード): own S-unit destroyed in battle → put in command held (or hand). */
-export function canPlayMagLoadLeaveCounter(
-  state: GameState,
-  ownerId: PlayerId,
-  leavingCardId: string,
-  fromZone: "rush" | "battle",
-  counterInstanceId: string,
-): boolean {
-  if (fromZone !== "battle") return false;
-  if (!isSmallUnitOnField(state, leavingCardId)) return false;
-  const found = findInZone(state.players[ownerId], "hand", counterInstanceId);
-  if (!found || found.card.cardId !== "XG5-083") return false;
-  return canPlayHandCounter(state, ownerId, counterInstanceId);
+/**
+ * XG5-083 スパイダーショック「自軍Sユニットがバトルで撃破されて捨札になったとき発動できる⇒そのユニットのカードを自軍コマンドゾーンに
+ * ホールド状態で置く。置けなければ手札に加える。」（atwiki/page-2219）。
+ */
+export function canPlayMagLoadLeaveCounter(state: GameState, leave: BattleDestroyedLeave, counterInstanceId: string): boolean {
+  if (!smallUnitDestroyedInBattle(state, leave)) return false;
+  const found = findInZone(state.players[leave.ownerPlayerId], "hand", counterInstanceId);
+  return found?.card.cardId === "XG5-083" && canPlayHandCounter(state, leave.ownerPlayerId, counterInstanceId);
 }
 
-export function hasMagLoadLeaveReaction(
-  state: GameState,
-  ownerId: PlayerId,
-  leavingCardId: string,
-  fromZone: "rush" | "battle",
-): boolean {
-  const owner = state.players[ownerId];
-  for (const card of owner.hand) {
-    if (card.cardId !== "XG5-083") continue;
-    if (canPlayMagLoadLeaveCounter(state, ownerId, leavingCardId, fromZone, card.instanceId)) {
-      return true;
-    }
-  }
-  return false;
+export function hasMagLoadLeaveReaction(state: GameState, leave: BattleDestroyedLeave): boolean {
+  return state.players[leave.ownerPlayerId].hand.some((c) => canPlayMagLoadLeaveCounter(state, leave, c.instanceId));
 }
 
-export function applyMagLoadCounter(
-  state: GameState,
-  playerId: PlayerId,
-  counterInstanceId: string,
-  pending: PendingLeave,
-): { state: GameState; log: string; prevented: boolean } {
+/** 捨札になったあとで、そのカードをコマンドゾーンにホールド状態で置く（「撃破されて捨札になったとき」の効果は、そのユニットのものも発動する）。 */
+export function applyMagLoadCounter(state: GameState, playerId: PlayerId, counterInstanceId: string, pending: PendingLeave): { state: GameState; log: string } {
+  const log = (s: GameState, result: string) => buildLogEntry(playerId, "play_counter", "XG5-083", s.definitions, result);
   const discarded = discardHandCounter(state, playerId, counterInstanceId);
-  if (!discarded) {
-    return { state, log: buildLogEntry(playerId, "play_counter", "XG5-083", state.definitions, "failed"), prevented: false };
+  if (!discarded) return { state, log: log(state, "failed") };
+  let next = finalizeLeaveReaction(discarded.state, { ...pending, skipRegister: true }, false);
+  const owner = next.players[pending.ownerPlayerId];
+  const card = owner.discard.find((c) => c.instanceId === pending.instanceId);
+  if (card) {
+    const bare = { instanceId: card.instanceId, cardId: card.cardId };
+    const placed = owner.command.length < COMMAND_ZONE_MAX ? { command: [...owner.command, { ...bare, commandHeld: true }] } : { hand: [...owner.hand, bare] };
+    next = { ...next, ...updatePlayer(next, pending.ownerPlayerId, { ...owner, discard: owner.discard.filter((c) => c.instanceId !== card.instanceId), ...placed }) };
   }
-  let nextState = discarded.state;
-  const player = nextState.players[pending.ownerPlayerId];
-  const found = findInZone(player, pending.fromZone, pending.instanceId);
-  if (!found) {
-    return { state: nextState, log: buildLogEntry(playerId, "play_counter", "XG5-083", nextState.definitions, "failed"), prevented: false };
-  }
-  const [, zone] = removeAt(player[pending.fromZone], found.index);
-  const canAddToCommand = player.command.length < COMMAND_ZONE_MAX;
-  const nextPlayer = canAddToCommand
-    ? { ...player, [pending.fromZone]: zone, command: [...player.command, { ...found.card, commandHeld: true }] }
-    : { ...player, [pending.fromZone]: zone, hand: [...player.hand, found.card] };
-  nextState = { ...nextState, ...updatePlayer(nextState, pending.ownerPlayerId, nextPlayer) };
-  return { state: nextState, log: buildLogEntry(playerId, "play_counter", "XG5-083", nextState.definitions, "mag_load"), prevented: true };
+  return { state: next, log: log(next, "mag_load") };
 }
 
 export function collectHiddenNinjaSubstitutes(
@@ -1753,11 +1704,13 @@ function resolveBattlePendingCoreImpl(
   const destroyAttacker = compareAttackerBp <= compareDefenderBp;
   const destroyDefender = compareDefenderBp <= compareAttackerBp;
 
+  // SX-003・XG6-052: ※「バトルに勝っても撃破される」が無効のユニット（rules/unnamedTextNegation.ts）。
+  const winTextOff = (ownerId: PlayerId, card: CardInstance) => promoNegatesUnnamedText(battleState, ownerId, card.instanceId);
   const winButSelfDestruct =
     (!destroyAttacker &&
     destroyDefender &&
     battleState.activePlayer !== attackerId &&
-    (winButDestroyedVsSp1(refreshedAttackerFound.card.cardId) ||
+    ((winButDestroyedVsSp1(refreshedAttackerFound.card.cardId) && !winTextOff(attackerId, refreshedAttackerFound.card)) ||
       rk1WinButDestroyed(battleState, attackerId, pending.attackerInstanceId) ||
       // RK-224 京介変身体【サポート】（rules/rk/rk11Fields.ts）。
       rk11KyosukeWinButDestroyed(battleState, attackerId, pending.attackerInstanceId)) &&
@@ -1768,13 +1721,13 @@ function resolveBattlePendingCoreImpl(
       defenderOwner,
     )) ||
     // XG6-049 ※: ウイングを持つユニットとバトルしたとき、バトルに勝っても撃破される（自軍ターンも含む。rules/xg6/xg6Fields.ts）。
-    (!destroyAttacker && destroyDefender && xg6WinButDestroyed(battleState, refreshedAttackerFound.card, refreshedDefenderFound.card, defenderOwner));
+    (!destroyAttacker && destroyDefender && !winTextOff(attackerId, refreshedAttackerFound.card) && xg6WinButDestroyed(battleState, refreshedAttackerFound.card, refreshedDefenderFound.card, defenderOwner));
 
   const winButDefenderSelfDestruct =
     (destroyAttacker &&
     !destroyDefender &&
     battleState.activePlayer !== defenderOwner &&
-    (winButDestroyedVsSp1(refreshedDefenderFound.card.cardId) ||
+    ((winButDestroyedVsSp1(refreshedDefenderFound.card.cardId) && !winTextOff(defenderOwner, refreshedDefenderFound.card)) ||
       // RK-019 音撃で「…バトルに勝っても撃破される」と書かれているかのように扱うユニット（rules/rk/rk1NamedEffects.ts）。
       rk1WinButDestroyed(battleState, defenderOwner, defenderInstanceId) ||
       rk11KyosukeWinButDestroyed(battleState, defenderOwner, defenderInstanceId)) &&
@@ -1784,7 +1737,7 @@ function resolveBattlePendingCoreImpl(
       refreshedAttackerFound.card,
       attackerId,
     )) ||
-    (destroyAttacker && !destroyDefender && xg6WinButDestroyed(battleState, refreshedDefenderFound.card, refreshedAttackerFound.card, attackerId));
+    (destroyAttacker && !destroyDefender && !winTextOff(defenderOwner, refreshedDefenderFound.card) && xg6WinButDestroyed(battleState, refreshedDefenderFound.card, refreshedAttackerFound.card, attackerId));
 
   // RS-220【反射バリア】: 自軍 S ユニットとバトルした敵軍 S ユニットは、バトルに勝っても撃破される。
   const reflectBarrierDefender =
@@ -1813,7 +1766,7 @@ function resolveBattlePendingCoreImpl(
     (rk2VenomDestroys(battleState, defenderOwner, refreshedDefenderFound.card, refreshedAttackerFound.card) ||
       rk9WinButDestroyed(battleState, defenderOwner, refreshedDefenderFound.card, refreshedAttackerFound.card) ||
       // RK-310 モモタロス（2nd）の※（「女」とバトルしたとき、バトルに勝っても撃破される。rules/rk/rk15UnitEffects.ts）。
-      rk15WinButDestroyed(battleState, defenderOwner, refreshedDefenderFound.card, refreshedAttackerFound.card));
+      (!winTextOff(defenderOwner, refreshedDefenderFound.card) && rk15WinButDestroyed(battleState, defenderOwner, refreshedDefenderFound.card, refreshedAttackerFound.card)));
   const venomAttacker =
     !destroyAttacker &&
     (rk2VenomDestroys(battleState, attackerId, refreshedAttackerFound.card, refreshedDefenderFound.card) ||
@@ -1830,6 +1783,7 @@ function resolveBattlePendingCoreImpl(
     battleState.activePlayer === attackerId &&
     (() => {
       const defCardId = refreshedDefenderFound.card.cardId;
+      if (winTextOff(defenderOwner, refreshedDefenderFound.card)) return false;
       if (defCardId === "XG2-086") return true;
       if (defCardId === "XG3-087") return isSmallUnitOnField(battleState, refreshedAttackerFound.card);
       return false;
@@ -2760,15 +2714,17 @@ export function tryLeaveField(
  * 場を離れるときに割り込む効果（留まる・かわりに捨札にする・カウンター・チェイス）。割り込むなら、その選択を開いて離場を待たせた state。
  * なければ null（そのまま離れる）。rules/missedLeaveNet.ts もこれで、場に戻して並べ直すかを決める。
  */
-export function interceptLeave(state: GameState, intent: LeaveIntent): { state: GameState; deferred: true } | null {
+export function interceptLeave(state: GameState, leaveIntent: LeaveIntent): { state: GameState; deferred: true } | null {
+  // SX-003・XG6-052: ※が無効のユニットは、※の「その場に留まる」「かわりに捨札にする」・※チェイスを使えない。
+  const intent: LeaveIntent = promoNegatesUnnamedText(state, leaveIntent.ownerPlayerId, leaveIntent.instanceId) ? { ...leaveIntent, unnamedTextOff: true } : leaveIntent;
   // RS-303【シティガーディアンズ隊長】: 撃破されたとき、「戦闘員」2体をかわりに捨札にしてもよい。
   const cityGuardians = openCityGuardiansSubstitute(state, intent);
   if (cityGuardians) return { state: cityGuardians, deferred: true };
   // XG6-031 ジョーカーアンデッド ※: ユニットでなくなるとき、自軍捨札を3枚除外すればその場に留まる（rules/xg6/xg6bEffects.ts）。
-  const xg6Stay = openXg6StayOnLeave(state, intent);
+  const xg6Stay = intent.unnamedTextOff ? null : openXg6StayOnLeave(state, intent);
   if (xg6Stay) return { state: xg6Stay, deferred: true };
   // RK-128 仮面ライダーレンゲル ※: 撃破されて捨札になるとき、かわりに DA の自軍 S ユニットを捨札にするか（rules/rk/rk7UnitEffects.ts）。
-  const rengel = openRk7RengelSubstitute(state, intent);
+  const rengel = intent.unnamedTextOff ? null : openRk7RengelSubstitute(state, intent);
   if (rengel) return { state: rengel, deferred: true };
   // RS-502【忘我の中に修行あり】: ブルーの S ユニットが撃破されて捨札になるとき、かわりに手札のユニットカードを捨札にするか
   // （rules/legend1/set7NamedEffectsD.ts）。
@@ -2796,7 +2752,7 @@ export function interceptLeave(state: GameState, intent: LeaveIntent): { state: 
   const liveCommentary = openLiveCommentaryStay(state, intent);
   if (liveCommentary) return { state: liveCommentary, deferred: true };
   // XG2-042 仮面ライダーディケイドCF の※ ほか（その場に留まる。rules/xg2/xg2cEffects.ts）。
-  const xg2Stay = openXg2LeaveStay(state, intent);
+  const xg2Stay = intent.unnamedTextOff ? null : openXg2LeaveStay(state, intent);
   if (xg2Stay) return { state: xg2Stay, deferred: true };
   const superShieldInstanceId = findSuperShieldSubstitute(state, intent);
   const dinoChronicle = hasDinoChronicleLeaveReaction(
@@ -2809,18 +2765,8 @@ export function interceptLeave(state: GameState, intent: LeaveIntent): { state: 
     intent.ownerPlayerId,
     intent.leavingCardId,
   );
-  const sageAel = intent.toZone === "discard" && hasSageAelLeaveReaction(
-    state,
-    intent.ownerPlayerId,
-    intent.leavingCardId,
-    intent.fromZone,
-  );
-  const magLoad = intent.toZone === "discard" && hasMagLoadLeaveReaction(
-    state,
-    intent.ownerPlayerId,
-    intent.leavingCardId,
-    intent.fromZone,
-  );
+  const sageAel = hasSageAelLeaveReaction(state, intent);
+  const magLoad = hasMagLoadLeaveReaction(state, intent);
 
   const magiMotherInstanceIds = magiMotherSubstitutes(state, intent);
   // RK-015 人類の進化（「男」「女」の自軍ユニットが撃破されて捨札になったとき。rules/rk/rk1NamedEffects.ts）。
@@ -2855,7 +2801,7 @@ export function interceptLeave(state: GameState, intent: LeaveIntent): { state: 
       };
     }
 
-    if (found && canInitiateChase(state, intent.ownerPlayerId, found.card)) {
+    if (found && !intent.unnamedTextOff && canInitiateChase(state, intent.ownerPlayerId, found.card)) {
       const pendingChase = buildPendingChaseFromIntent(state, intent);
       if (pendingChase) {
         return {

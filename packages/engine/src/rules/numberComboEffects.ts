@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { xg7ComboNumberDelta, xg7NcAnyNumberAt } from "./xg7/xg7Fields";
 import { xg4NcAnyNumberFromLeft } from "./xg4/xg4Fields";
 import { rm1ComboNumber } from "./rm/rm1Fields";
@@ -142,6 +143,11 @@ function neighborCategories(
   return leftNeighbor ? unitEffectiveCategories(state, playerId, leftNeighbor, "battle") : undefined;
 }
 
+/** 直前のユニットのいまの特徴（効果で追加された・失ったものを反映）。 */
+function neighborFeatures(state: GameState, playerId: PlayerId, leftNeighbor: CardInstance | undefined): string[] | undefined {
+  return leftNeighbor ? unitFeatures(state, playerId, leftNeighbor) : undefined;
+}
+
 export function numberComboTriggers(
   state: GameState,
   playerId: PlayerId,
@@ -194,7 +200,7 @@ export function numberComboTriggers(
   ) {
     const leftNeighbor = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
     if (
-      ncColumnEffectIdsEstablished(state, card.cardId, false, leftNeighbor?.cardId, neighborCategories(state, playerId, leftNeighbor))
+      ncColumnEffectIdsEstablished(state, card.cardId, false, leftNeighbor?.cardId, neighborCategories(state, playerId, leftNeighbor), neighborFeatures(state, playerId, leftNeighbor))
         .length > 0
     ) {
       return true;
@@ -249,7 +255,7 @@ export function markOnAttackNcEffectOnEnter(
   ) {
     const fromPosition = ncEffectiveNumber(state, playerId, card, definition) === battlePosition;
     const leftNeighbor = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
-    const fromPartner = comboFromNamedPartner(state, named, leftNeighbor?.cardId, neighborCategories(state, playerId, leftNeighbor));
+    const fromPartner = comboFromNamedPartner(state, named, leftNeighbor?.cardId, neighborCategories(state, playerId, leftNeighbor), neighborFeatures(state, playerId, leftNeighbor));
     if (fromPosition || fromPartner) {
       nextState = markBattleNcEffect(nextState, playerId, card.instanceId, named.effectId);
     }
@@ -288,6 +294,7 @@ export function markNcColumnEffectsOnEnter(
     numberMatches,
     leftNeighbor?.cardId,
     neighborCategories(state, playerId, leftNeighbor),
+    neighborFeatures(state, playerId, leftNeighbor),
   )) {
     nextState = markBattleNcEffect(nextState, playerId, card.instanceId, effectId);
   }

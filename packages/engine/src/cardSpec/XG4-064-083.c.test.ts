@@ -87,7 +87,6 @@ describe("XG4-079 ディケイド カブトRF（XG4）", () => {
 
   morphTests("XG4-079", "XG4-083", "XG4-073", "atwiki/page-2059");
 
-  it.todo("XG4-079: ※ — 「仮面ライダーカブトRF」としてつかえる（出典: atwiki/page-2059「これは「仮面ライダーカブトRF」としてつかえる」）（未対応の理由: 「仮面ライダーカブトRF」の名前を参照するカード（追加条件・効果）と組み合わせた盤面がこのバッチの範囲で決められない）");
 
   const attackedBy = (attacker: string) =>
     st({ activePlayer: "player2", player1: { battle: [inst("XG4-079", "kb")], deck: deckCards(3) }, player2: { battle: [inst(attacker, "atk")], deck: deckCards(3, "e") } }, EXTRA);
@@ -286,7 +285,6 @@ describe("XG4-083 ディケイド ファイズ（XG4）", () => {
 
   morphTests("XG4-083", "XG4-079", "XG4-073", "atwiki/page-2068");
 
-  it.todo("XG4-083: ※ — 「仮面ライダーファイズ」としてつかえる（出典: atwiki/page-2068「これは「仮面ライダーファイズ」としてつかえる」）（未対応の理由: 「仮面ライダーファイズ」の名前を参照するカードと組み合わせた盤面がこのバッチの範囲で決められない）");
 
   const afterRideOff = () =>
     settle(rcRideOff(battle({ rush: [inst("XG4-083", "dz"), inst("SPEC-BIKE", "bk")] }, { battle: [inst("SPEC-E-1500", "a"), inst("SPEC-E-2000", "b")], deck: deckCards(3, "e") }), "XG4-083:dz", "SPEC-BIKE:bk"));

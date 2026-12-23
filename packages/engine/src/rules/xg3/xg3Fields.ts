@@ -5,13 +5,15 @@
  * - `isXg3StackedUnderUnitCard`: XG3-004 芋長の芋ヨーカン・XG3-010 ジークジェンヌ（ユニットの下に重ね、ユニットでなくなるとき捨札。rules/rk/rk1Features.ts）。
  * - `xg3FieldBpBonus`: BP の増減（rules/fieldAuras.ts）。
  */
+import { battleNeighbors } from "../battleLine";
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
-import { cardCategories, effectiveCommandCategories, getDefinition, isVehicle, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { currentCommandCategories, cardCategories, getDefinition, isVehicle, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { logicalBattlePosition } from "../battleLine";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { loopWinner } from "../loopPriority";
@@ -56,18 +58,16 @@ export function xg3FieldBpBonus(state: View, playerId: PlayerId, instance: CardI
       bonus += 1000 * state.players[opponent(playerId)].power.filter((c) => !c.faceDown && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("仮面ライダー")).length;
     }
     // XG3-052 オックスオルフェノク【強力無双の怪腕】自軍ターン中 BP+2000（atwiki/page-1916）。
-    if (isSameCardIdentity(instance.cardId, "XG3-052") && state.activePlayer === playerId) bonus += 2000;
+    if (isSameCardIdentity(instance.cardId, "XG3-052") && turnPlayerOf(state) === playerId) bonus += 2000;
     // XG3-085 邪甲神クワガタイタン【タイタニックフレア】自軍ターン中、WB を持つ自軍コマンド1つにつき BP+1000（リリース・ホールドを問わない。atwiki/page-1940）。
-    if (isSameCardIdentity(instance.cardId, "XG3-085") && state.activePlayer === playerId) {
+    if (isSameCardIdentity(instance.cardId, "XG3-085") && turnPlayerOf(state) === playerId) {
       const p = state.players[playerId];
-      bonus += 1000 * p.command.filter((c) => (effectiveCommandCategories(p, state.definitions, c) as string[]).includes("WB")).length;
+      bonus += 1000 * p.command.filter((c) => (currentCommandCategories(state, playerId, c) as string[]).includes("WB")).length;
     }
     // XG3-094 カブタック【友情】これ以外の自軍バトルエリアの S ユニット1体につき BP+1000（atwiki/page-1947）。
     if (isSameCardIdentity(instance.cardId, "XG3-094")) {
       const p = state.players[playerId];
-      if (p.battle.some((c) => c.instanceId === instance.instanceId)) {
-        bonus += 1000 * p.battle.filter((c) => c.instanceId !== instance.instanceId && getDefinition(state.definitions, c.cardId)?.type === "unit" && unitSizeOf(state.definitions, c) === "S").length;
-      }
+      bonus += 1000 * p.battle.filter((c) => c.instanceId !== instance.instanceId && unitOnlySize(state.definitions, c) === "S").length;
     }
     // XG3-103 ライジンゴー【噛みつき】このターン「BP2000」の S ユニットとして扱う（ビークルの BP は 0）。
     if (isXg3RaijingoUnit(state, instance)) bonus += 2000;
@@ -116,15 +116,15 @@ export function xg3AttackerBpBonus(state: View, pending: PendingBattle): number 
   return defender && isCarTarget(state, pending.defenderPlayerId, defender) ? 2000 : 0;
 }
 
-/** 特徴「車両」を持つユニットか、特徴「車両」を持つビークルにライドしているユニット（印刷の特徴。XG3-070）。 */
+/** 特徴「車両」を持つユニットか、特徴「車両」を持つビークルにライドしているユニット（いまの特徴。XG3-070）。 */
 function isCarTarget(state: View, ownerId: PlayerId, card: CardInstance): boolean {
   const d = getDefinition(state.definitions, card.cardId);
   if (d?.type !== "unit") return false;
-  if ((d.features ?? []).includes("車両")) return true;
+  if (unitFeatures(state, ownerId, card).includes("車両")) return true;
   if (!card.mountedOnInstanceId) return false;
   const p = state.players[ownerId];
   const vehicle = [...p.battle, ...p.rush].find((c) => c.instanceId === card.mountedOnInstanceId);
-  return !!vehicle && (getDefinition(state.definitions, vehicle.cardId)?.features ?? []).includes("車両");
+  return !!vehicle && unitFeatures(state, ownerId, vehicle).includes("車両");
 }
 
 /**
@@ -133,9 +133,10 @@ function isCarTarget(state: View, ownerId: PlayerId, card: CardInstance): boolea
  */
 export function xg3AttackerCanAttackRush(state: View, attackerPlayerId: PlayerId, attacker: CardInstance): boolean {
   const battle = state.players[attackerPlayerId].battle;
-  const i = battle.findIndex((c) => c.instanceId === attacker.instanceId);
-  if (i <= 0 || attacker.mountedOnInstanceId || unitOnlySize(state.definitions, attacker) !== "S") return false;
-  const prev = battle[i - 1]!;
+  if (unitOnlySize(state.definitions, attacker) !== "S") return false;
+  // 次に出たユニットは、ライドしたままでも「このビークルからコンビネーションする」（ライド中のビークルとユニットは1つの並び）。
+  const prev = battleNeighbors(battle, attacker.instanceId).left;
+  if (!prev) return false;
   const vehicleId = isSameVehicleTextIdentity(prev.cardId, "XG3-077") ? prev.instanceId : prev.mountedOnInstanceId;
   if (!vehicleId) return false;
   const vehicle = battle.find((c) => c.instanceId === vehicleId);
@@ -154,7 +155,7 @@ export function xg3VehicleMayEnterAlone(state: View, playerId: PlayerId, vehicle
   const p = state.players[playerId];
   return [...p.battle, ...p.rush].some((c) => {
     const d = getDefinition(state.definitions, c.cardId);
-    return d?.type === "unit" && (d.features ?? []).includes("ダブルドライバー");
+    return d?.type === "unit" && unitFeatures(state, playerId, c).includes("ダブルドライバー");
   });
 }
 
@@ -209,7 +210,13 @@ function turnBuffsOf(state: View, instanceId: string) {
 function abareMaxBonus(state: View, playerId: PlayerId, instance: CardInstance): number {
   const own = state.players[playerId].battle;
   if (!own.some((c) => c.instanceId === instance.instanceId)) return 0;
-  const solo = (battle: CardInstance[]) => battle.length === 1 && isSameCardIdentity(battle[0]!.cardId, ABARE_MAX_CARD_ID) && fieldNamedTextLive(state, battle[0]!);
+  // ビークルはユニットに数えない（これがライドして出ているときも「1体だけ」）。
+  const solo = (battle: CardInstance[]) => {
+    const units = battle.filter((c) => unitOnlySize(state.definitions, c) !== undefined);
+    return units.length === 1 && isSameCardIdentity(units[0]!.cardId, ABARE_MAX_CARD_ID) && fieldNamedTextLive(state, units[0]!);
+  };
+  // BP が動くのはユニットだけ。
+  if (unitOnlySize(state.definitions, instance) === undefined) return 0;
   let bonus = 0;
   if (solo(own)) bonus += 2000;
   if (solo(state.players[opponent(playerId)].battle)) bonus -= 2000;
@@ -223,7 +230,7 @@ function gekiBlueApplies(state: View, playerId: PlayerId, instance: CardInstance
   // 2番目はライド中のビークルとライダーを1つに数える（rules/battleLine.ts）。
   if (logicalBattlePosition(battle, instance.instanceId) !== 2) return false;
   if (unitOnlySize(state.definitions, instance) !== "M") return false;
-  return (getDefinition(state.definitions, instance.cardId)?.features ?? []).includes("激気") || xg3AddedFeatures(state, instance).includes("激気");
+  return unitFeatures(state, playerId, instance).includes("激気");
 }
 
 function ownerOf(state: Pick<GameState, "players">, instanceId: string): PlayerId | null {

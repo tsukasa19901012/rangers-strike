@@ -9,17 +9,18 @@
  * - `xg4BlocksBattleEntry`: バトルエリアに出られない（rules/restrictions.ts）。
  * - `xg4IsHandSubstituteMaterial` / `xg4HoldForHandSubstitute`: 手札のカードを追加条件のユニットにする（rules/zord.ts）。
  */
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive, contextNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField } from "../unitNow";
 import { cardCategories, isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { isCostWindowSatisfied } from "../../core/costWindow";
-import { effectiveCommandCategories } from "../../core/catalog";
+import { unitOnlySize, unitEffectiveCategories, effectiveCommandCategories } from "../../core/catalog";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { rk12UnitHeldThisTurn } from "../rk/rk12Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
-import { isInLastBattleSlot } from "../battleLine";
+import { isInLastBattleSlot, battleNeighbors } from "../battleLine";
 
 type View = Pick<GameState, "players" | "definitions">;
 
@@ -73,6 +74,12 @@ function printedCategoriesOf(state: Pick<GameState, "definitions">, cardId: stri
   return cardCategories(state.definitions[cardId]) as string[];
 }
 
+/** 場のユニットのいまのカテゴリ（効果で追加されたものを含む）。 */
+function unitCats(state: View, playerId: PlayerId, card: CardInstance): string[] {
+  const zone = state.players[playerId].battle.some((c) => c.instanceId === card.instanceId) ? "battle" : "rush";
+  return unitEffectiveCategories(state as GameState, playerId, card, zone) as string[];
+}
+
 function printedFeaturesOf(state: Pick<GameState, "definitions">, cardId: string): string[] {
   return (state.definitions[cardId] as { features?: string[] } | undefined)?.features ?? [];
 }
@@ -83,13 +90,12 @@ function fieldUnitHasWing(state: View, playerId: PlayerId, instance: CardInstanc
 }
 
 /**
- * XG4-098【トリプルボンバー】「このユニットの両隣に特徴「女」を持つ自軍ユニットが並んでいる間」（バトルエリア。印刷の特徴）。
+ * XG4-098【トリプルボンバー】「このユニットの両隣に特徴「女」を持つ自軍ユニットが並んでいる間」（バトルエリア。いまの特徴）。
  */
 export function xg4FlankedByWomen(state: View, playerId: PlayerId, instanceId: string): boolean {
   const battle = state.players[playerId].battle;
-  const idx = battle.findIndex((c) => c.instanceId === instanceId);
-  if (idx <= 0 || idx >= battle.length - 1) return false;
-  return [battle[idx - 1]!, battle[idx + 1]!].every((c) => isUnit(state, c.cardId) && printedFeaturesOf(state, c.cardId).includes("女"));
+  const { left, right } = battleNeighbors(battle, instanceId);
+  return [left, right].every((c) => !!c && isUnit(state, c.cardId) && unitFeatures(state, playerId, c).includes("女"));
 }
 
 /** XG4-006 ドラゴンアーマーを重ねたユニットか。 */
@@ -147,17 +153,17 @@ export function xg4EffectiveSp(
     sp = Math.max(sp, 1);
   }
   // XG4-097【ヘレンカッター】「これは、BP5000以上の、OTを持ち特徴「男」を持つSユニットと隣り合っている間、次の能力を得る⇒SP1」（atwiki/page-2058）。
-  // 隣り合うのはバトルエリアの自軍ユニット。BP はいまの BP、カテゴリ・特徴は印刷のもの。
+  // 隣り合うのはバトルエリアの自軍ユニット。BP・カテゴリ・特徴はいまのもの。
   if (isSameCardIdentity(instance.cardId, "XG4-097") && fieldNamedTextLive(state, instance)) {
     const battle = state.players[playerId].battle;
-    const idx = battle.findIndex((c) => c.instanceId === instance.instanceId);
-    const neighbors = idx < 0 ? [] : [battle[idx - 1], battle[idx + 1]].filter((c): c is CardInstance => !!c);
+    const { left, right } = battleNeighbors(battle, instance.instanceId);
+    const neighbors = [left, right].filter((c): c is CardInstance => !!c);
     const partner = neighbors.some(
       (c) =>
         isUnit(state, c.cardId) &&
         isSmallUnitOnField(state, c) &&
-        printedCategoriesOf(state, c.cardId).includes("OT") &&
-        printedFeaturesOf(state, c.cardId).includes("男") &&
+        unitCats(state, playerId, c).includes("OT") &&
+        unitFeatures(state, playerId, c).includes("男") &&
         bpOf(state, playerId, c) >= 5000,
     );
     if (partner) sp = Math.max(sp, 1);
@@ -196,7 +202,7 @@ export function xg4AttackerBattleBonus(
   // XG4-092【JANPERSON FOR JUSTICE】「これはカテゴリにDAを持つユニットにアタックするとき、BP+2000される。」（atwiki/page-2140。印刷のカテゴリ）。
   if (isSameCardIdentity(attacker.cardId, "XG4-092") && pending.defenderPlayerId && pending.defenderInstanceId) {
     const defender = findOnField(state, pending.defenderPlayerId, pending.defenderInstanceId);
-    if (defender && printedCategoriesOf(state, defender.cardId).includes("DA")) bonus += 2000;
+    if (defender && unitCats(state, pending.defenderPlayerId, defender).includes("DA")) bonus += 2000;
   }
   return bonus;
 }
@@ -224,8 +230,8 @@ export function xg4DefenderBlocksAttack(
 ): boolean {
   if (attackerPlayerId === defenderPlayerId) return false;
   // XG4-092「※これは、カテゴリにDAを持たない、特徴「男」または「女」を持つユニットにアタックできない。」（atwiki/page-2140。印刷のカテゴリ・特徴）。
-  if (isSameCardIdentity(attacker.cardId, "XG4-092") && !printedCategoriesOf(state, defender.cardId).includes("DA")) {
-    const feats = printedFeaturesOf(state, defender.cardId);
+  if (isSameCardIdentity(attacker.cardId, "XG4-092") && !unitCats(state, defenderPlayerId, defender).includes("DA")) {
+    const feats = unitFeatures(state, defenderPlayerId, defender);
     if (feats.includes("男") || feats.includes("女")) return true;
   }
   // XG4-046「※これはレジストを持たないBP3000以下のユニットにアタックできない。」（atwiki/page-2149）。いまの BP。
@@ -234,7 +240,7 @@ export function xg4DefenderBlocksAttack(
   if (isSameCardIdentity(defender.cardId, "XG4-013") && defender.mountedOnInstanceId && !hasWing(attacker)) return true;
   // XG4-034【風の電子モヂカラ】「これが自軍バトルエリアにある間、これ以外のLユニットとMユニットは、敵軍ユニットにアタックされない。」（atwiki/page-2104）。
   // 守られるのはこれの持ち主の自軍ユニットだけ（同 Q1）。
-  const defenderSize = defender.sizeOverride ?? (state.definitions[defender.cardId] as { size?: string } | undefined)?.size;
+  const defenderSize = unitOnlySize(state.definitions, defender);
   if (
     (defenderSize === "L" || defenderSize === "M") &&
     state.players[defenderPlayerId].battle.some((c) => isSameCardIdentity(c.cardId, "XG4-034") && c.instanceId !== defender.instanceId)
@@ -338,7 +344,7 @@ export function xg4IsHandSubstituteMaterial(
 export function xg4HandSubstituteBudget(player: PlayerState, definitions: Record<string, CardDefinition>, rushingCardId: string): number {
   const field = [...player.battle, ...player.rush];
   if (!field.some((c) => isSameCardIdentity(c.cardId, "XG4-008") && contextNamedTextLive(c))) return 0;
-  if (field.some((c) => definitions[c.cardId]?.type === "unit" && (c.sizeOverride ?? definitions[c.cardId]?.size) === "L")) return 0;
+  if (field.some((c) => unitOnlySize(definitions, c) === "L")) return 0;
   const rushing = definitions[rushingCardId];
   if (rushing?.type !== "unit" || rushing.size !== "L") return 0;
   if (!categoriesOfDef(rushing).includes("ET") || !((rushing as { features?: string[] }).features ?? []).includes("メカ")) return 0;
@@ -394,7 +400,7 @@ export function xg4OperationCostIncrease(state: Pick<GameState, "players">): num
  */
 export function xg4GrantsResist(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, instanceId: string): boolean {
   const unit = findOnField(state, ownerId, instanceId);
-  if (!unit?.mountedOnInstanceId || !printedFeaturesOf(state, unit.cardId).includes("メカ")) return false;
+  if (!unit?.mountedOnInstanceId || !unitFeatures(state, ownerId, unit).includes("メカ")) return false;
   const vehicle = findOnField(state, ownerId, unit.mountedOnInstanceId);
   return !!vehicle && isSameVehicleTextIdentity(vehicle.cardId, "XG4-099");
 }

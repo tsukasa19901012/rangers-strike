@@ -404,10 +404,21 @@ describe("XG5-006 ゴーグルロボ", () => {
     });
     expect(r.ok, r.error).toBe(true);
     let s = passTurnTo(endTurn(resolveAll(r.state)), "player2", "battle");
-    s = passEntry(enter(s, "SPEC-E9000:a", "player2"), "player2");
+    expect(canAttackAny(enter(s, "SPEC-E9500:b", "player2"), "SPEC-E9500:b", "player2")).toBe(true);
+    s = enter(s, "SPEC-E9000:a", "player2");
     expect(canAttackAny(s, "SPEC-E9000:a", "player2")).toBe(false);
-    s = enter(s, "SPEC-E9500:b", "player2");
-    expect(canAttackAny(s, "SPEC-E9500:b", "player2")).toBe(true);
+  });
+
+  it("XG5-006: 【ストップ・ザ・バトル】— BP はいまの値で見る（BP+500 で BP9500 になった BP9000 のユニットはアタックできる）。効くのは次の相手ターンだけ（出典: atwiki/page-2231「次の相手ターン」）", () => {
+    const r = rushFromHand(rushBoardRobo({ battle: [inst("SPEC-PLAIN", "def")] }, { rush: [inst("SPEC-E9000", "a")], deck: deckCards(6), hand: [] }), "player1", "XG5-006:robo", { materials: ["XG5-007:j", "XG5-008:t", "XG5-009:d"] });
+    const enemyTurn = passTurnTo(endTurn(resolveAll(r.state)), "player2", "battle");
+    const p2 = enemyTurn.players.player2;
+    const raised: GameState = { ...enemyTurn, players: { ...enemyTurn.players, player2: { ...p2, rush: p2.rush.map((c) => ({ ...c, bpModifier: 500 })) } } };
+    expect(canAttackAny(enter(enemyTurn, "SPEC-E9000:a", "player2"), "SPEC-E9000:a", "player2")).toBe(false);
+    expect(canAttackAny(enter(raised, "SPEC-E9000:a", "player2"), "SPEC-E9000:a", "player2")).toBe(true);
+    const own = passEntry(enter(passTurnTo(endTurn(enemyTurn), "player1", "battle"), "SPEC-PLAIN:def"));
+    const later = passTurnTo(endTurn(own), "player2", "battle");
+    expect(canAttackAny(enter(later, "SPEC-E9000:a", "player2"), "SPEC-E9000:a", "player2")).toBe(true);
   });
 
   it("XG5-006: 【ストップ・ザ・バトル】— ラッシュしなければ（ラッシュエリアにあるだけ）次の相手ターンの BP9000以下のユニットはアタックできる（出典: atwiki/page-2231「これをラッシュしたとき」）", () => {

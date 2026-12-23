@@ -3,6 +3,7 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-041・049・050・051・054・059 の BP・SP・選ばれない・可能なら出る／アタックする）は
  * rules/xg5/xg5Fields.ts。
  */
+import { unitFeatures } from "../addedFeatures";
 import { namedTextNegated } from "../legend1/set6NamedEffects348";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -395,8 +396,9 @@ const ZANBAT_TARGET = "xg5_053_zanbat_target";
 XG5_KEYWORDS["XG5-053::zanbat"] = (state, ctx) => {
   const pid = ctx.playerId;
   if (xg5TurnPlayer(state) !== pid) return { state, detail: "xg5_053:enemy_turn" };
-  const kaijin = (c: CardInstance) => !c.commandHeld && printedFeatures(state, c.cardId).includes("怪人");
-  const ids = [...fieldUnits(state, pid).filter(kaijin), ...state.players[pid].command.filter(kaijin)].map((c) => c.instanceId);
+  const units = fieldUnits(state, pid).filter((c) => !c.commandHeld && unitFeatures(state, pid, c).includes("怪人"));
+  const commands = state.players[pid].command.filter((c) => !c.commandHeld && printedFeatures(state, c.cardId).includes("怪人"));
+  const ids = [...units, ...commands].map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg5_053:no_kaijin" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-053", ZANBAT, ids, true)), detail: ZANBAT };
 };
@@ -570,7 +572,8 @@ CHOICE_RESOLVERS[ROYAL] = (state, playerId, instanceId) => {
   const enemyId = opp(playerId);
   let next = close(state, pending);
   const zone = zoneOfField(next, enemyId, instanceId);
-  if (zone) next = exileFieldUnit(next, enemyId, instanceId, pending.phasePlayerId);
+  // 「選ばれたユニットがゲームから除外されるまで、効果名を持たないテキストは無効になり、発動もできない」: 留まる※・※チェイスを使えない。
+  if (zone) next = exileFieldUnit(next, enemyId, instanceId, pending.phasePlayerId, { unnamedTextOff: true });
   next = discardRevealed(next, playerId, pending.xg5Meta?.ids ?? []);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-058", `${ROYAL}:${instanceId}`) };
 };

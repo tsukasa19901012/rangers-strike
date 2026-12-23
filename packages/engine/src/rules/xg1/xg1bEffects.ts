@@ -10,7 +10,7 @@ import { isUnitNow } from "../unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { drawOne, opponent } from "../../core/helpers";
-import { effectiveBp, effectiveCommandCategories, getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, effectiveBp, effectiveCommandCategories, getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { unitFeatures } from "../addedFeatures";
 import { patchPlayer } from "../playerPatches";
@@ -475,7 +475,7 @@ XG1_KEYWORDS["XG1-040::on_rush"] = (state) => {
   for (const owner of ["player1", "player2"] as const) {
     next = patchPlayer(next, owner, (p) => ({
       ...p,
-      command: p.command.map((c) => (c.commandHeld && !(effectiveCommandCategories(p, state.definitions, c) as string[]).includes("MA") ? { ...c, commandHeld: false } : c)),
+      command: p.command.map((c) => (c.commandHeld && !(currentCommandCategories(state, owner, c) as string[]).includes("MA") ? { ...c, commandHeld: false } : c)),
     }));
   }
   return { state: next, detail: "xg1_040:release_non_ma_commands" };

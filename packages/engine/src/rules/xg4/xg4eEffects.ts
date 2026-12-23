@@ -2,10 +2,12 @@
  * クロスギャザー ザ・ジェットアクセル XG4-084〜XG4-103 のカード固有の効果（選択・誘発・起動）。継続効果（BP・SP・アタックの制限・レジスト）は
  * rules/xg4/xg4Fields.ts。入口は rules/xg4/xg4Effects.ts。
  */
+import { battleNeighbors } from "../battleLine";
+import { categoriesBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, effectiveBp, getDefinition, unitEffectiveCategories } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { patchPlayer, grantSp1OnPlayer } from "../playerPatches";
@@ -192,8 +194,7 @@ XG4_KEYWORDS["XG4-089::kirifuda"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
   if (!id) return { state, detail: "xg4089:no_source" };
   const battle = state.players[ctx.playerId].battle;
-  const idx = battle.findIndex((c) => c.instanceId === id);
-  const partner = idx > 0 ? battle[idx - 1] : undefined;
+  const partner = battleNeighbors(battle, id).left;
   if (!partner || !rk1IsSmallNow(state, partner)) return { state, detail: "xg4089:no_partner" };
   let next = state;
   if (hasWcc(next, ctx.playerId)) next = patchPlayer(next, ctx.playerId, (p) => grantSp1OnPlayer(p, id, next.definitions));
@@ -301,11 +302,11 @@ XG4_RESOLVERS[VIDEO_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
   const cmd = state.players[enemyId].command.find((c) => c.instanceId === instanceId);
-  const cats = cmd ? printedCats(state, cmd.cardId) : [];
+  const cats = cmd ? currentCommandCategories(state, enemyId, cmd) : [];
   const next = patchPlayer(close(state, pending), enemyId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === instanceId ? { ...c, commandHeld: false } : c)) }));
   const log = logFor(state, playerId, "XG4-094", `${VIDEO_EFFECT_ID}:${instanceId}`);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && categorySetsMatch(printedCats(next, c.cardId), cats) && selectableEnemy(next, playerId, "XG4-094", c))
+    .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && categorySetsMatch(unitEffectiveCategories(next, enemyId, c, next.players[enemyId].battle.includes(c) ? "battle" : "rush") as string[], cats) && selectableEnemy(next, playerId, "XG4-094", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state: proceed(next, pending), log };
   return { state: openNext(next, pending, genericPick(pendingBase(pending), "XG4-094", VIDEO_DESTROY_EFFECT_ID, ids, false, "discard")), log };
@@ -425,14 +426,14 @@ export function applyXg4eAfterAction(before: GameState, after: GameState): GameS
   return bigMagnum(before, midareRepeat(before, after));
 }
 
-/** XG4-092【JANPERSON FOR JUSTICE】「これがカテゴリにDAを持つユニットをバトルで撃破したとき、相手に1点ダメージを与える。」（撃破したユニットの印刷のカテゴリ）。 */
+/** XG4-092【JANPERSON FOR JUSTICE】「これがカテゴリにDAを持つユニットをバトルで撃破したとき、相手に1点ダメージを与える。」（撃破したユニットの、離れる前のカテゴリ）。 */
 export function xg4eOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string): GameState {
   if (winnerId === defeatedOwnerId) return state;
   const winner = findField(state, winnerId, winnerInstanceId);
   if (!winner || !isCard(winner.cardId, "XG4-092")) return state;
   const p = state.players[defeatedOwnerId];
   const defeated = [...p.discard, ...p.power, ...p.command, ...p.hand, ...p.deck, ...p.battle, ...p.rush].find((c) => c.instanceId === defeatedInstanceId);
-  if (!defeated || !printedCats(state, defeated.cardId).includes("DA")) return state;
+  if (!defeated || !categoriesBeforeLeaving(state, defeatedOwnerId, defeatedInstanceId, defeated.cardId).includes("DA")) return state;
   return applyDamage(state, defeatedOwnerId);
 }
 
@@ -463,6 +464,26 @@ export function xg4GinkuronOnEntry(state: GameState, playerId: PlayerId, instanc
   const from = battle[start - 1];
   if (!from || !isUnit(state, from.cardId) || from.mountedOnInstanceId || !rk1IsSmallNow(state, from)) return null;
   if (!(unitEffectiveCategories(state, playerId, from, "battle") as string[]).includes("OT")) return null;
+  const marked = patchPlayer(state, playerId, (p) => ({
+    ...p,
+    battle: p.battle.map((c) => (c.instanceId === instanceId ? { ...c, activatedNcEffects: [...(c.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] } : c)),
+  }));
+  const rc = resolveRidingComboOnRideOff(marked, playerId, marked.players[playerId].battle.find((c) => c.instanceId === instanceId)!);
+  return { ...rc.state, log: [...rc.state.log, ...rc.logs] };
+}
+
+/**
+ * XG4-091 ガンギブソン※「このユニットからコンビネーションする、特徴「メカ」を持つDA以外のSユニットは、ライドオフしなくてもＲＣの効果を発動
+ * できる。」ライドしたまま進んだときも、ライドせずに出たときも発動する（XG1 以前のガンギブソンと同じ。ユーザー決定 2026-10-19）。対象外なら null。
+ */
+export function xg4GunGibsonOnEntry(state: GameState, playerId: PlayerId, instanceId: string): GameState | null {
+  const battle = state.players[playerId].battle;
+  const unit = battle.find((c) => c.instanceId === instanceId);
+  const from = battleNeighbors(battle, instanceId).left;
+  if (!unit || !from || !isCard(from.cardId, "XG4-091") || getDefinition(state.definitions, unit.cardId)?.comboNumber !== "RC") return null;
+  if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
+  if (!rk1IsSmallNow(state, unit) || !unitFeatures(state, playerId, unit).includes("メカ")) return null;
+  if ((unitEffectiveCategories(state, playerId, unit, "battle") as string[]).includes("DA")) return null;
   const marked = patchPlayer(state, playerId, (p) => ({
     ...p,
     battle: p.battle.map((c) => (c.instanceId === instanceId ? { ...c, activatedNcEffects: [...(c.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] } : c)),
