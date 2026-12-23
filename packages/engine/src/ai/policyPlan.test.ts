@@ -28,10 +28,12 @@ function playGame(options: Parameters<typeof pickCpuAction>[2], seed: number, ma
   return { state, picks };
 }
 
-afterEach(() => {
+afterEach(async () => {
   setPolicyEvaluator(null);
   setDeepPlanObserver(null);
   setTurnPlanObserver(null);
+  // 1件ごとに処理を返す（待たないテストが続いて合わせて60秒を超えると、vitest の worker との通信が時間切れになる。CI の「Timeout calling onTaskUpdate」）。
+  await new Promise((resolve) => setImmediate(resolve));
 });
 
 describe("方策ネットワーク（policyPlan）", () => {
