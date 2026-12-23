@@ -214,13 +214,13 @@ const AREA_ONLY_FIELDS = [
 const RESIDENT_ONLY_FIELDS = ["residentActivatedThisRush", "shironLightUsedThisRush", "gegeruDiscardAtEnd"] as const;
 
 /**
- * ウラ向きの印が残っていてはいけないゾーンか。ウラ向きはパワーゾーンのダメージ・重ねたカードと、捨札をウラ向きにしてシャッフルする
+ * ウラ向きの印が残っていてはいけないゾーンか。ウラ向きはパワーゾーンのダメージ・常駐置き場のウラ向きのカード・重ねたカードと、捨札をウラ向きにしてシャッフルする
  * 効果（RS-475・XG3-049）の選択の間だけ（除外は、除外したときの向きのまま）。2026-12-24 X の報告（12/22）: RK-203 で山札に戻した
  * カードがウラ向きのままコマンドに置かれた。動かす効果ごとに外すのに加えて、行動のたびにここでも外す。
  */
 function faceUpZone(zone: (typeof NON_UNIT_ZONES)[number], choosing: boolean): boolean {
   if (zone === "discard") return !choosing;
-  return zone === "deck" || zone === "hand" || zone === "command" || zone === "operation";
+  return zone === "deck" || zone === "hand" || zone === "command";
 }
 
 function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number], faceUp: boolean): CardInstance {
