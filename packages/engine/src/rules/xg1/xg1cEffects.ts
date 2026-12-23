@@ -551,8 +551,8 @@ export function openXg1cMantisOnEnemyRush(state: GameState, rusherPlayerId: Play
   const mantis = state.players[defenderId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG1-055"));
   if (mantis.length === 0) return state;
   // ラッシュされたユニットが先に場を離れていても出せる（rules/rushedUnitView.ts）。
-  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
-  if (!seen || !isUnitDef(state, seen.card.cardId) || !rk1IsSmallNow(seen.view, seen.card) || !hasPlusCost(state, seen.card.cardId)) return state;
+  const rushed = rushedUnitView(state, rusherPlayerId, rushedInstanceId)?.card;
+  if (!rushed || !isUnitDef(state, rushed.cardId) || !rk1IsSmallNow(state, rushed) || !hasPlusCost(state, rushed.cardId)) return state;
   if (releasedDaCommands(state, defenderId).length === 0) return state;
   return openAfter(
     state,

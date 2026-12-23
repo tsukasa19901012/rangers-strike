@@ -1,8 +1,7 @@
-import { rushedUnitView } from "./rushedUnitView";
 import type { GameState, PlayerId } from "../types/game";
 import { cardName } from "../core/catalog";
 import { unitFeatures } from "./addedFeatures";
-import { findInZone } from "../core/helpers";
+import { rushedUnitView } from "./rushedUnitView";
 import { buildLogEntry } from "../log/formatLog";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { startSelectHandChoice } from "./pendingChoices";
