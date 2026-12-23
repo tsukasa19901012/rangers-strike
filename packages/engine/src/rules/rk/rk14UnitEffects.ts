@@ -12,6 +12,7 @@
  * 継続効果の判定（RK-278・RK-280〜RK-282・RK-288・RK-292）は rules/rk/rk14Fields.ts・rules/rk/rk14Features.ts、RK-294 は keywords/battleKeywords.ts。
  * 構成は rules/rk/rk13UnitEffects.ts と同じ。
  */
+import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -699,7 +700,7 @@ export function applyRk14OnUnitLeft(state: GameState, event: Rk14LeaveEvent): Ga
   if (turnPlayer === owner) return state;
   let next = state;
   // RK-283（自軍エリアのボルキャンサー1体ごと）。
-  if (rk1ZoneCardFeatures(next, owner, event.cardId).includes("ミラーライダー")) {
+  if (featuresBeforeLeaving(next, owner, event.instanceId, event.cardId).includes("ミラーライダー")) {
     const cost = costNumber(next, event);
     if (Number.isFinite(cost)) {
       for (const cancer of fieldCards(next, owner).filter((c) => isSameCardIdentity(c.cardId, "RK-283"))) {

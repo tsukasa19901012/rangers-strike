@@ -537,6 +537,11 @@ describe("RS-075 ブルバルカン", () => {
     expect(zoneOf(s, "player1", "SPEC-S-MECHA:mecha")).toBe("hand");
   });
 
+  it("RS-075: 特徴「メカ」を持つビークルのカードは「ユニットのカード」ではないので選べない（出典: atwiki/page-288「特徴「メカ」を持つユニットのカードを1枚選んで」・R-TGT-01）", () => {
+    const s = rushBull(bullState(2, { discard: [inst("RK-024", "veh"), inst("RS-073", "robo")] }), ["TST-UNIT-0:s0", "TST-UNIT-0:s1"]);
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual(["RS-073:robo"]);
+  });
+
   // 「選んで手札に加える」（「してもよい」ではない）
   it("RS-075: 救助活動は任意ではない（対象があればスキップできない）（出典: atwiki/page-288）", () => {
     let s = rushBull(bullState(2, { discard: [inst("SPEC-S-MECHA", "mecha")] }), ["TST-UNIT-0:s0", "TST-UNIT-0:s1"]);

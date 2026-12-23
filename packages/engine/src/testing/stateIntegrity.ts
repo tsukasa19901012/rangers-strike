@@ -38,6 +38,8 @@ export function integrityProblems(before: GameState, after: GameState): string[]
   let pending: string | undefined;
   for (const id of b.keys()) {
     if (a.has(id)) continue;
+    // RS-325 マジチケットがコマンドを使う間だけの仮のカード（rules/magiTicketStage.ts）
+    if (id.endsWith("#magi_ticket")) continue;
     // 使っている途中のオペレーション等は、処理待ちの中にある
     pending ??= JSON.stringify({ ...after, log: undefined, definitions: undefined, players: undefined });
     if (!pending.includes(`"${id}"`)) out.push(`${id} が消えた（元は ${b.get(id)!.map((p) => `${p.player}.${p.zone}`).join("・")}）`);

@@ -12,8 +12,9 @@
  * エリアのユニットには効かない（faq-card-6 RS-375 Q2/Q4）。これも powerCostOf で読む。
  * 依存の輪を作らないよう、記録の ID はここでは文字列で読む（定義はそれぞれのファイル）。
  */
+
 import type { CardInstance, GameState, PlayerId, ScopedModifier } from "../types/game";
-import { getDefinition, parsePowerCost } from "../core/catalog";
+import { isSmallUnit, getDefinition, parsePowerCost } from "../core/catalog";
 
 const FLOWER_BOMB_RULE = "flower_bomb_power_cost"; // rules/legend1/coreGapEffects.ts FLOWER_BOMB_RULE
 const SAITEN_RULE = "xg1_099_saiten"; // rules/xg1/xg1Fields.ts XG1_099_SAITEN_RULE
@@ -48,7 +49,7 @@ export function fieldUnitPowerCost(
   if (def?.type !== "unit") return cost;
   const enemyId = otherPlayer(ownerId);
   // RS-460: 宣言したプレイヤーの敵軍の S ユニット。
-  if (def.size === "S") {
+  if (isSmallUnit(state.definitions, card)) {
     const declared = (turnRule(state, enemyId, FLOWER_BOMB_RULE)?.payload as { declaredCost?: unknown } | undefined)?.declaredCost;
     if (typeof declared === "number") cost = declared;
   }

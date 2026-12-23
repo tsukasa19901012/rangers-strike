@@ -5,7 +5,7 @@ import { xg1GrantsCallLead } from "./xg1/xg1Fields";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
-import { effectiveCommandCategories, getDefinition, isUnit, unitSizeOf } from "../core/catalog";
+import { fieldCategories, effectiveCommandCategories, getDefinition, isUnit, unitSizeOf } from "../core/catalog";
 import { actionContextState } from "./zordFeatureContext";
 import { promoGrantsKeyword } from "./promo/promoHooks";
 
@@ -68,7 +68,8 @@ function residentGrantsCallLead(
   // 場のユニットはいまのサイズで見る（L ユニットになった RS-558 ガンマジン等は S ユニットではない。2026-12-10 報告）。
   const size = instance ? unitSizeOf(state.definitions, instance) : def?.size;
   if (!def || def.type !== "unit" || size !== "S" || (def.sp !== undefined && def.sp !== null)) return false;
-  const cats: string[] = Array.isArray(def.category) ? def.category : [def.category as string];
+  const ownerId = (["player1", "player2"] as const).find((pid) => [...state.players[pid].battle, ...state.players[pid].rush].some((c) => c.instanceId === instance?.instanceId));
+  const cats: string[] = instance && ownerId ? fieldCategories(state, ownerId, instance) : Array.isArray(def.category) ? def.category : [def.category as string];
   for (const op of owner.operation) {
     const m = residentCallLeadGrantMatch(getDefinition(state.definitions, op.cardId)?.text);
     if (!m) continue;

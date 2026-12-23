@@ -10,7 +10,7 @@
 import { lookCtx, openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, TagChoiceMeta } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { commandCategoriesOf, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, commandCategoriesOf, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { opponent, turnPlayerOf as turnPlayerOfState } from "../../core/helpers";
 import { isUnitNow } from "../unitNow";
@@ -990,7 +990,7 @@ export function openBioParticleOnEnemyRush(
 ): GameState {
   const ownerId = opponent(rusherPlayerId);
   const rushed = state.players[rusherPlayerId].rush.find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || !categoriesOf(state, rushed.cardId).includes("OT")) return state;
+  if (!rushed || !fieldCategories(state, rusherPlayerId, rushed).includes("OT")) return state;
   const owner = state.players[ownerId];
   const silvas = [...owner.battle, ...owner.rush].filter((c) => c.cardId === "RS-528" && c.commandHeld);
   if (silvas.length === 0) return state;
@@ -1067,7 +1067,7 @@ register(BIO_PARTICLE_ANSWER_EFFECT_ID, (state, playerId, instanceId) => {
   const resume = { kind: "none" as const, activePlayer: pending.phasePlayerId };
   let next = applyDamageToPlayer(cleared, playerId, 1, resume);
   const silvaOwner = next.players[silvaOwnerId];
-  if ([...silvaOwner.battle, ...silvaOwner.rush].some((c) => categoriesOf(next, c.cardId).includes("OT"))) {
+  if ([...silvaOwner.battle, ...silvaOwner.rush].some((c) => isUnitNow(next, silvaOwnerId, c) && fieldCategories(next, silvaOwnerId, c).includes("OT"))) {
     next = applyDamageToPlayer(next, silvaOwnerId, 1, resume);
   }
   return { state: finish(next, pending), log: logFor(state, playerId, "RS-528", `${BIO_PARTICLE_ANSWER_EFFECT_ID}:damage`) };

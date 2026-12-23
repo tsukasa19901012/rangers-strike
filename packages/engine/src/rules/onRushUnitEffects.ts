@@ -199,7 +199,6 @@ export function applyOnRushUnitEffects(
   }
 
   // RS-124 超電子レーダーは applySuperRadarOnRush（下）でまとめて処理する（場の枚数ぶん発動）
-  // （residentOps.applyRadarOnRush と二重に適用されてパワーが2枚戻っていた）。
 
   // RK-208【迎撃の毒矢】: 手札からラッシュされた敵軍ユニットの強制の「ラッシュしたとき」は、実行する前にクレインの窓を開く
   // （rules/rk/rk10UnitEffects.ts。窓の解決後に、見送ればこの処理をやり直し、出せば自身の効果を止めてやり直す）。

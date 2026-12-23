@@ -7,6 +7,7 @@
  *   ジョイントコンビネーション R）は、それぞれの処理から呼ぶ。
  * 構成は rules/legend1/set8NamedEffectsC.ts と同じ。
  */
+import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { canonicalCardName, getJointRNamedEffect, getUnitEffectBlock } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -30,7 +31,7 @@ import { newlyEnteredRushUnitIds } from "../rushAreaEntries";
 import { continueBattleToRushEffectQueue } from "../startPhase";
 import type { ComboOutcome } from "../comboTypes";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { logicalBattlePosition } from "../battleLine";
+import { battleNeighbors, logicalBattlePosition } from "../battleLine";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
 import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 
@@ -263,9 +264,7 @@ CHOICE_RESOLVERS[JC_R_WHILE_ESTABLISHED_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const self = pending.sourceInstanceId!;
   const effect = jointRFallbackEffect(pending.sourceCardId);
-  const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === self);
-  const left = index > 0 ? battle[index - 1] : undefined;
+  const left = battleNeighbors(state.players[playerId].battle, self).left;
   let next = close(state, pending);
   if (effect && left) {
     // 発動した相手（左隣）が隣にいる間だけ有効（R-CN-06「一度でも隣り合わなくなれば無効」。rules/jointComboGrants.ts）。
@@ -416,7 +415,7 @@ export function trySet9COnComboEnter(
   const rhino = stackedComboBoost(state, left, card);
   if (rhino > 0) next = grantBpBoostToBattleUnit(next, playerId, card.instanceId, rhino);
   // RS-653: 左隣のレッドファルコン（2nd）が NC で【後輩戦士への叱咤】を発動していれば、イエローの S ユニットが能力を得る。
-  if ((left.activatedNcEffects ?? []).includes(SCOLDING_MARK) && isSmallUnitOnField(state, card) && featuresOf(state, card.cardId).includes("イエロー")) {
+  if ((left.activatedNcEffects ?? []).includes(SCOLDING_MARK) && isSmallUnitOnField(state, card) && unitFeatures(state, playerId, card).includes("イエロー")) {
     next = grantBpBoostToBattleUnit(next, playerId, card.instanceId, 3000);
     next = grantSp1ToBattleUnit(next, playerId, card.instanceId);
   }
@@ -445,10 +444,9 @@ function startTeaching(state: GameState, playerId: PlayerId, selfId: string): Ga
   const reds = fieldUnits(next, playerId)
     .filter(
       (c) =>
-        c.instanceId !== selfId &&
         !c.commandHeld &&
         isSmallUnitOnField(next, c) &&
-        featuresOf(next, c.cardId).includes("レッド"),
+        unitFeatures(next, playerId, c).includes("レッド"),
     )
     .map((c) => c.instanceId);
   if (reds.length === 0) return next;
@@ -578,7 +576,7 @@ export function trySet9COnUnitRushed(
   const cannons = [...rusher.rush, ...rusher.battle].filter((c) => c.cardId === "RS-656" && c.instanceId !== rushedInstanceId);
   if (cannons.length === 0) return state;
   const rushed = rusher.rush.find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || !isUnitCard(state, rushed.cardId) || !featuresOf(state, rushed.cardId).includes("人型")) return state;
+  if (!rushed || !isUnitNow(state, rusherPlayerId, rushed) || !unitFeatures(state, rusherPlayerId, rushed).includes("人型")) return state;
   const bp = effectiveBp(state, rusherPlayerId, rushed);
   if (bp < 6000) return state;
   let next = state;

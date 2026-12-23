@@ -75,7 +75,7 @@ describe("S/M/L ユニットの判定にビークルを含めない", () => {
       const lines = readFileSync(p, "utf8").split("\n");
       lines.forEach((line, i) => {
         if (!direct.test(line)) return;
-        if (/unitOnlySize\(/.test(line)) return;
+        if (/unitOnlySize\(|sizeBeforeLeaving\(/.test(line)) return; // どちらもビークルを除いた大きさを返す
         // ビークルを除いた大きさを返す局所の関数（xg6Fields の sizeOf・xg4bEffects の sizeNow）。
         if (UNIT_ONLY_SIZE_HELPERS.includes(rel) && /\b(sizeOf|sizeNow)\(/.test(line)) return;
         const ctx = lines.slice(Math.max(0, i - 6), i + 3).join("\n");

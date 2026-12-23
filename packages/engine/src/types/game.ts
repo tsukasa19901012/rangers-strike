@@ -1751,7 +1751,7 @@ export type GameState = {
   /** クロスギャザー XG2 のカード固有の効果の状態（ターン中の記録など。rules/xg2/xg2Core.ts）。 */
   xg2?: Xg2State;
   /** RM-017 オメデトロフィーの、まだ開いていない発動（rules/rm/rm1Effects.ts applyRm1AfterAction）。 */
-  rm1PendingTriggers?: Array<{ kind: "rm017"; playerId: PlayerId; sourceInstanceId: string; unitCardId: string }>;
+  rm1PendingTriggers?: Array<{ kind: "rm017"; playerId: PlayerId; sourceInstanceId: string; unitCardId: string; unitCategories?: string[] }>;
   /** クロスギャザー XG5 の継続中の効果・まだ開いていない発動（rules/xg5/xg5Types.ts）。 */
   xg5?: import("../rules/xg5/xg5Types").Xg5State;
   /** プロモーションカードの、まだ開いていない発動（XP-013【キョウリュウマル】等。rules/promo/promoAfterAction.ts）。 */

@@ -1,3 +1,4 @@
+import { categoriesBeforeLeaving } from "./traitsBeforeLeaving";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { promoNegatesUnnamedText } from "./promo/promoHooks";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
@@ -179,13 +180,9 @@ function categoriesInclude(
   return list.includes(target);
 }
 
-function isWildBeastUnit(
-  definitions: GameState["definitions"],
-  cardId: string,
-): boolean {
-  const def = getDefinition(definitions, cardId);
-  if (!def || def.type !== "unit") return false;
-  return categoriesInclude(def.category, "WB");
+function isWildBeastUnit(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string): boolean {
+  if (getDefinition(state.definitions, cardId)?.type !== "unit") return false;
+  return categoriesBeforeLeaving(state, ownerId, instanceId, cardId).includes("WB");
 }
 
 /** 超シールド進化 — WB味方を撃破する代わりにシールドを捨てる。 */
@@ -219,7 +216,7 @@ export function findSuperShieldSubstitute(
 ): string | undefined {
   if (intent.toZone !== "discard") return undefined;
   if (intent.notDestruction) return undefined;
-  if (!isWildBeastUnit(state.definitions, intent.leavingCardId)) return undefined;
+  if (!isWildBeastUnit(state, intent.ownerPlayerId, intent.instanceId, intent.leavingCardId)) return undefined;
 
   // ルール: R-ERR-RS052 — ユニットとして場（ラッシュエリア・バトルエリア）にあるときだけ（faq-card-1 RS-052 Q5）。
   return findFieldInstanceByKeyword(
@@ -1427,7 +1424,7 @@ function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: Mutual
         const red = openRedBoot(s, winnerId, attackerCard);
         s = red.logs.length > 0 ? { ...red.state, log: [...red.state.log, ...red.logs] } : red.state;
       }
-      const dd = resolveDestroyerDamageByText(s, winnerId, attackerCard.cardId, defeated.cardId);
+      const dd = resolveDestroyerDamageByText(s, winnerId, attackerCard.cardId, defeated);
       return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
     });
   }
@@ -1442,7 +1439,7 @@ function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: Mutual
     s = xg4OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp, ctx.attackerSpAtBattle);
     s = applyXg3OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, ctx.attackerSpBlankAtBattle);
     s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, attackerCard, phasePlayerId);
-    const dd = resolveDestroyerDamageByText(s, winnerId, ctx.defenderCard.cardId, attackerCard.cardId);
+    const dd = resolveDestroyerDamageByText(s, winnerId, ctx.defenderCard.cardId, attackerCard);
     return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
   });
 }
@@ -2080,7 +2077,7 @@ function resolveBattlePendingCoreImpl(
         nextState,
         attackerId,
         refreshedAttackerFound.card.cardId,
-        refreshedDefenderFound.card.cardId,
+        refreshedDefenderFound.card,
       );
       nextState = dd.state;
       extraLogs = [...extraLogs, ...dd.logs];
@@ -2126,7 +2123,7 @@ function resolveBattlePendingCoreImpl(
         nextState,
         defenderOwner,
         refreshedDefenderFound.card.cardId,
-        refreshedAttackerFound.card.cardId,
+        refreshedAttackerFound.card,
       );
       nextState = dd.state;
       extraLogs = [...extraLogs, ...dd.logs];
@@ -2213,7 +2210,7 @@ export function resolveAttackerEffectsAfterRegister(
   next = openDeathStingerChoice(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderBp, ctx.phasePlayerId);
   next = openRaigekiZanChoice(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderCard, ctx.phasePlayerId);
   if (attackerCard) {
-    const dd = resolveDestroyerDamageByText(next, ctx.attackerId, attackerCard.cardId, ctx.defenderCard.cardId);
+    const dd = resolveDestroyerDamageByText(next, ctx.attackerId, attackerCard.cardId, ctx.defenderCard);
     next = dd.state;
     logs = [...logs, ...dd.logs];
     const dynamo = applyRk1DestroyerDamage(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderCard.cardId, ctx.defenderSpBlank);
@@ -2448,7 +2445,7 @@ export function finalizeLeavePending(
   } else if (
     pending.toZone === "discard" &&
     !pending.notDestruction &&
-    (medicalRescueToPower = shouldMedicalRescueToPower(state, pending.ownerPlayerId, found.card.cardId))
+    (medicalRescueToPower = shouldMedicalRescueToPower(state, pending.ownerPlayerId, found.card))
   ) {
     nextOwner = {
       ...owner,

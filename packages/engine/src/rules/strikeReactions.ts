@@ -4,7 +4,7 @@ import { getCardEffect } from "@rangers-strike/cards";
 import { activeNamedEffect } from "./ncGatedEffects";
 import { applySwanIllusionOnStrike } from "./legend1/set5NamedEffects";
 import { openEffectChoice } from "./pendingChoices";
-import type { GameState, PendingStrike, PlayerId, PlayerState } from "../types/game";
+import type { CardInstance, GameState, PendingStrike, PlayerId, PlayerState } from "../types/game";
 import {
   cardName,
   effectiveBp,
@@ -171,10 +171,10 @@ export function releaseOneHeldCommand(player: PlayerState): PlayerState {
 export function applyCourageMagicRelease(
   state: GameState,
   playerId: PlayerId,
-  unitCardId: string,
-  enteredInstanceId?: string,
+  entered: CardInstance,
 ): { state: GameState; log?: string } {
-  if (!isSmallUnitOnField(state, unitCardId)) {
+  const enteredInstanceId = entered.instanceId;
+  if (!isSmallUnitOnField(state, entered)) {
     return { state };
   }
 

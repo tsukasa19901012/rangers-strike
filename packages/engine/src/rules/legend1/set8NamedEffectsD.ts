@@ -6,13 +6,13 @@
  * - 継続効果（SP・BP・アタックの制限・効果名を持つテキストの無効・「可能ならバトルエリアに出る」の無効）。
  * 構成は rules/legend1/set7NamedEffectsD.ts と同じ。
  */
-import { isSmallUnitOnField } from "../unitNow";
+import { isUnitNow, isSmallUnitOnField } from "../unitNow";
 import { handLookChoice, openDeckLook } from "../deckLook";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { canAttackDefender } from "../legend3/restrictions";
 import { canAttackRushWithYellowThunder } from "../namedUnitEffects";
-import { cardName, effectiveBp, getDefinition, isCounterOperation, parsePowerCost, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, fieldCategories, cardName, effectiveBp, getDefinition, isCounterOperation, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../errataCardEffects";
 
@@ -187,7 +187,7 @@ export function set8DEffectiveSp(state: GameState, playerId: PlayerId, instance:
   let next = sp;
   if (darknessDispelActive(state, playerId, instance)) {
     const player = state.players[playerId];
-    const daCard = [...player.power.filter((c) => !c.faceDown), ...player.command].some((c) => hasCategory(state, c.cardId, "DA"));
+    const daCard = player.power.some((c) => !c.faceDown && hasCategory(state, c.cardId, "DA")) || player.command.some((c) => currentCommandCategories(state, playerId, c).includes("DA"));
     if (!daCard) next = Math.max(next, 1);
   }
   return next;
@@ -198,7 +198,7 @@ export function set8DFieldBpBonus(state: GameState, playerId: PlayerId, instance
   let bonus = 0;
   if (darknessDispelActive(state, playerId, instance)) {
     const enemyId = opponent(playerId);
-    if (fieldUnits(state, enemyId).some((c) => getDefinition(state.definitions, c.cardId)?.type === "unit" && hasCategory(state, c.cardId, "DA"))) {
+    if (fieldUnits(state, enemyId).some((c) => isUnitNow(state, enemyId, c) && fieldCategories(state, enemyId, c).includes("DA"))) {
       bonus += 3000;
     }
   }

@@ -118,7 +118,7 @@ const namesIn = (id: string, s: GameState) =>
 const mayPickVehicle = (id: string, s: GameState) => /ビークル/.test((getDefinition(s.definitions, id)?.text ?? "").normalize("NFKC"));
 
 /** 既定の乱数では、いまの進み方でその選択まで届かないカード（届く乱数の番号から始める）。 */
-const SEED_OFFSET: Record<string, number> = { "RK-308": 100 };
+const SEED_OFFSET: Record<string, number> = { "RK-308": 200 };
 
 function runFocused(d: CardDefinition, hits: Set<string>, covered: Set<string>) {
   // 届いたら、その選択の続き（2つ目の選択等）を見るため少し進めてから次のカードへ（全体の時間を抑える）

@@ -1,3 +1,4 @@
+import { unitFeatures } from "../addedFeatures";
 import { isSmallUnitOnField } from "../unitNow";
 import {
   getConditionalNamedEffect,
@@ -48,10 +49,9 @@ export function resolveLegend2OnDestroy(
         const toReturn: typeof player.rush = [];
         const keepRush: typeof player.rush = [];
         for (const card of player.rush) {
-          const def = getDefinition(state.definitions, card.cardId);
           if (
             isSmallUnitOnField(state, card) &&
-            !def?.features?.includes("魔法")
+            !unitFeatures(state, pid, card).includes("魔法")
           ) {
             toReturn.push(card);
           } else {
@@ -61,10 +61,9 @@ export function resolveLegend2OnDestroy(
         const toReturnBattle: typeof player.battle = [];
         const keepBattle: typeof player.battle = [];
         for (const card of player.battle) {
-          const def = getDefinition(state.definitions, card.cardId);
           if (
             isSmallUnitOnField(state, card) &&
-            !def?.features?.includes("魔法") &&
+            !unitFeatures(state, pid, card).includes("魔法") &&
             card.cardId !== cardId
           ) {
             toReturn.push(card);

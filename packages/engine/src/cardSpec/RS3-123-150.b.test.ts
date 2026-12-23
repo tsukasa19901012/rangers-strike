@@ -887,6 +887,22 @@ describe("RS-141 紐男爵", () => {
     expect(attackTargets(s, "RS-141:himo")).toContain("SPEC-E2:small");
   });
 
+  it("RS-141: ビークルにライドしたまま3番目に出て、ライドオフしなかったときも【紐拳】は発動する（NC は乗ったままでも成立する。全カード確認 2026-12-23）", () => {
+    let s = st(
+      {
+        player1: { battle: fillers(1), rush: [{ ...inst("RS-141", "himo"), mountedOnInstanceId: "RK-028:v" }, inst("RK-028", "v")] },
+        player2: { battle: [inst("SPEC-E9", "big")], rush: [inst("SPEC-E2", "small")] },
+      },
+      [E2, E9],
+    );
+    s = { ...s, players: { ...s.players, player1: { ...s.players.player1, battle: fillers(2) } } };
+    s = enter(s, "RS-141:himo");
+    const stay = legal(s).find((a) => a.type === "resolve_ride_off_choice" && !(a as { rideOff?: boolean }).rideOff);
+    if (stay) s = act(s, stay);
+    expect(s.pendingEffectChoice?.effectId).toBe("string_fist");
+    expect(choiceIds(s)).toEqual(["SPEC-E9:big"]);
+  });
+
   // 2026-12-14 横展開（RS-336 レジェンドマジピンクがビークルを山札に戻した報告）。ビークルはユニットではない（R-TGT-01・rules/unitNow.ts）。
   it("RS-141: 【紐拳】敵軍バトルエリアのビークル（RK-028 バトルホッパー）は戻す対象に選べず、敵軍ラッシュエリアのビークル（RS-393 コマンドアタッカー）は出す対象に選べない（出典: atwiki/page-336「ユニットを1体選んで」・2026-12-14 横展開）", () => {
     let s = himo(2, { battle: [inst("RK-028", "veh"), inst("SPEC-E9", "big")], rush: [inst("RS-393", "atk"), inst("SPEC-E2", "small")] });

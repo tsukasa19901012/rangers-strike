@@ -141,7 +141,7 @@ describe("XP-013 ハイパーシンケンレッド", () => {
     act(
       st({
         player1: { rush: [inst("XP-013", "hr"), inst("XP-022", "w")], deck: deckCards(3), ...p1 },
-        player2: { command: [released("XP-010", "c")], power: [faceUpPower("XP-011", "p"), faceUpPower("TST-UNIT-0", "q"), { ...inst("XP-016", "down"), faceDown: true }], battle: [inst("TST-UNIT-0", "b")], deck: deckCards(3, "e") },
+        player2: { command: [released("XP-010", "c")], power: [faceUpPower("XP-011", "p"), faceUpPower("TST-UNIT-0", "q"), { ...inst("XP-016", "down"), faceDown: true }], battle: [inst("TST-UNIT-0", "b"), inst("XP-010", "bat")], rush: [inst("XP-011", "rush")], discard: [inst("XP-010", "dis")], deck: deckCards(3, "e") },
       }),
       { type: "hold_for_wing", playerId: "player1", instanceId: "XP-022:w" },
     );
@@ -149,6 +149,7 @@ describe("XP-013 ハイパーシンケンレッド", () => {
   it("XP-013: 【キョウリュウマル】自軍ターン中に自軍 S ユニットがホールド状態になったとき、敵軍ゾーンのオモテ向きの、追加条件を持つ S ユニットのカードから選べる（任意）（出典: atwiki/page-1882「敵軍ゾーンのオモテ向きのカードから、追加条件を持つSユニットのカードを1枚選び、…戻してもよい」）", () => {
     const s = held();
     expectChoiceFrom(s, "player1", "XP-013");
+    // 「ゾーン」はコマンドゾーンとパワーゾーンだけ。場のユニットと捨札のカードは選べない（R-KW-MORPH-02・atwiki/page-1517 Q1）
     expect(choiceIds(s)).toEqual(["XP-010:c", "XP-011:p"]);
     expect(canSkip(s)).toBe(true);
   });

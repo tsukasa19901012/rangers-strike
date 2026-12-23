@@ -8,7 +8,7 @@ import { payMirrorWorldTarget } from "../mirrorWorldSelection";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { cardCategories, cardWorks, effectiveCommandCategories, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardCategories, cardWorks, effectiveCommandCategories, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
@@ -365,7 +365,7 @@ function trilogyCats(state: GameState, ctx: GrantKeywordContext): Set<string> {
       continue;
     }
     const unit = [...p.battle, ...p.rush].find((c) => c.instanceId === id);
-    if (unit) for (const c of cardCategories(getDefinition(state.definitions, unit.cardId))) cats.add(c);
+    if (unit) for (const c of fieldCategories(state, ctx.playerId, unit)) cats.add(c);
   }
   return cats;
 }

@@ -8,8 +8,9 @@
  * （ユーザー判断 2026-10-14、docs/rules/README.md §5.7 f。2026-10-19 のユーザー決定で、本文に自軍・敵軍の指定がない付与効果すべてに
  * 広げた。§5.7 n）。
  */
+import { unitFeatures } from "./addedFeatures";
 import type { GameState, PlayerId } from "../types/game";
-import { getDefinition } from "../core/catalog";
+import { unitOnlySize, getDefinition } from "../core/catalog";
 import { getCardDslDocument } from "../dsl/effectLookup";
 
 type GrantedKeyword = "wing" | "register" | "morph" | "chase";
@@ -65,12 +66,18 @@ export function fieldAuraGrantsKeyword(
   const def = getDefinition(state.definitions, cardId);
   if (def?.type !== "unit") return false;
   const owner = state.players[playerId];
-  for (const source of [...owner.rush, ...owner.battle]) {
+  const field = [...owner.rush, ...owner.battle];
+  for (const source of field) {
     for (const aura of aurasOf(source.cardId)) {
       if (aura.keyword !== keyword) continue;
-      if (aura.size && def.size !== aura.size) continue;
-      if (!(def.features ?? []).includes(aura.feature)) continue;
-      return true;
+      // いまのサイズ・特徴で見る（呼び出し側はカード ID しか持たないので、場の同じカードのどれかが当てはまればよい）。
+      const gets = field.some(
+        (c) =>
+          c.cardId === cardId &&
+          (!aura.size || unitOnlySize(state.definitions, c) === aura.size) &&
+          unitFeatures(state, playerId, c).includes(aura.feature),
+      );
+      if (gets) return true;
     }
   }
   return false;

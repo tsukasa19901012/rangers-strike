@@ -48,7 +48,7 @@ export function resolveFlipEnemyPowerDamagePick(
   const idx = enemy.power.findIndex((c) => c.instanceId === instanceId && c.faceDown);
   if (idx < 0) return null;
   const power = enemy.power.map((c, i) => (i === idx ? { ...c, faceDown: false } : c));
-  const flipped = { ...state, ...updatePlayer(state, enemyId, { ...enemy, power }) };
+  const flipped = { ...state, ...updatePlayer(state, enemyId, { ...enemy, power, damage: Math.max(0, enemy.damage - 1) }) };
   const faceUp = power.filter((c) => !c.faceDown && c.instanceId !== instanceId);
   const validIds = power.filter((c) => !c.faceDown).map((c) => c.instanceId);
   if (validIds.length === 0) return flipped;
@@ -75,7 +75,7 @@ export function resolveFlipEnemyPowerDamageDamage(
   const idx = enemy.power.findIndex((c) => c.instanceId === instanceId && !c.faceDown);
   if (idx < 0) return null;
   const power = enemy.power.map((c, i) => (i === idx ? { ...c, faceDown: true } : c));
-  return { ...state, ...updatePlayer(state, enemyId, { ...enemy, power }) };
+  return { ...state, ...updatePlayer(state, enemyId, { ...enemy, power, damage: enemy.damage + 1 }) };
 }
 
 /** XG1-002 / XG1-051: 敵常駐が2枚以上なら1枚選び、パワー送り or ホールドでコマンド送り。 */

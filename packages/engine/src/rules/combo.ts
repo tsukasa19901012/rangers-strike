@@ -7,7 +7,7 @@ import { tryXg7OnEnterBattle } from "./xg7/xg7Effects";
 import { xg7BlocksStrike } from "./xg7/xg7Fields";
 import { tryXg3OnEnterBattle } from "./xg3/xg3Effects";
 import { tryRm2OnEnterBattle } from "./rm/rm2Effects";
-import type { CardDefinition } from "@rangers-strike/cards";
+import { type CardDefinition, isNcColumnNamedEffect } from "@rangers-strike/cards";
 import { tryRk9OnEnterBattle } from "./rk/rk9UnitEffects";
 import { tryRk10OnEnterBattle } from "./rk/rk10UnitEffects";
 import { rk12MarkHeldEntry, tryRk12OnEnterBattle } from "./rk/rk12UnitEffects";
@@ -850,7 +850,7 @@ export function resolveEnterBattleEffectsImpl(
     nextState = cut(nextState);
 
     // RS-029【勇気の魔法】は任意（選択を開く）ため、進入処理の最後に置く（後続の処理を再開しなくてよい）。
-    const courage = applyCourageMagicRelease(nextState, playerId, card.cardId, card.instanceId);
+    const courage = applyCourageMagicRelease(nextState, playerId, nextState.players[playerId].battle.find((c) => c.instanceId === card.instanceId) ?? card);
     nextState = courage.state;
     nextState = cut(nextState);
     if (courage.log) logs.push(courage.log);
@@ -902,6 +902,23 @@ export function resolveDeferredNcAfterRideOffChoice(
     resumeFrom: "nc",
     ncOnly: true,
   });
+  // ナンバーの欄の効果のうち「出たとき」の段階で選択を開くもの（RS-141【紐拳】）は、進入時には NC がまだ決まっておらず
+  // 開かれていない。いま NC が成立したので、ここで開く。
+  const conditional = getConditionalNamedEffect(card.cardId);
+  if (conditional && !outcome.state.pendingEffectChoice && isNcColumnNamedEffect(card.cardId, conditional)) {
+    const now = outcome.state.players[playerId].battle.find((c) => c.instanceId === instanceId);
+    const opened =
+      now?.activatedNcEffects?.includes(conditional.effectId) &&
+      !card.activatedNcEffects?.includes(conditional.effectId) &&
+      shouldRunConditionalOnEnter(conditional.effectId) &&
+      canRunEnterBattleConditionalEffect(outcome.state, playerId, conditional.effectId)
+        ? tryStartConditionalChoice(outcome.state, playerId, now, conditional.effectId, playerId)
+        : null;
+    if (opened) {
+      const log = buildLogEntry(playerId, "named_effect", card.cardId, state.definitions, `choice:${conditional.effectId}`);
+      return { state: opened, logs: [...outcome.logs, log], battlePosition, battleBeforeEnterInstanceIds: beforeIds };
+    }
+  }
   return {
     ...outcome,
     // NC の効果の選択の後は、残りの「出たとき」の効果（進入時に処理済み）を再開しない。

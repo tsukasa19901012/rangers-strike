@@ -1,6 +1,7 @@
+import { unitFeatures } from "../addedFeatures";
 import { anyLiveNamedOnField } from "../namedTextLive";
 import { isMediumUnitOnField } from "../unitNow";
-import type { GameState, PlayerId } from "../../types/game";
+import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import {
   bpPlusInvertedFor,
   effectiveBp,
@@ -35,13 +36,12 @@ export function rs210BpInvertDelta(
 export function rs482BlocksAttackStrike(
   state: GameState,
   playerId: PlayerId,
-  cardId: string,
+  card: CardInstance,
 ): boolean {
   const enemyId: PlayerId = playerId === "player1" ? "player2" : "player1";
   if (!playerHasFieldCard(state, playerId, "RS-482") && !playerHasFieldCard(state, enemyId, "RS-482")) return false;
-  if (!isMediumUnitOnField(state, cardId)) return false;
-  const def = getDefinition(state.definitions, cardId);
-  return !(def?.features ?? []).includes("航空機");
+  if (!isMediumUnitOnField(state, card)) return false;
+  return !unitFeatures(state, playerId, card).includes("航空機");
 }
 
 /**
@@ -98,7 +98,7 @@ export function rs603BlocksVehicle(
 export function rs339AddsDaCategory(
   state: GameState,
   playerId: PlayerId,
-  cardId: string,
+  card: Pick<CardInstance, "cardId" | "instanceId">,
 ): boolean {
   // 「特徴「男」を持つすべてのユニット」— 敵軍のユニットにも追加される（atwiki・grnrngr/faq-card-4 RS-205 Q3）。
   if (
@@ -107,41 +107,23 @@ export function rs339AddsDaCategory(
   ) {
     return false;
   }
-  const def = getDefinition(state.definitions, cardId);
-  return (def?.features ?? []).includes("男");
+  return unitFeatures(state, playerId, card).includes("男");
 }
 
 /** RS-560: 捨札に同名があれば獣MにBP+1000。 */
 export function rs560BeastMBpBonus(
   state: GameState,
   playerId: PlayerId,
-  cardId: string,
+  card: CardInstance,
 ): number {
   if (!playerHasFieldCard(state, playerId, "RS-560")) return 0;
-  const def = getDefinition(state.definitions, cardId);
-  if (!isMediumUnitOnField(state, cardId)) return 0;
-  if (!def || !(def.features ?? []).includes("獣")) return 0;
+  const def = getDefinition(state.definitions, card.cardId);
+  if (!isMediumUnitOnField(state, card)) return 0;
+  if (!def || !unitFeatures(state, playerId, card).includes("獣")) return 0;
   const hasCopy = state.players[playerId].discard.some(
     (c) => sharesCardName(getDefinition(state.definitions, c.cardId), def),
   );
   return hasCopy ? 1000 : 0;
-}
-
-/** RS-619: ウイングユニットは航空機以外からアタックされない。 */
-export function rs619WingProtectedFromNonAircraft(
-  state: GameState,
-  defenderId: PlayerId,
-  defenderCardId: string,
-  attackerCardId: string,
-): boolean {
-  if (!playerHasFieldCard(state, defenderId, "RS-619")) return false;
-  const def = getDefinition(state.definitions, defenderCardId);
-  // ルール: R-KW-00 — ウイングはキーワード（特徴ではない）。
-  if (!def || !cardHasKeyword(state.definitions, defenderCardId, "wing", { state, playerId: defenderId })) {
-    return false;
-  }
-  const attackerDef = getDefinition(state.definitions, attackerCardId);
-  return !(attackerDef?.features ?? []).includes("航空機");
 }
 
 export function anyRsCatchallFieldCard(

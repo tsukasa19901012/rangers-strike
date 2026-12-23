@@ -1,5 +1,6 @@
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
-import { fieldUnitsNow, isSmallUnitOnField } from "../unitNow";
+import { fieldUnitsNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { categorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
@@ -108,8 +109,9 @@ export const KASUMO_SHIELD_EFFECT_ID = "rs317_super_shield";
 
 function kasumoShieldCandidates(state: GameState, intent: PendingLeave): string[] {
   const owner = state.players[intent.ownerPlayerId];
+  // 「ユニットを2体選び」。特徴「恐竜」を持つビークルは選べない。
   return owner.rush
-    .filter((c) => c.instanceId !== intent.instanceId)
+    .filter((c) => c.instanceId !== intent.instanceId && isUnitNow(state, intent.ownerPlayerId, c))
     .filter((c) => unitFeatures(state, intent.ownerPlayerId, c).includes("恐竜"))
     .map((c) => c.instanceId);
 }
@@ -398,9 +400,7 @@ export const MAGI_MERGE_EFFECT_ID = "majimaji";
 
 /** 並びのすぐ前のユニット（このユニットがコンビネーションした元）。 */
 export function comboFromUnit(state: GameState, playerId: PlayerId, instanceId: string): CardInstance | undefined {
-  const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === instanceId);
-  return index > 0 ? battle[index - 1] : undefined;
+  return battleNeighbors(state.players[playerId].battle, instanceId).left;
 }
 
 export function magiMergeAllowsRushAttack(state: GameState, attackerPlayerId: PlayerId, attackerInstanceId: string): boolean {

@@ -6,7 +6,6 @@ import {
   cardName,
   effectiveBp,
   getDefinition,
-  isLargeUnit,
   isOperation,
   isPermanentOperation,
   isSmallUnit,
@@ -283,9 +282,10 @@ function resolvePowerBazooka(ctx: EffectContext): EffectOutcome {
 
   const enemyId = opponent(ctx.playerId);
   const enemy = ctx.state.players[enemyId];
-  const found = findInZone(enemy, "battle", ctx.targetInstanceId);
+  const fromZone = enemy.rush.some((c) => c.instanceId === ctx.targetInstanceId) ? "rush" : "battle";
+  const found = findInZone(enemy, fromZone, ctx.targetInstanceId);
   if (!found) return fail(ctx.state, "invalid_target");
-  if (!isLargeUnit(ctx.state.definitions, found.card)) {
+  if (!isLargeUnitOnField(ctx.state, found.card)) {
     return fail(ctx.state, "invalid_target");
   }
 
@@ -294,7 +294,7 @@ function resolvePowerBazooka(ctx: EffectContext): EffectOutcome {
   const leaveResult = tryLeaveField(ctx.state, {
     ownerPlayerId: enemyId,
     instanceId: ctx.targetInstanceId,
-    fromZone: "battle",
+    fromZone,
     toZone: "discard",
     leavingCardId: found.card.cardId,
     phasePlayerId: ctx.playerId,
@@ -311,7 +311,7 @@ function resolvePowerBazooka(ctx: EffectContext): EffectOutcome {
 
   const enemyAfter = leaveResult.state.players[enemyId];
   const inDiscard = enemyAfter.discard.some((c) => c.instanceId === ctx.targetInstanceId);
-  const returned = inDiscard ? Math.max(0, enemyAfter.battle.length - (battleBefore - 1)) : 0;
+  const returned = inDiscard ? Math.max(0, enemyAfter.battle.length - (battleBefore - (fromZone === "battle" ? 1 : 0))) : 0;
   return {
     state: leaveResult.state,
     detail: returned > 0 ? `bazooka:${targetName}:return${returned}` : `bazooka:${targetName}`,
@@ -740,8 +740,9 @@ export function isValidOperationTarget(
         cardHasMechaFeature(state.definitions, found.card.cardId)
       );
     }
-    case "enemy_battle_unit": {
-      const found = findInZone(enemy, "battle", targetInstanceId);
+    // RS-009 パワーバズーカ「敵軍Lユニットを1体選んで」— エリアを問わない。
+    case "enemy_l_unit": {
+      const found = findInZone(enemy, "battle", targetInstanceId) ?? findInZone(enemy, "rush", targetInstanceId);
       return (
         found !== null &&
         isUnitNow(state, enemyId, found.card) &&
@@ -841,8 +842,8 @@ export function collectOperationTargets(
         }
       }
       break;
-    case "enemy_battle_unit":
-      for (const card of enemy.battle) {
+    case "enemy_l_unit":
+      for (const card of [...enemy.battle, ...enemy.rush]) {
         if (isValidOperationTarget(state, playerId, operationCardId, card.instanceId)) {
           targets.push(card.instanceId);
         }

@@ -7,6 +7,7 @@
  * - 常時の効果（バトルの BP・バトルエリアに出られない・敵軍のラッシュ・裁鬼のバトルの数字）は、それぞれの処理の場所から呼ぶ。
  * 構成は rules/rk/rk2UnitEffects.ts と同じ。
  */
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import { hasAutoBattleEntryOnRushNote } from "@rangers-strike/cards";
@@ -26,7 +27,7 @@ import { unitFeatures } from "../addedFeatures";
 import { rk1IsSmallNow } from "./rk1Features";
 import { rk1OngekiMarked } from "./rk1NamedEffects";
 import { rk11KyosukeTreatsAsWritten } from "./rk11Fields";
-import { rk2KamenRiderRushDiscardable, rk2NeedsKamenRiderRushDiscard } from "./rk2UnitEffects";
+import { rk2NeedsKamenRiderRushDiscard } from "./rk2UnitEffects";
 import { beginChikaraBaton } from "../legend1/set4NamedEffects";
 import { NO_ATTACK_THIS_TURN_RESTRICTION } from "../legend1/set5AuditFixes";
 import { noEntryOnRushTurn, unconditionalNoEntryText } from "../restrictions";
@@ -494,7 +495,7 @@ CHOICE_SKIPPERS[GATACK_VULCAN_EFFECT_ID] = simpleSkip();
 // ---------------------------------------------------------------------------
 // RK-054 仮面ライダーガタックRF【ライダーカッティング】
 // 「これをラッシュしたとき、敵軍バトルエリアから、BPの合計が6000になるように隣り合う2体のSユニットを選び撃破する。」（atwiki/page-171）
-// 隣り合うのはバトルエリアの並び（RK-034・RK-037 と同じくビークルも1枠に数える）。BP は今の BP。1体目に選べるのは相手のいるユニットだけ。
+// 隣り合うのはバトルエリアの並び（RK-034・RK-037 と同じくライドされていないビークルも1枠に数え、ライド中の組は1つの並び）。BP は今の BP。1体目に選べるのは相手のいるユニットだけ。
 
 export const RIDER_CUTTING_FIRST_EFFECT_ID = "rk054_rider_cutting_first";
 export const RIDER_CUTTING_SECOND_EFFECT_ID = "rk054_rider_cutting_second";
@@ -506,9 +507,9 @@ function cuttingPairs(state: GameState, playerId: PlayerId): Array<[string, stri
   const ok = (c: CardInstance | undefined): c is CardInstance =>
     !!c && isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && selectableEnemy(state, playerId, "RK-054", c);
   const pairs: Array<[string, string]> = [];
-  for (let i = 0; i + 1 < battle.length; i++) {
-    const a = battle[i];
-    const b = battle[i + 1];
+  for (const a of battle) {
+    // ライド中のビークルとユニットは1つの並び（隣は乗っているユニット）。
+    const b = battleNeighbors(battle, a.instanceId).right;
     if (!ok(a) || !ok(b)) continue;
     if (effectiveBp(state, enemyId, a) + effectiveBp(state, enemyId, b) === RIDER_CUTTING_SUM) pairs.push([a.instanceId, b.instanceId]);
   }
@@ -687,7 +688,7 @@ export const IPPON_ZURI_DISCARD_EFFECT_ID = "rk061_ippon_zuri_discard";
 
 function kamenRushIds(state: GameState, ownerId: PlayerId): string[] {
   // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでないので選べない（rules/unitNow.ts）。
-  return state.players[ownerId].rush.filter((c) => rk2KamenRiderRushDiscardable(state.definitions, c.cardId) && isUnitNow(state, ownerId, c)).map((c) => c.instanceId);
+  return state.players[ownerId].rush.filter((c) => isUnitNow(state, ownerId, c) && unitFeatures(state, ownerId, c).includes("仮面ライダー")).map((c) => c.instanceId);
 }
 
 function ipponZuriCandidates(state: GameState, playerId: PlayerId): string[] {

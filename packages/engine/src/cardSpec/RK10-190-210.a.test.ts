@@ -57,6 +57,7 @@ import {
   toPhase,
   zoneOf,
 } from "./RK10-190-210.helpers";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const DA3 = sUnit("SPEC-DA3", { category: "DA", bp: 1000, powerCost: 3 });
 const DA2 = sUnit("SPEC-DA2", { category: "DA", bp: 1000, powerCost: 2 });
@@ -404,6 +405,7 @@ describe("RK-194 仮面ライダーG3-X", () => {
   };
 
   it("RK-194: ※ 自軍エリアにある間、自軍ラッシュエリアの SP が空欄のユニットは相手の効果で選ばれない（SP のあるユニットは選ばれる）（出典: atwiki/page-999「自軍ラッシュエリアのSPが空欄のユニットは相手に選ばれない」・カード評価「あくまで「選ばれない」だけ」）", () => {
+    boardChangesSelections("RK-194 G3-X が、SP が空欄のユニットを選ばれなくする");
     const s = gingaioh({ battle: [inst("RK-194", "g3")], rush: [inst("SPEC-NOSP", "n"), inst("TST-UNIT-0", "u")] });
     expectChoiceFrom(s, "player2", "RS-687");
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:u"]);

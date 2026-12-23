@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { rm2AttackerBattleBonus, rm2DefenderBattleBonus } from "./rm/rm2Effects";
 import { muteUnnamedTexts } from "./unnamedTextNegation";
 import { xg7AttackerBattleBonus } from "./xg7/xg7Fields";
@@ -19,6 +20,7 @@ import { rk3AttackerBattleBonus, rk3DefenderBattleBonus } from "./rk/rk3UnitEffe
 import { activeOnAttackNamedEffect, namedEffectActive } from "./ncGatedEffects";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../types/game";
 import {
+  fieldCategories,
   bpSetValueOf,
   cardCategories,
   cardName,
@@ -164,8 +166,7 @@ export function battleAttackerBpBonus(
       pending.defenderInstanceId,
     );
     if (defender) {
-      const features = getDefinition(state.definitions, defender.card.cardId)?.features ?? [];
-      if (features.includes("メカ")) total += 4000;
+      if (unitFeatures(state, pending.defenderPlayerId, defender.card).includes("メカ")) total += 4000;
     }
   }
 
@@ -1193,7 +1194,7 @@ export function applyWingPentactOnCombo(
   const left = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
   if (!left || !hasBattleNcEffect(left, WING_PENTACT_NC)) return state;
   const def = getDefinition(state.definitions, card.cardId);
-  if (def?.type !== "unit" || unitSizeOf(state.definitions, card) !== "M" || !cardCategories(def).includes("WB")) return state;
+  if (def?.type !== "unit" || unitSizeOf(state.definitions, card) !== "M" || !fieldCategories(state, playerId, card).includes("WB")) return state;
   let next = grantBpBoostToBattleUnit(state, playerId, card.instanceId, 3000);
   next = markBattleNcEffect(next, playerId, card.instanceId, WING_PENTACT_COMBO_MARK);
   const entered = next.players[playerId].battle.find((c) => c.instanceId === card.instanceId);

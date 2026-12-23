@@ -18,9 +18,8 @@ export const MOBIL_MISSILE_EFFECT_ID = "geki_mobirumisairu";
 function holdCountFor(state: GameState, pending: PendingStrike): number {
   const striker = findInZone(state.players[pending.strikerPlayerId], "battle", pending.strikerInstanceId);
   if (!striker) return 0;
-  const cardId = striker.card.cardId;
-  if (isLargeUnitOnField(state, cardId)) return 4;
-  if (isMediumUnitOnField(state, cardId)) return 3;
+  if (isLargeUnitOnField(state, striker.card)) return 4;
+  if (isMediumUnitOnField(state, striker.card)) return 3;
   return 2;
 }
 

@@ -6,6 +6,8 @@
  * - 他の処理から呼ぶ誘発の起点（NC の発動前・ストライクしたとき・ラッシュされたとき・ターンを終えるとき・撃破時など）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
+import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { declarableNumberIds } from "../declarableNumbers";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
@@ -13,7 +15,7 @@ import { fusionPartnerReturnCount, isSameCardIdentity, requiresFusionPartnerRetu
 import { engineRandomInt } from "../../core/rng";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { tryLeaveField } from "../operationCounters";
-import { cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories } from "../../core/catalog";
+import { currentCommandCategories, cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories } from "../../core/catalog";
 import { sharesCardName } from "../../core/cardNames";
 import { opponent } from "../../core/helpers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -412,9 +414,8 @@ CHOICE_RESOLVERS[WOLF_ROAR_EFFECT_ID] = (state, playerId, instanceId) => {
     const keep: CardInstance[] = [];
     const drop: CardInstance[] = [];
     for (const c of p.command) {
-      const def = getDefinition(state.definitions, c.cardId);
-      const cats = def ? (Array.isArray(def.category) ? def.category : def.category ? [def.category] : []) : [];
-      if (cats.some((cat) => categories.includes(cat as never))) drop.push(c);
+      // 「同じカテゴリを持つ」— 一方が他方をすべて含めば同じ（R-CAT-04）。
+      if (categorySetsMatch(currentCommandCategories(state, ncPlayerId, c), categories)) drop.push(c);
       else keep.push(c);
     }
     discarded = drop.length;
@@ -441,15 +442,15 @@ CHOICE_SKIPPERS[WOLF_ROAR_EFFECT_ID] = (state, playerId) => {
 export const JAKI_GYOKUSAI_EFFECT_ID = "rs480_jaki_gyokusai";
 
 function ascendingRunFrom(state: GameState, enemyId: PlayerId, startId: string): string[] {
-  const battle = state.players[enemyId].battle.filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit");
-  const index = battle.findIndex((c) => c.instanceId === startId);
-  if (index < 0) return [];
-  const run = [battle[index]!];
-  for (let i = index + 1; i < battle.length; i++) {
+  const battle = state.players[enemyId].battle;
+  const start = battle.find((c) => c.instanceId === startId && isUnitNow(state, enemyId, c));
+  if (!start) return [];
+  const run = [start];
+  // ライド中の組は1つの並び（乗っているユニット）。乗り手のいないビークルが間にあれば、そこで切れる。
+  for (let right = battleNeighbors(battle, startId).right; right && isUnitNow(state, enemyId, right); right = battleNeighbors(battle, right.instanceId).right) {
     const prev = numericComboNumber(state, run[run.length - 1]!.cardId);
-    const cur = numericComboNumber(state, battle[i]!.cardId);
-    if (prev === undefined || cur !== prev + 1) break;
-    run.push(battle[i]!);
+    if (prev === undefined || numericComboNumber(state, right.cardId) !== prev + 1) break;
+    run.push(right);
   }
   return run.map((c) => c.instanceId);
 }
@@ -688,9 +689,7 @@ const BUNSHIN_GRANT_ID = "rs486_bunshin_grant";
 /** JC の相手（L ナンバーのカードの右隣の L ユニット）。 */
 function jointLPartner(state: GameState, playerId: PlayerId, jcInstanceId: string | undefined): CardInstance | undefined {
   if (!jcInstanceId) return undefined;
-  const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === jcInstanceId);
-  return index >= 0 ? battle[index + 1] : undefined;
+  return battleNeighbors(state.players[playerId].battle, jcInstanceId).right;
 }
 
 function openBunshinConfirm(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
@@ -1262,11 +1261,11 @@ export const EN_GIRI_EFFECT_ID = "rs494_en_giri";
 
 /** 敵軍バトルエリアで隣り合い、左の CN+1 が右の CN の S ユニットの組。 */
 function enGiriPairs(state: GameState, enemyId: PlayerId): Array<[string, string]> {
-  const battle = state.players[enemyId].battle.filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit");
+  const battle = state.players[enemyId].battle;
   const pairs: Array<[string, string]> = [];
-  for (let i = 0; i + 1 < battle.length; i++) {
-    const a = battle[i]!;
-    const b = battle[i + 1]!;
+  for (const a of battle) {
+    const b = battleNeighbors(battle, a.instanceId).right;
+    if (!b || !isUnitNow(state, enemyId, a) || !isUnitNow(state, enemyId, b)) continue;
     if (!isSmallUnitNow(state, enemyId, a) || !isSmallUnitNow(state, enemyId, b)) continue;
     const na = numericComboNumber(state, a.cardId);
     const nb = numericComboNumber(state, b.cardId);

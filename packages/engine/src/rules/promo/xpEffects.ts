@@ -271,7 +271,7 @@ registerPromoKeyword("XP-015::double_driver_search", applyDoubleDriverSearch);
 // 「これが自軍エリアにある間、自軍ターン中、自軍Sユニットがホールド状態になったとき、敵軍ゾーンのオモテ向きのカードから、追加条件を持つ
 //  Sユニットのカードを1枚選び、持ち主の山札の下に戻してもよい。」（atwiki/page-1882）
 // applyAction の前後で、自軍の場の S ユニットがリリース状態（または場にいない）からホールド状態になったら1回発動する（同時に何体なっても1回）。
-// 選べるのは敵軍の場・コマンドゾーン・オモテ向きのパワー・捨札のカード（ウラ向きのダメージ・手札・山札は除く）。
+// 選べるのは敵軍のコマンドゾーンとオモテ向きのパワーのカード（「ゾーン」はこの2つだけ。場のユニット・捨札・ウラ向きのダメージは除く）。
 
 const KYORYUMARU = "xp013_kyoryumaru";
 const KYORYUMARU_ID = "XP-013";
@@ -286,7 +286,8 @@ function heldSmallIds(state: GameState, playerId: PlayerId): Set<string> {
 
 function kyoryumaruCandidates(state: GameState, playerId: PlayerId): string[] {
   const enemy = state.players[opponent(playerId)];
-  const cards = [...enemy.battle, ...enemy.rush, ...enemy.command, ...enemy.power.filter((c) => !c.faceDown), ...enemy.discard];
+  // 「ゾーン」はコマンドゾーンとパワーゾーンだけ（docs/rules/07-keywords.md R-KW-MORPH-02、atwiki/page-1517 Q1）。場のユニットと捨札は選べない。
+  const cards = [...enemy.command, ...enemy.power.filter((c) => !c.faceDown)];
   return cards
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
@@ -328,17 +329,12 @@ registerPromoChoice(
   (state, playerId, instanceId) => {
     const pending = state.pendingEffectChoice!;
     const enemyId = opponent(playerId);
-    let next = close(state, pending);
-    if (fieldUnits(next, enemyId).some((c) => c.instanceId === instanceId)) {
-      next = moveFieldUnit(next, enemyId, instanceId, pending.phasePlayerId, "deck_bottom");
-    } else {
-      next = patchPlayer(next, enemyId, (p) => {
-        const card = [...p.command, ...p.power, ...p.discard].find((c) => c.instanceId === instanceId);
-        if (!card) return p;
-        const drop = (cards: CardInstance[]) => cards.filter((c) => c.instanceId !== instanceId);
-        return { ...p, command: drop(p.command), power: drop(p.power), discard: drop(p.discard), deck: [...p.deck, { instanceId: card.instanceId, cardId: card.cardId }] };
-      });
-    }
+    const next = patchPlayer(close(state, pending), enemyId, (p) => {
+      const card = [...p.command, ...p.power].find((c) => c.instanceId === instanceId);
+      if (!card) return p;
+      const drop = (cards: CardInstance[]) => cards.filter((c) => c.instanceId !== instanceId);
+      return { ...p, command: drop(p.command), power: drop(p.power), deck: [...p.deck, { instanceId: card.instanceId, cardId: card.cardId }] };
+    });
     return { state: proceed(next, pending), log: logFor(state, playerId, pending.sourceCardId, `${KYORYUMARU}:${instanceId}`) };
   },
   simpleSkip(),

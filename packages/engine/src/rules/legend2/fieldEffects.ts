@@ -1,4 +1,5 @@
-import { isSmallUnitOnField } from "../unitNow";
+import { unitFeatures } from "../addedFeatures";
+import { isUnitNow, isSmallUnitOnField } from "../unitNow";
 import {
   playerHasNamedEffectInZones,
   isSameCardIdentity,
@@ -8,7 +9,7 @@ import { legend3EffectiveSp } from "../legend3/fieldEffects";
 import { activeNamedEffect } from "../ncGatedEffects";
 import type { Category } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
-import { effectiveBp, getDefinition, spSetValueOf, unitBp, unitSizeOf } from "../../core/catalog";
+import { unitOnlySize, fieldCategories, effectiveBp, getDefinition, spSetValueOf, unitBp, unitSizeOf } from "../../core/catalog";
 import {
   battlePositionOneBased,
   printedSpBase,
@@ -119,7 +120,7 @@ export function legend2EffectiveSp(
   if (isSameCardIdentity(instance.cardId, "RS-078")) {
     const enemyId = playerId === "player1" ? "player2" : "player1";
     const hasRed = [...state.players[enemyId].rush, ...state.players[enemyId].battle].some(
-      (c) => getDefinition(state.definitions, c.cardId)?.features?.includes("レッド"),
+      (c) => isUnitNow(state, enemyId, c) && unitFeatures(state, enemyId, c).includes("レッド"),
     );
     if (hasRed) {
       sp = Math.max(sp, 1);
@@ -150,27 +151,27 @@ export function legend2EffectiveSp(
 export function shouldMedicalRescueToPower(
   state: GameState,
   ownerId: PlayerId,
-  cardId: string,
+  card: CardInstance,
 ): boolean {
   if (!playerHasNamedEffectInZones(state.players[ownerId], "medical_rescue", ["rush"])) {
     return false;
   }
-  const def = getDefinition(state.definitions, cardId);
-  if (!def || def.type !== "unit" || def.size !== "M") return false;
-  return categoriesInclude(def.category, "WB");
+  if (getDefinition(state.definitions, card.cardId)?.type !== "unit" || unitOnlySize(state.definitions, card) !== "M") return false;
+  return fieldCategories(state, ownerId, card).includes("WB");
 }
 
 /** RS-086 交通整理: 戦闘進入時、敵は同じサイズを使わなければならない。 */
 export function trafficControlRequiresSameSize(
   state: GameState,
   playerId: PlayerId,
-  unitSize: string | undefined,
+  unit: CardInstance,
 ): boolean {
   const controller = findControllerOfNamedEffect(state, "traffic_control", ["battle"]);
   if (!controller || controller.playerId === playerId) return false;
   // 「並べるユニットはすべて同じサイズ」— 既にサイズが混在していれば、どのサイズも出せない（faq-card-2 RS-086 Q1）。
   return state.players[playerId].battle.some(
-    (c) => unitSizeOf(state.definitions, c) !== unitSize,
+    // 「並べるユニット」— ライドされているビークルはユニットではないので数えない。サイズはいまのサイズ。
+    (c) => isUnitNow(state, playerId, c) && unitSizeOf(state.definitions, c) !== unitSizeOf(state.definitions, unit),
   );
 }
 

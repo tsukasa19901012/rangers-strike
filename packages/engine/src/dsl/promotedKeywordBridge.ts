@@ -8,7 +8,7 @@ import { isDivingOrochi } from "../rules/errataCardEffects";
 import { cardCategories } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { commandCategoriesOf, getDefinition, effectiveBp, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
+import { fieldCategories, commandCategoriesOf, getDefinition, effectiveBp, unitEffectiveCategories, unitOnlySize, unitSizeOf, type SizedCard } from "../core/catalog";
 import { findInZone, opponent } from "../core/helpers";
 import { fieldUnitPowerCost } from "../rules/fieldUnitPowerCost";
 import { lastBattleProtectsOtherS } from "../rules/promotedNcEffects";
@@ -334,7 +334,7 @@ function fieldAuraBpBonus(
       for (const keyword of cachedCardGrantKeywords(source.cardId)) {
         // RS-289 / XP-023: 特徴「恐竜」を持つすべての自軍ユニットは BP+1000
         const allyFeatureBoost = allyFeatureBoostOf(keyword);
-        if (allyFeatureBoost && unitHasFeatureSlug(def, allyFeatureBoost.slug) && fieldNamedTextLive(state, source)) {
+        if (allyFeatureBoost && fieldNamedTextLive(state, source) && featuresMatchKeywordSlug(unitFeatures(state, playerId, instance), allyFeatureBoost.slug)) {
           bonus += allyFeatureBoost.amount;
         }
         // RS-430（ラッシュエリアにある間）: 追加条件を持たない WB の S ユニットは
@@ -368,7 +368,7 @@ function robotoughBpBonus(state: GameState, ownerId: PlayerId, instance: CardIns
   const cost = fieldUnitPowerCost(state, ownerId, instance);
   if (
     unitOnlySize(state.definitions, instance) === "S" &&
-    cardCategories(def).includes("WB") &&
+    fieldCategories(state, ownerId, instance).includes("WB") &&
     !def.rushAdditionalCondition &&
     Number.isFinite(cost)
   ) {
@@ -391,7 +391,7 @@ export function allyAttackedAuraBpBonus(
     for (const keyword of cachedCardGrantKeywords(source.cardId)) {
       if (
         keyword === "ally_suwato_attacked_bp_3000" &&
-        (def.features ?? []).includes("スワット")
+        unitFeatures(state, playerId, instance).includes("スワット")
       ) {
         bonus += 3000;
       }

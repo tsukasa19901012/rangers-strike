@@ -7,7 +7,7 @@
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
 import { fieldNamedTextLive } from "../namedTextLive";
-import { isUnitNow } from "../unitNow";
+import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { unitFeatures } from "../addedFeatures";
 import { magiTicketCounterCandidates } from "./set5NamedEffects";
 import { placeDarkArmorAsDamage } from "./set6NamedEffects348";
@@ -91,10 +91,6 @@ function defOf(state: Pick<GameState, "definitions">, cardId: string): CardDefin
   return getDefinition(state.definitions, cardId);
 }
 
-function hasFeature(state: Pick<GameState, "definitions">, cardId: string, feature: string): boolean {
-  return defOf(state, cardId)?.features?.includes(feature) ?? false;
-}
-
 function fieldUnits(state: GameState, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
   return [...p.battle, ...p.rush];
@@ -148,8 +144,7 @@ export function beastSwordIgnoresEntryHold(state: Pick<GameState, "players">, pl
 export function set5ABlocksBattleEntry(state: GameState, playerId: PlayerId, unit: CardInstance): boolean {
   const enemy = state.players[opponent(playerId)];
   if (!enemy.battle.some((c) => c.cardId === "RS-290")) return false;
-  const def = defOf(state, unit.cardId);
-  if (!def || def.type !== "unit" || def.size !== "S") return false;
+  if (!isSmallUnitOnField(state, unit)) return false;
   const zone = state.players[playerId].battle.some((c) => c.instanceId === unit.instanceId) ? "battle" : "rush";
   return unitEffectiveCategories(state, playerId, unit, zone).includes("DA");
 }
@@ -168,7 +163,7 @@ export function set5ADefenderBlocksAttack(
   const target = [...defender.battle, ...defender.rush].find((c) => c.instanceId === defenderInstanceId);
   if (!target || target.cardId !== "RS-297") return false;
   if (defender.command.some((c) => c.commandHeld)) return false;
-  return !hasFeature(state, attacker.cardId, "航空機");
+  return !unitFeatures(state, opponent(defenderPlayerId), attacker).includes("航空機");
 }
 
 // ---------------------------------------------------------------------------
@@ -211,7 +206,7 @@ export function set5AFieldBpBonus(state: GameState, playerId: PlayerId, instance
   let bonus = 0;
   if (instance.cardId === "RS-303" && fieldNamedTextLive(state, instance)) {
     const n = state.players[playerId].battle.filter(
-      (c) => c.instanceId !== instance.instanceId && hasFeature(state, c.cardId, "戦闘員"),
+      (c) => isUnitNow(state, playerId, c) && unitFeatures(state, playerId, c).includes("戦闘員"),
     ).length;
     bonus += 1000 * n;
   }
@@ -252,8 +247,7 @@ export function applyFivemanOnCombo(
   if (!nc || !hasBattleNcEffect(left, nc)) return state;
   const player = state.players[playerId];
   if (player.unitActionsThisTurn?.[left.instanceId]?.attacked) return state;
-  const def = defOf(state, card.cardId);
-  if (def?.type !== "unit" || def.size !== "S") return state;
+  if (!isSmallUnitOnField(state, card)) return state;
   const bonus = effectiveBp(state, playerId, left);
   const battle = player.battle.map((c) =>
     c.instanceId === card.instanceId ? { ...c, bpModifier: (c.bpModifier ?? 0) + bonus } : c,
@@ -478,7 +472,7 @@ function daikaenTargets(state: GameState, playerId: PlayerId): string[] {
   const enemyId = opponent(playerId);
   // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   return state.players[enemyId].battle
-    .filter((c) => isUnitNow(state, enemyId, c) && !hasFeature(state, c.cardId, "メカ") && effectiveBp(state, enemyId, c) <= 5000)
+    .filter((c) => isUnitNow(state, enemyId, c) && !unitFeatures(state, enemyId, c).includes("メカ") && effectiveBp(state, enemyId, c) <= 5000)
     .map((c) => c.instanceId);
 }
 
@@ -492,7 +486,7 @@ export function trySet5AOnComboEnter(
   if (state.pendingEffectChoice || state.phase !== "battle" || state.activePlayer !== playerId) return state;
   if (card.cardId !== "RS-291") return state;
   const left = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
-  if (!left || !hasFeature(state, left.cardId, "レッド")) return state;
+  if (!left || !isUnitNow(state, playerId, left) || !unitFeatures(state, playerId, left).includes("レッド")) return state;
   const ids = daikaenTargets(state, playerId);
   if (ids.length === 0) return state;
   return openEffectChoice(state, {
@@ -613,7 +607,7 @@ registerOptionalEffect(ECHO_CONFIRM_EFFECT_ID, {
 
 function echoDestroyTargets(state: GameState, ownerId: PlayerId): string[] {
   return fieldUnits(state, opponent(ownerId))
-    .filter((c) => defOf(state, c.cardId)?.type === "unit" && defOf(state, c.cardId)?.size === "S")
+    .filter((c) => isSmallUnitOnField(state, c))
     .map((c) => c.instanceId);
 }
 
@@ -853,7 +847,7 @@ function resolveMagRepair(state: GameState, playerId: PlayerId, instanceId: stri
 export function applyVrvMasterOnRush(state: GameState, playerId: PlayerId, rushedInstanceId: string): GameState {
   const player = state.players[playerId];
   const rushed = player.rush.find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || defOf(state, rushed.cardId)?.type !== "unit" || defOf(state, rushed.cardId)?.size !== "S") return state;
+  if (!rushed || !isSmallUnitOnField(state, rushed)) return state;
   const masters = player.rush.filter((c) => c.cardId === "RS-299" && fieldNamedTextLive(state, c) && c.instanceId !== rushedInstanceId);
   if (masters.length === 0) return state;
   return vrvNext(state, { playerId, phasePlayerId: state.activePlayer, sourceCardId: "RS-299", sourceInstanceId: masters[0]!.instanceId, remaining: masters.length, revealed: [] });
@@ -1282,7 +1276,7 @@ export function openGiantBombWindow(before: GameState, after: GameState): GameSt
           // 撃破される前（場にいたとき）の特徴で見る。RS-461【忍法花夢幻】などで「怪人」を追加されたユニットも当たる
           // （atwiki/page-824 コメント「条件を満たしているので、使用することができます。」）。
           const prev = prevField.find((p) => p.instanceId === c.instanceId);
-          return !!prev && (hasFeature(after, c.cardId, "怪人") || unitFeatures(before, ownerId, prev).includes("怪人"));
+          return !!prev && unitFeatures(before, ownerId, prev).includes("怪人");
         })
         .map((c) => c.instanceId)
     : [];
@@ -1388,7 +1382,7 @@ export function settleStackedCards(state: GameState): GameState {
 function cityGuardiansCandidates(state: GameState, ownerId: PlayerId, selfId: string): string[] {
   // ビークルはユニットではない（2026-12-14、選択画面まで届かなかったカードのコード確認で見つかった。rules/unitNow.ts）。
   return fieldUnits(state, ownerId)
-    .filter((c) => c.instanceId !== selfId && isUnitNow(state, ownerId, c) && hasFeature(state, c.cardId, "戦闘員"))
+    .filter((c) => c.instanceId !== selfId && isUnitNow(state, ownerId, c) && unitFeatures(state, ownerId, c).includes("戦闘員"))
     .map((c) => c.instanceId);
 }
 

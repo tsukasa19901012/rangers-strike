@@ -11,6 +11,7 @@
  * - R ナンバーのカードの「このコンビネーションが成立している間、…」は、発動したとき R ナンバーのカードに
  *   記録し（kind "r"）、記録した相手が左隣にいる間だけ有効（R-CN-06「一度でも隣り合わなくなれば無効」）。
  */
+import { battleNeighbors } from "./battleLine";
 import { findNamedEffectByEffectId } from "@rangers-strike/cards";
 import type { CardInstance, GameState, JointComboGrant, PlayerId } from "../types/game";
 import { patchPlayer } from "./playerPatches";
@@ -51,10 +52,9 @@ export function jointRGrantActive(
   effectId: string,
 ): boolean {
   const battle = state.players[playerId].battle;
-  const index = battle.findIndex((c) => c.instanceId === rCard.instanceId);
-  if (index <= 0) return false;
-  const left = battle[index - 1]!;
-  return (battle[index]!.jointComboGrants ?? []).some(
+  const left = battleNeighbors(battle, rCard.instanceId).left;
+  if (!left) return false;
+  return (battle.find((c) => c.instanceId === rCard.instanceId)!.jointComboGrants ?? []).some(
     (g) => g.kind === "r" && g.effectId === effectId && g.partnerInstanceId === left.instanceId,
   );
 }

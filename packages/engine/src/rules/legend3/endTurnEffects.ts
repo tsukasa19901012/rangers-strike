@@ -1,3 +1,4 @@
+import { unitFeatures } from "../addedFeatures";
 import { isSmallUnitOnField } from "../unitNow";
 import { ncEstablishedThisTurn } from "../legend1/set7NamedEffectsA";
 import { namedEffectActive } from "../ncGatedEffects";
@@ -158,8 +159,7 @@ export function applyDiscoDanceReturnFemaleSToRush(
   const toMove = new Set(
     player.battle
       .filter((c) => {
-        const d = getDefinition(state.definitions, c.cardId);
-        return isSmallUnitOnField(state, c) && d?.features?.includes("女");
+        return isSmallUnitOnField(state, c) && unitFeatures(state, playerId, c).includes("女");
       })
       .map((c) => c.instanceId),
   );
@@ -185,8 +185,7 @@ export function tryStartDiscoDanceEndTurnChoice(
 
   const player = state.players[playerId];
   const hasFemaleSInBattle = player.battle.some((c) => {
-    const d = getDefinition(state.definitions, c.cardId);
-    return isSmallUnitOnField(state, c) && d?.features?.includes("女");
+    return isSmallUnitOnField(state, c) && unitFeatures(state, playerId, c).includes("女");
   });
   if (!hasFemaleSInBattle) return null;
 

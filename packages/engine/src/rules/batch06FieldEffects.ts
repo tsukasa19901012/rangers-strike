@@ -1,9 +1,11 @@
+import { unitFeatures } from "./addedFeatures";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField } from "./unitNow";
 import { rk15RequiredDefender } from "./rk/rk15UnitEffects";
 import type { GameState, PendingBattleEntry, PlayerId } from "../types/game";
 import { openZubazubanKick } from "./legend1/set6NamedEffectsB";
 import {
+  fieldCategories,
   cardCategories,
   cardName,
   effectiveBp,
@@ -77,7 +79,7 @@ export function collectRushWbMWithOnRush(state: GameState, playerId: PlayerId): 
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (def?.type !== "unit" || unitSizeOf(state.definitions, c) !== "M") return false;
-      if (!cardCategories(def).includes("WB")) return false;
+      if (!fieldCategories(state, playerId, c).includes("WB")) return false;
       const doc = getCardDslDocument(c.cardId);
       return doc?.effects?.some((e) => e.trigger?.type === "on_rush") ?? false;
     })
@@ -318,7 +320,7 @@ export function tryZubazubanOnAllyRush(
   const found = findInZone(rusher, "rush", rushedInstanceId);
   if (!found) return state;
   const def = getDefinition(state.definitions, found.card.cardId);
-  if (unitOnlySize(state.definitions, found.card) !== "L" || !(def?.features ?? []).includes("メカ")) return state;
+  if (unitOnlySize(state.definitions, found.card) !== "L" || !unitFeatures(state, rusherPlayerId, found.card).includes("メカ")) return state;
   // 「その追加条件を満たすために捨札にした合体ユニット」— 追加条件が「自軍合体ユニットを捨札にする」のユニットだけ
   // （faq-card-6 RS-420 Q1: トラベリオンエクスプレスを捨札にしたトラベリオンでは発動しない）。
   if (resolveRushAdditionalCondition(found.card.cardId, def)?.conditionId !== "discard_fusion_unit") return state;
@@ -341,8 +343,8 @@ export function applyBandoraHeldCommandDiscard(
   cardId: string,
   rushedInstanceId?: string,
 ): GameState {
-  const def = getDefinition(state.definitions, cardId);
-  const features = def?.features ?? [];
+  const rushed = rushedInstanceId ? findInZone(state.players[rusherPlayerId], "rush", rushedInstanceId) ?? findInZone(state.players[rusherPlayerId], "battle", rushedInstanceId) : undefined;
+  const features = rushed ? unitFeatures(state, rusherPlayerId, rushed.card) : getDefinition(state.definitions, cardId)?.features ?? [];
   if (!features.includes("魔法") && !features.includes("恐竜")) return state;
   const ownerId = opponent(rusherPlayerId);
   if (!playerHasRs374OnRush(state, ownerId)) return state;

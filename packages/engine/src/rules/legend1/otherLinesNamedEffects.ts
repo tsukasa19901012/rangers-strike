@@ -20,7 +20,7 @@ import { applyConfirmEffectChoice, applyUnitLeave, openEffectChoice } from "../p
 import { isSmallUnitNow } from "./set6NamedEffectsB";
 import { patchPlayer } from "../playerPatches";
 import { namedTextNegated } from "./set6NamedEffects348";
-import { commandCategoriesOf, cardCategories, cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, commandCategoriesOf, cardCategories, cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { countJointLGrant } from "../jointComboGrants";
@@ -309,7 +309,7 @@ function accelGranzerTargets(state: GameState, playerId: PlayerId, categories: s
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
       if (!def) return false;
-      if (cardCategories(def).some((cat) => categories.includes(cat))) return false;
+      if (fieldCategories(state, enemyId, c).some((cat) => categories.includes(cat))) return false;
       if (def.type === "unit") return isSmallUnitNow(state, enemyId, c);
       return def.type === "vehicle" && unitSizeOf(state.definitions, c) === "S" && !ridden.has(c.instanceId);
     })

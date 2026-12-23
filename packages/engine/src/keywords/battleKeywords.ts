@@ -1,4 +1,4 @@
-import { unitEffectiveCategories } from "../core/catalog";
+import { fieldCategories, unitEffectiveCategories } from "../core/catalog";
 import { fieldNamedTextLive } from "../rules/namedTextLive";
 import { isLargeUnitOnField, isSmallUnitOnField } from "../rules/unitNow";
 import { xg6GrantsBlast } from "../rules/xg6/xg6Fields";
@@ -194,7 +194,7 @@ export function fieldPositionSpFloor(
 
   const def = getDefinition(state.definitions, instance.cardId);
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, instance) !== "S") return 0;
-  if (!cardCategories(def).includes("WB")) return 0;
+  if (!fieldCategories(state, playerId, instance).includes("WB")) return 0;
   if (def.rushAdditionalCondition) return 0;
   return 1;
 }

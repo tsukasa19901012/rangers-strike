@@ -13,7 +13,7 @@ export type EffectTarget =
   | "discard_any"
   | "discard_s_unit"
   | "discard_mecha"
-  | "enemy_battle_unit"
+  | "enemy_l_unit"
   | "enemy_field_unit_bp8000"
   | "any_field_unit";
 
@@ -48,7 +48,7 @@ export const LEGEND1_EFFECTS: Record<string, CardEffectMeta> = {
   "RS-006": op("new_gymnastics", "counter", "RS-006"),
   "RS-007": op("dynamite_power", "instant", "RS-007", "enemy_field_unit_bp8000"),
   "RS-008": op("super_brain", "permanent", "RS-008"),
-  "RS-009": op("power_bazooka", "instant", "RS-009", "enemy_battle_unit"),
+  "RS-009": op("power_bazooka", "instant", "RS-009", "enemy_l_unit"),
   "RS-010": op("prism_power", "permanent", "RS-010"),
   "RS-011": op("aura_power", "instant", "RS-011", "own_s_unit"),
   "RS-012": op("science_academy", "instant", "RS-012", "discard_mecha"),

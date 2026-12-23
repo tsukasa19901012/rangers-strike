@@ -4,6 +4,7 @@
  * DSL スタブが「resident」マーカーのみのカード（wiki テキストに実処理があるもの）を
  * ここで実装する。配置時 / 自軍ユニット被アタック時などのフックを提供する。
  */
+import { unitFeatures } from "./addedFeatures";
 import { applyXg2ResidentPlaced } from "./xg2/xg2Effects";
 import { rk12ResidentsNegated } from "./rk/rk12Fields";
 import { opponentInfiniteChainBlocks } from "./turnModifiers";
@@ -38,6 +39,7 @@ type ResidentOpRuntime = {
     opInstanceId: string,
     pending: PendingBattle,
     defenderDef: CardDefinition | undefined,
+    defender: CardInstance,
   ) => ResidentOpAttackedResult | null;
 };
 
@@ -74,8 +76,8 @@ const CLOCK_UP: ResidentOpRuntime = {
       stackedCards: [...(card.stackedCards ?? []), ...taken],
     }));
   },
-  onAllyAttacked: (state, ownerId, opInstanceId, pending, defenderDef) => {
-    if (!(defenderDef?.features ?? []).includes("加速")) return null;
+  onAllyAttacked: (state, ownerId, opInstanceId, pending, _defenderDef, defender) => {
+    if (!unitFeatures(state, ownerId, defender).includes("加速")) return null;
     const player = state.players[ownerId];
     const op = player.operation.find((c) => c.instanceId === opInstanceId);
     const stacked = op?.stackedCards ?? [];
@@ -208,32 +210,6 @@ export function applyGegeruTurnEnd(state: GameState, playerId: PlayerId): GameSt
   };
 }
 
-/** RS-124 超電子レーダー: 両者、Sユニットをラッシュしたときパワーの非ダメージ1枚を手札へ。 */
-export function applyRadarOnRush(
-  state: GameState,
-  rusherPlayerId: PlayerId,
-  rushedCardId: string,
-): GameState {
-  const anyRadar = (["player1", "player2"] as const).some((pid) =>
-    state.players[pid].operation.some((c) => c.cardId === "RS-124"),
-  );
-  if (!anyRadar) return state;
-  const def = getDefinition(state.definitions, rushedCardId);
-  if (!def || def.type !== "unit" || def.size !== "S") return state;
-  const player = state.players[rusherPlayerId];
-  const idx = player.power.findIndex((c) => !c.faceDown);
-  if (idx < 0) return state;
-  const card = player.power[idx]!;
-  return {
-    ...state,
-    ...updatePlayer(state, rusherPlayerId, {
-      ...player,
-      power: player.power.filter((_, i) => i !== idx),
-      hand: [...player.hand, card],
-    }),
-  };
-}
-
 function runtimeForCard(cardId: string): ResidentOpRuntime | undefined {
   return RESIDENT_OP_RUNTIMES.find((r) => r.cardIds.includes(cardId));
 }
@@ -285,6 +261,7 @@ export function applyResidentOpsOnAllyAttacked(
       op.instanceId,
       pending,
       defenderDef,
+      defender,
     );
     if (result) return result;
   }

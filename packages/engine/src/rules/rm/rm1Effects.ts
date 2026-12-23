@@ -21,7 +21,7 @@ import { lookCtx, openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { hasNameOrAlias, sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
@@ -638,7 +638,7 @@ CHOICE_CONFIRMERS[IKARU_EFFECT_ID] = (state, playerId) => {
 // RM-007 世界忍者戦（※常駐）
 // 「自軍ラッシュフェイズ中、自軍ユニットをラッシュしたとき、本来の特徴に「忍者」を持つすべてのユニットの本来のカテゴリを見て、WB、MA、OT、ET、DAが
 //  それぞれ1つ以上あれば、次の効果を発動できる⇒特徴「忍者」を持たない敵軍Sユニットをすべて持ち主のパワーゾーンにダメージにして置く。」（atwiki/page-831）
-// 「すべてのユニット」は両軍の場（ラッシュエリア・バトルエリア）のユニット。印刷の特徴・カテゴリで見る。任意（発動するかを確認する）。
+// 「すべてのユニット」は両軍の場（ラッシュエリア・バトルエリア）のユニット。いまの特徴・カテゴリで見る（文面に「本来の」がない）。任意（発動するかを確認する）。
 // ダメージにするのは、いまの特徴に「忍者」を持たない敵軍の S ユニット（エリアを問わない。ユニットを選ぶのではない）。
 
 const NINJA_WAR_EFFECT_ID = "rm007_sekai_ninja_sen";
@@ -648,8 +648,8 @@ function ninjaCategoriesComplete(state: GameState): boolean {
   const cats = new Set<string>();
   for (const pid of ["player1", "player2"] as const) {
     for (const c of fieldUnits(state, pid)) {
-      if (!(getDefinition(state.definitions, c.cardId)?.features ?? []).includes("忍者")) continue;
-      for (const cat of categoriesOf(state, c.cardId)) cats.add(cat);
+      if (!unitFeatures(state, pid, c).includes("忍者")) continue;
+      for (const cat of unitEffectiveCategories(state, pid, c, state.players[pid].battle.includes(c) ? "battle" : "rush")) cats.add(cat);
     }
   }
   return ALL_CATEGORIES.every((c) => cats.has(c));
@@ -1111,10 +1111,9 @@ export const RM1_DECK_TOP = "deck_top";
 export const RM1_DECK_BOTTOM = "deck_bottom";
 export const RM1_TO_COMMAND = "to_command";
 
-function trophyChoice(state: GameState, playerId: PlayerId, phasePlayerId: PlayerId, opInstanceId: string, unitCardId: string): PendingEffectChoice | null {
+function trophyChoice(state: GameState, playerId: PlayerId, phasePlayerId: PlayerId, opInstanceId: string, unitCats: string[]): PendingEffectChoice | null {
   const top = state.players[playerId].deck[0];
   if (!top) return null;
-  const unitCats = categoriesOf(state, unitCardId);
   const same = categorySetsMatch(categoriesOf(state, top.cardId), unitCats);
   const canPlace = same && state.players[playerId].command.length < COMMAND_ZONE_MAX;
   return {
@@ -1181,7 +1180,7 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
     const prev = battleUnitIds(before, pid);
     for (const unit of after.players[pid].battle) {
       if (prev.has(unit.instanceId) || !battleUnitIds(after, pid).has(unit.instanceId)) continue;
-      for (const op of ops) queue.push({ kind: "rm017", playerId: pid, sourceInstanceId: op.instanceId, unitCardId: unit.cardId });
+      for (const op of ops) queue.push({ kind: "rm017", playerId: pid, sourceInstanceId: op.instanceId, unitCardId: unit.cardId, unitCategories: fieldCategories(after, pid, unit) });
     }
   }
   if (queue.length === 0) return after.rm1PendingTriggers ? { ...after, rm1PendingTriggers: undefined } : after;
@@ -1191,7 +1190,7 @@ export function applyRm1AfterAction(before: GameState, after: GameState): GameSt
     const trigger = queue.shift()!;
     const existing = next.pendingEffectChoice;
     const phasePlayerId = existing?.phasePlayerId ?? turnPlayerOf(next);
-    const choice = trophyChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId, trigger.unitCardId);
+    const choice = trophyChoice(next, trigger.playerId, phasePlayerId, trigger.sourceInstanceId, trigger.unitCategories ?? categoriesOf(next, trigger.unitCardId));
     if (!choice) continue;
     next = existing ? { ...next, pendingEffectChoice: { ...choice, resumeChoice: deferredForInterrupt(existing) }, activePlayer: choice.playerId } : openEffectChoice(next, choice);
     break;
@@ -1227,7 +1226,7 @@ export function applyRm1DolFire(state: GameState, playerId: PlayerId, rider: Car
   if (!vehicleId) return state;
   const vehicle = findField(state, playerId, vehicleId);
   if (!vehicle || !isSameCardIdentity(vehicle.cardId, "RM-020")) return state;
-  if (!(getDefinition(state.definitions, rider.cardId)?.features ?? []).includes("宇宙刑事")) return state;
+  if (!unitFeatures(state, playerId, rider).includes("宇宙刑事")) return state;
   const next = applyDamageToPlayer(state, opponent(playerId), 1, { kind: "none", activePlayer: playerId });
   return { ...next, log: [...next.log, buildLogEntry(playerId, "named_effect", "RM-020", state.definitions, "dol_fire")] };
 }

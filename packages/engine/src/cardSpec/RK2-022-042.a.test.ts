@@ -63,6 +63,7 @@ import {
   zoneIds,
   zoneOf,
 } from "./RK2-022-042.helpers";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const KAMEN = sUnit("SPEC-KAMEN", { category: "ET", bp: 2000, features: ["仮面ライダー", "男"] });
 const MALE = sUnit("SPEC-MALE", { category: "ET", bp: 2000, features: ["男"] });
@@ -566,6 +567,7 @@ describe("RK-026 がんがんじい", () => {
   // RK3-043-063.b の RK-050 で実テストにした（以前はここの it.todo）。
   // faq-card-6 RS-394 Q2「その場合、…戻したユニットとしては扱わず、再びバトルエリアに出ることができます。」
   it("RK-026: 公式Q&A（相互参照）— 戻すときにタイムロボβ／αで置き換えたユニットは、戻したユニットとしては扱わず再びバトルエリアに出られる（出典: grnrngr/faq-card-6 RS-394 Q）", () => {
+    boardChangesSelections("RS-203 大帝ラー・デウスが、すべてのユニットに「仮面ライダー」を追加する");
     let s = st(
       {
         phase: "rush",
@@ -589,7 +591,7 @@ describe("RK-026 がんがんじい", () => {
     s = passEntry(settle(enter(s, "RS-394:a")));
     // がんがんじいでタイムロボαを戻すとき、【チェンジフォーメーション】でパワーのタイムロボβと置き換える。
     s = enter(s, "RK-026:g");
-    expect(choiceIds(s)).toEqual(["RS-394:a"]);
+    expect(choiceIds(s)).toEqual(["RK-026:g", "RS-394:a"]); // 「自軍ユニット」なので、特徴の付いたこれ自身も選べる
     s = pick(s, "RS-394:a");
     expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-394");
     s = passEntry(settle(pick(s, "RS-395:b")));

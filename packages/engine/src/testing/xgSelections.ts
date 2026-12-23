@@ -601,6 +601,10 @@ export const XG_SELECTIONS: Record<string, string> = {
   xg5_013_regen_card: "自軍捨札から、DAを持つカード",
   // XG5-015 スティライザー
   xg5_015_styrizer: "自軍Sユニット",
+  // XG3-099 ロボタックSM・XG7-063 等（撃破されて捨札になったとき、コマンドゾーンか捨札から同じ名前のカードを出す）
+  named_reanimate_command_or_discard: "@本文",
+  // XG3-014（コマンドを2つホールドする側）
+  xg3014_muscle_lariat_hold: "？自軍コマンド",
   // XG5-016 シグナルキャノン
   xg5_016_signal_cannon: "BP6000以下の敵軍ユニット",
   // XG5-020 ボウケンレッド

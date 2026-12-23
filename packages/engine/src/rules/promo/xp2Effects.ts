@@ -5,7 +5,7 @@
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { commandCategoriesOf, cardCategories, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, commandCategoriesOf, cardCategories, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { countAvailablePower } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -111,7 +111,7 @@ function goseiAngelActive(state: GameState): boolean {
 }
 
 function goseiAngelTarget(state: GameState, ownerId: PlayerId, unit: CardInstance): boolean {
-  const cats = cardCategories(getDefinition(state.definitions, unit.cardId));
+  const cats = fieldCategories(state, ownerId, unit);
   return getDefinition(state.definitions, unit.cardId)?.type === "unit" && cats.length >= 2 && cats.includes("MA") && isSmallUnitNow(state, ownerId, unit);
 }
 

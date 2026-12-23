@@ -1,24 +1,25 @@
-// XG のカードのテスト（src/cardSpec/XG*.test.ts）で合法手を適用するたびに、テストが見ていない所も見張る（2026-12-23）。
+// カードのテスト（src/cardSpec/*.test.ts）で合法手を適用するたびに、テストが見ていない所も見張る（2026-12-23）。
 //  - 盤面の決まり（stateIntegrity.ts）: カードが増えない・消えない・相手の側に移らない 等
 //  - 選べるカード（selectionAudit.ts）: 選択が開いたら、条件を1つだけ外したカードを足して、文面どおりの候補かを見る
 import { afterEach, beforeEach, expect } from "vitest";
 import { setApplyAudit } from "../core/applyAudit";
-import { auditSelection } from "./selectionAudit";
+import { auditSelection, boardChangesSelections } from "./selectionAudit";
 import { integrityProblems } from "./stateIntegrity";
 import { yieldToEventLoop } from "./yieldToEventLoop";
 
-const XG_SPEC = /[\\/]cardSpec[\\/]XG[^\\/]*\.test\.ts$/;
+const CARD_SPEC = /[\\/]cardSpec[\\/][^\\/]*\.test\.ts$/;
 /** vitest 以外で動かすときは APPLY_AUDIT=1 で全テストを見張る。 */
-const watched = () => !!process.env.APPLY_AUDIT || XG_SPEC.test(expect.getState().testPath ?? "");
+const watched = () => !!process.env.APPLY_AUDIT || CARD_SPEC.test(expect.getState().testPath ?? "");
 let problems: string[] = [];
 
 beforeEach(() => {
   problems = [];
+  boardChangesSelections(null);
   if (!watched()) return;
   setApplyAudit((before, action, after) => {
     problems.push(...integrityProblems(before, after).map((p) => `${action.type}: ${p}`));
     const choice = after.pendingEffectChoice;
-    if (!choice || !/^XG\d-/.test(choice.sourceCardId ?? "") || choice.effectId === before.pendingEffectChoice?.effectId) return;
+    if (!choice?.sourceCardId || choice.effectId === before.pendingEffectChoice?.effectId) return;
     if (choice.kind === "confirm" || choice.kind === "pick_effect_branch" || choice.kind === "declare_number") return;
     const r = auditSelection(before, action, after);
     if (r.kind === "unlisted") problems.push(`${choice.sourceCardId} の効果 ${choice.effectId} の選べる相手が testing/xgSelections.ts に無い。文面の「…を選ぶ」を書き写す`);

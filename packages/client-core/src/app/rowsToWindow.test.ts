@@ -87,7 +87,8 @@ describe("choices that differ by a card open the card window, not a list of rows
     const app = open("4-aura-power");
     useCard(app, "RS-011#op");
     const d = dialog(app);
-    expect(d.cards).toEqual(["PR-008~393", "RS-338~394", "PK-001~395", "RK-025~396"]);
+    // 「自軍Sユニットを1体選ぶ」— ラッシュエリアの4体と、バトルエリアの2体
+    expect(d.cards).toEqual(["PR-008~393", "RS-338~394", "PK-001~395", "RK-025~396", "PR-004~391", "RK-311~392"]);
     expect(d.buttons).toEqual(["対象を先に選ばずに使う（効果のときに選ぶ）", "やめる（盤面に戻る）"]);
     pressCard(app, "PK-001~395");
     expect(started(app)).toContain("PK-001~395");

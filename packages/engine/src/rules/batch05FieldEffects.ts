@@ -1,7 +1,7 @@
 import { xg2CommandZoneProtected } from "./xg2/xg2Fields";
 import type { Category } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
-import { cardCategories, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
+import { fieldCategories, cardCategories, getDefinition, isSmallUnit, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { hasNameOrAlias } from "../core/cardNames";
 import { getCardDslDocument } from "../dsl/effectLookup";
@@ -174,7 +174,7 @@ export function collectEnemyBattleCategoryM(
   const ids: string[] = [];
   for (const card of player.battle) {
     const def = getDefinition(state.definitions, card.cardId);
-    if (def?.type === "unit" && unitSizeOf(state.definitions, card) === "M" && cardCategories(def).includes(category)) {
+    if (def?.type === "unit" && unitSizeOf(state.definitions, card) === "M" && fieldCategories(state, enemyId, card).includes(category)) {
       ids.push(card.instanceId);
     }
   }

@@ -220,6 +220,7 @@ describe("RS-412 冥府神スフィンクス", () => {
     expect(zoneOf(t, "player2", "TST-UNIT-0:e1")).toBe("battle");
     expect(zoneOf(t, "player2", "TST-UNIT-2:e2")).toBe("rush");
     expect(t.players.player2.power.find((c) => c.instanceId === "RS-411:d1")?.faceDown).toBe(true);
+    expect(t.players.player2.damage).toBe(1); // 見せただけなので、ダメージは回復しない
   });
 
   it("RS-412: 【質問には回答を】不正解なら相手は自分自身のユニットを1体選び撃破する（撃破を見送れない）。その後カードはウラ向きに戻る（出典: atwiki/page-599「相手の解答が不正解なら相手は自分自身のユニットを1体選び撃破する」）", () => {
@@ -257,6 +258,7 @@ describe("RS-412 冥府神スフィンクス", () => {
     expect(t.pendingEffectChoice).toBeUndefined();
     expect(zoneOf(t, "player2", "RM-024:v1")).toBe("battle");
     expect(t.players.player2.power.find((c) => c.instanceId === "RS-411:d1")?.faceDown).toBe(true);
+    expect(t.players.player2.damage).toBe(1); // 見せただけなので、ダメージは回復しない
   });
 
   it("RS-412: 【質問には回答を】不正解で選んだユニットは「撃破」される（スーパーゲキイエローの「撃破されて捨札になったとき」が誘発する）（出典: atwiki/page-599「撃破する」・atwiki/page-510）", () => {
@@ -271,6 +273,7 @@ describe("RS-412 冥府神スフィンクス", () => {
     expect(canSkip(s)).toBe(true);
     const t = resolveAll(skip(s));
     expect(t.players.player2.power.find((c) => c.instanceId === "RS-411:d1")?.faceDown).toBe(true);
+    expect(t.players.player2.damage).toBe(1); // 見せただけなので、ダメージは回復しない
     expect(zoneOf(t, "player2", "TST-UNIT-0:e1")).toBe("battle");
   });
 

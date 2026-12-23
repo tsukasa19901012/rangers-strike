@@ -73,35 +73,3 @@ export function resolveNoteOtherOnRushEffects(
 
   return { state: nextState, logs };
 }
-
-/** RM-028 (モトシャリアン): when 宇宙刑事 unit is rushed, may bring RM-028 from power to rush. */
-export function applyMotoSharianPowerTrigger(
-  state: GameState,
-  rusherPlayerId: PlayerId,
-  rushedCardId: string,
-): { state: GameState; logs: string[] } {
-  if (rushedCardId === "RM-028") return { state, logs: [] };
-
-  const player = state.players[rusherPlayerId];
-  const def = getDefinition(state.definitions, rushedCardId);
-  if (!def?.features?.includes("宇宙刑事")) return { state, logs: [] };
-
-  const motoInPower = player.power.find(
-    (c) => c.cardId === "RM-028" && !c.faceDown,
-  );
-  if (!motoInPower) return { state, logs: [] };
-
-  const newPower = player.power.filter((c) => c.instanceId !== motoInPower.instanceId);
-  const nextState = {
-    ...state,
-    ...updatePlayer(state, rusherPlayerId, {
-      ...player,
-      power: newPower,
-      rush: [...player.rush, motoInPower],
-    }),
-  };
-  return {
-    state: nextState,
-    logs: [buildLogEntry(rusherPlayerId, "rush_effect", "RM-028", nextState.definitions, "moto_sharian_auto_rush")],
-  };
-}

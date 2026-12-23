@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import { isUnderPausedRider } from "./pausedRide";
 import { DECLARABLE_NUMBERS, declarableNumberIds } from "./declarableNumbers";
 import { residentsGuarded } from "./xg1/xg1Residents";
@@ -1305,7 +1306,13 @@ function finishSphinxQuiz(
   label: string,
 ): ChoiceOutcome {
   const enemyId = opponent(pending.sphinxQuizMeta!.controllerId);
-  const flipped = setPlayerPowerFace(state, enemyId, powerInstanceId, true);
+  const turned = setPlayerPowerFace(state, enemyId, powerInstanceId, true);
+  const enemy = turned.players[enemyId];
+  // オモテにした時点でダメージの点数は1点減っている（core/applyAction.ts syncDamageWithFaceDownPower）。ウラ向きに戻したらダメージに戻る。
+  const flipped = {
+    ...turned,
+    ...updatePlayer(turned, enemyId, { ...enemy, damage: Math.max(enemy.damage, enemy.power.filter((c) => c.faceDown).length) }),
+  };
   return finishChoice(clearChoice(flipped, pending.phasePlayerId), pending, label);
 }
 
@@ -1391,10 +1398,7 @@ export function startSuperDrillRushChoice(
   const feature = params.feature ?? "恐竜";
   const player = state.players[params.playerId];
   const valid = player.rush
-    .filter((c) => {
-      const def = getDefinition(state.definitions, c.cardId);
-      return def?.type === "unit" && (def.features ?? []).includes(feature);
-    })
+    .filter((c) => isUnitNow(state, params.playerId, c) && unitFeatures(state, params.playerId, c).includes(feature))
     .map((c) => c.instanceId);
   if (valid.length < 2) return null;
   return openEffectChoice(state, {
@@ -1483,7 +1487,7 @@ function collectEnemyBattleFeatureM(
     if (
       def?.type === "unit" &&
       unitSizeOf(state.definitions, card) === "M" &&
-      (def.features ?? []).includes(feature)
+      unitFeatures(state, enemyId, card).includes(feature)
     ) {
       ids.push(card.instanceId);
     }

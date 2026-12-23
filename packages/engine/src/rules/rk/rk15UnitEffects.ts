@@ -13,6 +13,7 @@
  * 継続効果の判定（RK-295・RK-299・RK-300・RK-302・RK-308）は rules/rk/rk15Fields.ts。
  * 構成は rules/rk/rk14UnitEffects.ts と同じ。
  */
+import { categorySetsMatch } from "../categoryMatch";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattleEntry, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -620,7 +621,7 @@ CHOICE_RESOLVERS[SPECIAL_SECOND_EFFECT_ID] = (state, playerId, commandId) => {
   const categories = pending.rk15Meta?.categories ?? [];
   const cost = costNumber(state, cmd);
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => rk1IsSmallNow(next, c) && costNumber(next, c) === cost && printedCategories(next, c.cardId).some((k) => categories.includes(k)))
+    .filter((c) => rk1IsSmallNow(next, c) && costNumber(next, c) === cost && categorySetsMatch(printedCategories(next, c.cardId), categories))
     .map((c) => c.instanceId);
   const destroyed = destroyAll(next, { playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: pending.sourceInstanceId }, "RK-305", "rk305_special_destroy", ids, pending.resumeChoice);
   return { state: destroyed, log: logFor(state, playerId, "RK-305", `${SPECIAL_SECOND_EFFECT_ID}:${categories.join("/")}:${cost}:destroy=${ids.length}`) };

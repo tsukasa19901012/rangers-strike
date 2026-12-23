@@ -47,6 +47,7 @@ import {
   zoneOf,
 } from "./RS4-222-242.helpers";
 import type { CardInstance, GameState } from "../types/game";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const E9 = sUnit("SPEC-E9", { bp: 9000 });
 const WB_M3 = sUnit("SPEC-WB-M3", { size: "M", category: "WB", bp: 3000, sp: undefined });
@@ -238,6 +239,7 @@ describe("RS-230 アバレッドAM", () => {
 
   // faq-card-4 RS-230 Q5「同時タイミングで発動した処理はターンプレイヤーが任意の順番で実行できます」
   it("RS-230: 公式Q&A — オーグリーンの NC で敵軍アバレッドAM を撃破したとき、ダメージにして置く処理とアバレッドが戻る処理の順番はターンプレイヤーが選べる（出典: grnrngr/faq-card-4 RS-230 Q5）", () => {
+    boardChangesSelections("同時に発動した効果の順番を選ぶ間、候補は先に決まっている");
     // 3番目のオーグリーン（NC 成立）が、BP+3000 してアバレッドAM（BP5500）をバトルで撃破する。
     let s = st({
       player1: { battle: fillers(2), rush: [{ ...inst("RS-212", "og"), bpModifier: 3000 }], deck: deckCards(5) },

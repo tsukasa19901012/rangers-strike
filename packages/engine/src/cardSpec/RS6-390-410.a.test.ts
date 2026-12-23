@@ -43,6 +43,7 @@ import {
 } from "./RS6-390-410.helpers";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState } from "../types/game";
+import { boardChangesSelections } from "../testing/selectionAudit";
 
 const AIR = sUnit("SPEC-AIR", { name: "航空機ユニット", features: ["航空機"], category: "ET" });
 const RCU = sUnit("SPEC-RC", { name: "RCユニット", comboNumber: "RC" as unknown as number, category: "ET" });
@@ -526,6 +527,7 @@ describe("RS-394 タイムロボα", () => {
   }
 
   it("RS-394: 公式Q&A — 魔法猫スモーキー（RS-326）で出したユニットを、がんがんじい（RK-026）で戻すときに置き換えれば、置き換えて出たユニットはスモーキーの効果で出したユニットとして扱われず、ターン終了時に捨札にならない（出典: grnrngr/faq-card-6 RS-394 Q1）", () => {
+    boardChangesSelections("RS-203 大帝ラー・デウスが、すべてのユニットに「仮面ライダー」を追加する");
     // スモーキーの効果で出したこと（ターン終了時に捨札）を、出した状態の印として直接置く。
     let s = gangan(true);
     s = resolveAll(endTurn(passEntry(s)));
@@ -534,6 +536,7 @@ describe("RS-394 タイムロボα", () => {
 
   // grnrngr/faq-card-6 RS-394 Q2:「…戻したユニットとしては扱わず、再びバトルエリアに出ることができます。」
   it("RS-394: 公式Q&A — がんがんじいで戻すときに置き換えた相手（β）は「戻したユニット」として扱わず、同じターンに再びバトルエリアに出られる（出典: grnrngr/faq-card-6 RS-394 Q2）", () => {
+    boardChangesSelections("RS-203 大帝ラー・デウスが、すべてのユニットに「仮面ライダー」を追加する");
     const s = passEntry(gangan(false));
     expect(canEnter(s, "RS-395:b")).toBe(true);
     expect(zoneOf(enter(s, "RS-395:b"), "player1", "RS-395:b")).toBe("battle");

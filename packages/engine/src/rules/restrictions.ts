@@ -224,7 +224,7 @@ export function requiredBattleEntryHolds(
   // RS-468 ギンガリラ【水の星獣】: 特徴「車両」を持つユニットは「これは自軍コマンドを1つホールドしなければバトルエリアに出られない」と
   // 書かれているかのように扱う（rules/legend1/set7NamedEffectsB.ts）。
   if (riddenVehicleGrantsEntryHold(state, playerId, unit)) unitHold = Math.max(unitHold, 1);
-  if (unitHold > 0 && scorchingRoarBypassesHold(unit.cardId, state, playerId)) {
+  if (unitHold > 0 && scorchingRoarBypassesHold(unit, state, playerId)) {
     unitHold = 0;
   }
   // RS-228【超スライダー進化】: このターン、「1つホールドしなければ出られない」テキストを無効にしたユニット。
@@ -331,7 +331,7 @@ function noteOtherNcBattleEntryBlock(
   if (cardId === "RS-414") {
     // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 等）はユニットでない（rules/unitNow.ts）。
     const enemyHasPink = [...enemy.rush, ...enemy.battle].some(
-      (c) => isUnitNow(state, opponent(playerId), c) && (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("ピンク"),
+      (c) => isUnitNow(state, opponent(playerId), c) && unitFeatures(state, opponent(playerId), c).includes("ピンク"),
     );
     if (enemyHasPink) return true;
   }
@@ -463,7 +463,7 @@ function canMoveUnitToBattleUncached(
     return false;
   }
 
-  if (trafficControlRequiresSameSize(state, playerId, def.size)) return false;
+  if (trafficControlRequiresSameSize(state, playerId, unit)) return false;
 
   if (isBattleBlocked(state.players[playerId], unit.instanceId)) return false;
 
@@ -481,7 +481,7 @@ function canMoveUnitToBattleUncached(
   if (
     needsBattleEntryRushDiscard(unit.cardId) &&
     !battleEntryRushDiscardSatisfied(player, unit.cardId) &&
-    !hasBattleEntryRushDiscardTarget(player, state.definitions, unit.instanceId)
+    !hasBattleEntryRushDiscardTarget(state, playerId, unit.instanceId)
   ) {
     return false;
   }
@@ -514,7 +514,7 @@ export function cannotAttackOrStrikeThisTurn(
   playerId?: PlayerId,
 ): boolean {
   if (state && playerId) {
-    if (rs482BlocksAttackStrike(state, playerId, unit.cardId)) return true;
+    if (rs482BlocksAttackStrike(state, playerId, unit)) return true;
     if (rs579BlocksAttackStrikeOnRushTurn(state, playerId, unit.instanceId)) return true;
     if (rs603BlocksVehicle(state, playerId, unit.cardId)) return true;
     // RK-295 の※（1番目でなければ）・RK-302【ワームの頂点に立つ男】（rules/rk/rk15Fields.ts）。
@@ -614,7 +614,7 @@ export function canMoveUnitToBattleExceptHoldRequirements(
     return false;
   }
 
-  if (trafficControlRequiresSameSize(state, playerId, def.size)) return false;
+  if (trafficControlRequiresSameSize(state, playerId, unit)) return false;
 
   if (isBattleBlocked(state.players[playerId], unit.instanceId)) return false;
 
@@ -629,9 +629,9 @@ export function canMoveUnitToBattleExceptHoldRequirements(
   if (rk3BattleEntryBlocked(state, playerId, unit)) return false;
 
   if (needsBattleEntryRushDiscard(unit.cardId)) {
-    if (!canPayBattleEntryRushDiscard(player, state.definitions, unit.cardId)) return false;
+    if (!canPayBattleEntryRushDiscard(state, playerId, unit.cardId)) return false;
     if (!battleEntryRushDiscardSatisfied(player, unit.cardId)) {
-      if (!hasBattleEntryRushDiscardTarget(player, state.definitions, unit.instanceId)) {
+      if (!hasBattleEntryRushDiscardTarget(state, playerId, unit.instanceId)) {
         return false;
       }
     }
@@ -786,7 +786,7 @@ function allyHasVCommanderFeature(
     if (excludeInstanceId && c.instanceId === excludeInstanceId) return false;
     const def = getDefinition(state.definitions, c.cardId);
     // ビークルとして扱っているユニットのカードは「自軍ユニット」でない（rules/unitNow.ts）。
-    return def?.type === "unit" && isUnitNow(state, playerId, c) && (def.features ?? []).includes("Vコマンダー");
+    return def?.type === "unit" && isUnitNow(state, playerId, c) && unitFeatures(state, playerId, c).includes("Vコマンダー");
   });
 }
 
@@ -949,7 +949,7 @@ export function explainCannotEnterBattle(
     return "相手の【ゼニボム】の効果で、このターン新しくラッシュエリアに出たユニットはバトルエリアに出せません。";
   }
 
-  if (trafficControlRequiresSameSize(state, playerId, def?.size)) {
+  if (trafficControlRequiresSameSize(state, playerId, unit)) {
     const controller = findLegend2NamedEffectOnField(state, "traffic_control", ["battle"]);
     const requiredSize =
       getDefinition(state.definitions, player.battle[0]?.cardId ?? "")?.size ?? "不明";
@@ -1017,7 +1017,7 @@ export function findMandatoryBattleEntries(
       (hasAutoBattleEntryEachTurnNote(card.cardId) && !ownAutoBattleEntryNegated(state, playerId, card)) ||
       earthForceRequiresBattleEntry(state) ||
       (emperorCurse && isSmallUnitOnField(state, card)) ||
-      highwayPlanRequiresBattleEntry(state, card.cardId) ||
+      highwayPlanRequiresBattleEntry(state, playerId, card) ||
       // RS-557 ビンボーガミ【札束の誘惑】（rules/legend1/set8NamedEffectsB.ts）。
       set8BRequiresBattleEntry(state, playerId, card) ||
       // RK-247 仮面ライダーネガ電王【不敵な挑発】（特徴「警察」を持つユニット。rules/rk/rk12Fields.ts）。
@@ -1040,9 +1040,8 @@ export function findMandatoryBattleEntries(
  * RS-216 暴走皇帝エグゾス【大宇宙ハイウェイ計画】: これが自軍エリアにある間、特徴「車両」を持つすべてのユニットは、
  * 毎ターン、可能ならバトルエリアに出る（敵軍の車両ユニットも対象）。
  */
-function highwayPlanRequiresBattleEntry(state: GameState, cardId: string): boolean {
-  const def = getDefinition(state.definitions, cardId);
-  if (def?.type !== "unit" || !(def.features ?? []).includes("車両")) return false;
+function highwayPlanRequiresBattleEntry(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
+  if (!isUnitNow(state, ownerId, card) || !unitFeatures(state, ownerId, card).includes("車両")) return false;
   return (["player1", "player2"] as const).some((pid) => {
     const p = state.players[pid];
     return [...p.rush, ...p.battle].some((c) => c.cardId === "RS-216");

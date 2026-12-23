@@ -6,6 +6,7 @@
  * アタック宣言後（カウンター窓の前）に、アタックされたプレイヤーへ手札2枚の選択（任意）を開く。
  * 2枚捨札にしたらバトルは行われない（アタックは消費される）。断ったらアタックの処理をそのまま続ける。
  */
+import { isUnitNow } from "./unitNow";
 import { getDefinition } from "../core/catalog";
 import { findInZone, removeAt, updatePlayer } from "../core/helpers";
 import type { GameState, PendingBattle, PlayerId } from "../types/game";
@@ -23,8 +24,7 @@ function defenderIsMecha(state: GameState, battle: PendingBattle): boolean {
     findInZone(owner, "battle", battle.defenderInstanceId) ??
     findInZone(owner, "rush", battle.defenderInstanceId);
   if (!found) return false;
-  const def = getDefinition(state.definitions, found.card.cardId);
-  return def?.type === "unit" && (def.features ?? []).includes("メカ");
+  return isUnitNow(state, battle.defenderPlayerId, found.card) && unitFeatures(state, battle.defenderPlayerId, found.card).includes("メカ");
 }
 
 /** 【不滅のマシン帝国】の選択を開く。使えないなら null。 */

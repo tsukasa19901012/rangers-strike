@@ -1,6 +1,6 @@
 import { isMediumUnitOnField } from "../unitNow";
 import type { GameState, PlayerId } from "../../types/game";
-import { getDefinition, isUnit } from "../../core/catalog";
+import { fieldCategories, getDefinition, isUnit } from "../../core/catalog";
 import { opponent, updatePlayer } from "../../core/helpers";
 import { addTurnRuleModifier, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { TURN_RULE_IDS } from "../../types/scopedModifiers";
@@ -37,8 +37,7 @@ export function resolveAnimalHeart(
   // 「自軍WBのMユニットの数」— 自軍のエリア（ラッシュエリア・バトルエリア）のユニット（atwiki/page-343）。
   const own = state.players[playerId];
   const maxCount = [...own.rush, ...own.battle].filter((c) => {
-    const def = getDefinition(state.definitions, c.cardId);
-    return def?.category === "WB" && isMediumUnitOnField(state, c);
+    return isMediumUnitOnField(state, c) && fieldCategories(state, playerId, c).includes("WB");
   }).length;
 
   if (maxCount === 0) {

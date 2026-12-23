@@ -75,6 +75,7 @@ const BEAST = sUnit("SPEC-BEAST", { bp: 1000, powerCost: 1, features: ["獣"] })
 const DA1 = sUnit("SPEC-DA1", { category: "DA", bp: 1000, powerCost: 1 });
 const DA3 = sUnit("SPEC-DA3", { category: "DA", bp: 1000, powerCost: 3 });
 const WB3 = sUnit("SPEC-WB3", { category: "WB", bp: 1000, powerCost: 3 });
+const MADA3 = sUnit("SPEC-MADA3", { category: ["MA", "DA"], bp: 1000, powerCost: 3 });
 const DA3M = sUnit("SPEC-DA3M", { category: "DA", bp: 1000, powerCost: 3, size: "M" });
 const C3 = sUnit("SPEC-C3", { bp: 1000, powerCost: 3 });
 const C4 = sUnit("SPEC-C4", { bp: 1000, powerCost: 4 });
@@ -87,7 +88,7 @@ const EM2000 = sUnit("SPEC-EM2000", { bp: 2000, sp: 1, size: "M" });
 const DENO = sUnit("SPEC-DENO", { category: "OT", bp: 1000, powerCost: 1, features: ["仮面ライダー", "男", "DEN-O", "2nd"] });
 const BEAST_OP = { id: "SPEC-BEAST-OP", name: "SPEC-BEAST-OP", type: "operation", category: "WB", rarity: "N", expansion: "card-spec", powerCost: 1, features: ["獣"] } as unknown as CardDefinition;
 const MORPH = sUnit("SPEC-MORPH", { category: "WB", bp: 2000, powerCost: 1, features: ["仮面ライダー", "男"], text: KW_MORPH } as never);
-const EXTRA = [PLAIN_VEHICLE, RCU, ENEMY0, KAIJIN, WORM, MALE, FEMALE, NOFEAT, BEAST, DA1, DA3, WB3, DA3M, C3, C4, E2000, E3000, E3500, E4000, E5000, EM2000, DENO, BEAST_OP, MORPH];
+const EXTRA = [PLAIN_VEHICLE, RCU, ENEMY0, KAIJIN, WORM, MALE, FEMALE, NOFEAT, BEAST, DA1, DA3, WB3, DA3M, MADA3, C3, C4, E2000, E3000, E3500, E4000, E5000, EM2000, DENO, BEAST_OP, MORPH];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) => p1Battle(p1, p2, EXTRA);
 const rushPhase = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) =>
@@ -313,6 +314,15 @@ describe("RK-305 仮面ライダー電王SF（2nd）", () => {
     const s = resolveAll(pickAll(special(), ["TST-OP:wb", "TST-OP-DA:da"]));
     expect(zoneOf(s, "player2", "SPEC-DA3:a")).toBe("battle");
     expect(zoneOf(s, "player2", "SPEC-WB3:c")).toBe("battle");
+  });
+
+  it("RK-305: 1つ目に2つのカテゴリを持つコマンド（XG1-080 仮面ライダーアビス。WB/DA）をリリースすると、WB のユニットも DA のユニットも「カテゴリが同じ」（出典: atwiki/page-1275・docs/rules/02-zones-cards.md R-CAT-04）", () => {
+    const field = enemy([held("XG1-080", "wbda"), held("TST-OP", "wb")]);
+    const s = resolveAll(pickAll(special({ ...field, rush: [...field.rush, inst("SPEC-MADA3", "md")] }), ["XG1-080:wbda", "TST-OP:wb"]));
+    expect(zoneOf(s, "player2", "SPEC-DA3:a")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-WB3:c")).toBe("discard");
+    expect(zoneOf(s, "player2", "SPEC-DA1:b")).toBe("battle");
+    expect(zoneOf(s, "player2", "SPEC-MADA3:md")).toBe("rush"); // MA/DA と WB/DA は、どちらも相手を含まないので違うカテゴリ
   });
 
   it("RK-305: ユニットを選ぶ効果ではないので、「相手に選ばれない」敵軍ユニット（ダークカブトRF。OT・必要パワー4+）も撃破される（出典: atwiki/page-1275 カード評価「対象を選ばずに撃破するという点が強み」）", () => {

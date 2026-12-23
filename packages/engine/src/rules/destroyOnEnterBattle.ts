@@ -1,3 +1,4 @@
+import { unitFeatures } from "./addedFeatures";
 import type { GameState, PlayerId } from "../types/game";
 import { getDefinition } from "../core/catalog";
 import { findInZone } from "../core/helpers";
@@ -23,8 +24,8 @@ function isDestroyOnEnterBattleSuppressed(
   // RK-088 イマジンとの契約（重ねたユニットが自軍エリアにある間。rules/rk/rk5Fields.ts）。
   const entering = findInZone(state.players[playerId], "battle", instanceId)?.card;
   if (entering && rk5ImaginContractSuppresses(state, playerId, entering)) return true;
-  const def = getDefinition(state.definitions, cardId);
-  if (!def?.features?.includes("イマジン")) return false;
+  const features = entering ? unitFeatures(state, playerId, entering) : getDefinition(state.definitions, cardId)?.features ?? [];
+  if (!features.includes("イマジン")) return false;
   return hasTurnRuleModifier(
     state.players[playerId],
     IMAGIN_DESTROY_ON_ENTER_SUPPRESSED,
