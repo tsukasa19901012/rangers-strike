@@ -5,7 +5,7 @@ import { parseSharePayload } from "./share";
 import { testEngine, testPlatform } from "../testing/engine";
 import {
   addCard, boardWarnings, copyCard, DRAFT_ZONES, draftPayload, findCard, freeVehicles, isDraftState, loadBoard, mount, moveCard, newBoard, placeError,
-  removeCard, setDeck, setTiming, shiftCard, shownCards, shuffleList, updateCard, type DraftState, type DraftZone, type ListRef,
+  removeCard, setDeck, setTiming, shiftCard, shownCards, shuffleList, swapSides, updateCard, type DraftState, type DraftZone, type ListRef,
 } from "./boardDraft";
 
 const base = (seed = 1) => newBoard(testEngine, { player1: { starter: "abarenoh" }, player2: { starter: "dekaranger" } }, seed);
@@ -50,6 +50,27 @@ describe("board draft", () => {
     const draw = app.session!.humanOptions().findIndex((o) => o.action.type === "draw_card" || /ドロー/.test(o.label));
     app.session!.chooseHuman(draw);
     expect(app.session!.state.players.player1.hand.map((c) => c.cardId)).toEqual(["RK-001"]);
+  });
+
+  it("changes the sides of everything on the board, and back again (自分とCPUの盤面を入れ替え)", () => {
+    let s = base();
+    for (const zone of DRAFT_ZONES) s = addCard(s, "RK-001", mine(zone), 0);
+    s = addCard(s, "RK-007", mine("power"), 0, { faceDown: true });
+    s = addCard(s, "RK-007", { player: CPU, zone: "hand" }, 0);
+    // What lasts is kept by player too.
+    s = { ...s, extraTurns: { player1: 1 }, log: ["game_created", "player1|end_turn"] } as unknown as DraftState;
+    const t = swapSides(s);
+    for (const zone of DRAFT_ZONES) {
+      expect(t.players[CPU][zone], zone).toEqual(s.players[HUMAN][zone]);
+      expect(t.players[HUMAN][zone], zone).toEqual(s.players[CPU][zone]);
+    }
+    expect([t.players[CPU].id, t.players[CPU].damage, t.players[HUMAN].id, t.players[HUMAN].damage]).toEqual([CPU, 1, HUMAN, 0]);
+    expect([t.turn, t.phase, t.activePlayer, t.firstPlayer]).toEqual([s.turn, s.phase, CPU, CPU]);
+    expect((t as unknown as { extraTurns: unknown }).extraTurns).toEqual({ player2: 1 });
+    expect(t.log).toEqual(["game_created", "player2|end_turn"]);
+    expect(t.rngState).toEqual(s.rngState);
+    expect(isDraftState(t)).toBe(true);
+    expect(swapSides(t)).toEqual(s);
   });
 
   it("shows piles from the top: the newest discard first", () => {

@@ -14,7 +14,7 @@ import { cardFilters, cardSearchText, emptySelection, FILTER_KEYS, matchesFilter
 import { filterPanelView, layoutFilterPanel, maxScroll, type PanelMetrics } from "./deckFilterPanel";
 import {
   addCard, boardWarnings, canFaceDown, canHold, canStack, copyCard, draftPayload, findCard, freeVehicles, hasTop, isDraftState, listPlayer, loadBoard, mount, moveCard,
-  newBoard, placeError, removeCard, sameList, setDeck, setTiming, shiftCard, shownCards, shuffleList, timingOf, updateCard, ZONE_NAMES,
+  newBoard, placeError, removeCard, sameList, setDeck, setTiming, shiftCard, shownCards, shuffleList, swapSides, timingOf, updateCard, ZONE_NAMES,
   type DraftPhase, type DraftState, type DraftZone, type Lie, type ListRef,
 } from "./boardDraft";
 import type { SharePayload } from "./share";
@@ -73,6 +73,8 @@ type Hit = {
   /** Turns a page with the wheel or a swipe. */
   page?: (direction: 1 | -1) => void;
 };
+/** One step of undo: the board, and the decks named beside it. */
+type Step = { state: DraftState; deckIds: Record<PlayerId, string> };
 export type DragCard = { cardId: string; rect: Rect; instanceId?: string; source?: Source };
 
 const HISTORY = 100;
@@ -105,7 +107,7 @@ type Frame = {
   /** The board with its strips and piles. */
   board: Rect;
   shelf: Rect;
-  buttons: { undo: Rect; redo: Rect | null; clear: Rect; share: Rect; play: Rect };
+  buttons: { undo: Rect; redo: Rect | null; clear: Rect; swap: Rect; share: Rect; play: Rect };
   footer: Rect;
   /** Room for the warnings on a wide screen. */
   notes: Rect | null;
@@ -146,9 +148,10 @@ export function editorFrame(viewport: Viewport): Frame & { labelW: number } {
     const timing: Rect = { x: 8, y: topH + 3, w: width - 16, h: short ? 24 : 28 };
     const board: Rect = { x: 8, y: timing.y + timing.h + 4, w: width - 16, h: 0 };
     board.h = by - 5 - board.y;
-    const side = Math.floor((width - 16) * 0.19);
+    // Four small buttons, and what they leave for 「この盤面で開始」 (106 px on the narrowest phone).
+    const side = Math.floor((width - 16) * 0.143);
     const x = (i: number) => 8 + i * (side + 6);
-    const playX = x(3);
+    const playX = x(4);
     return {
       portrait: true,
       width,
@@ -158,7 +161,7 @@ export function editorFrame(viewport: Viewport): Frame & { labelW: number } {
       ...stackBoard(board, short ? 17 : 20, 3, 64, 0, 1),
       board,
       shelf: { x: 0, y: short ? 40 : Math.round(height * 0.32), w: width, h: height - (short ? 40 : Math.round(height * 0.32)) },
-      buttons: { undo: { x: x(0), y: by, w: side, h: btnH }, redo: null, clear: { x: x(1), y: by, w: side, h: btnH }, share: { x: x(2), y: by, w: side, h: btnH }, play: { x: playX, y: by, w: width - 8 - playX, h: btnH } },
+      buttons: { undo: { x: x(0), y: by, w: side, h: btnH }, redo: null, clear: { x: x(1), y: by, w: side, h: btnH }, swap: { x: x(2), y: by, w: side, h: btnH }, share: { x: x(3), y: by, w: side, h: btnH }, play: { x: playX, y: by, w: width - 8 - playX, h: btnH } },
       footer,
       notes: null,
     };
@@ -183,9 +186,9 @@ export function editorFrame(viewport: Viewport): Frame & { labelW: number } {
     ...stackBoard(board, 24, 4, clamp(Math.round(board.w * 0.15), 104, 130), 64, 4),
     board,
     shelf: { x: 8, y, w: shelfW, h },
-    buttons: { play: { x: side.x, y, w: sideW, h: 92 }, share: button(0), undo: button(1), redo: button(2), clear: button(3) },
+    buttons: { play: { x: side.x, y, w: sideW, h: 92 }, share: button(0), undo: button(1), redo: button(2), clear: button(3), swap: button(4) },
     footer,
-    notes: { x: side.x, y: y + 104 + 4 * 44 + 4, w: sideW, h: Math.max(0, h - 104 - 4 * 44 - 4) },
+    notes: { x: side.x, y: y + 104 + 5 * 44 + 4, w: sideW, h: Math.max(0, h - 104 - 5 * 44 - 4) },
   };
 }
 
@@ -196,8 +199,8 @@ export class BoardEditor {
   private readonly searchIndex = new Map<string, string>();
   private viewport: Viewport;
   private state: DraftState;
-  private past: DraftState[] = [];
-  private future: DraftState[] = [];
+  private past: Step[] = [];
+  private future: Step[] = [];
   cpuLevel: CpuLevel = 2;
   private deckIds: Record<PlayerId, string>;
   /** Next deck shuffle's seed. */
@@ -331,20 +334,23 @@ export class BoardEditor {
     this.cache = null;
   }
 
-  private commit(next: DraftState): void {
+  private commit(next: DraftState, deckIds = this.deckIds): void {
     if (next === this.state) return;
-    this.past.push(this.state);
+    this.past.push({ state: this.state, deckIds: this.deckIds });
     if (this.past.length > HISTORY) this.past.shift();
     this.future = [];
     this.state = next;
+    this.deckIds = deckIds;
     this.touch();
   }
 
-  private travel(from: DraftState[], to: DraftState[]): void {
-    const next = from.pop();
-    if (!next) return;
-    to.push(this.state);
+  private travel(from: Step[], to: Step[]): void {
+    const step = from.pop();
+    if (!step) return;
+    to.push({ state: this.state, deckIds: this.deckIds });
+    const next = step.state;
     this.state = next;
+    this.deckIds = step.deckIds;
     // What was open may name a card that is not there now.
     if (this.menu && !findCard(next, this.menu)) this.menu = null;
     if (this.pile && "hostId" in this.pile.ref && !findCard(next, this.pile.ref.hostId)) this.pile = null;
@@ -757,8 +763,19 @@ export class BoardEditor {
       this.setDest(this.destFor({ player: HUMAN, zone: "battle" }));
       this.toast("全部消しました（「戻す」で元に戻せます）");
     });
+    pen.button(b.swap, f.portrait ? "入替" : "盤面を入れ替え", "plain", "swap", () => this.swap());
     pen.button(b.share, f.portrait ? "共有" : "共有URLをコピー", "plain", "share", () => (this.request = { type: "share", payload: this.payload() }));
     pen.button(b.play, "この盤面で開始", "primary", "play", () => (this.request = { type: "play", payload: this.payload() }), f.portrait ? 14 : 16);
+  }
+
+  /** 自分とCPUの盤面を入れ替える: both sides change places, their decks' names and the turn with them (one step of undo). */
+  private swap(): void {
+    this.commit(swapSides(this.state), { player1: this.deckIds.player2, player2: this.deckIds.player1 });
+    // What was open belongs to the other side now.
+    this.pile = null;
+    this.menu = null;
+    this.setDest(this.destFor({ player: HUMAN, zone: "battle" }));
+    this.toast("自分とCPUの盤面を入れ替えました");
   }
 
   /** The state with its definitions, for the engine's BP and SP. */
@@ -1445,9 +1462,8 @@ export class BoardEditor {
   private chooseDeck(player: PlayerId, id: string): void {
     const spec = this.decks.build(id);
     if (!spec) return this.toast("このデッキは開けませんでした");
-    this.deckIds = { ...this.deckIds, [player]: id };
     const board = newBoard(this.engine, { player1: spec, player2: spec }, this.seed++);
-    this.commit(setDeck(this.state, player, board.players[player].deck.map((c) => c.cardId)));
+    this.commit(setDeck(this.state, player, board.players[player].deck.map((c) => c.cardId)), { ...this.deckIds, [player]: id });
     this.win = null;
     this.shelfPage = 0;
     this.toast(`${WHO[player]}の山札を「${this.deckName(player)}」にしました`);

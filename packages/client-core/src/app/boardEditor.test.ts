@@ -6,7 +6,7 @@ import { testEngine, testPlatform } from "../testing/engine";
 import { AppController } from "./controller";
 import { BoardEditor, type EditorSave } from "./boardEditor";
 import { parseSharePayload } from "./share";
-import type { DraftZone } from "./boardDraft";
+import { DRAFT_ZONES, type DraftZone } from "./boardDraft";
 
 const PHONE = { width: 390, height: 844 };
 const PC = { width: 1280, height: 800 };
@@ -247,6 +247,68 @@ describe("board editor", () => {
     expect(e.request).toEqual({ type: "close" });
   });
 
+  it("changes the sides with one button: every zone, the turn and the decks' names, and undoes it", () => {
+    const texts = (e: BoardEditor) => e.view().items.flatMap((i) => (i.kind === "text" ? [i.text] : []));
+    for (const viewport of [PHONE, PC]) {
+      const e = open(viewport);
+      tap(e, `plus:${HUMAN}:battle`);
+      search(e, "RS-061");
+      tap(e, "shelf:RS-061");
+      if (viewport === PHONE) tap(e, "shelf:close");
+      const before = e.board;
+      const names = () => texts(e).filter((t) => t === testEngine.starterDecks.abarenoh!.name || t === testEngine.starterDecks.dekaranger!.name);
+      // The CPU's strip is drawn first.
+      const [cpuDeck, ownDeck] = names();
+      expect(cpuDeck).not.toBe(ownDeck);
+      expect(texts(e)).toContain("自分の番");
+      tap(e, "swap");
+      expect(texts(e)).toContain("自分とCPUの盤面を入れ替えました");
+      for (const zone of DRAFT_ZONES) {
+        expect(e.board.players[CPU][zone]).toEqual(before.players[HUMAN][zone]);
+        expect(e.board.players[HUMAN][zone]).toEqual(before.players[CPU][zone]);
+      }
+      expect([e.board.turn, e.board.phase, e.board.activePlayer]).toEqual([before.turn, before.phase, CPU]);
+      expect(texts(e)).toContain("CPUの番");
+      expect(names()).toEqual([ownDeck, cpuDeck]);
+      expect(e.save().decks).toEqual({ player1: "dekaranger", player2: "abarenoh" });
+      const swapped = e.board;
+      tap(e, "undo");
+      expect(e.board).toBe(before);
+      expect(names()).toEqual([cpuDeck, ownDeck]);
+      e.redo();
+      expect(e.board).toBe(swapped);
+      expect(names()).toEqual([ownDeck, cpuDeck]);
+      // Pressed over and over: always one board or the other, and undo still works.
+      for (let i = 0; i < 251; i++) tap(e, "swap");
+      expect(e.board).toEqual(before);
+      tap(e, "undo");
+      expect(e.board).toEqual(swapped);
+    }
+  });
+
+  it("undoing a deck change brings back the deck's name too", () => {
+    const e = open();
+    tap(e, "decks");
+    tap(e, `win:deck:${HUMAN}`);
+    tap(e, "deck:dekaranger");
+    expect(e.save().decks.player1).toBe("dekaranger");
+    tap(e, "undo");
+    expect(e.save().decks.player1).toBe("abarenoh");
+    expect([...deckIds(e)].sort()).toEqual([...deckIds(open())].sort());
+  });
+
+  it("closes what was open when the sides change (its cards are the other side's now)", () => {
+    const e = open(PC);
+    tap(e, `pile:${HUMAN}:deck`);
+    tap(e, `pile:${e.board.players[HUMAN].deck[2]!.instanceId}`);
+    tap(e, "swap");
+    expect(has(e, "pile:close")).toBe(false);
+    // The next card from the shelf goes to the person's own battle area, as after 全部消去.
+    search(e, "RS-061");
+    tap(e, "shelf:RS-061");
+    expect(names(e, HUMAN, "battle")).toEqual(["RS-061"]);
+  });
+
   it("comes back as it was saved, and starts afresh from anything else", () => {
     const e = open();
     tap(e, "plus:player2:battle");
@@ -407,6 +469,50 @@ describe("the board editor in the app", () => {
     e.undo();
     expect(names(e, HUMAN, "hand")).toEqual([]);
     expect(c.editMatchBoard()).toBe(false);
+  });
+
+  // 入れ替えた盤面で止まらない・ループしないこと: a board from the middle of a match, its sides changed once, played to the end.
+  it.each([1, 2, 3, 4, 5, 6])("plays on from a match's board with the sides changed, without stopping or looping (%i)", (seed) => {
+    const c = new AppController({ platform: testPlatform(), viewport: PC, gui: true, cardArt: true, layouts: { match: computeWebGuiGeometry }, cpuDelayFrames: 0, seed: () => seed, defaults: { cpuLevel: 1 } });
+    c.updateSettings({ firstPlayer: seed % 2 ? "human" : "cpu" });
+    /** Plays both sides by the CPU's policy (the person's moves are made for them) until `until` or the end. */
+    const play = (until: () => boolean) => {
+      const s = c.session!;
+      for (let i = 0; i < 6000 && !s.over && !until(); i++) {
+        const owner = s.turnOwner();
+        expect(owner, `turn ${s.state.turn} ${s.state.phase}`).not.toBe("none");
+        if (owner === "cpu") expect(s.cpuStep().ok).toBe(true);
+        else {
+          const pick = testEngine.pickCpuAction(s.state, HUMAN, 1);
+          const index = Math.max(0, s.humanOptions().findIndex((o) => JSON.stringify(o.action) === JSON.stringify(pick)));
+          if (!s.chooseHuman(index).ok) expect(s.cpuStep().ok).toBe(true);
+        }
+      }
+      expect(s.over || until(), `stuck at turn ${s.state.turn} ${s.state.phase}`).toBe(true);
+    };
+    c.startMatch();
+    // Odd seeds stop in the person's turn (the CPU goes on with it), even ones in the CPU's.
+    const owner = seed % 2 ? HUMAN : CPU;
+    play(() => c.session!.state.turn >= 5 && c.session!.state.activePlayer === owner && c.session!.state.phase === (seed % 3 ? "rush" : "battle"));
+    const played = c.session!.state;
+    expect(played.winner).toBeNull();
+    expect(c.editMatchBoard()).toBe(true);
+    press(c, "swap");
+    const made = c.boardEditor!.board;
+    for (const zone of ["deck", "hand", "command", "rush", "battle", "power"] as const) expect(names(c.boardEditor!, HUMAN, zone)).toEqual(played.players[CPU][zone].map((x) => x.cardId));
+    press(c, "play");
+    const s = c.session!;
+    expect(s.state.activePlayer).toBe(owner === HUMAN ? CPU : HUMAN);
+    // In the app's own loop the CPU goes on with the turn it was given.
+    if (owner === HUMAN) {
+      const version = s.version;
+      for (let i = 0; i < 600 && s.version === version; i++) c.tick();
+      expect(s.version).toBeGreaterThan(version);
+    }
+    play(() => false);
+    expect(s.over).toBe(true);
+    c.leaveMatch();
+    expect(c.boardEditor!.board).toBe(made);
   });
 
   it("starts an ordinary match as before after the editor was used", () => {

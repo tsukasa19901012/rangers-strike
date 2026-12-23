@@ -4,6 +4,7 @@
 import type { CardDefinition, CardInstance, CpuLevel, EngineApi, GameState, PlayerId } from "../engineApi";
 import { CPU, HUMAN } from "../engineApi";
 import { SHARE_VERSION, type SharePayload } from "./share";
+import { swapPlayers } from "../session/remoteView";
 
 export type DraftState = SharePayload["state"];
 export type DraftZone = "deck" | "hand" | "discard" | "power" | "command" | "rush" | "battle" | "operation" | "exile";
@@ -364,6 +365,14 @@ function turnFlags(state: DraftState, player: DraftState["players"][PlayerId]): 
     hasChargedThisTurn: state.phase !== "charge",
     ...(state.phase === "battle" ? { damageAtBattlePhaseStart: Math.max(player.damage, down) } : {}),
   };
+}
+
+/**
+ * The same moment of the match from the other side: every zone, the damage, what lasts and whose turn it is change
+ * places (the turn's number and phase stay). Twice gives the board back.
+ */
+export function swapSides(state: DraftState): DraftState {
+  return swapPlayers(state);
 }
 
 // ---------------------------------------------------------------- making and loading boards
