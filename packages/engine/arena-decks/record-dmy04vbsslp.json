@@ -1,0 +1,79 @@
+{
+  "id": "record-dmy04vbsslp",
+  "name": "対戦記録のデッキ（仮面ライダーG3MILD・クルーザー・スーパー戦隊アドレスブック）",
+  "source": "本番の対戦記録 custom:dmy04vbsslp",
+  "entries": [
+    {
+      "cardId": "RK-030",
+      "count": 2
+    },
+    {
+      "cardId": "RK-031",
+      "count": 3
+    },
+    {
+      "cardId": "RK-098",
+      "count": 3
+    },
+    {
+      "cardId": "RK-100",
+      "count": 2
+    },
+    {
+      "cardId": "RK-183",
+      "count": 1
+    },
+    {
+      "cardId": "RK-254",
+      "count": 1
+    },
+    {
+      "cardId": "RK-274",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-388",
+      "count": 3
+    },
+    {
+      "cardId": "RS-434",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-074",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-048",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-029",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-032",
+      "count": 1
+    },
+    {
+      "cardId": "XP-019",
+      "count": 3
+    },
+    {
+      "cardId": "XP-024",
+      "count": 3
+    }
+  ]
+}

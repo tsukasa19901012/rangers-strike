@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy04opu9a1",
+  "name": "対戦記録のデッキ（デネブ・クルマジックパワー・マジブルー）",
+  "source": "本番の対戦記録 custom:dmy04opu9a1",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-253",
+      "count": 2
+    },
+    {
+      "cardId": "RS-008",
+      "count": 2
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-095",
+      "count": 3
+    },
+    {
+      "cardId": "RS-309",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-565",
+      "count": 3
+    },
+    {
+      "cardId": "RS-566",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "RS-678",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-002",
+      "count": 3
+    }
+  ]
+}

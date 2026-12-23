@@ -1,0 +1,87 @@
+{
+  "id": "record-dmxzh6dq4hy",
+  "name": "対戦記録のデッキ（オメデトロフィー・ゴーライナー・スーパーフォーメーション）",
+  "source": "本番の対戦記録 custom:dmxzh6dq4hy",
+  "entries": [
+    {
+      "cardId": "PR-002",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-063",
+      "count": 2
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-065",
+      "count": 2
+    },
+    {
+      "cardId": "RS-118",
+      "count": 2
+    },
+    {
+      "cardId": "RS-119",
+      "count": 2
+    },
+    {
+      "cardId": "RS-120",
+      "count": 2
+    },
+    {
+      "cardId": "RS-121",
+      "count": 2
+    },
+    {
+      "cardId": "RS-122",
+      "count": 2
+    },
+    {
+      "cardId": "RS-382",
+      "count": 2
+    },
+    {
+      "cardId": "RS-383",
+      "count": 2
+    },
+    {
+      "cardId": "RS-385",
+      "count": 2
+    },
+    {
+      "cardId": "RS-471",
+      "count": 2
+    },
+    {
+      "cardId": "RS-472",
+      "count": 3
+    },
+    {
+      "cardId": "RS-630",
+      "count": 2
+    },
+    {
+      "cardId": "SR-002",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-024",
+      "count": 3
+    }
+  ]
+}

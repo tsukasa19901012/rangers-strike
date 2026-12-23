@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxzwaxvysd",
+  "name": "対戦記録のデッキ（キングストーン（太陽の石）・バトルホッパー・レッドワン）",
+  "source": "本番の対戦記録 custom:dmxzwaxvysd",
+  "entries": [
+    {
+      "cardId": "BK-009",
+      "count": 3
+    },
+    {
+      "cardId": "RK-009",
+      "count": 1
+    },
+    {
+      "cardId": "RK-028",
+      "count": 3
+    },
+    {
+      "cardId": "RS-008",
+      "count": 2
+    },
+    {
+      "cardId": "RS-130",
+      "count": 3
+    },
+    {
+      "cardId": "RS-199",
+      "count": 2
+    },
+    {
+      "cardId": "RS-200",
+      "count": 3
+    },
+    {
+      "cardId": "RS-383",
+      "count": 2
+    },
+    {
+      "cardId": "RS-388",
+      "count": 2
+    },
+    {
+      "cardId": "RS-389",
+      "count": 2
+    },
+    {
+      "cardId": "RS-391",
+      "count": 2
+    },
+    {
+      "cardId": "RS-393",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-094",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-095",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-090",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-062",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-063",
+      "count": 2
+    }
+  ]
+}
