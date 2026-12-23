@@ -69,9 +69,9 @@ import {
   registerHold,
   releasedCommands,
   residentZoneCards,
-  residentsGuarded,
   unitCatsNow,
 } from "./xg1Shared";
+import { residentsGuarded } from "./xg1Residents";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { recordReveal, revealedCards } from "../revealNotice";
 

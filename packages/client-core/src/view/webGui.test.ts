@@ -1,13 +1,13 @@
-import { ridingLabel } from "./tileBadges";
 import { afterEach, describe, expect, it } from "vitest";
 import { AppController } from "../app/controller";
 import { input } from "../input/actions";
 import { hitTestGui } from "../input/devices";
-import { testPlatform } from "../testing/engine";
+import { testEngine, testPlatform } from "../testing/engine";
 import type { Rect } from "./layout";
-import { HELD_SLOT_SCALE, rowFit, rowGap, rowMaxOffset, rowTileRects, rowTiles } from "./gui";
+import { buildGuiRows, HELD_SLOT_SCALE, rowFit, rowGap, rowMaxOffset, rowTileRects, rowTiles } from "./gui";
 import { CPU, HUMAN } from "../engineApi";
 import { computeWebDeckGeometry, computeWebGuiGeometry, isPortrait, webPileRect, WEB_GUI_ROWS, WEB_MIN_VIEWPORT } from "./webGui";
+import { ridingLabel } from "./tileBadges";
 
 // 1件ごとに処理を返す（待たないテストが続いて合わせて60秒を超えると、vitest の worker との通信が時間切れになる。CI の「Timeout calling onTaskUpdate」）。
 afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
@@ -181,13 +181,11 @@ describe("riding pairs", () => {
     expect(hitTestGui(gui, { x: vehicle!.rect.x + 2, y: vehicle!.rect.y + 10 })).toMatchObject({ type: "focusTile", row: r, slot: 0 });
 
     // A paused ride (engine rules/pausedRide.ts) is drawn the same way, but says 「重ね」 instead of 「ライド中」.
+    // Built from the state itself: an action would settle this made-up board back to a ride.
     const me = session.state.players[HUMAN];
-    session.state = {
-      ...session.state,
-      players: { ...session.state.players, [HUMAN]: { ...me, battle: me.battle.map((c) => (c.mountedOnInstanceId ? { instanceId: c.instanceId, cardId: c.cardId, ridePausedOnInstanceId: c.mountedOnInstanceId } : c)) } },
-    };
-    session.version++;
-    const paused = app.view().gui!.rows.find((x) => x.key === `${HUMAN}:battle`)!.tiles;
+    const battle = me.battle.map((c) => (c.mountedOnInstanceId ? { instanceId: c.instanceId, cardId: c.cardId, ridePausedOnInstanceId: c.mountedOnInstanceId } : c));
+    const pausedState = { ...session.state, players: { ...session.state.players, [HUMAN]: { ...me, battle } } };
+    const paused = buildGuiRows(testEngine, pausedState, computeWebGuiGeometry({ width: 1280, height: 720 }), []).find((x) => x.key === `${HUMAN}:battle`)!.tiles;
     expect(paused.map((t) => t.instanceId)).toEqual(["RK-058:v", "RK-023:r", "RK-024:x"]);
     expect(paused[1]!).toMatchObject({ ridingOn: "RK-058:v", ridePaused: true });
     expect([ridingLabel(rider!), ridingLabel(paused[1]!)]).toEqual(["ライド中", "重ね"]);

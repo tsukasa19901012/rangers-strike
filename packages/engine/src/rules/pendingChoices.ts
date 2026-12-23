@@ -1,6 +1,6 @@
 import { isUnderPausedRider } from "./pausedRide";
 import { DECLARABLE_NUMBERS, declarableNumberIds } from "./declarableNumbers";
-import { residentsGuarded } from "./xg1/xg1Shared";
+import { residentsGuarded } from "./xg1/xg1Residents";
 import { destroyOnEnterAfterEffectPlacement } from "./destroyOnEnterBattle";
 import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";

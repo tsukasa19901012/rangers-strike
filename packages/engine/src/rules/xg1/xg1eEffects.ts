@@ -105,7 +105,7 @@ function comboPartner(state: GameState, battleBeforeEnter: CardInstance[]): Card
 
 // ---------------------------------------------------------------------------
 // XG1-081 磁雷神【パコの守護神】「これが自軍エリアにある間、自軍常駐置き場にあるカードは相手に選ばれない。」（atwiki/page-1587）
-// 判定は rules/xg1/xg1Shared.ts residentsGuarded（敵軍の常駐置き場のカードを選ぶ XG1-002・XG1-051 の候補から除く）。
+// 判定は rules/xg1/xg1Residents.ts residentsGuarded（敵軍の常駐置き場のカードを選ぶ XG1-002・XG1-051 の候補から除く）。
 
 XG1_KEYWORDS["XG1-081::paco_guardian"] = noop("xg1_081:resident_guard");
 

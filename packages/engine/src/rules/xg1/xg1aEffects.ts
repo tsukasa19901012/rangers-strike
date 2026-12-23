@@ -45,7 +45,8 @@ import { XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from "./xg1Core";
 import { xg1bAfterBattle } from "./xg1bEffects";
 import { xg1cAfterBattle } from "./xg1cEffects";
 import { xg1eAfterBattle } from "./xg1eEffects";
-import { costNumber, enemySUnits, fieldUnitToCommandReleased, holdThen, isUnitDef, registerHold, releasedCommands, residentZoneCards, residentsGuarded, unitCatsNow } from "./xg1Shared";
+import { costNumber, enemySUnits, fieldUnitToCommandReleased, holdThen, isUnitDef, registerHold, releasedCommands, residentZoneCards, unitCatsNow } from "./xg1Shared";
+import { residentsGuarded } from "./xg1Residents";
 
 const CATEGORIES = ["WB", "MA", "OT", "ET", "DA"];
 
