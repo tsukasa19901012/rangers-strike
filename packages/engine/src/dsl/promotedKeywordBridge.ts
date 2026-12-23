@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../rules/namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "../rules/unitNow";
 import { xg2DefenderBlocksAttack } from "../rules/xg2/xg2Fields";
 import { rk8SkipsPromotedSpFloor } from "../rules/rk/rk8UnitEffects";
@@ -326,14 +327,15 @@ function fieldAuraBpBonus(
       for (const keyword of cachedCardGrantKeywords(source.cardId)) {
         // RS-289 / XP-023: 特徴「恐竜」を持つすべての自軍ユニットは BP+1000
         const allyFeatureBoost = allyFeatureBoostOf(keyword);
-        if (allyFeatureBoost && unitHasFeatureSlug(def, allyFeatureBoost.slug)) {
+        if (allyFeatureBoost && unitHasFeatureSlug(def, allyFeatureBoost.slug) && fieldNamedTextLive(state, source)) {
           bonus += allyFeatureBoost.amount;
         }
         // RS-430（ラッシュエリアにある間）: 追加条件を持たない WB の S ユニットは
         // 必要パワーの数字2ごとに BP+1000
         if (
           keyword === "battle_position_sp_any_pos2_sp1" &&
-          own.rush.some((c) => c.instanceId === source.instanceId)
+          own.rush.some((c) => c.instanceId === source.instanceId) &&
+          fieldNamedTextLive(state, source)
         ) {
           bonus += robotoughBpBonus(state, playerId, instance, def);
         }
@@ -343,7 +345,7 @@ function fieldAuraBpBonus(
   // RS-430【獣拳トレーナー】は自軍と敵軍のすべての WB の S ユニットが対象（faq-card-6 RS-430 Q3）。
   // 自軍と敵軍のラッシュエリアに合わせて複数体あれば重複する（同 Q1）。
   for (const source of state.players[opponent(playerId)].rush) {
-    if (cachedCardGrantKeywords(source.cardId).includes("battle_position_sp_any_pos2_sp1")) {
+    if (cachedCardGrantKeywords(source.cardId).includes("battle_position_sp_any_pos2_sp1") && fieldNamedTextLive(state, source)) {
       bonus += robotoughBpBonus(state, playerId, instance, def);
     }
   }

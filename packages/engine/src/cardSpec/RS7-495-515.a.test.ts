@@ -402,6 +402,14 @@ describe("RS-497 冥獣人ニンジャキリカゲ", () => {
       expect(zoneOf(own, "player2", "SPEC-PLAIN5000:p")).toBe("battle");
     });
 
+    it("RS-497: 他のユニットにかかる効果も無効になる（RS-289 ドラゴンレンジャー【獣奏剣】の「恐竜」BP+1000。データに効果名がない【】の効果）（出典: atwiki/page-819「効果名を持つテキストは無効になり」）", () => {
+      const DINO = sUnit("SPEC-DINO", { category: "WB", bp: 3000, features: ["恐竜"] });
+      const dino = (kirikage: CardInstance[]) =>
+        bpOf(st({ player1: { rush: [inst("RS-289", "dr")], battle: [inst("SPEC-DINO", "d")], deck: deckCards(3) }, player2: { battle: kirikage, deck: deckCards(3, "e") } }, [DINO]), "player1", "SPEC-DINO:d");
+      expect(dino([])).toBe(4000);
+      expect(dino([inst("RS-497", "k")])).toBe(3000);
+    });
+
     it("RS-497: 効果名を持たない※は無効にならない（XP-029 仮面ライダーW・CAX「※これはホールド状態のコマンド1つにつきBP+1000される。」はキリカゲがいても同じ BP）（出典: atwiki/page-819「効果名を持つテキストは無効になり」）", () => {
       const cax = (kirikage: CardInstance[]) => {
         const command = releasedCat("WB", 2).map((c) => ({ ...c, commandHeld: true }));

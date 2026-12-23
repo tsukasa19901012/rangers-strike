@@ -65,6 +65,28 @@ export function listDslEffectsForTrigger(
   );
 }
 
+const namedTextCache = new Map<string, boolean>();
+
+/**
+ * 効果名を持つテキスト（【】）の効果か。効果の名前がデータにないもの（RS-289 ドラゴンレンジャー【獣奏剣】・XG7-025 の
+ * 「（この効果はこれがウイングでアタックするとき…）」等）は、カードの本文で直前にあるのが【】か※かで決める。
+ */
+export function dslEffectIsNamedText(cardId: string, effect: Pick<EffectDefinition, "id" | "name" | "text">): boolean {
+  if (effect.name) return true;
+  const key = `${cardId}:${effect.id}`;
+  let named = namedTextCache.get(key);
+  if (named === undefined) {
+    const norm = (s: string | undefined) => (s ?? "").normalize("NFKC").replace(/\s+/g, "");
+    const text = norm(effect.text);
+    const card = norm((getCardDslDocument(cardId) as { text?: string } | undefined)?.text);
+    const at = text && !text.startsWith("※") ? card.indexOf(text) : -1;
+    const before = at < 0 ? "" : card.slice(0, at);
+    named = before.lastIndexOf("】") > before.lastIndexOf("※");
+    namedTextCache.set(key, named);
+  }
+  return named;
+}
+
 export function getDslEffectById(cardId: string, effectId: string): EffectDefinition | undefined {
   const doc = getCardDslDocument(cardId);
   return doc?.effects?.find((effect) => effect.id === effectId);
