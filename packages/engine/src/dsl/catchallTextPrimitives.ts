@@ -256,7 +256,9 @@ export function buildCatchallStructuredPrimitives(
       // 「敵軍ユニットを1体選びホールドする（してもよい）」はコマンドゾーンに移さず、その場でホールド状態にする
       // （RS-648【イカロスバインド】）。hold_command（コマンドゾーンへ置く）ではないので、パターン別ハンドラ
       // （rules/rs/rsCatchallRuntime.ts holdEnemyUnitInPlace）に任せる。
-      if (!/コマンドゾーン/.test(body) && /ユニットを\d体選びホールド/.test(body.normalize("NFKC"))) return null;
+      // 「バトル相手のユニットをホールドしてもよい」（XG3-093【ソニックプレッシャー】）等、文言に「コマンドゾーン」が無いものはどれも
+      // その場でホールドするだけなので、hold_command にはしない（以前はバトル相手がコマンドゾーンに送られていた）。
+      if (!/コマンドゾーン/.test(body)) return null;
       if (/ホールド/.test(body)) {
         return [
           selectEnemyUnit([{ type: "hold_command", target: { type: "trigger_source" } }]),

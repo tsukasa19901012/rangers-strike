@@ -31,12 +31,14 @@ import {
   PLAIN_VEHICLE,
   powerCards,
   rcEnter,
+  registerOffered,
   releasedCat,
   resolveAll,
   rushBoard,
   rushFromHand,
   rushVia,
   settle,
+  skip,
   st,
   sUnit,
   zordDownTests,
@@ -144,7 +146,46 @@ describe("XG3-093 ビーファイターミン", () => {
     expect(choiceIds(s0)).toEqual(["SPEC-BP5:b5"]);
     expect(canSkip(s0)).toBe(true);
     const s = resolveAll(s0, ["SPEC-BP5:b5"]);
+    // その場でホールドするだけで、コマンドゾーンには置かない。バトルはそのまま行う（3000 対 5000 で負ける）。
+    expect(zoneOf(s, "player2", "SPEC-BP5:b5")).toBe("battle");
     expect(cardIn(s, "player2", "SPEC-BP5:b5")?.commandHeld).toBe(true);
+    expect(lastBattleBps(s)).toEqual({ attacker: 3000, defender: 5000 });
+    expect(zoneOf(s, "player1", "XG3-093:mn")).toBe("discard");
+  });
+
+  it("XG3-093:【ソニックプレッシャー】— 見送れば、ホールドせずにバトルする（出典: atwiki/page-1946「ホールドしてもよい」）", () => {
+    const done = skip(attack(line(["XG3-093:mn"], {}, { battle: [inst("SPEC-BP5", "b5")] }), "XG3-093:mn", "SPEC-BP5:b5"));
+    expect(cardIn(done, "player2", "SPEC-BP5:b5")?.commandHeld ?? false).toBe(false);
+    expect(lastBattleBps(done)).toEqual({ attacker: 3000, defender: 5000 });
+  });
+
+  it("XG3-093:【ソニックプレッシャー】— S 以外のユニットにアタックするときは発動しない（2026-12-23 の報告: XL のゴセイアルティメットがコマンドゾーンに送られた）（出典: atwiki/page-1946「これが敵軍Sユニットにアタックするとき」）", () => {
+    for (const [id, bp] of [["XG7-028", 9000], ["SPEC-L5", 5000], ["SPEC-C3M", 3000]] as const) {
+      const s = attack(line(["XG3-093:mn"], {}, { battle: [inst(id, "x"), inst("SPEC-BP5", "b5")] }), "XG3-093:mn", `${id}:x`);
+      expect(s.pendingEffectChoice?.sourceCardId, id).not.toBe("XG3-093");
+      const done = resolveAll(settle(s));
+      expect(lastBattleBps(done), id).toEqual({ attacker: 3000, defender: bp });
+      expect(done.players.player2.command, id).toEqual([]);
+      if (bp > 3000) expect(zoneOf(done, "player2", `${id}:x`), id).toBe("battle");
+    }
+  });
+
+  it("XG3-093:【ソニックプレッシャー】— ホールドできるのはバトル相手だけ。もうホールド状態なら何も選ばない（出典: atwiki/page-1946「バトル相手のユニットをホールド」）", () => {
+    const s = attack(line(["XG3-093:mn"], {}, { battle: [inst("SPEC-BP5", "b5"), inst("SPEC-BP5", "other"), inst("SPEC-L5", "l")] }), "XG3-093:mn", "SPEC-BP5:other");
+    expect(choiceIds(s)).toEqual(["SPEC-BP5:other"]);
+    const held = attack(line(["XG3-093:mn"], {}, { battle: [heldUnit("SPEC-BP5", "b5")] }), "XG3-093:mn", "SPEC-BP5:b5");
+    expect(held.pendingEffectChoice?.sourceCardId).not.toBe("XG3-093");
+  });
+
+  it("XG3-093:【ソニックプレッシャー】— レジストを持つユニットをホールドすれば、バトルで撃破されたときレジストできない（出典: atwiki/page-1946 カード評価「レジスト潰しに便利」・R-KW-RESIST-04。バイオライダーは【液化】でもアタック済みなのでバトルを行う）", () => {
+    const start = () => attack(line(["XG3-093:mn"], {}, { battle: [inst("RK-263", "bio")] }), "XG3-093:mn", "RK-263:bio");
+    // 見送ればレジストできる。
+    expect(registerOffered(skip(start()), "player2")).toBe(true);
+    const picked = pickAs(start(), "player1", "RK-263:bio");
+    expect(registerOffered(picked, "player2")).toBe(false);
+    const s = resolveAll(picked);
+    expect(lastBattleBps(s)).toEqual({ attacker: 3000, defender: 500 });
+    expect(zoneOf(s, "player2", "RK-263:bio")).toBe("discard");
   });
 
   it("XG3-093:【ソニックプレッシャー】— 2番目に出たとき（NC 不成立）は発動しない（出典: atwiki/page-1946「CN：1」）", () => {
