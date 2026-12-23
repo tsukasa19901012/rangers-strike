@@ -14,6 +14,7 @@
  * - `trackRk12UnitHolds`: このターン自軍ユニットがホールドされたかの記録（RK-240・RK-247。core/applyAction.ts の後処理）。
  * 継続効果の判定は rules/rk/rk12Fields.ts。構成は rules/rk/rk11UnitEffects.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -516,8 +517,9 @@ export const NEGATAROS_EFFECT_ID = "rk236_negataros_army";
 
 export function openRk12NegatarosOnRush(state: GameState, rusherId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
   if (state.phase !== "rush" || state.activePlayer !== rusherId) return state;
-  const rushed = findField(state, rusherId, rushedInstanceId);
-  if (!rushed || !isUnitCard(state, rushed.cardId) || !unitFeatures(state, rusherId, rushed).includes("警察")) return state;
+  // ラッシュされたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherId, rushedInstanceId);
+  if (!seen || !isUnitCard(state, seen.card.cardId) || !unitFeatures(seen.view, rusherId, seen.card).includes("警察")) return state;
   const ownerId = opponent(rusherId);
   const negataros = fieldCards(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "RK-236"));
   if (negataros.length === 0) return state;

@@ -151,3 +151,5 @@
 - 出典: `grnrngr/faq-card-1` RS-026 Q6・Q7・Q10、RS-036
 - Web: https://www.grnrngr.com/documents/rangersstrike/faq/card_1.html
 - 実装: ✅ 手動ラッシュ・効果ラッシュとも（誘発→モーフ→カウンター窓）。「ラッシュしたとき」の効果が選択待ちになった場合は、選択の解決後に窓を開く（`effectRushTriggerQueue` の windowOnly）
+- ラッシュしたユニットが自身の効果（RS-035【ティラノソニック】等）や先に解決した反応（RS-279【サイカッター】等）で場を離れていても、ほかのカードの「ラッシュしたとき」「ラッシュされたとき」は発動する（根拠: `atwiki/page-1294` A6 のモーフ、`atwiki/page-424` Q12 のカウンター。`rules/rushedUnitView.ts`。テスト: `sweep/rushReactionsAfterLeaveAllCards.test.ts`）。ラッシュされたユニットにしか効かないもの（RK-053・RK-293・RS-528・XG2-063）は、効く相手がいないので尋ねない
+- 「これをラッシュするとき、ラッシュエリアに出すかわりに…」（XG2-060・XG5-061〜063）を発動したときは、ラッシュされていないので反応しない（`atwiki/page-1768` Q1「ラッシュするかわりに」）

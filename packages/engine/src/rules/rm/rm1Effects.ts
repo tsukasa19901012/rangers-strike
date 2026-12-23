@@ -1,3 +1,4 @@
+import { rushedUnitView } from "../rushedUnitView";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * スペシャルメタルエディション RM-001〜RM-021（蒸着〜ギラン円盤）のカード固有の効果（cardSpec RM1-001-021 の監査）。
@@ -659,7 +660,8 @@ function ninjaCategoriesComplete(state: GameState): boolean {
 /** 自軍ユニットをラッシュしたとき（rules/onRushUnitEffects.ts applyPassiveRushTriggers）。 */
 export function openRm1OnUnitRushed(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
   if (state.phase !== "rush" || phasePlayerId !== rusherPlayerId) return state;
-  if (!findField(state, rusherPlayerId, rushedInstanceId)) return state;
+  // ラッシュしたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts。「すべてのユニット」のカテゴリは、いま場にあるユニットで見る）。
+  if (!rushedUnitView(state, rusherPlayerId, rushedInstanceId)) return state;
   const copies = rm1ResidentCount(state, rusherPlayerId, "RM-007");
   if (copies === 0 || !ninjaCategoriesComplete(state)) return state;
   let next = state;

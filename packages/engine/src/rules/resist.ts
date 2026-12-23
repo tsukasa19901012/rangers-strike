@@ -200,9 +200,30 @@ const AREA_ONLY_FIELDS = [
   "jointComboGrantsKept",
   "mountedOnInstanceId",
   "ridePausedOnInstanceId",
+  "bpSetValue",
+  "sizeOverride",
+  "sizeFromSync",
+  "spUntilLeave",
+  "electroBeamTurn",
+  "xg7Turn",
+  "tempDiscardAtTurnEnd",
+  "battleCommandReleaseCost",
 ] as const;
 
-function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number]): CardInstance {
+/** 常駐置き場にあるカードだけが持つ使用済み・期限の印。 */
+const RESIDENT_ONLY_FIELDS = ["residentActivatedThisRush", "shironLightUsedThisRush", "gegeruDiscardAtEnd"] as const;
+
+/**
+ * ウラ向きの印が残っていてはいけないゾーンか。ウラ向きはパワーゾーンのダメージ・常駐置き場のウラ向きのカード・重ねたカードと、捨札をウラ向きにしてシャッフルする
+ * 効果（RS-475・XG3-049）の選択の間だけ（除外は、除外したときの向きのまま）。2026-12-24 X の報告（12/22）: RK-203 で山札に戻した
+ * カードがウラ向きのままコマンドに置かれた。動かす効果ごとに外すのに加えて、行動のたびにここでも外す。
+ */
+function faceUpZone(zone: (typeof NON_UNIT_ZONES)[number], choosing: boolean): boolean {
+  if (zone === "discard") return !choosing;
+  return zone === "deck" || zone === "hand" || zone === "command";
+}
+
+function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number], faceUp: boolean): CardInstance {
   // 対局中のアクションごとにすべてのゾーンのカードを調べるので、配列のメソッドを使わずに見る（AREA_ONLY_FIELDS と同じ並び）。
   const hasAreaField =
     card.bpModifier !== undefined ||
@@ -214,16 +235,30 @@ function stripAreaState(card: CardInstance, zone: (typeof NON_UNIT_ZONES)[number
     card.jointComboGrants !== undefined ||
     card.jointComboGrantsKept !== undefined ||
     card.mountedOnInstanceId !== undefined ||
-    card.ridePausedOnInstanceId !== undefined;
+    card.ridePausedOnInstanceId !== undefined ||
+    card.bpSetValue !== undefined ||
+    card.sizeOverride !== undefined ||
+    card.sizeFromSync !== undefined ||
+    card.spUntilLeave !== undefined ||
+    card.electroBeamTurn !== undefined ||
+    card.xg7Turn !== undefined ||
+    card.tempDiscardAtTurnEnd !== undefined ||
+    card.battleCommandReleaseCost !== undefined;
+  const staleResident =
+    zone !== "operation" &&
+    (card.residentActivatedThisRush !== undefined || card.shironLightUsedThisRush !== undefined || card.gegeruDiscardAtEnd !== undefined);
+  const staleFaceDown = faceUp && card.faceDown === true;
   // コマンドゾーン以外ではホールド（横向き）という状態自体がない。
   const staleHold = zone !== "command" && (card.commandHeld || card.mothershipHold || card.paymentHeld);
   // レジストのホールドが残ったままコマンドゾーンへ来たカードはリリース状態で置く（R-ZONE-09）。
   const registerHeldInCommand = zone === "command" && card.registerHeld;
   // リリースされたコマンドには「支払い済み」の印は残らない。
   const releasedPayment = zone === "command" && card.paymentHeld && !card.commandHeld;
-  if (!hasAreaField && !staleHold && !registerHeldInCommand && !releasedPayment) return card;
+  if (!hasAreaField && !staleHold && !registerHeldInCommand && !releasedPayment && !staleResident && !staleFaceDown) return card;
   const cleared = { ...card };
   for (const f of AREA_ONLY_FIELDS) delete cleared[f];
+  if (staleResident) for (const f of RESIDENT_ONLY_FIELDS) delete cleared[f];
+  if (staleFaceDown) delete cleared.faceDown;
   if (releasedPayment) delete cleared.paymentHeld;
   if (staleHold || registerHeldInCommand) {
     delete cleared.commandHeld;
@@ -270,9 +305,10 @@ export function clearRegisterHoldOffField(state: GameState): GameState {
       if (cleanZones?.get(cards) === zone) continue;
       // 変わったカードが無ければ配列を作り直さない。
       let mapped: CardInstance[] | undefined;
+      const faceUp = faceUpZone(zone, !!next.pendingEffectChoice);
       for (let i = 0; i < cards.length; i += 1) {
         const c = cards[i]!;
-        const n = stripAreaState(c, zone);
+        const n = stripAreaState(c, zone, faceUp);
         if (mapped) mapped.push(n);
         else if (n !== c) {
           mapped = cards.slice(0, i);
@@ -280,7 +316,7 @@ export function clearRegisterHoldOffField(state: GameState): GameState {
         }
       }
       if (mapped) patch = { ...patch, [zone]: mapped };
-      else cleanZones?.set(cards, zone);
+      else if (faceUp || zone !== "discard" || !cards.some((c) => c.faceDown)) cleanZones?.set(cards, zone);
     }
     if (patch) next = { ...next, ...updatePlayer(next, pid, { ...player, ...patch }) };
   }

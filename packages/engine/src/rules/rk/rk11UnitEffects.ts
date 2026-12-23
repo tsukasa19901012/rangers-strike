@@ -10,6 +10,7 @@
  * - `collectRk11TurnEndQueue` / `openRk11TurnEndEntry`: RK-216・RK-218・RK-221・RK-222 で得た「ターンを終えるとき」（rules/turnEndingEffects.ts）。
  * 継続効果の判定（RK-215 の BP・SP1・RK-217・RK-220・RK-224・RK-225・RK-217／218 の※）は rules/rk/rk11Fields.ts。構成は rules/rk/rk10UnitEffects.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { categorySetsMatch } from "../categoryMatch";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
@@ -615,7 +616,7 @@ function isAlbiroach(state: Pick<GameState, "definitions">, cardId: string): boo
 
 export function openRk11UndeadMasterOnRush(state: GameState, rusherId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
   if (state.phase !== "rush" || state.activePlayer !== rusherId || phasePlayerId !== rusherId) return state;
-  const rushed = fieldCards(state, rusherId).find((c) => c.instanceId === rushedInstanceId);
+  const rushed = rushedUnitView(state, rusherId, rushedInstanceId)?.card;
   if (!rushed || !isAlbiroach(state, rushed.cardId)) return state;
   const jokers = fieldCards(state, rusherId).filter((c) => isSameCardIdentity(c.cardId, "RK-220"));
   if (jokers.length === 0) return state;

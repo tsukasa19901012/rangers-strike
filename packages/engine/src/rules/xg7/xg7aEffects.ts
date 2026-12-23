@@ -1,3 +1,4 @@
+import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
@@ -668,9 +669,12 @@ function hasCross(card: CardInstance): boolean {
 }
 
 export function openXg7aOnUnitRushed(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
-  const rushed = findField(state, rusherPlayerId, rushedInstanceId);
-  if (!rushed || !isUnitCard(state, rushed.cardId)) return state;
-  const features = unitFeatures(state, rusherPlayerId, rushed);
+  // ラッシュされたユニットが先に場を離れていても反応する（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen || !isUnitCard(state, seen.card.cardId)) return state;
+  const rushed = seen.card;
+  const features = unitFeatures(seen.view, rusherPlayerId, rushed);
+  const small = rk1IsSmallNow(seen.view, rushed);
   let next = state;
   if (features.includes("レッド")) {
     for (const pid of ["player1", "player2"] as const) {
@@ -680,7 +684,7 @@ export function openXg7aOnUnitRushed(state: GameState, rusherPlayerId: PlayerId,
       }
     }
   }
-  if (features.includes("忍者") && rk1IsSmallNow(next, rushed) && !hasCross(rushed)) {
+  if (features.includes("忍者") && small && !hasCross(rushed)) {
     const holder = opponent(rusherPlayerId);
     for (const card of next.players[holder].hand.filter((c) => isCard(c.cardId, "XG7-020"))) {
       next = openAfter(

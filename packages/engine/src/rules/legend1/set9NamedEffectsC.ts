@@ -7,6 +7,7 @@
  *   ジョイントコンビネーション R）は、それぞれの処理から呼ぶ。
  * 構成は rules/legend1/set8NamedEffectsC.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { unitFeatures } from "../addedFeatures";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { canonicalCardName, getJointRNamedEffect, getUnitEffectBlock } from "@rangers-strike/cards";
@@ -575,9 +576,11 @@ export function trySet9COnUnitRushed(
   const rusher = state.players[rusherPlayerId];
   const cannons = [...rusher.rush, ...rusher.battle].filter((c) => c.cardId === "RS-656" && c.instanceId !== rushedInstanceId);
   if (cannons.length === 0) return state;
-  const rushed = rusher.rush.find((c) => c.instanceId === rushedInstanceId);
-  if (!rushed || !isUnitNow(state, rusherPlayerId, rushed) || !unitFeatures(state, rusherPlayerId, rushed).includes("人型")) return state;
-  const bp = effectiveBp(state, rusherPlayerId, rushed);
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen) return state;
+  const rushed = seen.card;
+  if (!isUnitNow(seen.view, rusherPlayerId, rushed) || !unitFeatures(seen.view, rusherPlayerId, rushed).includes("人型")) return state;
+  const bp = effectiveBp(seen.view, rusherPlayerId, rushed);
   if (bp < 6000) return state;
   let next = state;
   // キャノン1体ごとに発動する（R-CONT-01）。
@@ -633,7 +636,7 @@ function openAllStarBuster(
 CHOICE_RESOLVERS[ALL_STAR_BUSTER_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const rushedId = pending.selectedInstanceIds?.[0];
-  const rushed = rushedId ? findCardInField(state, rushedId)?.card : undefined;
+  const rushed = rushedId ? rushedUnitView(state, playerId, rushedId)?.card : undefined;
   const found = findCardInField(state, instanceId);
   if (!found) return { error: "invalid_target" };
   const leave = applyUnitLeave(close(state, pending), instanceId, "discard", pending.phasePlayerId);

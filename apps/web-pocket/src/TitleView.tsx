@@ -3,7 +3,7 @@
 // desktop pointer gives hover (focus) and click (onPress) to every button.
 import { createSignal, For, Index, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { fitLine, START_STEP_LABELS, startOrder, type AppController, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
+import { fitLine, START_STEP_LABELS, startOrder, titleFit, type AppController, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import type { Lobby } from "./lobby";
 import { OnlineView } from "./OnlineView";
@@ -71,7 +71,10 @@ export function TitleView(props: Props) {
     const deck = which ? choices().find((d) => d.id === settings()[which]) : undefined;
     return deck ? (deck.custom ? "custom" : "starter") : null;
   };
-  const records = () => (props.view(), c.matchRecords().slice(0, 4));
+  const notice = () => (props.view(), c.notice);
+  // On a low screen the heading, then 最近の対戦, give way to the settings and the three buttons (client-core titleFit).
+  const fit = () => (props.view(), titleFit(props.height, c.matchRecords().length, !!c.notice));
+  const records = () => (props.view(), c.matchRecords().slice(0, fit().records));
   // Fixed widths for a desktop window, narrowed to fit a phone held upright.
   const panelW = () => pickerPanelW(props.width);
   const pickerW = () => pickerListW(props.width);
@@ -89,11 +92,28 @@ export function TitleView(props: Props) {
   };
 
   return (
-    <View class="w-full h-full flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#0f1b33] to-[#04070d]">
-      <Text class="text-xl text-sky-300 font-bold">レンジャーズストライク</Text>
-      <Text class="text-sm text-slate-400">{`全カード（${engine.deckApi.cards.length}枚）— CPU対戦（Lv1〜6）・対人戦`}</Text>
+    <View
+      class={
+        fit().compact
+          ? "w-full h-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#0f1b33] to-[#04070d]"
+          : "w-full h-full flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#0f1b33] to-[#04070d]"
+      }
+    >
+      <Show when={fit().heading}>
+        <Text class="text-xl text-sky-300 font-bold">レンジャーズストライク</Text>
+      </Show>
+      <Show when={fit().subtitle}>
+        <Text class="text-sm text-slate-400">{`全カード（${engine.deckApi.cards.length}枚）— CPU対戦（Lv1〜7）・対人戦`}</Text>
+      </Show>
 
-      <View class="flex-col gap-4 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg" style={{ width: panelW() }}>
+      <View
+        class={
+          fit().compact
+            ? "flex-col gap-3 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg"
+            : "flex-col gap-4 p-[20] rounded-[16] bg-[#111a2e] border border-[#25324d] shadow-lg"
+        }
+        style={{ width: panelW() }}
+      >
         <Text class="text-xs text-slate-400 font-bold">対戦設定</Text>
         <SelectButton label="あなたのデッキ" width={panelW() - 40} value={nameOf(settings().humanDeck)} onPress={() => openPicker("humanDeck")} />
         <SelectButton label="CPUのデッキ" width={panelW() - 40} value={nameOf(settings().cpuDeck)} onPress={() => openPicker("cpuDeck")} />
@@ -159,7 +179,7 @@ export function TitleView(props: Props) {
         </View>
       </View>
 
-      <View class="flex-col gap-3 items-center" style={{ width: panelW() }}>
+      <View class={fit().compact ? "flex-col gap-2 items-center" : "flex-col gap-3 items-center"} style={{ width: panelW() }}>
         <View
           focusable
           onPress={() => {
@@ -190,8 +210,8 @@ export function TitleView(props: Props) {
         >
           <Text class="text-sm text-slate-100">対人戦（オンライン）</Text>
         </View>
-        <Show when={c.notice}>
-          <Text class="text-sm text-amber-300">{(props.view(), c.notice)}</Text>
+        <Show when={notice()}>
+          <Text class="text-sm text-amber-300">{notice()}</Text>
         </Show>
       </View>
 
@@ -273,6 +293,7 @@ export function TitleView(props: Props) {
                 decks={listed().map((d) => ({ id: d.id, name: d.custom ? d.name.replace(/^自作: /, "") : d.name }))}
                 currentId={picking() ? settings()[picking()!] : null}
                 width={pickerW()}
+                screenH={props.height}
                 onBack={() => setKind(null)}
                 onPick={pick}
               />

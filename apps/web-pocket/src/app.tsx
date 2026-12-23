@@ -22,6 +22,7 @@ import {
   hitTestGui,
   input,
   isPortrait,
+  portraitMinHeight,
   CPU,
   HUMAN,
   webPileRect,
@@ -76,7 +77,7 @@ type HostAction = {
   qr?: { bits: string; size: number; caption: string; name: string; sub: string; url: string; file: string };
 };
 /** Commands to the host: the pointer cursor, where to show text inputs, and the buttons it presses itself. */
-type HostCommand = { type: "rs.cursor"; pointer: boolean } | { type: "rs.fields"; fields: HostField[] } | { type: "rs.actions"; actions: HostAction[] };
+type HostCommand = { type: "rs.cursor"; pointer: boolean } | { type: "rs.fields"; fields: HostField[] } | { type: "rs.actions"; actions: HostAction[] } | { type: "rs.minHeight"; height: number };
 
 /**
  * Keys (host/host.js maps them to these buttons): arrows move over cards,
@@ -572,6 +573,15 @@ export default function App() {
       actionsKey = aKey;
       overlay.send({ type: "rs.actions", actions });
     }
+  };
+  // A phone held upright: the least logical height of this screen; the host scales the page down below it.
+  let minHeight = 0;
+  const syncMinHeight = () => {
+    const v = view();
+    const height = portraitMinHeight(v.gui ? "match" : v.editor ? "editor" : "other");
+    if (height === minHeight) return;
+    minHeight = height;
+    overlay.send({ type: "rs.minHeight", height });
   };
   let pressed: PointerEvent | null = null;
   let hoverKey = "";
@@ -1358,6 +1368,7 @@ export default function App() {
     pollCardArt();
     if (changed) refresh();
     syncFields();
+    syncMinHeight();
   });
 
   return (
@@ -1437,6 +1448,7 @@ export default function App() {
               heading={menu.heading}
               decks={menu.decks.map((d) => ({ id: String(d.index), name: d.name }))}
               width={pickerListW(size().width)}
+              screenH={size().height}
               empty={menu.empty}
               onBack={builderMenuClose}
               onPick={(deck) => builderMenuPick(Number(deck.id))}

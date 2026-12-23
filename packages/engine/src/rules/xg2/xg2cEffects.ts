@@ -1,3 +1,4 @@
+import { cancelRushReactions } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
@@ -947,7 +948,7 @@ registerXg2Choice(SPADE_EFFECT_ID, {
     const id = pending.sourceInstanceId;
     const zone = id ? zoneOfField(next, playerId, id) : undefined;
     if (id && zone) {
-      next = exileFieldUnit(next, playerId, id, pending.phasePlayerId);
+      next = exileFieldUnit(cancelRushReactions(next, id), playerId, id, pending.phasePlayerId);
       next = patchPlayer(next, playerId, (p) => addTurnRuleModifier(p, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG2-060" }));
       next = patchPlayer(next, opponent(playerId), (p) => addNextTurnRuleModifier(p, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG2-060" }));
     }

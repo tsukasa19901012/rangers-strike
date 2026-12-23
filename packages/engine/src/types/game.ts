@@ -1810,7 +1810,7 @@ export type EffectRushTrigger = {
    * （RS-433 ネコマル等。rules/onRushUnitEffects.ts runDeferredOtherRushSteps）。
    */
   otherRushSteps?: {
-    steps: Array<"ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a">;
+    steps: Array<"ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a" | "vrv_master" | "moto_sharian" | "super_radar">;
     cardId: string;
     zone: "rush" | "battle";
     viaEffect: boolean;

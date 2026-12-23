@@ -1,6 +1,6 @@
 import type { GameState, PlayerId } from "../types/game";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
-import { battlePositionAfterMove } from "./combo";
+import { battlePositionAfterMove, resolveAllyEnterTriggersAfterLeave } from "./combo";
 
 /**
  * 効果でバトルエリアに出たユニットの「バトルエリアに出たとき」の効果。
@@ -35,7 +35,16 @@ export function drainEffectEnteredBattle(state: GameState, isBlocked: (s: GameSt
     next = { ...next, effectEnteredBattleQueue: rest.length > 0 ? rest : undefined };
     const battle = next.players[entry!.playerId].battle;
     const card = battle.find((c) => c.instanceId === entry!.instanceId);
-    if (!card) continue;
+    if (!card) {
+      // 出たときの処理の途中で自分を場から離していても、ほかのカードの「自軍ユニットがバトルエリアに出たとき」は解決する（R-RES-03）。
+      if (!entry!.resumeFrom) continue;
+      const triggers = resolveAllyEnterTriggersAfterLeave(next, entry!.playerId, entry!.instanceId, entry!.resumeFrom);
+      next = { ...triggers.state, log: triggers.logs.length > 0 ? [...triggers.state.log, ...triggers.logs] : triggers.state.log };
+      if (next.pendingEffectChoice && triggers.enterResumeFrom) {
+        next = { ...next, effectEnteredBattleQueue: [{ ...entry!, resumeFrom: triggers.enterResumeFrom }, ...(next.effectEnteredBattleQueue ?? [])] };
+      }
+      continue;
+    }
     const before = entry!.battleBeforeEnterInstanceIds
       .map((id) => battle.find((c) => c.instanceId === id))
       .filter((c): c is NonNullable<typeof c> => !!c);

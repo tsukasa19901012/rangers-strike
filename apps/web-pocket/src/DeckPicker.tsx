@@ -3,9 +3,7 @@
 // Built from focusable views: the framework's pointer and d-pad move focus and press.
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { fitLine } from "@rangers-strike/client-core";
-
-export const PICKER_PAGE = 12;
+import { fitLine, PICKER_TWO_COLUMNS_W, pickerPageSize } from "@rangers-strike/client-core";
 
 /** Window widths: the first step (two big buttons) and a deck list, narrowed to fit a phone held upright. */
 export const pickerPanelW = (width: number) => Math.min(480, width - 32);
@@ -44,8 +42,8 @@ export function PickerWindow(props: { title: string; width: number; screenW: num
 }
 
 /**
- * One kind of deck as a grid of buttons: 「‹ 戻る」 and the heading, the decks 12 to a page
- * (the chosen one lit), and ‹ 前へ / 次へ › when there is more than a page.
+ * One kind of deck as a grid of buttons: 「‹ 戻る」 and the heading, the decks a page at a time: as many
+ * as fit the screen, at most 12 (the chosen one lit), and ‹ 前へ / 次へ › when there is more than a page.
  */
 export function DeckListStep(props: {
   heading: string;
@@ -53,15 +51,20 @@ export function DeckListStep(props: {
   currentId?: string | null;
   /** Window width (the list fills it, less the padding). */
   width: number;
+  screenH: number;
   /** Shown in place of the grid when there are no decks. */
   empty?: string;
   onBack: () => void;
   onPick: (deck: PickerDeck) => void;
 }) {
   const start = props.decks.findIndex((d) => d.id === props.currentId);
-  const [page, setPage] = createSignal(Math.max(0, Math.floor(start / PICKER_PAGE)));
-  const pages = () => Math.max(1, Math.ceil(props.decks.length / PICKER_PAGE));
-  const deckW = () => (props.width < 600 ? props.width - 40 : 356);
+  const perPage = () => pickerPageSize(props.width, props.screenH);
+  // The first deck of the page: turning the phone changes how many fit, not where the list is.
+  const [first, setFirst] = createSignal(Math.max(0, start));
+  const page = () => Math.floor(first() / perPage());
+  const setPage = (n: number) => setFirst(n * perPage());
+  const pages = () => Math.max(1, Math.ceil(props.decks.length / perPage()));
+  const deckW = () => (props.width < PICKER_TWO_COLUMNS_W ? props.width - 40 : 356);
   return (
     <>
       <View class="flex-row items-center gap-3">
@@ -70,7 +73,7 @@ export function DeckListStep(props: {
       </View>
       <Show when={props.decks.length > 0} fallback={<Text class="text-sm text-slate-400">{props.empty ?? ""}</Text>}>
         <View class="flex-row flex-wrap gap-2">
-          <For each={props.decks.slice(page() * PICKER_PAGE, (page() + 1) * PICKER_PAGE)}>
+          <For each={props.decks.slice(page() * perPage(), (page() + 1) * perPage())}>
             {(deck) => {
               const current = () => props.currentId === deck.id;
               // A long name (a starter's full title plus 「改」) is cut with 「…」 to stay inside its button.

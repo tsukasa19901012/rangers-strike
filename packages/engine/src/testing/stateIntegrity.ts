@@ -8,6 +8,8 @@
  *  - 相手の側に移らない（「持ち主の」）
  *  - ダメージの数とパワーゾーンのウラ向きの枚数が同じだけ動く（R-DMG-01。前から合わない盤面と、負けが決まった盤面は見ない）
  *  - コマンドゾーンが5枚を超えない（R-ZONE-08）
+ *  - ウラ向きなのはパワーゾーンのダメージと重ねたカードだけ（場・手札・捨札・コマンドに、ウラ向きの印が付いたまま移らない）。
+ *    2026-12-09 X の報告「なぜかバトルエリアでカードが裏向きになって、カードが見えなくなる」の見張り
  */
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 
@@ -49,6 +51,11 @@ export function integrityProblems(before: GameState, after: GameState): string[]
     const dFd = fd(after) - fd(before);
     const dDamage = after.players[player].damage - before.players[player].damage;
     if (dFd !== dDamage && fd(before) === before.players[player].damage && !after.winner) out.push(`${player} のダメージ ${before.players[player].damage}→${after.players[player].damage} とウラ向きのパワー ${fd(before)}→${fd(after)} が合わない`);
+    // 捨札をウラ向きにしてシャッフルする効果（RS-389・RS-475・XG3-049）は、もう捨札にあったカードなので数えない。
+    for (const zone of ["battle", "rush", "command", "hand", "discard", "deck", "operation"] as const) {
+      const was = new Set(before.players[player][zone].filter((c) => c.faceDown || zone === "discard").map((c) => c.instanceId));
+      for (const c of after.players[player][zone]) if (c.faceDown && !was.has(c.instanceId)) out.push(`${c.instanceId} がウラ向きのまま ${player}.${zone} にある`);
+    }
     if (after.players[player].command.length > 5 && after.players[player].command.length > before.players[player].command.length) out.push(`${player} のコマンドゾーンが${after.players[player].command.length}枚`);
   }
   return out;

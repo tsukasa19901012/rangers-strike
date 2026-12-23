@@ -1,3 +1,4 @@
+import { isRushReplacingCard, isRushReplacingChoice } from "./rushedUnitView";
 import { openXg1cMantisOnEnemyRush } from "./xg1/xg1cEffects";
 import { applyXg2OnUnitRushed } from "./xg2/xg2Effects";
 import { openRm2MotoSharian } from "./rm/rm2Effects";
@@ -144,6 +145,7 @@ export function applyOnRushUnitEffects(
   const radarApplies = superRadarAppliesOnRush(state, ownerPlayerId, instanceId);
   if (
     radarApplies &&
+    !isRushReplacingCard(found.card.cardId) &&
     !suppressSelf &&
     options.rushTriggerOrder === undefined &&
     getOnRushNamedEffect(found.card.cardId) &&
@@ -295,7 +297,10 @@ export function applyOnRushUnitEffects(
   const raptors = Math.max(1, nextState.players[ownerPlayerId].operation.filter((c) => c.cardId === "RS-180").length);
   for (let i = 0; i < raptors; i += 1) runOrDefer("ride_raptor");
   // RS-299 VRVマスター【乗ってみないか？】: 自分が S ユニットをラッシュするたび。
-  nextState = applyVrvMasterOnRush(nextState, ownerPlayerId, instanceId);
+  // 「ラッシュエリアに出すかわりに…」を発動するかの選択が開いていれば、下の3つも選択のあとで処理する（発動したらラッシュされていない）。
+  const replacing = isRushReplacingChoice(nextState.pendingEffectChoice, instanceId);
+  if (replacing) deferred.push("vrv_master");
+  else nextState = applyVrvMasterOnRush(nextState, ownerPlayerId, instanceId);
   nextState = cut(nextState);
 
   const noteOther = resolveNoteOtherOnRushEffects(
@@ -310,13 +315,15 @@ export function applyOnRushUnitEffects(
   nextState = cut(nextState);
 
   // RM-028 モトシャリアン ※（パワーゾーンでオモテ向きの間、「宇宙刑事」の自軍ユニットをラッシュしたとき、出してもよい。rules/rm/rm2Effects.ts）。
-  nextState = openRm2MotoSharian(nextState, ownerPlayerId, instanceId);
+  if (replacing) deferred.push("moto_sharian");
+  else nextState = openRm2MotoSharian(nextState, ownerPlayerId, instanceId);
   nextState = cut(nextState);
 
   runOrDefer("bandora");
   runOrDefer("zubazuban");
   // 第7弾 RS-433 ネコマル（※常駐）・RS-437 白熱する実況等（rules/legend1/set7NamedEffectsA.ts）。
   runOrDefer("set7a");
+  if (replacing && radarApplies) deferred.push("super_radar");
   if (deferred.length > 0) nextState = deferOtherRushSteps(nextState, ctx, zone, deferred);
 
   // XG6-046【ゲキジョウバン】: 手札からラッシュしたとき（rules/xg6/xg6cEffects.ts）。
@@ -326,7 +333,7 @@ export function applyOnRushUnitEffects(
   }
 
   // RS-124 超電子レーダー（「ラッシュしたとき」。戻すパワーを持ち主が選ぶ選択を開くことがあるので最後に処理する）。
-  if (options.rushTriggerOrder !== "super_radar_first") {
+  if (options.rushTriggerOrder !== "super_radar_first" && !replacing) {
     const radar = applySuperRadarOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
     nextState = radar.state;
     logs.push(...radar.logs);
@@ -348,7 +355,7 @@ export function applyOnRushUnitEffects(
 }
 
 /** 他のカードの「ラッシュしたとき」の誘発（ラッシュしたユニット自身の効果の選択が済むまで待てるもの）。 */
-export type OtherRushStep = "ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a";
+export type OtherRushStep = "ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a" | "vrv_master" | "moto_sharian" | "super_radar";
 type OtherRushContext = { ownerPlayerId: PlayerId; instanceId: string; cardId: string; phasePlayerId: PlayerId; viaEffect: boolean };
 
 /** RS-180 ライドラプターは「自軍コマンドをホールドして」ラッシュしたときだけ（効果ラッシュでは発動しない）。 */
@@ -367,6 +374,12 @@ function runOtherRushStep(state: GameState, step: OtherRushStep, ctx: OtherRushC
       return { state: applyBandoraHeldCommandDiscard(state, ctx.ownerPlayerId, ctx.cardId, ctx.instanceId), logs: [] };
     case "zubazuban":
       return { state: tryZubazubanOnAllyRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId), logs: [] };
+    case "vrv_master":
+      return { state: applyVrvMasterOnRush(state, ctx.ownerPlayerId, ctx.instanceId), logs: [] };
+    case "moto_sharian":
+      return { state: openRm2MotoSharian(state, ctx.ownerPlayerId, ctx.instanceId), logs: [] };
+    case "super_radar":
+      return applySuperRadarOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId);
     case "set7a":
       return { state: applySet7AOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId), logs: [] };
   }

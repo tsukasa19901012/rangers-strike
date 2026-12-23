@@ -423,6 +423,11 @@ describe("RK-203 仮面ライダーファイズAF", () => {
     expect(zoneOf(s, "player1", "RK-203:af")).toBe("rush");
   });
 
+  it("RK-203: 【アクセルモード】で山札に戻したカードにはウラ向きの印が残らない（残ると、XG4-004 副長ゼルモダ等で山札から直接出したときに、場でも裏のまま描かれる。X の報告 2026-12-09「なぜかバトルエリアでカードが裏向きになって、カードが見えなくなる」）", () => {
+    const s = settle(pick(won(), "TST-OP:s1"));
+    expect(s.players.player1.deck.at(-1)).toEqual({ instanceId: "TST-OP:s1", cardId: "TST-OP" });
+  });
+
   it("RK-203: 【アクセルモード】で戻ったファイズAF は、もう一度バトルエリアに出れば別の敵軍ユニットにアタックでき、そのアタックは通る（2026-12-14 報告 2GVJj8NW。出典: atwiki/page-873 カード評価「ゲゲルと組み合わせることで…撃破しながら最後にストライク」）", () => {
     let s = battlePhase(
       { battle: [inst("RK-203", "af")], operation: [resident("RK-021", "cu", STACK)], deck: deckCards(3) },

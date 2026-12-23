@@ -8,6 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { battleNeighbors } from "../battleLine";
@@ -25,7 +26,7 @@ import type {
 } from "../../types/game";
 import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { fieldCategories, cardName, effectiveBp, getDefinition, parsePowerCost, unitSizeOf } from "../../core/catalog";
+import { fieldCategories, cardName, effectiveBp, getDefinition, hasOperationEffect, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { namesWithAliases } from "../../core/cardNames";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
@@ -503,6 +504,16 @@ CHOICE_RESOLVERS[TROPICAL_DANCE_EFFECT_ID] = (state, playerId, instanceId) => {
 /** 選び終えたら、戻したユニットの「ラッシュエリアに戻るたび」（RS-441【コサックダンス】）を処理する。 */
 function finishTropicalDance(state: GameState, pending: PendingEffectChoice): GameState {
   const returned = pending.set7aMeta?.queue ?? [];
+  // 出たときの残りの効果（RS-029【勇気の魔法】）と「戻るたび」（RS-441【コサックダンス】のホールド）は、ターンプレイヤーが
+  // 順番を決められる（R-SIM-01）。ホールド状態の自軍コマンドがなければ【勇気の魔法】は空振りするので、「戻るたび」を先に解決する。
+  const player = state.players[pending.playerId];
+  if (hasOperationEffect(player, "courage_magic", state.definitions) && !player.command.some((c) => c.commandHeld)) {
+    const closed: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
+    const nested = afterUnitsReturnedToRush(closed, pending.playerId, returned, pending.phasePlayerId);
+    if (nested.pendingEffectChoice) {
+      return pending.resumeChoice ? { ...nested, pendingEffectChoice: appendResume(nested.pendingEffectChoice, pending.resumeChoice) } : nested;
+    }
+  }
   const finished = finish(state, pending);
   return afterUnitsReturnedToRush(finished, pending.playerId, returned, pending.phasePlayerId);
 }
@@ -539,8 +550,8 @@ export function afterUnitsReturnedToRush(
   const choice = cossackReturnChoice(state, playerId, queue, phasePlayerId);
   if (!choice) return state;
   if (state.pendingEffectChoice) {
-    // 開いている選択の後に処理する。
-    return { ...state, pendingEffectChoice: { ...state.pendingEffectChoice, resumeChoice: choice } };
+    // 開いている選択（と、その後に待っている選択）の後に処理する。
+    return { ...state, pendingEffectChoice: appendResume(state.pendingEffectChoice, choice) };
   }
   return openEffectChoice(state, choice);
 }
@@ -1264,11 +1275,13 @@ export function applySet7AOnRush(
 
 function openNekomaru(state: GameState, ownerPlayerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
   if (state.phase !== "rush" || state.activePlayer !== ownerPlayerId) return state;
-  const unit = fieldUnits(state, ownerPlayerId).find((c) => c.instanceId === instanceId);
+  // ラッシュしたユニットが自身の「ラッシュしたとき」で場を離れていても、ラッシュした事実は残る（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, ownerPlayerId, instanceId);
+  const unit = seen && fieldUnits(seen.view, ownerPlayerId).find((c) => c.instanceId === instanceId);
   if (!unit) return state;
   const op = state.players[ownerPlayerId].operation.find((c) => {
     const m = cardTextOf(state, c.cardId).match(NEKOMARU_RE);
-    return !!m && hasFeature(state, ownerPlayerId, unit, m[1]!);
+    return !!m && hasFeature(seen.view, ownerPlayerId, unit, m[1]!);
   });
   if (!op) return state;
   const ids = state.players[ownerPlayerId].hand.map((c) => c.instanceId);

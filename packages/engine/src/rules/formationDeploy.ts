@@ -1,7 +1,7 @@
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { cardName } from "../core/catalog";
 import { unitFeatures } from "./addedFeatures";
-import { findInZone } from "../core/helpers";
+import { rushedUnitView } from "./rushedUnitView";
 import { buildLogEntry } from "../log/formatLog";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { registerChoiceRefresher } from "./choiceRefreshers";
@@ -30,11 +30,13 @@ export function tryFormationDeployOnRush(
   phasePlayerId: PlayerId,
 ): { state: GameState; logs: string[] } {
   const player = state.players[rusherPlayerId];
-  const rushed = findInZone(player, "rush", rushedInstanceId)?.card;
-  if (!rushed) return { state, logs: [] };
+  // ラッシュしたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen) return { state, logs: [] };
+  const rushed = seen.card;
 
   // 効果で追加された特徴（RS-203【デウス遺伝子】の「航空機」等）も含める（faq-card-5 RS-296 Q4）。
-  if (!unitFeatures(state, rusherPlayerId, rushed).includes("航空機")) return { state, logs: [] };
+  if (!unitFeatures(seen.view, rusherPlayerId, rushed).includes("航空機")) return { state, logs: [] };
 
   const rushedName = cardName(state.definitions, rushed.cardId);
   const carriers = player.rush.filter((c) => c.instanceId !== rushedInstanceId && cardHasFormationDeploy(c.cardId));

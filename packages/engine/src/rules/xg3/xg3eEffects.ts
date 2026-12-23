@@ -1,3 +1,4 @@
+import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
@@ -233,9 +234,11 @@ const HARDOCK_EFFECT_ID = "xg3088_hardock_shocker";
 const HARDOCK_HOLD_EFFECT_ID = "xg3088_hardock_shocker_hold";
 
 UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) => {
-  const rushed = fieldUnits(state, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
+  // ラッシュされたユニットが先に場を離れていても出せる（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  const rushed = seen && fieldUnits(seen.view, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || unitOnlySize(state.definitions, rushed) !== "S") return state;
-  const ctx = { state, playerId: rusherPlayerId };
+  const ctx = { state: seen.view, playerId: rusherPlayerId };
   if (!cardHasKeyword(state.definitions, rushed.cardId, "register", ctx) && !cardHasKeyword(state.definitions, rushed.cardId, "wing", ctx)) return state;
   const ownerId = opponent(rusherPlayerId);
   return openHardock(state, ownerId, rusherPlayerId, rushedInstanceId, phasePlayerId, state.players[ownerId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG3-088")).map((c) => c.instanceId));
@@ -912,7 +915,7 @@ function sanagiIds(state: GameState, playerId: PlayerId): string[] {
 // （core/createGame.ts・core/legalActions.ts の battlePhaseSkippedThisTurn。XG2-0xx オルゴールと同じ仕組み）。
 const INAZUMAN_SKIP_EFFECT_ID = "xg3101_skip_battle";
 UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId) => {
-  const rushed = state.players[rusherPlayerId].rush.find((c) => c.instanceId === rushedInstanceId);
+  const rushed = rushedUnitView(state, rusherPlayerId, rushedInstanceId)?.card;
   if (!rushed || !isSameCardIdentity(rushed.cardId, "XG3-101")) return state;
   const turnPlayer = turnPlayerOf(state);
   if (turnPlayer === rusherPlayerId) return state;

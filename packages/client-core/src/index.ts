@@ -23,6 +23,7 @@ export * from "./view/gui";
 export * from "./view/tileBadges";
 export * from "./view/cardFields";
 export * from "./view/webGui";
+export * from "./view/shortScreen";
 export * from "./input/devices";
 export * from "./app/share";
 export * from "./app/boardDraft";

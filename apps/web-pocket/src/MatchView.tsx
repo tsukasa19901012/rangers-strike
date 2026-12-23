@@ -488,14 +488,21 @@ function swapLabel(width: number): string {
   return width >= 12 * 5 + 4 ? "入れ替え元" : "入替元";
 }
 
+/**
+ * One badge. A component, not a helper called with the badge's value: a <Show> child runs once, so the helper kept the
+ * first BP and the first place (2026-12-24: on a phone the badges stayed behind when the page's height changed).
+ */
+function SmallBadge(props: { badge: TileBadge; box: string; cls: string }) {
+  return (
+    <View class={props.box} style={at(props.badge.rect)}>
+      <ScaledText cls={props.cls} text={props.badge.text} px={props.badge.px} />
+    </View>
+  );
+}
+
 /** The badges of a small card (client-core smallTileBadges): the same colours as on a larger one. */
 function SmallBadges(props: { tile: GuiTile; rect: Box; gap: number; covered: boolean }) {
   const badges = () => smallTileBadges(props.tile, props.rect, props.gap, props.covered);
-  const one = (badge: TileBadge, box: string, cls: string) => (
-    <View class={box} style={at(badge.rect)}>
-      <ScaledText cls={cls} text={badge.text} px={badge.px} />
-    </View>
-  );
   return (
     <>
       <Show when={badges().stack}>
@@ -508,9 +515,9 @@ function SmallBadges(props: { tile: GuiTile; rect: Box; gap: number; covered: bo
           </View>
         )}
       </Show>
-      <Show when={badges().ride}>{(ride) => one(ride(), "absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]", "text-xs text-white font-bold")}</Show>
-      <Show when={badges().sub}>{(sub) => one(sub(), "absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]", "text-xs text-white font-bold")}</Show>
-      <Show when={badges().sp}>{(sp) => one(sp(), "absolute flex-row items-center justify-center rounded-[3] bg-[#fbbf24] border border-amber-100", "text-xs text-slate-950 font-bold")}</Show>
+      <Show when={badges().ride}>{(ride) => <SmallBadge badge={ride()} box="absolute flex-row items-center justify-center bg-[#0e7490e0] rounded-[3]" cls="text-xs text-white font-bold" />}</Show>
+      <Show when={badges().sub}>{(sub) => <SmallBadge badge={sub()} box="absolute flex-row items-center justify-center bg-[#000000c0] rounded-[3]" cls="text-xs text-white font-bold" />}</Show>
+      <Show when={badges().sp}>{(sp) => <SmallBadge badge={sp()} box="absolute flex-row items-center justify-center rounded-[3] bg-[#fbbf24] border border-amber-100" cls="text-xs text-slate-950 font-bold" />}</Show>
     </>
   );
 }

@@ -4,6 +4,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts・xg7bEffects.ts の共通部品を使う。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { xg7GameStartResume } from "./xg7GameStartResume";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -437,9 +438,10 @@ CHOICE_SKIPPERS[CYCLONE_EFFECT_ID] = () => ({ error: "xg7055_handled_by_attack" 
 const LUNA_EFFECT_ID = "xg7056_luna";
 
 export function openXg7cOnUnitRushed(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
-  const rushed = findField(state, rusherPlayerId, rushedInstanceId);
-  if (!rushed || !isUnitCard(state, rushed.cardId) || !rk1IsSmallNow(state, rushed)) return state;
-  if (!unitFeatures(state, rusherPlayerId, rushed).includes("男")) return state;
+  // ラッシュされたユニットが先に場を離れていても出せる（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
+  if (!seen || !isUnitCard(state, seen.card.cardId) || !rk1IsSmallNow(seen.view, seen.card)) return state;
+  if (!unitFeatures(seen.view, rusherPlayerId, seen.card).includes("男")) return state;
   const holder = opponent(rusherPlayerId);
   let next = state;
   for (const card of next.players[holder].hand.filter((c) => isCard(c.cardId, "XG7-056"))) {

@@ -871,7 +871,10 @@ CHOICE_RESOLVERS[ACCEL_MODE_EFFECT_ID] = (state, playerId, instanceId) => {
     return {
       ...p,
       operation: p.operation.map((o) => (o.instanceId === op.instanceId ? { ...o, stackedCards: (o.stackedCards ?? []).filter((c) => c.instanceId !== instanceId) } : o)),
-      deck: [...p.deck, card],
+      // 山札に戻したカードは場での状態（ウラ向き）を持たない。以前はウラ向きの印が残り、
+      // 山札から直接出す・加える効果（XG4-004 副長ゼルモダ・RS-177・RS-349 等）で動かすと、場や手札でも裏のまま描かれた
+      // （X の報告 2026-12-09「なぜかバトルエリアでカードが裏向きになって」の残り）。
+      deck: [...p.deck, { instanceId: card.instanceId, cardId: card.cardId }],
       battle: self ? p.battle.filter((c) => c.instanceId !== selfId) : p.battle,
       rush: self ? [...p.rush, { ...self, battleActed: undefined }] : p.rush,
     };

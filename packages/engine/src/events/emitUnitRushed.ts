@@ -259,24 +259,19 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       // （誘発は settleEffectRushes で処理済み）。直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01/02）なので、
       // 疾風流超忍法・宏のオルゴール時計も使える（grnrngr/faq-card-1 RS-009 Q2、atwiki XG6-005 Q【マジカルショータイム】×RS-026。
       // 2026-12-11 報告: 敵軍ターン中に XG4-059【自律変形】で出した自軍オートバジンBMに RK-012 が使えなかった）。
-      // ラッシュされたユニットが先に場を離れていても（XG2-063【鬼幻術・鬼火】等）、モーフの窓は開く（R-KW-MORPH-03）。カウンターの窓は場にあるときだけ。
-      const onField = !!findInZone(nextState.players[head.rusherPlayerId], "battle", head.instanceId);
+      // ラッシュされたユニットが先に場を離れていても（XG2-063【鬼幻術・鬼火】等）、窓は開く（R-KW-MORPH-03・atwiki/page-424 Q12）。
       const withMorph = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId, "effect", {
         directBattleEntry: true,
       });
       nextState =
-        withMorph.pendingMorph || withMorph.pendingEffectChoice !== nextState.pendingEffectChoice || !onField
+        withMorph.pendingMorph || withMorph.pendingEffectChoice !== nextState.pendingEffectChoice
           ? withMorph
           : openRushCounterWindow(withMorph, head.rusherPlayerId, head.instanceId, head.phasePlayerId);
       continue;
     }
-    if (!findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) {
-      // 「ラッシュしたとき」の選択の間にラッシュされたユニットが場を離れた: モーフの窓だけ開く（R-KW-MORPH-03）。
-      if (head.windowOnly) {
-        nextState = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId);
-      }
-      continue;
-    }
+    // 「ラッシュしたとき」の選択の間にラッシュされたユニットが場を離れても、ラッシュされた事実は残る。ほかのカードの
+    // 「ラッシュされたとき」（XG7-018【影武者】等）・モーフ・カウンターは発動する（rules/rushedUnitView.ts。R-KW-MORPH-03）。
+    if (!head.windowOnly && !findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) continue;
     if (head.windowOnly) {
       nextState = openRushReactionWindows(
         nextState,
@@ -326,12 +321,8 @@ export function openDeferredRushReaction(state: GameState): GameState {
   const deferred = state.deferredRushReaction;
   if (!deferred || hasPendingPromptBlockingEffectRush(state)) return state;
   const cleared: GameState = { ...state, deferredRushReaction: undefined };
-  const rusher = cleared.players[deferred.rusherPlayerId];
-  const onField = !!(
-    findInZone(rusher, "rush", deferred.rushedInstanceId) || findInZone(rusher, "battle", deferred.rushedInstanceId)
-  );
   // 先に解決した「ラッシュされたとき」（XG2-063【鬼幻術・鬼火】・RK-160【ナノロボット散布実験】等）でラッシュされたユニットが
-  // 場を離れても、モーフは発動できる（R-KW-MORPH-03・atwiki/page-1294 A6）。カウンターの窓は場にあるときだけ。
+  // 場を離れても、モーフ・カウンターは発動できる（R-KW-MORPH-03・atwiki/page-1294 A6・page-424 Q12）。
   const withMorph = openMorphReactionWindow(
     { ...cleared, activePlayer: deferred.phasePlayerId },
     deferred.rusherPlayerId,
@@ -339,7 +330,6 @@ export function openDeferredRushReaction(state: GameState): GameState {
     deferred.phasePlayerId,
   );
   if (withMorph.pendingMorph || withMorph.pendingEffectChoice) return withMorph;
-  if (!onField) return withMorph;
   return openRushCounterWindow(
     withMorph,
     deferred.rusherPlayerId,

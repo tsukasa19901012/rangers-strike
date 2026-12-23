@@ -10,6 +10,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { DEUS_GENE_RULE_ID, addTurnFeatureModifier } from "../rules/addedFeatures";
 import { enterBattleByEffect } from "../testing/battleEntry";
 import {
   act,
@@ -663,6 +664,91 @@ describe("RS-444 バトルケニア", () => {
     const s = resolveAll(kenya(3), ["__none__"]);
     expect(zoneOf(s, "player1", "SPEC-BEAST:b1")).toBe("battle");
     expect(zoneOf(s, "player1", "SPEC-BEAST:b2")).toBe("battle");
+  });
+
+  /**
+   * RS-029 勇気の魔法（常駐）があり、RS-203【デウス遺伝子】で全ユニットが「獣」を持つターンに、RS-441（NC）・獣2体・RS-444（NC）を出す
+   * （2026-12-15 X の報告「ラーデウスで全員獣→トロピカルダンスの連続ストライクコンボが、コマンドリリースできない事で手札に余ったりします」）。
+   */
+  const deusCombo = (cossack: boolean, heldCount: number) => {
+    let s = stx({
+      player1: {
+        operation: [inst("RS-029", "magic")],
+        rush: [inst(cossack ? "RS-441" : "TST-UNIT-0", "c"), inst("SPEC-BEAST", "b1"), inst("SPEC-BEAST", "b2"), inst("RS-444", "kn")],
+        command: releasedCat("ET", 5),
+        deck: deckCards(5),
+      },
+      player2: { deck: deckCards(5, "e") },
+    });
+    const p1 = addTurnFeatureModifier(s.players.player1, DEUS_GENE_RULE_ID, { features: ["獣"] }, "RS-203");
+    s = { ...s, players: { ...s.players, player1: p1 } };
+    for (const id of [cossack ? "RS-441:c" : "TST-UNIT-0:c", "SPEC-BEAST:b1", "SPEC-BEAST:b2"]) s = passEntry(enter(s, id));
+    // ここまでのラッシュでホールドしたコマンド（【勇気の魔法】の対象）。
+    const command = s.players.player1.command.map((c, i) => ({ ...c, commandHeld: i < heldCount }));
+    s = { ...s, players: { ...s.players, player1: { ...s.players.player1, command } } };
+    s = enter(s, "RS-444:kn");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-444");
+    return s;
+  };
+  const heldCommands = (s: GameState) => s.players.player1.command.filter((c) => c.commandHeld).length;
+
+  it("RS-444: 【トロピカルダンス】で自分もラッシュエリアに戻しても、出たときに発動した RS-029【勇気の魔法】でコマンドをリリースできる（出典: atwiki/page-245「出るたびに」・R-RES-03）", () => {
+    let s = deusCombo(false, 2);
+    for (const id of ["RS-444:kn", "SPEC-BEAST:b1", "SPEC-BEAST:b2"]) s = pick(s, id);
+    expect(zoneOf(s, "player1", "RS-444:kn")).toBe("rush");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-029");
+    s = pick(s, choiceIds(s)[0]!);
+    expect(heldCommands(s)).toBe(1);
+    // 出たユニットはもういないので、行動の確認は残らず、バトルフェイズを続けられる。
+    expect(s.pendingBattleEntry).toBeUndefined();
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.activePlayer).toBe("player1");
+    expect(legal(s).some((a) => a.type === "end_phase")).toBe(true);
+  });
+
+  it("RS-444: 自分を戻したあとの【勇気の魔法】のリリースは任意（しなくてもよい）（出典: atwiki/page-245「リリースしてもよい」）", () => {
+    let s = deusCombo(false, 2);
+    for (const id of ["RS-444:kn", "SPEC-BEAST:b1", "SPEC-BEAST:b2"]) s = pick(s, id);
+    s = skip(s);
+    expect(heldCommands(s)).toBe(2);
+    expect(s.pendingEffectChoice).toBeUndefined();
+  });
+
+  /** 開いている RS-441 の選択を、戻したユニットをそのままラッシュエリアに出し直して進める。 */
+  const redeployAll = (s: GameState) => {
+    for (let i = 0; i < 12 && s.pendingEffectChoice?.sourceCardId === "RS-441"; i++) s = pick(s, choiceIds(s)[0]!);
+    return s;
+  };
+
+  it("RS-444×RS-441×RS-029: ホールド状態のコマンドがあれば、【勇気の魔法】でリリースしてから【コサックダンス】で出し直せる（出典: R-SIM-01 ターンプレイヤーが順番を決める）", () => {
+    let s = deusCombo(true, 5);
+    for (const id of ["RS-444:kn", "SPEC-BEAST:b1", "SPEC-BEAST:b2"]) s = pick(s, id);
+    // リリース状態のコマンドが0なので、先にリリースしないと【コサックダンス】でホールドできない。
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-029");
+    s = pick(s, choiceIds(s)[0]!);
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-441");
+    s = pick(s, "RS-444:kn");
+    s = pick(s, "RS-444:kn");
+    expect(zoneOf(s, "player1", "RS-444:kn")).toBe("rush");
+    expect(heldCommands(s)).toBe(5);
+  });
+
+  it("RS-444×RS-441×RS-029: ホールド状態のコマンドがなければ、【コサックダンス】でホールドしたコマンドを【勇気の魔法】でリリースできる（出典: R-SIM-01・atwiki/page-245）", () => {
+    for (const self of [true, false]) {
+      let s = deusCombo(true, 0);
+      for (const id of [...(self ? ["RS-444:kn"] : []), "SPEC-BEAST:b1", "SPEC-BEAST:b2"]) s = pick(s, id);
+      if (!self) s = pick(s, "RS-441:c");
+      expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-441");
+      s = redeployAll(s);
+      expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-029");
+      expect(heldCommands(s)).toBe(3);
+      s = pick(s, choiceIds(s)[0]!);
+      expect(heldCommands(s)).toBe(2);
+      // 出し直したユニットはもう一度バトルエリアに出て、そのたびに【勇気の魔法】が使える。
+      s = passEntry(s);
+      s = enter(s, "SPEC-BEAST:b1");
+      expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-029");
+    }
   });
 });
 

@@ -2,6 +2,7 @@
  * クロスギャザー ザ・Wインパクト XG3-002〜XG3-021（ラジエッカー〜カブトライジャー）のカード固有の効果（cardSpec XG3-002-021 の監査）。
  * 入口は rules/xg3/xg3Effects.ts、登録簿は rules/xg3/xg3Registry.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { rushedUnitView } from "../rushedUnitView";
 import { isUnitNow } from "../unitNow";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
 import { addSet8Category } from "../legend1/set8TurnGrants";
@@ -362,7 +363,7 @@ KEYWORDS["XG3-008::liner_return"] = (state) => ({ state, detail: "xg3008:hook" }
 KEYWORDS["XG3-008::liner_combo"] = (state) => ({ state, detail: "xg3008:hook" });
 
 UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) => {
-  const rushed = fieldUnits(state, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
+  const rushed = rushedUnitView(state, rusherPlayerId, rushedInstanceId)?.card;
   if (!rushed || !nameIs(state, rushed.cardId, "マックスライナー")) return state;
   const ids = fieldHas(state, rusherPlayerId, (id) => nameIs(state, id, "ライナーボーイ")).map((c) => c.instanceId);
   if (ids.length === 0) return state;
