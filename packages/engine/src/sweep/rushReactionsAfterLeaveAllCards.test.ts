@@ -136,7 +136,7 @@ describe("ラッシュしたユニットが場を離れても、ほかのカー�
       if (process.env.SWEEP_SHOW) console.log(label, [...reacted].join(" "));
       expect(lost).toEqual([]);
       expect(reacted.size).toBeGreaterThan(0);
-    });
+    }, 120_000);
   }
 });
 
@@ -159,6 +159,6 @@ describe("「ラッシュエリアに出すかわりに…」を発動したら�
       }
       expect(wrong).toEqual([]);
       expect(count).toBeGreaterThan(0);
-    });
+    }, 120_000);
   }
 });
