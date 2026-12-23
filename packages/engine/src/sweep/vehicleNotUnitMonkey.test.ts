@@ -65,6 +65,9 @@ function check(s: GameState, actions: GameAction[], hits: Set<string>, seed: num
   if (vehicles.size === 0) return;
   for (const a of actions) {
     if (!TARGETING.test(a.type)) continue;
+    // バトルエリアに出すためのコマンドの支払い（「コマンドをホールドしなければバトルエリアに出られない」）の vehicleInstanceId は、いっしょに乗るビークル。
+    // 「バトルエリアに出す・ライド」なので対象の選択ではない（2026-12-23、デッキの取り込みで seed 25 の対戦が変わって見つかった）。
+    if (a.type === "initiate_command_payment" && a.kind === "battle_entry") continue;
     const src = sourceOf(s, a);
     if (!src || mayPickVehicle(src.text ?? "")) continue;
     // 手の中で、そのカード自身・支払いに使うカード以外に、場のビークルを指しているもの
