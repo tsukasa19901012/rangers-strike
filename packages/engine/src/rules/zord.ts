@@ -581,30 +581,37 @@ function collectRequiredFusionMaterialsAuto(
   const alternatives = resolveZordFusionSlotAlternatives(rushingCardId);
   if (alternatives.size === 0) return null;
   const altIndexes = [...alternatives.keys()];
-  for (let mask = 1; mask < 1 << altIndexes.length; mask++) {
-    const flat = slots.flatMap((slot, i) => {
-      const bit = altIndexes.indexOf(i);
-      return bit >= 0 && (mask >> bit) & 1 ? alternatives.get(i)! : [slot];
-    });
-    for (const zone of aliasZones) {
-      for (let index = 0; index < player[zone].length; index++) {
-        const card = player[zone][index]!;
-        if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
-        if (zone === "command" && card.commandHeld) continue;
-        const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
-        if (names.length === 0 || !fusionAliasUsable(definitions, card.cardId, player)) continue;
-        const covered = new Set<number>();
-        for (const name of names) {
-          const slotIndex = flat.findIndex((slot, i) => !covered.has(i) && slot.some((id) => partnerNamesForId(definitions, id).has(name)));
-          if (slotIndex < 0) break;
-          covered.add(slotIndex);
+  // RS-347 スーパーフォーメーション: 5体以上かは、選んだ組み合わせの合体ユニットの数で決まる（grnrngr/faq-card-8 RS-565 Q1・RS-569 Q2）。
+  // XG3-005 は「ビクトリーロボ＋ライナーボーイ」なら2体、「レッドラダー＋…＋ピンクエイダー＋ライナーボーイ」なら6体で、ビクトリーウォーカーは
+  // そのうち3体分。コマンドゾーンのビクトリーウォーカーも、残りの枠を埋めるコマンドゾーンのカードも素材にできる。場のユニットだけでそろうなら、それを優先する。
+  for (const includeCommand of [false, true]) {
+    for (let mask = 1; mask < 1 << altIndexes.length; mask++) {
+      const flat = slots.flatMap((slot, i) => {
+        const bit = altIndexes.indexOf(i);
+        return bit >= 0 && (mask >> bit) & 1 ? alternatives.get(i)! : [slot];
+      });
+      if (includeCommand && !superFormationApplies(player, definitions, rushingCardId, flat.length)) continue;
+      const zones: PartnerZone[] = includeCommand ? [...ZORD_MATERIAL_ZONES, "command"] : ZORD_MATERIAL_ZONES;
+      for (const zone of zones) {
+        for (let index = 0; index < player[zone].length; index++) {
+          const card = player[zone][index]!;
+          if (card.instanceId === rushingInstanceId || !inPool(card)) continue;
+          if (zone === "command" && card.commandHeld) continue;
+          const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
+          if (names.length === 0 || !fusionAliasUsable(definitions, card.cardId, player)) continue;
+          const covered = new Set<number>();
+          for (const name of names) {
+            const slotIndex = flat.findIndex((slot, i) => !covered.has(i) && slot.some((id) => partnerNamesForId(definitions, id).has(name)));
+            if (slotIndex < 0) break;
+            covered.add(slotIndex);
+          }
+          if (covered.size !== names.length) continue;
+          const rest = matchFusionCombination(player, definitions, rushingInstanceId, flat, new Map(), new Set(), includeCommand, {
+            slots: covered,
+            material: { zone, index, card },
+          }, rushingCardId);
+          if (rest) return rest;
         }
-        if (covered.size !== names.length) continue;
-        const rest = matchFusionCombination(player, definitions, rushingInstanceId, flat, new Map(), new Set(), false, {
-          slots: covered,
-          material: { zone, index, card },
-        }, rushingCardId);
-        if (rest) return rest;
       }
     }
   }
