@@ -32,7 +32,7 @@
       "effects": [
         {
           "type": "grant_keyword",
-          "keyword": "effect_card::XG3-093::sonikupuresha",
+          "keyword": "xg3::XG3-093::sonic_pressure",
           "duration": "turn"
         }
       ]

@@ -14,6 +14,7 @@ import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { battleDefenderBp } from "../namedUnitEffects";
+import { holdFieldUnit } from "../errataCardEffects";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { rk1IsSmallNow } from "../rk/rk1Features";
@@ -398,6 +399,42 @@ CHOICE_RESOLVERS[MAGNUM_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = destroyAll(close(state, pending), pendingBase(pending), "XG3-092", MAGNUM_PICK_EFFECT_ID, [instanceId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-092", `${MAGNUM_PICK_EFFECT_ID}:${instanceId}`) };
+};
+
+// XG3-093 ビーファイターミン【ソニックプレッシャー】「このターン、これが敵軍Sユニットにアタックするとき、バトルの前にバトル相手のユニットを
+//  ホールドしてもよい。」（CN：1。atwiki/page-1946）
+// 「アタックするとき」（DSL on_attack。NC の成立は dsl/triggerResolver.ts が見る）に、「アタックされたとき」より先に確認を開く（R-TIME-01）。
+// ホールドするのはバトル相手だけで、その場でホールド状態にする（コマンドゾーンには置かない）。バトルはそのまま行う。
+// S ユニットでない・もうホールド状態なら発動しない。
+
+const SONIC_EFFECT_ID = "xg3093_sonic_pressure";
+const SONIC_DSL_ID = "sonikupuresha";
+
+/** ホールドするバトル相手。S ユニットでない・もうホールド状態なら undefined。 */
+function sonicTarget(state: GameState, battle: PendingBattle): CardInstance | undefined {
+  const defender = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
+  return defender && !defender.commandHeld && rk1IsSmallNow(state, defender) ? defender : undefined;
+}
+
+/** 「アタックするとき」の効果 effectId が、このアタックで発動するか（core/applyAction.ts。発動しないなら記録にも残さない）。 */
+export function xg3OnAttackEffectApplies(state: GameState, battle: PendingBattle, effectId: string): boolean {
+  return effectId !== SONIC_DSL_ID || sonicTarget(state, battle) !== undefined;
+}
+
+KEYWORDS["XG3-093::sonic_pressure"] = (state, ctx) => {
+  const battle = state.deferredAttack?.battle;
+  const defender = battle?.attackerInstanceId === ctx.triggerSourceInstanceId && battle ? sonicTarget(state, battle) : undefined;
+  if (!defender) return { state };
+  return {
+    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-093"), effectId: SONIC_EFFECT_ID, kind: "select_unit", validInstanceIds: [defender.instanceId], selectCount: 1, optional: true }),
+    detail: SONIC_EFFECT_ID,
+  };
+};
+CHOICE_SKIPPERS[SONIC_EFFECT_ID] = skipThen();
+CHOICE_RESOLVERS[SONIC_EFFECT_ID] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  const next = holdFieldUnit(close(state, pending), opponent(playerId), instanceId);
+  return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-093", `${SONIC_EFFECT_ID}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------

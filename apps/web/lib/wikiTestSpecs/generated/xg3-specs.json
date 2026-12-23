@@ -1659,7 +1659,7 @@
       "【ソニックプレッシャー】"
     ],
     "expectedDslKeywords": [
-      "effect_card::XG3-093::sonikupuresha"
+      "xg3::XG3-093::sonic_pressure"
     ],
     "bp": 3000,
     "sp": null,
