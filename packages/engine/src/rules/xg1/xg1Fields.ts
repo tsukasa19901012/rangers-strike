@@ -102,6 +102,18 @@ export function xg1DefenderBlocksAttack(state: GameState, attackerPlayerId: Play
 }
 
 /**
+ * XG1-074 仮面ライダーザビーRF【俺はもっと大事なものを見つけた】「これが自軍エリアにある間、これ以外の自軍ラッシュエリアのユニットは
+ * アタックされない。」（atwiki/page-1570。rules/legend3/restrictions.ts canAttackDefender）。
+ * 守るザビーRF はバトルエリアでもラッシュエリアでもよい。守られるのはラッシュエリアのユニットだけで、自分自身は守らない。2体ともラッシュエリアに
+ * いれば互いに守り合う（同ページのコメント欄）。isLive はそのザビーRF のテキストが有効か（効果名を持つテキストの無効などは呼び出し側で見る）。
+ */
+export function xg1RushProtected(state: Pick<GameState, "players">, defenderPlayerId: PlayerId, defender: CardInstance, isLive: (guard: CardInstance) => boolean): boolean {
+  const p = state.players[defenderPlayerId];
+  if (!p.rush.some((c) => c.instanceId === defender.instanceId)) return false;
+  return [...p.battle, ...p.rush].some((c) => c.instanceId !== defender.instanceId && isSameCardIdentity(c.cardId, "XG1-074") && isLive(c));
+}
+
+/**
  * XG1-084 マッドギャラン【人質と脅迫】「これが自軍バトルエリアにある間、相手は次の制限を受ける⇒自分自身のバトルエリアにあるホールド状態のSユニットは
  * ラッシュエリアに戻せない。…」（atwiki/page-1677）。スタートフェイズに戻さない（rules/startPhase.ts）。
  */
