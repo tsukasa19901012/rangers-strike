@@ -11,7 +11,6 @@
 import { battleNeighbors } from "../battleLine";
 import { allCategorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity, fusionMaterialAliasNames } from "@rangers-strike/cards";
-import type { GameAction } from "../../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
@@ -53,6 +52,7 @@ import { XG1_CONFIRMERS, XG1_KEYWORDS, XG1_RESOLVERS, XG1_SKIPPERS, noop } from 
 import { addTurnMark, costNumber, enemySUnits, hasTurnMark, holdCommands, isUnitDef, printedFeatures, releasedCommands, unitCatsNow } from "./xg1Shared";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { gateReveal } from "../revealGate";
+import { discardedFromHand } from "../zoneTransits";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 function pickOne(ctx: BaseCtx, sourceCardId: string, effectId: string, ids: string[], optional: boolean, extra: Partial<PendingEffectChoice> = {}): PendingEffectChoice {
@@ -156,7 +156,7 @@ registerDestroyPick(SPINNING_WAVE_DESTROY_EFFECT_ID, "XG1-061");
 // XG1-063 シャドーチェイサー【トルネードチェイサー】
 // 「これにライドしたユニットがある間、自分の手札からカードが1枚捨札に置かれるたび、次の効果を発動できる⇒敵軍コマンドを1つ選びホールドする。」
 // （atwiki/page-1606）。1つの処理（アクション）の前後で、手札から捨札に移ったカード1枚ごとに、リリース状態の敵軍コマンドを1つ選ぶ選択を開く
-// （選ぶ＝発動する。見送れる）。使ったオペレーションが捨札になるのは「使った」のであって含めない。
+// （選ぶ＝発動する。見送れる）。手札から使ったオペレーションが捨札になったときも数える（同じ文面のブルースペイダーの公式 Q。rules/zoneTransits.ts discardedFromHand）。
 
 const TORNADO_EFFECT_ID = "xg1_063_tornado_chaser";
 
@@ -167,24 +167,13 @@ function shadowChaserRidden(state: GameState, ownerId: PlayerId): string | undef
   return field.find((v) => isSameVehicleTextIdentity(v.cardId, "XG1-063") && field.some((c) => c.mountedOnInstanceId === v.instanceId))?.instanceId;
 }
 
-function usedOperationId(before: GameState, action: GameAction): string | undefined {
-  if (action.type === "play_operation") return action.instanceId;
-  if (action.type === "initiate_command_payment") return action.sourceInstanceId;
-  if (action.type === "resolve_command_payment") return before.pendingCommandPayment?.sourceInstanceId;
-  return undefined;
-}
-
-export function xg1dTrackHandDiscards(before: GameState, after: GameState, action: GameAction): GameState {
+export function xg1dTrackHandDiscards(before: GameState, after: GameState): GameState {
   if (after.winner) return after;
   let next = after;
-  const used = usedOperationId(before, action);
   for (const pid of ["player1", "player2"] as const) {
     const chaser = shadowChaserRidden(after, pid);
     if (!chaser) continue;
-    const prevDiscard = new Set(before.players[pid].discard.map((c) => c.instanceId));
-    const nowHand = new Set(after.players[pid].hand.map((c) => c.instanceId));
-    const nowDiscard = new Set(after.players[pid].discard.map((c) => c.instanceId));
-    const moved = before.players[pid].hand.filter((c) => c.instanceId !== used && !nowHand.has(c.instanceId) && nowDiscard.has(c.instanceId) && !prevDiscard.has(c.instanceId));
+    const moved = discardedFromHand(before, after, pid);
     const phasePlayerId = after.pendingEffectChoice?.phasePlayerId ?? before.pendingEffectChoice?.phasePlayerId ?? after.activePlayer;
     for (const card of moved) {
       const ids = releasedCommands(next, opponent(pid));

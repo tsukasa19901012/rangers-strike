@@ -10,6 +10,7 @@ import {
   startSelectUnitChoice,
 } from "../pendingChoices";
 import type { NamedEffectOutcome } from "../namedUnitEffects";
+import { noteLeftZone, notePowerCount } from "../zoneTransits";
 import { startDismantling, startFirefighting } from "./damageCardEffects";
 
 /** Legend2 ラッシュ時効果ハンドラ。 */
@@ -84,13 +85,15 @@ export function resolveLegend2OnRushEffects(
         const player = nextState.players[pid];
         const toDiscard = player.power.filter((c) => !c.faceDown);
         const faceDown = player.power.filter((c) => c.faceDown);
+        // 先に捨札にしてから手札を置く。捨札にしたあとの枚数も RK-169 の「8枚になったとき」で数える。
+        const emptied = { ...player, power: faceDown, discard: [...player.discard, ...toDiscard] };
+        nextState = notePowerCount(noteLeftZone({ ...nextState, ...updatePlayer(nextState, pid, emptied) }, pid, "power", toDiscard), pid);
         nextState = {
           ...nextState,
           ...updatePlayer(nextState, pid, {
-            ...player,
+            ...emptied,
             // 「手札をすべてパワーゾーンに置く」— ダメージ（ウラ向き）ではなくオモテ向きのパワー（R-ZONE-07）。
             power: [...faceDown, ...player.hand.map((c) => ({ ...c, faceDown: false }))],
-            discard: [...player.discard, ...toDiscard],
             hand: [],
           }),
         };

@@ -70,6 +70,7 @@ import {
 } from "./xg5Shared";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { deckOrderChoice } from "../deckOrder";
+import { discardedFromHand } from "../zoneTransits";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
 const PLAYERS: PlayerId[] = ["player1", "player2"];
@@ -522,9 +523,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     const field = fieldCards(after, pid);
     const ridden = field.filter((v) => isSameVehicleTextIdentity(v.cardId, "XG5-057") && field.some((c) => c.mountedOnInstanceId === v.instanceId));
     if (ridden.length === 0) continue;
-    const hadInHand = new Set(before.players[pid].hand.map((c) => c.instanceId));
-    const hadInDiscard = new Set(before.players[pid].discard.map((c) => c.instanceId));
-    const moved = after.players[pid].discard.filter((c) => hadInHand.has(c.instanceId) && !hadInDiscard.has(c.instanceId));
+    const moved = discardedFromHand(before, after, pid);
     for (const card of moved) {
       const n = printedCostNumber(after, card);
       if (!Number.isFinite(n)) continue;

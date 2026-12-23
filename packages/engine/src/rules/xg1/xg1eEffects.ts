@@ -15,6 +15,7 @@
  *   - `canActivateXg1eFieldAbility` / `activateXg1eFieldAbility`: XG1-099【採点】（rules/fieldActivatedAbilities.ts）。
  * 継続効果（XG1-081 の選ばれない・XG1-084 のアタック／戻すの制限・XG1-085／092 の BP・XG1-086 の SP）は rules/xg1/xg1Fields.ts と xg1Shared.ts。
  */
+import { arrivedCards } from "../zoneTransits";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -161,7 +162,7 @@ export function xg1eAfterAction(before: GameState, after: GameState, _action: Ga
     if (was.discard === now.discard && was.hand === now.hand) continue;
     const prevField = [...was.rush, ...was.battle].filter((c) => isSameCardIdentity(c.cardId, "XG1-082"));
     if (prevField.length > 0) {
-      const nowDiscard = new Set(now.discard.map((c) => c.instanceId));
+      const nowDiscard = new Set(arrivedCards(before, after, pid, "discard").map((c) => c.instanceId));
       const nowField = new Set([...now.rush, ...now.battle].map((c) => c.instanceId));
       for (const v of prevField) {
         if (!nowDiscard.has(v.instanceId) || nowField.has(v.instanceId)) continue;

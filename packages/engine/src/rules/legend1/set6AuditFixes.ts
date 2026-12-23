@@ -30,6 +30,7 @@ import { registerChoiceRefresher } from "../choiceRefreshers";
 import { applyNumberComboEffect } from "../numberComboEffects";
 import { getNumberComboEffect } from "@rangers-strike/cards";
 import { gateReveal } from "../revealGate";
+import { keptIds } from "../zoneTransits";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
 
@@ -885,7 +886,9 @@ export function queueKibaShot(before: GameState, after: GameState): GameState {
     const sources = kibaShotSources(after, pid);
     if (sources.length === 0) continue;
     const enemyId = opponent(pid);
-    const wasReleased = new Set(before.players[enemyId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId));
+    // 山札に戻ってからホールド状態で置き直されたカード（RS-173【ウォールシュート】）は、リリース状態からホールドされたのではない。
+    const kept = keptIds(before, after, enemyId, "command");
+    const wasReleased = new Set(before.players[enemyId].command.filter((c) => !c.commandHeld && kept.has(c.instanceId)).map((c) => c.instanceId));
     for (const c of after.players[enemyId].command) {
       if (!c.commandHeld || !wasReleased.has(c.instanceId)) continue;
       const def = getDefinition(after.definitions, c.cardId);

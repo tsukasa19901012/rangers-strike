@@ -243,6 +243,11 @@ export function recordedCardsSince(fromSeq: number): Map<string, { owner: Player
   return first;
 }
 
+/** この操作の中で記録したカードの移動の全部（テストの見張り用。testing/zoneRoundTrips.ts）。 */
+export function recordedMovesOfAction(): readonly RecordedMove[] {
+  return records;
+}
+
 /** `fromSeq` からいままでの記録を、この区切りのものとして使い済みにする（書かなかったものも外側の区切りには回さない）。 */
 export function consumeRecorded(fromSeq: number, opts: { anonymous?: boolean; keepGeneric?: boolean } = {}): void {
   for (let i = fromSeq; i < records.length; i++) {

@@ -467,6 +467,7 @@ import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effect
 import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
+import { clearZoneTransits } from "../rules/zoneTransits";
 import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, setEffectScopeEpoch, withRuleScope } from "../log/effectScope";
 
 export type ActionResult =
@@ -1319,7 +1320,7 @@ function applyActionUncached(
       // 常駐置き場を効果で離れた常駐オペレーションの「常駐置き場を離れるとき」（rules/residentLeaveNet.ts）。
       const residents = settleResidentLeaves(state, r.state);
       // 場以外に移ったカードの下に残った重なり（rules/stackedLeaveSettle.ts settleOffFieldStacks）。
-      return { ...r, state: settleOffFieldStacks(settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave)) };
+      return { ...r, state: clearZoneTransits(settleOffFieldStacks(settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave)), true) };
     }),
   );
   const { value: raw, rngState } = collected.value;
@@ -1433,8 +1434,6 @@ function applyActionWithRng(
   const beforeAfterHooks = next;
   const resultSeqAfterAction = effectResultSeq();
   const shuffleEpochAfterAction = currentShuffleEpoch();
-  // XG1-063【トルネードチェイサー】: 手札のカードが捨札に置かれたか（いちばん外側のアクションの前後で見る。rules/xg1/xg1dEffects.ts）。
-  if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1dTrackHandDiscards(state, n0, action)); }
   // XG1-082【戦士シャイダーの遺産】（捨札になったとき）・XG1-092 の数え上げ（rules/xg1/xg1eEffects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1eAfterAction(state, n0, action)); }
   // RK-251 ゴルゴムの仕業を使わなかった: オペレーションの使用（効果の実行）を続ける（rules/rk/rk12UnitEffects.ts）。
@@ -1572,6 +1571,8 @@ function applyActionWithRng(
   next = applyBpZeroRuleDestruction(next);
   // RS-571 デカバイクロボ【ソードトルネード】: 自分か相手の山札がシャッフルされたとき、そのターン中「SP1」になる。
   if (applyActionDepth === 0) next = applySwordTornadoAfterShuffle(next, shuffleEpochAtStart);
+  // XG1-063【トルネードチェイサー】: 手札のカードが捨札に置かれたか（使い終えたオペレーションも含むので settleResolvingOperations のあと。いちばん外側のアクションの前後で見る。rules/xg1/xg1dEffects.ts）。
+  if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG1", () => xg1dTrackHandDiscards(state, n0)); }
   // RK-129【サンダースペイダー】・RK-132【妻子のバックアップ】（rules/rk/rk7UnitEffects.ts）。
   if (applyActionDepth === 0) next = applyRk7AfterAction(state, next, shuffleEpochAtStart);
   // RK-153 仮面ライダーガオウ ※（このターン敵軍ユニットを撃破したかの記録。rules/rk/rk8UnitEffects.ts）。
@@ -1696,6 +1697,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = noteIntermediateEffectStep(state, next, action);
   // 結果を書けなかった選択の最後の行には、選んだ公開カードを書く（log/effectStep.ts）。
   if (applyActionDepth === 0) next = noteFinalEffectTarget(state, next, action);
+  // 途中で通ったゾーン・バトルエリアの印は、このアクションの後処理だけで使う（rules/zoneTransits.ts）。
+  if (applyActionDepth === 0) next = clearZoneTransits(next);
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。
   if (next.rk1CounterReplay) {
     const replay = next.rk1CounterReplay as GameAction;
@@ -3905,13 +3908,13 @@ function applyActionCore(
         if ("error" in picked) return fail(picked.error);
         // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。
         const entry = openXg5BattleEntryEffects(picked.state, playerId, [picked.battle.defenderInstanceId]);
-        if (entry.pendingEffectChoice && entry !== picked.state) {
+        if (entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5) {
           return ok(
             { ...entry, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush }, activePlayer: entry.pendingEffectChoice.playerId },
             buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
           );
         }
-        return continueAttackAfterDeclaration(picked.state, picked.battle, picked.wingAttackFromRush);
+        return continueAttackAfterDeclaration(entry, picked.battle, picked.wingAttackFromRush);
       }
       if (isXg4BeforeBattleChoice(pending)) {
         const picked = resolveXg4BeforeBattle(state, playerId, action.instanceId);

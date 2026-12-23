@@ -30,6 +30,7 @@ import { afterEnterBattle, promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice, type ChoiceOutcome } from "../pendingChoices";
 import { registerOptionalEffect } from "../optionalEffects";
 import { afterCommandCardsLeft, commandLeaveRefillWouldOpen, registerCommandLeaveRefillSelfHandled } from "../commandLeaveRefill";
+import { keptIds, leftCards } from "../zoneTransits";
 import { rk16NamedTextNegated } from "../rk/rk16Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
@@ -311,9 +312,8 @@ export function queueDaidenjinBoomerang(before: GameState, after: GameState): Ga
   for (const pid of ["player1", "player2"] as const) {
     const copies = daidenjinCount(before, pid);
     if (copies === 0) continue;
-    const now = new Set(after.players[pid].power.map((c) => c.instanceId));
-    for (const card of before.players[pid].power) {
-      if (now.has(card.instanceId)) continue;
+    // 同じ処理の中で離れて戻ったカード・置かれてすぐ離れたカードも、離れるたびに数える（rules/zoneTransits.ts）。
+    for (const card of leftCards(before, after, pid, "power")) {
       const def = getDefinition(before.definitions, card.cardId);
       const cost = parsePowerCost(def?.powerCost ?? 0) + redRacerPowerCostBonus(before, pid, card.cardId);
       for (let i = 0; i < copies; i++) queue = [...queue, { ownerId: pid, cost, cardId: card.cardId }];
@@ -375,7 +375,7 @@ export function queuePantherClaw(before: GameState, after: GameState): GameState
   for (const pid of ["player1", "player2"] as const) {
     if (!hasTurnRuleModifier(after.players[pid], PANTHER_CLAW_RULE)) continue;
     const enemyId = opponent(pid);
-    const prev = new Set(before.players[enemyId].command.map((c) => c.instanceId));
+    const prev = keptIds(before, after, enemyId, "command");
     for (const c of after.players[enemyId].command) {
       if (prev.has(c.instanceId) || !c.commandHeld) continue;
       if (getDefinition(after.definitions, c.cardId)?.type !== "unit") continue;
@@ -870,7 +870,7 @@ export function applySpecialExtinguisher(before: GameState, after: GameState): G
   let queue = after.specialExtinguisherQueue ?? [];
   for (const pid of ["player1", "player2"] as const) {
     if (!after.players[pid].rush.some((c) => c.cardId === "RS-385")) continue;
-    const prev = new Set(before.players[pid].command.map((c) => c.instanceId));
+    const prev = keptIds(before, after, pid, "command");
     for (const c of after.players[pid].command) {
       if (prev.has(c.instanceId) || !c.commandHeld || c.instanceId.includes("#")) continue;
       if (queue.some((q) => q.instanceId === c.instanceId)) continue;

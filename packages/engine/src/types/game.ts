@@ -1694,6 +1694,11 @@ export type GameState = {
    * （モーフ等の置き換え。置き換え側の処理で扱う）。applyAction の後処理で消える。
    */
   fieldEntryHandledIds?: string[];
+  /**
+   * このアクション中にゾーンを離れたカード・バトルエリアに出たカードのうち、前後の盤面の差だけでは見えないことがあるもの
+   * （離れて戻った・置かれてすぐ離れた。rules/zoneTransits.ts）。applyAction の後処理で消える。
+   */
+  zoneTransits?: import("../rules/zoneTransits").ZoneTransit[];
   /** 「選んだ1枚ごとにラッシュエリアに出す」効果の進行（R-RUSH-21, R-RUSH-23）。 */
   pendingEffectRush?: PendingEffectRush;
   /** RS-325【マジチケット】で発動したオペレーション（捨札になるときの「かわりに」の選択待ち。rules/legend1/set5NamedEffects.ts）。 */

@@ -19,6 +19,7 @@ import {
   startSelectUnitChoice,
 } from "../pendingChoices";
 import type { NamedEffectOutcome } from "../namedUnitEffects";
+import { noteLeftZone } from "../zoneTransits";
 import { closeWithDeckOrder, deckOrderChoice, openDeckOrderAfter } from "../deckOrder";
 
 function rushPowerDiscardCount(cardId: string): number {
@@ -197,7 +198,8 @@ export function applySuperRadarOnRush(
   };
 
   return {
-    state: { ...state, ...updatePlayer(state, rusherPlayerId, nextPlayer) },
+    // 戻したカードが、続けて処理する効果（RS-092【天の災】）でまたパワーゾーンに置かれることがある。
+    state: noteLeftZone({ ...state, ...updatePlayer(state, rusherPlayerId, nextPlayer) }, rusherPlayerId, "power", moved),
     logs,
   };
 }

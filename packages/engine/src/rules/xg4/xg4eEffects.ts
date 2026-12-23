@@ -16,6 +16,7 @@ import { unitFeatures } from "../addedFeatures";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { applyDamageToPlayer } from "../damagePayment";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
+import { enteredBattleCards } from "../zoneTransits";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
 import {
   base,
@@ -324,8 +325,7 @@ const MAGNUM_EFFECT_ID = "xg4095_big_magnum";
 function bigMagnum(before: GameState, after: GameState): GameState {
   let next = after;
   for (const pid of ["player1", "player2"] as const) {
-    const prev = new Set(before.players[pid].battle.map((c) => c.instanceId));
-    const entered = after.players[pid].battle.filter((c) => !prev.has(c.instanceId) && isUnit(after, c.cardId) && unitFeatures(after, pid, c).includes("宇宙刑事"));
+    const entered = enteredBattleCards(before, after, pid).filter((c) => isUnit(after, c.cardId) && unitFeatures(after, pid, c).includes("宇宙刑事"));
     if (entered.length === 0) continue;
     for (const sf of fieldCards(after, pid).filter((c) => isCard(c.cardId, "XG4-095") && !c.commandHeld)) {
       const enemyId = opponent(pid);

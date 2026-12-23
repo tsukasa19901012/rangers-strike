@@ -1,4 +1,5 @@
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
+import { noteLeftZone } from "./zoneTransits";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { registerChoiceRefresher } from "./choiceRefreshers";
 import { COMMAND_ZONE_MAX } from "../types/game";
@@ -193,6 +194,8 @@ export function applyHungerGodCeaseShuffle(
         discard: kept,
       }),
     };
+    // 同じ処理で捨札に置かれたばかりのカード（使ったカウンター等）も「捨札に置かれた」と数える。
+    next = noteLeftZone(next, playerId, "discard", returned);
   }
   return next;
 }

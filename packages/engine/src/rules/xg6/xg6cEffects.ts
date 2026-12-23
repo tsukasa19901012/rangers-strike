@@ -75,6 +75,7 @@ import {
   setHeld,
   skipped,
 } from "./xg6Common";
+import { keptIds } from "../zoneTransits";
 import { XG6_CANDROID_RULE_ID, addXg6Mark, hasXg6Mark, xg6ArkIsLarge, xg6NegatesUnnamedText, xg6TeddyCombo } from "./xg6Fields";
 import { choice, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEffects";
 
@@ -761,7 +762,7 @@ export function openXg6OnCharged(state: GameState, playerId: PlayerId, instanceI
 export function openXg6CommandArrivals(prev: GameState, next: GameState): GameState {
   let out = next;
   for (const pid of ["player1", "player2"] as const) {
-    const before = new Set(prev.players[pid].command.map((c) => c.instanceId));
+    const before = keptIds(prev, next, pid, "command");
     for (const c of next.players[pid].command) {
       if (before.has(c.instanceId) || !isCard(c.cardId, "XG6-060")) continue;
       out = openXg6OnCharged(out, pid, c.instanceId);

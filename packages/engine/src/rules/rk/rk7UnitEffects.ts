@@ -38,6 +38,7 @@ import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { isUnitNow } from "../unitNow";
 import { registerDeckRevealContinuation, startDeckTopSwaps, swapsBeforeConfirm } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { discardedFromHand } from "../zoneTransits";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -457,10 +458,7 @@ CHOICE_SKIPPERS[FAMILY_BACKUP_EFFECT_ID] = simpleSkip();
 
 /** 手札から捨札に置かれたカードの枚数（その場で捨札になったもの、使用中のオペレーションが捨札になったもの）。 */
 function handToDiscardCount(before: GameState, after: GameState, playerId: PlayerId): number {
-  const beforeHand = new Set(before.players[playerId].hand.map((c) => c.instanceId));
-  const resolving = new Set((before.resolvingOperations ?? []).filter((e) => e.playerId === playerId).map((e) => e.card.instanceId));
-  const beforeDiscard = new Set(before.players[playerId].discard.map((c) => c.instanceId));
-  return after.players[playerId].discard.filter((c) => !beforeDiscard.has(c.instanceId) && (beforeHand.has(c.instanceId) || resolving.has(c.instanceId))).length;
+  return discardedFromHand(before, after, playerId).length;
 }
 
 function hasOtherBlocking(state: GameState): boolean {

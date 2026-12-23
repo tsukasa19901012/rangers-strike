@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP/SP 補正、バトル進入・アタック・支払いの制限）。
  * 型・構成は rules/legend1/set4NamedEffects.ts と同じ。
  */
+import { noteLeftZone } from "../zoneTransits";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { unitFeatures } from "../addedFeatures";
@@ -1332,7 +1333,8 @@ export function applyGiantBombCounter(
     }));
     return { state: next, log: buildLogEntry(playerId, "play_counter", GIANT_BOMB_CARD_ID, state.definitions, "no_unit") };
   }
-  const next = patchPlayer(closed, playerId, (p) => ({
+  // 出してすぐ同じ処理の中で撃破され、また捨札に置かれることがある（RS-210 ゴーマ16世があると BP+3000 が−3000 になる）。
+  const next = patchPlayer(noteLeftZone(closed, playerId, "discard", [unit]), playerId, (p) => ({
     ...p,
     hand: p.hand.filter((c) => c.instanceId !== bombInstanceId),
     discard: p.discard.filter((c) => c.instanceId !== unit.instanceId),

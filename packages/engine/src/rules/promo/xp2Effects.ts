@@ -24,6 +24,7 @@ import { fillsSlot, multiAliasSlotIndexes } from "./xpEffects";
 import { registerPromoAttackerBpBonus, registerPromoOperationCostReduction } from "./promoHooks";
 import { returnToDeckInOrder } from "../deckOrder";
 import { gateReveal } from "../revealGate";
+import { discardedFromHand } from "../zoneTransits";
 
 // ---------------------------------------------------------------------------
 // XP-017 仮面ライダーディケイド激情態【世界の破壊者】（RC）
@@ -418,13 +419,8 @@ registerPromoAfterAction(
       const holders = after.players[pid].hand.filter((c) => isSameCardIdentity(c.cardId, "XP-028"));
       if (holders.length === 0) continue;
       const enemyId = opponent(pid);
-      const wasHand = new Set(before.players[enemyId].hand.map((c) => c.instanceId));
-      const resolving = new Set((before.resolvingOperations ?? []).filter((e) => e.playerId === enemyId).map((e) => e.card.instanceId));
-      const beforeDiscard = new Set(before.players[enemyId].discard.map((c) => c.instanceId));
-      const finished = after.players[enemyId].discard.filter(
+      const finished = discardedFromHand(before, after, enemyId).filter(
         (c) =>
-          !beforeDiscard.has(c.instanceId) &&
-          (wasHand.has(c.instanceId) || resolving.has(c.instanceId)) &&
           getDefinition(after.definitions, c.cardId)?.type === "operation" &&
           !(after.resolvingOperations ?? []).some((e) => e.card.instanceId === c.instanceId),
       );

@@ -1,5 +1,6 @@
 import type { GameState, PlayerId } from "../types/game";
 import type { ZoneName } from "../types/game";
+import { noteLeftBattle } from "../rules/zoneTransits";
 import { withSyncedEffectStack } from "../rules/effectStack";
 import { buildUnitLeftZoneEvent } from "./builders";
 import { getEngineEventDispatcher } from "./globalDispatcher";
@@ -39,8 +40,10 @@ export function emitUnitLeftZoneAndResolve(
   },
 ): { state: GameState; logs: string[] } {
   leaveSink?.add(input.instanceId);
+  // バトルエリアに出てすぐ離れたユニットも「出た」と数える（rules/zoneTransits.ts enteredBattleAndLeft）。
+  const noted = input.fromZone === "battle" ? noteLeftBattle(state, input.ownerPlayerId, input) : state;
   const event = buildUnitLeftZoneEvent({
-    state,
+    state: noted,
     phasePlayerId: input.phasePlayerId,
     ownerPlayerId: input.ownerPlayerId,
     instanceId: input.instanceId,
@@ -50,7 +53,7 @@ export function emitUnitLeftZoneAndResolve(
     destroyed: input.destroyed,
     battleOpponentInstanceId: input.battleOpponentInstanceId,
   });
-  const outcome = getEngineEventDispatcher().dispatch(event, state);
+  const outcome = getEngineEventDispatcher().dispatch(event, noted);
   return {
     state: withSyncedEffectStack(outcome.state),
     logs: outcome.logs ?? [],
