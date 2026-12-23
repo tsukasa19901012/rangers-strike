@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
@@ -673,7 +674,7 @@ export function openXg7aOnUnitRushed(state: GameState, rusherPlayerId: PlayerId,
   let next = state;
   if (features.includes("レッド")) {
     for (const pid of ["player1", "player2"] as const) {
-      for (const card of fieldUnits(next, pid).filter((c) => isCard(c.cardId, "XG7-018") && c.instanceId !== rushedInstanceId)) {
+      for (const card of fieldUnits(next, pid).filter((c) => isCard(c.cardId, "XG7-018") && fieldNamedTextLive(next, c) && c.instanceId !== rushedInstanceId)) {
         next = moveFieldUnit(next, pid, card.instanceId, phasePlayerId, "discard");
         next = { ...next, log: [...next.log, buildLogEntry(pid, "named_effect", "XG7-018", next.definitions, "xg7018_kagemusha:discard")] };
       }

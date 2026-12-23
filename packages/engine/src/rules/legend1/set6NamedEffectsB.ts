@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
  * 第6弾「紅き六戦士の帰還」（legend1）RS-390〜RS-431 のカード固有の名前付き効果（set-6 監査で未実装だったもの）。
@@ -829,7 +830,7 @@ CHOICE_SKIPPERS[GORGON_DISCARD_EFFECT_ID] = (state, playerId) => {
 
 export function applyProminenceShower(state: GameState, destroyedOwnerId: PlayerId): GameState {
   const sangelOwner = opponent(destroyedOwnerId);
-  const count = state.players[sangelOwner].battle.filter((c) => c.cardId === "RS-408").length;
+  const count = state.players[sangelOwner].battle.filter((c) => c.cardId === "RS-408" && fieldNamedTextLive(state, c)).length;
   if (count === 0) return state;
   const damaged = applyDamageToPlayer(state, destroyedOwnerId, count, { kind: "none", activePlayer: turnPlayerOf(state) });
   return {
@@ -1208,7 +1209,7 @@ export function shifuSubstituteAvailable(state: GameState, playerId: PlayerId, c
   if (!categories.includes("MA")) return false;
   if (turnPlayerOf(state) !== playerId) return false;
   const player = state.players[playerId];
-  if (!player.rush.some((c) => c.cardId === "RS-429")) return false;
+  if (!player.rush.some((c) => c.cardId === "RS-429" && fieldNamedTextLive(state, c))) return false;
   const released = player.command.filter((c) => !c.commandHeld);
   if (released.length < 2) return false;
   return released.some((c) => {

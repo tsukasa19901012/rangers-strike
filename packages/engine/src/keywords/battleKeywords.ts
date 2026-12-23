@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../rules/namedTextLive";
 import { isLargeUnitOnField, isSmallUnitOnField } from "../rules/unitNow";
 import { xg6GrantsBlast } from "../rules/xg6/xg6Fields";
 import { rm1GrantsScrum } from "../rules/rm/rm1Fields";
@@ -156,6 +157,7 @@ function featurePositionSpFloor(state: GameState, playerId: PlayerId, instance: 
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, instance) !== "S") return 0;
   const features = unitFeatures(state, playerId, instance);
   for (const source of [...state.players.player1.rush, ...state.players.player2.rush]) {
+    if (!fieldNamedTextLive(state, source)) continue;
     for (const keyword of listCardGrantKeywords(source.cardId)) {
       const m = keyword.match(FEATURE_POSITION_SP_RE);
       if (!m || m[1] === "any") continue;
@@ -180,8 +182,8 @@ export function fieldPositionSpFloor(
   // battle_position_sp_<特徴>_pos2_sp1。自軍・敵軍の限定はない。
   if (featurePositionSpFloor(state, playerId, instance) > 0) return 1;
   // 自軍と敵軍のラッシュエリアのロボタフが対象（faq-card-6 RS-430 Q3）。
-  const hasSource = [...state.players.player1.rush, ...state.players.player2.rush].some((c) =>
-    cardHasGrantKeyword(c.cardId, "battle_position_sp_any_pos2_sp1"),
+  const hasSource = [...state.players.player1.rush, ...state.players.player2.rush].some(
+    (c) => cardHasGrantKeyword(c.cardId, "battle_position_sp_any_pos2_sp1") && fieldNamedTextLive(state, c),
   );
   if (!hasSource) return 0;
 

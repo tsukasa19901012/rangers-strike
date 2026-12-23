@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 import { xg7CanDeployFromPower, xg7HandDeployCondition } from "./xg7/xg7Fields";
@@ -141,8 +142,10 @@ export function keywordAllowsAttackIntoRush(
   defenderPlayerId: PlayerId,
   defenderInstanceId: string,
   /** アタックするユニット（NC の欄の能力は NC 成立時だけ有効。ncGatedEffects.grantKeywordActiveOnCard）。 */
-  attackerCard?: Pick<CardInstance, "cardId" | "activatedNcEffects">,
+  attackerCard?: Pick<CardInstance, "cardId" | "instanceId" | "activatedNcEffects">,
 ): boolean {
+  // 効果名を持つテキストが無効（RS-497【変身の妨害】等）。どちらの能力も【】の効果（RS-456・RS-534・XG1-021）。
+  if (attackerCard && !fieldNamedTextLive(state, attackerCard)) return false;
   const enemy = state.players[defenderPlayerId];
   const defender = enemy.rush.find((c) => c.instanceId === defenderInstanceId);
   if (!defender) return false;

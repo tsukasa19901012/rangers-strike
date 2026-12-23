@@ -10,6 +10,7 @@
  * - BP・SP・カテゴリ・アタック先・イマジンの撃破テキストの継続効果は rules/rk/rk5Fields.ts。
  * 構成は rules/rk/rk4UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { placeForDeckOrder } from "../deckOrder";
 import { DECK_ORDER_THEN } from "../deckOrderThen";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -864,7 +865,7 @@ export function tryRk5OnEnterBattle(state: GameState, playerId: PlayerId, card: 
     return applyCruiser(state, { playerId, phasePlayerId: playerId, sourceCardId: vehicle.cardId, effectId: CRUISER_EFFECT_ID, triggerSourceInstanceId: vehicle.instanceId }).state;
   }
   if (state.phase !== "battle" || state.activePlayer !== playerId) return state;
-  if (!isSameCardIdentity(card.cardId, "RK-103")) return state;
+  if (!isSameCardIdentity(card.cardId, "RK-103") || !fieldNamedTextLive(state, card)) return state;
   const partner = comboPartner(state, battleBeforeEnter);
   if (!partner || !unitFeatures(state, playerId, partner).includes("警察")) return state;
   return addTurnPayload(state, playerId, BLAST_PEGASUS_RULE, "RK-103", { instanceId: card.instanceId });

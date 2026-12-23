@@ -3,6 +3,7 @@
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-065 のアタックされない・XG2-067 の SP・XG2-068 の「可能なら出る」・XG2-074 のライドなしの進入・
  * XG2-080 の BP）は rules/xg2/xg2Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -162,7 +163,7 @@ xg2Hook("unitRushed", (state, rusherPlayerId, rushedInstanceId, phasePlayerId) =
   if (state.activePlayer !== ownerId || state.phase !== "battle") return state;
   const rushed = findField(state, rusherPlayerId, rushedInstanceId);
   if (!rushed || !isUnit(state, rushed.cardId)) return state;
-  const ids = sortedIds(fieldUnits(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "XG2-063") && !c.commandHeld));
+  const ids = sortedIds(fieldUnits(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "XG2-063") && fieldNamedTextLive(state, c) && !c.commandHeld));
   if (ids.length === 0) return state;
   return openAfter(
     state,
@@ -206,7 +207,7 @@ xg2Hook("afterAction", (before, after) => {
   for (const playerId of ["player1", "player2"] as const) {
     const wasInBattle = new Set(before.players[playerId].battle.map((c) => c.instanceId));
     for (const card of after.players[playerId].battle) {
-      if (wasInBattle.has(card.instanceId) || !isSameCardIdentity(card.cardId, "XG2-067")) continue;
+      if (wasInBattle.has(card.instanceId) || !isSameCardIdentity(card.cardId, "XG2-067") || !fieldNamedTextLive(after, card)) continue;
       next = applyJama(next, { playerId, phasePlayerId, sourceCardId: "XG2-067", effectId: `${JAMA_EFFECT_ID}:morph`, triggerSourceInstanceId: card.instanceId }).state;
     }
   }
@@ -595,7 +596,7 @@ xg2Hook("comboEnter", (state, playerId, card, battleBeforeEnter) => {
   const ffr = battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId).at(-1);
   if (!ffr || ffr.commandHeld) return state;
   const ffrCardId = FFR_CARDS.find((id) => isSameCardIdentity(ffr.cardId, id));
-  if (!ffrCardId || !isUnit(state, card.cardId) || !rk1IsSmallNow(state, card)) return state;
+  if (!ffrCardId || !fieldNamedTextLive(state, ffr) || !isUnit(state, card.cardId) || !rk1IsSmallNow(state, card)) return state;
   if (!findField(state, playerId, ffr.instanceId)) return state;
   return openAfter(state, {
     ...base({ playerId, phasePlayerId: playerId, sourceInstanceId: ffr.instanceId }, ffrCardId),
@@ -674,7 +675,7 @@ xg2Hook("leaveStay", (state, intent) => {
   const owner = intent.ownerPlayerId;
   const unit = state.players[owner][intent.fromZone].find((c) => c.instanceId === intent.instanceId);
   if (!unit || !isUnit(state, unit.cardId) || !rk1IsSmallNow(state, unit)) return null;
-  const ryuki = fieldUnits(state, owner).find((c) => c.instanceId !== unit.instanceId && isSameCardIdentity(c.cardId, "XG2-079"));
+  const ryuki = fieldUnits(state, owner).find((c) => c.instanceId !== unit.instanceId && isSameCardIdentity(c.cardId, "XG2-079") && fieldNamedTextLive(state, c));
   if (!ryuki) return null;
   const ids = sortedIds(state.players[owner].hand);
   if (ids.length === 0) return null;

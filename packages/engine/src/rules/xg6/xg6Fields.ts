@@ -9,6 +9,7 @@
  * - `xg6GrantsBlast`: XG6-004 フルブラスト・アクション（keywords/battleKeywords.ts）。
  * - ターン中の記録（`hasXg6Mark` 等。GameState.xg6）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { unitOnlySize } from "../../core/catalog";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
@@ -129,7 +130,7 @@ function xg6bFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardIn
   // XG6-032 巨大邪神14【絶対的な最強の力】「下にウラ向きで重ねたカードがあれば…敵軍ユニット1体につきBP+1000され」（atwiki/page-2288）
   if (isCardId(instance.cardId, "XG6-032") && (instance.stackedCards ?? []).some((c) => c.faceDown)) bonus += 1000 * fieldUnitsOf(state, enemyId).length;
   // XG6-035【ビッカーチャージブレイク】「これが持っているカテゴリ１つにつきBP＋2000される。」（atwiki/page-2317）
-  if (isCardId(instance.cardId, "XG6-035")) {
+  if (isCardId(instance.cardId, "XG6-035") && fieldNamedTextLive(state, instance)) {
     bonus += 2000 * new Set([...printedCategories(state, instance.cardId), ...xg6AddedCategories(state, playerId, instance)]).size;
   }
   // XG6-041【死神のパーティータイムだ】「本来のカード名にアルファベットを含むユニットはBP－1000され」（両軍。atwiki/page-2316）

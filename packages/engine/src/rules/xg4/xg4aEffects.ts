@@ -3,6 +3,7 @@
  * DSL の grant_keyword（`xg4::cardId::name`）と、ほかの処理の場所から呼ぶ起点（rules/xg4/xg4Hooks.ts）の中身。
  * 継続効果の判定は rules/xg4/xg4Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts と同じ部品を使う。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isVehicleNow } from "../unitNow";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -721,13 +722,13 @@ export function xg4aOnBattleDestroy(
   let next = state;
   const ctx = { playerId: winnerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: winnerInstanceId };
   // XG4-010【閃光星獣剣】: 撃破して捨札になったユニットを除外するか。
-  if (isCard(winner.cardId, "XG4-010") && hasTurnRecordFor(next, winnerId, SENKO_RULE, winnerInstanceId)) {
+  if (isCard(winner.cardId, "XG4-010") && fieldNamedTextLive(next, winner) && hasTurnRecordFor(next, winnerId, SENKO_RULE, winnerInstanceId)) {
     if (next.players[defeatedOwnerId].discard.some((c) => c.instanceId === defeatedInstanceId)) {
       next = openAfter(next, { ...confirmChoice(ctx, "XG4-010", SENKO_EFFECT_ID), xg4Meta: { target: defeatedInstanceId, owner: defeatedOwnerId } });
     }
   }
   // XG4-017【ガオハスラーロッド・スナイパーモード】: 撃破したユニットの必要パワーの数字以下の敵軍コマンド。
-  if (isCard(winner.cardId, "XG4-017") && hasTurnRecordFor(next, winnerId, SNIPER_RULE, winnerInstanceId)) {
+  if (isCard(winner.cardId, "XG4-017") && fieldNamedTextLive(next, winner) && hasTurnRecordFor(next, winnerId, SNIPER_RULE, winnerInstanceId)) {
     const defeated = [...next.players[defeatedOwnerId].discard, ...next.players[defeatedOwnerId].power, ...next.players[defeatedOwnerId].command].find((c) => c.instanceId === defeatedInstanceId);
     const limit = defeated ? costNumber(next, defeated) : Number.NaN;
     const ids = next.players[defeatedOwnerId].command
@@ -745,7 +746,7 @@ export function xg4aOnBattleDestroy(
 
 /** ライドオフしたとき。XG4-017「（この効果は、ライドオフしたときナンバーに関係なく発動する）」— このターンの記録をつける。 */
 export function applyXg4aRideOff(state: GameState, playerId: PlayerId, rider: CardInstance): GameState {
-  if (!isCard(rider.cardId, "XG4-017") || hasTurnRecordFor(state, playerId, SNIPER_RULE, rider.instanceId)) return state;
+  if (!isCard(rider.cardId, "XG4-017") || !fieldNamedTextLive(state, rider) || hasTurnRecordFor(state, playerId, SNIPER_RULE, rider.instanceId)) return state;
   return addTurnRecord(state, playerId, SNIPER_RULE, "XG4-017", { instanceId: rider.instanceId });
 }
 

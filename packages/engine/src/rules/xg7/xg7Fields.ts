@@ -12,6 +12,7 @@
  * - `xg7UsableAsName`: 条件つきの「「X」として使える」（rules/leaveEffects.ts RS-426）。
  * - `xg7AdjustLeaveIntent`: 撃破したユニットを捨札にするかわりに除外する（rules/operationCounters.ts tryLeaveField）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { getCardById, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingLeave, PlayerId } from "../../types/game";
@@ -70,14 +71,14 @@ function attackerOf(state: GameState, pending: PendingBattle): { card: CardInsta
 export function xg7FieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance, role: "general" | "attacking" | "defending"): number {
   let bonus = 0;
   if (role === "general") {
-    if (isId(instance.cardId, "XG7-007") && ownTurn(state, playerId)) {
+    if (isId(instance.cardId, "XG7-007") && fieldNamedTextLive(state, instance) && ownTurn(state, playerId)) {
       const dinos = (["player1", "player2"] as const).reduce(
         (n, pid) => n + areaUnits(state, pid).filter((c) => unitFeatures(state, pid, c).includes("恐竜")).length,
         0,
       );
       bonus += 1000 * dinos;
     }
-    if (isId(instance.cardId, "XG7-008") && ownTurn(state, playerId)) {
+    if (isId(instance.cardId, "XG7-008") && fieldNamedTextLive(state, instance) && ownTurn(state, playerId)) {
       bonus += 1000 * state.players[playerId].command.filter((c) => !c.commandHeld).length;
     }
     if (ridingOn(state, playerId, instance, "XG7-031")) bonus += 1000;
@@ -114,7 +115,7 @@ export function xg7AttackerBattleBonus(state: GameState, pending: PendingBattle)
     bonus += 2000 * new Set(skyCombi.map((f) => f.instanceId)).size;
   }
   // XG7-047【カマキリソード】「これは敵軍Sユニットにアタックするとき、BP+5000される。」
-  if (isId(attacker.card.cardId, "XG7-047")) {
+  if (isId(attacker.card.cardId, "XG7-047") && fieldNamedTextLive(state, attacker.card)) {
     const defender = areaCards(state, pending.defenderPlayerId).find((c) => c.instanceId === pending.defenderInstanceId);
     if (defender && isUnit(state, defender.cardId) && unitSizeOf(state.definitions, defender) === "S") bonus += 5000;
   }
@@ -122,7 +123,7 @@ export function xg7AttackerBattleBonus(state: GameState, pending: PendingBattle)
   if (attacker.zone === "rush" && isId(attacker.card.cardId, "XG7-052")) bonus += 2000;
   // XG7-058【鋼鉄のマッチョボディ】「これはホールド状態なら、アタックするときBP+2000される。」
   if (isId(attacker.card.cardId, "XG7-058") && attacker.card.commandHeld) bonus += 2000;
-  if (isId(attacker.card.cardId, "XG7-034")) {
+  if (isId(attacker.card.cardId, "XG7-034") && fieldNamedTextLive(state, attacker.card)) {
     const defender = areaCards(state, pending.defenderPlayerId).find((c) => c.instanceId === pending.defenderInstanceId);
     const hasDa = defender ? unitEffectiveCategories(state, pending.defenderPlayerId, defender, "battle").includes("DA") : false;
     // 「SPが空欄ではない」: タクス等で SP を得ているユニットも含む（atwiki/page-104。rules/legend3/fieldEffects.ts）。
@@ -140,7 +141,7 @@ export function xg7DefenderBattleBonus(_state: GameState, _pending: PendingBattl
 
 /** XG7-007【龍撃剣＆獣奏剣】「BP8000以上のときSP1になる」。 */
 export function xg7EffectiveSp(state: GameState, playerId: PlayerId, instance: CardInstance, sp: number): number {
-  if (isId(instance.cardId, "XG7-007") && effectiveBp(state, playerId, instance) >= 8000) return Math.max(sp, 1);
+  if (isId(instance.cardId, "XG7-007") && fieldNamedTextLive(state, instance) && effectiveBp(state, playerId, instance) >= 8000) return Math.max(sp, 1);
   return sp;
 }
 
@@ -150,7 +151,7 @@ export function xg7EffectiveSp(state: GameState, playerId: PlayerId, instance: C
 /** XG7-009【受け継いだもの】「これは自軍Lユニットがあれば、敵軍ユニットにアタックされない。」 */
 export function xg7DefenderBlocksAttack(state: GameState, attackerPlayerId: PlayerId, _attacker: CardInstance, defenderPlayerId: PlayerId, defender: CardInstance): boolean {
   if (attackerPlayerId === defenderPlayerId) return false;
-  if (isId(defender.cardId, "XG7-009") && areaUnits(state, defenderPlayerId).some((c) => unitOnlySize(state.definitions, c) === "L")) return true;
+  if (isId(defender.cardId, "XG7-009") && fieldNamedTextLive(state, defender) && areaUnits(state, defenderPlayerId).some((c) => unitOnlySize(state.definitions, c) === "L")) return true;
   return false;
 }
 
@@ -164,7 +165,7 @@ export function xg7NotSelectable(state: GameState, selectorPlayerId: PlayerId, o
   const index = battle.findIndex((c) => c.instanceId === card.instanceId);
   if (index >= 0 && unitOnlySize(state.definitions, card) === "L" && unitEffectiveCategories(state, ownerId, card, "battle").includes("OT")) {
     const neighbors = [battle[index - 1], battle[index + 1]].filter((c): c is CardInstance => !!c);
-    if (neighbors.some((c) => isId(c.cardId, "XG7-009"))) return true;
+    if (neighbors.some((c) => isId(c.cardId, "XG7-009") && fieldNamedTextLive(state, c))) return true;
   }
   return false;
 }
@@ -262,7 +263,7 @@ export function xg7AdjustLeaveIntent(state: GameState, intent: PendingLeave): Pe
   if (intent.xg7Exile || intent.toZone !== "discard" || intent.notDestruction || !intent.battleOpponentInstanceId) return intent;
   const enemyId = opponent(intent.ownerPlayerId);
   const by = areaCards(state, enemyId).find((c) => c.instanceId === intent.battleOpponentInstanceId);
-  if (!by || !isId(by.cardId, "XG7-008")) return intent;
+  if (!by || !isId(by.cardId, "XG7-008") || !fieldNamedTextLive(state, by)) return intent;
   if (effectiveBp(state, enemyId, by) < 7000) return intent;
   return { ...intent, xg7Exile: true };
 }

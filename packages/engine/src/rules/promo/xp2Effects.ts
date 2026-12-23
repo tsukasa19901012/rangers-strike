@@ -2,6 +2,7 @@
  * クロスギャザー プロモーションカード XP-017〜XP-032 のカード固有の効果（cardSpec XP-017-032 の監査）。
  * 起点は DSL の grant_keyword（`promo::XP-NNN::name`。rules/promo/promoRegistry.ts）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { commandCategoriesOf, cardCategories, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
@@ -298,7 +299,7 @@ function withLog(state: GameState, line: string): GameState {
 
 registerPromoTurnEnd("xp029", {
   collect: (state, endingPlayerId) =>
-    state.players[opponent(endingPlayerId)].battle.filter((c) => isSameCardIdentity(c.cardId, "XP-029")).map((c) => c.instanceId),
+    state.players[opponent(endingPlayerId)].battle.filter((c) => isSameCardIdentity(c.cardId, "XP-029") && fieldNamedTextLive(state, c)).map((c) => c.instanceId),
   open: (state, endingPlayerId, instanceId) => {
     const ownerId = opponent(endingPlayerId);
     const self = state.players[ownerId].battle.find((c) => c.instanceId === instanceId);

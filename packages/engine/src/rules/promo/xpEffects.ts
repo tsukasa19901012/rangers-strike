@@ -3,6 +3,7 @@
  * 起点は DSL の grant_keyword（`promo::XP-NNN::name`。rules/promo/promoRegistry.ts）。
  * 選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { lookCtx, openDeckLook } from "../deckLook";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { canonicalCardName, fusionMaterialAliasNames } from "@rangers-strike/cards";
@@ -299,7 +300,7 @@ registerPromoAfterAction(
   (before, after) => {
     const pid = turnPlayerOf(after);
     if (turnPlayerOf(before) !== pid) return [];
-    const sources = fieldUnits(after, pid).filter((c) => isSameCardIdentity(c.cardId, KYORYUMARU_ID));
+    const sources = fieldUnits(after, pid).filter((c) => isSameCardIdentity(c.cardId, KYORYUMARU_ID) && fieldNamedTextLive(after, c));
     if (sources.length === 0) return [];
     const prev = heldSmallIds(before, pid);
     const now = heldSmallIds(after, pid);
@@ -365,7 +366,7 @@ export function openPromoAttacked(state: GameState, battle: PendingBattle, wingA
   if (!attacked || attacked.commandHeld) return null;
   const attackedBp = effectiveBp(state, defenderId, attacked);
   const source = fieldUnits(state, defenderId).find(
-    (c) => c.instanceId !== attacked.instanceId && isSameCardIdentity(c.cardId, RED_EYE_ID) && effectiveBp(state, defenderId, c) > attackedBp,
+    (c) => c.instanceId !== attacked.instanceId && isSameCardIdentity(c.cardId, RED_EYE_ID) && fieldNamedTextLive(state, c) && effectiveBp(state, defenderId, c) > attackedBp,
   );
   if (!source) return null;
   const promoMeta: RedEyeMeta = { battle: { ...battle, promoAttackedOffered: true }, wingAttackFromRush };

@@ -9,6 +9,7 @@
  * - `xg4BlocksBattleEntry`: バトルエリアに出られない（rules/restrictions.ts）。
  * - `xg4IsHandSubstituteMaterial` / `xg4HoldForHandSubstitute`: 手札のカードを追加条件のユニットにする（rules/zord.ts）。
  */
+import { fieldNamedTextLive, contextNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField } from "../unitNow";
 import { cardCategories, isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId, PlayerState } from "../../types/game";
@@ -119,11 +120,11 @@ export function xg4FieldBpBonus(state: View, playerId: PlayerId, instance: CardI
   // XG4-087【スカイキック】「これが自軍エリアにある間、ウイングを持たないSユニットはBP-500される。」（atwiki/page-2063）。敵軍・自軍の S ユニット。
   // スカイライダーは1枚につき（どちらの場にあっても）。
   if (isUnit(state, instance.cardId) && isSmallUnitOnField(state, instance)) {
-    const skyriders = (["player1", "player2"] as const).reduce((n, pid) => n + fieldOf(state, pid).filter((c) => isSameCardIdentity(c.cardId, "XG4-087")).length, 0);
+    const skyriders = (["player1", "player2"] as const).reduce((n, pid) => n + fieldOf(state, pid).filter((c) => isSameCardIdentity(c.cardId, "XG4-087") && fieldNamedTextLive(state, c)).length, 0);
     if (skyriders > 0 && !fieldUnitHasWing(state, playerId, instance)) bonus -= skyriders * 500;
   }
   // XG4-098【トリプルボンバー】「このユニットの両隣に特徴「女」を持つ自軍ユニットが並んでいる間、このユニットはBP+2000され」（atwiki/page-2119）。
-  if (isSameCardIdentity(instance.cardId, "XG4-098") && xg4FlankedByWomen(state, playerId, instance.instanceId)) bonus += 2000;
+  if (isSameCardIdentity(instance.cardId, "XG4-098") && fieldNamedTextLive(state, instance) && xg4FlankedByWomen(state, playerId, instance.instanceId)) bonus += 2000;
   return bonus;
 }
 
@@ -147,7 +148,7 @@ export function xg4EffectiveSp(
   }
   // XG4-097【ヘレンカッター】「これは、BP5000以上の、OTを持ち特徴「男」を持つSユニットと隣り合っている間、次の能力を得る⇒SP1」（atwiki/page-2058）。
   // 隣り合うのはバトルエリアの自軍ユニット。BP はいまの BP、カテゴリ・特徴は印刷のもの。
-  if (isSameCardIdentity(instance.cardId, "XG4-097")) {
+  if (isSameCardIdentity(instance.cardId, "XG4-097") && fieldNamedTextLive(state, instance)) {
     const battle = state.players[playerId].battle;
     const idx = battle.findIndex((c) => c.instanceId === instance.instanceId);
     const neighbors = idx < 0 ? [] : [battle[idx - 1], battle[idx + 1]].filter((c): c is CardInstance => !!c);
@@ -182,10 +183,10 @@ export function xg4AttackerBattleBonus(
   if (!attacker) return 0;
   let bonus = 0;
   // XG4-007【獣奏剣】「これが自軍エリアにある間、特徴「恐竜」を持つすべての自軍ユニットは、アタックするときBP+2000される。」（1枚につき）。
-  const dragons = fieldOf(state, pending.attackerPlayerId).filter((c) => isSameCardIdentity(c.cardId, "XG4-007")).length;
+  const dragons = fieldOf(state, pending.attackerPlayerId).filter((c) => isSameCardIdentity(c.cardId, "XG4-007") && fieldNamedTextLive(state, c)).length;
   if (dragons > 0 && featuresOf(state, pending.attackerPlayerId, attacker).includes("恐竜")) bonus += dragons * 2000;
   // XG4-063【お前の罪を数えろ】「これは自軍捨札にSユニットのカードが5枚以上あるとき、次の効果を得る⇒アタックするときBP+3000される。」（atwiki/page-2124）。
-  if (isSameCardIdentity(attacker.cardId, "XG4-063")) {
+  if (isSameCardIdentity(attacker.cardId, "XG4-063") && fieldNamedTextLive(state, attacker)) {
     const sCards = state.players[pending.attackerPlayerId].discard.filter((c) => {
       const d = state.definitions[c.cardId] as { type?: string; size?: string } | undefined;
       return d?.type === "unit" && d.size === "S";
@@ -259,7 +260,7 @@ function xg4InretsugoActive(state: View, ownerId: PlayerId): boolean {
   return getPlayerModifiers(owner).some((m) => {
     if (m.kind !== "rule" || m.ruleId !== XG4_INRETSUGO_RULE || m.scope !== "turn" || !m.fromNextTurn) return false;
     const id = (m.payload as { instanceId?: string } | undefined)?.instanceId;
-    return [...owner.battle, ...owner.rush].some((c) => c.instanceId === id && isSameCardIdentity(c.cardId, "XG4-100"));
+    return [...owner.battle, ...owner.rush].some((c) => c.instanceId === id && isSameCardIdentity(c.cardId, "XG4-100") && fieldNamedTextLive(state, c));
   });
 }
 
@@ -336,7 +337,7 @@ export function xg4IsHandSubstituteMaterial(
  */
 export function xg4HandSubstituteBudget(player: PlayerState, definitions: Record<string, CardDefinition>, rushingCardId: string): number {
   const field = [...player.battle, ...player.rush];
-  if (!field.some((c) => isSameCardIdentity(c.cardId, "XG4-008"))) return 0;
+  if (!field.some((c) => isSameCardIdentity(c.cardId, "XG4-008") && contextNamedTextLive(c))) return 0;
   if (field.some((c) => definitions[c.cardId]?.type === "unit" && (c.sizeOverride ?? definitions[c.cardId]?.size) === "L")) return 0;
   const rushing = definitions[rushingCardId];
   if (rushing?.type !== "unit" || rushing.size !== "L") return 0;

@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { xg6AttackerBlocked, xg6BlocksAttack, xg6DefenderBlocksAttack } from "../xg6/xg6Fields";
 import { actsAsVehicleInPlayer, actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack, xg3NoAttackTextDisabled } from "../xg3/xg3Fields";
@@ -582,7 +583,7 @@ export function canAttackDefender(
     if (noteOtherNcAttackRestriction(state, attackerPlayerId, attacker.card, defenderPlayerId, inRush.card)) {
       return false;
     }
-    if (cardHasGrantKeyword(attacker.card.cardId, "wing_attack_enemy_rush")) {
+    if (cardHasGrantKeyword(attacker.card.cardId, "wing_attack_enemy_rush") && fieldNamedTextLive(state, attacker.card)) {
       return true;
     }
     // RS-622 グリフォーザー【グリフォカリバー4世】（rules/legend1/set9NamedEffectsA.ts）。

@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../rules/namedTextLive";
 import { isSmallUnitOnField } from "../rules/unitNow";
 import { canUseKyouryuumaru } from "../rules/legend1/otherLinesNamedEffects";
 import { isXg3ZordUpVehicle } from "../rules/xg3/xg3Fields";
@@ -669,7 +670,7 @@ function appendZordSetupActions(
  */
 function appendMagiTicketActions(state: GameState, playerId: PlayerId, actions: GameAction[]): void {
   const player = state.players[playerId];
-  if (!player.rush.some((c) => c.cardId === "RS-325")) return;
+  if (!player.rush.some((c) => c.cardId === "RS-325" && fieldNamedTextLive(state, c))) return;
   const power = countAvailablePower(state, playerId);
   for (const card of player.command) {
     if (!magiTicketUsable(state, playerId, card, (id) => canPlayOperationCard(state.definitions, id), power)) continue;

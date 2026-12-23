@@ -7,6 +7,7 @@
  * - 常時の効果（BP・アタックの制限・特徴・カウンター・スタートフェイズ等）は、それぞれの処理の場所から呼ぶ。
  * 構成は rules/rk/rk1NamedEffects.ts と同じ。
  */
+import { fieldNamedTextLive, contextNamedTextLive } from "../namedTextLive";
 import { resolveRushAdditionalCondition, isSameCardIdentity } from "@rangers-strike/cards";
 import { rk9ContractCovers } from "./rk9Fields";
 import type {
@@ -730,10 +731,10 @@ export function tryRk2OnEnterBattle(
   const partner = comboPartner(next, battleBeforeEnter);
   // RK-063（スターター版）も同じテキスト（atwiki/page-178）。
   // RK-171 コントラクトで選ばれていれば、本来の特徴に「ミラーモンスター」を持つユニットからでもよい（rules/rk/rk9Fields.ts）。
-  if ((isSameCardIdentity(card.cardId, "RK-033") || isSameCardIdentity(card.cardId, "RK-063")) && partner && (featuresOf(next, playerId, partner).includes("ドラゴン") || rk9ContractCovers(next, playerId, card, partner))) {
+  if ((isSameCardIdentity(card.cardId, "RK-033") || isSameCardIdentity(card.cardId, "RK-063")) && fieldNamedTextLive(next, card) && partner && (featuresOf(next, playerId, partner).includes("ドラゴン") || rk9ContractCovers(next, playerId, card, partner))) {
     next = patchPlayer(next, playerId, (p) => grantSp1OnPlayer(p, card.instanceId, next.definitions));
   }
-  if (card.cardId === "RK-038" && partner && (cardName(next.definitions, partner.cardId) === "メタルゲラス" || rk9ContractCovers(next, playerId, card, partner))) {
+  if (card.cardId === "RK-038" && fieldNamedTextLive(next, card) && partner && (cardName(next.definitions, partner.cardId) === "メタルゲラス" || rk9ContractCovers(next, playerId, card, partner))) {
     const ids = heavyPressureTargets(next, playerId);
     if (ids.length > 0) {
       next = openOrQueue(next, {
@@ -875,7 +876,7 @@ export function applyRk2StrikeDamageTriggers(state: GameState, pending: PendingS
 
 /** ライアの支払いで捨札にできる自軍コマンドゾーンのカード（ライアがいなければ空）。 */
 export function rk2RaiaDiscardCandidates(p: PlayerState, definitions: GameState["definitions"], categories: readonly string[]): string[] {
-  if (!p.battle.some((c) => c.cardId === "RK-036")) return [];
+  if (!p.battle.some((c) => c.cardId === "RK-036" && contextNamedTextLive(c))) return [];
   if (categories.length === 0) return [];
   return p.command
     .filter((c) => {

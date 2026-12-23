@@ -7,6 +7,7 @@
  * ルール: R-RUSH-20 — 効果でラッシュエリアに出すのにコマンドのホールドは不要（RS-318 Q1）。
  * ルール: R-ADD-02 — 「－」も「追加条件を持つ」（RS-318 Q3）。
  */
+import { fieldNamedTextLive } from "./namedTextLive";
 import { recordReveal } from "./revealNotice";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -43,7 +44,7 @@ export function tryDispatchOrderOnEnemyRush(
   const ownerId = opponent(rusherPlayerId);
   const owner = state.players[ownerId];
   // ドギー・クルーガーが複数あれば体数分発動する（faq-card-5 RS-318 Q2・R-CONT-01）。
-  const doggies = owner.rush.filter((c) => isSameCardIdentity(c.cardId, DOGGIE_CARD_ID));
+  const doggies = owner.rush.filter((c) => isSameCardIdentity(c.cardId, DOGGIE_CARD_ID) && fieldNamedTextLive(state, c));
   if (doggies.length === 0 || owner.deck.length === 0) return state;
   let choice: PendingEffectChoice | undefined;
   for (const doggie of [...doggies].reverse()) {

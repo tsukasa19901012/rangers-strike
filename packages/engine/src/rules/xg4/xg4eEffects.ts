@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-084〜XG4-103 のカード固有の効果（選択・誘発・起動）。継続効果（BP・SP・アタックの制限・レジスト）は
  * rules/xg4/xg4Fields.ts。入口は rules/xg4/xg4Effects.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition, unitEffectiveCategories } from "../../core/catalog";
@@ -399,7 +400,7 @@ const BOMBER_EFFECT_ID = "xg4098_triple_bomber";
 
 export function collectXg4eTurnEndQueue(state: GameState, endingPlayerId: PlayerId): string[] {
   return state.players[endingPlayerId].battle
-    .filter((c) => isCard(c.cardId, "XG4-098") && xg4FlankedByWomen(state, endingPlayerId, c.instanceId))
+    .filter((c) => isCard(c.cardId, "XG4-098") && fieldNamedTextLive(state, c) && xg4FlankedByWomen(state, endingPlayerId, c.instanceId))
     .map((c) => `spielban:${c.instanceId}`);
 }
 

@@ -2,6 +2,8 @@
  * クロスギャザー XG1 の継続効果の判定（低水準。SP・アタックの制限・特徴やキーワードの付与など）。
  * 選択を開く処理（rules/xg1/xg1Effects.ts）からは独立させ、core/catalog.ts・rules/legend3/fieldEffects.ts 等から循環なく読めるようにする。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
+import { anyLiveNamedOnField } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
@@ -95,7 +97,7 @@ export function xg1DefenderBlocksAttack(state: GameState, attackerPlayerId: Play
   const d = def(state, defender.cardId);
   if (!d || d.type !== "unit") return false;
   const size = d.size;
-  if ((size === "M" || size === "SC") && d.rushAdditionalCondition && (areaHas(state, "player1", "XG1-017") || areaHas(state, "player2", "XG1-017"))) return true;
+  if ((size === "M" || size === "SC") && d.rushAdditionalCondition && anyLiveNamedOnField(state, "XG1-017")) return true;
   if ((size === "M" || size === "SC" || size === "L") && areaHas(state, other(attackerPlayerId), "XG1-018", ["battle"])) return true;
   void defenderPlayerId;
   return false;
@@ -134,7 +136,7 @@ export function xg1AttackerCanAttackRush(state: GameState, attackerPlayerId: Pla
   if (xg1HasSamuraiGrant(state, attackerPlayerId, attacker, "XG1-035")) return true;
   // XG1-043 カメバズーカ【砲撃】「このユニットは、ホールド状態のとき敵軍ラッシュエリアのユニットにアタックできる。」（atwiki/page-1612）
   if (isSameCardIdentity(attacker.cardId, "XG1-043") && attacker.commandHeld) return true;
-  if (!isSameCardIdentity(attacker.cardId, "XG1-021") || !defender.commandHeld) return false;
+  if (!isSameCardIdentity(attacker.cardId, "XG1-021") || !fieldNamedTextLive(state, attacker) || !defender.commandHeld) return false;
   if (attacker.activatedNcEffects?.includes("jgan")) return true;
   return state.players[attackerPlayerId].battle[0]?.instanceId === attacker.instanceId && def(state, attacker.cardId)?.comboNumber === 1;
 }

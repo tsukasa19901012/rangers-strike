@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isUnitNow } from "./unitNow";
 import { allCategorySetsMatch } from "./categoryMatch";
 import { fieldUnitsNow, isSmallUnitOnField } from "./unitNow";
@@ -239,7 +240,7 @@ export function openImaginPowerChoice(
   phasePlayerId: PlayerId,
   powerIds: string[],
 ): GameState | null {
-  const tenkomori = entering.cardId === "RK-168" && phasePlayerId === playerId;
+  const tenkomori = entering.cardId === "RK-168" && fieldNamedTextLive(state, entering) && phasePlayerId === playerId;
   const valid = powerIds.filter((id) => {
     const card = state.players[playerId].power.find((c) => c.instanceId === id);
     return !!card && !!imaginNameOf(state, card.cardId);

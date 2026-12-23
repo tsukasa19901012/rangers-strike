@@ -12,6 +12,7 @@
  * 複数の効果が同時に使えるとき（RK-186 が超力の下でアタック等）は効果ごとに順に選ぶ。
  * 選択が終わってからアタックの処理（カウンター窓・バトル）を続ける（core/applyAction の battle）。
  */
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField } from "./unitNow";
 import { getCardEffect } from "@rangers-strike/cards";
 import { findInZone, updatePlayer } from "../core/helpers";
@@ -55,7 +56,7 @@ export function listAttackHoldSources(
       sources.push({ sourceCardId: op.cardId, sourceInstanceId: op.instanceId, scope: "battle" });
     }
   }
-  if (ATTACK_HOLD_SELF_EFFECTS[attacker.cardId]) {
+  if (ATTACK_HOLD_SELF_EFFECTS[attacker.cardId] && fieldNamedTextLive(state, attacker)) {
     sources.push({ sourceCardId: attacker.cardId, sourceInstanceId: attacker.instanceId, scope: "turn" });
   }
   return sources;

@@ -5,6 +5,7 @@
  * - `tryResolveSet5AuditChoice` / `trySkipSet5AuditChoice`: このモジュールが開いた選択の解決。
  * - `applySet5StrikeDamageTriggers`: ストライクでダメージを与えたあとの誘発（RS-309）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isUnitNow } from "../unitNow";
 import type { CardInstance, GameState, PendingStrike, PlayerId } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -218,10 +219,10 @@ export function applyFatalBladeDraws(before: GameState, after: GameState, action
   if (after.winner) return after;
   let next = after;
   for (const pid of ["player1", "player2"] as const) {
-    const hasBrazier = (s: GameState) => s.players[pid].rush.some((c) => c.cardId === "RS-327");
+    const hasBrazier = (s: GameState) => s.players[pid].rush.some((c) => c.cardId === "RS-327" && fieldNamedTextLive(s, c));
     const braziers = Math.max(
-      before.players[pid].rush.filter((c) => c.cardId === "RS-327").length,
-      after.players[pid].rush.filter((c) => c.cardId === "RS-327").length,
+      before.players[pid].rush.filter((c) => c.cardId === "RS-327" && fieldNamedTextLive(before, c)).length,
+      after.players[pid].rush.filter((c) => c.cardId === "RS-327" && fieldNamedTextLive(after, c)).length,
     );
     if (braziers === 0 || (!hasBrazier(before) && !hasBrazier(after))) continue;
     const enemyId = opponent(pid);

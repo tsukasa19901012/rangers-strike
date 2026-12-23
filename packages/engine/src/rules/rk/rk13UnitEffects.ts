@@ -12,6 +12,7 @@
  * - `applyRk13AfterAction`: RK-260 の「ユニットでなくなるとき」・RK-271 の撃破（core/applyAction.ts の後処理）。
  * 継続効果の判定（RK-257・RK-262・RK-263・RK-267・RK-268）は rules/rk/rk13Fields.ts。構成は rules/rk/rk12UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -1037,7 +1038,7 @@ export function rk13OnBattleDestroy(
   defeatedBp: number,
 ): GameState {
   const winner = findField(state, winnerId, winnerInstanceId);
-  if (!winner || !isSameCardIdentity(winner.cardId, "RK-271") || !rk13HasInstanceRule(state, winnerId, RK13_KICK_RULE, winnerInstanceId)) return state;
+  if (!winner || !isSameCardIdentity(winner.cardId, "RK-271") || !fieldNamedTextLive(state, winner) || !rk13HasInstanceRule(state, winnerId, RK13_KICK_RULE, winnerInstanceId)) return state;
   const ids = (["player1", "player2"] as const).flatMap((pid) =>
     state.players[pid].battle
       .filter((c) => c.instanceId !== defeatedInstanceId && isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && effectiveBp(state, pid, c) <= defeatedBp)
@@ -1076,7 +1077,7 @@ export const SPLASH_NC_EFFECT_ID = "rk272_splash_nc";
 
 function splashOwner(state: GameState, userId: PlayerId): { ownerId: PlayerId; rd: CardInstance } | null {
   const ownerId = opponent(userId);
-  const rd = fieldCards(state, ownerId).find((c) => isSameCardIdentity(c.cardId, "RK-272"));
+  const rd = fieldCards(state, ownerId).find((c) => isSameCardIdentity(c.cardId, "RK-272") && fieldNamedTextLive(state, c));
   if (!rd || state.players[ownerId].hand.length === 0) return null;
   return { ownerId, rd };
 }

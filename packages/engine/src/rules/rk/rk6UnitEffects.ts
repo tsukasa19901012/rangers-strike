@@ -10,6 +10,7 @@
  * - SP・BP・特徴・進入制限・選べない制限・コマンドのホールドの防止の継続効果は rules/rk/rk6Fields.ts。RK-111 は rules/strikeReactions.ts。
  * 構成は rules/rk/rk5UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import { rk9ContractCovers } from "./rk9Fields";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -565,10 +566,10 @@ export function tryRk6OnEnterBattle(state: GameState, playerId: PlayerId, card: 
   const partnerName = partner ? cardName(state.definitions, partner.cardId) : "";
   // RK-171 コントラクト（rules/rk/rk9Fields.ts）。
   const contract = rk9ContractCovers(state, playerId, card, partner);
-  if (isSameCardIdentity(card.cardId, "RK-115") && (partnerName === "マグナギガ" || contract)) {
+  if (isSameCardIdentity(card.cardId, "RK-115") && fieldNamedTextLive(state, card) && (partnerName === "マグナギガ" || contract)) {
     next = openOrQueue(next, confirmChoice({ ...ctx, sourceInstanceId: card.instanceId }, "RK-115", END_OF_WORLD_EFFECT_ID));
   }
-  if (isSameCardIdentity(card.cardId, "RK-117") && (partnerName === "デストワイルダー" || contract)) {
+  if (isSameCardIdentity(card.cardId, "RK-117") && fieldNamedTextLive(next, card) && (partnerName === "デストワイルダー" || contract)) {
     const enemyId = opponent(playerId);
     const ids = next.players[enemyId].battle
       .filter((c) => c.commandHeld && isSUnit(next, c) && selectableEnemy(next, playerId, "RK-117", c))

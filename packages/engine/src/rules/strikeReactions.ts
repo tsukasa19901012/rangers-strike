@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField } from "./unitNow";
 import { getCardEffect } from "@rangers-strike/cards";
 import { activeNamedEffect } from "./ncGatedEffects";
@@ -49,7 +50,7 @@ export function collectFiveTechInterceptors(
     // ストライクしてきた敵軍ユニットとバトルしてもよい（そのストライクは無効）。出せるのはこのユニット自身だけ（atwiki/page-540）。
     // RK-111 ガードチェイサー【非常警戒態勢】: これにライドしている S ユニットも同じ能力を得る（rules/rk/rk6Fields.ts）。
     return defender.rush
-      .filter((card) => card.cardId === "RS-373" || rk6RidesGuardChaserInRush(state, defenderId, card))
+      .filter((card) => card.cardId === "RS-373" && fieldNamedTextLive(state, card) || rk6RidesGuardChaserInRush(state, defenderId, card))
       .filter((card) => canMoveUnitToBattleWithHolds(state, defenderId, card))
       .map((card) => card.instanceId);
   }

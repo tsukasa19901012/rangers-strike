@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { getConditionalNamedEffect } from "@rangers-strike/cards";
 import { activeNamedEffect, namedEffectActive } from "../ncGatedEffects";
 import { countJointLGrant } from "../jointComboGrants";
@@ -53,7 +54,7 @@ export function resolveLegend3OnBattleWin(
   }
 
   const sagas = getConditionalNamedEffect(attacker.card.cardId);
-  if (ownTurn && sagas?.effectId === "sagas_sniper") {
+  if (ownTurn && sagas?.effectId === "sagas_sniper" && fieldNamedTextLive(nextState, attacker.card)) {
     const destroyedCost = fieldUnitPowerCost(state, defenderOwnerId, defender, 99);
     const withChoice = startSagasSniperChoice(nextState, {
       playerId: attackerId,
@@ -171,7 +172,7 @@ export function hasBakiBakiExtraAttackOnly(
 export function openRedBoot(state: GameState, attackerId: PlayerId, attacker: CardInstance): { state: GameState; logs: string[] } {
   const redBoot = getConditionalNamedEffect(attacker.cardId);
   // 【レッドビュート】はナンバーの欄の効果。NC が成立していなければ発動しない（R-CN-02）。
-  if (redBoot?.effectId !== "red_boot" || !namedEffectActive(attacker, "red_boot")) return { state, logs: [] };
+  if (redBoot?.effectId !== "red_boot" || !namedEffectActive(attacker, "red_boot") || !fieldNamedTextLive(state, attacker)) return { state, logs: [] };
   const targets = collectFieldUnitIds(state, opponent(attackerId), 2000, ["rush"]);
   if (targets.length === 0) return { state, logs: [] };
   const withChoice = startSelectUnitChoice(state, {

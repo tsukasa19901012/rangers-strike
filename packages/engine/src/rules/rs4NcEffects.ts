@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { applyXg2BattlePhaseEnd } from "./xg2/xg2Core";
 import { resetRushPhaseFlags } from "./turnModifiers";
 import { applySet7ABattlePhaseEnd } from "./legend1/set7NamedEffectsA";
@@ -110,7 +111,7 @@ export function openHolography(
 
 /** 敵軍ユニットが1体以上あり、このユニットの BP がすべての敵軍ユニット以下（同着でもよい）なら、ナンバーに関係なく発動する。 */
 export function falconBreakTriggers(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  if (!isSameCardIdentity(card.cardId, "RS-204")) return false;
+  if (!isSameCardIdentity(card.cardId, "RS-204") || !fieldNamedTextLive(state, card)) return false;
   const enemyId = opponent(playerId);
   // ビークルはユニットではない（「敵軍ユニット」に数えない。rules/unitNow.ts）。
   const enemies = fieldUnits(state, enemyId).filter((u) => isUnitNow(state, enemyId, u.card));

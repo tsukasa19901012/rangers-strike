@@ -5,6 +5,7 @@
  * - `tryResolveSet4Choice` / `trySkipSet4Choice` / `tryConfirmSet4Choice`: このモジュールが開いた選択の解決。
  * - バトル解決・アタック対象の判定から呼ばれる参照関数（RS-212 / RS-213 / RS-220 / RS-225 / RS-226）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSmallUnitOnField, isUnitNow } from "../unitNow";
 import { handLookChoice, lookCtx, openDeckLook } from "../deckLook";
 import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
@@ -405,7 +406,7 @@ function openAttackBoard(state: GameState, endingPlayerId: PlayerId): GameState 
   const player = state.players[endingPlayerId];
   const unit = player.battle.find(
     (c) =>
-      c.cardId === "RS-192" &&
+      c.cardId === "RS-192" && fieldNamedTextLive(state, c) &&
       hasBattleNcEffect(c, "atakubodo") &&
       !hasTurnRuleModifier(player, `${ATTACK_BOARD_DONE_RULE}::${c.instanceId}`),
   );

@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isMediumUnitOnField, isSmallUnitOnField } from "../unitNow";
 import { rm3EffectiveSp } from "../rm/rm3Fields";
 import { xg5EffectiveSp } from "../xg5/xg5Fields";
@@ -81,13 +82,14 @@ export function legend3FieldBpBonus(
     if (
       (instance.cardId === "SR-003" ||
         activeNamedEffect(instance, "ryu_geki_ken_ken")) &&
+      fieldNamedTextLive(state, instance) &&
       state.activePlayer === playerId
     ) {
       bonus += sr003DiscardDinoBpBonus(state, playerId);
     }
     // RS-280 レッドホーク【ウィングガントレット】「SP1」自軍ターン中、これはBP＋2000される（NC。atwiki/page-468）。
     if (
-      instance.cardId === "RS-280" &&
+      instance.cardId === "RS-280" && fieldNamedTextLive(state, instance) &&
       instance.activatedNcEffects?.includes("uingugantoreto") &&
       state.activePlayer === playerId
     ) {
@@ -361,7 +363,7 @@ function legend3EffectiveSpUncached(
   }
   // RS-388 ゴーレッド（2nd）【ブイランサー】「SP1」（この効果は、このターン自軍捨札から S ユニットのカードを手札に加えていれば、
   // ナンバーに関係なく発動する）（atwiki/page-537）。
-  if (instance.cardId === "RS-388" && (state.players[playerId].sUnitsRecoveredFromDiscardThisTurn ?? 0) > 0) {
+  if (instance.cardId === "RS-388" && fieldNamedTextLive(state, instance) && (state.players[playerId].sUnitsRecoveredFromDiscardThisTurn ?? 0) > 0) {
     sp = Math.max(sp, 1);
   }
 

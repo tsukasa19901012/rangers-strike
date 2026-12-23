@@ -1,6 +1,6 @@
 import type { GameState, PlayerId } from "../types/game";
 import { getDefinition } from "../core/catalog";
-import { getCardDslDocument, listDslEffectsForTrigger } from "./effectLookup";
+import { dslEffectIsNamedText, getCardDslDocument, listDslEffectsForTrigger } from "./effectLookup";
 import { namedTextNegated } from "../rules/legend1/set6NamedEffects348";
 
 type FieldZone = "rush" | "battle" | "operation";
@@ -34,7 +34,7 @@ function keywordEffectIsNamed(cardId: string, keyword: string): boolean {
   const effect = getCardDslDocument(cardId)?.effects?.find((e) =>
     e.effects.some((p) => p.type === "grant_keyword" && p.keyword === keyword),
   );
-  return !!effect?.name;
+  return !!effect && dslEffectIsNamedText(cardId, effect);
 }
 
 /** RS-379【雷の雄叫び】等で、このカードのそのキーワード（効果名を持つテキスト）が無効か。 */

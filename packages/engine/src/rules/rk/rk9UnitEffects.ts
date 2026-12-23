@@ -15,6 +15,7 @@
  * - `rk9EffectiveSp`: RK-181 の「SP1/5」（rules/legend3/fieldEffects.ts）。
  * 継続効果の判定（RK-171・RK-173・RK-175・RK-177・RK-182）は rules/rk/rk9Fields.ts。構成は rules/rk/rk8UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import { categorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -294,7 +295,7 @@ export function applyRk9AfterAction(before: GameState, after: GameState, turnPla
   const opens: PendingEffectChoice[] = [...(after.rk9DeferredChoices ?? [])];
   for (const pid of [turnPlayer, opponent(turnPlayer)] as const) {
     if (passedEight(before.players[pid].power.length, after.players[pid].power.length)) {
-      for (const vf of fieldCards(after, pid).filter((c) => isSameCardIdentity(c.cardId, "RK-169"))) {
+      for (const vf of fieldCards(after, pid).filter((c) => isSameCardIdentity(c.cardId, "RK-169") && fieldNamedTextLive(after, c))) {
         opens.push(confirmChoice({ playerId: pid, phasePlayerId: turnPlayer, sourceInstanceId: vf.instanceId }, "RK-169", GRAND_STRIKE_EFFECT_ID));
       }
     }
@@ -612,7 +613,7 @@ export function rk9NewNigoOnEntry(state: GameState, playerId: PlayerId, instance
   const battle = state.players[playerId].battle;
   const i = battle.findIndex((c) => c.instanceId === instanceId);
   const unit = battle[i];
-  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-176")) return null;
+  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-176") || !fieldNamedTextLive(state, unit)) return null;
   if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
   const prev = comboPartner(state, battle.slice(0, i));
   if (!prev || !hasName(state, prev.cardId, "仮面ライダー1号")) return null;

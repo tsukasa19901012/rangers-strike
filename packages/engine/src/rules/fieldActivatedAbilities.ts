@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { openDeckLook } from "./deckLook";
 import { activateRm2FieldAbility, canActivateRm2FieldAbility, isRm2FieldAbilityCard } from "./rm/rm2Effects";
 import { activateXg7FieldAbility, canActivateXg7FieldAbility, isXg7BattleFieldAbilityCard, isXg7FieldAbilityCard } from "./xg7/xg7Effects";
@@ -58,6 +59,8 @@ type FieldActivatedAbility = {
   /** カードを特定する述語（省略時は cardId 一致）。同効果の再録カードにも適用するため。 */
   matches?: (cardId: string) => boolean;
   canActivate?: (state: GameState, playerId: PlayerId, card: CardInstance) => boolean;
+  /** 効果名を持たないテキスト（※）の能力。「効果名を持つテキストは無効」（RS-497【変身の妨害】等）でも起動できる。 */
+  unnamed?: (cardId: string) => boolean;
   /** コスト（このカードを捨札にする）の後の処理。 */
   resolve: (state: GameState, playerId: PlayerId, card: CardInstance) => GameState;
 };
@@ -453,6 +456,7 @@ ABILITIES.push({
   discardSelf: false,
   repeatable: true,
   matches: (cardId) => rk14IsVehicleUnitCard(cardId),
+  unnamed: () => true,
   canActivate: (state, playerId, card) => rk14CanHoldSelf(state, playerId, card),
   resolve: (state, playerId, card) => rk14HoldSelf(state, playerId, card.instanceId),
 });
@@ -584,6 +588,8 @@ ABILITIES.push({
   phase: "rush",
   discardSelf: false,
   matches: (cardId) => isXg3FieldAbilityCard(cardId),
+  // XG3-058 仮面ライダー斬鬼 ※「自軍ラッシュフェイズ中、このユニットをホールドしてもよい。…」
+  unnamed: (cardId) => isSameCardIdentity(cardId, "XG3-058"),
   // 1ターン1回（XG3-068「自軍ラッシュフェイズごとに1度だけ」等）。
   canActivate: (state, playerId, card) => !fieldAbilityUsedThisTurn(state.players[playerId], card.instanceId) && canActivateXg3FieldAbility(state, playerId, card),
   resolve: (state, playerId, card) => activateXg3FieldAbility(state, playerId, card),
@@ -657,6 +663,7 @@ export function listFieldActivatedAbilityCards(state: GameState, playerId: Playe
       // 確かめ忘れると何度でも起動できた（XG7-036【戦わなければ生き残れない】「自軍ラッシュフェイズごとに1度だけ」が
       // 起動 → 宣言を繰り返してクロスが増え続け、CPU 対戦が終わらなかった）。
       if (ability.discardSelf === false && !ability.repeatable && fieldAbilityUsedThisTurn(player, card.instanceId)) continue;
+      if (!ability.unnamed?.(card.cardId) && !fieldNamedTextLive(state, card)) continue;
       if (ability.canActivate && !ability.canActivate(state, playerId, card)) continue;
       ids.push(card.instanceId);
     }

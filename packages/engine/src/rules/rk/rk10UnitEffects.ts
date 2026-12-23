@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * ザ・マスクドライダーEXP vol.3 RK-190〜RK-210（フォッグマザー〜仮面ライダーギャレンJF）のカード固有の効果（cardSpec RK10-190-210 の監査）。
@@ -540,7 +541,7 @@ CHOICE_SKIPPERS[G4_HOLD_EFFECT_ID] = simpleSkip();
  */
 export function rk195RebootOpensOnRelease(state: GameState, playerId: PlayerId, instanceId: string): boolean {
   const g4 = fieldCards(state, playerId).find((c) => c.instanceId === instanceId);
-  if (!g4 || g4.commandHeld || !isSameCardIdentity(g4.cardId, "RK-195")) return false;
+  if (!g4 || g4.commandHeld || !isSameCardIdentity(g4.cardId, "RK-195") || !fieldNamedTextLive(state, g4)) return false;
   return g4Candidates(state, playerId, instanceId).length > 0;
 }
 
@@ -551,7 +552,7 @@ export function applyRk10AfterAction(before: GameState, after: GameState, turnPl
   if (after.winner) return after;
   const opens: PendingEffectChoice[] = [...(after.rk10DeferredChoices ?? [])];
   for (const pid of [turnPlayer, opponent(turnPlayer)] as const) {
-    for (const g4 of fieldCards(after, pid).filter((c) => isSameCardIdentity(c.cardId, "RK-195") && !c.commandHeld)) {
+    for (const g4 of fieldCards(after, pid).filter((c) => isSameCardIdentity(c.cardId, "RK-195") && fieldNamedTextLive(after, c) && !c.commandHeld)) {
       const prev = fieldCards(before, pid).find((c) => c.instanceId === g4.instanceId);
       if (!prev || !prev.commandHeld) continue;
       opens.push({
@@ -697,7 +698,7 @@ function comboPartner(state: GameState, battleBeforeEnter: CardInstance[]): Card
 
 /** ユニットがバトルエリアに出たとき（rules/combo.ts から呼ぶ）: RK-198 の「レイヨウ型」からのコンビネーション（自軍バトルフェイズ）。 */
 export function tryRk10OnEnterBattle(state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[]): GameState {
-  if (!isSameCardIdentity(card.cardId, "RK-198")) return state;
+  if (!isSameCardIdentity(card.cardId, "RK-198") || !fieldNamedTextLive(state, card)) return state;
   if (state.phase !== "battle" || state.activePlayer !== playerId) return state;
   const partner = comboPartner(state, battleBeforeEnter.filter((c) => c.instanceId !== card.instanceId));
   if (!partner || !unitFeatures(state, playerId, partner).includes("レイヨウ型")) return state;
@@ -845,7 +846,7 @@ export const ACCEL_MODE_EFFECT_ID = "rk203_accel_mode";
 export function rk10OnAttackWin(state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId): GameState {
   if (phasePlayerId !== attackerId) return state;
   const self = (state.players[attackerId].battle.find((c) => c.instanceId === attackerInstanceId) ?? state.players[attackerId].rush.find((c) => c.instanceId === attackerInstanceId));
-  if (!self || !isSameCardIdentity(self.cardId, "RK-203")) return state;
+  if (!self || !isSameCardIdentity(self.cardId, "RK-203") || !fieldNamedTextLive(state, self)) return state;
   const ids = state.players[attackerId].operation.flatMap((op) => (op.stackedCards ?? []).map((c) => c.instanceId));
   if (ids.length === 0) return state;
   return openOrQueue(state, {
@@ -894,7 +895,7 @@ function releasedDaCommands(state: GameState, playerId: PlayerId): string[] {
 /** ダメージを受けた後（rules/damagePayment.ts から呼ぶ）。points はストライク以外の方法で受けたダメージの点数。 */
 export function openRk10OgreAfterDamage(state: GameState, damagedId: PlayerId, points: number, phasePlayerId: PlayerId): GameState {
   if (points <= 0 || phasePlayerId === damagedId || state.winner) return state;
-  const ogres = fieldCards(state, damagedId).filter((c) => isSameCardIdentity(c.cardId, "RK-204"));
+  const ogres = fieldCards(state, damagedId).filter((c) => isSameCardIdentity(c.cardId, "RK-204") && fieldNamedTextLive(state, c));
   if (ogres.length === 0 || releasedDaCommands(state, damagedId).length === 0) return state;
   let next = state;
   for (let i = 0; i < points; i++) {

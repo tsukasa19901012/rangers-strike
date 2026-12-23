@@ -7,6 +7,7 @@
  * - `rk13BattleUsesPrintedBp`: RK-268 デスガロン【分析能力】（rules/operationCounters.ts のバトルの解決）。
  * - `rk13BlocksResist`: RK-267 海兵隊長ボスガン【怪魔稲妻剣】（rules/operationCounters.ts のバトルの解決）。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
@@ -69,13 +70,13 @@ export function rk13DefenderBlocksAttack(
 ): boolean {
   if (attackerPlayerId === defenderPlayerId) return false;
   // RK-263【液化】「このユニットは、ホールド状態のとき敵軍ユニットにアタックされない。」（atwiki/page-1359）。
-  if (isSameCardIdentity(defender.cardId, "RK-263") && defender.commandHeld) return true;
+  if (isSameCardIdentity(defender.cardId, "RK-263") && fieldNamedTextLive(state, defender) && defender.commandHeld) return true;
   return tentoroRadarProtects(state, defenderPlayerId, defender);
 }
 
 /** RK-262【ボルティックシューター】（RC）「これは敵軍ラッシュエリアのユニットにアタックできる。」（atwiki/page-1393）。 */
 export function rk13AttackerCanAttackRush(state: Pick<GameState, "players">, attackerPlayerId: PlayerId, attacker: CardInstance): boolean {
-  return isSameCardIdentity(attacker.cardId, "RK-262") && rk13HasInstanceRule(state, attackerPlayerId, RK13_VOLTIC_RULE, attacker.instanceId);
+  return isSameCardIdentity(attacker.cardId, "RK-262") && fieldNamedTextLive(state, attacker) && rk13HasInstanceRule(state, attackerPlayerId, RK13_VOLTIC_RULE, attacker.instanceId);
 }
 
 /** RK-268【分析能力】「これが自軍バトルエリアにある間、すべてのバトルは本来のBPで行う。」（atwiki/page-1349）。どちらの場のデスガロンでも。 */

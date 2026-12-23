@@ -12,6 +12,7 @@
  * - `xg6OnAttackWin`: XG6-035【ビッカーチャージブレイク】（アタックして撃破したとき。rules/operationCounters.ts）。
  * 継続効果（BP・SP・アタック・ラッシュ・進入・ストライクの制限・レジスト・カテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
@@ -111,7 +112,7 @@ export function applyXg6StrikeDamageTriggers(state: GameState, pending: PendingS
     }
   }
   const striker = findField(next, strikerId, pending.strikerInstanceId);
-  if (striker && isCard(striker.cardId, "XG6-042")) {
+  if (striker && isCard(striker.cardId, "XG6-042") && fieldNamedTextLive(next, striker)) {
     next = openAfter(next, confirmChoice({ playerId: strikerId, phasePlayerId: pending.battlePhasePlayer, sourceInstanceId: striker.instanceId }, "XG6-042", ZERO_START));
   }
   return next;
@@ -429,7 +430,7 @@ CHOICE_RESOLVERS[GIANT_STACK] = (state, playerId, instanceId) => {
 
 export function xg6OnAttackWin(state: GameState, attackerId: PlayerId, attackerInstanceId: string): GameState {
   const unit = findField(state, attackerId, attackerInstanceId);
-  if (!unit || !isCard(unit.cardId, "XG6-035") || state.winner) return state;
+  if (!unit || !isCard(unit.cardId, "XG6-035") || !fieldNamedTextLive(state, unit) || state.winner) return state;
   if (effectiveBp(state, attackerId, unit) < 11000) return state;
   return applyDamageToPlayer(state, opponent(attackerId), 1, { kind: "none", activePlayer: turnPlayerOf(state) });
 }

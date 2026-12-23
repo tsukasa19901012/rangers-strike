@@ -2,6 +2,7 @@
  * クロスギャザー ザ・ジェットアクセル XG4-064〜XG4-083 のカード固有の効果（選択・誘発）。継続効果（BP・ウイング・必要パワー）は rules/xg4/xg4Fields.ts。
  * 入口は rules/xg4/xg4Effects.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { cardCategories, getDefinition, parsePowerCost } from "../../core/catalog";
 import { countAvailablePower, opponent, turnPlayerOf } from "../../core/helpers";
@@ -412,7 +413,7 @@ export function openXg4dBeforeBattle(state: GameState, battle: PendingBattle, wi
   const defender = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
   if (!attacker || !defender) return null;
   if (
-    isCard(attacker.cardId, "XG4-074") &&
+    isCard(attacker.cardId, "XG4-074") && fieldNamedTextLive(state, attacker) &&
     !done.includes(attacker.instanceId) &&
     hasTurnRecordFor(state, attackerId, XG4_RIDOL_RULE, attacker.instanceId) &&
     isUnit(state, defender.cardId) &&
@@ -426,7 +427,7 @@ export function openXg4dBeforeBattle(state: GameState, battle: PendingBattle, wi
     });
   }
   const defenderId = battle.defenderPlayerId;
-  if (isCard(defender.cardId, "XG4-073") && !done.includes(defender.instanceId) && defenderId !== attackerId) {
+  if (isCard(defender.cardId, "XG4-073") && fieldNamedTextLive(state, defender) && !done.includes(defender.instanceId) && defenderId !== attackerId) {
     const ids = state.players[defenderId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
     if (ids.length >= 2) {
       const meta: BeforeMeta = { battle: offered(battle, defender.instanceId), wingAttackFromRush };
@@ -676,7 +677,7 @@ XG4_KEYWORDS["XG4-100::inretsugo"] = (state, ctx) => {
 export function openXg4dOnStrike(state: GameState, pending: PendingStrike): GameState {
   const pid = pending.strikerPlayerId;
   const striker = findField(state, pid, pending.strikerInstanceId);
-  if (!striker || !isCard(striker.cardId, "XG4-080") || pending.damage <= 0) return state;
+  if (!striker || !isCard(striker.cardId, "XG4-080") || !fieldNamedTextLive(state, striker) || pending.damage <= 0) return state;
   if (!hasTurnRecordFor(state, pid, XG4_HARDSHOT_RULE, striker.instanceId)) return state;
   const enemyId = opponent(pid);
   const ids = state.players[enemyId].rush

@@ -9,6 +9,7 @@
  * - RK-075〜RK-078 は RK-016〜RK-018・RK-021 の再録（同名・同文）で、rules/rk/rk1NamedEffects.ts・rules/residentOps.ts が同じカードとして扱う。
  * 構成は rules/rk/rk3UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import { rk9ContractCovers } from "./rk9Fields";
 import type { CardInstance, DamagePaymentResume, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -233,7 +234,7 @@ export function openRk4BeforeFlip(state: GameState, damagedPlayerId: PlayerId, f
   const strikerId = opponent(damagedPlayerId);
   if (resume.pending.strikerPlayerId !== strikerId) return null;
   const striker = state.players[strikerId].battle.find((c) => c.instanceId === resume.pending.strikerInstanceId);
-  if (!striker || !isSameCardIdentity(striker.cardId, "RK-066")) return null;
+  if (!striker || !isSameCardIdentity(striker.cardId, "RK-066") || !fieldNamedTextLive(state, striker)) return null;
   if (!hasInstancePayload(state, strikerId, ORE_NO_HISSATSU_RULE, striker.instanceId)) return null;
   const costs = new Set(
     state.players[damagedPlayerId].power
@@ -331,12 +332,12 @@ export function tryRk4OnEnterBattle(state: GameState, playerId: PlayerId, card: 
   const partnerName = cardName(state.definitions, partner.cardId);
   // RK-171 コントラクトで選ばれたミラーライダーは、指定されたユニットのかわりに本来の特徴「ミラーモンスター」のユニットからでもよい（rules/rk/rk9Fields.ts）。
   const contract = rk9ContractCovers(state, playerId, card, partner);
-  if (isSameCardIdentity(card.cardId, "RK-064") && partnerName === AUTOVAJIN_BM_NAME) {
+  if (isSameCardIdentity(card.cardId, "RK-064") && fieldNamedTextLive(state, card) && partnerName === AUTOVAJIN_BM_NAME) {
     if (hasInstancePayload(state, playerId, FAIZ_EDGE_DONE_RULE, card.instanceId)) return state;
     const marked = addTurnPayload(state, playerId, FAIZ_EDGE_DONE_RULE, "RK-064", { instanceId: card.instanceId });
     return openFaizEdge(marked, playerId, playerId, card.instanceId);
   }
-  if (isSameCardIdentity(card.cardId, "RK-067") && (partnerName === "ダークウイング" || contract)) {
+  if (isSameCardIdentity(card.cardId, "RK-067") && fieldNamedTextLive(state, card) && (partnerName === "ダークウイング" || contract)) {
     if (state.pendingEffectChoice) return state;
     return openOptionalEffectConfirm(state, {
       playerId,
@@ -346,7 +347,7 @@ export function tryRk4OnEnterBattle(state: GameState, playerId: PlayerId, card: 
       phasePlayerId: playerId,
     });
   }
-  if (isSameCardIdentity(card.cardId, "RK-068") && (partnerName === "ベノスネーカー" || contract)) {
+  if (isSameCardIdentity(card.cardId, "RK-068") && fieldNamedTextLive(state, card) && (partnerName === "ベノスネーカー" || contract)) {
     const ids = venoCrashTargets(state, playerId);
     if (ids.length === 0) return state;
     return openOrQueue(state, {
@@ -358,7 +359,7 @@ export function tryRk4OnEnterBattle(state: GameState, playerId: PlayerId, card: 
       optional: true,
     });
   }
-  if (isSameCardIdentity(card.cardId, "RK-069") && (partnerName === "ブランウイング" || contract)) {
+  if (isSameCardIdentity(card.cardId, "RK-069") && fieldNamedTextLive(state, card) && (partnerName === "ブランウイング" || contract)) {
     return addTurnPayload(state, playerId, MISTY_SLASH_RULE, "RK-069", { instanceId: card.instanceId });
   }
   return state;
@@ -466,7 +467,7 @@ export function isRk4BattleToRushTrigger(card: CardInstance): boolean {
 }
 
 export function tryRk4BattleToRush(state: GameState, playerId: PlayerId, card: CardInstance, phasePlayerId: PlayerId): GameState {
-  if (!isRk4BattleToRushTrigger(card) || state.pendingEffectChoice) return state;
+  if (!isRk4BattleToRushTrigger(card) || !fieldNamedTextLive(state, card) || state.pendingEffectChoice) return state;
   const enemyId = opponent(playerId);
   const ids = state.players[enemyId].rush
     .filter(

@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー ザ・Wインパクト XG3-084〜XG3-103（大甲神カブテリオス〜ライジンゴー）のカード固有の効果（cardSpec XG3-084-103 の監査）。
@@ -277,7 +278,7 @@ const INSECT_COMBO: Record<string, (state: GameState, ctx: BaseCtx) => GameState
 
 ENTER_BATTLE_HOOKS.push((state, playerId, card, battleBeforeEnter) => {
   const run = Object.entries(INSECT_COMBO).find(([id]) => isSameCardIdentity(card.cardId, id))?.[1];
-  if (!run || !insectCombo(state, playerId, card, battleBeforeEnter)) return state;
+  if (!run || !fieldNamedTextLive(state, card) || !insectCombo(state, playerId, card, battleBeforeEnter)) return state;
   return run(state, { playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: card.instanceId });
 });
 
@@ -327,7 +328,7 @@ KEYWORDS["XG3-091::rc_mark"] = (state, ctx) => ({ state: markPulse(state, ctxBas
 BEFORE_BATTLE_HOOKS.push((state, pending) => {
   if (pending.xg3PulseDone || pending.effectBattle || pending.substituteInstanceId) return null;
   const attacker = (state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId) ?? state.players[pending.attackerPlayerId].rush.find((c) => c.instanceId === pending.attackerInstanceId));
-  if (!attacker || !isSameCardIdentity(attacker.cardId, "XG3-091")) return null;
+  if (!attacker || !isSameCardIdentity(attacker.cardId, "XG3-091") || !fieldNamedTextLive(state, attacker)) return null;
   if (!(state.xg3?.pulseSaber ?? []).some((m) => m.instanceId === attacker.instanceId && m.turn === state.turn)) return null;
   if (!findField(state, pending.defenderPlayerId, pending.defenderInstanceId)) return null;
   return openAfter(
@@ -865,7 +866,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     const was = [...before.players[pid].battle, ...before.players[pid].rush].filter((c) => isSameCardIdentity(c.cardId, "XG3-102") && !c.commandHeld);
     for (const card of was) {
       const now = findField(after, pid, card.instanceId);
-      if (!now?.commandHeld) continue;
+      if (!now?.commandHeld || !fieldNamedTextLive(after, now)) continue;
       if (releasedCommandIds(after, pid, "MA").length === 0) continue;
       next = openAfter(next, {
         ...base({ playerId: pid, phasePlayerId: turnPlayer(after), sourceInstanceId: card.instanceId }, "XG3-102"),

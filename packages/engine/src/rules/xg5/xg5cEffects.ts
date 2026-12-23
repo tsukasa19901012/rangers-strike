@@ -3,6 +3,8 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-041・049・050・051・054・059 の BP・SP・選ばれない・可能なら出る／アタックする）は
  * rules/xg5/xg5Fields.ts。
  */
+import { namedTextNegated } from "../legend1/set6NamedEffects348";
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -292,7 +294,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     const sp1 = fieldUnits(after, enemyId).some((c) => strikeDamageFor(after.definitions, c, after, enemyId) >= 1);
     if (!sp1) continue;
     for (const c of fieldCards(after, pid)) {
-      if (isSameCardIdentity(c.cardId, "XG5-050")) next = addFlag(next, { kind: "xg5-050", playerId: pid, turn: after.turn, target: c.instanceId });
+      if (isSameCardIdentity(c.cardId, "XG5-050") && fieldNamedTextLive(next, c)) next = addFlag(next, { kind: "xg5-050", playerId: pid, turn: after.turn, target: c.instanceId });
     }
   }
   return next;
@@ -356,12 +358,13 @@ function openOretachi(state: GameState, attackerId: PlayerId, attackerInstanceId
 ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId) => {
   if (phasePlayerId !== attackerId || !defenderInstanceId) return state;
   const self = findField(state, attackerId, attackerInstanceId);
-  if (!self || !isSameCardIdentity(self.cardId, "XG5-052")) return state;
+  if (!self || !isSameCardIdentity(self.cardId, "XG5-052") || !fieldNamedTextLive(state, self)) return state;
   return openOretachi(state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId);
 });
 // 相打ちでも「これがバトルで敵軍ユニットを撃破した」ことになる（R-BTL-02・05-qa-errata。X 報告 2026-12-12: 電王CF 同士の相打ちで発動しなかった）。
 MUTUAL_DESTROY_HOOKS.push((state, attackerId, attackerCardId, attackerInstanceId, defenderInstanceId) => {
   if (xg5TurnPlayer(state) !== attackerId || !isSameCardIdentity(attackerCardId, "XG5-052")) return state;
+  if (namedTextNegated(state, attackerId, { cardId: attackerCardId, instanceId: attackerInstanceId })) return state;
   return openOretachi(state, attackerId, attackerInstanceId, attackerId, defenderInstanceId);
 });
 CHOICE_SKIPPERS[ORETACHI] = simpleSkip();
@@ -466,7 +469,7 @@ ATTACKED_HOOKS.push((state, battle, wingAttackFromRush) => {
   if (battle.effectBattle || battle.battleCancelled) return null;
   const defenderId = battle.defenderPlayerId;
   const self = findField(state, defenderId, battle.defenderInstanceId);
-  if (!self || !isSameCardIdentity(self.cardId, "XG5-056")) return null;
+  if (!self || !isSameCardIdentity(self.cardId, "XG5-056") || !fieldNamedTextLive(state, self)) return null;
   const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
   if (!attacker || !isSUnit(state, attacker)) return null;
   const key = `${battle.attackerInstanceId}>${battle.defenderInstanceId}`;

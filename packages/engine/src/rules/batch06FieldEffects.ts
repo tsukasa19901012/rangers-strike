@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "./namedTextLive";
 import { isSmallUnitOnField } from "./unitNow";
 import { rk15RequiredDefender } from "./rk/rk15UnitEffects";
 import type { GameState, PendingBattleEntry, PlayerId } from "../types/game";
@@ -95,7 +96,7 @@ export function playerHasRs304OnBattle(
   state: Pick<GameState, "players">,
   playerId: PlayerId,
 ): boolean {
-  return state.players[playerId].battle.some((c) => c.cardId === "RS-304");
+  return state.players[playerId].battle.some((c) => c.cardId === "RS-304" && fieldNamedTextLive(state, c));
 }
 
 function cardHasDslKeyword(cardId: string, keyword: string): boolean {
@@ -386,7 +387,7 @@ export function cityGuardRushPowerSurcharge(
   if (!cardCategories(def).includes("DA")) return 0;
   const ownerId = opponent(rusherPlayerId);
   // 1体につき1増える（atwiki/page-35 カード評価「居れば居るほど相手はラッシュしづらくなる」。2026-12-11 までは何体いても1だった）。
-  return state.players[ownerId].battle.filter((c) => c.cardId === "RS-304").length;
+  return state.players[ownerId].battle.filter((c) => c.cardId === "RS-304" && fieldNamedTextLive(state, c)).length;
 }
 
 export function triggerCopiedOnRushFromRush(

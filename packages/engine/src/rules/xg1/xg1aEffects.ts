@@ -7,6 +7,7 @@
  * - XG1-012【ボクシングスタイル】・XG1-014【キングスティック】の起動（rules/fieldActivatedAbilities.ts）。
  * 継続効果（XG1-011・012・020 の SP、XG1-015・017・018・019・013）は rules/xg1/xg1Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { destroyOnEnterAfterEffectPlacement } from "../destroyOnEnterBattle";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
@@ -136,7 +137,7 @@ export function xg1aAfterBattle(
   ];
   const hits: Array<{ selfOwner: PlayerId; enemyOwner: PlayerId; name: string | undefined; destroyedCardId: string; destroyedId: string; sourceInstanceId: string }> = [];
   for (const s of sides) {
-    if (!isSameCardIdentity(s.self.cardId, "XG1-003") || s.selfOwner === s.enemyOwner || !s.enemyDestroyed) continue;
+    if (!isSameCardIdentity(s.self.cardId, "XG1-003") || !fieldNamedTextLive(state, s.self) || s.selfOwner === s.enemyOwner || !s.enemyDestroyed) continue;
     const wing = s.attacking && zoneOfField(state, s.selfOwner, s.self.instanceId) === "rush";
     if (!wing && !hasBattleNcEffect(s.self, HIBAGAESHI_MARK)) continue;
     hits.push({ selfOwner: s.selfOwner, enemyOwner: s.enemyOwner, name: getDefinition(state.definitions, s.enemy.cardId)?.name, destroyedCardId: s.enemy.cardId, destroyedId: s.enemy.instanceId, sourceInstanceId: s.self.instanceId });

@@ -10,6 +10,7 @@
  * - `openRm3Tentrina` / `resolveRm3Tentrina` / `skipRm3Tentrina`: RM-062 テントリーナ（アタックされたとき。core/applyAction.ts）。
  * 継続効果の判定（RM-051・RM-052・RM-058）は rules/rm/rm3Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
@@ -666,7 +667,7 @@ function hasOtherBlocking(state: GameState): boolean {
 export function applyRm3AfterAction(before: GameState, after: GameState): GameState {
   const queue = [...(after.rm3PendingTriggers ?? [])];
   for (const pid of ["player1", "player2"] as const) {
-    const kabutos = after.players[pid].rush.filter((c) => isSameCardIdentity(c.cardId, "RM-059"));
+    const kabutos = after.players[pid].rush.filter((c) => isSameCardIdentity(c.cardId, "RM-059") && fieldNamedTextLive(after, c));
     if (kabutos.length === 0) continue;
     const prev = battleUnitIds(before, pid);
     const now = battleUnitIds(after, pid);

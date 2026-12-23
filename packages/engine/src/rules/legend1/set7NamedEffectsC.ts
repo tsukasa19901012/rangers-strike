@@ -6,6 +6,7 @@
  * - 他の処理から呼ぶ誘発の起点（NC の発動前・ストライクしたとき・ラッシュされたとき・ターンを終えるとき・撃破時など）。
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { declarableNumberIds } from "../declarableNumbers";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
 import { fusionPartnerReturnCount, isSameCardIdentity, requiresFusionPartnerReturn } from "@rangers-strike/cards";
@@ -615,7 +616,7 @@ export function openHamsterStrikeDraw(state: GameState, strikerPlayerId: PlayerI
   const phasePlayerId = turnPlayerOf(state);
   let next = state;
   for (const ownerId of ["player1", "player2"] as const) {
-    for (const hamster of state.players[ownerId].rush.filter((c) => c.cardId === "RS-485")) {
+    for (const hamster of state.players[ownerId].rush.filter((c) => c.cardId === "RS-485" && fieldNamedTextLive(state, c))) {
       const choice: PendingEffectChoice = {
         playerId: strikerPlayerId,
         effectId: HAMSTER_STRIKE_DRAW_EFFECT_ID,

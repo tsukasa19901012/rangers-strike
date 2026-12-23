@@ -10,6 +10,7 @@
  * - `collectRk11TurnEndQueue` / `openRk11TurnEndEntry`: RK-216・RK-218・RK-221・RK-222 で得た「ターンを終えるとき」（rules/turnEndingEffects.ts）。
  * 継続効果の判定（RK-215 の BP・SP1・RK-217・RK-220・RK-224・RK-225・RK-217／218 の※）は rules/rk/rk11Fields.ts。構成は rules/rk/rk10UnitEffects.ts と同じ。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { categorySetsMatch } from "../categoryMatch";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -755,7 +756,7 @@ export function rk11IbukiOnEntry(state: GameState, playerId: PlayerId, instanceI
   const battle = state.players[playerId].battle;
   const i = battle.findIndex((c) => c.instanceId === instanceId);
   const unit = battle[i];
-  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-223")) return null;
+  if (!unit || unit.mountedOnInstanceId || !isSameCardIdentity(unit.cardId, "RK-223") || !fieldNamedTextLive(state, unit)) return null;
   if ((unit.activatedNcEffects ?? []).includes(RIDE_OFF_RC_MARK)) return null;
   let prev: CardInstance | undefined;
   for (let k = i - 1; k >= 0; k--) {

@@ -2,6 +2,7 @@
  * クロスギャザー XG5 XG5-021〜XG5-040（ボウケンブラック〜ゴセイブラック）のカード固有の効果（cardSpec XG5-021-040 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-025・031・032・034）は rules/xg5/xg5Fields.ts。
  */
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -313,7 +314,7 @@ ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId) => 
     const ids = state.players[attackerId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
     return ids.length === 0 ? state : openAfter(state, selectOne(ctx, "XG5-029", GANGAN, ids, true));
   }
-  if (isSameCardIdentity(self.cardId, "XG5-034") && ncGateAllows(self, "to_hi_zan_to")) {
+  if (isSameCardIdentity(self.cardId, "XG5-034") && fieldNamedTextLive(state, self) && ncGateAllows(self, "to_hi_zan_to")) {
     const ids = fieldUnits(state, attackerId)
       .filter((c) => c.instanceId !== attackerInstanceId && !c.commandHeld && isSUnit(state, c) && printedFeatures(state, c.cardId).includes("侍"))
       .map((c) => c.instanceId);

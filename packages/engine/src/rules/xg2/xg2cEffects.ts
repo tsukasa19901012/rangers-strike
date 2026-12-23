@@ -1,3 +1,4 @@
+import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * クロスギャザー XG2-042〜XG2-061（仮面ライダーディケイドCF〜リョクオオザル）のカード固有の効果（cardSpec XG2-042-061 の監査）。
@@ -387,7 +388,7 @@ export function isXg2BattleToRushTrigger(card: CardInstance): boolean {
 }
 
 xg2Hook("battleToRush", (state, ownerId, card, phasePlayerId) => {
-  if (!isXg2BattleToRushTrigger(card)) return state;
+  if (!isXg2BattleToRushTrigger(card) || !fieldNamedTextLive(state, card)) return state;
   if (state.players.player1.deck.length === 0 && state.players.player2.deck.length === 0) return state;
   return openAfter(state, confirmChoice({ playerId: ownerId, phasePlayerId, sourceInstanceId: card.instanceId }, "XG2-048", RADAR_EFFECT_ID));
 });
@@ -815,7 +816,7 @@ xg2Hook("beforeBattle", {
   open: (state, battle) => {
     if (battle.effectBattle) return null;
     const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
-    if (!attacker || !isSameCardIdentity(attacker.cardId, "XG2-056")) return null;
+    if (!attacker || !isSameCardIdentity(attacker.cardId, "XG2-056") || !fieldNamedTextLive(state, attacker)) return null;
     const enemyId = opponent(battle.attackerPlayerId);
     const attacked = findField(state, enemyId, battle.defenderInstanceId);
     if (!attacked) return null;

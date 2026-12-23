@@ -123,7 +123,7 @@ function findFieldCard(state: GameState, instanceId: string): CardInstance | und
 // ナンバーを持たない継続効果（場にある間、エリアを問わない）。BP8000 以上の判定は他の効果の修正込み（faq-card-6 RS-372）。
 
 export function changePowerBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {
-  if (instance.cardId !== "RS-372") return 0;
+  if (instance.cardId !== "RS-372" || namedTextNegated(state, playerId, instance)) return 0;
   if (!inField(state, playerId, instance.instanceId)) return 0;
   return ownDamage(state, playerId) * 1000;
 }
@@ -134,7 +134,7 @@ export function applyChangePowerTurnEnd(state: GameState, endingPlayerId: Player
   for (const card of fieldUnits(state, endingPlayerId)) {
     if (card.cardId !== "RS-372") continue;
     const now = fieldUnits(next, endingPlayerId).find((c) => c.instanceId === card.instanceId);
-    if (!now || effectiveBp(next, endingPlayerId, now) < 8000) continue;
+    if (!now || namedTextNegated(next, endingPlayerId, now) || effectiveBp(next, endingPlayerId, now) < 8000) continue;
     const leave = applyUnitLeave(next, card.instanceId, "discard", endingPlayerId);
     if (!("error" in leave)) next = leave.state;
     if (next.pendingEffectChoice || next.pendingLeave) break;
@@ -745,6 +745,23 @@ export function applyThunderRoar(state: GameState, playerId: PlayerId): GameStat
  * 判定は「メカ」の特徴（追加された特徴を含む）と、相手が【雷の雄叫び】を発動しているか。
  */
 export function namedTextNegated(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: Pick<CardInstance, "cardId" | "instanceId">): boolean {
+  return namedTextNegatedWithFeatures(state, ownerId, card, () => unitFeatures(state, ownerId, card));
+}
+
+/**
+ * 特徴を追加する【】の効果（RS-429【暮らしの中に修行あり】・RM-058【昆虫の精】）の発生源を見るときの namedTextNegated。追加された特徴を求める
+ * 途中で呼ぶので、【雷の雄叫び】の「メカ」は印刷の特徴で見る（追加された特徴まで見ると循環する）。
+ */
+export function namedTextNegatedByPrintedFeatures(state: Pick<GameState, "players" | "definitions">, ownerId: PlayerId, card: Pick<CardInstance, "cardId" | "instanceId">): boolean {
+  return namedTextNegatedWithFeatures(state, ownerId, card, () => getDefinition(state.definitions, card.cardId)?.features ?? []);
+}
+
+function namedTextNegatedWithFeatures(
+  state: Pick<GameState, "players" | "definitions">,
+  ownerId: PlayerId,
+  card: Pick<CardInstance, "cardId" | "instanceId">,
+  featuresOf: () => readonly string[],
+): boolean {
   // RS-497 冥獣人ニンジャキリカゲ【変身の妨害】（rules/legend1/set7NamedEffectsD.ts）。
   if (transformationHindranceNegates(state, card)) return true;
   // RS-603 蛮機獣ボンベバンキ【超有毒液化ガス】（本来の特徴に「車両」を持つユニット。rules/legend1/set8NamedEffectsD.ts）。
@@ -755,7 +772,7 @@ export function namedTextNegated(state: Pick<GameState, "players" | "definitions
   if (hasScopedRestriction(state.players[ownerId], card.instanceId, XG5_CONFINE_RESTRICTION)) return true;
   if (!hasTurnRuleModifier(state.players[opponent(ownerId)], THUNDER_ROAR_RULE)) return false;
   if (getDefinition(state.definitions, card.cardId)?.type !== "unit") return false;
-  return unitFeatures(state, ownerId, card).includes("メカ");
+  return featuresOf().includes("メカ");
 }
 
 // ---------------------------------------------------------------------------
