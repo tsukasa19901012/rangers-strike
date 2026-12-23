@@ -9,6 +9,7 @@
  * エンジンが出典と違う／効果が無いところは、出典どおりの期待値のまま it.fails（既知の不具合: CARD-XG7-NNN）にしている。
  */
 import { describe, expect, it } from "vitest";
+import { revealedBy } from "./revealNotice.helpers";
 import type { CardInstance, GameState } from "../types/game";
 import {
   act,
@@ -36,6 +37,7 @@ import {
   legal,
   p1Battle,
   payableFor,
+  pick,
   powerCards,
   rcRideOff,
   released,
@@ -365,6 +367,23 @@ describe("XG7-060 ドデカブタック", () => {
   it("XG7-060: 【射手座のスターピース】捨札にしたのがユニットカードなら捨札のまま（出典: atwiki/page-2432「オペレーションカードなら」）", () => {
     const s = resolveAll(piece(), ["SPEC-PLAIN:dun"]);
     expect(zoneOf(s, "player1", "SPEC-PLAIN:dun")).toBe("discard");
+  });
+
+  it("XG7-060: 【射手座のスターピース】捨札にしたウラ向きのカードを、ユニットカードでもオペレーションカードでも両プレイヤーに見せる（報告 2026-12-23「裏返ししたダメージカードが何だったのかが確認できない」）", () => {
+    expect(revealedBy(piece(), "XG7-060")).toEqual([]);
+    for (const id of ["SPEC-PLAIN:dun", "TST-OP:dop"]) {
+      const s = pick(piece(), id);
+      expect(s.lastReveal).toMatchObject({ playerId: "player1", ownerId: "player1", sourceCardId: "XG7-060", effectLabel: "射手座のスターピース", from: "power", faceDown: true });
+      expect(s.lastReveal?.cards).toEqual([{ instanceId: id, cardId: id.split(":")[0], destination: "discard" }]);
+    }
+  });
+
+  it("XG7-060: 【射手座のスターピース】置き直すかを選ぶ窓に、捨札にしたオペレーションカードを出す（報告 2026-12-23）", () => {
+    const s = pick(piece(), "TST-OP:dop");
+    expect(s.pendingEffectChoice?.effectId).toBe("xg7060_sagittarius_back");
+    expect(s.pendingEffectChoice?.viewedInstanceIds).toEqual(["TST-OP:dop"]);
+    // 置き直しても、もう見せたカードをもう一度は見せない。
+    expect(revealedBy(resolveAll(s, ["confirm"]), "XG7-060")).toEqual(["TST-OP:dop"]);
   });
 });
 

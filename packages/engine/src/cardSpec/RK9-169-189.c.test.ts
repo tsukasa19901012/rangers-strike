@@ -15,6 +15,7 @@
  *  - RK-183 Q1（超電子ダイナモ）— cardSpec/RK1-001-021.a.test.ts RK-005（本バッチで it.todo から実テストにした）
  */
 import { describe, expect, it } from "vitest";
+import { revealedBy } from "./revealNotice.helpers";
 import { formatGameLog } from "../log/formatLog";
 import type { GameState } from "../types/game";
 import {
@@ -204,6 +205,11 @@ describe("RK-184 ドラス", () => {
     const s = resolveAll(pick(registered(), "TST-OP:fd"));
     expect(zoneOf(s, "player1", "TST-OP:fd")).toBe("discard");
     expect(cardIn(s, "player1", "RK-184:dr")?.commandHeld).toBeFalsy();
+  });
+
+  it("RK-184: 【生命維持プール】ウラ向きのカードを選んで捨札にしたら、何のカードだったかを両プレイヤーに見せる（ウラ向きのカードは選ぶまで誰も見られない: atwiki/page-109 Q4。2026-12-23 報告の横展開）", () => {
+    expect(revealedBy(registered(), "RK-184")).toEqual([]);
+    expect(revealedBy(pick(registered(), "TST-OP:fd"), "RK-184")).toEqual(["TST-OP:fd"]);
   });
 
   it("RK-184: 【生命維持プール】自軍常駐置き場にカードがなければ発動しない（出典: atwiki/page-1001）", () => {

@@ -11,6 +11,7 @@
  * RC はビークル XG5-080 マシンディケイダーにライドして出てライドオフしたときで確かめる（R-KW-RC-01）。
  */
 import { describe, expect, it } from "vitest";
+import { revealedBy } from "./revealNotice.helpers";
 import type { GameState } from "../types/game";
 import {
   act,
@@ -103,6 +104,15 @@ describe("XG5-068 仮面ライダーナイトサバイブ", () => {
     const dn = zoneOf(s, "player2", "TST-P:dn") === "discard";
     const up = cardIn(s, "player2", "TST-P:up")?.faceDown === true;
     expect(dn || up).toBe(true);
+  });
+
+  it("XG5-068: RC【戦い続ける覚悟】— ウラ向きのパワーを捨札にしたら、何のカードだったかを両プレイヤーに見せる（ウラ向きのカードは選ぶまで誰も見られない: atwiki/page-109 Q4。2026-12-23 報告の横展開）", () => {
+    let s = pick(rc("XG5-068:ns", {}, ENEMY()), "RK-021:cu");
+    expect(revealedBy(s, "XG5-068")).toEqual([]);
+    s = pick(s, "TST-P:dn");
+    expect(zoneOf(s, "player2", "TST-P:dn")).toBe("discard");
+    expect(revealedBy(s, "XG5-068")).toEqual(["TST-P:dn"]);
+    expect(s.lastReveal).toMatchObject({ playerId: "player2", ownerId: "player2" });
   });
 });
 

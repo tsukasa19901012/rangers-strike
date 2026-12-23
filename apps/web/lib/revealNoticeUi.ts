@@ -12,8 +12,10 @@ const DESTINATION_LABELS: Record<RevealDestination, string> = {
   deck_bottom: "山札の下に戻した",
   discard: "捨札にした",
   rush: "ラッシュエリアに出した",
+  battle: "バトルエリアに出した",
   power: "パワーゾーンに置いた",
   command: "コマンドゾーンに置いた",
+  exile: "ゲームから除外した",
   deck_shuffle: "山札に戻してシャッフルした",
   stay: "そのまま",
 };
@@ -25,6 +27,8 @@ const FROM_LABELS: Record<RevealNotice["from"], string> = {
   hand: "手札",
   power: "パワーゾーン",
   discard: "捨札",
+  operation: "常駐置き場",
+  stack: "ユニットの下",
 };
 
 export type RevealNoticeCardView = {
