@@ -1553,6 +1553,8 @@ export type GameState = {
   rk13PendingKick?: { playerId: PlayerId; ids: string[] };
   /** RK-177【催眠音波】の選択を終えたら、このプレイヤーのラッシュフェイズを終える（core/applyAction.ts）。 */
   rk9RushEndAdvance?: PlayerId;
+  /** RS-470【花の星獣】の確認のあとに開く「バトルフェイズ開始時」の効果を待たせている（rules/battlePhaseStart.ts）。 */
+  battlePhaseStartWaiting?: { playerId: PlayerId; turn: number };
   /**
    * R-BP-02 のルールの撃破を待っている間に、BP を0以下にした効果の持ち主が場を離れたとき、それでも撃破するユニット
    * （RS-026 疾風流超忍法で山札に戻されたゴーマ16世の【大地動転の玉】。grnrngr/faq-card-4 RS-210 Q1。core/applyAction.ts）。
