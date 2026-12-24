@@ -11,6 +11,7 @@ import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
  *   窓が閉じてから次の1枚に進む。
  */
 import { rk12PlacesHeldOnRush } from "./rk/rk12Fields";
+import { withoutRushCategoryHold } from "./xg4/xg4Fields";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { cardHasCategory, getZordCondition, isZordUpCost, MOTHERSHIP_CONFIG, resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -49,6 +50,7 @@ import {
   fieldCardMatchesPartner,
   hasAllRequiredFusionMaterials,
   isValidZordUpMaterial,
+  limitHandSubstituteMaterials,
   needsZordMaterial,
   requiresAllFusionPartners,
   resolveZordUpCondition,
@@ -304,6 +306,16 @@ export function planEffectRush(
   requireConditions: boolean,
   ignorePowerCost = false,
 ): EffectRushPlan | null {
+  return withoutRushCategoryHold(() => planEffectRushNow(state, playerId, card, requireConditions, ignorePowerCost));
+}
+
+function planEffectRushNow(
+  state: GameState,
+  playerId: PlayerId,
+  card: CardInstance,
+  requireConditions: boolean,
+  ignorePowerCost: boolean,
+): EffectRushPlan | null {
   const def = getDefinition(state.definitions, card.cardId);
   if (!def || !isRushable(def)) return null;
   // ルール: R-KW-BREAKER-01/02 — ブレイカーは、本来のカード名が同名の自軍ユニット・ビークルがあればラッシュできない。効果でラッシュエリアに
@@ -358,13 +370,15 @@ export function planEffectRush(
   }
 
   if (needsZordMaterial(state.definitions, card.cardId)) {
-    const materials = collectZordMaterials(
+    const needed = additionalUnitCount(def);
+    const materials = limitHandSubstituteMaterials(
       player,
       state.definitions,
       card.cardId,
       card.instanceId,
+      collectZordMaterials(player, state.definitions, card.cardId, card.instanceId),
+      needed,
     ).map((c) => c.instanceId);
-    const needed = additionalUnitCount(def);
     const mothershipHoldIds = effectRushMothershipHoldIds(state, playerId, card, needed);
     const icySupply = icySupplyCount(state, playerId, card);
     if (materials.length + icySupply < needed && !mothershipHoldIds) return null;
@@ -738,15 +752,17 @@ function executeConditionAndPlace(state: GameState): GameState {
           current.chosen,
           current.destination ?? "discard",
         )
-      : applyMultipleFieldZordMaterials(
-          owner,
-          state.definitions,
-          found.card.cardId,
-          found.card.instanceId,
-          current.chosen,
-          current.perUnitDestination
-            ? current.chosen.map((_, i) => current.destinations?.[i] ?? current.destination ?? "discard")
-            : (current.destination ?? "discard"),
+      : withoutRushCategoryHold(() =>
+          applyMultipleFieldZordMaterials(
+            owner,
+            state.definitions,
+            found.card.cardId,
+            found.card.instanceId,
+            current.chosen,
+            current.perUnitDestination
+              ? current.chosen.map((_, i) => current.destinations?.[i] ?? current.destination ?? "discard")
+              : (current.destination ?? "discard"),
+          ),
         );
   if (!applied) return continuePendingEffectRush(next);
   next = { ...next, ...updatePlayer(next, pending.playerId, recordEffectZordMaterials(state, owner, applied, found.card, current.chosen)) };
@@ -806,7 +822,12 @@ function currentMaterials(state: GameState): string[] {
   const all =
     current.direction === "down"
       ? collectZordDownMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId)
-      : collectZordMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId);
+      : withoutRushCategoryHold(() => {
+          const materials = collectZordMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId);
+          const needed = current.needed - current.chosen.length - (current.icyCount ?? 0);
+          const left = materials.filter((c) => !current.chosen.includes(c.instanceId));
+          return limitHandSubstituteMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId, left, needed, current.chosen);
+        });
   const rest = all.filter((c) => !current.chosen.includes(c.instanceId));
   const slots = requiresAllFusionPartners(found.card.cardId) ? fusionSlots(found.card.cardId) : null;
   if (!slots) return rest.map((c) => c.instanceId);
@@ -997,13 +1018,12 @@ export function continuePendingEffectRush(state: GameState): GameState {
     }
     if (plan.kind === "fusion") {
       // 素材の組み合わせが2通り以上なら、人の側は素材を選ぶ（rules/fusionMaterialPick.ts。確定するとこのカードからまた進める）。
-      const picking = openEffectRushFusionPick(next, pending.playerId, head!, !!pending.forced);
+      const beforePick = next;
+      const picking = withoutRushCategoryHold(() => openEffectRushFusionPick(beforePick, pending.playerId, head!, !!pending.forced));
       if (picking) return withPending(picking, { ...picking.pendingEffectRush!, queue: [head!, ...rest] });
-      const applied = applyAllZordFusionMaterials(
-        owner,
-        next.definitions,
-        found.card.cardId,
-        found.card.instanceId,
+      const definitions = next.definitions;
+      const applied = withoutRushCategoryHold(() =>
+        applyAllZordFusionMaterials(owner, definitions, found.card.cardId, found.card.instanceId),
       );
       if (!applied) continue;
       // 合体の素材（場から離れたユニット）も「この追加条件で捨札にしたカード」として記録する（RS-437 白熱する実況）。

@@ -48,6 +48,7 @@ import {
 } from "./zordDown";
 import {
   collectZordMaterials,
+  handSubstitutesWithinBudget,
   hasAllRequiredFusionMaterials,
   needsZordMaterial,
   requiresAllFusionPartners,
@@ -624,7 +625,7 @@ export function advanceZordSetup(
           xg1Hold
             ? collectZordMaterials(player, state.definitions, setup.zordCardId, setup.zordInstanceId).map((c) => c.instanceId)
             : setup.validInstanceIds
-        ).filter((id) => !chosen.includes(id));
+        ).filter((id) => !chosen.includes(id) && handSubstitutesWithinBudget(player, state.definitions, setup.zordCardId, setup.zordInstanceId, [...chosen, id]));
         if (
           remaining.length < needed - chosen.length &&
           partialMothershipStep(state, { ...setup, chosenMaterialIds: chosen, materialDestination: destination })

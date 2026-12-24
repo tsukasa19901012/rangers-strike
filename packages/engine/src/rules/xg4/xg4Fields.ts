@@ -329,27 +329,55 @@ export function xg4IsHandSubstituteMaterial(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
   rushingCardId: string,
+  rushingInstanceId: string,
   card: CardInstance,
   isFieldMaterial: (card: CardInstance) => boolean,
 ): boolean {
   if (definitions[card.cardId]?.type !== "unit" || !isFieldMaterial(card)) return false;
-  return xg4HandSubstituteBudget(player, definitions, rushingCardId) >= 1;
+  return xg4HandSubstituteBudget(player, definitions, rushingCardId, rushingInstanceId) >= 1;
+}
+
+let effectRushDepth = 0;
+
+/**
+ * 効果で出す処理（rules/effectRush.ts）の中で追加条件の素材を調べる・使うときに包む。効果で出すときは、ラッシュのカテゴリの
+ * コマンドのホールドが要らない（R-RUSH-20・21）ので、xg4HandSubstituteBudget でその1つを取り分けない。
+ */
+export function withoutRushCategoryHold<T>(fn: () => T): T {
+  effectRushDepth += 1;
+  try {
+    return fn();
+  } finally {
+    effectRushDepth -= 1;
+  }
+}
+
+/** ラッシュのカテゴリのコマンドのホールドが、このあとに1つ要るか（効果で出す・シーロンの光で出すときは要らない）。 */
+function rushCategoryHoldPending(player: PlayerState, rushingInstanceId: string): boolean {
+  if (effectRushDepth > 0 || player.shironLightRushInstanceId === rushingInstanceId) return false;
+  return !isCostWindowSatisfied(player, "rush_category");
 }
 
 /**
  * XG4-008【I.N.E.T.特別開発班チーフ】を今のラッシュで何回発動できるか（手札のカードで代えられる素材の数）。
  * 公式Q&A（atwiki/page-2137 Q2）「1回のラッシュに対して…複数回発動することはできますか？」「はい、できます。」— 1回ごとに ET の自軍コマンドを
  * 1つホールドするので、リリース状態の ET のコマンドの数（ラッシュのカテゴリのホールドがまだなら、その1つを除く）まで。
+ * 2026-12-24 報告 ?s=5BYLjv4h: 効果で出すとき（異次元からの翼）も1つ除いていたので、ET のコマンドが2つでは
+ * アルティメットダイボウケンの2体を手札で代えられず、候補に入らなかった。
  */
-export function xg4HandSubstituteBudget(player: PlayerState, definitions: Record<string, CardDefinition>, rushingCardId: string): number {
+export function xg4HandSubstituteBudget(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+): number {
   const field = [...player.battle, ...player.rush];
   if (!field.some((c) => isSameCardIdentity(c.cardId, "XG4-008") && contextNamedTextLive(c))) return 0;
   if (field.some((c) => unitOnlySize(definitions, c) === "L")) return 0;
   const rushing = definitions[rushingCardId];
   if (rushing?.type !== "unit" || rushing.size !== "L") return 0;
   if (!categoriesOfDef(rushing).includes("ET") || !((rushing as { features?: string[] }).features ?? []).includes("メカ")) return 0;
-  const categoryPending = !isCostWindowSatisfied(player, "rush_category");
-  return Math.max(0, releasedEtCommands(player, definitions).length - (categoryPending ? 1 : 0));
+  return Math.max(0, releasedEtCommands(player, definitions).length - (rushCategoryHoldPending(player, rushingInstanceId) ? 1 : 0));
 }
 
 /** 手札のカードを素材にしたとき、ET の自軍コマンドを1つホールドする（xg4IsHandSubstituteMaterial のとき）。 */

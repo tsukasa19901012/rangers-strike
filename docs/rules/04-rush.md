@@ -123,7 +123,7 @@
 カードに「ただし、ラッシュするための必要パワーと追加条件は満たすこと」とあれば、必要パワーと追加条件を満たす（コマンドのホールドは不要）。処理順は通常と同じ「必要パワー確認 → 追加条件 → 出す」。「－」の追加条件はこの場合も任意。
 - 出典: RS-005 ランドバルカン本文（`atwiki/page-249`）、RS-013 シーロンの光本文（`atwiki/page-254`）、`grnrngr/faq-card-1` RS-005 Q3・RS-013 Q4「コマンドをホールドしなくてもラッシュエリアに出すことができます。ただし、選ばれたカードの「必要パワー」以上のカードが自軍パワーゾーンに置かれていることと、追加条件…があればそれを満たす必要があります」、`grnrngr/faq-card-2` RS-120、`grnrngr/faq-card-4` RS-197 Q4「「必要パワーを確認する」→「追加条件を満たす」→「ラッシュエリアに出す」の順で処理してください」、`atwiki/page-586`
 - Web: https://www.grnrngr.com/documents/rangersstrike/faq/card_1.html , https://www.grnrngr.com/documents/rangersstrike/faq/card_2.html , https://www.grnrngr.com/documents/rangersstrike/faq/card_4.html , https://w.atwiki.jp/renst/pages/586.html , https://w.atwiki.jp/renst/pages/249.html （RS-005 本文「ただし、ラッシュするための必要パワーと追加条件は満たすこと。」と公式 Q&A Q1〜Q3 の転載を確認）
-- 実装: ✅ `rules/effectRush.ts`（`startEffectRush`, requireConditions）で「必要パワー確認 → 追加条件の実行（素材・送り先の選択）→ 出す」。接続済み: ランドバルカン（RS-005）、空輸搬送（RS-120）、パーツキャリアー（RS-197）。「－」は必要パワーを満たせば任意、満たせなければ実行して軽減
+- 実装: ✅ `rules/effectRush.ts`（`startEffectRush`, requireConditions）で「必要パワー確認 → 追加条件の実行（素材・送り先の選択）→ 出す」。接続済み: ランドバルカン（RS-005）、空輸搬送（RS-120）、パーツキャリアー（RS-197）。「－」は必要パワーを満たせば任意、満たせなければ実行して軽減。XG4-008 メガシルバー【I.N.E.T.特別開発班チーフ】で手札のカードを素材の代わりにする回数も、カテゴリのホールドの分を除かずに数える（2026-12-24）
 
 #### R-RUSH-22 効果ラッシュでも誘発とカウンター窓がある [公式] `web照合済(2026-10-10)`
 効果でラッシュしたユニットにも「ラッシュしたとき」の効果は発動し、「ラッシュされたとき」のカウンターも発動できる。
