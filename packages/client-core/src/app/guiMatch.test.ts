@@ -2330,3 +2330,85 @@ describe("RS-013 シーロンの光", () => {
     expect(cards.map((c) => c.kind)).toEqual(ids.map(() => "hidden"));
   });
 });
+
+// 利用者の依頼（2026-12-24）: 「残り4枚も直して」。相手にカードを1枚選ばせる RS-183・RS-389・RS-475・XG3-049 も、何が選ばれたかを窓とログで
+// 知らせる（engine sweep/opponentPickAllCards.test.ts がカードごとの確認）。
+describe("相手に1枚選ばせる効果の窓（RS-183・RS-389 など）", () => {
+  type Loose = { pendingEffectChoice?: unknown; phase: string; activePlayer: string; players: Record<string, Record<string, unknown[]>> };
+  const card = (instanceId: string, cardId: string, extra = {}) => ({ instanceId, cardId, ...extra });
+  function boardWith(set: (state: Loose) => void): AppController {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf-8")))!;
+    set(payload.state as unknown as Loose);
+    app.startSharedMatch(payload);
+    return app;
+  }
+  const titleOf = (gui: GuiView) => gui.dialog!.titleLines.map((l) => l.text).join("");
+  const noticeOf = (gui: GuiView) => ({ title: titleOf(gui), cards: gui.dialog!.cards.map((c) => c.cardId), buttons: gui.dialog!.buttons.map((b) => b.text) });
+  const DISCARD = [card("RS-057-81", "RS-057"), card("RS-124-82", "RS-124"), card("RS-058-83", "RS-058")];
+
+  /** RS-389 ゴーブルー: シャッフルした後の、相手（picker）が選ぶ選択。 */
+  const lifeSearchPick = (picker: "player1" | "player2") =>
+    boardWith((s) => {
+      const owner = picker === "player1" ? "player2" : "player1";
+      s.phase = "battle";
+      s.activePlayer = picker;
+      s.players[owner]!.discard = DISCARD.map((c) => ({ ...c, faceDown: true }));
+      s.pendingEffectChoice = {
+        playerId: picker, effectId: "rs389_life_search_pick", sourceCardId: "RS-389", sourceInstanceId: "RS-389-80", kind: "select_unit", phasePlayerId: owner,
+        validInstanceIds: DISCARD.map((c) => c.instanceId), selectedInstanceIds: [], optional: false,
+      };
+    });
+
+  it("RS-389 を CPU が使う: 選ぶ窓では3枚とも裏向きで、選んだあとに選んだカードを見せる", () => {
+    const app = lifeSearchPick("player1");
+    const picking = app.view().gui!.dialog!;
+    expect(picking.cards.map((c) => c.kind)).toEqual(["hidden", "hidden", "hidden"]);
+    expect(picking.cards.every((c) => c.name === "")).toBe(true);
+    app.dispatch(input.select(0, true));
+    expect(noticeOf(app.view().gui!)).toEqual({ title: "あなたがCPUの捨札から1枚選んだ（人命検索）", cards: ["RS-057"], buttons: ["閉じる"] });
+    expect(app.session!.log.join("\n")).toContain("あなたが「ゴーブルー」（人命検索）でCPUの捨札から「マジレッド」を選んだ → 手札に加えた");
+  });
+
+  it("RS-389 を自分が使う: CPU が選んだカードを窓とログで知らせる", () => {
+    const app = lifeSearchPick("player2");
+    for (let i = 0; i < 20 && !app.view().gui!.dialog; i++) app.tick();
+    expect(noticeOf(app.view().gui!)).toEqual({ title: "CPUがあなたの捨札から1枚選んだ（人命検索）", cards: ["RS-057"], buttons: ["閉じる"] });
+    expect(app.session!.log.join("\n")).toContain("CPUが「ゴーブルー」（人命検索）であなたの捨札から「マジレッド」を選んだ → 手札に加えた");
+  });
+
+  it("RS-183 を自分が使う: 自分の手札から選ばれた3枚は1つの窓で知らせ、CPU の手札から選ばれたカードは窓もログの名前も出さない", () => {
+    const mine = [card("RS-057-91", "RS-057"), card("RS-124-92", "RS-124"), card("RS-058-93", "RS-058")];
+    const theirs = [card("RS-013-94", "RS-013"), card("RS-013-95", "RS-013"), card("RS-013-96", "RS-013")];
+    const app = boardWith((s) => {
+      s.phase = "rush";
+      s.activePlayer = "player1";
+      for (const p of ["player1", "player2"]) Object.assign(s.players[p]!, { command: [], operation: [] });
+      s.players.player1!.hand = mine;
+      s.players.player2!.hand = theirs;
+      s.players.player2!.deck = Array.from({ length: 6 }, (_, i) => card(`RS-013-6${i}`, "RS-013"));
+      s.pendingEffectChoice = {
+        playerId: "player1", effectId: "kuroko_memory", sourceCardId: "RS-183", kind: "optional_deck_draw", phasePlayerId: "player1",
+        validInstanceIds: ["draw"], selectedInstanceIds: [], optional: true,
+        kurokoMeta: { initiatorId: "player1", actorId: "player1", stage: "draw", drawn: 0, returnsLeft: 3 },
+      };
+    });
+    const skip = app.view().gui!.dialog!.buttons.findIndex((b) => /しない|やめる|終える/.test(b.text));
+    expect(skip).toBeGreaterThanOrEqual(0);
+    pressDialogButton(app, app.view().gui!.dialog!.buttons[skip]!.text);
+    const notice = noticeOf(app.view().gui!);
+    expect(notice.title).toBe("CPUがあなたの手札から3枚選んだ（黒子ロボの記憶操作）");
+    expect([...notice.cards].sort()).toEqual(["RS-057", "RS-058", "RS-124"]);
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 200 && app.session!.state.pendingEffectChoice; i++) {
+      app.tick();
+      expect(app.view().gui!.dialog?.titleLines.map((l) => l.text).join("") ?? "").not.toContain("CPUの手札から");
+    }
+    expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+    expect(app.view().gui!.dialog).toBeUndefined();
+    const log = app.session!.log.join("\n");
+    expect(log).toContain("CPUが「黒子ロボの記憶操作」であなたの手札から「マジレッド」を選んだ → 山札の上に戻した");
+    expect(log).toContain("あなたが「黒子ロボの記憶操作」でCPUの手札から1枚選んだ → 山札の上に戻した");
+    expect(log).not.toContain("シーロンの光");
+  });
+});

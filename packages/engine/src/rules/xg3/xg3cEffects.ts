@@ -23,6 +23,8 @@ import { nameIs, printedFeatures, skipThen } from "./xg3Common";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { swapsBeforeResolve, registerDeckRevealStep, revealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { revealPickedDiscard, turnFaceUp } from "../pickedDiscard";
+import { shuffleCards as shuffleDeckCards } from "../../core/deckShuffle";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of ["XG3-043::pluton", "XG3-051::matsuri", "XG3-052::kaiwan", "XG3-054::uketomeru", "XG3-057::ongekiko", "XG3-058::zanki_note", "XG3-058::yomigaeru"]) {
@@ -332,8 +334,15 @@ const STRANGE_MIRROR_EFFECT_ID = "xg3049_strange_vent_mirror";
 KEYWORDS["XG3-049::strange_vent"] = (state, ctx) => {
   const ids = state.players[ctx.playerId].discard.filter((c) => !nameIs(state, c.cardId, "ストレンジベント")).map((c) => c.instanceId);
   if (ids.length <= 1) return { state, detail: "xg3049:too_few" };
+  // 「すべてウラ向きにしてシャッフルする」: ストレンジベントはオモテのまま捨札の前に残し、ほかをウラ向きで混ぜる（前はオモテのまま
+  // 並べて選ばせていた。2026-12-24）。
+  const down = patchPlayer(state, ctx.playerId, (p) => ({
+    ...p,
+    discard: [...p.discard.filter((c) => !ids.includes(c.instanceId)), ...shuffleDeckCards(p.discard.filter((c) => ids.includes(c.instanceId)).map((c) => ({ ...c, faceDown: true })))],
+  }));
+  const order = down.players[ctx.playerId].discard.filter((c) => c.faceDown).map((c) => c.instanceId);
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-049"), playerId: opponent(ctx.playerId), effectId: STRANGE_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }),
+    state: openAfter(down, { ...base(ctxBase(ctx), "XG3-049"), playerId: opponent(ctx.playerId), effectId: STRANGE_EFFECT_ID, kind: "select_unit", validInstanceIds: order, selectCount: 1, optional: false }),
     detail: STRANGE_EFFECT_ID,
   };
 };
@@ -347,8 +356,10 @@ function mirrorChoice(state: GameState, pending: PendingEffectChoice, ownerId: P
 CHOICE_RESOLVERS[STRANGE_EFFECT_ID] = (state, _chooser, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const ownerId = opponent(pending.playerId);
-  const next = close(state, pending);
+  // すべてオモテにする。何が選ばれたかは両プレイヤーに見せる。
+  let next = patchPlayer(close(state, pending), ownerId, (p) => ({ ...p, discard: turnFaceUp(p.discard) }));
   const card = next.players[ownerId].discard.find((c) => c.instanceId === instanceId);
+  if (card) next = revealPickedDiscard(next, { pickerId: pending.playerId, sourceCardId: "XG3-049", effectLabel: "ストレンジベント", card, destination: "stay" });
   const def = card && getDefinition(next.definitions, card.cardId);
   const log = logFor(state, pending.playerId, "XG3-049", `${STRANGE_EFFECT_ID}:${instanceId}`);
   if (card && isOperation(def) && !isPermanentOperation(def) && !/※カウンター/.test(def?.text ?? "")) {

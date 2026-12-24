@@ -61,7 +61,7 @@ function newlyRevealed(before: GameState, after: GameState): Set<string> {
   const seq = before.lastReveal?.seq ?? 0;
   const ids = new Set<string>();
   for (const notice of revealNotices(after)) {
-    if (notice.seq <= seq) continue;
+    if (notice.seq <= seq || notice.onlyFor) continue;
     for (const c of notice.cards) ids.add(c.instanceId);
   }
   return ids;

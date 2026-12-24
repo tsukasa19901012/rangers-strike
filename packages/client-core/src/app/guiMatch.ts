@@ -507,7 +507,8 @@ export class GuiMatch {
       const next = pending?.kind === "shiron_light" ? pending.shironLightMeta : undefined;
       if (next?.rushNext && next.ownerId === HUMAN && next.pickedInstanceId) inMyWindow.add(next.pickedInstanceId);
       const notices = [...(reveal.earlier ?? []), reveal].filter(
-        (n) => n.seq > this.revealSeen && !(n.cards.length > 0 && n.cards.every((c) => c.destination === "stay" && inMyWindow.has(c.instanceId))),
+        // もう1人だけに見せる記録（RS-183 で CPU の手札から選ばれたカード。engine RevealNotice.onlyFor）は出さない。
+        (n) => n.seq > this.revealSeen && (n.onlyFor === undefined || n.onlyFor === HUMAN) && !(n.cards.length > 0 && n.cards.every((c) => c.destination === "stay" && inMyWindow.has(c.instanceId))),
       );
       this.revealSeen = reveal.seq;
       this.revealQueue.push(...notices);

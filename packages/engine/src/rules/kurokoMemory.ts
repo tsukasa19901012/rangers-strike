@@ -8,11 +8,12 @@
  * その後の「山札に戻す」手順は、引いた枚数に関係なく手札がある限り必ず3回行う（faq-card-4 RS-183）。
  * ルール: R-START-04 — 効果の「ドロー」には超電子頭脳が適用される。
  */
-import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { engineRandomInt } from "../core/rng";
 import { opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { applySuperBrainDraw } from "../effects/drawEffects";
+import { recordReveal, revealedCards } from "./revealNotice";
 
 export const KUROKO_MEMORY_EFFECT_ID = "kuroko_memory";
 const KUROKO_CARD_ID = "RS-183";
@@ -40,9 +41,9 @@ export function startKurokoMemory(
  * 手札から1枚を山札の上に戻す。カードは相手が「見ずに」選ぶため、どれが選ばれるかは
  * 持ち主にも相手にも制御できない — エンジンは無作為に選ぶ。
  */
-function returnBlindPickedHandCard(state: GameState, actorId: PlayerId): GameState {
+function returnBlindPickedHandCard(state: GameState, actorId: PlayerId): { state: GameState; picked: CardInstance[] } {
   const actor = state.players[actorId];
-  if (actor.hand.length === 0) return state;
+  if (actor.hand.length === 0) return { state, picked: [] };
   const index = engineRandomInt(actor.hand.length);
   const picked = actor.hand[index]!;
   const hand = actor.hand.filter((_, i) => i !== index);
@@ -50,13 +51,34 @@ function returnBlindPickedHandCard(state: GameState, actorId: PlayerId): GameSta
     ...state,
     ...updatePlayer(state, actorId, { ...actor, hand, deck: [picked, ...actor.deck] }),
   };
+  // 選ばれたカードはログにも書く。持ち主のログにだけ名前を出す（log/opponentPickLog.ts。対人戦の相手には viewFor.ts が伏せる）。
   return {
-    ...next,
-    log: [
-      ...next.log,
-      buildLogEntry(actorId, "named_effect", KUROKO_CARD_ID, state.definitions, "kuroko_memory:return"),
-    ],
+    state: {
+      ...next,
+      log: [
+        ...next.log,
+        buildLogEntry(actorId, "named_effect", KUROKO_CARD_ID, state.definitions, `kuroko_memory:return:${picked.cardId}`),
+      ],
+    },
+    picked: [picked],
   };
+}
+
+/**
+ * 相手に選ばれて山札の上に戻ったカードを、持ち主だけに見せる記録に残す（利用者の依頼 2026-12-24「残り4枚も直して」）。
+ * 「相手に見せずに」選ばせるので、選んだ相手には見せない。
+ */
+function showReturnedToOwner(state: GameState, actorId: PlayerId, returned: readonly CardInstance[], sourceCardId: string): GameState {
+  if (returned.length === 0) return state;
+  return recordReveal(state, {
+    playerId: opponent(actorId),
+    ownerId: actorId,
+    sourceCardId,
+    effectLabel: "黒子ロボの記憶操作",
+    from: "hand",
+    onlyFor: actorId,
+    cards: revealedCards(returned, "deck_top"),
+  });
 }
 
 export function continueKurokoMemory(
@@ -64,9 +86,12 @@ export function continueKurokoMemory(
   meta: KurokoMemoryMeta,
   phasePlayerId: PlayerId,
   sourceCardId: string,
+  /** 今の行うプレイヤーの、相手に選ばれて戻したがまだ見せていないカード。続けて戻した分はまとめて1つの窓で見せる。 */
+  justReturned: readonly CardInstance[] = [],
 ): GameState {
   let s = state;
   let m = meta;
+  let returned = justReturned;
   for (let guard = 0; guard < 32; guard += 1) {
     const actor = s.players[m.actorId];
     if (m.stage === "draw") {
@@ -94,6 +119,7 @@ export function continueKurokoMemory(
     if (m.returnsLeft > 0 && actor.hand.length > 0) {
       const released = actor.command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
       if (released.length > 0) {
+        s = showReturnedToOwner(s, m.actorId, returned, sourceCardId);
         // 「ただし、自軍コマンドを1つホールドすれば戻さなくてもよい」— スキップで戻す。
         return {
           ...s,
@@ -113,11 +139,15 @@ export function continueKurokoMemory(
           activePlayer: m.actorId,
         };
       }
-      s = returnBlindPickedHandCard(s, m.actorId);
+      const result = returnBlindPickedHandCard(s, m.actorId);
+      s = result.state;
+      returned = [...returned, ...result.picked];
       m = { ...m, returnsLeft: m.returnsLeft - 1 };
       continue;
     }
 
+    s = showReturnedToOwner(s, m.actorId, returned, sourceCardId);
+    returned = [];
     if (m.actorId === m.initiatorId) {
       // 「自分が行ったあとで相手も行う」
       m = {
@@ -176,10 +206,10 @@ export function resolveKurokoMemoryChoice(
       detail: "draw",
     });
     if (drawn.pending) return { state: drawn.state };
-    return {
-      state: continueKurokoMemoryAfterDraw(drawn.state, pending),
-      log: buildLogEntry(playerId, "resolve_effect_choice", pending.sourceCardId, state.definitions, "kuroko_memory:draw"),
-    };
+    // 引いた行を先に書く（続けて手札を戻す行が、引く前に並ばないように）。行の数は変えないよう、最後の行を log で返す。
+    const line = buildLogEntry(playerId, "resolve_effect_choice", pending.sourceCardId, state.definitions, "kuroko_memory:draw");
+    const next = continueKurokoMemoryAfterDraw({ ...drawn.state, log: [...drawn.state.log, line] }, pending);
+    return { state: { ...next, log: next.log.slice(0, -1) }, log: next.log[next.log.length - 1] };
   }
 
   const actor = cleared.players[playerId];
@@ -217,10 +247,11 @@ export function skipKurokoMemoryChoice(
   const returned = returnBlindPickedHandCard(cleared, playerId);
   return {
     state: continueKurokoMemory(
-      returned,
+      returned.state,
       { ...meta, returnsLeft: meta.returnsLeft - 1 },
       pending.phasePlayerId,
       pending.sourceCardId,
+      returned.picked,
     ),
   };
 }

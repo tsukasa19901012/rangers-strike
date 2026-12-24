@@ -301,8 +301,9 @@ export function revealSummary(state: GameState, reveal: RevealNoticeLike, labels
     const verb = reveal.cards.every((c) => c.destination === "discard") ? "捨札にした" : "オモテにした";
     return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}のウラ向きのカードを${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}`;
   }
-  // 相手の手札から選んだカードを見せた（RS-013 シーロンの光・RK-276・RS-594）: 「CPUがあなたの手札から1枚選んだ（シーロンの光）」。
-  if (reveal.from === "hand" && reveal.ownerId !== reveal.playerId) return `${actor}が${owner}手札から${reveal.cards.length}枚選んだ${label ? `（${label}）` : ""}`;
+  // 相手の手札・捨札から選んだカードを見せた（RS-013 シーロンの光・RK-276・RS-594、RS-183・RS-389・RS-475・XG3-049）:
+  // 「CPUがあなたの手札から1枚選んだ（シーロンの光）」。
+  if ((reveal.from === "hand" || reveal.from === "discard") && reveal.ownerId !== reveal.playerId) return `${actor}が${owner}${REVEAL_FROM[reveal.from]}から${reveal.cards.length}枚選んだ${label ? `（${label}）` : ""}`;
   // 山札の中から選んで見せた（「…を1枚選び、相手に見せてから手札に加える」）: 「CPUが山札から1枚選んで見せた（デネブキャンディー）」。
   const verb = reveal.from === "deck" ? "選んで見せた" : "オモテにした";
   return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}から${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}${declared}`;

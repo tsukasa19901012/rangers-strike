@@ -78,7 +78,7 @@ describe("revealNoticeUi", () => {
     const bottom = inst("RK-135", "bottom"); // 必要パワー 1
     const after = declare(senkoSosaPending("player1", bottom), "player1", 1);
 
-    const reveal = pickNewReveal(after, 0);
+    const reveal = pickNewReveal(after, 0, "player1");
     expect(reveal).not.toBeNull();
     const view = buildRevealNoticeView(reveal!, after.definitions, "player1");
     expect(view.title).toBe("【潜行捜索】公開");
@@ -99,7 +99,7 @@ describe("revealNoticeUi", () => {
     const bottom = inst("RK-135", "bottom");
     const after = declare(senkoSosaPending("player2", bottom), "player2", 5);
 
-    const view = buildRevealNoticeView(pickNewReveal(after, 0)!, after.definitions, "player1");
+    const view = buildRevealNoticeView(pickNewReveal(after, 0, "player1")!, after.definitions, "player1");
     expect(view.summary).toBe("相手が山札の下から1枚オモテにしました");
     expect(view.declaredText).toBe("宣言した数字: 5 → 不一致");
     expect(view.cards[0]?.name).toBe(ALL_DEFINITIONS["RK-135"]!.name);
@@ -118,11 +118,23 @@ describe("revealNoticeUi", () => {
     expect(view.cards[0]?.name).toBe(ALL_DEFINITIONS["RK-135"]!.name);
   });
 
+  it("相手がこちらの捨札から選んだカード（RS-389 ゴーブルー）も「選びました」と見せ、もう1人だけに見せる公開（RS-183）は出さない", () => {
+    const notice = (over: object) => ({
+      seq: 1, playerId: "player2" as const, ownerId: "player1" as const, sourceCardId: "RS-389", effectLabel: "人命検索", from: "discard" as const,
+      cards: [{ instanceId: "RK-135:d", cardId: "RK-135", destination: "stay" as const }], ...over,
+    });
+    expect(buildRevealNoticeView(notice({}), ALL_DEFINITIONS, "player1").summary).toBe("相手があなたの捨札から1枚選びました");
+    const secret = notice({ seq: 2, playerId: "player1", ownerId: "player2", from: "hand", onlyFor: "player2", earlier: [notice({})] });
+    expect(pickNewReveal({ lastReveal: secret as never }, 0, "player1")?.seq).toBe(1);
+    expect(pickNewReveal({ lastReveal: secret as never }, 1, "player1")).toBeNull();
+    expect(pickNewReveal({ lastReveal: secret as never }, 0, "player2")?.seq).toBe(2);
+  });
+
   it("表示済みの公開は二度出さない", () => {
     const bottom = inst("RK-135", "bottom");
     const after = declare(senkoSosaPending("player1", bottom), "player1", 1);
     const seq = after.lastReveal!.seq;
-    expect(pickNewReveal(after, seq)).toBeNull();
-    expect(pickNewReveal({ lastReveal: undefined }, 0)).toBeNull();
+    expect(pickNewReveal(after, seq, "player1")).toBeNull();
+    expect(pickNewReveal({ lastReveal: undefined }, 0, "player1")).toBeNull();
   });
 });

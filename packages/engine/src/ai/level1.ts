@@ -21,6 +21,7 @@ import {
   pickDamagePayment,
   pickDeckStackChoice,
   pickHomerunChoice,
+  pickBlindDiscard,
   pickEffectChoice,
   pickBeginZordSetup,
   pickZordSetupStep,
@@ -623,8 +624,12 @@ function pickCpuActionInner(
 
   if (state.pendingEffectChoice) {
     if (playerId !== state.pendingEffectChoice.playerId) return null;
-    const actions = withoutDryFires(state, playerId, getLegalActions(state), options);
     const pending = state.pendingEffectChoice;
+    // ウラ向きの捨札から選ぶ（RS-389・RS-475・XG3-049）: 中身は見えないので、読まずに選ぶ。
+    const legal = getLegalActions(state);
+    const blind = pickBlindDiscard(state, pending, legal);
+    if (blind) return blind;
+    const actions = withoutDryFires(state, playerId, legal, options);
 
     // 配置するときに山札から重ねる選択（ライダーパス等）は読まずに上限まで重ねる（盤面評価では重ねない方が良く見える）。
     const deckStack = pickDeckStackChoice(state, pending, actions);
