@@ -2721,6 +2721,12 @@ export function tryLeaveField(
   if (state.pendingEffectChoice && intent.toZone !== "battle" && interceptLeave({ ...state, pendingEffectChoice: undefined }, intent)) {
     return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), { ...intent, waitForIdle: true }] }, deferred: true };
   }
+  // ほかのユニットのチェイス・「場を離れるとき」の応答を待っている間に、応答を聞くユニットがもう1体離れるときも、先の応答が済むまで待たせる。
+  // 2026-12-24: まとめて離す効果（RS-302・RS-396・XG5-065 等）・効果のバトルの相打ち（RS-221）で、先に聞いた1体の応答が消えて場に残った。
+  const waitingFor = state.pendingChase?.leaveIntent?.instanceId ?? state.pendingLeave?.instanceId;
+  if (waitingFor && waitingFor !== intent.instanceId && interceptLeave({ ...state, pendingEffectChoice: undefined, pendingChase: undefined, pendingLeave: undefined }, intent)) {
+    return { state: { ...state, queuedFieldLeaves: [...(state.queuedFieldLeaves ?? []), { ...intent, waitForIdle: true }] }, deferred: true };
+  }
   const intercepted = interceptLeave(state, intent);
   if (intercepted) return intercepted;
   const next = finalizeLeavePending(state, intent, false);

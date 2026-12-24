@@ -132,7 +132,7 @@ export function coverageRidingSuite(part: number, parts: number): void {
               gone.set(way, mine);
               return {
                 afterAction: (_before, after) => {
-                  for (const id of ["RH1", "RH2"]) if (!onField(placeOf(after, id)) || after.pendingChase?.instanceId === id) mine.add(id);
+                  for (const id of ["RH1", "RH2"]) if (!onField(placeOf(after, id)) || after.pendingChase?.chaserInstanceId === id) mine.add(id);
                 },
               };
             });
