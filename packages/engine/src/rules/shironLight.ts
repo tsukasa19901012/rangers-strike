@@ -12,7 +12,7 @@ import {
 } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
-import { SHIRON_NOT_UNIT, SHIRON_PICKED_PREFIX } from "../log/shironLightLog";
+import { SHIRON_NOT_UNIT, SHIRON_PICKED_PREFIX, SHIRON_RUSH_PREFIX } from "../log/shironLightLog";
 import { openEffectChoice } from "./pendingChoices";
 import { recordReveal, revealedCards } from "./revealNotice";
 
@@ -230,7 +230,7 @@ export function applyConfirmShironReveal(
     return finishShironLight(
       state,
       pending,
-      cardNameOrId(state, found.card.cardId),
+      `${SHIRON_RUSH_PREFIX}${cardNameOrId(state, found.card.cardId)}`,
       meta.pickedInstanceId,
     );
   }
