@@ -3,7 +3,10 @@
  *
  * 2026-12-24 のユーザーの質問「ゴーブルーの効果の発動すると選択を確定の違いは？」: 違いは無く、「行う」を選ぶ手と確定の手を両方
  * 合法手に出していた。オーレンジャーロボ・ブルースローワー・ピンクエイダーも同じ形だった。片方（確定）を出さないようにした
- * （rules/singleUseConfirm.ts）。前の記録と、窓が開いたままの対戦のために、確定そのものは今も受け付ける。
+ * （rules/singleUseConfirm.ts）。
+ *
+ * 「好きな枚数選ぶ」の途中の「選択を確定」と「選ぶのを終える」（XG7-051 は「決定」）も同じ形で、同じ日の指示で「選択を確定」だけにした。
+ * どちらも、出さなくなった手は、前の記録と、窓が開いたままの対戦のために今も受け付ける。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
 import { describe, expect, it } from "vitest";
@@ -11,8 +14,8 @@ import { applyAction } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
 import type { GameAction } from "../types/actions";
 import type { GameState } from "../types/game";
-import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, type Probe, type Tweak } from "./effectBoard";
-import { all } from "./rushBoard";
+import { allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, mk, ownTurnBoard, type Probe, type Tweak } from "./effectBoard";
+import { all, plainUnits } from "./rushBoard";
 import { checkAttack, checkNumberCombo, checkTurnEnd } from "./triggerBoard";
 
 const vehicles = all.filter((d) => d.type === "vehicle" && d.size === "S").slice(0, 2);
@@ -35,9 +38,8 @@ const board = (s: GameState) => JSON.stringify({ ...s, log: undefined, definitio
 const isResolve = (a: GameAction): a is Extract<GameAction, { type: "resolve_effect_choice" }> => a.type === "resolve_effect_choice";
 const isConfirm = (a: GameAction) => a.type === "confirm_effect_choice";
 
-/** 「〜してもよい」の確認で、確定と、カードではない選択肢（"accept"・効果の id）が両方あり、結果が同じ。 */
+/** 確定と、カードではない選択肢（"accept"・効果の id・選び終える疑似 ID）が両方あり、結果が同じ。 */
 function duplicated(s: GameState): boolean {
-  if (s.pendingEffectChoice?.kind !== "confirm") return false;
   const actions = getLegalActions(s);
   const confirm = actions.find(isConfirm);
   const words = actions.filter(isResolve).filter((a) => /^[a-z][a-z0-9_]*$/.test(a.instanceId));
@@ -56,6 +58,74 @@ const CARDS: [id: string, name: string, effectId: string, when: "rush" | "enter"
   ["RS-389", "ゴーブルー", "rs389_life_search", "enter"],
 ];
 
+/** 「好きな枚数選ぶ」の部品（xg6Common.ts nextMultiPick・XG6_DONE、xg7cEffects.ts registerPicks）を使うカード。 */
+const MULTI: [id: string, name: string, effectId: string, token: string][] = [
+  ["XG6-004", "フルブラスト・アクション", "xg6004_full_blast", "xg6_done"],
+  ["XG6-010", "グレートタイタン", "xg6010_titan_nova", "xg6_done"],
+  ["XG6-046", "仮面ライダーディエンドCF", "xg6046_gekijouban", "xg6_done"],
+  ["XG6-049", "仮面ライダーオーガ", "xg6049_orphnoch_target", "xg6_done"],
+  ["XG6-050", "仮面ライダーグレイブ", "xg6050_try_pick", "xg6_done"],
+  ["XG6-056", "仮面ライダーオーズ・ガタキリバコンボ", "xg6056_scythe", "xg6_done"],
+  ["XG7-051", "仮面ライダーオーズ・ラトラーターコンボ", "xg7051_lion", "confirm"],
+];
+
+const pickIds = (n: number, ok: (d: CardDefinition) => boolean) => {
+  const names = new Set<string>();
+  return all.filter((d) => ok(d) && !names.has(d.name) && !!names.add(d.name)).slice(0, n).map((d) => mk(d.id));
+};
+const smallUnit = (d: CardDefinition) => plainUnits.includes(d) && d.size === "S" && (d.bp ?? 0) <= 2000;
+/** 選べるカードが3枚以上ある盤面: 捨札・追加条件を持つオモテのパワー・特徴「仮面ライダー」の DA の山札・敵軍バトルエリアの小さい S ユニット。 */
+const plenty: Tweak = (s) => {
+  const [p1, p2] = [s.players.player1, s.players.player2];
+  return {
+    ...s,
+    players: {
+      player1: {
+        ...p1,
+        power: [...p1.power, ...pickIds(3, (d) => d.type === "unit" && !!d.rushAdditionalCondition)],
+        discard: [...p1.discard, ...pickIds(3, (d) => d.type === "unit")],
+        deck: [...pickIds(3, (d) => d.type === "unit" && d.category === "DA" && !!d.features?.includes("仮面ライダー")), ...p1.deck],
+      },
+      player2: { ...p2, battle: pickIds(3, smallUnit), hand: [...p2.hand, ...pickIds(3, smallUnit)] },
+    },
+  };
+};
+
+/** 1枚選んで、まだ選べる途中の盤面。 */
+function halfPicked(id: string, effectId: string): GameState {
+  let found: GameState | undefined;
+  const look = (s: GameState) => {
+    const c = s.pendingEffectChoice;
+    if (c?.effectId === effectId && c.playerId === "player1" && (c.selectedInstanceIds?.length ?? 0) > 0) found ??= s;
+  };
+  const probe: Probe = { see: look, afterAction: (_b, after) => look(after) };
+  const d = all.find((x) => x.id === id)!;
+  if (d.type === "operation") checkOperation(d, "first", undefined, plenty, probe);
+  else for (const run of [checkOnRush, checkEnterBattle]) if (!found) run(d, "first", undefined, plenty, probe);
+  if (!found) checkNumberCombo(d, "first", plenty, probe);
+  if (!found) {
+    // 発動の条件が多いカード（XG6-049 は手札のコスト、XG6-056 は RC）は、対象を選ぶ窓が開いた盤面から1体選ぶ。
+    const b = plenty(ownTurnBoard("battle", { battle: [mk(id)] }, 5));
+    const opened: GameState = {
+      ...b,
+      pendingEffectChoice: {
+        playerId: "player1",
+        phasePlayerId: "player1",
+        effectId,
+        sourceCardId: id,
+        sourceInstanceId: b.players.player1.battle[0]!.instanceId,
+        kind: "select_unit",
+        validInstanceIds: b.players.player2.battle.map((c) => c.instanceId),
+        optional: true,
+        xg6Meta: { limit: 9 },
+      },
+    };
+    look(applyAction(opened, getLegalActions(opened).find(isResolve)!).state);
+  }
+  if (!found) throw new Error(`${id} で1枚選んだ途中の盤面にならない`);
+  return found;
+}
+
 /** そのカードの確認が開いた盤面。 */
 function opened(id: string, effectId: string, when: "rush" | "enter"): GameState {
   let found: GameState | undefined;
@@ -69,7 +139,22 @@ function opened(id: string, effectId: string, when: "rush" | "enter"): GameState
   return found;
 }
 
-describe("「〜してもよい」の確認に、同じ結果の手を2つ出さない", () => {
+describe("同じ結果の手を2つ出さない", () => {
+  for (const [id, name, effectId, token] of MULTI) {
+    it(`${id} ${name}: 1枚選んだあとは確定だけで、選び終える手も同じ結果で受け付ける`, () => {
+      const s = halfPicked(id, effectId);
+      const actions = getLegalActions(s);
+      expect(actions.filter(isConfirm)).toHaveLength(1);
+      expect(actions.filter(isResolve).map((a) => a.instanceId)).not.toContain(token);
+      expect(actions.filter(isResolve).length).toBeGreaterThan(0);
+      const confirmed = applyAction(s, actions.find(isConfirm)!);
+      const ended = applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: token });
+      expect(confirmed.ok && ended.ok).toBe(true);
+      expect(board(ended.state)).toBe(board(confirmed.state));
+      expect(applyAction(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: token }).ok).toBe(false);
+    });
+  }
+
   for (const [id, name, effectId, when] of CARDS) {
     it(`${id} ${name}: 「行う」「行わない」の2つだけで、確定も同じ結果で受け付ける`, () => {
       const s = opened(id, effectId, when);
