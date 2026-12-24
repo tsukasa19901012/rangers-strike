@@ -1,6 +1,6 @@
 {
   "id": "record-dmxhmaal22o",
-  "name": "対戦記録のデッキ（乗車拒否・デネブ・宇宙刑事シャリバン）",
+  "name": "対戦記録のデッキ（乗車拒否・デネブ・宇宙刑事ギャバン）",
   "source": "本番の対戦記録 custom:dmxhmaal22o",
   "entries": [
     {
@@ -21,11 +21,11 @@
     },
     {
       "cardId": "RM-018",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RM-025",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-043",

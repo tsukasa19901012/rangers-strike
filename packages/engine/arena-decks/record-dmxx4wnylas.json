@@ -1,0 +1,83 @@
+{
+  "id": "record-dmxx4wnylas",
+  "name": "対戦記録のデッキ（ガライ・クロコダイルオルフェノク格闘態・炎の騎馬）",
+  "source": "本番の対戦記録 custom:dmxx4wnylas",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
+      "cardId": "RK-066",
+      "count": 2
+    },
+    {
+      "cardId": "RK-099",
+      "count": 2
+    },
+    {
+      "cardId": "RK-191",
+      "count": 3
+    },
+    {
+      "cardId": "RK-292",
+      "count": 3
+    },
+    {
+      "cardId": "RS-255",
+      "count": 2
+    },
+    {
+      "cardId": "RS-492",
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 3
+    },
+    {
+      "cardId": "RS-507",
+      "count": 2
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "RS-512",
+      "count": 2
+    },
+    {
+      "cardId": "RS-597",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 2
+    },
+    {
+      "cardId": "SK-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    }
+  ]
+}
