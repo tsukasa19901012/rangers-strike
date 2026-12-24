@@ -19,7 +19,6 @@ import {
   cardIn,
   choiceIds,
   choicePlayer,
-  confirm,
   deckCards,
   destroyedInEnemyBattle,
   endTurn,
@@ -40,6 +39,7 @@ import {
   powerCards,
   rcRideOff,
   releasedCat,
+  useNinja,
   resolveAll,
   rushBoard,
   rushFromHand,
@@ -229,7 +229,7 @@ describe("XG4-074 仮面ライダーX（XG4）", () => {
   it("XG4-074:【ライドルスティック】— 送ると、BP13000 の相手も持ち主のコマンドゾーンに置かれ、これは撃破されない（出典: atwiki/page-2055・カード評価「BPやブレイカー…を無視して除去できる」）", () => {
     let s = atk(STRONG);
     expectChoiceFrom(s, "player1", "XG4-074");
-    s = resolveAll(settle(confirm(s)));
+    s = resolveAll(settle(pick(s, `${STRONG}:t`)));
     expect(zoneOf(s, "player2", `${STRONG}:t`)).toBe("command");
     expect(zoneOf(s, "player1", "XG4-074:x")).toBe("battle");
   });
@@ -237,8 +237,22 @@ describe("XG4-074 仮面ライダーX（XG4）", () => {
   it("XG4-074:【ライドルスティック】— 敵軍コマンドゾーンが5枚で置けなければ捨札にする（出典: atwiki/page-2055「置けなければ捨札にする」）", () => {
     let s = atk(STRONG, releasedCat("WB", 5));
     expectChoiceFrom(s, "player1", "XG4-074");
-    s = resolveAll(settle(confirm(s)));
+    s = resolveAll(settle(pick(s, `${STRONG}:t`)));
     expect(zoneOf(s, "player2", `${STRONG}:t`)).toBe("discard");
+  });
+
+  it("XG4-074:【ライドルスティック】— 相手が RS-018 隠流忍術でバトル相手を変えたら、変わったバトル相手を送る。元の相手は残る（出典: 同じ文言の XG2-032 の公式Q&A atwiki/page-1800 Q1「変更されたバトル相手のユニットを、パワーゾーンに送ることになります」）", () => {
+    const enemy = { battle: [inst(STRONG, "t"), inst("TST-UNIT-2", "m")], hand: [inst("RS-018", "nin")], command: releasedCat("MA", 2), power: powerCards(5, "ep"), deck: deckCards(3, "e") };
+    const s = attack(settle(rcRideOff(battle({ rush: [inst("XG4-074", "x"), inst("SPEC-BIKE", "bk")] }, enemy), "XG4-074:x", "SPEC-BIKE:bk")), "XG4-074:x", `${STRONG}:t`);
+    // 相手のカウンターの窓が先。
+    expect(s.pendingEffectChoice).toBeUndefined();
+    const changed = settle(useNinja(s, "RS-018:nin", "TST-UNIT-2:m"));
+    expectChoiceFrom(changed, "player1", "XG4-074");
+    expect(changed.pendingEffectChoice?.validInstanceIds).toEqual(["TST-UNIT-2:m"]);
+    const done = resolveAll(settle(pick(changed, "TST-UNIT-2:m")));
+    expect(zoneOf(done, "player2", "TST-UNIT-2:m")).toBe("command");
+    expect(zoneOf(done, "player2", `${STRONG}:t`)).toBe("battle");
+    expect(zoneOf(done, "player1", "XG4-074:x")).toBe("battle");
   });
 
   it("XG4-074:【ライドルスティック】— 敵軍 M ユニットにアタックするときは発動しない（出典: atwiki/page-2055「敵軍Sユニットにアタックするとき」）", () => {

@@ -136,7 +136,7 @@ import { drainDeferredDestroyTriggers } from "../rules/destroyTriggerQueue";
 import { drainQueuedFieldLeaves, emitMaterialsLeftField } from "../rules/fieldLeaveQueue";
 import { applyStrikeDamageDealtDslTriggers } from "../rules/strikeDamageTriggers";
 import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
-import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
+import { armBeforeBattle, applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
 import { promoOperationCostReduction } from "../rules/promo/promoHooks";
 import { applyPromoAfterAction, isPromoAttackedChoice, openPromoAttacked, resolvePromoAttacked, skipPromoAttacked } from "../rules/promo";
 import { applyRm1AfterAction, applyRm1DolFire, openAfter as openAfterRm1, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
@@ -146,12 +146,11 @@ import {
   applyXg4BattleCounter,
   applyXg4RideOff,
   isXg4BattleCounterCard,
-  isXg4BeforeBattleChoice,
-  confirmXg4BeforeBattle,
+  isXg4AttackedChoice,
   openXg4OnStrike,
-  openXg4BeforeBattle,
-  resolveXg4BeforeBattle,
-  skipXg4BeforeBattle,
+  openXg4OnAttacked,
+  resolveXg4Attacked,
+  skipXg4Attacked,
 } from "../rules/xg4/xg4Effects";
 import { applyRm2AfterAction, rm2CyberianOnEntry } from "../rules/rm/rm2Effects";
 import { xg4GinkuronOnEntry } from "../rules/xg4/xg4eEffects";
@@ -590,14 +589,15 @@ function continueAttackAfterDeclaration(
   if (!pending.onAttackResolved) {
     // ルール: R-TIME-01 — 「アタックするとき／アタックしたとき」（アタックしたユニットの DSL on_attack）は、
     // 「アタックされたとき」（RS-215・カウンター窓）より先に解決する。選択が開けば、それを解決してから続ける。
-    const marked: PendingBattle = { ...pending, onAttackResolved: true };
+    // 「アタックするとき、バトルの前に」の効果は、ここで条件だけを見て、カウンターの窓のあとに使う（rules/beforeBattle.ts）。
+    let marked: PendingBattle = { ...pending, onAttackResolved: true, beforeBattleArmed: armBeforeBattle(battleState, pending) };
     const attacker = battleState.players[playerId];
     const found =
       findInZone(attacker, "battle", pending.attackerInstanceId) ??
       findInZone(attacker, "rush", pending.attackerInstanceId);
     let afterOnAttack = battleState;
     if (found) {
-      // バトル相手を見る効果（XG3-093【ソニックプレッシャー】）のため、アタックの続きを先に state に置いてから解決する。
+      // XG3-093【ソニックプレッシャー】が発動の印を付けるため、アタックの続きを先に state に置いてから解決する。
       const fx = tryResolveDslTriggeredEffects({
         state: { ...battleState, deferredAttack: { battle: marked, wingAttackFromRush } },
         cardId: found.card.cardId,
@@ -607,6 +607,7 @@ function continueAttackAfterDeclaration(
         triggerType: "on_attack",
         effectFilter: (e) => xg3OnAttackEffectApplies(battleState, pending, e.id),
       });
+      marked = { ...marked, beforeBattleArmed: fx.state.deferredAttack?.battle.beforeBattleArmed ?? marked.beforeBattleArmed };
       afterOnAttack = { ...fx.state, deferredAttack: undefined };
       if (fx.logs.length > 0) afterOnAttack = { ...afterOnAttack, log: [...afterOnAttack.log, ...fx.logs] };
       // RS-529【電撃剣スーパーサンダーボルト】「これがアタックまたはストライクしたとき」（DSL は on_strike だけ）。
@@ -629,11 +630,11 @@ function continueAttackAfterDeclaration(
   }
   // RK-175【ライダーキック】の「これがアタックしなかったとき」のためのアタックの記録（rules/rk/rk9UnitEffects.ts）。
   battleState = rk9RecordAttack(battleState, pending);
-  // XG4-033【フリージングダガー】: アタックするとき、バトルの前にバトル相手を持ち主のパワーゾーンに送ってもよい（rules/xg4/xg4bEffects.ts）。
-  const xg4Before = openXg4BeforeBattle(battleState, pending, wingAttackFromRush);
-  if (xg4Before) {
-    const parked = battleState.pendingBattleEntry?.instanceId === pending.attackerInstanceId ? { ...xg4Before, pendingBattleEntry: undefined } : xg4Before;
-    return ok(parked, buildSimpleLogEntry(playerId, "xg4033_freezing_dagger_choice"));
+  // XG4-073【水の心の戦士】: アタックされたとき（rules/xg4/xg4dEffects.ts）。
+  const xg4Attacked = openXg4OnAttacked(battleState, pending, wingAttackFromRush);
+  if (xg4Attacked) {
+    const parked = battleState.pendingBattleEntry?.instanceId === pending.attackerInstanceId ? { ...xg4Attacked, pendingBattleEntry: undefined } : xg4Attacked;
+    return ok(parked, buildSimpleLogEntry(playerId, "xg4073_water_heart_choice"));
   }
   // RK-188 ベリー【地空人のエージェント】: 敵軍ターン中、自軍 S ユニットがアタックされたとき（rules/rk/rk9UnitEffects.ts）。
   const berry = openRk9Berry(battleState, pending, wingAttackFromRush);
@@ -3847,11 +3848,6 @@ function applyActionCore(
         }
         if (revealed) return ok(revealed.state, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
       }
-      // XG4-074【ライドルスティック】: バトルの前の確認（rules/xg4/xg4dEffects.ts）。
-      if (isXg4BeforeBattleChoice(state.pendingEffectChoice)) {
-        const confirmed = confirmXg4BeforeBattle(state, playerId);
-        if (confirmed) return continueAttackAfterDeclaration(confirmed.state, confirmed.battle, confirmed.wingAttackFromRush);
-      }
       const confirming = state.pendingEffectChoice;
       const result = applyConfirmEffectChoice(state, playerId);
       if ("error" in result) return fail(result.error);
@@ -3923,8 +3919,8 @@ function applyActionCore(
         }
         return continueAttackAfterDeclaration(entry, picked.battle, picked.wingAttackFromRush);
       }
-      if (isXg4BeforeBattleChoice(pending)) {
-        const picked = resolveXg4BeforeBattle(state, playerId, action.instanceId);
+      if (isXg4AttackedChoice(pending)) {
+        const picked = resolveXg4Attacked(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
         if ("partial" in picked) return ok(picked.partial, buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId));
         return continueAttackAfterDeclaration(picked.state, picked.battle, picked.wingAttackFromRush);
@@ -4093,8 +4089,8 @@ function applyActionCore(
         if (!skipped) return fail("invalid_target");
         return continueAttackAfterDeclaration(skipped.state, skipped.battle, skipped.wingAttackFromRush);
       }
-      if (isXg4BeforeBattleChoice(pending)) {
-        const skipped = skipXg4BeforeBattle(state, playerId);
+      if (isXg4AttackedChoice(pending)) {
+        const skipped = skipXg4Attacked(state, playerId);
         if (!skipped) return fail("invalid_target");
         return continueAttackAfterDeclaration(skipped.state, skipped.battle, skipped.wingAttackFromRush);
       }

@@ -972,6 +972,7 @@ export const NOT_A_CARD_SELECTION: Record<string, string> = {
   simultaneous_order: "同時に起きた効果の順番",
   xg4031_rocket_return: "宣言した名前の自分のユニットを戻すかの確認",
   xg4033_freezing_dagger: "バトル相手を送るかの確認",
+  xg4074_ridol_stick: "バトル相手を送るかの確認",
   xg5_019_double_screw: "相手が選ぶ2つの効果",
   xg5_084_tsumi: "かわりにバトルするかの確認",
   xg7055_cyclone_gale: "置き換えるかの確認",

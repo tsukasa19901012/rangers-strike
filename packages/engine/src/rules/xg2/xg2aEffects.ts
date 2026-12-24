@@ -43,6 +43,7 @@ import {
   xg2IsVehicleUnitAlias,
 } from "./xg2Fields";
 import { type ChoiceOutcome, costNumber, metaOf, ownTurn, ownerZoneOptions, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, returnFieldUnitToDeck, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
+import { battleOpponentOf } from "../beforeBattle";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
 
 // ---------------------------------------------------------------------------
@@ -253,30 +254,22 @@ registerXg2Choice(PREDICT_DECLARE_EFFECT_ID, {
 // ---------------------------------------------------------------------------
 // XG2-010 気伝武人龍星王【龍星キック】
 // 「「SP1」これがDAを持つ敵軍ユニットにアタックするとき、バトルの前にバトル相手のユニットを持ち主の山札の上に戻してもよい。」（atwiki/page-1805）。
-// 「SP1」は NC（DSL）。アタックの対象の敵軍ユニットが DA（マルチカテゴリを含む今のカテゴリ）を持つとき、カウンターの窓のあと、バトルの解決の直前に
+// 「SP1」は NC（DSL）。アタックした時点の相手が DA（マルチカテゴリを含む今のカテゴリ）を持つとき、カウンターの窓のあと、バトルの解決の直前に
 // 確かめる（Q1: RS-018 隠流忍術でかわったバトル相手を戻す）。戻したらバトルは行わない（アタックはしたことになる）。サイズを問わない。
 
 const KICK_HOOK_ID = "xg2_010";
 const KICK_EFFECT_ID = "xg2_010_ryusei_kick";
 
-function battleOpponent(state: GameState, battle: PendingBattle): { ownerId: PlayerId; card: CardInstance } | null {
-  const id = battle.substituteInstanceId ?? battle.defenderInstanceId;
-  for (const pid of ["player1", "player2"] as const) {
-    const card = findField(state, pid, id);
-    if (card) return { ownerId: pid, card };
-  }
-  return null;
-}
-
 xg2Hook("beforeBattle", {
   id: KICK_HOOK_ID,
+  onAttack: (state, battle) => {
+    const attacked = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
+    return !!attacked && categoriesNow(state, battle.defenderPlayerId, attacked).includes("DA");
+  },
   open: (state, battle) => {
-    if (battle.effectBattle) return null;
     const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
     if (!attacker || !isSameCardIdentity(attacker.cardId, "XG2-010")) return null;
-    const attacked = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
-    if (!attacked || !categoriesNow(state, battle.defenderPlayerId, attacked).includes("DA")) return null;
-    if (!battleOpponent(state, battle)) return null;
+    if (!battleOpponentOf(state, battle)) return null;
     return openEffectChoice(
       { ...state, pendingBattle: undefined },
       {
@@ -300,7 +293,7 @@ registerXg2Choice(KICK_EFFECT_ID, {
   confirm: (state, playerId) => {
     const pending = state.pendingEffectChoice!;
     const battle = metaOf<{ battle: PendingBattle }>(pending).battle;
-    const opp = battleOpponent(state, battle);
+    const opp = battleOpponentOf(state, battle);
     let next = close(state, pending);
     if (opp) next = returnFieldUnitToDeck(next, opp.ownerId, opp.card.instanceId, battle.phasePlayerId, "deck_top");
     next = resolveBattlePending(next, { ...battle, battleCancelled: true }).state;

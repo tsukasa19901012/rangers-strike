@@ -143,6 +143,16 @@ describe("XG2-056 仮面ライダーファイズBF", () => {
     expect(zoneOf(s, "player2", "SPEC-BP2500:sub")).toBe("command");
     expect(damageOf(s, "player2")).toBe(1);
   });
+
+  it("XG2-056: 公式Q&A — 隠流忍術でこちらのユニット（BP2500）がバトル相手になったら、それを自分のコマンドゾーンに置き、持ち主に関わらず相手に1点ダメージを与える（出典: atwiki/page-1814 Q1「ユニットの持ち主に関わらず、対戦相手に1点ダメージを与えます」）", () => {
+    const board = p1Battle({ battle: [inst("XG2-056", "bf"), inst("SPEC-BP2500", "own")] }, { battle: [vented("SPEC-BEAST-S15", "t")], hand: [inst("RS-018", "c")], command: releasedCat("MA", 2), power: powerCards(5, "ep") }, EXTRA);
+    const s = useNinja(attack(board, "XG2-056:bf", "SPEC-BEAST-S15:t"), "RS-018:c", "SPEC-BP2500:own");
+    expectChoiceFrom(s, "player1", "XG2-056");
+    const done = resolveAll(accept(s));
+    expect(zoneOf(done, "player1", "SPEC-BP2500:own")).toBe("command");
+    expect(damageOf(done, "player2")).toBe(1);
+    expect(damageOf(done, "player1")).toBe(0);
+  });
 });
 
 // ===========================================================================

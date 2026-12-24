@@ -102,6 +102,7 @@ const LOG_LABELS: Record<string, string> = {
   rm062_lina_stick_choice: "アタックされたときの選択へ（【リーナステッキ】）",
   xg1e_attacked_choice: "アタックされたときの選択へ（【人質と脅迫】・【瞬間移動】）",
   xg4033_freezing_dagger_choice: "アタックするときの選択へ（【フリージングダガー】）",
+  xg4073_water_heart_choice: "アタックされたときの選択へ（【水の心の戦士】）",
   xg5_attacked_choice: "アタックされたときの選択へ（【捨て身の一撃】）",
   xg7055_cyclone_gale_choice: "アタックされたときの選択へ（【神出鬼没の疾風】）",
   xp016_red_eye_choice: "アタックされたときの選択へ（【赤い瞳に宿るもの】）",

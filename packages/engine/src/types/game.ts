@@ -277,6 +277,13 @@ export type PendingBattle = {
   attackerBpBonus?: number;
   /** このバトルの間だけ、アタックされたユニットの BP に加える値（RK-004 ギギの腕輪・RK-009 二人の世紀王）。 */
   defenderBpBonus?: number;
+  /** このバトルの間だけ、バトル相手（かわりにバトルするユニットでも）の BP に加える値（XG3-091【パルセイバー】）。 */
+  battleOpponentBpBonus?: number;
+  /**
+   * 「アタックするとき、バトルの前に」の効果のうち、アタックした時点で条件を満たしたもの（rules/xg2/xg2Core.ts の beforeBattle の id）。
+   * 使うのはカウンターの窓のあと（rules/beforeBattle.ts）。
+   */
+  beforeBattleArmed?: string[];
   /** XG3-091【パルセイバー】・XG3-097【キャプテンルーレット】のバトルの前の処理を済ませた（rules/xg3/xg3eEffects.ts）。 */
   xg3PulseDone?: boolean;
   xg3RouletteDone?: boolean;
@@ -298,10 +305,8 @@ export type PendingBattle = {
   xg7AttackedOffered?: boolean;
   /** XG1-084【人質と脅迫】・XG1-087【瞬間移動】の「アタックされたとき」の選択を出した（rules/xg1/xg1eEffects.ts）。 */
   xg1eAttackedOffered?: boolean;
-  /** XG4-033【フリージングダガー】の選択を出したアタック（rules/xg4/xg4bEffects.ts）。 */
-  xg4FreezeOffered?: boolean;
-  /** XG4-073・XG4-074 のバトルの前の選択を出したカード（instanceId。rules/xg4/xg4dEffects.ts）。 */
-  xg4BeforeBattleOffered?: string[];
+  /** XG4-073【水の心の戦士】（アタックされたとき）の選択を出したカード（instanceId。rules/xg4/xg4dEffects.ts）。 */
+  xg4AttackedOffered?: string[];
   /** プロモーションカードの「アタックされたとき」の選択を出した（XP-016【赤い瞳に宿るもの】等。rules/promo）。 */
   promoAttackedOffered?: boolean;
   /** RS-414【ディオネを守る壁】の選択を出したか。 */

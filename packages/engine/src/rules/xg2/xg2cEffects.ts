@@ -55,6 +55,7 @@ import {
 } from "../rm/rm1Effects";
 import { XG2_FAR_KEY, XG2_HENSHIN_KEY, XG2_NO_STRIKE_RESTRICTION, XG2_RYOKU_KEY, type Xg2TurnEntry } from "./xg2Fields";
 import { type ChoiceOutcome, XG2_ZONE_COMMAND, costNumber, metaOf, ownTurn, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook, xg2ChoiceConfirmers } from "./xg2Core";
+import { battleOpponentOf } from "../beforeBattle";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { swapsBeforeConfirm, keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 
@@ -800,32 +801,24 @@ xg2Hook("turnEnd", (state, endingPlayerId) => {
 // ---------------------------------------------------------------------------
 // XG2-056 仮面ライダーファイズBF【強化クリムゾンスマッシュ】「これが、BPが本来のBPでない敵軍ユニットにアタックするとき、バトルの前にバトル相手のユニットを
 // 持ち主のコマンドゾーンに置いてもよい。置けなければ捨札にする。そうしたとき、バトル相手のユニットのBPの下三桁が500だったなら、相手に1点ダメージを
-// 与える。」（atwiki/page-1814）。BP の条件はアタックしたユニットで見て、置くのはそのときのバトル相手（RS-018 隠流忍術で変わったユニットも。Q1）。
-// 置いたらバトルは行わない。
+// 与える。」（atwiki/page-1814）。BP の条件はアタックした時点の相手で見て、置くのはそのときのバトル相手（RS-018 隠流忍術で変わったユニットも。Q1）。
+// ダメージは、置いたユニットの持ち主に関わらず対戦相手に与える（Q1）。置いたらバトルは行わない。
 
 const SMASH_HOOK_ID = "xg2_056";
 const SMASH_EFFECT_ID = "xg2_056_crimson_smash";
 
-function battleOpponentOf(state: GameState, battle: PendingBattle): { ownerId: PlayerId; card: CardInstance } | null {
-  const id = battle.substituteInstanceId ?? battle.defenderInstanceId;
-  const ownerId = ownerOfField(state, id);
-  const card = ownerId ? findField(state, ownerId, id) : undefined;
-  return ownerId && card ? { ownerId, card } : null;
-}
-
 xg2Hook("beforeBattle", {
   id: SMASH_HOOK_ID,
+  onAttack: (state, battle) => {
+    const attacked = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
+    const printed = attacked && defOf(state, attacked.cardId)?.bp;
+    return !!attacked && typeof printed === "number" && effectiveBp(state, battle.defenderPlayerId, attacked) !== printed;
+  },
   open: (state, battle) => {
-    if (battle.effectBattle) return null;
     const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
     if (!attacker || !isSameCardIdentity(attacker.cardId, "XG2-056") || !fieldNamedTextLive(state, attacker)) return null;
-    const enemyId = opponent(battle.attackerPlayerId);
-    const attacked = findField(state, enemyId, battle.defenderInstanceId);
-    if (!attacked) return null;
-    const printed = defOf(state, attacked.cardId)?.bp;
-    if (typeof printed !== "number" || effectiveBp(state, enemyId, attacked) === printed) return null;
     const opp = battleOpponentOf(state, battle);
-    if (!opp || opp.ownerId === battle.attackerPlayerId) return null;
+    if (!opp) return null;
     return openEffectChoice(
       { ...state, pendingBattle: undefined },
       selectOne({ playerId: battle.attackerPlayerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG2-056", SMASH_EFFECT_ID, [opp.card.instanceId], true, { xg2Meta: { battle } }),
@@ -845,7 +838,7 @@ registerXg2Choice(SMASH_EFFECT_ID, {
         next.players[opp.ownerId].command.length < COMMAND_ZONE_MAX
           ? placeInOwnersZone(next, opp.ownerId, instanceId, battle.phasePlayerId, XG2_ZONE_COMMAND)
           : moveFieldUnit(next, opp.ownerId, instanceId, battle.phasePlayerId, "discard");
-      if (bp % 1000 === 500) next = applyDamageToPlayer(next, opp.ownerId, 1, { kind: "none", activePlayer: battle.phasePlayerId });
+      if (bp % 1000 === 500) next = applyDamageToPlayer(next, opponent(playerId), 1, { kind: "none", activePlayer: battle.phasePlayerId });
     }
     if (!next.winner) next = resolveBattlePending(next, { ...battle, battleCancelled: true }).state;
     return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-056", `${SMASH_EFFECT_ID}:${instanceId}`) };

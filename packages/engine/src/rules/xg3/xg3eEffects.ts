@@ -14,10 +14,12 @@ import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { patchPlayer } from "../playerPatches";
+import { battleOpponentOf, resolveBattleLogged } from "../beforeBattle";
+import { xg2Hook } from "../xg2/xg2Core";
 import { unitFeatures } from "../addedFeatures";
 import { battleDefenderBp } from "../namedUnitEffects";
 import { holdFieldUnit } from "../errataCardEffects";
-import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { type BaseCtx, base, close, ctxBase, destroyAll, fieldUnits, findField, isUnitCard, logFor, moveFieldUnit, openAfter, openNext, pendingBase, proceed, selectableEnemy, shuffleDeck, stripForZone } from "../rm/rm1Effects";
@@ -324,16 +326,11 @@ CHOICE_RESOLVERS[STINGER_EFFECT_ID] = (state, playerId, instanceId) => {
 // XG3-091 ジースタッグ【パルセイバー】「これが敵軍ユニットにアタックするとき、バトルの前にバトル相手のユニットのBPを-2000してもよい。
 //  （BP0以下になったユニットは撃破される）」（CN：RC。atwiki/page-1944）
 // RC か「昆虫」からのコンビネーションで出たターンに、その記録（state.xg3.pulseSaber）を残す。アタックのバトルを解決する直前
-// （rules/operationCounters.ts。RK-050 と同じ場所）に、バトル相手を選ぶ選択を開く（任意）。選んだらこのバトルの間 BP-2000。BP0 以下になるなら
+// （rules/operationCounters.ts。RK-050 と同じ場所）に、そのときのバトル相手（隠流忍術で変わったユニットも。rules/beforeBattle.ts）に
+// 使うかの選択を開く（任意）。選んだらこのバトルの間 BP-2000。BP0 以下になるなら
 // バトルの前に撃破し、バトルは行わない。
 
 const PULSE_EFFECT_ID = "xg3091_pulse_saber";
-
-/** バトルを解決し直す（バトルのログを state.log に残す）。 */
-function resolveBattleLogged(state: GameState, battle: PendingBattle): GameState {
-  const r = resolveBattlePending(state, battle);
-  return { ...r.state, log: [...r.state.log, r.log] };
-}
 
 function markPulse(state: GameState, ctx: BaseCtx): GameState {
   const id = ctx.sourceInstanceId;
@@ -344,18 +341,19 @@ INSECT_COMBO["XG3-091"] = markPulse;
 KEYWORDS["XG3-091::rc_mark"] = (state, ctx) => ({ state: markPulse(state, ctxBase(ctx)), detail: "xg3091:rc_mark" });
 
 BEFORE_BATTLE_HOOKS.push((state, pending) => {
-  if (pending.xg3PulseDone || pending.effectBattle || pending.substituteInstanceId) return null;
+  if (pending.xg3PulseDone || pending.effectBattle) return null;
   const attacker = (state.players[pending.attackerPlayerId].battle.find((c) => c.instanceId === pending.attackerInstanceId) ?? state.players[pending.attackerPlayerId].rush.find((c) => c.instanceId === pending.attackerInstanceId));
   if (!attacker || !isSameCardIdentity(attacker.cardId, "XG3-091") || !fieldNamedTextLive(state, attacker)) return null;
   if (!(state.xg3?.pulseSaber ?? []).some((m) => m.instanceId === attacker.instanceId && m.turn === state.turn)) return null;
-  if (!findField(state, pending.defenderPlayerId, pending.defenderInstanceId)) return null;
+  const opp = battleOpponentOf(state, pending);
+  if (!opp) return null;
   return openAfter(
     { ...state, pendingBattle: undefined },
     {
       ...base({ playerId: pending.attackerPlayerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG3-091"),
       effectId: PULSE_EFFECT_ID,
       kind: "select_unit",
-      validInstanceIds: [pending.defenderInstanceId],
+      validInstanceIds: [opp.card.instanceId],
       selectCount: 1,
       optional: true,
       xg3Meta: { battle: { ...pending, xg3PulseDone: true } },
@@ -374,7 +372,7 @@ CHOICE_RESOLVERS[PULSE_EFFECT_ID] = (state, playerId, instanceId) => {
   const battle = pending.xg3Meta?.battle;
   if (!battle) return { error: "invalid_choice" };
   let next = close(state, pending);
-  const lowered: PendingBattle = { ...battle, defenderBpBonus: (battle.defenderBpBonus ?? 0) - 2000 };
+  const lowered: PendingBattle = { ...battle, battleOpponentBpBonus: (battle.battleOpponentBpBonus ?? 0) - 2000 };
   if (battleDefenderBp(next, lowered) <= 0) {
     next = destroyAll(next, pendingBase(pending), "XG3-091", PULSE_EFFECT_ID, [instanceId]);
     // バトル相手がいなくなったので、バトルは行わない（アタックは済ませた扱い）。
@@ -422,38 +420,64 @@ CHOICE_RESOLVERS[MAGNUM_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
 
 // XG3-093 ビーファイターミン【ソニックプレッシャー】「このターン、これが敵軍Sユニットにアタックするとき、バトルの前にバトル相手のユニットを
 //  ホールドしてもよい。」（CN：1。atwiki/page-1946）
-// 「アタックするとき」（DSL on_attack。NC の成立は dsl/triggerResolver.ts が見る）に、「アタックされたとき」より先に確認を開く（R-TIME-01）。
-// ホールドするのはバトル相手だけで、その場でホールド状態にする（コマンドゾーンには置かない）。バトルはそのまま行う。
-// S ユニットでない・もうホールド状態なら発動しない。
+// NC が成立したターンに敵軍 S ユニットにアタックしたら（DSL on_attack。NC の成立は dsl/triggerResolver.ts が見る）、発動の印を付ける。使うのは
+// カウンターの窓のあと、バトルの前（rules/beforeBattle.ts）。
+// ホールドするのはそのときのバトル相手だけで、その場でホールド状態にする（コマンドゾーンには置かない）。バトルはそのまま行う。
+// アタックした時点で S ユニットでない・使うときにもうホールド状態なら、選択を開かない。
 
 const SONIC_EFFECT_ID = "xg3093_sonic_pressure";
+const SONIC_HOOK_ID = "xg3_093";
 const SONIC_DSL_ID = "sonikupuresha";
-
-/** ホールドするバトル相手。S ユニットでない・もうホールド状態なら undefined。 */
-function sonicTarget(state: GameState, battle: PendingBattle): CardInstance | undefined {
-  const defender = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
-  return defender && !defender.commandHeld && rk1IsSmallNow(state, defender) ? defender : undefined;
-}
 
 /** 「アタックするとき」の効果 effectId が、このアタックで発動するか（core/applyAction.ts。発動しないなら記録にも残さない）。 */
 export function xg3OnAttackEffectApplies(state: GameState, battle: PendingBattle, effectId: string): boolean {
-  return effectId !== SONIC_DSL_ID || sonicTarget(state, battle) !== undefined;
+  if (effectId !== SONIC_DSL_ID) return true;
+  const attacked = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
+  return !!attacked && rk1IsSmallNow(state, attacked);
 }
 
 KEYWORDS["XG3-093::sonic_pressure"] = (state, ctx) => {
-  const battle = state.deferredAttack?.battle;
-  const defender = battle?.attackerInstanceId === ctx.triggerSourceInstanceId && battle ? sonicTarget(state, battle) : undefined;
-  if (!defender) return { state };
-  return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-093"), effectId: SONIC_EFFECT_ID, kind: "select_unit", validInstanceIds: [defender.instanceId], selectCount: 1, optional: true }),
-    detail: SONIC_EFFECT_ID,
-  };
+  const attack = state.deferredAttack;
+  if (!attack || attack.battle.attackerInstanceId !== ctx.triggerSourceInstanceId) return { state };
+  const battle = { ...attack.battle, beforeBattleArmed: [...(attack.battle.beforeBattleArmed ?? []), SONIC_HOOK_ID] };
+  return { state: { ...state, deferredAttack: { ...attack, battle } }, detail: SONIC_EFFECT_ID };
 };
-CHOICE_SKIPPERS[SONIC_EFFECT_ID] = skipThen();
+
+xg2Hook("beforeBattle", {
+  id: SONIC_HOOK_ID,
+  // NC の成立と S ユニットの条件は、上の on_attack が見て印を付ける。
+  onAttack: () => false,
+  open: (state, battle) => {
+    const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
+    const opp = battleOpponentOf(state, battle);
+    if (!attacker || !opp || opp.card.commandHeld) return null;
+    return openAfter(
+      { ...state, pendingBattle: undefined },
+      {
+        ...base({ playerId: battle.attackerPlayerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG3-093"),
+        effectId: SONIC_EFFECT_ID,
+        kind: "select_unit",
+        validInstanceIds: [opp.card.instanceId],
+        selectCount: 1,
+        optional: true,
+        xg3Meta: { battle },
+      },
+    );
+  },
+});
+CHOICE_SKIPPERS[SONIC_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const battle = pending.xg3Meta?.battle;
+  if (!battle) return { error: "invalid_choice" };
+  return { state: proceed(resolveBattleLogged(close(state, pending), battle), pending), log: logFor(state, playerId, "XG3-093", `${SONIC_EFFECT_ID}:skip`) };
+};
 CHOICE_RESOLVERS[SONIC_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const next = holdFieldUnit(close(state, pending), opponent(playerId), instanceId);
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-093", `${SONIC_EFFECT_ID}:${instanceId}`) };
+  const battle = pending.xg3Meta?.battle;
+  const opp = battle && battleOpponentOf(state, battle);
+  if (!battle || !opp) return { error: "invalid_choice" };
+  const next = holdFieldUnit(close(state, pending), opp.ownerId, instanceId);
+  return { state: proceed(resolveBattleLogged(next, battle), pending), log: logFor(state, playerId, "XG3-093", `${SONIC_EFFECT_ID}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------

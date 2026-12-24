@@ -61,6 +61,7 @@ import {
   st,
   sUnit,
   targetsOf,
+  useNinja,
   taxTests,
   wingTests,
   zoneOf,
@@ -307,6 +308,34 @@ describe("XG4-033 ゴーオンシルバー（XG4）", () => {
   it("XG4-033: NC — 敵軍 M ユニットにアタックするときは発動しない（出典: atwiki/page-2143「敵軍Sユニットにアタックするとき」）", () => {
     const s = settleTo(nc("SPEC-E-STRONG-M:m"), "XG4-033");
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG4-033");
+  });
+
+  it("XG4-033: 相手が RS-018 隠流忍術でバトル相手を変えたら、変わったバトル相手を送る。元の相手は残る（出典: 同じ文言の XG2-032 の公式Q&A atwiki/page-1800 Q1「変更されたバトル相手のユニットを、パワーゾーンに送ることになります」）", () => {
+    const enemy = { battle: [inst("SPEC-E-STRONG", "s"), inst("SPEC-E-STRONG-M", "m")], hand: [inst("RS-018", "nin")], command: releasedCat("MA", 2), power: powerCards(5, "ep") };
+    const s = attack(ncEnter("XG4-033:gs", 2, {}, enemy, EXTRA), "XG4-033:gs", "SPEC-E-STRONG:s");
+    // 相手のカウンターの窓が先。
+    expect(s.pendingEffectChoice).toBeUndefined();
+    const changed = settle(useNinja(s, "RS-018:nin", "SPEC-E-STRONG-M:m"));
+    expectChoiceFrom(changed, "player1", "XG4-033");
+    expect(changed.pendingEffectChoice?.validInstanceIds).toEqual(["SPEC-E-STRONG-M:m"]);
+    const done = resolveAll(pick(changed, "SPEC-E-STRONG-M:m"));
+    expect(zoneOf(done, "player2", "SPEC-E-STRONG-M:m")).toBe("power");
+    expect(zoneOf(done, "player2", "SPEC-E-STRONG:s")).toBe("battle");
+    expect(zoneOf(done, "player1", "XG4-033:gs")).toBe("battle");
+  });
+
+  it("XG4-033: ウイングのアタックで送ったあとは、もうアタックできない（隠流忍術で変わったときも）", () => {
+    const start = (enemy: Partial<GameState["players"]["player2"]>) =>
+      attack(act(battle({ rush: [inst("XG4-033", "gs")] }, { battle: [inst("SPEC-E-STRONG", "s"), inst("SPEC-E-STRONG-M", "m")], power: [], ...enemy }), { type: "hold_for_wing", playerId: "player1", instanceId: "XG4-033:gs" }), "XG4-033:gs", "SPEC-E-STRONG:s");
+    const plain = resolveAll(pick(settle(start({})), "SPEC-E-STRONG:s"));
+    const ninja = start({ hand: [inst("RS-018", "nin")], command: releasedCat("MA", 2), power: powerCards(5, "ep") });
+    const changed = resolveAll(pick(settle(useNinja(ninja, "RS-018:nin", "SPEC-E-STRONG-M:m")), "SPEC-E-STRONG-M:m"));
+    for (const s of [plain, changed]) {
+      expect(zoneOf(s, "player1", "XG4-033:gs")).toBe("rush");
+      expect(s.activePlayer).toBe("player1");
+      expect(targetsOf(s, "XG4-033:gs")).toEqual([]);
+      expect(legal(s).some((a) => a.type === "move_to_battle" && a.instanceId === "XG4-033:gs")).toBe(false);
+    }
   });
 
   it("XG4-033: ウイングでアタックするとき — ナンバーに関係なく発動する（出典: atwiki/page-2143「（この効果はこれがウイングでアタックするときはナンバーに関係なく発動する）」・カード評価「ウイングから発動可能」）", () => {

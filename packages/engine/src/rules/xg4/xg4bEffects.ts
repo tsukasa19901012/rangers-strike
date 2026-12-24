@@ -13,6 +13,8 @@ import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
 import { cardHasKeyword } from "../../keywords/cardKeywords";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
+import { battleOpponentOf, resolveBattleLogged } from "../beforeBattle";
+import { xg2Hook } from "../xg2/xg2Core";
 import { openEffectChoice } from "../pendingChoices";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { holdFieldUnit } from "../errataCardEffects";
@@ -323,10 +325,12 @@ XG4_SKIPPERS[DAGGER_EFFECT_ID] = simpleSkip();
 // XG4-033 ゴーオンシルバー【フリージングダガー】（NC・ウイングでアタックするとき）
 // 「これが敵軍Sユニットにアタックするとき、バトルの前にバトル相手のユニットを持ち主のパワーゾーンに送ってもよい。（この効果はこれがウイングで
 //  アタックするときはナンバーに関係なく発動する）」（atwiki/page-2143）
-// NC が成立したらこのターンの記録を付け、アタックするとき（バトルの前）に記録があるか、ウイングでアタックしていれば選択を開く。
+// 発動の条件（NC の記録があるかウイングでアタックした・相手が S ユニット）はアタックした時点で見る。使うのはカウンターの窓のあと、バトルの前で、
+// 送るのはそのときのバトル相手（隠流忍術で変わったユニットも。同じ文言のデカレンジャーロボの公式Q&A。rules/beforeBattle.ts）。
 // 送ったらバトルを行わない（battleCancelled。これは撃破されない）。
 
 const FREEZE_RULE = "xg4_033_freezing_dagger";
+const FREEZE_HOOK_ID = "xg4_033";
 const FREEZE_EFFECT_ID = "xg4033_freezing_dagger";
 
 XG4_KEYWORDS["XG4-033::freezing_nc"] = (state, ctx) => {
@@ -335,59 +339,54 @@ XG4_KEYWORDS["XG4-033::freezing_nc"] = (state, ctx) => {
   return { state: addTurnRecord(state, ctx.playerId, FREEZE_RULE, "XG4-033", { instanceId: id }), detail: FREEZE_RULE };
 };
 
-type FreezeMeta = { battle: PendingBattle; wingAttackFromRush: boolean };
-
-/**
- * アタックするとき、バトルの前（core/applyAction.ts continueAttackAfterDeclaration。RM-062 テントリーナと同じ場所）に確認を開く。
- * 開かなければ null。
- */
-export function openXg4BeforeBattle(state: GameState, battle: PendingBattle, wingAttackFromRush: boolean): GameState | null {
-  if (battle.xg4FreezeOffered || battle.battleCancelled || battle.effectBattle) return null;
-  const pid = battle.attackerPlayerId;
-  const attacker = findField(state, pid, battle.attackerInstanceId);
-  if (!attacker || !isCard(attacker.cardId, "XG4-033") || !fieldNamedTextLive(state, attacker)) return null;
-  if (!wingAttackFromRush && !hasTurnRecordFor(state, pid, FREEZE_RULE, attacker.instanceId)) return null;
-  const defender = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
-  if (!defender || !rk1IsSmallNow(state, defender) || !selectableEnemy(state, pid, "XG4-033", defender)) return null;
-  const meta: FreezeMeta = { battle: { ...battle, xg4FreezeOffered: true }, wingAttackFromRush };
-  return {
-    ...openEffectChoice(state, {
-      ...base({ playerId: pid, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG4-033"),
-      effectId: FREEZE_EFFECT_ID,
-      kind: "select_unit",
-      validInstanceIds: [defender.instanceId],
-      selectCount: 1,
-      optional: true,
-      xg4Meta: meta as unknown as Record<string, unknown>,
-    }),
-    activePlayer: pid,
-  };
+function freezingSilver(state: GameState, battle: PendingBattle): CardInstance | null {
+  const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
+  return attacker && isCard(attacker.cardId, "XG4-033") && fieldNamedTextLive(state, attacker) ? attacker : null;
 }
 
-export function isXg4BeforeBattleChoice(pending: PendingEffectChoice | undefined): boolean {
-  return pending?.effectId === FREEZE_EFFECT_ID && !!pending.xg4Meta?.battle;
-}
-
-/** 送った。バトル相手を持ち主のパワーゾーンに送り、バトルを行わないアタックとして続ける。 */
-export function resolveXg4BeforeBattle(state: GameState, playerId: PlayerId, instanceId: string): { state: GameState; battle: PendingBattle; wingAttackFromRush: boolean } | { error: string } {
-  const pending = state.pendingEffectChoice;
-  if (!pending || !isXg4BeforeBattleChoice(pending) || pending.playerId !== playerId) return { error: "no_pending" };
-  if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
-  const meta = pending.xg4Meta as unknown as FreezeMeta;
-  let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: meta.battle.phasePlayerId };
-  next = moveFieldUnit(next, meta.battle.defenderPlayerId, instanceId, meta.battle.phasePlayerId, "power");
-  next = { ...next, log: [...next.log, logFor(state, playerId, "XG4-033", `${FREEZE_EFFECT_ID}:${instanceId}`)] };
-  return { state: next, battle: { ...meta.battle, battleCancelled: true }, wingAttackFromRush: meta.wingAttackFromRush };
-}
-
-/** 送らなかった。そのまま続けるアタックを返す。 */
-export function skipXg4BeforeBattle(state: GameState, playerId: PlayerId): { state: GameState; battle: PendingBattle; wingAttackFromRush: boolean } | null {
-  const pending = state.pendingEffectChoice;
-  if (!pending || !isXg4BeforeBattleChoice(pending) || pending.playerId !== playerId) return null;
-  const meta = pending.xg4Meta as unknown as FreezeMeta;
-  const next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: meta.battle.phasePlayerId, log: [...state.log, logFor(state, playerId, "XG4-033", `${FREEZE_EFFECT_ID}:skip`)] };
-  return { state: next, battle: meta.battle, wingAttackFromRush: meta.wingAttackFromRush };
-}
+xg2Hook("beforeBattle", {
+  id: FREEZE_HOOK_ID,
+  onAttack: (state, battle) => {
+    const attacker = freezingSilver(state, battle);
+    if (!attacker) return false;
+    // ラッシュエリアからアタックするのは、ウイングでのアタックだけ。
+    const byWing = state.players[battle.attackerPlayerId].rush.some((c) => c.instanceId === attacker.instanceId);
+    if (!byWing && !hasTurnRecordFor(state, battle.attackerPlayerId, FREEZE_RULE, attacker.instanceId)) return false;
+    const attacked = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
+    return !!attacked && rk1IsSmallNow(state, attacked);
+  },
+  open: (state, battle) => {
+    const attacker = freezingSilver(state, battle);
+    const opp = battleOpponentOf(state, battle);
+    if (!attacker || !opp) return null;
+    return openEffectChoice(
+      { ...state, pendingBattle: undefined },
+      {
+        ...base({ playerId: battle.attackerPlayerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG4-033"),
+        effectId: FREEZE_EFFECT_ID,
+        kind: "select_unit",
+        validInstanceIds: [opp.card.instanceId],
+        selectCount: 1,
+        optional: true,
+        xg4Meta: { battle },
+      },
+    );
+  },
+});
+XG4_SKIPPERS[FREEZE_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const battle = pending.xg4Meta!.battle as PendingBattle;
+  return { state: proceed(resolveBattleLogged(close(state, pending), battle), pending), log: logFor(state, playerId, "XG4-033", `${FREEZE_EFFECT_ID}:skip`) };
+};
+XG4_RESOLVERS[FREEZE_EFFECT_ID] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  const battle = pending.xg4Meta!.battle as PendingBattle;
+  const opp = battleOpponentOf(state, battle);
+  let next = close(state, pending);
+  if (opp) next = moveFieldUnit(next, opp.ownerId, instanceId, battle.phasePlayerId, "power");
+  next = resolveBattleLogged(next, { ...battle, battleCancelled: true });
+  return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-033", `${FREEZE_EFFECT_ID}:${instanceId}`) };
+};
 
 // ---------------------------------------------------------------------------
 // XG4-035 シンケンゴールド【モヂカラのプログラム】（起動。rules/fieldActivatedAbilities.ts）
