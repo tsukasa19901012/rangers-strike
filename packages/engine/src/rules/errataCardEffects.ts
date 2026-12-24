@@ -1791,6 +1791,8 @@ function openSwapChoice(
     phasePlayerId,
     validInstanceIds: ids,
     selectCount: 1,
+    // 追加条件の素材（SK-004 クウガUF の常駐4枚など）は、残りの枚数をまとめて選ぶ。
+    ...(effectId === RIDER_PASS_MATERIAL ? { multiPick: { limit: meta.needed - meta.chosen.length } } : {}),
     optional: true,
     riderPassMeta: meta,
   });

@@ -373,14 +373,14 @@ function humanoids(state: GameState, playerId: PlayerId): string[] {
 XG5_KEYWORDS["XG5-093::double_brother"] = (state, ctx) => {
   const ids = humanoids(state, ctx.playerId);
   if (ids.length < 2) return { state, detail: "xg5_093:no_pair" };
-  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-093", DBP_FIRST, ids, false)), detail: DBP_FIRST };
+  return { state: openAfter(state, { ...selectOne(ctxBase(ctx), "XG5-093", DBP_FIRST, ids, false), multiPick: { limit: 2 } }), detail: DBP_FIRST };
 };
 CHOICE_RESOLVERS[DBP_FIRST] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const next = close(state, pending);
   const ids = humanoids(next, playerId).filter((id) => id !== instanceId);
   const log = logFor(state, playerId, "XG5-093", `${DBP_FIRST}:${instanceId}`);
-  return { state: openNext(next, pending, { ...selectOne(pendingBase(pending), "XG5-093", DBP_SECOND, ids, false), xg5Meta: { target: instanceId } }), log };
+  return { state: openNext(next, pending, { ...selectOne(pendingBase(pending), "XG5-093", DBP_SECOND, ids, false), continuesPick: DBP_FIRST, xg5Meta: { target: instanceId } }), log };
 };
 CHOICE_RESOLVERS[DBP_SECOND] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

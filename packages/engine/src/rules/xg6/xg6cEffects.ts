@@ -224,7 +224,7 @@ function gekijoubanReveal(state: GameState, ctx: DeckRevealStepCtx): GameState {
   const shownIds = shown.map((c) => c.instanceId);
   const ids = gekijoubanCandidates(next, playerId, shownIds, []);
   if (ids.length === 0) return shuffleDeck(next, playerId);
-  next = openAfter(next, { ...choice({ playerId, phasePlayerId, sourceInstanceId: instanceId }, "XG6-046", GEKIJOUBAN, "select_hand", ids, true), xg6Meta: { ids: shownIds } });
+  next = openAfter(next, { ...choice({ playerId, phasePlayerId, sourceInstanceId: instanceId }, "XG6-046", GEKIJOUBAN, "select_hand", ids, true), multiPick: {}, xg6Meta: { ids: shownIds } });
   return next;
 }
 
@@ -417,7 +417,7 @@ CHOICE_RESOLVERS[ORPHNOCH_HAND] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, "XG6-049", `${ORPHNOCH_HAND}:${instanceId}`);
   const ids = orphnochTargets(next, playerId, limit, []);
   if (ids.length === 0) return { state: proceed(next, pending), log };
-  return { state: openNext(next, pending, { ...choice(pendingBase(pending), "XG6-049", ORPHNOCH_TARGET, "select_unit", ids, true), xg6Meta: { limit } }), log };
+  return { state: openNext(next, pending, { ...choice(pendingBase(pending), "XG6-049", ORPHNOCH_TARGET, "select_unit", ids, true), multiPick: {}, xg6Meta: { limit } }), log };
 };
 CHOICE_SKIPPERS[ORPHNOCH_HAND] = simpleSkip();
 
@@ -456,6 +456,7 @@ function tryPick(state: GameState, pending: PendingEffectChoice, chooser: Player
   return {
     ...choice({ ...pendingBase(pending), playerId: chooser }, "XG6-050", TRY_PICK, "select_hand", state.players[chooser].hand.map((c) => c.instanceId), false),
     selectedInstanceIds: [],
+    multiPick: { limit: 3 },
     xg6Meta: { targetPlayerId: pending.playerId, limit: ownerSum, step: ownerSum === undefined ? "owner" : "opponent" },
   };
 }
@@ -647,7 +648,7 @@ function applyScythe(state: GameState, ctx: GrantKeywordContext): GrantKeywordRe
   if (!selfId) return { state, detail: "xg6056:no_source" };
   const ids = scytheTargets(state, ctx.playerId, selfId, []);
   if (ids.length === 0) return { state, detail: "xg6056:no_target" };
-  return { state: openAfter(state, choice(ctxBase(ctx), "XG6-056", SCYTHE, "select_unit", ids, true)), detail: SCYTHE };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-056", SCYTHE, "select_unit", ids, true), multiPick: { limit: 2 } }), detail: SCYTHE };
 }
 
 function finishScythe(state: GameState, pending: PendingEffectChoice, ids: string[]): Outcome {

@@ -317,7 +317,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   if (choice?.riderPassMeta && (choice.effectId === "rider_pass_pay_mode" || choice.effectId === "rider_pass_destination" || choice.effectId === "rider_pass_material")) {
     const meta = choice.riderPassMeta;
     const incoming = instanceName(state, meta.cardInstanceId, index);
-    const rest = meta.needed - meta.chosen.length;
+    const rest = meta.needed - meta.chosen.length - (choice.effectId === "rider_pass_material" ? (choice.selectedInstanceIds?.length ?? 0) : 0);
     const title =
       choice.effectId === "rider_pass_pay_mode"
         ? `「${incoming}」の追加条件を使うか選ぶ（必要パワーは満たしている）`

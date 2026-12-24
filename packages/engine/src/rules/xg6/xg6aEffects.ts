@@ -470,7 +470,7 @@ function applyFullBlast(state: GameState, ctx: GrantKeywordContext): GrantKeywor
   const ids = p.power.filter((c) => !c.faceDown).map((c) => c.instanceId);
   if (limit <= 0 || ids.length === 0) return { state: grantFullBlast(state, ctx.playerId), detail: "xg6004:no_flip" };
   return {
-    state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-004", FULL_BLAST, "select_power", ids, true), xg6Meta: { limit } }),
+    state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-004", FULL_BLAST, "select_power", ids, true), multiPick: { limit: Math.min(limit, ids.length) }, xg6Meta: { limit } }),
     detail: FULL_BLAST,
   };
 }
@@ -865,7 +865,7 @@ function applyTitanNova(state: GameState, ctx: GrantKeywordContext): GrantKeywor
   // いまは選べるカードがなくても、同時に誘発する RM-017 オメデトロフィーを先に解決すれば、置いたコマンドを選べる（R-SIM-01）。
   const trophy = rm1ResidentActive(state, ctx.playerId, "RM-017") && state.players[ctx.playerId].deck.length > 0;
   if (ids.length === 0 && !trophy) return { state, detail: "xg6010:no_cost" };
-  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-010", TITAN_NOVA, "select_power", ids, true), xg6Meta: { limit: 2 }, ...(ids.length > 0 ? { refreshOnOpen: { key: TITAN_NOVA } } : {}) }), detail: TITAN_NOVA };
+  return { state: openAfter(state, { ...choice(ctxBase(ctx), "XG6-010", TITAN_NOVA, "select_power", ids, true), multiPick: { limit: 2 }, xg6Meta: { limit: 2 }, ...(ids.length > 0 ? { refreshOnOpen: { key: TITAN_NOVA } } : {}) }), detail: TITAN_NOVA };
 }
 // 同時に誘発した効果（オメデトロフィー等）の後に開くときは、そのときの盤面から選ぶ（rules/choiceRefreshers.ts）。
 registerZoneChoiceRefresher(TITAN_NOVA, (state, c) => titanNovaIds(state, c.playerId));

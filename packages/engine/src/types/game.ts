@@ -1053,6 +1053,11 @@ export type PendingEffectChoice = {
    * （ルール側の処理が selectCount を読むので変えない）。GUI はチェック式の窓にする。limit は選べる上限（分かるとき。見出しの「N/上限」）。
    */
   multiPick?: { limit?: number };
+  /**
+   * 「2体選び」を effectId の違う2つの選択で順に聞く効果（RK-054・XG1-058・XG3-017・XG5-093）の2体目: 1体目の選択の effectId。
+   * GUI のチェック式の窓は、1体目の窓の続きとして扱い、2体をまとめて選ばせる（2026-12-24）。
+   */
+  continuesPick?: string;
   selectedInstanceIds?: string[];
   step?: "own" | "enemy";
   viewedInstanceIds?: string[];

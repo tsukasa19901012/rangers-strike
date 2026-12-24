@@ -614,6 +614,7 @@ function plasmaChoice(state: GameState, playerId: PlayerId): PendingEffectChoice
     kind: "select_unit",
     validInstanceIds: [PLASMA_DONE, ...plasmaIds(state, playerId)],
     selectCount: 1,
+    multiPick: {},
     optional: true,
   };
 }

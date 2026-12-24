@@ -751,7 +751,7 @@ KEYWORDS["XG3-017::whip"] = (state, ctx) => {
   const ids = beastIds(state, ctx.playerId);
   if (ids.length < 2) return { state, detail: "xg3017:no_targets" };
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-017"), effectId: WHIP_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
+    state: openAfter(state, { ...base(ctxBase(ctx), "XG3-017"), effectId: WHIP_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, multiPick: { limit: 2 }, optional: true }),
     detail: WHIP_EFFECT_ID,
   };
 };
@@ -762,7 +762,7 @@ CHOICE_RESOLVERS[WHIP_EFFECT_ID] = (state, playerId, instanceId) => {
   const ids = beastIds(next, playerId).filter((id) => id !== instanceId);
   if (ids.length === 0) return { state: proceed(next, pending) };
   return {
-    state: openNext(next, pending, { ...base(pendingBase(pending), "XG3-017"), effectId: WHIP_SECOND_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false, xg3Meta: { picked: [instanceId] } }),
+    state: openNext(next, pending, { ...base(pendingBase(pending), "XG3-017"), effectId: WHIP_SECOND_EFFECT_ID, continuesPick: WHIP_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false, xg3Meta: { picked: [instanceId] } }),
     log: logFor(state, playerId, "XG3-017", `${WHIP_EFFECT_ID}:${instanceId}`),
   };
 };

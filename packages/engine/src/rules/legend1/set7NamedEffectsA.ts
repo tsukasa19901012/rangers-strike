@@ -1531,6 +1531,7 @@ function openAreLeaveDestroy(state: GameState, playerId: PlayerId, op: CardInsta
     phasePlayerId: turnPlayerOf(state),
     validInstanceIds: ids,
     selectCount: 1,
+    multiPick: { limit: Math.min(count, ids.length) },
     optional: false,
     set7aMeta: { remaining: count },
   };
@@ -1552,7 +1553,7 @@ CHOICE_RESOLVERS[ARE_LEAVE_EFFECT_ID] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, pending.sourceCardId, `${ARE_LEAVE_EFFECT_ID}:${cardName(state.definitions, found.card.cardId)}`);
   const ids = fieldUnitsNow(next, playerId).map((c) => c.instanceId);
   if (remaining > 0 && ids.length > 0) {
-    const follow: PendingEffectChoice = { ...pending, validInstanceIds: ids, set7aMeta: { remaining } };
+    const follow: PendingEffectChoice = { ...pending, validInstanceIds: ids, multiPick: { limit: Math.min(remaining, ids.length) }, set7aMeta: { remaining } };
     if (next.pendingEffectChoice) {
       next = { ...next, pendingEffectChoice: appendResume(next.pendingEffectChoice, follow) };
       return { state: next, log };

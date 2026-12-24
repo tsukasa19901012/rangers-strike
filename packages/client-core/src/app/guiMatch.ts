@@ -206,16 +206,21 @@ export function variantNoneLabel(items: MenuItem[], none: MenuItem): string {
  */
 type CheckDraft = { version: number; picks: string[]; numbered: string[]; actions: GameAction[]; state: GameState; open: boolean };
 
-/** The same effect choice, still asking for cards out of the ones it offered (a pick that opens another question is not). */
-function sameChoice(next: GameState["pendingEffectChoice"], base: NonNullable<GameState["pendingEffectChoice"]>): boolean {
+/**
+ * The same effect choice, still asking for cards out of the ones it offered (a pick that opens another question is not).
+ * 選び終えるための疑似 ID（"xg6_done" など）は、1枚選んだあとに候補に加わってもよい（XG6-004 フルブラスト・アクション等）。「2体選び」を
+ * 2つの選択で聞く効果の2体目（continuesPick。XG1-058 等）も、1体目の窓の続き（2026-12-24）。
+ */
+function sameChoice(after: GameState, base: NonNullable<GameState["pendingEffectChoice"]>): boolean {
+  const next = after.pendingEffectChoice;
   return (
     !!next &&
     next.playerId === base.playerId &&
-    next.effectId === base.effectId &&
+    (next.effectId === base.effectId || next.continuesPick === base.effectId) &&
     next.sourceCardId === base.sourceCardId &&
     next.sourceInstanceId === base.sourceInstanceId &&
     !next.deckOrderMeta &&
-    next.validInstanceIds.every((id) => base.validInstanceIds.includes(id))
+    next.validInstanceIds.every((id) => base.validInstanceIds.includes(id) || !locateInstance(after, id))
   );
 }
 
@@ -760,7 +765,7 @@ export class GuiMatch {
             pendingEffectChoice: {
               ...choice,
               selectedInstanceIds: this.checkDraft().numbered,
-              ...(sameChoice(draftChoice, choice) && draftChoice?.mayConfirm ? { mayConfirm: true } : {}),
+              ...(draftChoice?.mayConfirm && sameChoice(this.checkDraft().state, choice) ? { mayConfirm: true } : {}),
             },
           }
         : state;
@@ -794,7 +799,7 @@ export class GuiMatch {
     if (!this.humanActive() || this.callPick || this.variantPick) return false;
     const state = this.state();
     const pending = state.pendingEffectChoice;
-    if (!pending || pending.playerId !== HUMAN || pending.deckOrderMeta || pending.mayConfirm || pending.revealGate) return false;
+    if (!pending || pending.playerId !== HUMAN || pending.deckOrderMeta || (pending.kind === "confirm" && pending.mayConfirm) || pending.revealGate) return false;
     // RS-013 シーロンの光は1枚だけ選ぶ。選んだ後の「公開を確認」も同じ効果の窓なので、続けて選べる選択と取り違えない（2026-12-24）。
     if (pending.kind === "shiron_light") return false;
     if (pending.selectCount !== undefined && pending.selectCount < 2 && !pending.multiPick) return false;
@@ -805,7 +810,7 @@ export class GuiMatch {
     // 最初の候補だけでは決まらない選択もある（RS-439 バトルシャーク: Lユニットを選ぶと1枚で終わり、L・Rナンバーなら2枚まで）。
     return picks.slice(0, 4).some((pick) => {
       const tried = this.engine.applyAction(state, pick);
-      return tried.ok && !!tried.state && sameChoice(tried.state.pendingEffectChoice, pending);
+      return tried.ok && !!tried.state && sameChoice(tried.state, pending);
     });
   }
 
@@ -837,7 +842,7 @@ export class GuiMatch {
       kept.push(id);
       actions.push(action!);
       state = tried.state;
-      open = sameChoice(state.pendingEffectChoice, base);
+      open = sameChoice(state, base);
     }
     // The last card of an order window gets its number by itself (as in the deck-bottom order window): the engine either places it
     // once one is left (SK-004【凄まじき戦士】, RK-087, RS-397, RS-284), or offers it as the only move (XG5-061): then it is tried here.
@@ -855,7 +860,7 @@ export class GuiMatch {
           auto = left[0];
           actions.push(only!);
           state = tried.state;
-          open = sameChoice(state.pendingEffectChoice, base);
+          open = sameChoice(state, base);
         }
       }
     }
@@ -912,6 +917,8 @@ export class GuiMatch {
       const hasConfirm = legal.some((a) => a.type === "confirm_effect_choice");
       for (const action of legal) {
         if (action.type === "resolve_effect_choice" && locateInstance(draft.state, action.instanceId)) continue;
+        // 選び終える疑似 ID（RS-612・SR-007・XG3-027 など）は「選択を確定」か「選ばない」と同じ結果。同じ結果のボタンは1つだけ（2026-12-24）。
+        if (action.type === "resolve_effect_choice" && this.sameAsFinish(draft.state, action, legal)) continue;
         let label = describeAction(draft.state, action, index);
         if (action.type === "confirm_effect_choice" && draft.picks.length > 0) label = this.checkConfirmLabel(draft.picks.length);
         let pressLike = PASS_LIKE.test(action.type);
@@ -934,6 +941,18 @@ export class GuiMatch {
   /** 「選択を確定（N枚）」, or 「この順で確定（N枚）」 when the order of the picks matters (orderedPicks). */
   private checkConfirmLabel(count: number): string {
     return `${this.state().pendingEffectChoice?.orderedPicks ? "この順で確定" : ACTION_LABELS.confirm_effect_choice}（${count}枚）`;
+  }
+
+  /** Whether a move that is not a card pick ends the choice just as 確定 or 「選ばない」 does (the same board after it). */
+  private sameAsFinish(state: GameState, action: GameAction, legal: readonly GameAction[]): boolean {
+    const board = (a: GameAction): string | null => {
+      const r = this.engine.applyAction(state, a);
+      return r.ok && r.state ? JSON.stringify({ ...r.state, log: undefined, definitions: undefined }) : null;
+    };
+    const finish = legal.find((a) => a.type === "confirm_effect_choice") ?? legal.find((a) => a.type === "skip_effect_choice");
+    if (!finish) return false;
+    const mine = board(action);
+    return mine !== null && mine === board(finish);
   }
 
   /** Whether 「選ばない」 after the checked picks keeps them (the board differs from 「選ばない」 with nothing checked). */

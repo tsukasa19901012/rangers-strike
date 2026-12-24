@@ -212,7 +212,7 @@ const LION_ENEMY_EFFECT_ID = "xg7051_lion_enemy";
 function applyLion(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].discard.map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg7051:no_discard" };
-  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG7-051", LION_EFFECT_ID, ids, true, { xg7Meta: { limit: ids.length } })), detail: LION_EFFECT_ID };
+  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG7-051", LION_EFFECT_ID, ids, true, { multiPick: {}, xg7Meta: { limit: ids.length } })), detail: LION_EFFECT_ID };
 }
 
 registerPicks(
@@ -845,6 +845,7 @@ export function openXg7cOnSelfRushFromZone(state: GameState, rusherId: PlayerId,
   if (ids.length <= 3) return holdCommands(state, rusherId, ids);
   return openAfter(state, {
     ...selectOne({ playerId: rusherId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: rushedInstanceId }, "XG7-068", STEAM_EFFECT_ID, ids, false, { kind: "select_command" }),
+    multiPick: { limit: 3 },
     xg7Meta: { limit: 3 },
   });
 }

@@ -527,6 +527,7 @@ function applyRiderCutting(state: GameState, ctx: GrantKeywordContext): GrantKey
       kind: "select_unit",
       validInstanceIds: ids,
       selectCount: 1,
+      multiPick: { limit: 2 },
       optional: false,
     }),
     detail: RIDER_CUTTING_FIRST_EFFECT_ID,
@@ -541,7 +542,7 @@ CHOICE_RESOLVERS[RIDER_CUTTING_FIRST_EFFECT_ID] = (state, playerId, instanceId) 
   const log = logFor(state, playerId, "RK-054", `${RIDER_CUTTING_FIRST_EFFECT_ID}:${instanceId}`);
   if (partners.length === 0) return { state: proceed(close(state, pending), pending), log };
   return {
-    state: { ...state, pendingEffectChoice: { ...pending, effectId: RIDER_CUTTING_SECOND_EFFECT_ID, validInstanceIds: partners, rk3Meta: { target: instanceId } } },
+    state: { ...state, pendingEffectChoice: { ...pending, effectId: RIDER_CUTTING_SECOND_EFFECT_ID, continuesPick: RIDER_CUTTING_FIRST_EFFECT_ID, multiPick: undefined, validInstanceIds: partners, rk3Meta: { target: instanceId } } },
     log,
   };
 };

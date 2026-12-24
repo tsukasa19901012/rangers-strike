@@ -676,7 +676,7 @@ function werewolfPartners(state: GameState, playerId: PlayerId, firstId: string)
 XG1_KEYWORDS["XG1-058::werewolf"] = (state, ctx) => {
   const ids = werewolfCandidates(state, ctx.playerId).map((c) => c.instanceId).filter((id) => werewolfPartners(state, ctx.playerId, id).length > 0);
   if (ids.length === 0) return { state, detail: "xg1_058:no_targets" };
-  return { state: openAfter(state, pickOne(ctxBase(ctx), "XG1-058", WEREWOLF_EFFECT_ID, ids, true)), detail: WEREWOLF_EFFECT_ID };
+  return { state: openAfter(state, pickOne(ctxBase(ctx), "XG1-058", WEREWOLF_EFFECT_ID, ids, true, { multiPick: { limit: 2 } })), detail: WEREWOLF_EFFECT_ID };
 };
 
 XG1_RESOLVERS[WEREWOLF_EFFECT_ID] = (state, playerId, instanceId) => {
@@ -684,7 +684,7 @@ XG1_RESOLVERS[WEREWOLF_EFFECT_ID] = (state, playerId, instanceId) => {
   const ids = werewolfPartners(state, playerId, instanceId);
   if (ids.length === 0) return { error: "invalid_target" };
   return {
-    state: openNext(close(state, pending), pending, pickOne(pendingBase(pending), "XG1-058", WEREWOLF_SECOND_EFFECT_ID, ids, false, { xg1Meta: { target: instanceId } })),
+    state: openNext(close(state, pending), pending, pickOne(pendingBase(pending), "XG1-058", WEREWOLF_SECOND_EFFECT_ID, ids, false, { continuesPick: WEREWOLF_EFFECT_ID, xg1Meta: { target: instanceId } })),
     log: logFor(state, playerId, "XG1-058", `${WEREWOLF_EFFECT_ID}:${instanceId}`),
   };
 };
