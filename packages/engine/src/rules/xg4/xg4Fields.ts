@@ -352,7 +352,7 @@ export function withoutRushCategoryHold<T>(fn: () => T): T {
   }
 }
 
-/** ラッシュのカテゴリのコマンドのホールドが、このあとに1つ要るか（効果で出す・シーロンの光〔RS-013〕で出すときは要らない）。 */
+/** ラッシュのカテゴリのコマンドのホールドが、このあとに1つ要るか（効果で出す・シーロンの光で出すときは要らない）。 */
 function rushCategoryHoldPending(player: PlayerState, rushingInstanceId: string): boolean {
   if (effectRushDepth > 0 || player.shironLightRushInstanceId === rushingInstanceId) return false;
   return !isCostWindowSatisfied(player, "rush_category");
@@ -362,7 +362,7 @@ function rushCategoryHoldPending(player: PlayerState, rushingInstanceId: string)
  * XG4-008【I.N.E.T.特別開発班チーフ】を今のラッシュで何回発動できるか（手札のカードで代えられる素材の数）。
  * 公式Q&A（atwiki/page-2137 Q2）「1回のラッシュに対して…複数回発動することはできますか？」「はい、できます。」— 1回ごとに ET の自軍コマンドを
  * 1つホールドするので、リリース状態の ET のコマンドの数（ラッシュのカテゴリのホールドがまだなら、その1つを除く）まで。
- * 2026-12-24 報告 ?s=5BYLjv4h: 効果で出すとき（RS-605 異次元からの翼）も1つ除いていたので、ET のコマンドが2つでは XG6-020
+ * 2026-12-24 報告 ?s=5BYLjv4h: 効果で出すとき（異次元からの翼）も1つ除いていたので、ET のコマンドが2つでは
  * アルティメットダイボウケンの2体を手札で代えられず、候補に入らなかった。
  */
 export function xg4HandSubstituteBudget(
