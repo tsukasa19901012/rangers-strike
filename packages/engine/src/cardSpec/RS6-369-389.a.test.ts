@@ -216,6 +216,13 @@ describe("RS-371 ピンクマスク", () => {
     expect(choiceIds(s)).toEqual(["TST-UNIT-0:e1", "TST-UNIT-2:r1"]);
   });
 
+  it("RS-371: 【マスキーリボン】チェイスを持つライド中のユニット（XG3-046 BLACK）も、相手がチェイスするかを決めてから手札に戻る（2026-12-24: 何も起きなかった）（出典: atwiki/page-567・R-KW-CHASE-01）", () => {
+    let s = ncEnter("RS-371", 2, { power: damageCards(1) }, { battle: [inst("RK-024", "ev"), { ...inst("XG3-046", "eb"), mountedOnInstanceId: "RK-024:ev" }], rush: [inst("RK-024", "ev2")] });
+    s = settle(pick(s, "XG3-046:eb"));
+    expect(s.pendingChase?.chaserPlayerId).toBe("player2");
+    expect(zoneOf(act(s, { type: "pass_chase", playerId: "player2" }), "player2", "XG3-046:eb")).toBe("hand");
+  });
+
   it("RS-371: 【マスキーリボン】追加条件を持つ敵軍ユニット（ファイブレッドFT）は選べない（出典: atwiki/page-567「追加条件を持たない」・grnrngr/faq-card-6 RS-430 Q「追加条件の記述欄に記述のあるものはすべて「追加条件を持つ」」）", () => {
     const s = ncEnter("RS-371", 2, { power: damageCards(2) }, { battle: [inst("TST-UNIT-0", "e1"), inst("RS-373", "ft")] });
     expect(choiceIds(s)).toContain("TST-UNIT-0:e1");

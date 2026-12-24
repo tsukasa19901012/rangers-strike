@@ -52,6 +52,18 @@ const cycloneBoard: Tweak = (s) => {
 /** 選んでいない（条件に合うものを全部動かす）効果。 */
 const NOT_CHOOSING: Record<string, string> = { "RS-049": "敵軍ラッシュエリアにあるすべてのSユニットをバトルエリアに出す（出す順番を選ぶ）" };
 
+/** チェイスを持つ XG3-046 仮面ライダーBLACK と、文面のない同じユニット。両方のエリアで RK-024 サイクロン号にライドし、乗り換えられる1台を置く。 */
+const CHASER = "XG3-046";
+const NO_CHASE = "TST-NO-CHASE";
+const chaseBoard = (rider: string): Tweak => (s) => {
+  const p2 = s.players.player2;
+  return {
+    ...s,
+    definitions: { ...s.definitions, [NO_CHASE]: { ...s.definitions[CHASER]!, id: NO_CHASE, text: "" } },
+    players: { ...s.players, player2: { ...p2, battle: pair("H1", "RK-024", rider), rush: [...pair("H2", "RK-024", rider), mk("RK-024", { instanceId: "VH3" })] } },
+  };
+};
+
 export function coverageRidingSuite(part: number, parts: number): void {
   describe(`全カード×全部のきっかけ: ライド中の組（${part + 1}/${parts}）`, () => {
     it("ライド中のユニットとビークルは別のエリアに分かれず、止まらない", async () => {
@@ -104,6 +116,40 @@ export function coverageRidingSuite(part: number, parts: number): void {
       }
       expect(choices).toBeGreaterThan(800 / parts);
       expect([...hits]).toEqual([]);
+    }, TIMEOUT);
+
+    it("離れるときにチェイスを聞くユニットでも、離す効果は消えず、選んだ手が通る（チェイスのない同じユニットが離れるなら、聞くか離れる）", async () => {
+      const problems = new Set<string>();
+      let left = 0;
+      for (const card of cardsOfPart(part, parts)) {
+        await yieldToEventLoop();
+        for (const policy of ["first", "last"] as const) {
+          const run = (rider: string) => {
+            const gone = new Map<string, Set<string>>();
+            const stuck: string[] = [];
+            const ways = runAllWays(card, policy, chaseBoard(rider), (way) => {
+              const mine = new Set<string>();
+              gone.set(way, mine);
+              return {
+                afterAction: (_before, after) => {
+                  for (const id of ["RH1", "RH2"]) if (!onField(placeOf(after, id)) || after.pendingChase?.instanceId === id) mine.add(id);
+                },
+              };
+            });
+            for (const { way, outcome } of ways) if (outcome.kind === "error" && !(way === "destroyed" && NOT_DESTROYED.has(card.id))) stuck.push(`${way}: ${outcome.why}`);
+            return { gone, stuck };
+          };
+          const plain = run(NO_CHASE);
+          const chase = run(CHASER);
+          for (const why of chase.stuck) if (!plain.stuck.includes(why)) problems.add(`${card.id} ${card.name}［${policy}］進められない ${why}`);
+          for (const [way, ids] of plain.gone) for (const id of ids) {
+            left += 1;
+            if (!chase.gone.get(way)?.has(id)) problems.add(`${card.id} ${card.name}［${way}/${policy}］${id}: チェイスがなければ離れるのに、聞かれず残った`);
+          }
+        }
+      }
+      expect(left).toBeGreaterThan(100 / parts);
+      expect([...problems]).toEqual([]);
     }, TIMEOUT);
   });
 }

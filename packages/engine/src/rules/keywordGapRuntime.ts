@@ -22,7 +22,7 @@ import { appendResumeChoice, applyUnitLeave, openEffectChoice } from "./pendingC
 import { registerChoiceRefresher } from "./choiceRefreshers";
 import { countLogicalBattleSlots } from "./battleLine";
 import { buildLogEntry } from "../log/formatLog";
-import { bounceToHand } from "./bounce";
+import { bounceToHand, isBounced } from "./bounce";
 import { discardStackOf, replaceInArea } from "./replacement";
 
 /**
@@ -87,7 +87,7 @@ export function applyKeywordTurnEndEffects(
       instanceId: card.instanceId,
       fromZone: "battle",
     });
-    if (bounced.bounced) {
+    if (isBounced(bounced)) {
       nextState = bounced.state;
       logs.push(
         buildLogEntry(endingPlayerId, "named_effect", card.cardId, state.definitions, "並び順がナンバーと違うため手札へ"),

@@ -8,7 +8,7 @@ import {
 import type { GameState, PlayerId } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
 import { opponent, updatePlayer, turnPlayerOf } from "../../core/helpers";
-import { bounceToHand } from "../bounce";
+import { bounceToHand, isBounced } from "../bounce";
 import { applyDamageToPlayer } from "../damagePayment";
 import { buildLogEntry } from "../../log/formatLog";
 
@@ -115,7 +115,7 @@ export function checkReturnToHandAt6Damage(
           instanceId: zord.instanceId,
           fromZone: zone,
         });
-        if (!bounced.bounced) continue;
+        if (!isBounced(bounced)) continue;
         nextState = bounced.state;
         logs.push(
           buildLogEntry(ownerId, "named_effect", "RS-112", state.definitions, "return_hand"),
@@ -152,7 +152,7 @@ export function applyOnTurnEndBattleEffects(
         instanceId: card.instanceId,
         fromZone: "battle",
       });
-      if (bounced.bounced) {
+      if (isBounced(bounced)) {
         nextState = bounced.state;
       }
     }

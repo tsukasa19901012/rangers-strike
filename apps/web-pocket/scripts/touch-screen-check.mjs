@@ -49,11 +49,28 @@ const scaleOf = (page) =>
     return { left: r.left, top: r.top, scale: r.width / globalThis.__rsApp.controller.view().gui.geometry.width };
   });
 const point = (s, r, fx = 0.5, fy = 0.5) => ({ x: s.left + (r.x + r.w * fx) * s.scale, y: s.top + (r.y + r.h * fy) * s.scale });
+/** The page reads the match again (as after a CPU move), without moving the focus. */
 const redraw = async (page) => {
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowLeft");
+  await page.evaluate(() => {
+    const c = globalThis.__rsApp.controller;
+    c.tick = () => {
+      c.tick = () => false;
+      return true;
+    };
+  });
   await page.waitForTimeout(700);
 };
+/** A picture of the place once it stops changing (card images arrive one by one). */
+async function settled(page, clip) {
+  let last = await page.screenshot({ clip });
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(400);
+    const next = await page.screenshot({ clip });
+    if (next.equals(last)) return next;
+    last = next;
+  }
+  return last;
+}
 
 /** A match stopped at the person's rush phase, with cards to look at: 2 commands, 3 power cards. */
 async function startBoard(page) {
@@ -88,13 +105,13 @@ try {
       p.command = p.command.map((c) => ({ ...c, commandHeld: v }));
     }, [HUMAN, held]);
     if (!touch) await page.mouse.move(2, 2);
-    const upright = await page.screenshot({ clip });
+    const upright = await settled(page, clip);
     await hold(true);
     await redraw(page);
-    const sideways = await page.screenshot({ clip });
+    const sideways = await settled(page, clip);
     await hold(false);
     await redraw(page);
-    const released = await page.screenshot({ clip });
+    const released = await settled(page, clip);
     check(`${name}: ホールドしたコマンドは横向きに描かれる`, !upright.equals(sideways));
     check(`${name}: リリースしたコマンドは元の縦向きに戻る`, upright.equals(released));
 

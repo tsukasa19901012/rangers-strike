@@ -14,7 +14,7 @@ import { battleOpponentOf, resolveBattleLogged } from "../beforeBattle";
 import { xg2Hook } from "../xg2/xg2Core";
 import { applyDamageToPlayer } from "../damagePayment";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
-import { bounceToHandAuto } from "../bounce";
+import { bounceToHandAuto, isBounced } from "../bounce";
 import { holdFieldUnit } from "../errataCardEffects";
 import { unitFeatures } from "../addedFeatures";
 import { rk1IsSmallNow } from "../rk/rk1Features";
@@ -377,7 +377,7 @@ export function applyXg4dAfterUnitLeft(before: GameState, state: GameState, ctx:
   let next = state;
   for (const c of fieldCards(state, ctx.ownerPlayerId).filter((x) => isCard(x.cardId, "XG4-071"))) {
     const bounced = bounceToHandAuto(next, ctx.ownerPlayerId, c.instanceId, ["rush", "battle"]);
-    if (bounced.bounced) next = { ...bounced.state, log: [...bounced.state.log, logFor(state, ctx.ownerPlayerId, "XG4-071", `xg4071_return:${c.instanceId}`)] };
+    if (isBounced(bounced)) next = { ...bounced.state, log: [...bounced.state.log, logFor(state, ctx.ownerPlayerId, "XG4-071", `xg4071_return:${c.instanceId}`)] };
   }
   return next;
 }

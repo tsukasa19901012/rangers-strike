@@ -73,7 +73,6 @@ export function counterOnEffectEntrySuite(part: number, parts: number): void {
         });
       }
     }
-    if (process.env.SWEEP_SHOW) console.log(asked.size, [...asked].join(" "));
     expect([...problems]).toEqual([]);
     expect(asked.size).toBeGreaterThan(1000 / parts);
   }, 600_000);

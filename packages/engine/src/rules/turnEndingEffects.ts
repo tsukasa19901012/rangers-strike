@@ -24,7 +24,7 @@ import { applyChangePowerTurnEnd, hedrianBeautyCount, openHedrianBeautyChoice } 
 import { activeNamedEffect } from "./ncGatedEffects";
 import { effectiveBp, getDefinition } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
-import { bounceToHand } from "./bounce";
+import { bounceToHand, isBounced } from "./bounce";
 import { applyOnTurnEndBattleEffects } from "./legend2/destroyEffects";
 import { hasEndPhaseBlockingPending } from "./legend3/endTurnEffects";
 import { collectTurnEndResidentQueue, resolveTurnEndResident } from "./residentOperation";
@@ -215,7 +215,7 @@ function applyNoteOtherNcTurnEndEffects(
           instanceId: card.instanceId,
           fromZone: findUnitInField(nextState, endingPlayerId, card.instanceId)?.zone ?? "rush",
         });
-        if (bounced.bounced) nextState = bounced.state;
+        if (isBounced(bounced)) nextState = bounced.state;
       }
     }
 
