@@ -446,7 +446,7 @@ CHOICE_RESOLVERS[HARDBOILDER_EFFECT_ID] = (state, playerId, instanceId) => {
 // ---------------------------------------------------------------------------
 // XG3-080 仮面ライダーW・HJ【ジョーカーグレネイト】（RC。atwiki/page-1957）
 // 「敵軍バトルエリアから、Sユニットを1体選び撃破してもよい。そうしたとき、撃破したユニットのSPが1以上だったなら、相手に1点ダメージを与える。」
-// SP は撃破する前のいまの SP（並びを含む）。撃破できた（場を離れた）ときだけダメージを与える。
+// SP は撃破する前のいまの SP（並びを含む）。その場に留まっても撃破した事実は残るので、ダメージは与える（カード評価「場に留まってもダメージは与えられる」・R-DESTROY-02）。
 
 const GRENADE_EFFECT_ID = "xg3080_joker_grenade";
 
@@ -468,7 +468,7 @@ CHOICE_RESOLVERS[GRENADE_EFFECT_ID] = (state, playerId, instanceId) => {
   const victim = findField(state, enemyId, instanceId);
   const sp = victim ? strikeDamageFor(state.definitions, victim, state, enemyId) : 0;
   let next = destroyAll(close(state, pending), pendingBase(pending), "XG3-080", GRENADE_EFFECT_ID, [instanceId]);
-  if (sp >= 1 && !findField(next, enemyId, instanceId) && !next.pendingLeave) {
+  if (sp >= 1) {
     next = applyDamageToPlayer(next, enemyId, 1, { kind: "none", activePlayer: turnPlayerOf(next) });
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-080", `${GRENADE_EFFECT_ID}:${instanceId}`) };

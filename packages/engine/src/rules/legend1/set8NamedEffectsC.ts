@@ -7,6 +7,7 @@
  *   それぞれの処理（rules/legend3/restrictions.ts・rules/operationCounters.ts・rules/turnEndingEffects.ts・core/applyAction.ts）から呼ぶ。
  * 構成は rules/legend1/set7NamedEffectsC.ts と同じ。
  */
+import { registerLeaveFirst } from "../leaveHoldState";
 import { sizeBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../../dsl/zordBridge";
@@ -326,6 +327,13 @@ CHOICE_RESOLVERS[ROLLING_THUNDER_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: next, log };
 };
 CHOICE_SKIPPERS[ROLLING_THUNDER_EFFECT_ID] = simpleSkip("RS-565");
+// 「すべて持ち主の手札に戻してもよい。そうしたとき」— 1体でも場に残ったら、相手は手札を山札に戻さない（rules/leaveHoldState.ts）。
+registerLeaveFirst(ROLLING_THUNDER_EFFECT_ID, {
+  units: (state, pending) => {
+    const enemyId = opponent(pending.playerId);
+    return rollingThunderTargets(state, enemyId).map((c) => ({ ownerPlayerId: enemyId, instanceId: c.instanceId, toZone: "hand" }));
+  },
+});
 
 CHOICE_RESOLVERS[ROLLING_THUNDER_RETURN_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

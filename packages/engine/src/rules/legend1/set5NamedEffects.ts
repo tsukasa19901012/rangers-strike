@@ -1,3 +1,5 @@
+import { holdLeavesThen } from "../leaveHold";
+import { registerHeldRun } from "../leaveHoldState";
 import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { fieldUnitsNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
@@ -378,8 +380,20 @@ export function applyMagiMotherSubstitute(
   const found = findInZone(state.players[ownerId], "rush", motherInstanceId);
   const log = buildLogEntry(ownerId, "named_effect", "RS-324", state.definitions, "jiruma_majuna");
   if (!found) return { state, log, deferred: false };
-  const blocked = blockRushAreaEntry(state, opponent(ownerId), "RS-324");
-  const leave = tryLeaveField(blocked, {
+  const run: MotherRun = { ownerId, motherInstanceId, phasePlayerId };
+  // マジマザーが場に残ったら、「そうしたとき」以降の敵軍の出場の制限は起きない（rules/leaveHoldState.ts）。
+  const held = holdLeavesThen(state, [{ ownerPlayerId: ownerId, instanceId: motherInstanceId, toZone: "discard" }], phasePlayerId, MOTHER_RUN, run, { playerId: ownerId, sourceCardId: "RS-324" });
+  if (held) return { state: held, log, deferred: true };
+  const leave = discardMother(state, run);
+  return { state: leave.state, log, deferred: leave.deferred };
+}
+
+type MotherRun = { ownerId: PlayerId; motherInstanceId: string; phasePlayerId: PlayerId };
+const MOTHER_RUN = "rs324_jiruma_majuna";
+function discardMother(state: GameState, { ownerId, motherInstanceId, phasePlayerId }: MotherRun): { state: GameState; deferred: boolean } {
+  const found = findInZone(state.players[ownerId], "rush", motherInstanceId);
+  if (!found) return { state, deferred: false };
+  return tryLeaveField(blockRushAreaEntry(state, opponent(ownerId), "RS-324"), {
     ownerPlayerId: ownerId,
     instanceId: motherInstanceId,
     fromZone: "rush",
@@ -388,8 +402,8 @@ export function applyMagiMotherSubstitute(
     phasePlayerId,
     notDestruction: true,
   });
-  return { state: leave.state, log, deferred: leave.deferred };
 }
+registerHeldRun<MotherRun>(MOTHER_RUN, (state, run) => discardMother(state, run).state);
 
 // ---------------------------------------------------------------------------
 // RS-323 マジグリーン・マッスル【マジ・マージ】（NC）

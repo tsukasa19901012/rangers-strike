@@ -1,3 +1,4 @@
+import { leaveAlreadyCleared, passHeldLeave } from "./leaveHoldState";
 import { shuffleCards } from "../core/deckShuffle";
 import { categoriesBeforeLeaving } from "./traitsBeforeLeaving";
 import { fieldNamedTextLive } from "./namedTextLive";
@@ -2327,6 +2328,10 @@ export function finalizeLeavePending(
     return fact.logs.length > 0 ? { ...fact.state, log: [...fact.state.log, ...fact.logs] } : fact.state;
   }
 
+  // 「…捨札にしてもよい。そうしたとき」等: 離れるかを確かめているだけなら、まだ動かさない（rules/leaveHoldState.ts）。
+  const held = passHeldLeave(state, pending);
+  if (held) return held;
+
   if (canOfferRegister(state, pending)) {
     return {
       ...state,
@@ -2744,6 +2749,8 @@ export function tryLeaveField(
  * なければ null（そのまま離れる）。rules/missedLeaveNet.ts もこれで、場に戻して並べ直すかを決める。
  */
 export function interceptLeave(state: GameState, leaveIntent: LeaveIntent): { state: GameState; deferred: true } | null {
+  // 「そうしたとき」の前に割り込みを聞き終えたユニット（rules/leaveHoldState.ts）。
+  if (leaveAlreadyCleared(state, leaveIntent.instanceId)) return null;
   // SX-003・XG6-052: ※が無効のユニットは、※の「その場に留まる」「かわりに捨札にする」・※チェイスを使えない。
   const intent: LeaveIntent = promoNegatesUnnamedText(state, leaveIntent.ownerPlayerId, leaveIntent.instanceId) ? { ...leaveIntent, unnamedTextOff: true } : leaveIntent;
   // RS-303【シティガーディアンズ隊長】: 撃破されたとき、「戦闘員」2体をかわりに捨札にしてもよい。

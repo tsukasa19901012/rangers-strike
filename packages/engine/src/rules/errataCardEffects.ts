@@ -1163,8 +1163,8 @@ function resolveDragonSoul(state: GameState, playerId: PlayerId, instanceId: str
   if ("error" in leave) return leave;
   let next = leave.state;
   if (next.pendingEffectChoice === pending) next = clearPending(next, pending.phasePlayerId);
-  const destroyed = !next.players[enemyId].battle.some((c) => c.instanceId === instanceId);
-  if (hadDa && destroyed) {
+  // その場に留まっても撃破した事実は残るので、「そうしたとき」以降も行う（R-DESTROY-02）。
+  if (hadDa) {
     next = updateEntering(next, playerId, pending.sourceInstanceId, (c) => ({ ...c, spOverride: 1 }));
   }
   return {

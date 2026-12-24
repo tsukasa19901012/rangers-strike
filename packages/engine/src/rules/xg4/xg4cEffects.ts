@@ -2,6 +2,8 @@
  * クロスギャザー ザ・ジェットアクセル XG4-044〜XG4-063 のカード固有の効果（選択・誘発）。継続効果（BP・SP・アタックの制限）は rules/xg4/xg4Fields.ts。
  * 入口は rules/xg4/xg4Effects.ts。
  */
+import { holdLeavesThen } from "../leaveHold";
+import { registerHeldRun } from "../leaveHoldState";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { allCategorySetsMatch } from "../categoryMatch";
@@ -166,11 +168,19 @@ XG4_KEYWORDS["XG4-052::kuuga"] = (state, ctx) => {
   const enemyId = opponent(ctx.playerId);
   const units = state.players[enemyId].battle.filter((c) => isUnit(state, c.cardId));
   if (units.length !== 1) return { state, detail: `xg4052:count:${units.length}` };
-  let next = moveFieldUnit(state, enemyId, units[0]!.instanceId, ctx.phasePlayerId, "power_damage");
-  const self = ctx.triggerSourceInstanceId;
-  if (self && findField(next, ctx.playerId, self)) next = moveFieldUnit(next, ctx.playerId, self, ctx.phasePlayerId, "discard");
-  return { state: next, detail: "xg4052:kuuga" };
+  const run: KuugaRun = { playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, selfId: ctx.triggerSourceInstanceId, targetId: units[0]!.instanceId };
+  // 相手のユニットが場に残ったら（チェイス等）、「そうしたとき」以降のこれを捨札にする処理は行わない（rules/leaveHoldState.ts）。
+  const held = holdLeavesThen(state, [{ ownerPlayerId: enemyId, instanceId: run.targetId, toZone: "power", powerDamage: true }], ctx.phasePlayerId, KUUGA_RUN, run, { playerId: ctx.playerId, sourceCardId: "XG4-052" });
+  return { state: held ?? kuuga(state, run), detail: "xg4052:kuuga" };
 };
+
+type KuugaRun = { playerId: PlayerId; phasePlayerId: PlayerId; selfId?: string; targetId: string };
+const KUUGA_RUN = "xg4052_kuuga";
+function kuuga(state: GameState, run: KuugaRun): GameState {
+  const next = moveFieldUnit(state, opponent(run.playerId), run.targetId, run.phasePlayerId, "power_damage");
+  return run.selfId && findField(next, run.playerId, run.selfId) ? moveFieldUnit(next, run.playerId, run.selfId, run.phasePlayerId, "discard") : next;
+}
+registerHeldRun<KuugaRun>(KUUGA_RUN, kuuga);
 
 // ---------------------------------------------------------------------------
 // XG4-053 仮面ライダーアギトSHF【AGITΩ】

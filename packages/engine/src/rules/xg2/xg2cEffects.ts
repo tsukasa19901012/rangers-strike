@@ -1,3 +1,4 @@
+import { registerLeaveFirst } from "../leaveHoldState";
 import { cancelRushReactions } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
@@ -890,6 +891,19 @@ registerXg2Choice(SMASH_EFFECT_ID, {
     const pending = state.pendingEffectChoice!;
     const battle = metaOf<{ battle: PendingBattle }>(pending).battle;
     return { state: proceed(resolveBattlePending(close(state, pending), battle).state, pending), log: logFor(state, playerId, "XG2-056", `${SMASH_EFFECT_ID}:skipped`) };
+  },
+});
+
+// 置いたユニットがその場に留まった・チェイスしたら「そうしたとき」以降のダメージは与えない（rules/leaveHoldState.ts）。
+registerLeaveFirst(SMASH_EFFECT_ID, {
+  units: (state, pending, action) => {
+    const opp = battleOpponentOf(state, metaOf<{ battle: PendingBattle }>(pending).battle);
+    if (!opp || action.type !== "resolve_effect_choice" || opp.card.instanceId !== action.instanceId) return null;
+    return [{ ownerPlayerId: opp.ownerId, instanceId: action.instanceId, toZone: state.players[opp.ownerId].command.length < COMMAND_ZONE_MAX ? "command" : "discard" }];
+  },
+  onFail: ({ state, pending }) => {
+    const battle = metaOf<{ battle: PendingBattle }>(pending).battle;
+    return proceed(resolveBattlePending(close(state, pending), { ...battle, battleCancelled: true }).state, pending);
   },
 });
 

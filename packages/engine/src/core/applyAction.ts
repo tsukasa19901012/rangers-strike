@@ -467,6 +467,9 @@ import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepRes
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
 import { clearZoneTransits } from "../rules/zoneTransits";
+import { settleLeaveHolds, startLeaveHold } from "../rules/leaveHold";
+import { clearLeaveCleared } from "../rules/leaveHoldState";
+import "../rules/leaveFirstCards";
 import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, setEffectScopeEpoch, withRuleScope } from "../log/effectScope";
 
 export type ActionResult =
@@ -1321,7 +1324,7 @@ function applyActionUncached(
       // 常駐置き場を効果で離れた常駐オペレーションの「常駐置き場を離れるとき」（rules/residentLeaveNet.ts）。
       const residents = settleResidentLeaves(state, r.state);
       // 場以外に移ったカードの下に残った重なり（rules/stackedLeaveSettle.ts settleOffFieldStacks）。
-      return { ...r, state: clearZoneTransits(settleOffFieldStacks(settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave)), true) };
+      return { ...r, state: clearLeaveCleared(clearZoneTransits(settleOffFieldStacks(settleMissedFieldLeaves(state, residents, leaveEventsSoFar() ?? new Set(), turnPlayerOf(state), costLeave)), true)) };
     }),
   );
   const { value: raw, rngState } = collected.value;
@@ -1335,6 +1338,19 @@ function applyActionUncached(
   const withRng = { ...result.state, rngState };
   sharePerCardCacheInSearch(result.state, withRng);
   return { ...result, state: withRng };
+}
+
+/** 割り込みを聞き終えた「…そうしたとき」の効果を続ける（または終える。rules/leaveHold.ts）。いちばん外側の後処理の前に行う。 */
+function settleHeldLeaves(result: ActionResult): ActionResult {
+  if (!result.ok || !result.state.leaveHolds?.length) return result;
+  const { state: after, settled } = settleLeaveHolds(result.state, (s, a) => applyActionCore(s, a, { trustLegality: true }));
+  const state = withSyncedEffectStack({ ...after, winner: checkWinner(after) });
+  if (!settled || state.leaveHolds?.length) return { ...result, state };
+  // 「ターンを終えるとき」の効果（XG6-011【ラジアルボンバー】等）の途中だったら、残りの「ターンを終えるとき」へ進む。
+  if (state.phase !== "end" || state.pendingEffectChoice) return { ...result, state };
+  const endingPlayerId = settled === true ? state.activePlayer : settled.phasePlayerId;
+  const reopened = settled !== true && resumesEndTurnEffects(settled.effectId) ? (tryOpenEndTurnEffectsMenu(state, endingPlayerId) ?? state) : state;
+  return withEndPhaseAutoFinalize({ ...result, state: reopened }, endingPlayerId);
 }
 
 function applyActionWithRng(
@@ -1366,7 +1382,7 @@ function applyActionWithRng(
   const view = withEffectiveRushConditionDefinitions(state);
   try {
     // 追加条件の素材の特徴（効果・フェイズで追加された特徴）はこの状態で判定する（rules/zordFeatureContext.ts）。
-    result = withZordFeatureContext(view, () => applyActionCore(view, action, options));
+    result = withZordFeatureContext(view, () => settleHeldLeaves(applyActionCore(view, action, options)));
   } finally {
     applyActionDepth -= 1;
   }
@@ -3830,9 +3846,13 @@ function applyActionCore(
         return rushed;
       }
       // RK-208【迎撃の毒矢】: 相手が「ラッシュしたとき」の発動を宣言したら、実行する前にクレインの窓を開く（rules/rk/rk10UnitEffects.ts）。
-      {
+      if (!state.leaveReplay) {
         const crane = rk10CraneIntercept(state, playerId, action);
         if (crane) return ok(crane, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
+      }
+      {
+        const held = startLeaveHold(state, action);
+        if (held) return ok(held.state, held.log);
       }
       // 「山札の上から…をオモテにしてもよい」を発動する: 確認を外し、山札のカードを見せて同じ選択を続ける（rules/revealGate.ts）。
       {
@@ -3872,18 +3892,24 @@ function applyActionCore(
     }
 
     case "resolve_effect_choice": {
-      {
+      // 離れるかを確かめ終えた効果の解決し直し（rules/leaveHold.ts）では、選んだときの支払い・割り込みはもう済んでいる。
+      if (!state.leaveReplay) {
         // RK-016 ミラーワールド: 相手のユニットを選ぶとき、自分自身のコマンドをホールドする（払えなければ選べない。rules/mirrorWorldSelection.ts）。
         const paid = payMirrorWorldSelection(state, playerId, action.instanceId);
         if (!paid) return fail("invalid_target");
         state = paid;
       }
-      {
+      if (!state.leaveReplay) {
         const crane = rk10CraneIntercept(state, playerId, action);
         if (crane) return ok(crane, buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId));
       }
       // RK-124【人を守る決意】: 効果の対象として「スネークオルフェノク」を選んだことを記録する（rules/rk/rk6Fields.ts）。
       state = rk6RecordSnakeSelected(state, playerId, action.instanceId);
+      // 「…捨札にしてもよい。そうしたとき」等: ユニットが離れるときの割り込み（留まる・チェイス等）を、効果の解決の前に聞く（rules/leaveHold.ts）。
+      {
+        const held = startLeaveHold(state, action);
+        if (held) return ok(held.state, held.log);
+      }
       const pending = state.pendingEffectChoice;
       if (pending?.effectId === MOBIL_MISSILE_EFFECT_ID && pending.mobilMissileStrike) {
         const picked = selectMobilMissileCommand(state, playerId, action.instanceId);

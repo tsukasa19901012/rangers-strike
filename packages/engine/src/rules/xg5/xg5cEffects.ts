@@ -3,6 +3,8 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-041・049・050・051・054・059 の BP・SP・選ばれない・可能なら出る／アタックする）は
  * rules/xg5/xg5Fields.ts。
  */
+import { holdLeavesThen } from "../leaveHold";
+import { registerHeldRun } from "../leaveHoldState";
 import { unitFeatures } from "../addedFeatures";
 import { namedTextNegated } from "../legend1/set6NamedEffects348";
 import { fieldNamedTextLive } from "../namedTextLive";
@@ -113,26 +115,35 @@ HAND_ACTIVATIONS.push({
   },
   activate: (state, playerId, instanceId) => {
     if (!findField(state, playerId, instanceId)) return null;
-    let next = moveFieldUnit(state, playerId, instanceId, playerId, "discard");
-    const ids = next.players[playerId].hand.filter((c) => isNamed(next, c.cardId, "ゴセイグレート")).map((c) => c.instanceId);
-    const ok = filterEffectRushCandidates(next, playerId, "hand", ids, false, true);
-    if (ok.length === 0) return next;
-    next = startEffectRush(next, {
-      playerId,
-      phasePlayerId: playerId,
-      effectId: "xg5_042_tenso_gattai",
-      sourceCardId: "XG5-042",
-      sourceInstanceId: instanceId,
-      fromZone: "hand",
-      candidates: ok,
-      maxCount: 1,
-      requireConditions: false,
-      ignorePowerCost: true,
-      alwaysAsk: true,
-    });
-    return next;
+    const run: TensoRun = { playerId, instanceId };
+    // これが場に残ったら「捨札にする」を満たせないので、続きは無効（atwiki/page-1665 Q1 と同じ文言。rules/leaveHoldState.ts）。
+    return holdLeavesThen(state, [{ ownerPlayerId: playerId, instanceId, toZone: "discard" }], playerId, TENSO_RUN, run, { playerId, sourceCardId: "XG5-042" }) ?? tensoGattai(state, run);
   },
 });
+
+type TensoRun = { playerId: PlayerId; instanceId: string };
+const TENSO_RUN = "xg5_042_tenso_gattai";
+function tensoGattai(state: GameState, { playerId, instanceId }: TensoRun): GameState {
+  let next = moveFieldUnit(state, playerId, instanceId, playerId, "discard");
+  const ids = next.players[playerId].hand.filter((c) => isNamed(next, c.cardId, "ゴセイグレート")).map((c) => c.instanceId);
+  const ok = filterEffectRushCandidates(next, playerId, "hand", ids, false, true);
+  if (ok.length === 0) return next;
+  next = startEffectRush(next, {
+    playerId,
+    phasePlayerId: playerId,
+    effectId: "xg5_042_tenso_gattai",
+    sourceCardId: "XG5-042",
+    sourceInstanceId: instanceId,
+    fromZone: "hand",
+    candidates: ok,
+    maxCount: 1,
+    requireConditions: false,
+    ignorePowerCost: true,
+    alwaysAsk: true,
+  });
+  return next;
+}
+registerHeldRun<TensoRun>(TENSO_RUN, tensoGattai);
 
 // ---------------------------------------------------------------------------
 // XG5-043 シーイックゴセイグレート・XG5-044 ランディックゴセイグレート・XG5-045 スカイックゴセイグレート
