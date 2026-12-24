@@ -1,4 +1,5 @@
 import type { Category } from "@rangers-strike/cards";
+import { isSingleUseConfirm } from "../rules/singleUseConfirm";
 import { DECK_ORDER_RESET } from "../rules/deckOrder";
 import { pickSet8BCpuChoice } from "../rules/legend1/set8NamedEffectsB";
 import { cpuAcceptsOptionalEffect } from "../rules/optionalEffects";
@@ -1573,7 +1574,8 @@ export function pickEffectChoice(
 
   // 「～してもよい」の任意効果の確認（rules/optionalEffects.ts）。
   if (pending.mayConfirm) {
-    const confirm = actions.find((a) => a.type === "confirm_effect_choice");
+    // 「行う」が選択肢1つだけの確認は、それを選ぶ（rules/singleUseConfirm.ts）。
+    const confirm = actions.find((a) => a.type === (isSingleUseConfirm(pending) ? "resolve_effect_choice" : "confirm_effect_choice"));
     return (cpuAcceptsOptionalEffect(state, pending) ? confirm : skip) ?? skip ?? confirm ?? null;
   }
 
