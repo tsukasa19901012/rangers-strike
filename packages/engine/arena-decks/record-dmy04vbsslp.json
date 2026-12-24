@@ -1,11 +1,11 @@
 {
   "id": "record-dmy04vbsslp",
-  "name": "対戦記録のデッキ（仮面ライダーG3MILD・クルーザー・スーパー戦隊アドレスブック）",
+  "name": "対戦記録のデッキ（トライチェイサー・仮面ライダーG3MILD・クルーザー）",
   "source": "本番の対戦記録 custom:dmy04vbsslp",
   "entries": [
     {
       "cardId": "RK-030",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RK-031",
@@ -50,10 +50,6 @@
     {
       "cardId": "XG1-088",
       "count": 3
-    },
-    {
-      "cardId": "XG4-074",
-      "count": 1
     },
     {
       "cardId": "XG5-048",

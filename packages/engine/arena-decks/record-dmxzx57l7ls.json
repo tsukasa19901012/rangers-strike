@@ -1,0 +1,79 @@
+{
+  "id": "record-dmxzx57l7ls",
+  "name": "対戦記録のデッキ（ゴーオンレッド・クルマジックパワー・炎神ソウル）",
+  "source": "本番の対戦記録 custom:dmxzx57l7ls",
+  "entries": [
+    {
+      "cardId": "PK-011",
+      "count": 2
+    },
+    {
+      "cardId": "PR-022",
+      "count": 3
+    },
+    {
+      "cardId": "RK-155",
+      "count": 2
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-130",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 2
+    },
+    {
+      "cardId": "RS-506",
+      "count": 2
+    },
+    {
+      "cardId": "RS-507",
+      "count": 2
+    },
+    {
+      "cardId": "RS-509",
+      "count": 2
+    },
+    {
+      "cardId": "RS-510",
+      "count": 2
+    },
+    {
+      "cardId": "RS-511",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-515",
+      "count": 2
+    },
+    {
+      "cardId": "RS-525",
+      "count": 2
+    },
+    {
+      "cardId": "RS-600",
+      "count": 3
+    },
+    {
+      "cardId": "RS-601",
+      "count": 2
+    },
+    {
+      "cardId": "RS-672",
+      "count": 3
+    }
+  ]
+}

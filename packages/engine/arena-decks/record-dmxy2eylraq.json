@@ -33,7 +33,7 @@
     },
     {
       "cardId": "RS-318",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-320",
@@ -73,10 +73,6 @@
     },
     {
       "cardId": "XG7-013",
-      "count": 2
-    },
-    {
-      "cardId": "XP-003",
       "count": 2
     }
   ]
