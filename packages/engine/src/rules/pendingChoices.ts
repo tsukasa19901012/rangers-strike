@@ -104,7 +104,7 @@ import { buildLogEntry } from "../log/formatLog";
 import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
 import { findCardInField, findCardOwner } from "./fieldLookup";
-import { bounceToHand } from "./bounce";
+import { bounceToHand, isBounced } from "./bounce";
 import { applyReanimate } from "./reanimate";
 import {
   hasDinoChronicleLeaveReaction,
@@ -4698,12 +4698,12 @@ export function applyEffectChoiceSelect(
           fromZone,
           faceUpPowerOnly: fromZone === "power",
         });
-        if (!bounced.bounced) return { error: "invalid_target" };
-        let nextState = bounced.state;
+        // 留まるか・チェイスするかを聞くユニットは、この選択を閉じたあとに離場の処理で動く（deferred）。
+        if (!isBounced(bounced)) return { error: "invalid_target" };
         return finishChoice(
-          nextState,
+          bounced.state,
           pending,
-          cardName(state.definitions, bounced.bounced.cardId),
+          cardName(state.definitions, findCardOwnerCardId(state, instanceId)),
         );
       }
       if (dest === "enemy_battle") {

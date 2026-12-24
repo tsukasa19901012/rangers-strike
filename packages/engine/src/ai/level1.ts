@@ -289,6 +289,31 @@ function activatedThisPhase(state: GameState, action: GameAction): boolean {
 }
 
 /**
+ * このフェイズに、同じカード（カード番号）を、いま手札とラッシュエリアにある枚数より3回以上多くラッシュしたら、そのカードはもう出さない。
+ * XG4-078 仮面ライダー龍騎2枚と XG2-080 リュウキドラグレッダーは、龍騎を「※コール」のホールドで払って出し、ドラグレッダーが手札に戻り、
+ * RS-180 ライドラプターがドラグレッダーを出し直して龍騎を手札に戻すので、コマンドを使わずにラッシュが永久に続いた（2026-12-24 の全デッキの対戦）。
+ */
+function withoutEndlessRushes(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  if (state.phase !== "rush") return actions;
+  const rushed = new Map<string, number>();
+  for (let i = state.log.length - 1; i >= 0 && !state.log[i]!.startsWith("phase:"); i--) {
+    const [who, kind, cardId] = state.log[i]!.split("|");
+    if (who === playerId && kind === "rush" && cardId) rushed.set(cardId, (rushed.get(cardId) ?? 0) + 1);
+  }
+  if (![...rushed.values()].some((n) => n >= 3)) return actions;
+  const p = state.players[playerId];
+  const near = [...p.hand, ...p.rush];
+  const endless = (id: string): boolean => {
+    const cardId = near.find((c) => c.instanceId === id)?.cardId;
+    return !!cardId && (rushed.get(cardId) ?? 0) >= near.filter((c) => c.cardId === cardId).length + 3;
+  };
+  return actions.filter((a) => {
+    const id = a.type === "rush" ? a.instanceId : a.type === "initiate_command_payment" ? a.sourceInstanceId : a.type === "begin_zord_setup" ? a.zordInstanceId : null;
+    return !id || !endless(id);
+  });
+}
+
+/**
  * 空撃ち（ai/dryFire.ts）になる手を外す。続きの選択は、空撃ちを外さない CPU が選ぶとおりに進めて確かめる。
  * 効果の選択では「見送る」がある（任意の代償）ときだけ外す。
  */
@@ -735,7 +760,7 @@ function pickCpuActionInner(
 
   if (state.activePlayer !== playerId) return null;
 
-  const legalNow = withoutDryFires(state, playerId, getLegalActions(state), options);
+  const legalNow = withoutDryFires(state, playerId, withoutEndlessRushes(state, playerId, getLegalActions(state)), options);
   const actions = options.finisherPlan && state.phase === "rush" ? conserveRushForFinisher(state, playerId, legalNow) : legalNow;
   if (actions.length === 0) return null;
 

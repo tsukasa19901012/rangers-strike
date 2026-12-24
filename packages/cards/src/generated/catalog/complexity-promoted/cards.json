@@ -10906,6 +10906,9 @@
       "imageUrl": "/cards/promoted/XG5-064.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/XG5-064-RK.jpg",
       "text": "※カウンター 敵軍バトルフェイズ開始時に発動できる⇒敵軍ユニットまたは敵軍ビークルを1体選ぶ。このターン、そのユニットまたはビークルの効果名を持つテキストは無効になり、発動もできない。",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]

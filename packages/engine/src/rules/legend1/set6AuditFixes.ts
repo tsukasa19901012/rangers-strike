@@ -19,7 +19,7 @@ import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { markRushedThisTurn } from "../turnModifiers";
-import { bounceToHand } from "../bounce";
+import { bounceToHand, isBounced } from "../bounce";
 import { hasAdditionalCondition } from "../dispatchOrder";
 import { shuffleCards } from "../errataCardEffects";
 import { applyReanimate } from "../reanimate";
@@ -257,10 +257,11 @@ function finishMaskyRibbon(state: GameState, pending: PendingEffectChoice, selec
   for (const id of selected) {
     const at = locateField(next, id);
     if (!at) continue;
+    const { cardId } = next.players[at.playerId][at.zone].find((c) => c.instanceId === id)!;
     const bounced = bounceToHand(next, { playerId: at.playerId, instanceId: id, fromZone: at.zone });
-    if (!bounced.bounced) continue;
+    if (!isBounced(bounced)) continue;
     next = bounced.state;
-    names.push(cardName(state.definitions, bounced.bounced.cardId));
+    names.push(cardName(state.definitions, cardId));
   }
   return {
     state: finish(next, pending),

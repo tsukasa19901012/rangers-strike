@@ -12,7 +12,7 @@ import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { battleNeighbors } from "../battleLine";
-import { fieldUnitsNow, isSmallUnitOnField, isUnitNow } from "../unitNow";
+import { fieldUnitsNow, isSmallUnitOnField, isUnitNow, rushedCardIsVehicle } from "../unitNow";
 import { fieldCardMatchesPartner } from "../zord";
 import { resolveZordFusionPartnerSlots } from "../../dsl/zordBridge";
 import type {
@@ -1278,7 +1278,8 @@ function openNekomaru(state: GameState, ownerPlayerId: PlayerId, instanceId: str
   // ラッシュしたユニットが自身の「ラッシュしたとき」で場を離れていても、ラッシュした事実は残る（rules/rushedUnitView.ts）。
   const seen = rushedUnitView(state, ownerPlayerId, instanceId);
   const unit = seen && fieldUnits(seen.view, ownerPlayerId).find((c) => c.instanceId === instanceId);
-  if (!unit) return state;
+  // 「ユニットをラッシュしたとき」なので、ビークルのラッシュには反応しない（R-CARD-04）。
+  if (!unit || rushedCardIsVehicle(seen.view, instanceId)) return state;
   const op = state.players[ownerPlayerId].operation.find((c) => {
     const m = cardTextOf(state, c.cardId).match(NEKOMARU_RE);
     return !!m && hasFeature(seen.view, ownerPlayerId, unit, m[1]!);

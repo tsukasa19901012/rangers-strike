@@ -749,12 +749,65 @@ function turnEndOrderCandidate(state: GameState, endingPlayerId: PlayerId): { in
   return undefined;
 }
 
+/** 自分の効果を先に処理すると選ばれたユニット（XG2 の移動は、そのあとまだ場にいれば行う）。 */
+const XG2_TURN_END_OWN_FIRST_KEY = "turnEndOwnFirst";
+type OrderMeta = { automatic?: boolean };
+
+/** XG2-042・XG2-055 で出した自軍ユニットを、決まったゾーンに動かす（ids があればそのユニットだけ）。 */
+function moveXg2Placed(state: GameState, endingPlayerId: PlayerId, wants: (instanceId: string) => boolean): GameState {
+  let next = state;
+  for (const key of [XG2_FAR_KEY, XG2_HENSHIN_KEY]) {
+    const entries = xg2List<Xg2TurnEntry>(next, key);
+    const moving = entries.filter((e) => e.ownerId === endingPlayerId && wants(e.instanceId));
+    if (moving.length === 0) continue;
+    next = withXg2List(next, key, entries.filter((e) => !moving.includes(e)));
+    const ids = moving.map((e) => e.instanceId).filter((id) => findField(next, endingPlayerId, id));
+    const room = key === XG2_FAR_KEY ? 0 : Math.max(0, COMMAND_ZONE_MAX - next.players[endingPlayerId].command.length);
+    next = sendFieldCardsToCommandOrDiscard(next, endingPlayerId, ids.slice(0, room), ids.slice(room), endingPlayerId);
+  }
+  return next;
+}
+
+/**
+ * XG2-042・XG2-055 で出したユニットが、そのユニット自身の「自分がターンを終えるとき」（ブラックコンドルの手札に戻る・W・CJGX の除外等。zoneOf が行き先を
+ * 返す）でも離れるなら、同じタイミングなので処理順を選ぶ（公式Q&A XG2-055 Q3・R-SIM-01）。行き先が同じなら聞かない。
+ * XG3 の効果は下の turnEndOrderCandidate が聞く。
+ */
+export function openXg2TurnEndOrder(state: GameState, endingPlayerId: PlayerId, zoneOf: (instanceId: string) => string | null): GameState | null {
+  const asked = xg2List<string>(state, XG2_TURN_END_ORDER_KEY);
+  for (const [key, sourceCardId] of [[XG2_FAR_KEY, "XG2-042"], [XG2_HENSHIN_KEY, "XG2-055"]] as const) {
+    for (const e of xg2List<Xg2TurnEntry>(state, key)) {
+      if (e.ownerId !== endingPlayerId || asked.includes(e.instanceId) || !findField(state, e.ownerId, e.instanceId)) continue;
+      const zone = zoneOf(e.instanceId);
+      const placedIn = key === XG2_FAR_KEY || state.players[endingPlayerId].command.length >= COMMAND_ZONE_MAX ? "discard" : "command";
+      if (zone === null || zone === placedIn) continue;
+      return openAfter(
+        state,
+        selectOne({ playerId: endingPlayerId, phasePlayerId: endingPlayerId, sourceInstanceId: e.instanceId }, sourceCardId, TURN_END_ORDER_EFFECT_ID, [e.instanceId], true, {
+          xg2Meta: { automatic: true } satisfies OrderMeta,
+        }),
+      );
+    }
+  }
+  return null;
+}
+
+/** 自分の効果を先に処理したあと、まだ場にいるユニットを動かす。 */
+export function moveXg2OwnFirstUnits(state: GameState, endingPlayerId: PlayerId): GameState {
+  const ids = xg2List<string>(state, XG2_TURN_END_OWN_FIRST_KEY);
+  return ids.length === 0 ? state : moveXg2Placed(withXg2List(state, XG2_TURN_END_OWN_FIRST_KEY, []), endingPlayerId, (id) => ids.includes(id));
+}
+
 const markOrderAsked = (state: GameState, instanceId: string) => withXg2List(state, XG2_TURN_END_ORDER_KEY, [...xg2List<string>(state, XG2_TURN_END_ORDER_KEY), instanceId]);
 
 registerXg2Choice(TURN_END_ORDER_EFFECT_ID, {
   resolve: (state, playerId, instanceId) => {
     const pending = state.pendingEffectChoice!;
     let next = markOrderAsked(close(state, pending), instanceId);
+    if (metaOf<OrderMeta>(pending)?.automatic) {
+      next = withXg2List(next, XG2_TURN_END_OWN_FIRST_KEY, [...xg2List<string>(next, XG2_TURN_END_OWN_FIRST_KEY), instanceId]);
+      return { state: proceed(next, pending), log: logFor(state, playerId, pending.sourceCardId, `${TURN_END_ORDER_EFFECT_ID}:own_first:${instanceId}`) };
+    }
     for (const entry of collectXg3TurnEndQueue(next, playerId).filter((x) => x.endsWith(`:${instanceId}`))) {
       next = openXg3TurnEndEntry(next, playerId, entry);
     }
@@ -762,7 +815,9 @@ registerXg2Choice(TURN_END_ORDER_EFFECT_ID, {
   },
   skip: (state, playerId) => {
     const pending = state.pendingEffectChoice!;
-    const next = markOrderAsked(close(state, pending), pending.validInstanceIds[0]!);
+    const id = pending.validInstanceIds[0]!;
+    let next = markOrderAsked(close(state, pending), id);
+    if (metaOf<OrderMeta>(pending)?.automatic) next = moveXg2Placed(next, playerId, (x) => x === id);
     return { state: proceed(next, pending), log: logFor(state, playerId, pending.sourceCardId, `${TURN_END_ORDER_EFFECT_ID}:xg2_first`) };
   },
 });
@@ -782,20 +837,8 @@ xg2Hook("turnEnd", (state, endingPlayerId) => {
     );
   }
   next = withXg2List(next, XG2_TURN_END_ORDER_KEY, []);
-  const far = xg2List<Xg2TurnEntry>(next, XG2_FAR_KEY);
-  if (far.length > 0) {
-    next = withXg2List(next, XG2_FAR_KEY, far.filter((e) => e.ownerId !== endingPlayerId));
-    const ids = far.filter((e) => e.ownerId === endingPlayerId && findField(next, e.ownerId, e.instanceId)).map((e) => e.instanceId);
-    next = sendFieldCardsToCommandOrDiscard(next, endingPlayerId, [], ids, endingPlayerId);
-  }
-  const henshin = xg2List<Xg2TurnEntry>(next, XG2_HENSHIN_KEY);
-  if (henshin.length > 0) {
-    next = withXg2List(next, XG2_HENSHIN_KEY, henshin.filter((e) => e.ownerId !== endingPlayerId));
-    const ids = henshin.filter((e) => e.ownerId === endingPlayerId && findField(next, e.ownerId, e.instanceId)).map((e) => e.instanceId);
-    const room = Math.max(0, COMMAND_ZONE_MAX - next.players[endingPlayerId].command.length);
-    next = sendFieldCardsToCommandOrDiscard(next, endingPlayerId, ids.slice(0, room), ids.slice(room), endingPlayerId);
-  }
-  return next;
+  const later = xg2List<string>(next, XG2_TURN_END_OWN_FIRST_KEY);
+  return moveXg2Placed(next, endingPlayerId, (id) => !later.includes(id));
 });
 
 // ---------------------------------------------------------------------------

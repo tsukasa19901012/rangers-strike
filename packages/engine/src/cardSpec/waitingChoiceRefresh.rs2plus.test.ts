@@ -85,3 +85,35 @@ describe("RM-059 異次元調達屋カブトで手札に加えたカードを、
     });
   }
 });
+
+describe("RM-017 オメデトロフィーで山札の上のカードが動いたあと、後ろで待っていた選択が正しく開く（2026-12-24 全カードの見張り）", () => {
+  const trophy = (id: string, p1: object = {}, p2: object = {}) =>
+    enter(p1Battle({ rush: [inst(id, "w")], operation: [inst("RM-017", "f")], deck: [inst(id, "top"), ...deckCards(5)], ...p1 }, { battle: [inst("TST-UNIT-0", "e1")], ...p2 }), `${id}:w`);
+
+  it("XG6-038【マシンガンスパイク】— 山札の上をコマンドゾーンに置いても、次のカードから捨札にできる（効果が消えない）（出典: atwiki/page-885・R-SIM-01）", () => {
+    let s = trophy("XG6-038");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("RM-017");
+    s = pickId(s, "to_command");
+    expect(s.pendingEffectChoice?.effectId).toBe("xg6038_spike");
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual([s.players.player1.deck[0]!.instanceId]);
+  });
+
+  it("XG6-010【タイタンノバ】— ほかに捨てられるカードがなくても、RM-017 で置いた「タイタン」のコマンドを選べる（出典: atwiki/page-2313・R-SIM-01）", () => {
+    let s = trophy("XG6-010");
+    s = pickId(s, "to_command");
+    expect(s.pendingEffectChoice?.effectId).toBe("xg6010_titan_nova");
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual(["XG6-010:top"]);
+  });
+
+  it("XG6-010【タイタンノバ】— 置かなければ、選べるカードがないので何も開かない", () => {
+    const s = pickId(trophy("XG6-010"), "deck_top");
+    expect(s.pendingEffectChoice?.sourceCardId).not.toBe("XG6-010");
+  });
+
+  it("XG1-054【シャイニングカリバー】— RM-017 のあとの山札の上から2枚で選ぶ（出典: atwiki/page-885・R-SIM-01）", () => {
+    let s = trophy("XG1-054");
+    s = pickId(s, "to_command");
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XG1-054");
+    expect(s.pendingEffectChoice?.xg1Meta?.steps).toEqual(s.players.player1.deck.slice(0, 2).map((c) => c.instanceId));
+  });
+});

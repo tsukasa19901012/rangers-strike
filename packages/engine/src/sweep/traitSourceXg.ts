@@ -56,15 +56,25 @@ const PRINTED: Record<Trait, Record<string, string>> = {
     "RK-308": "本来のBPが3000以下",
     "RM-036": "BPが本来のBPでなかったなら",
   },
+  spLeave: {
+    "XG3-021": "選んだユニットの本来のSPが1以上だったなら",
+    "RS-523": "本来のSPが1以上",
+  },
+  spMod: {
+    "XG3-021": "選んだユニットの本来のSPが1以上だったなら",
+    "RS-523": "本来のSPが1以上",
+    "BK-015": "「SP1/2」になる。もとからの「SP+N」は、なったあとの値に足される",
+  },
+  twin: {},
 };
-const NAME: Record<Trait, string> = { features: "特徴", category: "カテゴリ", size: "サイズ", bp: "BP" };
+const NAME: Record<Trait, string> = { features: "特徴", category: "カテゴリ", size: "サイズ", bp: "BP", spLeave: "SP（「SPNになる」）", spMod: "SP（「SP+N」）", twin: "同じカード2枚と中身の同じ別のカード2枚" };
 const TIMEOUT = 60_000;
 /** 1枚が数百ミリ秒かかるので、カードごとにイベントループへ返す（effectsAllCards.test.ts と同じ）。 */
 const breathe = () => new Promise((resolve) => setImmediate(resolve));
 
 /** which: 見るカード。part: [何番目, 何個に分けたか]。 */
 export function traitSourceSuite(trait: Trait, which: RegExp = /^XG/, part: [number, number] = [0, 1]): void {
-  describe(`${NAME[trait]}を印刷で持つカードと効果で得たカードで、同じように動く`, () => {
+  describe(trait === "twin" ? "同じカードが2枚あっても、別のカードが2枚あるときと同じように動く" : `${NAME[trait]}を印刷で持つカードと効果で得たカードで、同じように動く`, () => {
     for (const card of all.filter((d) => which.test(d.id) && mentions(d, trait)).filter((_, i) => i % part[1] === part[0])) {
       const why = PRINTED[trait][card.id];
       it(`${card.id} ${card.name}${why ? `（「${why}」なので違う）` : ""}`, async () => {

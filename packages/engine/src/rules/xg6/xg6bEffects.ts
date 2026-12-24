@@ -29,7 +29,7 @@ import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../o
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import { openEffectChoice } from "../pendingChoices";
-import { registerZoneChoiceRefresher } from "../choiceRefreshers";
+import { registerWaitingChoiceRefresher, registerZoneChoiceRefresher } from "../choiceRefreshers";
 import {
   appendResume,
   type BaseCtx,
@@ -510,6 +510,12 @@ function applySpike(state: GameState, ctx: GrantKeywordContext): GrantKeywordRes
   if (!opened) return { state, detail: "xg6038:empty_deck" };
   return { state: openAfter(state, opened), detail: SPIKE };
 }
+
+// 先に解決した RM-017 オメデトロフィーで山札の上のカードが動いたら、そのときの山札の上から捨てる（動いたカードを指したままだと効果が消えていた）。
+registerWaitingChoiceRefresher(SPIKE, (state, c) => {
+  const next = spikeChoice(state, pendingBase(c), c.xg6Meta?.ids ?? []);
+  return next ? { ...next, resumeChoice: c.resumeChoice } : null;
+});
 
 function finishSpike(state: GameState, pending: PendingEffectChoice, discarded: string[]): Outcome {
   const playerId = pending.playerId;

@@ -731,7 +731,9 @@ export function xg4aOnBattleDestroy(
   }
   // XG4-017【ガオハスラーロッド・スナイパーモード】: 撃破したユニットの必要パワーの数字以下の敵軍コマンド。
   if (isCard(winner.cardId, "XG4-017") && fieldNamedTextLive(next, winner) && hasTurnRecordFor(next, winnerId, SNIPER_RULE, winnerInstanceId)) {
-    const defeated = [...next.players[defeatedOwnerId].discard, ...next.players[defeatedOwnerId].power, ...next.players[defeatedOwnerId].command].find((c) => c.instanceId === defeatedInstanceId);
+    // レジスト・超シールド進化などで場に残っていても、撃破した事実は残る（R-DESTROY-02）。
+    const loser = next.players[defeatedOwnerId];
+    const defeated = [...loser.discard, ...loser.power, ...loser.command, ...loser.battle, ...loser.rush, ...loser.hand].find((c) => c.instanceId === defeatedInstanceId);
     const limit = defeated ? costNumber(next, defeated) : Number.NaN;
     const ids = next.players[defeatedOwnerId].command
       .filter((c) => {

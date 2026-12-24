@@ -163,3 +163,34 @@ describe("公式Q&Aどおりなので直していないもの", () => {
     expect(canSkip(s)).toBe(false);
   });
 });
+
+describe("チェイスを持つユニットが2体まとめて離れるとき、1体ずつ聞いてから両方が離れる（2026-12-24: 1体目に答えると2体目が場に残った）", () => {
+  const black = (k: string) => [inst("RS-488", `v${k}`), { ...inst("XG3-046", k), mountedOnInstanceId: `RS-488:v${k}` }];
+  const spare = [inst("RS-488", "s1"), inst("RS-488", "s2")];
+  const passAll = (s0: GameState) => {
+    let s = settle(s0);
+    const asked: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      if (s.pendingChase) {
+        asked.push(s.pendingChase.chaserInstanceId);
+        s = settle(act(s, { type: "pass_chase", playerId: "player2" }));
+      } else if (s.pendingEffectChoice && canSkip(s)) s = settle(skip(s));
+    }
+    return { s, asked: asked.sort() };
+  };
+
+  it("XG5-065 タイムベント（すべて撃破）・RS-302 Vレックス（すべてパワーゾーンに送る）", () => {
+    const enemy: P = { battle: black("a"), rush: [...black("b"), ...spare] };
+    const time = passAll(playOp(rushPhase({ hand: [inst("XG5-065", "t")], command: releasedCat("WB", 1), power: powerCards(8) }, enemy), "player1", "XG5-065:t").state);
+    expect(time.asked).toEqual(["XG3-046:a", "XG3-046:b"]);
+    expect(["a", "b"].map((k) => zoneOf(time.s, "player2", `XG3-046:${k}`))).toEqual(["discard", "discard"]);
+    const start = rushPhase({ hand: [inst("RS-302", "r")], command: releasedCat("OT", 1), power: powerCards(6) }, enemy);
+    const rush = legal(start).find((a) => JSON.stringify(a).includes("RS-302:r"))!;
+    let rushed = act(start, rush);
+    const pay = legal(rushed).find((a) => a.type === "resolve_command_payment");
+    if (pay) rushed = act(rushed, pay);
+    const rex = passAll(rushed);
+    expect(rex.asked).toEqual(["XG3-046:a", "XG3-046:b"]);
+    expect(["a", "b"].map((k) => zoneOf(rex.s, "player2", `XG3-046:${k}`))).toEqual(["power", "power"]);
+  });
+});

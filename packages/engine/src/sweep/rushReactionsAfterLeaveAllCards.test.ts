@@ -71,7 +71,7 @@ function board(v: Variant, self: string, watcher: string, at: string): GameState
 }
 
 /** 反応したカード（選択を開いた・ログに出た）。leave なら自分自身を場から離す。 */
-function run(state: GameState, self: string, leave: boolean): { fired: Set<string>; left: boolean; error?: string } {
+function run(state: GameState, self: string, leave: boolean): { fired: Set<string>; left: boolean; morph?: boolean; error?: string } {
   let s = state;
   const id = `${self}:u`;
   const fired = new Set<string>();
@@ -80,6 +80,7 @@ function run(state: GameState, self: string, leave: boolean): { fired: Set<strin
   if (!action) return { fired, left: false, error: "ラッシュできない" };
   let placed = false;
   let left = false;
+  let morph = false;
   for (let i = 0; i < 40; i++) {
     const r = applyAction(s, action);
     if (!r.ok) return { fired, left, error: `${r.error} ${JSON.stringify(action)}` };
@@ -90,6 +91,7 @@ function run(state: GameState, self: string, leave: boolean): { fired: Set<strin
     const pending = s.pendingEffectChoice;
     if (pending) fired.add(pending.sourceCardId);
     if (s.pendingRush) fired.add("counter");
+    if (s.pendingMorph || pending?.effectId === "morph_replacement") morph = true;
     if (!pending && !s.pendingCommandPayment && !s.pendingRush && !s.pendingMorph && !s.pendingDamagePayment && !s.pendingEffectRush) break;
     const legal = getLegalActions(s);
     const own = pending?.sourceCardId === self;
@@ -106,7 +108,7 @@ function run(state: GameState, self: string, leave: boolean): { fired: Set<strin
     if (!action) return { fired, left, error: `止まる ${pending?.effectId}` };
   }
   for (const line of s.log.slice(from)) for (const m of String(line).matchAll(/(?:^|[|:,])([A-Z]+\d*-\d{3})(?=$|[|:,~])/g)) fired.add(m[1]!);
-  return { fired, left };
+  return { fired, left, morph };
 }
 
 /** 本文が、自分以外のユニットのラッシュに反応するカード。 */
@@ -161,4 +163,32 @@ describe("「ラッシュエリアに出すかわりに…」を発動したら�
       expect(count).toBeGreaterThan(0);
     }, 120_000);
   }
+});
+
+/**
+ * #193: モーフはラッシュされたユニットを対象にしないので、そのユニットが先に場を離れても発動する。上の確認で反応するのは、モーフの文面に
+ * かっこ書きの説明があるカードだけだったので、※モーフを持つ全カードで見る。
+ */
+describe("ラッシュしたユニットが場を離れても、敵軍のモーフの窓は開く（※モーフを持つ全カード）", () => {
+  const morphCards = cards.filter((d) => /※モーフ/.test(String(d.text ?? "").normalize("NFKC")) && d.type === "unit" && (d.features ?? []).length > 0);
+  it(`${morphCards.length} 枚`, async () => {
+    const lost: string[] = [];
+    let opened = 0;
+    for (const m of morphCards) {
+      await yieldToEventLoop();
+      const s0 = board(VARIANTS["S・DA"]!, "RS-035", m.id, "p2.rush");
+      const p2 = s0.players.player2;
+      const s = { ...s0, players: { ...s0.players, player2: { ...p2, power: [...p2.power, { ...inst(m.id, "mate"), faceDown: false }] } } };
+      const morphs = (leave: boolean) => run(s, "RS-035", leave);
+      const stay = morphs(false);
+      const gone = morphs(true);
+      if (stay.error || gone.error) lost.push(`${m.id} ${stay.error ?? gone.error}`);
+      if (!stay.morph) continue;
+      opened += 1;
+      if (!gone.left || !gone.morph) lost.push(`${m.id} ${m.name}: 場を離れると${gone.left ? "モーフの窓が開かない" : "…離れなかった"}`);
+    }
+    if (process.env.SWEEP_SHOW) console.log("モーフ", opened, morphCards.length);
+    expect(lost).toEqual([]);
+    expect(opened).toBeGreaterThan(55);
+  }, 120_000);
 });

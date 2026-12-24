@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [starters, monkey, rest, vehicle, cards, triggers]
+        group: [starters, monkey, rest, vehicle, cards, triggers, coverage, sources, cpu, hollow]
     steps:
       - uses: actions/checkout@v4
 
@@ -78,3 +78,31 @@ jobs:
       - run: npm ci
 
       - run: npx turbo run test:sim:${{ matrix.group }} --filter=@rangers-strike/engine
+
+  # Screen bugs that only show where the page is drawn (texts out of their box, a released command left sideways, …).
+  web-screen:
+    # playwright 1.60 は ubuntu-latest（26.04）の chromium をまだ持っていない
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run setup -w @rangers-strike/web-pocket
+
+      - run: npm run web:build -w @rangers-strike/web-pocket
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run web:touch-check -w @rangers-strike/web-pocket
+
+      - run: npm run web:peek-check -w @rangers-strike/web-pocket
+
+      - run: npm run web:exile-test -w @rangers-strike/web-pocket
+
+      - run: npm run web:overflow-check -w @rangers-strike/web-pocket -- --secs=90 --seed=1

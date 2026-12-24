@@ -1210,7 +1210,8 @@ function finishWildCyclone(
   const playerId = pending.playerId;
   const enemyId = opponent(playerId);
   let next = clearPending(state, pending.phasePlayerId);
-  if (selected.length === 0) return { state: next };
+  // 1体も選ばずに確定したら「使わない」。見送り（skip）と同じ行を残す。
+  if (selected.length === 0) return { state: next, log: logFor(state, playerId, pending.sourceCardId, `${WILD_CYCLONE}:skipped`) };
   let total = 0;
   for (const id of selected) {
     const unit = next.players[enemyId].battle.find((c) => c.instanceId === id);

@@ -2407,7 +2407,9 @@ export class GuiMatch {
       // As many buttons as the board has room for (a number choice can offer 0〜9 and 選ばない), at least DIALOG_BUTTONS.
       const board = this.geometry.board;
       const rowH = menuRowHeight(g);
-      const room = Math.max(DIALOG_BUTTONS, Math.floor((board.y + board.h - y - 8) / rowH));
+      // Never past the bottom of the screen (2026-12-24: on an iPhone SE in Safari, the third button under a long text was cut off).
+      const onScreen = Math.max(1, Math.floor((g.height - y - g.lineHeight - 4) / rowH));
+      const room = Math.min(onScreen, Math.max(DIALOG_BUTTONS, Math.floor((board.y + board.h - y - 8) / rowH)));
       // A line for the ▲▼ marks when the buttons don't all fit.
       cursor.reset(buttonItems.length, buttonItems.length > room ? room - 1 : room);
       this.dialogButtonRows = cursor.rows;

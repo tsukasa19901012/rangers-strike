@@ -6,6 +6,10 @@
  *   A: その性質を印刷で持つ　B: 印刷では持たず、効果で得ている（RS-206・RS-524・XG6-060・RS-255 等と同じ記録）
  * 2つの盤面は instanceId もカード ID も同じなので、同じ手を打てば、合法手・選択の候補・BP・SP・結果が最後まで同じになるはず。
  * 違えば、そのカードの処理が印刷の値を見ている。
+ *
+ * SP は2通り: spLeave は「SP1になる」（場を離れるまで。spUntilLeave）、spMod は「SP+1」（spModifier）で得たもの（2026-12-15 #164）。
+ * twin は同じ盤面を「同じカードが2枚ずつ」と「中身は同じで番号が違うカード」で比べる。選んだ1枚だけに働く効果が、カード番号で
+ * 探してもう1枚にも働いていたら違いが出る（2026-12-15 #178・#184）。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
 import { applyAction } from "../core/applyAction";
@@ -20,12 +24,13 @@ import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { all, base } from "./rushBoard";
 
-export type Trait = "features" | "category" | "size" | "bp";
+export type Trait = "features" | "category" | "size" | "bp" | "spLeave" | "spMod" | "twin";
 export type Diff = { where: string; what: string; printed: unknown; granted: unknown };
 
 const CATS = ["OT", "ET", "MA", "WB", "DA"];
 /** 条件に使われない値（B の盤面で印刷しておく値）。 */
 const HIDDEN_BP = 60000;
+const SPS = [1, 0, 2, 1, 3];
 
 type Carrier = { id: string; def: CardDefinition; hidden: CardDefinition };
 
@@ -39,6 +44,26 @@ const knownFeatures = () => (known ??= new Set(all.flatMap((d) => d.features ?? 
 const categoriesIn = (text: string) => CATS.filter((c) => text.includes(c));
 const bpLimitsIn = (text: string) => [...new Set([...text.matchAll(/BP(\d{4,5})(?:以下|以上)/g)].map((m) => Number(m[1])))];
 
+const isSp = (trait: Trait) => trait === "spLeave" || trait === "spMod";
+/** B の盤面で印刷しておく、条件に使われない値。 */
+function hiddenPrint(trait: Trait, def: CardDefinition): Partial<Record<keyof CardDefinition, unknown>> {
+  switch (trait) {
+    case "features":
+      return { features: [] };
+    case "category":
+      return { category: [] };
+    case "size":
+      return { size: def.size === "S" ? "L" : "S" };
+    case "bp":
+      return { bp: HIDDEN_BP };
+    case "spLeave":
+    case "spMod":
+      return { sp: 0 };
+    case "twin":
+      return {};
+  }
+}
+
 function makeCarriers(card: CardDefinition, trait: Trait): Carrier[] {
   const text = card.text ?? "";
   const features = featuresIn(text);
@@ -48,8 +73,8 @@ function makeCarriers(card: CardDefinition, trait: Trait): Carrier[] {
   const out: Carrier[] = [];
   const add = (over: Partial<Record<keyof CardDefinition, unknown>>) => {
     const i = out.length;
-    const def = { id: `SRC-${trait}-${card.id}-${i}`, name: `SRC-${i}`, type: "unit", size: "S", category: cats[i % (cats.length || 1)] ?? "WB", bp: bps[i % bps.length], sp: 1, powerCost: 1 + (i % 3), features: ["見張り用"], text: "", rarity: "N", expansion: "src", ...over } as unknown as CardDefinition;
-    const hidden = { ...def, ...(trait === "features" ? { features: [] } : trait === "category" ? { category: [] } : trait === "size" ? { size: def.size === "S" ? "L" : "S" } : { bp: HIDDEN_BP }) } as unknown as CardDefinition;
+    const def = { id: `SRC-${trait}-${card.id}-${i}`, name: `SRC-${i}`, type: "unit", size: "S", category: cats[i % (cats.length || 1)] ?? "WB", bp: bps[i % bps.length], sp: isSp(trait) ? SPS[i % SPS.length] : 1, powerCost: 1 + (i % 3), features: ["見張り用"], text: "", rarity: "N", expansion: "src", ...over } as unknown as CardDefinition;
+    const hidden = { ...def, ...hiddenPrint(trait, def) } as unknown as CardDefinition;
     out.push({ id: def.id, def, hidden });
   };
   for (const f of features.length > 0 ? features : ["見張り用"]) {
@@ -65,7 +90,7 @@ function makeCarriers(card: CardDefinition, trait: Trait): Carrier[] {
 /** 効果で得た記録を付ける。場のカードだけ（コマンドはカテゴリだけ）。 */
 function grant(s: GameState, carriers: Carrier[], trait: Trait): GameState {
   const byId = new Map(carriers.map((c) => [c.id, c.def]));
-  const definitions = { ...s.definitions, ...Object.fromEntries(carriers.map((c) => [c.id, c.hidden])) };
+  const definitions: GameState["definitions"] = { ...s.definitions, ...Object.fromEntries(carriers.map((c) => [c.id, c.hidden])) };
   const players = { ...s.players };
   for (const pid of ["player1", "player2"] as const) {
     let p = players[pid];
@@ -74,6 +99,8 @@ function grant(s: GameState, carriers: Carrier[], trait: Trait): GameState {
       p = { ...p, battle: p.battle.map(go), rush: p.rush.map(go) };
     };
     if (trait === "size") mapField((c, d) => ({ ...c, sizeOverride: d.size as never }));
+    if (trait === "spLeave") mapField((c, d) => ({ ...c, spUntilLeave: d.sp as never }));
+    if (trait === "spMod") mapField((c, d) => ({ ...c, spModifier: d.sp as number }));
     if (trait === "bp") mapField((c, d) => ({ ...c, bpModifier: (d.bp as number) - HIDDEN_BP }));
     for (const c of [...p.battle, ...p.rush]) {
       const d = byId.get(c.cardId);
@@ -86,6 +113,16 @@ function grant(s: GameState, carriers: Carrier[], trait: Trait): GameState {
         const d = byId.get(c.cardId);
         for (const cat of d ? [d.category].flat() : []) p = addTurnRuleModifier(p, XG6_CANDROID_RULE_ID, { sourceCardId: "XG6-060", payload: { cardId: c.cardId, instanceId: c.instanceId, category: cat } });
       }
+    }
+    if (trait === "twin") {
+      // どのゾーンのカードも、中身が同じで番号だけ違うカードにする。
+      const renumber = (c: CardInstance): CardInstance => {
+        if (!byId.has(c.cardId.replace(/-off$/, ""))) return c;
+        const id = `${c.cardId}-${c.instanceId}`;
+        definitions[id] = { ...s.definitions[c.cardId]!, id };
+        return { ...c, cardId: id };
+      };
+      p = { ...p, battle: p.battle.map(renumber), rush: p.rush.map(renumber), power: p.power.map(renumber), hand: p.hand.map(renumber), discard: p.discard.map(renumber), deck: p.deck.map(renumber) };
     }
     players[pid] = p;
   }
@@ -196,6 +233,8 @@ export function mentions(card: CardDefinition, trait: Trait): boolean {
   if (trait === "features") return featuresIn(text).length > 0;
   if (trait === "category") return categoriesIn(text).length > 0 || text.includes("カテゴリ");
   if (trait === "size") return /[SML]ユニット/.test(text);
+  if (isSp(trait)) return /SP/.test(text.normalize("NFKC"));
+  if (trait === "twin") return text.length > 0;
   return /BP/.test(text);
 }
 
@@ -203,7 +242,8 @@ export type Report = { diffs: Diff[]; runs: number };
 
 /** card を、手札・ラッシュエリア・バトルエリアの各位置・常駐に置き、card に関わる手を全部打って比べる。 */
 export function compareTraitSource(card: CardDefinition, trait: Trait): Report {
-  const carriers = makeCarriers(card, trait);
+  const made = makeCarriers(card, trait);
+  const carriers = trait === "twin" ? made.slice(0, 2).flatMap((c) => [c, c]) : made;
   const diffs: Diff[] = [];
   let runs = 0;
   let n = 0;

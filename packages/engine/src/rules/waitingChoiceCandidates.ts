@@ -53,7 +53,8 @@ function isChoice(v: unknown): v is PendingEffectChoice {
 }
 
 function stampChoice(choice: PendingEffectChoice, at: Map<string, string>): PendingEffectChoice {
-  if (choice.waitingFrom || !CARD_PICK_KINDS.has(choice.kind)) return choice;
+  // 作り直しを登録した効果は、確認だけの選択（XG1-054 の「オモテにする」）でも開くときに作り直す。
+  if (choice.waitingFrom || (!CARD_PICK_KINDS.has(choice.kind) && !refreshesWhileWaiting(choice.effectId))) return choice;
   const from: Record<string, string> = {};
   for (const id of choice.validInstanceIds) {
     if (id === choice.sourceInstanceId) continue;

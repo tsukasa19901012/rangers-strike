@@ -98,11 +98,13 @@ const breathe = () => new Promise((resolve) => setImmediate(resolve));
  * 作り直しを登録した効果（実戦で待っている間に新しい候補が来る組み合わせがあるものだけ。cardSpec/waitingChoiceRefresh.rs2plus.test.ts）。
  * 一般の盤面で選択まで届かないものもあるので、届いたものだけをここで確かめる。
  */
+/** 山札の一番上の1枚だけを選ぶ選択（下に足したカードは選べないのが正しい）。作り直しは waitingAfterTrophyAllCards.test.ts で見る。 */
+const DECK_TOP_ONLY = new Set(["xg6038_spike"]);
 const REGISTERED = ["shirubabureiza", "hi", "xg7028_ultimate_strike", "rk210_burning_shot", "rk211_lightning_slash", "xg7038_blast"];
 
 describe("後ろで待つ選択は、待っている間に新しく条件を満たしたカードも候補に入れる（作り直しを登録した効果）", () => {
   it("全カードの「ラッシュしたとき」「バトルエリアに出たとき」・オペレーション", async () => {
-    const refreshed = new Set(waitingRefreshEffectIds());
+    const refreshed = new Set(waitingRefreshEffectIds().filter((id) => !DECK_TOP_ONLY.has(id)));
     for (const id of REGISTERED) expect(refreshed.has(id), id).toBe(true);
     const bad: string[] = [];
     const checked = new Set<string>();

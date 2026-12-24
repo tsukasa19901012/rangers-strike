@@ -26,6 +26,12 @@ export type BounceOutcome = {
 };
 
 /**
+ * 戻した、または留まるか・チェイスするかを聞いてから戻すことになった。bounced だけを見て state を捨てると、戻す処理ごと消える
+ * （2026-12-24: RS-371 マスキーリボン等。RK-028 バトルホッパーでは選んだ手が通らず止まった）。
+ */
+export const isBounced = (out: BounceOutcome): boolean => out.bounced !== null || out.deferred === true;
+
+/**
  * 場（ラッシュ・バトルエリア）から手札に戻すユニットの下に重ねたカード: 手札には持ち込まず捨札にする（ユニットでなくなるので重ねたカードは残らない。
  * 山札に戻すときと同じ。rules/operationCounters.ts finalizeLeavePending）。2026-12-11: 手札に戻したユニットの下に XP-027 ダイノミッションや
  * RK-277 のウラ向きのカードが残ったままになり、どこにも見えなくなっていた。

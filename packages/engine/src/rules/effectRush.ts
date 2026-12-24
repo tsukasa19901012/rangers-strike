@@ -66,7 +66,7 @@ import {
   applyExtendedZordPayment,
   applyMultipleFieldZordMaterials,
   applyOpponentDrawCost,
-  collectExtendedZordMaterials,
+  extendedMaterialPick,
   collectHoldExtraCommandCandidates,
   evaluateStateGate,
   needsHoldExtraCommand,
@@ -398,9 +398,7 @@ export function planEffectRush(
     return holdIds.length >= needed ? { kind: "hold", holdIds, needed } : null;
   }
   if (needsZordExtendedMaterial(state.definitions, card.cardId)) {
-    const materials = collectExtendedZordMaterials(player, state.definitions, card.cardId, card.instanceId).map((m) => m.card.instanceId);
-    const all = condition?.conditionId === "discard_all_hand" || condition?.conditionId === "discard_all_face_up_power";
-    const needed = all ? materials.length : (condition?.unitCount ?? 1);
+    const { needed, ids: materials } = extendedMaterialPick(player, state.definitions, card.cardId, card.instanceId);
     if (needed <= 0 || materials.length < needed) return null;
     return { kind: "extended", materials, needed };
   }
@@ -799,9 +797,7 @@ function currentMaterials(state: GameState): string[] {
   const found = findInZone(owner, pending.fromZone, current.instanceId);
   if (!found) return [];
   if (current.direction === "extended") {
-    return collectExtendedZordMaterials(owner, state.definitions, found.card.cardId, found.card.instanceId)
-      .map((m) => m.card.instanceId)
-      .filter((id) => !current.chosen.includes(id));
+    return extendedMaterialPick(owner, state.definitions, found.card.cardId, found.card.instanceId, current.chosen).ids;
   }
   if (current.direction === "down") {
     const powerMaterials = zordDownPowerCardMaterials(owner, state.definitions, found.card.cardId);

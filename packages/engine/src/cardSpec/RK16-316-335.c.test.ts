@@ -300,6 +300,13 @@ describe("RK-333 仮面ライダー龍騎サバイブ", () => {
     expect(canSkip(s)).toBe(true);
   });
 
+  it("RK-333: 実カードのアドベントカードを全部選べる（2026-12-24: オペレーションの特徴がカードデータになく、選べなかった）（出典: atwiki/page-1243・page-624 ほか「特徴：アドベントカード」）", () => {
+    const real = ["RK-083", "RK-084", "RK-085", "RK-171", "RK-249", "RK-250", "XG1-078", "XG2-052", "XG3-049", "XG5-064", "XG5-065"];
+    const s = visor(real.map((id) => inst(id, "a")));
+    expectChoiceFrom(s, "player1", "RK-333");
+    expect(choiceIds(s)).toEqual(real.map((id) => `${id}:a`).sort());
+  });
+
   it("RK-333: 2枚選ぶと必要パワーの合計（5）以下の敵軍ユニット（エリア・サイズを問わない）から1体選び撃破する（強制）。選んだカードは捨札に残る（出典: atwiki/page-1243「その合計以下の必要パワーの数字を持つ敵軍ユニットを1体撃破する」・カード評価「エリア・サイズを問わない」）", () => {
     let s = pick(pick(visor(), "SPEC-ADV2:a2"), "SPEC-ADV3:a3");
     expectChoiceFrom(s, "player1", "RK-333");

@@ -249,7 +249,8 @@ registerPromoChoice(
     const count = Number(pending.promoMeta?.count ?? 0) + 1;
     const next = moveFieldUnit(close(state, pending), opponent(playerId), instanceId, pending.phasePlayerId, "hand");
     const log = logFor(state, playerId, pending.sourceCardId, `${NITEN}:${instanceId}`);
-    const remaining = count < 2 ? nitenCandidates(next, playerId, []) : [];
+    // 1体目は、留まるか・チェイスするかを相手に聞いている間は場に残っている。
+    const remaining = count < 2 ? nitenCandidates(next, playerId, [instanceId]) : [];
     if (remaining.length === 0) return { state: proceed(next, pending), log };
     // 2体目（任意。見送れば1体で終わる）。
     return { state: openNext(next, pending, { ...pending, validInstanceIds: remaining, selectedInstanceIds: [...(pending.selectedInstanceIds ?? []), instanceId], selectCount: 2, mayConfirm: undefined, promoMeta: { count } }), log };

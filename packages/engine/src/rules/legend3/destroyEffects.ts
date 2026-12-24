@@ -72,55 +72,13 @@ export function resolveLegend3OnBattleWin(
     }
   }
 
-  // JC で得た能力（L ナンバーのカードから L ユニットへ。faq-card-3 RS-167 Q1: 得た後は離れても有効）。
-  const maximumPenetration = countJointLGrant(attacker.card, "maximum_penetration");
-  if (ownTurn && maximumPenetration > 0) {
-    const bp = battleAttackerBpBonus(nextState, pending);
-    if (bp >= 20000) {
-      // 2回コンビネーションして2つ得ていれば重複して2点（faq-card-3 RS-171 Q1、R-CONT-01）。
-      nextState = applyDamageToPlayer(nextState, opponent(attackerId), maximumPenetration, {
-        kind: "none",
-        activePlayer: turnPlayerOf(nextState),
-      });
-      logs.push(
-        buildLogEntry(
-          attackerId,
-          "named_effect",
-          attacker.card.cardId,
-          state.definitions,
-          "maximum_penetration",
-        ),
-      );
-    }
-  }
+  const penetration = applyMaximumPenetration(nextState, attackerId, attacker.card, battleAttackerBpBonus(nextState, pending));
+  nextState = penetration.state;
+  logs.push(...penetration.logs);
 
-  if (ownTurn && activeNamedEffect(attacker.card, "blue_bados_life_sword")) {
-    const features = featuresBeforeLeaving(state, defenderOwnerId, defender.instanceId, defender.cardId);
-    if (features.includes("女")) {
-      const owner = nextState.players[defenderOwnerId];
-      const discardIdx = owner.discard.findIndex((c) => c.instanceId === defender.instanceId);
-      if (discardIdx >= 0) {
-        const [card, rest] = removeAt(owner.discard, discardIdx);
-        nextState = {
-          ...nextState,
-          ...updatePlayer(nextState, defenderOwnerId, {
-            ...owner,
-            discard: rest,
-            deck: [card!, ...owner.deck],
-          }),
-        };
-        logs.push(
-          buildLogEntry(
-            attackerId,
-            "named_effect",
-            attacker.card.cardId,
-            state.definitions,
-            "blue_bados_life_sword",
-          ),
-        );
-      }
-    }
-  }
+  const sword = applyBlueBadosLifeSword(nextState, attackerId, attacker.card, defenderOwnerId, defender);
+  nextState = sword.state;
+  logs.push(...sword.logs);
 
   // 「アタックしてバトルに勝つたび」— 効果でのバトル（RS-508【ロードサーベル】等）では発動しない。
   if (!pending.effectBattle && countJointLGrant(attacker.card, "baki_baki_punch") > 0) {
@@ -143,6 +101,38 @@ export function resolveLegend3OnBattleWin(
   }
 
   return { state: nextState, logs, skipMarkAttackerActed };
+}
+
+/**
+ * RS-171 ゴーゴードリル【マキシマムペネトレーション】「自軍ターン中、BP+4000され、BP20000以上のとき敵軍ユニットを撃破したなら、相手に
+ * 1点ダメージを与える。」bp はバトルのときの BP。相打ちでも撃破したことになる（R-BTL-02）ので、processMutualDestruction からも呼ぶ。
+ */
+export function applyMaximumPenetration(state: GameState, attackerId: PlayerId, attacker: CardInstance, bp: number): { state: GameState; logs: string[] } {
+  // JC で得た能力（L ナンバーのカードから L ユニットへ。faq-card-3 RS-167 Q1: 得た後は離れても有効）。
+  const count = countJointLGrant(attacker, "maximum_penetration");
+  if (state.activePlayer !== attackerId || count === 0 || bp < 20000) return { state, logs: [] };
+  return {
+    // 2回コンビネーションして2つ得ていれば重複して2点（faq-card-3 RS-171 Q1、R-CONT-01）。
+    state: applyDamageToPlayer(state, opponent(attackerId), count, { kind: "none", activePlayer: turnPlayerOf(state) }),
+    logs: [buildLogEntry(attackerId, "named_effect", attacker.cardId, state.definitions, "maximum_penetration")],
+  };
+}
+
+/**
+ * RS-133 副官ブーバ【ブルバドス活人剣】「自軍ターン中、これが特徴「女」を持つユニットを撃破したとき、そのユニットを持ち主の山札の上に戻す。」
+ * 相打ちでも撃破したことになる（R-BTL-02）ので、processMutualDestruction からも呼ぶ。
+ */
+export function applyBlueBadosLifeSword(state: GameState, attackerId: PlayerId, attacker: CardInstance, defenderOwnerId: PlayerId, defender: CardInstance): { state: GameState; logs: string[] } {
+  if (state.activePlayer !== attackerId || !activeNamedEffect(attacker, "blue_bados_life_sword")) return { state, logs: [] };
+  if (!featuresBeforeLeaving(state, defenderOwnerId, defender.instanceId, defender.cardId).includes("女")) return { state, logs: [] };
+  const owner = state.players[defenderOwnerId];
+  const discardIdx = owner.discard.findIndex((c) => c.instanceId === defender.instanceId);
+  if (discardIdx < 0) return { state, logs: [] };
+  const [card, rest] = removeAt(owner.discard, discardIdx);
+  return {
+    state: { ...state, ...updatePlayer(state, defenderOwnerId, { ...owner, discard: rest, deck: [card!, ...owner.deck] }) },
+    logs: [buildLogEntry(attackerId, "named_effect", attacker.cardId, state.definitions, "blue_bados_life_sword")],
+  };
 }
 
 export function clearBakiBakiExtraAttack(

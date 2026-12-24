@@ -2,7 +2,7 @@ import { unitFeatures } from "./addedFeatures";
 import { collectXg1TurnEndQueue, openXg1TurnEndEntry } from "./xg1/xg1cEffects";
 import { collectXg6TurnEndQueue, openXg6TurnEndEntry } from "./xg6/xg6Hooks";
 import { clearRk8SeizedFor, collectRk8TurnEndQueue, openRk8TurnEndEntry } from "./rk/rk8UnitEffects";
-import { applyXg2TurnEnd } from "./xg2/xg2Effects";
+import { applyXg2TurnEnd, moveXg2OwnFirstUnits, openXg2TurnEndOrder } from "./xg2/xg2Effects";
 import { isXg3RaijingoUnit } from "./xg3/xg3Fields";
 import { collectRk10TurnEndQueue, openRk10TurnEndEntry } from "./rk/rk10UnitEffects";
 import { collectRk11TurnEndQueue, openRk11TurnEndEntry } from "./rk/rk11UnitEffects";
@@ -24,7 +24,7 @@ import { applyChangePowerTurnEnd, hedrianBeautyCount, openHedrianBeautyChoice } 
 import { activeNamedEffect } from "./ncGatedEffects";
 import { effectiveBp, getDefinition } from "../core/catalog";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
-import { bounceToHand } from "./bounce";
+import { bounceToHand, isBounced } from "./bounce";
 import { applyOnTurnEndBattleEffects } from "./legend2/destroyEffects";
 import { hasEndPhaseBlockingPending } from "./legend3/endTurnEffects";
 import { collectTurnEndResidentQueue, resolveTurnEndResident } from "./residentOperation";
@@ -215,7 +215,7 @@ function applyNoteOtherNcTurnEndEffects(
           instanceId: card.instanceId,
           fromZone: findUnitInField(nextState, endingPlayerId, card.instanceId)?.zone ?? "rush",
         });
-        if (bounced.bounced) nextState = bounced.state;
+        if (isBounced(bounced)) nextState = bounced.state;
       }
     }
 
@@ -270,6 +270,52 @@ function turnEndBlocked(state: GameState): boolean {
   return !!state.winner || hasEndPhaseBlockingPending(state);
 }
 
+/** 選ぶことのない「ターンを終えるとき」の効果（RS-281 の手札に戻る・XG4-007 の撃破等）。 */
+function applyAutomaticTurnEnd(
+  state: GameState,
+  endingPlayerId: PlayerId,
+  exodusFirst: boolean,
+  openDragonHarley: (s: GameState) => GameState,
+): { state: GameState; logs: string[] } {
+  let nextState = state;
+  if (exodusFirst) nextState = applyExodusTurnEnd(nextState, endingPlayerId);
+  nextState = applyOnTurnEndBattleEffects(nextState, endingPlayerId);
+  nextState = applyKakuhengeTurnEndDestroy(nextState);
+  // RS-372 X1マスク【チェンジパワー】: 自分がターンを終えるとき BP8000 以上なら撃破される。
+  nextState = applyChangePowerTurnEnd(nextState, endingPlayerId);
+  nextState = applyRocketBoosterEndTurnRushReturn(nextState, endingPlayerId);
+  nextState = applyNoteOtherNcTurnEndEffects(nextState, endingPlayerId, exodusFirst);
+  nextState = applyGegeruTurnEnd(nextState, endingPlayerId);
+  // RK-094 ショッカー戦闘員バイク部隊の※（ビークルにライドしていなければ撃破される。rules/rk/rk5UnitEffects.ts）。
+  nextState = applyRk5TurnEndDestroy(nextState, endingPlayerId);
+  // RS-256 闇の戒律: 重ねたカードが3枚あれば自軍ユニットをすべて撃破し、これを捨札にする。
+  nextState = applyDarkLawTurnEnd(nextState, endingPlayerId);
+  nextState = applyTempDiscardAtTurnEnd(nextState, endingPlayerId);
+  nextState = applyElectroBeamTurnEnd(nextState, endingPlayerId);
+  nextState = applyOrochiTurnEnd(nextState, endingPlayerId);
+  nextState = openDragonHarley(nextState);
+  // RS-234【ウイングペンタクト】: アバレキラーからコンビネーションした「WB」の M ユニットは撃破される。
+  for (const id of wingPentactUnitsToDestroy(nextState, endingPlayerId)) {
+    const leave = applyUnitLeave(nextState, id, "discard", endingPlayerId);
+    if (!("error" in leave)) nextState = leave.state;
+  }
+  const keywordEnd = applyKeywordTurnEndEffects(nextState, endingPlayerId);
+  nextState = clearEnemyTurnDamageFlag(keywordEnd.state, endingPlayerId);
+  // RS-371【マスキーリボン】の後半（相手が手札のユニットカードをラッシュエリアに出す。rules/legend1/set6AuditFixes.ts）。
+  nextState = applySet6TurnEnd(nextState, endingPlayerId);
+  return { state: nextState, logs: keywordEnd.logs };
+}
+
+/** このユニットが、選ぶことのない「ターンを終えるとき」の効果で動く先。場に残るなら null（XG2-055 変身一発 Q3 の処理順。rules/xg2/xg2cEffects.ts）。 */
+function automaticTurnEndZone(state: GameState, endingPlayerId: PlayerId, instanceId: string): string | null {
+  if (collectXg7TurnEndQueue(state, endingPlayerId).includes(`exile:${instanceId}`)) return "removed";
+  if (collectXg4TurnEndQueue(state, endingPlayerId).some((entry) => entry.endsWith(`apollo:${instanceId}`))) return "discard";
+  const after = applyAutomaticTurnEnd(state, endingPlayerId, false, (s) => s).state.players[endingPlayerId];
+  if ([...after.rush, ...after.battle].some((c) => c.instanceId === instanceId)) return null;
+  for (const zone of ["command", "discard", "hand", "power", "deck"] as const) if (after[zone].some((c) => c.instanceId === instanceId)) return zone;
+  return "removed";
+}
+
 /**
  * TurnEnding リスナー本体: 「ターンを終えるとき」の常駐・バトル効果。
  * ルール: R-END-01 — まだ終えるプレイヤーのターン中に処理する。選択が開いたら進捗を
@@ -301,6 +347,12 @@ export function resolveTurnEndingEffectsImpl(
     return opened;
   };
 
+  const moveXg2LateOnce = (s: GameState): GameState => {
+    if (progress.xg2LateDone) return s;
+    progress = { ...progress, xg2LateDone: true };
+    return moveXg2OwnFirstUnits(s, endingPlayerId);
+  };
+
   while (progress.residentQueue.length > 0) {
     if (turnEndBlocked(nextState)) return save(nextState);
     const [entry, ...rest] = progress.residentQueue;
@@ -309,7 +361,16 @@ export function resolveTurnEndingEffectsImpl(
   }
   if (turnEndBlocked(nextState)) return save(nextState);
   // RS-288【ドラゴンハーレー】が2枚以上あれば、1枚目の選択を解決したあと残りのコピーも1枚ずつ発動する。
-  if (progress.restDone) return save(openDragonHarley(nextState));
+  if (progress.restDone) {
+    nextState = openDragonHarley(nextState);
+    return save(turnEndBlocked(nextState) ? nextState : moveXg2LateOnce(nextState));
+  }
+  // XG2-042・XG2-055 で出したユニットが自分の効果でも離れるなら、どちらを先に処理するかをターンプレイヤーが選ぶ（XG2-055 Q3・R-SIM-01）。
+  if (!progress.xg2OrderDone) {
+    const ask = openXg2TurnEndOrder(nextState, endingPlayerId, (id) => automaticTurnEndZone(nextState, endingPlayerId, id));
+    if (ask) return save(ask);
+    progress = { ...progress, xg2OrderDone: true };
+  }
   // RS-398【時間漂流者の送還】・RS-413【もの言わぬ石と化せ】（rules/legend1/set6NamedEffectsB.ts）。
   if (!progress.set6bQueue) progress = { ...progress, set6bQueue: collectSet6BTurnEndQueue(nextState, endingPlayerId) };
   while ((progress.set6bQueue ?? []).length > 0) {
@@ -470,31 +531,8 @@ export function resolveTurnEndingEffectsImpl(
   }
   progress = { ...progress, restDone: true };
 
-  const exodusFirst = progress.exodusFirst === true;
-  if (exodusFirst) nextState = applyExodusTurnEnd(nextState, endingPlayerId);
-  nextState = applyOnTurnEndBattleEffects(nextState, endingPlayerId);
-  nextState = applyKakuhengeTurnEndDestroy(nextState);
-  // RS-372 X1マスク【チェンジパワー】: 自分がターンを終えるとき BP8000 以上なら撃破される。
-  nextState = applyChangePowerTurnEnd(nextState, endingPlayerId);
-  nextState = applyRocketBoosterEndTurnRushReturn(nextState, endingPlayerId);
-  nextState = applyNoteOtherNcTurnEndEffects(nextState, endingPlayerId, exodusFirst);
-  nextState = applyGegeruTurnEnd(nextState, endingPlayerId);
-  // RK-094 ショッカー戦闘員バイク部隊の※（ビークルにライドしていなければ撃破される。rules/rk/rk5UnitEffects.ts）。
-  nextState = applyRk5TurnEndDestroy(nextState, endingPlayerId);
-  // RS-256 闇の戒律: 重ねたカードが3枚あれば自軍ユニットをすべて撃破し、これを捨札にする。
-  nextState = applyDarkLawTurnEnd(nextState, endingPlayerId);
-  nextState = applyTempDiscardAtTurnEnd(nextState, endingPlayerId);
-  nextState = applyElectroBeamTurnEnd(nextState, endingPlayerId);
-  nextState = applyOrochiTurnEnd(nextState, endingPlayerId);
-  nextState = openDragonHarley(nextState);
-  // RS-234【ウイングペンタクト】: アバレキラーからコンビネーションした「WB」の M ユニットは撃破される。
-  for (const id of wingPentactUnitsToDestroy(nextState, endingPlayerId)) {
-    const leave = applyUnitLeave(nextState, id, "discard", endingPlayerId);
-    if (!("error" in leave)) nextState = leave.state;
-  }
-  const keywordEnd = applyKeywordTurnEndEffects(nextState, endingPlayerId);
-  nextState = clearEnemyTurnDamageFlag(keywordEnd.state, endingPlayerId);
-  // RS-371【マスキーリボン】の後半（相手が手札のユニットカードをラッシュエリアに出す。rules/legend1/set6AuditFixes.ts）。
-  nextState = applySet6TurnEnd(nextState, endingPlayerId);
-  return save(nextState, keywordEnd.logs);
+  const automatic = applyAutomaticTurnEnd(nextState, endingPlayerId, progress.exodusFirst === true, openDragonHarley);
+  nextState = automatic.state;
+  if (!turnEndBlocked(nextState)) nextState = moveXg2LateOnce(nextState);
+  return save(nextState, automatic.logs);
 }

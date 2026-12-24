@@ -1943,6 +1943,9 @@
       "imageUrl": "/cards/promoted/RK-083.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-083.jpg",
       "text": "特徴「ミラーライダー」を持つ自軍ユニットを1体選び、必要パワーの数字を見る。その後、敵軍バトルエリアから、その数字以下の必要パワーの数字を持つSユニットを1体選び、撃破する。",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]
@@ -1958,6 +1961,9 @@
       "imageUrl": "/cards/promoted/RK-084.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-084.jpg",
       "text": "自軍山札の上から3枚をオモテにする。その中から特徴「ミラーライダー」を持つユニットカードをすべて自軍ラッシュエリアに出す。ただし、追加条件は満たすこと（必要パワーは満たさなくてもよい）。その後、それ以外のオモテにしたカードはすべて捨札になる。",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]
@@ -1973,6 +1979,9 @@
       "imageUrl": "/cards/promoted/RK-085.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-085.jpg",
       "text": "※カウンター（これは敵軍ターン中にのみ使用できる） 特徴「ミラーライダー」を持つ自軍ユニットがアタックされたとき発動できる⇒そのバトルは行われない。そして、アタックされたユニットの必要パワーの数字を見て、その数字以下の必要パワーの数字を持つ敵軍ユニットを1体選び撃破する。",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]
@@ -1988,6 +1997,9 @@
       "imageUrl": "/cards/promoted/RK-086.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-086.jpg",
       "text": "※カウンター 敵軍ユニットにストライクされて、自軍パワーゾーンのオモテ向きのカードか自軍山札の上からひいたカードをダメージにするとき発動できる（ただし1つのタイミングに発動できる「アカネタカ」は1枚だけとする）⇒ダメージにするカードのかわりに、このカードを相手に見せてから自軍パワーゾーンにダメージにして置く。その後、自分は1枚ドローする。",
+      "features": [
+        "ディスクアニマル"
+      ],
       "works": [
         "仮面ライダー響鬼"
       ]
@@ -3938,6 +3950,9 @@
       "imageUrl": "/cards/promoted/RK-171.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-171.jpg",
       "text": "本来の特徴に「ミラーライダー」を持つ自軍ユニットを1体選ぶ。このターン、選んだユニットは、指定されたユニットからコンビネーションしたときに発動できる効果名を持つ効果を、指定されたユニットのかわりに、本来の特徴に「ミラーモンスター」を持つユニットからコンビネーションすれば、その効果を発動できる。",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]
@@ -3953,6 +3968,9 @@
       "imageUrl": "/cards/promoted/RK-172.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-172.jpg",
       "text": "※カウンター これは自軍ユニットがアタックされたとき発動できる⇒自軍山札の上から3枚オモテにする。そして、オモテにしたカードの中から、アタックしてきたユニットの必要パワーの数字以上の必要パワーの数字を持つカードをすべて自分の手札に加え、それ以外は山札に戻してシャッフルする。この効果で1枚以上のカードを手札に加えたなら、そのバトルは行われない。",
+      "features": [
+        "ディスクアニマル"
+      ],
       "works": [
         "仮面ライダー響鬼"
       ]
@@ -5712,6 +5730,9 @@
       "imageUrl": "/cards/promoted/RK-249.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-249.jpg",
       "text": "※常駐 自軍ラッシュフェイズごとに1度だけ、特徴「ミラーライダー」を持つ自軍ユニットを1体選んでもよい。そうしたとき、このターン、選んだユニットは次の能力を得る⇒※コールWB（このユニットはWBのユニットをラッシュするためのコマンドとしてホールドできる）",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]
@@ -5727,6 +5748,9 @@
       "imageUrl": "/cards/promoted/RK-250.jpg",
       "imageSourceUrl": "https://www.grnrngr.com/cards/rangers-strike/cards/RK-250.jpg",
       "text": "WBを持ち、特徴「サバイブ」を持たない自軍Sユニットを1体選ぶ。そして、このカードを自軍ラッシュエリアに置き、選んだユニットをこのカードに重ねる。このカードに重ねたユニットは、BP+1500され、特徴「サバイブ」が追加される。また、重ねたユニットがユニットでなくなるとき、このカードを捨札にしてその場に留める。",
+      "features": [
+        "アドベントカード"
+      ],
       "works": [
         "仮面ライダー龍騎"
       ]

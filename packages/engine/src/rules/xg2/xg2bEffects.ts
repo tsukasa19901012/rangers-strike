@@ -387,17 +387,19 @@ function applyGekiryu(state: GameState, ctx: GrantKeywordContext): GrantKeywordR
   return { state: markBattleNcEffect(state, ctx.playerId, ctx.triggerSourceInstanceId, GEKIRYU_MARK), detail: GEKIRYU_MARK };
 }
 
+/** 【激流一刀】の印のあるこれが、バトルで敵軍ユニットを撃破したとき（撃破されたユニットがレジスト等で場に残ったときは rules/operationCounters.ts から）。 */
+export function openGekiryuDraw(state: GameState, killerOwner: PlayerId, killerInstanceId: string, phasePlayerId: PlayerId): GameState {
+  const killer = findField(state, killerOwner, killerInstanceId);
+  if (!killer || !isSameCardIdentity(killer.cardId, "XG2-026") || !fieldNamedTextLive(state, killer) || !(hasBattleNcEffect(killer, GEKIRYU_MARK) || hasBattleNcEffect(killer, GEKIRYU_NC_EFFECT_ID))) return state;
+  return openAfter(state, confirmChoice({ playerId: killerOwner, phasePlayerId, sourceInstanceId: killer.instanceId }, "XG2-026", GEKIRYU_EFFECT_ID));
+}
+
 xg2Hook("unitLeftZone", (state, event) => {
   if (event.destroyed === false) return state;
   const killerOwner = opponent(event.ownerPlayerId);
   let next = state;
   const phasePlayerId = event.phasePlayerId ?? turnPlayerOf(state);
-  if (event.toZone === "discard" && event.battleOpponentInstanceId) {
-    const killer = findField(next, killerOwner, event.battleOpponentInstanceId);
-    if (killer && isSameCardIdentity(killer.cardId, "XG2-026") && fieldNamedTextLive(next, killer) && (hasBattleNcEffect(killer, GEKIRYU_MARK) || hasBattleNcEffect(killer, GEKIRYU_NC_EFFECT_ID))) {
-      next = openAfter(next, confirmChoice({ playerId: killerOwner, phasePlayerId, sourceInstanceId: killer.instanceId }, "XG2-026", GEKIRYU_EFFECT_ID));
-    }
-  }
+  if (event.toZone === "discard" && event.battleOpponentInstanceId) next = openGekiryuDraw(next, killerOwner, event.battleOpponentInstanceId, phasePlayerId);
   for (const tree of fieldUnits(next, killerOwner).filter((c) => isSameCardIdentity(c.cardId, "XG2-029"))) {
     if (next.players[killerOwner].deck.length === 0) break;
     next = openAfter(next, confirmChoice({ playerId: killerOwner, phasePlayerId, sourceInstanceId: tree.instanceId }, "XG2-029", SAIMA_EFFECT_ID));

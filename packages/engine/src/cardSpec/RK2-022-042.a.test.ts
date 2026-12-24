@@ -734,6 +734,16 @@ describe("RK-028 バトルホッパー", () => {
     expect(zoneOf(s, "player2", "SPEC-E3000:a")).toBe("hand");
   });
 
+  it("RK-028: チェイスを持つライド中のユニット（XG3-046 BLACK）を選ぶと、相手がチェイスするかを決めてから手札に戻る（2026-12-24: 選んだ手が通らず止まった）（出典: atwiki/page-216・R-KW-CHASE-01）", () => {
+    const s = smash({ battle: [inst("RS-488", "ev"), { ...inst("XG3-046", "eb"), mountedOnInstanceId: "RS-488:ev" }], rush: [inst("RS-488", "ev2")] });
+    const asked = settle(pick(s, "XG3-046:eb"));
+    expect(asked.pendingChase?.chaserPlayerId).toBe("player2");
+    const gone = act(asked, { type: "pass_chase", playerId: "player2" });
+    expect(zoneOf(gone, "player2", "XG3-046:eb")).toBe("hand");
+    const kept = act(asked, legal(asked).find((x) => x.type === "resolve_chase")!);
+    expect(zoneOf(kept, "player2", "XG3-046:eb")).toBe("rush");
+  });
+
   it("RK-028: 選ぶのは強制（見送れない）（出典: atwiki/page-216（「してもよい」がない）・カード評価「効果は強制である点だけは注意」）", () => {
     expect(canSkip(smash({ battle: [inst("SPEC-E3000", "a")] }))).toBe(false);
   });

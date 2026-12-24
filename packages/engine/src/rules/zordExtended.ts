@@ -545,6 +545,31 @@ export function listExtendedZordRushVariants(
   }));
 }
 
+/**
+ * 1枚ずつ選んでいくとき（効果でラッシュするとき。rules/effectRush.ts）の、要る枚数とまだ選べる素材。
+ * 「それぞれ1体ずつ」（RK-190 フォッグマザー）は名前ごとに1体なので、選んだ名前の2体目は候補から外す。
+ */
+export function extendedMaterialPick(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  chosen: readonly string[] = [],
+): { needed: number; ids: string[] } {
+  const materials = collectExtendedZordMaterials(player, definitions, rushingCardId, rushingInstanceId).map((m) => m.card.instanceId);
+  const condition = resolveCondition(definitions, rushingCardId);
+  const each = condition && eachNamedPartners(condition);
+  if (each) {
+    const sets = listExtendedZordRushVariants(player, definitions, rushingCardId, rushingInstanceId)
+      .map((v) => v.zordMaterialInstanceIds ?? [])
+      .filter((set) => chosen.every((id) => set.includes(id)));
+    const open = new Set(sets.flat());
+    return { needed: each.length, ids: materials.filter((id) => open.has(id) && !chosen.includes(id)) };
+  }
+  const all = condition?.conditionId === "discard_all_hand" || condition?.conditionId === "discard_all_face_up_power";
+  return { needed: all ? materials.length : (condition?.unitCount ?? 1), ids: materials.filter((id) => !chosen.includes(id)) };
+}
+
 function findExtendedMaterial(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
