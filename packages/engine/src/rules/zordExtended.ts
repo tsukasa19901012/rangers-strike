@@ -27,6 +27,7 @@ import {
   applyZordMaterial,
   collectZordMaterials,
   findZordMaterial,
+  handSubstitutesWithinBudget,
   isValidFieldZordUpMaterial,
   namedUnitPartnerNames,
 } from "./zord";
@@ -844,6 +845,7 @@ export function validateFieldZordMaterials(
   ) {
     return false;
   }
+  if (!handSubstitutesWithinBudget(player, definitions, rushingCardId, rushingInstanceId, materialInstanceIds)) return false;
   const used = new Set<string>();
   for (const id of materialInstanceIds) {
     if (used.has(id)) return false;
@@ -885,15 +887,12 @@ export function applyMultipleFieldZordMaterials(
   destination?: ZordMaterialDestination | ZordMaterialDestination[],
 ): PlayerState | null {
   let nextPlayer = player;
-  for (const [index, materialId] of materialInstanceIds.entries()) {
-    const applied = applyZordMaterial(
-      nextPlayer,
-      definitions,
-      rushingCardId,
-      rushingInstanceId,
-      materialId,
-      Array.isArray(destination) ? destination[index] : destination,
-    );
+  // 手札のカードで代える分（XG4-008 メガシルバー「これが自軍エリアにある間」）を先に実行する。メガシルバー自身も素材にするとき、
+  // 先に捨札にすると、手札のカードを使えなくなる。
+  const inHand = new Set(player.hand.map((c) => c.instanceId));
+  const steps = materialInstanceIds.map((materialId, index) => ({ materialId, to: Array.isArray(destination) ? destination[index] : destination }));
+  for (const { materialId, to } of [...steps.filter((x) => inHand.has(x.materialId)), ...steps.filter((x) => !inHand.has(x.materialId))]) {
+    const applied = applyZordMaterial(nextPlayer, definitions, rushingCardId, rushingInstanceId, materialId, to);
     if (!applied) return null;
     nextPlayer = applied;
   }
@@ -931,6 +930,7 @@ export function listFieldZordRushVariants(
     needed > 1 ? combinations(materials, needed) : materials.map((m) => [m]);
 
   for (const set of materialSets) {
+    if (!handSubstitutesWithinBudget(player, definitions, rushingCardId, rushingInstanceId, set.map((c) => c.instanceId))) continue;
     if (condition.conditionId === "send_s_unit_to_command_or_discard") {
       const ids = set.map((c) => c.instanceId);
       const materialRef =

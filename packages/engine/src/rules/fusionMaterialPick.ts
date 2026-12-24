@@ -28,6 +28,7 @@ import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { fusionPickCandidates, fusionPickIsLarge, fusionPickStep, listFusionMaterialSets, requiresAllFusionPartners } from "./zord";
 import { registerPromoChoice } from "./promo/promoRegistry";
+import { withoutRushCategoryHold } from "./xg4/xg4Fields";
 
 export const FUSION_PICK_EFFECT_ID = "fusion_material_pick";
 
@@ -149,14 +150,17 @@ function refreshPick(state: GameState, pending: PendingEffectChoice, selected: s
   const meta = pending.fusionPickMeta!;
   if (meta.candidates) {
     // 候補が多いとき（組を全部は作れない）: 選んだカードと合わせて合体がそろう組があるかを、その都度確かめる。
-    const { valid, complete } = fusionPickStep(
-      state.players[pending.playerId],
-      state.definitions,
-      pending.sourceCardId!,
-      pending.sourceInstanceId!,
-      meta.candidates,
-      selected,
-    );
+    const candidates = meta.candidates;
+    const step = () =>
+      fusionPickStep(
+        state.players[pending.playerId],
+        state.definitions,
+        pending.sourceCardId!,
+        pending.sourceInstanceId!,
+        candidates,
+        selected,
+      );
+    const { valid, complete } = meta.effectRush ? withoutRushCategoryHold(step) : step();
     return { ...pending, selectedInstanceIds: selected, validInstanceIds: valid, mayConfirm: complete || undefined };
   }
   const sets = meta.sets;

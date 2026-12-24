@@ -51,12 +51,13 @@ function isHandSubstituteMaterial(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
   rushingCardId: string,
+  rushingInstanceId: string,
   card: CardInstance,
 ): boolean {
   return (
     (resolveZordUpCondition(definitions, rushingCardId)?.conditionId === "discard_named_unit" && rk11IsHandSubstitute({ definitions }, player.hand, card, rushingCardId)) ||
     // XG4-008【I.N.E.T.特別開発班チーフ】（rules/xg4/xg4Fields.ts）。
-    xg4IsHandSubstituteMaterial(player, definitions, rushingCardId, card, (c) => isValidZordUpMaterial(definitions, rushingCardId, "", c))
+    xg4IsHandSubstituteMaterial(player, definitions, rushingCardId, rushingInstanceId, card, (c) => isValidZordUpMaterial(definitions, rushingCardId, "", c))
   );
 }
 
@@ -704,7 +705,7 @@ function matchFusionCombination(
 
   let handBudget: number | undefined;
   const handSubstitute = (slot: string[]): Found | null => {
-    handBudget ??= xg4HandSubstituteBudget(player, definitions, rushingCardId);
+    handBudget ??= xg4HandSubstituteBudget(player, definitions, rushingCardId, rushingInstanceId);
     if (found.filter((f) => f.zone === "hand").length >= handBudget) return null;
     for (const partnerId of slot) {
       const index = player.hand.findIndex(
@@ -1095,10 +1096,54 @@ export function collectZordMaterials(
     }
   }
   for (const card of player.hand) {
-    if (card.instanceId !== rushingInstanceId && isHandSubstituteMaterial(player, definitions, rushingCardId, card)) candidates.push(card);
+    if (card.instanceId !== rushingInstanceId && isHandSubstituteMaterial(player, definitions, rushingCardId, rushingInstanceId, card)) candidates.push(card);
   }
 
   return candidates;
+}
+
+/** 手札のカード（RK-217・218 のように、それ自身の効果で素材になるものを除く。使うと ET の自軍コマンドを1つホールドする）。 */
+function handSubstituteIds(player: PlayerState, definitions: Record<string, CardDefinition>, rushingCardId: string): Set<string> {
+  return new Set(player.hand.filter((c) => !rk11IsHandSubstitute({ definitions }, player.hand, c, rushingCardId)).map((c) => c.instanceId));
+}
+
+/** materialIds のうち手札のカードが、XG4-008 を発動できる回数までか。 */
+export function handSubstitutesWithinBudget(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  materialIds: readonly string[],
+): boolean {
+  const substitutes = handSubstituteIds(player, definitions, rushingCardId);
+  const count = materialIds.filter((id) => substitutes.has(id)).length;
+  return count === 0 || count <= xg4HandSubstituteBudget(player, definitions, rushingCardId, rushingInstanceId);
+}
+
+/**
+ * XG4-008【I.N.E.T.特別開発班チーフ】で手札から使える素材は、発動できる回数（ETの自軍コマンドの数）までなので、materials（追加条件の
+ * 素材の候補）から使いきれない手札のカードを除く。chosen は、もう素材に選んだカード。
+ */
+export function limitHandSubstituteMaterials(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  rushingCardId: string,
+  rushingInstanceId: string,
+  materials: CardInstance[],
+  needed: number,
+  chosen: readonly string[] = [],
+): CardInstance[] {
+  const substitutes = handSubstituteIds(player, definitions, rushingCardId);
+  const fromHand = materials.filter((c) => substitutes.has(c.instanceId));
+  if (fromHand.length === 0) return materials;
+  const left = Math.max(
+    0,
+    xg4HandSubstituteBudget(player, definitions, rushingCardId, rushingInstanceId) - chosen.filter((id) => substitutes.has(id)).length,
+  );
+  if (left === 0) return materials.filter((c) => !substitutes.has(c.instanceId));
+  if (materials.length - fromHand.length + Math.min(left, fromHand.length) >= needed) return materials;
+  const usable = new Set(fromHand.slice(0, left).map((c) => c.instanceId));
+  return materials.filter((c) => !substitutes.has(c.instanceId) || usable.has(c.instanceId));
 }
 
 export function findZordMaterial(
@@ -1119,7 +1164,7 @@ export function findZordMaterial(
     return { zone, index: found.index, card: found.card };
   }
   const inHand = findInZone(player, "hand", materialInstanceId);
-  if (inHand && materialInstanceId !== rushingInstanceId && isHandSubstituteMaterial(player, definitions, rushingCardId, inHand.card)) {
+  if (inHand && materialInstanceId !== rushingInstanceId && isHandSubstituteMaterial(player, definitions, rushingCardId, rushingInstanceId, inHand.card)) {
     return { zone: "hand", index: inHand.index, card: inHand.card };
   }
 
