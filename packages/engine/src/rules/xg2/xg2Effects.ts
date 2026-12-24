@@ -30,6 +30,7 @@ export {
   isXg2ChoiceEffect,
   openXg2OnBattlePhaseStart,
   tryConfirmXg2Choice,
+  armBeforeBattle,
   tryOpenXg2BattleChoice,
   tryResolveXg2Choice,
   trySkipXg2Choice,

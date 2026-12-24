@@ -10,6 +10,8 @@ import { cardCategories, getDefinition, parsePowerCost } from "../../core/catalo
 import { countAvailablePower, opponent, turnPlayerOf } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { patchPlayer } from "../playerPatches";
+import { battleOpponentOf, resolveBattleLogged } from "../beforeBattle";
+import { xg2Hook } from "../xg2/xg2Core";
 import { applyDamageToPlayer } from "../damagePayment";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { bounceToHandAuto } from "../bounce";
@@ -381,83 +383,45 @@ export function applyXg4dAfterUnitLeft(before: GameState, state: GameState, ctx:
 }
 
 // ---------------------------------------------------------------------------
-// XG4-073 仮面ライダークウガDF【水の心の戦士】（アタックされたとき・バトルの前）
+// XG4-073 仮面ライダークウガDF【水の心の戦士】（アタックされたとき）
 // 「これが敵軍ユニットにアタックされたとき、自軍コマンドを2つ選びホールドしてもよい。そうしたとき、そのバトルは行われない。」（atwiki/page-2067）。
 // リリース状態の自軍コマンドが2つ以上あるときだけ選択を開く。2つ目を選んだらホールドしてバトルを行わない。
-// XG4-074 仮面ライダーX【ライドルスティック】（CN: RC）
-// 「これが敵軍Sユニットにアタックするとき、バトルの前にバトル相手のユニットを持ち主のコマンドゾーンに送ってもよい。置けなければ捨札にする。」
-// （atwiki/page-2055）。ライドオフしたターン（RC。docs/rules/07-keywords.md「RC は…ライドオフしたときに発動」）の記録があるときだけ。
-// コマンドゾーンへはほかの「コマンドゾーンに置く」と同じ離場の処理（rules/fieldLeaveQueue.ts）。
 
 const WATER_EFFECT_ID = "xg4073_water_heart";
-const RIDOL_EFFECT_ID = "xg4074_ridol_stick";
 
 type BeforeMeta = { battle: PendingBattle; wingAttackFromRush: boolean };
 type BeforeResult = { state: GameState; battle: PendingBattle; wingAttackFromRush: boolean };
 
-function offered(battle: PendingBattle, instanceId: string): PendingBattle {
-  return { ...battle, xg4BeforeBattleOffered: [...(battle.xg4BeforeBattleOffered ?? []), instanceId] };
-}
-
-export function openXg4dBeforeBattle(state: GameState, battle: PendingBattle, wingAttackFromRush: boolean): GameState | null {
+/** アタックされたとき（core/applyAction.ts continueAttackAfterDeclaration）。開かなければ null。 */
+export function openXg4OnAttacked(state: GameState, battle: PendingBattle, wingAttackFromRush: boolean): GameState | null {
   if (battle.battleCancelled || battle.effectBattle) return null;
-  const done = battle.xg4BeforeBattleOffered ?? [];
-  const attackerId = battle.attackerPlayerId;
-  const attacker = findField(state, attackerId, battle.attackerInstanceId);
-  const defender = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
-  if (!attacker || !defender) return null;
-  if (
-    isCard(attacker.cardId, "XG4-074") && fieldNamedTextLive(state, attacker) &&
-    !done.includes(attacker.instanceId) &&
-    hasTurnRecordFor(state, attackerId, XG4_RIDOL_RULE, attacker.instanceId) &&
-    isUnit(state, defender.cardId) &&
-    rk1IsSmallNow(state, defender) &&
-    selectableEnemy(state, attackerId, "XG4-074", defender)
-  ) {
-    const meta: BeforeMeta = { battle: offered(battle, attacker.instanceId), wingAttackFromRush };
-    return openEffectChoice(state, {
-      ...confirmChoice({ playerId: attackerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG4-074", RIDOL_EFFECT_ID),
-      xg4Meta: meta as unknown as Record<string, unknown>,
-    });
-  }
   const defenderId = battle.defenderPlayerId;
-  if (isCard(defender.cardId, "XG4-073") && fieldNamedTextLive(state, defender) && !done.includes(defender.instanceId) && defenderId !== attackerId) {
-    const ids = state.players[defenderId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
-    if (ids.length >= 2) {
-      const meta: BeforeMeta = { battle: offered(battle, defender.instanceId), wingAttackFromRush };
-      return openEffectChoice(state, {
-        ...base({ playerId: defenderId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: defender.instanceId }, "XG4-073"),
-        effectId: WATER_EFFECT_ID,
-        kind: "select_command",
-        validInstanceIds: ids,
-        selectCount: 2,
-        selectedInstanceIds: [],
-        optional: true,
-        xg4Meta: meta as unknown as Record<string, unknown>,
-      });
-    }
-  }
-  return null;
+  const defender = findField(state, defenderId, battle.defenderInstanceId);
+  if (!defender || !isCard(defender.cardId, "XG4-073") || !fieldNamedTextLive(state, defender)) return null;
+  if (battle.xg4AttackedOffered?.includes(defender.instanceId)) return null;
+  const ids = state.players[defenderId].command.filter((c) => !c.commandHeld).map((c) => c.instanceId);
+  if (ids.length < 2) return null;
+  const meta: BeforeMeta = { battle: { ...battle, xg4AttackedOffered: [...(battle.xg4AttackedOffered ?? []), defender.instanceId] }, wingAttackFromRush };
+  return openEffectChoice(state, {
+    ...base({ playerId: defenderId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: defender.instanceId }, "XG4-073"),
+    effectId: WATER_EFFECT_ID,
+    kind: "select_command",
+    validInstanceIds: ids,
+    selectCount: 2,
+    selectedInstanceIds: [],
+    optional: true,
+    xg4Meta: meta as unknown as Record<string, unknown>,
+  });
 }
 
-export function isXg4dBeforeBattleChoice(pending: PendingEffectChoice | undefined): boolean {
-  return (pending?.effectId === WATER_EFFECT_ID || pending?.effectId === RIDOL_EFFECT_ID) && !!pending.xg4Meta?.battle;
+export function isXg4AttackedChoice(pending: PendingEffectChoice | undefined): boolean {
+  return pending?.effectId === WATER_EFFECT_ID && !!pending.xg4Meta?.battle;
 }
 
-function ridolSend(state: GameState, playerId: PlayerId): BeforeResult {
-  const pending = state.pendingEffectChoice!;
-  const meta = pending.xg4Meta as unknown as BeforeMeta;
-  let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: meta.battle.phasePlayerId };
-  next = moveFieldUnit(next, meta.battle.defenderPlayerId, meta.battle.defenderInstanceId, meta.battle.phasePlayerId, "command_held");
-  next = { ...next, log: [...next.log, logFor(state, playerId, "XG4-074", `${RIDOL_EFFECT_ID}:${meta.battle.defenderInstanceId}`)] };
-  return { state: next, battle: { ...meta.battle, battleCancelled: true }, wingAttackFromRush: meta.wingAttackFromRush };
-}
-
-/** 選んだ。partial は XG4-073 の1つ目のコマンド（選択はまだ続く）。 */
-export function resolveXg4dBeforeBattle(state: GameState, playerId: PlayerId, instanceId: string): BeforeResult | { partial: GameState } | { error: string } {
+/** 選んだ。partial は1つ目のコマンド（選択はまだ続く）。 */
+export function resolveXg4Attacked(state: GameState, playerId: PlayerId, instanceId: string): BeforeResult | { partial: GameState } | { error: string } {
   const pending = state.pendingEffectChoice;
-  if (!pending || !isXg4dBeforeBattleChoice(pending) || pending.playerId !== playerId) return { error: "no_pending" };
-  if (pending.effectId === RIDOL_EFFECT_ID) return { error: "invalid_target" };
+  if (!pending || !isXg4AttackedChoice(pending) || pending.playerId !== playerId) return { error: "no_pending" };
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const selected = [...(pending.selectedInstanceIds ?? []), instanceId];
   if (selected.length < 2) {
@@ -470,24 +434,75 @@ export function resolveXg4dBeforeBattle(state: GameState, playerId: PlayerId, in
   return { state: next, battle: { ...meta.battle, battleCancelled: true }, wingAttackFromRush: meta.wingAttackFromRush };
 }
 
-export function confirmXg4dBeforeBattle(state: GameState, playerId: PlayerId): BeforeResult | null {
+export function skipXg4Attacked(state: GameState, playerId: PlayerId): BeforeResult | null {
   const pending = state.pendingEffectChoice;
-  if (!pending || pending.effectId !== RIDOL_EFFECT_ID || !isXg4dBeforeBattleChoice(pending) || pending.playerId !== playerId) return null;
-  return ridolSend(state, playerId);
-}
-
-export function skipXg4dBeforeBattle(state: GameState, playerId: PlayerId): BeforeResult | null {
-  const pending = state.pendingEffectChoice;
-  if (!pending || !isXg4dBeforeBattleChoice(pending) || pending.playerId !== playerId) return null;
+  if (!pending || !isXg4AttackedChoice(pending) || pending.playerId !== playerId) return null;
   const meta = pending.xg4Meta as unknown as BeforeMeta;
-  const next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: meta.battle.phasePlayerId, log: [...state.log, logFor(state, playerId, pending.sourceCardId ?? "XG4", `${pending.effectId}:skip`)] };
+  const next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: meta.battle.phasePlayerId, log: [...state.log, logFor(state, playerId, "XG4-073", `${WATER_EFFECT_ID}:skip`)] };
   return { state: next, battle: meta.battle, wingAttackFromRush: meta.wingAttackFromRush };
 }
+
+// ---------------------------------------------------------------------------
+// XG4-074 仮面ライダーX【ライドルスティック】（CN: RC）
+// 「これが敵軍Sユニットにアタックするとき、バトルの前にバトル相手のユニットを持ち主のコマンドゾーンに送ってもよい。置けなければ捨札にする。」
+// （atwiki/page-2055）。ライドオフしたターン（RC。docs/rules/07-keywords.md「RC は…ライドオフしたときに発動」）の記録があり、アタックした時点の相手が
+// S ユニットのとき。使うのはカウンターの窓のあと、バトルの前で、送るのはそのときのバトル相手（RS-018 隠流忍術で変わったユニットも。同じ文言の
+// XG2-032 の公式Q&A。rules/beforeBattle.ts）。コマンドゾーンへはほかの「コマンドゾーンに置く」と同じ離場の処理（rules/fieldLeaveQueue.ts）。
+
+const RIDOL_HOOK_ID = "xg4_074";
+const RIDOL_EFFECT_ID = "xg4074_ridol_stick";
 
 XG4_KEYWORDS["XG4-074::ridol"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
   if (!id) return { state, detail: "xg4074:no_source" };
   return { state: addTurnRecord(state, ctx.playerId, XG4_RIDOL_RULE, "XG4-074", { instanceId: id }), detail: "xg4074:rc" };
+};
+
+function ridolRider(state: GameState, battle: PendingBattle): CardInstance | null {
+  const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
+  return attacker && isCard(attacker.cardId, "XG4-074") && fieldNamedTextLive(state, attacker) ? attacker : null;
+}
+
+xg2Hook("beforeBattle", {
+  id: RIDOL_HOOK_ID,
+  onAttack: (state, battle) => {
+    const attacker = ridolRider(state, battle);
+    if (!attacker || !hasTurnRecordFor(state, battle.attackerPlayerId, XG4_RIDOL_RULE, attacker.instanceId)) return false;
+    const attacked = findField(state, battle.defenderPlayerId, battle.defenderInstanceId);
+    return !!attacked && isUnit(state, attacked.cardId) && rk1IsSmallNow(state, attacked);
+  },
+  open: (state, battle) => {
+    const attacker = ridolRider(state, battle);
+    const opp = battleOpponentOf(state, battle);
+    if (!attacker || !opp) return null;
+    return openEffectChoice(
+      { ...state, pendingBattle: undefined },
+      {
+        ...base({ playerId: battle.attackerPlayerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG4-074"),
+        effectId: RIDOL_EFFECT_ID,
+        // 変わったバトル相手が誰かが分かるように、確認だけでなくそのユニットを選んで答える（XG4-033・XG2-032 と同じ）。
+        kind: "select_unit",
+        validInstanceIds: [opp.card.instanceId],
+        selectCount: 1,
+        optional: true,
+        xg4Meta: { battle },
+      },
+    );
+  },
+});
+XG4_SKIPPERS[RIDOL_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const battle = pending.xg4Meta!.battle as PendingBattle;
+  return { state: proceed(resolveBattleLogged(close(state, pending), battle), pending), log: logFor(state, playerId, "XG4-074", `${RIDOL_EFFECT_ID}:skip`) };
+};
+XG4_RESOLVERS[RIDOL_EFFECT_ID] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  const battle = pending.xg4Meta!.battle as PendingBattle;
+  const opp = battleOpponentOf(state, battle);
+  let next = close(state, pending);
+  if (opp) next = moveFieldUnit(next, opp.ownerId, instanceId, battle.phasePlayerId, "command_held");
+  next = resolveBattleLogged(next, { ...battle, battleCancelled: true });
+  return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-074", `${RIDOL_EFFECT_ID}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------

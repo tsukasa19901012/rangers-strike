@@ -41,6 +41,7 @@ import {
 } from "../rm/rm1Effects";
 import { XG2_KIJOU_KEY, XG2_NO_STRIKE_RESTRICTION, XG2_SUIRYU_MARK, type Xg2KijouEntry, xg2FaceDownStacked } from "./xg2Fields";
 import { type ChoiceOutcome, metaOf, ownTurn, registerXg2Choice, registerXg2Keyword, simpleSkipXg2, xg2Hook } from "./xg2Core";
+import { battleOpponentOf } from "../beforeBattle";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -553,23 +554,13 @@ registerXg2Choice(SAIMA_LEAVE_EFFECT_ID, {
 const GYRO_HOOK_ID = "xg2_032";
 const GYRO_EFFECT_ID = "xg2_032_gyro_wapper";
 
-function battleOpponentOf(state: GameState, battle: PendingBattle): { ownerId: PlayerId; card: CardInstance } | null {
-  const id = battle.substituteInstanceId ?? battle.defenderInstanceId;
-  for (const pid of ["player1", "player2"] as const) {
-    const card = findField(state, pid, id);
-    if (card) return { ownerId: pid, card };
-  }
-  return null;
-}
-
 xg2Hook("beforeBattle", {
   id: GYRO_HOOK_ID,
   open: (state, battle) => {
-    if (battle.effectBattle) return null;
     const attacker = findField(state, battle.attackerPlayerId, battle.attackerInstanceId);
     if (!attacker || !isSameCardIdentity(attacker.cardId, "XG2-032")) return null;
     const opp = battleOpponentOf(state, battle);
-    if (!opp || opp.ownerId === battle.attackerPlayerId) return null;
+    if (!opp) return null;
     return openEffectChoice(
       { ...state, pendingBattle: undefined },
       selectOne({ playerId: battle.attackerPlayerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG2-032", GYRO_EFFECT_ID, [opp.card.instanceId], true, { xg2Meta: { battle } }),

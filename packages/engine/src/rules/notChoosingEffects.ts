@@ -10,6 +10,12 @@ export const NOT_CHOOSING_EFFECT_IDS: ReadonlySet<string> = new Set([
   "swan_wing_order",
   "rk286_battle_reset",
   "rk305_special_destroy",
-  // 「バトル相手のユニットをホールド」（XG3-093）。相手はアタックで決まっていて、効果では選ばない。
+  // 「アタックするとき、バトルの前にバトル相手のユニットを…」（rules/beforeBattle.ts）。相手はアタックで決まっていて、効果では選ばない
+  // （atwiki/page-1814・2055 カード評価「ブレイカー持ちにも有効」「…無視して除去できる」）。
+  "xg2_032_gyro_wapper",
+  "xg2_056_crimson_smash",
+  "xg3091_pulse_saber",
   "xg3093_sonic_pressure",
+  "xg4033_freezing_dagger",
+  "xg4074_ridol_stick",
 ]);

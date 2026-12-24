@@ -26,13 +26,8 @@ import { applyXg4cAfterAction, applyXg4cRideOff, openXg4cBattlePhaseStart, resol
 import {
   applyXg4dAfterUnitLeft,
   collectXg4dTurnEndQueue,
-  confirmXg4dBeforeBattle,
-  isXg4dBeforeBattleChoice,
-  openXg4dBeforeBattle,
   openXg4dOnStrike,
   openXg4dTurnEndEntry,
-  resolveXg4dBeforeBattle,
-  skipXg4dBeforeBattle,
   xg4dOnBattleDestroy,
 } from "./xg4dEffects";
 import {
@@ -45,7 +40,6 @@ import {
   openXg4eTurnEndEntry,
   xg4eOnBattleDestroy,
 } from "./xg4eEffects";
-import { isXg4BeforeBattleChoice as isXg4bBeforeBattleChoice, openXg4BeforeBattle as openXg4bBeforeBattle, resolveXg4BeforeBattle as resolveXg4bBeforeBattle, skipXg4BeforeBattle as skipXg4bBeforeBattle } from "./xg4bEffects";
 import { isCard } from "./xg4Common";
 
 export {
@@ -57,34 +51,7 @@ export {
   tryXg4CardEffect,
   XG4_KEYWORD_PREFIX,
 } from "./xg4Common";
-export { xg4DestroyedToDeckInstead, xg4ShuffleInto } from "./xg4dEffects";
-
-type BeforeBattleResult = { state: GameState; battle: PendingBattle; wingAttackFromRush: boolean };
-
-/** アタックするとき、バトルの前の選択（core/applyAction.ts continueAttackAfterDeclaration）。開かなければ null。 */
-export function openXg4BeforeBattle(state: GameState, battle: PendingBattle, wingAttackFromRush: boolean): GameState | null {
-  return openXg4bBeforeBattle(state, battle, wingAttackFromRush) ?? openXg4dBeforeBattle(state, battle, wingAttackFromRush);
-}
-
-export function isXg4BeforeBattleChoice(pending: GameState["pendingEffectChoice"]): boolean {
-  return isXg4bBeforeBattleChoice(pending) || isXg4dBeforeBattleChoice(pending);
-}
-
-/** 選んだ。partial は選択が続く（XG4-073 の1つ目）。 */
-export function resolveXg4BeforeBattle(state: GameState, playerId: PlayerId, instanceId: string): BeforeBattleResult | { partial: GameState } | { error: string } {
-  if (isXg4dBeforeBattleChoice(state.pendingEffectChoice)) return resolveXg4dBeforeBattle(state, playerId, instanceId);
-  return resolveXg4bBeforeBattle(state, playerId, instanceId);
-}
-
-export function skipXg4BeforeBattle(state: GameState, playerId: PlayerId): BeforeBattleResult | null {
-  if (isXg4dBeforeBattleChoice(state.pendingEffectChoice)) return skipXg4dBeforeBattle(state, playerId);
-  return skipXg4bBeforeBattle(state, playerId);
-}
-
-/** 確認（XG4-074）。 */
-export function confirmXg4BeforeBattle(state: GameState, playerId: PlayerId): BeforeBattleResult | null {
-  return confirmXg4dBeforeBattle(state, playerId);
-}
+export { isXg4AttackedChoice, openXg4OnAttacked, resolveXg4Attacked, skipXg4Attacked, xg4DestroyedToDeckInstead, xg4ShuffleInto } from "./xg4dEffects";
 
 /** ストライクしたとき（core/applyAction.ts strike。「ストライクしたとき」の選択と同じ所）。 */
 export function openXg4OnStrike(state: GameState, pending: PendingStrike): GameState {

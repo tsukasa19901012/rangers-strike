@@ -283,6 +283,8 @@ export function battleDefenderBp(
     allyAttackedAuraBpBonus(state, defenderOwner, defenderFound.card) +
     // RK-004 ギギの腕輪・RK-009 二人の世紀王: 「このバトルの間、アタックされたユニットは BP+…」（かわりにバトルするユニットには付かない）。
     (pending.substituteInstanceId ? 0 : (pending.defenderBpBonus ?? 0)) +
+    // XG3-091【パルセイバー】: 「バトル相手のユニットのBPを-2000」（かわりにバトルするユニットにも効く）。
+    (pending.battleOpponentBpBonus ?? 0) +
     // RK-052【音撃打・破砕細石】（rules/rk/rk3UnitEffects.ts）。
     rk3DefenderBattleBonus(state, pending, defenderOwner, defenderFound.card) +
     // RM-030【ダイレオンレーザー】・RM-033 メタルダー ※（rules/rm/rm2Effects.ts）。

@@ -130,7 +130,8 @@ export function metaOf<T extends Xg2Meta>(pending: PendingEffectChoice): T {
 // ほかの処理の場所から呼ぶ効果の登録
 
 type BattlePhaseStartHook = (state: GameState, phasePlayerId: PlayerId) => GameState;
-type BeforeBattleHook = { id: string; open: (state: GameState, pending: PendingBattle) => GameState | null };
+/** onAttack: アタックした時点の発動の条件（無ければいつも）。open: バトルの前に選択を開く（使える相手がいなければ null）。 */
+type BeforeBattleHook = { id: string; onAttack?: (state: GameState, pending: PendingBattle) => boolean; open: (state: GameState, pending: PendingBattle) => GameState | null };
 type StrikeDamageHook = (state: GameState, pending: PendingStrike) => GameState;
 type ComboEnterHook = (state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[]) => GameState;
 type AfterActionHook = (before: GameState, after: GameState) => GameState;
@@ -193,14 +194,22 @@ export function openXg2OnBattlePhaseStart(state: GameState, phasePlayerId: Playe
   return next;
 }
 
+/** アタックした時点で条件を満たした「アタックするとき、バトルの前に」の効果（core/applyAction.ts continueAttackAfterDeclaration）。 */
+export function armBeforeBattle(state: GameState, pending: PendingBattle): string[] {
+  if (pending.effectBattle) return [];
+  return registry().beforeBattle.filter((hook) => hook.onAttack?.(state, pending) ?? true).map((hook) => hook.id);
+}
+
 /**
  * バトルの解決の直前（カウンターの窓のあと。rules/operationCounters.ts resolveBattlePendingCore）: 「アタックするとき、バトルの前に」の選択を開く。
  * 開いたら選択を開いた state を返す（バトルは選択のあとに pending.xg2Asked を付けて解決し直す）。対象外なら null。
  */
 export function tryOpenXg2BattleChoice(state: GameState, pending: PendingBattle): GameState | null {
-  if (pending.battleCancelled) return null;
+  if (pending.battleCancelled || pending.effectBattle) return null;
+  // 記録が無いのは、アタックの途中で保存した古い盤面だけ。いまの盤面で条件を見る。
+  const armed = pending.beforeBattleArmed ?? armBeforeBattle(state, pending);
   for (const hook of registry().beforeBattle) {
-    if (pending.xg2Asked?.includes(hook.id)) continue;
+    if (!armed.includes(hook.id) || pending.xg2Asked?.includes(hook.id)) continue;
     const opened = hook.open(state, { ...pending, xg2Asked: [...(pending.xg2Asked ?? []), hook.id] });
     if (opened) return opened;
   }
