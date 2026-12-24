@@ -61,13 +61,13 @@ const redraw = async (page) => {
   });
   await page.waitForTimeout(700);
 };
-/** A picture of the place once it stops changing (card images arrive one by one). */
-async function settled(page, clip) {
+/** A picture of the place once `ok` holds, or the last one after 15 seconds (card images arrive one by one, and CI draws slowly). */
+async function shot(page, clip, ok) {
   let last = await page.screenshot({ clip });
-  for (let i = 0; i < 20; i++) {
-    await page.waitForTimeout(400);
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(500);
     const next = await page.screenshot({ clip });
-    if (next.equals(last)) return next;
+    if (next.equals(last) && ok(next)) return next;
     last = next;
   }
   return last;
@@ -106,14 +106,15 @@ try {
       p.command = p.command.map((c) => ({ ...c, commandHeld: v }));
     }, [HUMAN, held]);
     if (!touch) await page.mouse.move(2, 2);
-    const upright = await settled(page, clip);
+    const upright = await shot(page, clip, () => true);
     await hold(true);
     await redraw(page);
-    const sideways = await settled(page, clip);
+    const heldRow = await page.evaluate((h) => globalThis.__rsApp.controller.view().gui.rows.find((r) => r.key === `${h}:command`), HUMAN);
+    const sideways = await shot(page, clip, (x) => !x.equals(upright));
     await hold(false);
     await redraw(page);
-    const released = await settled(page, clip);
-    check(`${name}: ホールドしたコマンドは横向きに描かれる`, !upright.equals(sideways));
+    const released = await shot(page, clip, (x) => x.equals(upright));
+    check(`${name}: ホールドしたコマンドは横向きに描かれる`, !upright.equals(sideways), JSON.stringify(heldRow));
     check(`${name}: リリースしたコマンドは元の縦向きに戻る`, upright.equals(released));
 
     // #33
