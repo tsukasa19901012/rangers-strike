@@ -1,4 +1,5 @@
 import { getCardEffect } from "@rangers-strike/cards";
+import type { GameAction } from "../types/actions";
 import type {
   GameState,
   PendingEffectChoice,
@@ -12,7 +13,9 @@ import {
 } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
+import { SHIRON_NOT_UNIT, SHIRON_PASS_PREFIX, SHIRON_PICKED_PREFIX, SHIRON_RUSH_PREFIX } from "../log/shironLightLog";
 import { openEffectChoice } from "./pendingChoices";
+import { recordReveal, revealedCards } from "./revealNotice";
 
 export type ChoiceOutcome =
   | { state: GameState; log?: string; logs?: string[] }
@@ -169,9 +172,19 @@ export function applyShironPickSelect(
   const found = findInZone(owner, "hand", instanceId);
   if (!found) return { error: "invalid_target" };
 
+  // 「自分の手札から相手に1枚選ばせ見せる」: 何が選ばれたかを両プレイヤーに公開し、ログにも書く（利用者の報告 2026-12-24
+  // 「相手が選んだカードが何かわからない」）。選んだ側は次の「公開を確認」の窓で見る。
+  const revealed = recordReveal(state, {
+    playerId: pickerId,
+    ownerId: meta.ownerId,
+    sourceCardId: pending.sourceCardId,
+    effectLabel: "シーロンの光",
+    from: "hand",
+    cards: revealedCards([found.card], "stay"),
+  });
   return {
     state: {
-      ...state,
+      ...revealed,
       pendingEffectChoice: {
         ...pending,
         playerId: pickerId,
@@ -190,7 +203,7 @@ export function applyShironPickSelect(
       "shiron_light",
       pending.sourceCardId,
       state.definitions,
-      "picked",
+      `${SHIRON_PICKED_PREFIX}${cardNameOrId(state, found.card.cardId)}`,
     ),
   };
 }
@@ -218,12 +231,12 @@ export function applyConfirmShironReveal(
     return finishShironLight(
       state,
       pending,
-      cardNameOrId(state, found.card.cardId),
+      `${SHIRON_RUSH_PREFIX}${cardNameOrId(state, found.card.cardId)}`,
       meta.pickedInstanceId,
     );
   }
 
-  return finishShironLight(state, pending, "not_unit");
+  return finishShironLight(state, pending, SHIRON_NOT_UNIT);
 }
 
 function cardNameOrId(state: GameState, cardId: string): string {
@@ -233,4 +246,68 @@ function cardNameOrId(state: GameState, cardId: string): string {
 export function clearShironLightRushTarget(player: PlayerState): PlayerState {
   if (!player.shironLightRushInstanceId) return player;
   return { ...player, shironLightRushInstanceId: undefined };
+}
+
+// ---------------------------------------------------------------------------
+// ラッシュするか決める窓（利用者の依頼 2026-12-24「自分が使った場合、相手がカードを選んだ通知を閉じるではなく、ラッシュする、
+// ラッシュしないの2択にしてその場で決めて進めるようにしたい。ラッシュ対象ではない場合は閉じるでオッケー」）。
+//
+// 相手が公開を確認したあと、選ばれたユニットが今ラッシュできるなら、使ったプレイヤーに開く。選べる手は、窓を閉じた盤面でのその
+// カードのラッシュの手（素材の選び方などの違いも含む）と「ラッシュしない」（skip_effect_choice）。開くのは窓で選ぶプレイヤー
+// （GameState.fusionPickPlayers。CPU 戦の人の側、対人戦の両者）だけで、CPU は今までどおり手札からラッシュするかを自分で決める。
+// 素材を選ぶ途中でやめたら、この窓に戻る。
+
+/** ラッシュするか決める窓。開いていなければ undefined。 */
+export function shironRushDecision(state: GameState): PendingEffectChoice | undefined {
+  const pending = state.pendingEffectChoice;
+  return pending?.kind === "shiron_light" && pending.shironLightMeta?.step === "rush" ? pending : undefined;
+}
+
+/** 窓を閉じた盤面（ラッシュの手を調べる・行うときに使う）。窓が開いていなければそのまま。 */
+export function withoutShironRushDecision(state: GameState): GameState {
+  return shironRushDecision(state) ? { ...state, pendingEffectChoice: undefined } : state;
+}
+
+/** シーロンの光で選ばれたカードをラッシュする手か。 */
+export function isRushOfCard(action: GameAction, playerId: PlayerId, instanceId: string): boolean {
+  if ((action as { playerId?: PlayerId }).playerId !== playerId) return false;
+  if (action.type === "rush") return action.instanceId === instanceId;
+  if (action.type === "begin_zord_setup") return action.zordInstanceId === instanceId;
+  return action.type === "initiate_command_payment" && action.kind === "category_use" && action.sourceInstanceId === instanceId;
+}
+
+/**
+ * 選ばれたユニットを今ラッシュできるなら、ラッシュするか決める窓を開く。`legalOf` は合法手（core/legalActions.ts getLegalActions）。
+ * 窓で選ぶプレイヤーでない・ほかの選択が開いている・ラッシュできないときは、そのまま返す。
+ */
+export function openShironRushDecision(state: GameState, ownerId: PlayerId, legalOf: (state: GameState) => readonly GameAction[]): GameState {
+  if (!state.fusionPickPlayers?.includes(ownerId) || state.winner || state.phase !== "rush") return state;
+  if (state.pendingEffectChoice || state.pendingZordSetup || state.pendingCommandPayment) return state;
+  const picked = state.players[ownerId].shironLightRushInstanceId;
+  if (!picked || !legalOf(state).some((a) => isRushOfCard(a, ownerId, picked))) return state;
+  return openEffectChoice(state, {
+    playerId: ownerId,
+    effectId: "shiron_light",
+    sourceCardId: "RS-013",
+    kind: "shiron_light",
+    phasePlayerId: ownerId,
+    validInstanceIds: [],
+    viewedInstanceIds: [picked],
+    optional: true,
+    shironLightMeta: { step: "rush", ownerId, operationInstanceId: "", pickedInstanceId: picked },
+  });
+}
+
+/** 「ラッシュしない」: シーロンの光で出すのをやめる（手札に残る）。 */
+export function declineShironRush(state: GameState): { state: GameState; log: string } | null {
+  const pending = shironRushDecision(state);
+  if (!pending) return null;
+  const ownerId = pending.playerId;
+  const owner = state.players[ownerId];
+  const card = owner.hand.find((c) => c.instanceId === owner.shironLightRushInstanceId);
+  const closed = withoutShironRushDecision(state);
+  return {
+    state: { ...closed, ...updatePlayer(closed, ownerId, clearShironLightRushTarget(owner)) },
+    log: buildLogEntry(ownerId, "shiron_light", "RS-013", state.definitions, `${SHIRON_PASS_PREFIX}${card ? cardNameOrId(state, card.cardId) : ""}`),
+  };
 }

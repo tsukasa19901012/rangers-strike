@@ -38,7 +38,7 @@ export const ACTION_LABELS: Record<string, string> = {
   draw: "ドロー",
   end_phase: "フェイズ終了",
   five_tech_intercept: "ファイブテクノロジー",
-  hidora_egg: "ヒドラの卵",
+  hidora_egg: "ヒドラー兵の卵を発動する",
   hold_for_wing: "ウイングのためホールド",
   initiate_command_payment: "コマンドを支払って使う",
   mount_ride: "ライドしてバトルへ",
@@ -67,7 +67,7 @@ export const ACTION_LABELS: Record<string, string> = {
   rush: "ラッシュ",
   select_morph_unit: "モーフするユニット",
   self_rush_from_zone: "自身をラッシュ",
-  shiron_light: "シロンの光",
+  shiron_light: "発動する",
   skip_bonus_draw: "追加ドローしない",
   skip_effect_choice: "選ばない",
   strike: "ストライク",
@@ -301,6 +301,8 @@ export function revealSummary(state: GameState, reveal: RevealNoticeLike, labels
     const verb = reveal.cards.every((c) => c.destination === "discard") ? "捨札にした" : "オモテにした";
     return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}のウラ向きのカードを${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}`;
   }
+  // 相手の手札から選んだカードを見せた（RS-013 シーロンの光・RK-276・RS-594）: 「CPUがあなたの手札から1枚選んだ（シーロンの光）」。
+  if (reveal.from === "hand" && reveal.ownerId !== reveal.playerId) return `${actor}が${owner}手札から${reveal.cards.length}枚選んだ${label ? `（${label}）` : ""}`;
   // 山札の中から選んで見せた（「…を1枚選び、相手に見せてから手札に加える」）: 「CPUが山札から1枚選んで見せた（デネブキャンディー）」。
   const verb = reveal.from === "deck" ? "選んで見せた" : "オモテにした";
   return `${actor}が${owner}${REVEAL_FROM[reveal.from] ?? reveal.from}から${reveal.cards.length}枚${verb}${label ? `（${label}）` : ""}${declared}`;

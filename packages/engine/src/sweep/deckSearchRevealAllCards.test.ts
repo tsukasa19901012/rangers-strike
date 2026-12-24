@@ -84,7 +84,7 @@ const HAND_SHOW = /手札(から|を)[^。]*?(選び|選ばせ)、?(相手に)?�
 const HAND_SHOW_ELSEWHERE: Record<string, string> = {
   "RK-080": "重ねたカードは常駐置き場でオモテ（公開）",
   "RK-082": "重ねたカードは常駐置き場でオモテ（公開）",
-  "RS-013": "シロンの光の窓を相手にも出す（rules/shironLight.ts）",
+  "RS-013": "シーロンの光の窓を相手にも出す（rules/shironLight.ts）",
   "RS-365": "rules/empireDominion.ts で手札すべてを記録",
   "SR-006": "見せたカードは効果の対象として場に出る",
   "XG2-059": "rules/xg2/xg2cEffects.ts で手札すべてを記録",

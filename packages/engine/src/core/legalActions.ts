@@ -64,7 +64,7 @@ import {
   countReleasedCommands,
   mustEnterBattleBeforePhaseEnd,
 } from "../rules/restrictions";
-import { canInitiateShironLight, isShironLightRushTarget } from "../rules/shironLight";
+import { canInitiateShironLight, isRushOfCard, isShironLightRushTarget, withoutShironRushDecision } from "../rules/shironLight";
 import {
   canActivateResidentOperation,
   listResidentActivationEffects,
@@ -1762,6 +1762,11 @@ function appendEffectChoiceActions(
       actions.push({ type: "confirm_shiron_reveal", playerId });
       return;
     }
+    // ラッシュするか決める窓（rules/shironLight.ts）: 選ばれたカードのラッシュの手（「ラッシュしない」は任意の選択の見送り）。
+    if (pending.shironLightMeta?.step === "rush") {
+      const picked = pending.shironLightMeta.pickedInstanceId!;
+      actions.push(...getLegalActions(withoutShironRushDecision(state)).filter((a) => isRushOfCard(a, playerId, picked)));
+    }
     return;
   }
 
@@ -2810,7 +2815,9 @@ export function getFusionPickActions(state: GameState): Extract<GameAction, { ty
   return fusionPickActionsFrom(state, getLegalActions(state));
 }
 
-export function isLegalAction(state: GameState, action: GameAction): boolean {
+export function isLegalAction(input: GameState, action: GameAction): boolean {
+  // シーロンの光のラッシュするか決める窓では、ラッシュの手は窓を閉じた盤面で確かめる（rules/shironLight.ts）。
+  const state = action.type === "skip_effect_choice" ? input : withoutShironRushDecision(input);
   if (isLegalActionBase(state, action)) return true;
   // RS-359【最後の手段】: 山札の候補を加えればラッシュを始められる（rules/legend1/icyLastResort.ts）。
   return icyStateForAction(state, action, isLegalActionBase) !== null;

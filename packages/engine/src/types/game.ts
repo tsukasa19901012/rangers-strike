@@ -656,11 +656,14 @@ export type EffectChoiceKind =
   | "pick_effect_branch";
 
 export type ShironLightMeta = {
-  step: "pick" | "reveal";
+  /** pick: 相手が選ぶ／reveal: 相手が公開を確認する／rush: 使ったプレイヤーが、選ばれたユニットをラッシュするか決める（人の側だけ）。 */
+  step: "pick" | "reveal" | "rush";
   ownerId: PlayerId;
   operationInstanceId: string;
   pickedInstanceId?: string;
   audiencePlayerIds?: PlayerId[];
+  /** reveal の次に rush の窓が開く（UI は、選ばれたカードの通知をその窓にまとめる）。 */
+  rushNext?: true;
 };
 
 /** DSL choose 解決後に続行する primitive 列。 */

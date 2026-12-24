@@ -259,6 +259,15 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: sourceText(choice.sourceCardId),
     };
   }
+  // RS-013 シーロンの光: 相手が選んだユニットをラッシュするか決める（engine rules/shironLight.ts）。
+  if (choice?.kind === "shiron_light" && choice.shironLightMeta?.step === "rush") {
+    return {
+      actor: who(choice.playerId),
+      title: `相手が「${instanceName(state, choice.shironLightMeta.pickedInstanceId ?? "", index)}」を選んだ（シーロンの光）: ラッシュするか決める`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(choice.sourceCardId),
+    };
+  }
   // 「相手の手札を見て…」で選べるカードがなかった: 相手の手札を見るだけの窓（engine rules/deckLook.ts handLookChoice）。
   if (choice?.effectId === "hand_look") {
     return {

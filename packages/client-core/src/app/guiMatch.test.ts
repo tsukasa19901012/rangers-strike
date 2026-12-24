@@ -2197,3 +2197,136 @@ describe("ウイングのホールドの後、バトルエリアに出たとき�
     expect(app.view().gui!.popup?.title).toBe("ジェットラスがウイングでアタック");
   });
 });
+
+// 利用者の報告（2026-12-24）: 「シーロンの光をタップした時、シロンの光となってるから、発動するとかの文言に変えて。また、相手が選んだ
+// カードが何かわからないから、通知するようして、ログに書いて」。
+describe("RS-013 シーロンの光", () => {
+  const PICKED = "XG6-020"; // アルティメットダイボウケン（CPU は必要パワーと BP の大きいユニットを選ぶ）
+  function shironBoard(owner: "player1" | "player2"): AppController {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf8")))!;
+    const s = payload.state;
+    const other = owner === "player1" ? "player2" : "player1";
+    s.phase = "rush";
+    s.activePlayer = owner;
+    s.players[owner] = { ...s.players[owner], hand: [{ instanceId: `${PICKED}-91`, cardId: PICKED }, { instanceId: "RS-124-92", cardId: "RS-124" }], operation: [{ instanceId: "RS-013-90", cardId: "RS-013" }] };
+    s.players[other] = { ...s.players[other], operation: [] };
+    app.startSharedMatch(payload);
+    return app;
+  }
+  const titleOf = (gui: GuiView) => gui.dialog!.titleLines.map((l) => l.text).join("");
+
+  const ULT = `${PICKED}-91`;
+  /** CPU が選び終えて、次の窓が出るまで進める。 */
+  function useShiron(app: AppController): GuiView {
+    app.dispatch(input.openCards(["RS-013-90"], "自分の常駐", { x: 0, y: 0, w: 40, h: 40 }));
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    expect(rows.some((t) => t.includes("シロンの光"))).toBe(false);
+    const verb = rows.findIndex((t) => t.startsWith("発動する"));
+    expect(verb).toBeGreaterThanOrEqual(0);
+    app.dispatch(input.select(verb, true));
+    for (let i = 0; i < 20 && !app.view().gui!.dialog; i++) app.tick();
+    return app.view().gui!;
+  }
+  /** アルティメットダイボウケンを手札の素材で出せる盤面（XG4-008 メガシルバー【I.N.E.T.特別開発班チーフ】）。 */
+  function rushableBoard(copies = 1): AppController {
+    const app = shironBoard("player1");
+    const state = app.session!.state as { players: Record<string, Record<string, unknown[]>> };
+    const me = state.players.player1!;
+    const card = (instanceId: string, cardId: string) => ({ instanceId, cardId });
+    me.hand = [card(ULT, PICKED), ...Array.from({ length: copies }, (_, i) => card(`XG6-019-8${i}`, "XG6-019")), card("XG6-006-70", "XG6-006")];
+    me.rush = [card("XG4-008-71", "XG4-008")];
+    me.battle = [];
+    me.command = [{ ...card("PR-001-72", "PR-001"), commandHeld: false } as never, { ...card("PR-001-73", "PR-001"), commandHeld: false } as never];
+    me.power = Array.from({ length: 10 }, (_, i) => card(`PR-001-6${i}`, "PR-001"));
+    app.session!.version++;
+    return app;
+  }
+  const buttonsOf = (gui: GuiView) => gui.dialog!.buttons.map((b) => b.text);
+
+  it("自分が使う: 選ばれたユニットをラッシュできるときは、通知の窓が「ラッシュする／ラッシュしない」の2択になる", () => {
+    const app = rushableBoard();
+    const gui = useShiron(app);
+    expect(titleOf(gui)).toContain("相手が「アルティメットダイボウケン」を選んだ（シーロンの光）");
+    expect(gui.dialog!.cards.map((c) => [c.instanceId, c.kind])).toEqual([[ULT, "unit"]]);
+    expect(buttonsOf(gui)).toEqual(["ラッシュする", "ラッシュしない"]);
+    pressDialogButton(app, "ラッシュする");
+    const me = app.session!.state.players.player1;
+    expect(me.rush.map((c) => c.instanceId)).toContain(ULT);
+    expect(me.discard.map((c) => c.cardId)).toEqual(expect.arrayContaining(["XG6-019", "XG6-006"]));
+    expect(app.session!.log.join("\n")).toContain("CPUが「シーロンの光」であなたの手札から「アルティメットダイボウケン」を選んだ");
+  });
+
+  it("「ラッシュしない」を選ぶと手札に残り、シーロンの光では出せなくなって先に進む", () => {
+    const app = rushableBoard();
+    useShiron(app);
+    pressDialogButton(app, "ラッシュしない");
+    const state = app.session!.state;
+    expect(state.pendingEffectChoice).toBeUndefined();
+    expect(state.players.player1.hand.map((c) => c.instanceId)).toContain(ULT);
+    expect(state.players.player1.shironLightRushInstanceId).toBeUndefined();
+    expect(app.session!.log.join("\n")).toContain("あなたは「シーロンの光」で「アルティメットダイボウケン」をラッシュしなかった");
+  });
+
+  it("素材の選び方が2通り以上あるときは「ラッシュする」で素材の窓が開き、やめると2択に戻る", () => {
+    const app = rushableBoard(2);
+    useShiron(app);
+    pressDialogButton(app, "ラッシュする");
+    expect(app.session!.state.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
+    pressDialogButton(app, "選ばない");
+    expect(buttonsOf(app.view().gui!)).toEqual(["ラッシュする", "ラッシュしない"]);
+    pressDialogButton(app, "ラッシュする");
+    const ids = app.view().gui!.dialog!.cards.map((c) => c.instanceId);
+    app.dispatch(input.select(ids.indexOf("XG6-019-81"), true));
+    app.dispatch(input.select(ids.indexOf("XG6-006-70"), true));
+    pressDialogButton(app, "選択を確定");
+    expect(app.session!.state.players.player1.rush.map((c) => c.instanceId)).toContain(ULT);
+    expect(app.session!.state.players.player1.discard.map((c) => c.instanceId)).toContain("XG6-019-81");
+  });
+
+  it("ラッシュできないカードなら、選ばれたカードを「閉じる」の窓で見せるだけで、閉じるまで CPU は進まない", () => {
+    const app = shironBoard("player1");
+    const gui = useShiron(app);
+    expect(titleOf(gui)).toBe("CPUがあなたの手札から1枚選んだ（シーロンの光）");
+    expect(gui.dialog!.cards.map((c) => c.instanceId)).toEqual([ULT]);
+    expect(buttonsOf(gui)).toEqual(["閉じる"]);
+    const version = app.session!.version;
+    for (let i = 0; i < 5; i++) app.tick();
+    expect(app.session!.version).toBe(version);
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 10 && app.session!.state.pendingEffectChoice; i++) app.tick();
+    expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+  });
+
+  it("CPU が使う: 自分が選んだカードは「公開を確認」の窓で見せ、同じカードの窓を重ねない", () => {
+    const app = shironBoard("player2");
+    for (let i = 0; i < 20 && app.session!.state.pendingEffectChoice?.kind !== "shiron_light"; i++) app.tick();
+    expect(app.session!.state.pendingEffectChoice?.shironLightMeta?.step).toBe("pick");
+    app.dispatch(input.select(0, true));
+    expect(app.session!.state.pendingEffectChoice?.shironLightMeta?.step).toBe("reveal");
+    const gui = app.view().gui!;
+    expect(gui.dialog!.buttons.map((b) => b.text)).toContain("公開を確認");
+    // 選んだカードだけがオモテで見える（残りの手札は出さない）。
+    expect(gui.dialog!.cards.map((c) => [c.instanceId, c.kind])).toEqual([[`${PICKED}-91`, "unit"]]);
+    pressDialogButton(app, "公開を確認");
+    expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+    expect(app.session!.log.join("\n")).toContain("あなたが「シーロンの光」でCPUの手札から「アルティメットダイボウケン」を選んだ");
+  });
+
+  // 上の窓を直したときに見つけた同じ描き方: 見ないで選ぶ相手の手札が、選べる枚数に達すると残りだけオモテで見えていた。
+  it("RS-594 ガンパード: 相手の手札を3枚チェックしても、残りの手札は裏向きのまま", () => {
+    const app = shironBoard("player1");
+    const state = app.session!.state as { pendingEffectChoice?: unknown; players: Record<string, { hand: unknown[] }> };
+    const ids = ["RS-124-81", "RS-124-82", "RS-124-83", "RS-124-84"];
+    state.players.player2!.hand = ids.map((instanceId) => ({ instanceId, cardId: "RS-124" }));
+    state.pendingEffectChoice = {
+      playerId: "player1", effectId: "rs594_gunpard_gun", sourceCardId: "RS-594", sourceInstanceId: "RS-594-80", kind: "select_hand", phasePlayerId: "player1",
+      validInstanceIds: ids, selectedInstanceIds: [], selectCount: 3, optional: true, set8dMeta: { selected: [], maxCount: 3, ownerId: "player2" },
+    };
+    app.session!.version++;
+    for (const row of [0, 1, 2]) app.dispatch(input.select(row, true));
+    const cards = app.view().gui!.dialog!.cards;
+    expect(cards.filter((c) => c.checked)).toHaveLength(3);
+    expect(cards.map((c) => c.kind)).toEqual(ids.map(() => "hidden"));
+  });
+});

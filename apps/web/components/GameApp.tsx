@@ -445,6 +445,8 @@ export function GameApp() {
     const reveal = pickNewReveal(state, prevRevealSeqRef.current);
     if (!reveal) return;
     prevRevealSeqRef.current = reveal.seq;
+    // RS-013 シーロンの光で自分が選んだカードは「公開」の窓（ShironLightModal）で見せるので、同じカードの通知は重ねない。
+    if (state.pendingEffectChoice?.kind === "shiron_light" && state.pendingEffectChoice.playerId === HUMAN_PLAYER) return;
     setRevealNotice(reveal);
   }, [state, state?.lastReveal]);
 
@@ -2279,6 +2281,7 @@ export function GameApp() {
   const showShironLightModal =
     isHumanShironInvolved &&
     !needsEffectHoldPayment(pendingChoice) &&
+    !revealNotice &&
     !showEffectNotice;
 
   const isSagasRevealAudience =
