@@ -401,7 +401,8 @@ describe("XG7-037 仮面ライダーカイザ×仮面ライダーファイズ", 
     expect(choiceIds(s)).toEqual(expect.arrayContaining(["TST-OP:h1", "XG6-060:t", "__none__"]));
     s = resolveAll(pick(s, "TST-OP:h1"), ["SPEC-E3000:a"]);
     expect(zoneOf(s, "player1", "TST-OP:h1")).toBe("command");
-    expect(bpOf(s, "player2", "SPEC-E3000:a")).toBe(0);
+    // BP-1500 が2回で BP0 になり、撃破されて捨札にある（場を離れたので BP- の印は残らない）。
+    expect(zoneOf(s, "player2", "SPEC-E3000:a")).toBe("discard");
   });
 
   it("XG7-037: 【紅と金】タカカンを手札に戻さなければ（コマンドゾーンが5枚のまま）2回目は出ない（出典: 一般ルール「コマンドゾーンに置けるカードは5枚まで」）", () => {

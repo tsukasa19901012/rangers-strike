@@ -26,6 +26,24 @@ export function turnPlayerOf(state: Pick<GameState, "activePlayer" | "pendingStr
 }
 
 /**
+ * 開いた窓の phasePlayerId と、窓がないときの activePlayer を、ターンプレイヤー turnPlayer にそろえる。
+ *
+ * 「バトルエリアに出たとき」の効果は、ふつう自分のターンに出たものとして作られているので、選択や窓の phasePlayerId と activePlayer が
+ * 出たユニットの持ち主になる。相手のターンに出たユニット（RK-087 ゼクトマイザー等）では、そのままだと処理のあとにターンが持ち主に移って
+ * しまう（2026-12-24: RS-115 ウルザード等を出すと、相手のバトルフェイズになった）。
+ */
+export function keepTurnPlayer(state: GameState, turnPlayer: PlayerId): GameState {
+  let next = state;
+  for (const key of ["pendingEffectChoice", "pendingLeave", "pendingRegister", "pendingRideOffChoice", "pendingEffectRush", "pendingMorph", "pendingRush"] as const) {
+    const pending = next[key] as { phasePlayerId: PlayerId } | undefined;
+    if (pending && pending.phasePlayerId !== turnPlayer) next = { ...next, [key]: { ...pending, phasePlayerId: turnPlayer } };
+  }
+  // ダメージの支払い等、ターンプレイヤーを書いていない窓が開いていれば、応答する側の activePlayer をそのままにする。
+  const open = Object.entries(next).some(([key, v]) => key.startsWith("pending") && v != null && !(Array.isArray(v) && v.length === 0));
+  return open || next.activePlayer === turnPlayer ? next : { ...next, activePlayer: turnPlayer };
+}
+
+/**
  * ラッシュ反応窓（pendingRush）で応答するプレイヤー（ターンプレイヤーの相手。R-CTR-01）。
  * 相手の効果で出された自軍ユニット（RS-284【スワンウィング】）には持ち主が応答する。
  */

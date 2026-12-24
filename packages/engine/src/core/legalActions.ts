@@ -1445,7 +1445,7 @@ function appendEffectChoiceActions(
 
   if (isXg4ChoiceEffect(pending.effectId)) {
     // クロスギャザー ザ・ジェットアクセル XG4-001〜XG4-102 の選択（rules/xg4/xg4Effects.ts）。候補はモジュール側で絞り込み済み。
-    for (const instanceId of pending.validInstanceIds) actions.push({ type: "resolve_effect_choice", playerId, instanceId });
+    for (const instanceId of choiceIds) actions.push({ type: "resolve_effect_choice", playerId, instanceId });
     if (canConfirmXg4Choice(pending) && !actions.some((a) => a.type === "confirm_effect_choice")) actions.push({ type: "confirm_effect_choice", playerId });
     return;
   }

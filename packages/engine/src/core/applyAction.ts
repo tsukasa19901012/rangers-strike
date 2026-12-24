@@ -1702,6 +1702,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = noteIntermediateEffectStep(state, next, action);
   // 結果を書けなかった選択の最後の行には、選んだ公開カードを書く（log/effectStep.ts）。
   if (applyActionDepth === 0) next = noteFinalEffectTarget(state, next, action);
+  // R-ZONE-04: 後処理で場を離れたカード（出てすぐ BP0 で撃破された RS-267 等・アタックの続きで撃破された相手）の「このターン」の印・場だけの値も消す。
+  if (applyActionDepth === 0) next = dropUnitTurnMarksOffField(clearRegisterHoldOffField(next));
   // 途中で通ったゾーン・バトルエリアの印は、このアクションの後処理だけで使う（rules/zoneTransits.ts）。
   if (applyActionDepth === 0) next = clearZoneTransits(next);
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。

@@ -10,7 +10,6 @@ import { sizeBeforeLeaving } from "../traitsBeforeLeaving";
 import { battleNeighbors } from "../battleLine";
 import { isUnitNow } from "../unitNow";
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
-import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
@@ -25,6 +24,7 @@ import { promoteDeferredBattleEntry } from "../battleEntry";
 import { recordSUnitRecoveredFromDiscardToHand } from "../turnRecoveryTracking";
 import { openEffectChoice, requestDrawFromDeck } from "../pendingChoices";
 import { hasSeabedSurvey } from "../legend2/fieldEffects";
+import { deferFieldLeaveForStay, sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { patchPlayer } from "../playerPatches";
 import { shuffleCards } from "../errataCardEffects";
 import { startGenericEnemyUnitChoice } from "../rs/rsCatchallChoices";
@@ -468,9 +468,17 @@ function applySurgingWater(state: GameState, ctx: GrantKeywordContext): GrantKey
 CHOICE_RESOLVERS[SURGING_WATER_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
-  const targets = surgingWaterTargets(state, playerId);
+  const chosen = surgingWaterTargets(state, playerId);
+  // 「ユニットでなくなるとき…その場に留まる」効果があるユニットは、留まるかを聞いてから戻す（rules/fieldLeaveQueue.ts）。
+  let next = close(state, pending);
+  const targets: CardInstance[] = [];
+  for (const card of chosen) {
+    const deferred = deferFieldLeaveForStay(next, enemyId, card.instanceId, pending.phasePlayerId, "deck_bottom", { shuffleDeck: true });
+    if (deferred) next = deferred;
+    else targets.push(card);
+  }
   const ids = new Set(targets.map((c) => c.instanceId));
-  let next = patchPlayer(close(state, pending), enemyId, (p) => ({
+  next = patchPlayer(next, enemyId, (p) => ({
     ...p,
     rush: p.rush.filter((c) => !ids.has(c.instanceId)),
     deck: shuffleCards([...p.deck, ...targets.map(stripForZone)]),
@@ -488,7 +496,7 @@ CHOICE_RESOLVERS[SURGING_WATER_EFFECT_ID] = (state, playerId) => {
     });
     next = { ...left.state, log: [...left.state.log, ...left.logs] };
   }
-  const log = logFor(state, playerId, "RS-681", `${SURGING_WATER_EFFECT_ID}:${targets.map((c) => cardName(state.definitions, c.cardId)).join("、")}`);
+  const log = logFor(state, playerId, "RS-681", `${SURGING_WATER_EFFECT_ID}:${chosen.map((c) => cardName(state.definitions, c.cardId)).join("、")}`);
   return { state: proceed(next, pending), log };
 };
 CHOICE_SKIPPERS[SURGING_WATER_EFFECT_ID] = simpleSkip();
@@ -703,43 +711,15 @@ CHOICE_RESOLVERS[SPADE_ARTS_EFFECT_ID] = (state, playerId, instanceId) => {
 };
 CHOICE_SKIPPERS[SPADE_ARTS_EFFECT_ID] = simpleSkip();
 
-/** 敵軍のユニットを持ち主のコマンドゾーンにホールド状態で置く（置けなければ捨札）。 */
-function placeInOwnerCommand(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
-  const found = findField(state, ownerId, instanceId);
-  if (!found) return state;
-  const owner = state.players[ownerId];
-  const toCommand = owner.command.length < COMMAND_ZONE_MAX;
-  const moved = patchPlayer(state, ownerId, (p) => ({
-    ...p,
-    [found.zone]: p[found.zone].filter((c) => c.instanceId !== instanceId),
-    command: toCommand ? [...p.command, { ...stripForZone(found.card), commandHeld: true }] : p.command,
-    discard: [...p.discard, ...(toCommand ? [] : [stripForZone(found.card)]), ...(found.card.stackedCards ?? []).map(stripForZone)],
-  }));
-  const left = emitUnitLeftZoneAndResolve(moved, {
-    ownerPlayerId: ownerId,
-    instanceId,
-    cardId: found.card.cardId,
-    fromZone: found.zone,
-    toZone: toCommand ? "command" : "discard",
-    phasePlayerId,
-    destroyed: false,
-  });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
-}
-
 CHOICE_RESOLVERS[SPADE_ARTS_RUSH_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
   const first = pending.selectedInstanceIds?.[0];
-  let next = close(state, pending);
-  const names: string[] = [];
-  for (const id of [first, instanceId]) {
-    if (!id) continue;
-    const found = findField(next, enemyId, id);
-    if (!found) continue;
-    names.push(cardName(state.definitions, found.card.cardId));
-    next = placeInOwnerCommand(next, enemyId, id, pending.phasePlayerId);
-  }
+  const closed = close(state, pending);
+  const picked = [first, instanceId].filter((id): id is string => !!id && !!findField(closed, enemyId, id));
+  const names = picked.map((id) => cardName(state.definitions, findField(closed, enemyId, id)!.card.cardId));
+  // 「その場に留まる」効果・チェイスの機会を出すため、離場の共通処理を通す（rules/fieldLeaveQueue.ts）。
+  const next = sendFieldCardsToCommandHeld(closed, enemyId, picked, pending.phasePlayerId);
   return { state: proceed(next, pending), log: logFor(state, playerId, "RS-690", `${SPADE_ARTS_EFFECT_ID}:${names.join("、")}`) };
 };
 

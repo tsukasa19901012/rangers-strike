@@ -295,7 +295,8 @@ function putEnemyRushIntoBattle(state: GameState, ownerId: PlayerId, instanceId:
   if (!card) return state;
   const ready = autoHoldForBattleEntry(state, ownerId, card);
   if (!ready) return state;
-  const prepared: GameState = { ...state, players: { ...state.players, [ownerId]: ready } };
+  // 出るための支払い（RS-165 の手札2枚等）も、効果の結果のログに残す（core/helpers.ts updatePlayer）。
+  const prepared: GameState = { ...state, ...updatePlayer(state, ownerId, ready) };
   if (!canMoveUnitToBattle(prepared, ownerId, card, "rush")) return state;
   const moved = clearEffectBattleEntryWindows({
     ...ready,

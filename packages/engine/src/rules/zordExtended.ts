@@ -123,14 +123,13 @@ export function needsOpponentDrawCost(
   return Boolean(condition && isOpponentDrawCondition(condition.conditionId));
 }
 
+/**
+ * 「自軍エリアに「X」がある」（RM-023 スクーパー）・「自軍「X」がある」（XG6-011 タイタンボーイ）の X を探す場所。
+ * 自軍エリアはラッシュエリアとバトルエリア。コマンドゾーン・パワーゾーン・オペレーションのカードは場にないので数えない
+ * （2026-12-24: コマンドゾーン等にあるだけでラッシュできた）。
+ */
 function selfFieldCards(player: PlayerState): CardInstance[] {
-  return [
-    ...player.rush,
-    ...player.battle,
-    ...player.command,
-    ...player.power,
-    ...player.operation,
-  ];
+  return [...player.rush, ...player.battle];
 }
 
 function countFieldUnits(state: StateGateContext): number {
