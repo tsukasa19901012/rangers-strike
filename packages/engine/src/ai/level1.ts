@@ -5,6 +5,7 @@ import { effectiveBp, getDefinition } from "../core/catalog";
 import { applyAction } from "../core/applyAction";
 import { getLegalActions, getPriorityWindowPlayerId } from "../core/legalActions";
 import { opponent, rushReactorId } from "../core/helpers";
+import { isMidMultiPick } from "../rules/singleUseConfirm";
 import { damagePaymentChoosingPlayer } from "../rules/damagePayment";
 import { strikeDamageFor } from "../rules/combo";
 import {
@@ -691,8 +692,9 @@ function pickCpuActionInner(
       // 「～してもよい」の確認（confirm_effect_choice）も「行う」の手として比べる（以前は候補に無く、一度も選ばれなかった）。
       const pay = actions.filter((a) => a.type === "resolve_effect_choice" || a.type === "confirm_effect_choice");
       const skip = actions.find((a) => a.type === "skip_effect_choice");
-      if (pay.length > 0 && skip) {
-        const searched = pickBestBySearch(state, playerId, [...pay, skip], simShallow());
+      // 「好きな枚数選ぶ」の途中には見送りが無い（rules/singleUseConfirm.ts）ので、続けて選ぶ手と確定を比べる。
+      if (pay.length > 0 && (skip || isMidMultiPick(pending))) {
+        const searched = pickBestBySearch(state, playerId, skip ? [...pay, skip] : pay, simShallow());
         if (searched) return searched;
       }
     }

@@ -6,7 +6,8 @@
  * （rules/singleUseConfirm.ts）。
  *
  * 「好きな枚数選ぶ」の途中の「選択を確定」と「選ぶのを終える」（XG7-051 は「決定」）も同じ形で、同じ日の指示で「選択を確定」だけにした。
- * どちらも、出さなくなった手は、前の記録と、窓が開いたままの対戦のために今も受け付ける。
+ * 1枚選んだあとの「選ばない」も、押すと選んだカードに効果が出る同じ処理だったので、続けて「選ばないも消して」との指示で消した。
+ * どれも、出さなくなった手は、前の記録と、窓が開いたままの対戦のために今も受け付ける。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
 import { describe, expect, it } from "vitest";
@@ -36,6 +37,7 @@ const ready: Tweak = (s) => {
 /** ログの言葉だけは「選択：使う」の有無で違うので、盤面だけを比べる。 */
 const board = (s: GameState) => JSON.stringify({ ...s, log: undefined, definitions: undefined });
 const isResolve = (a: GameAction): a is Extract<GameAction, { type: "resolve_effect_choice" }> => a.type === "resolve_effect_choice";
+const isSkip = (a: GameAction) => a.type === "skip_effect_choice";
 const isConfirm = (a: GameAction) => a.type === "confirm_effect_choice";
 
 /** 確定と、カードではない選択肢（"accept"・効果の id・選び終える疑似 ID）が両方あり、結果が同じ。 */
@@ -141,16 +143,24 @@ function opened(id: string, effectId: string, when: "rush" | "enter"): GameState
 
 describe("同じ結果の手を2つ出さない", () => {
   for (const [id, name, effectId, token] of MULTI) {
-    it(`${id} ${name}: 1枚選んだあとは確定だけで、選び終える手も同じ結果で受け付ける`, () => {
+    it(`${id} ${name}: 1枚選んだあとは確定だけで、選び終える手と見送りも同じ結果で受け付ける`, () => {
       const s = halfPicked(id, effectId);
       const actions = getLegalActions(s);
       expect(actions.filter(isConfirm)).toHaveLength(1);
       expect(actions.filter(isResolve).map((a) => a.instanceId)).not.toContain(token);
       expect(actions.filter(isResolve).length).toBeGreaterThan(0);
+      expect(actions.filter(isSkip)).toEqual([]);
       const confirmed = applyAction(s, actions.find(isConfirm)!);
       const ended = applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: token });
       expect(confirmed.ok && ended.ok).toBe(true);
       expect(board(ended.state)).toBe(board(confirmed.state));
+      const skipped = applyAction(s, { type: "skip_effect_choice", playerId: "player1" });
+      expect(skipped.ok).toBe(true);
+      expect(board(skipped.state)).toBe(board(confirmed.state));
+      expect(applyAction(s, { type: "skip_effect_choice", playerId: "player2" }).ok).toBe(false);
+      // 1枚も選んでいないときの「選ばない」は残す（XG6-050 は1枚は選ぶ効果なので、ここでは任意の印だけを見る）。
+      const fresh: GameState = { ...s, pendingEffectChoice: { ...s.pendingEffectChoice!, selectedInstanceIds: [], mayConfirm: undefined, validInstanceIds: actions.filter(isResolve).map((a) => a.instanceId) } };
+      expect(getLegalActions(fresh).filter(isSkip)).toHaveLength(1);
       expect(applyAction(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: token }).ok).toBe(false);
     });
   }
