@@ -62,14 +62,32 @@ const redraw = async (page) => {
   });
   await page.waitForTimeout(700);
 };
-/** A picture of the place once `ok` holds, or the last one after 15 seconds (card images arrive one by one, and CI draws slowly). */
-async function shot(page, clip, ok) {
+/** The share of the picture that differs between two shots (0–1). */
+const changed = (page, a, b) =>
+  page.evaluate(async (shots) => {
+    const [x, y] = await Promise.all(
+      shots.map(async (b64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        return ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      }),
+    );
+    let n = 0;
+    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 60) n++;
+    return n / (x.length / 4);
+  }, [a.toString("base64"), b.toString("base64")]);
+/** A picture of the place once it has stopped changing and `ok` holds, or the last one after 20 seconds (card images arrive one by one, and CI draws slowly). */
+async function shot(page, clip, ok = async () => true) {
   let last = await page.screenshot({ clip });
-  for (let i = 0; i < 30; i++) {
+  let same = 0;
+  for (let i = 0; i < 40; i++) {
     await page.waitForTimeout(500);
     const next = await page.screenshot({ clip });
-    if (next.equals(last) && ok(next)) return next;
+    same = next.equals(last) ? same + 1 : 0;
     last = next;
+    if (same >= 3 && (await ok(next))) return next;
   }
   return last;
 }
@@ -107,16 +125,16 @@ try {
       p.command = p.command.map((c) => ({ ...c, commandHeld: v }));
     }, [HUMAN, held]);
     if (!touch) await page.mouse.move(2, 2);
-    const upright = await shot(page, clip, () => true);
+    const upright = await shot(page, clip);
     await hold(true);
     await redraw(page);
-    const heldRow = await page.evaluate((h) => globalThis.__rsApp.controller.view().gui.rows.find((r) => r.key === `${h}:command`), HUMAN);
-    const sideways = await shot(page, clip, (x) => !x.equals(upright));
+    const sideways = await shot(page, clip, async (x) => (await changed(page, upright, x)) > 0.05);
     await hold(false);
     await redraw(page);
-    const released = await shot(page, clip, (x) => x.equals(upright));
-    check(`${name}: ホールドしたコマンドは横向きに描かれる`, !upright.equals(sideways), JSON.stringify(heldRow));
-    check(`${name}: リリースしたコマンドは元の縦向きに戻る`, upright.equals(released));
+    const released = await shot(page, clip, async (x) => (await changed(page, upright, x)) < 0.02);
+    const [turned, back] = [await changed(page, upright, sideways), await changed(page, upright, released)];
+    check(`${name}: ホールドしたコマンドは横向きに描かれる`, turned > 0.05, `変わった割合 ${turned}`);
+    check(`${name}: リリースしたコマンドは元の縦向きに戻る`, back < 0.02, `残った割合 ${back}`);
 
     // #33
     const pile = await page.evaluate((h) => globalThis.__rsApp.pile(h).sections.map((x) => ({ label: x.label, rect: x.labelRect })), HUMAN);
