@@ -99,6 +99,16 @@ describe("1枚ずつ選んでいたカードを、チェック式の窓で選ぶ
     expect(bare(app.session!.state)).not.toBe(untouched);
   });
 
+  // 選んだカードのまま効果を行う「選ばない」は、チェックを付けたあとは出さない（2026-12-24 ユーザー指示「選ばないも消して」。XG1-079 アビスラッシャーも同じ）。
+  it.each(["XG6-004", "XG6-010", "XG6-046", "XG6-049", "XG6-050", "XG6-056", "XG7-051", "XG1-079"])("%s: チェックしたら「選ばない」は出ない", (id) => {
+    const app = multiPickApp();
+    start(app, openMultiPick(MULTI_PICK_BOARDS.find((b) => b.id === id)!)!);
+    for (let n = 1; actionable(app).length > 0; n++) {
+      tap(app, actionable(app)[0]!);
+      expect(buttons(app)).toEqual([`選択を確定（${n}枚）`, "選び直す（チェックをすべて外す）"]);
+    }
+  });
+
   it.each(MULTI_PICK_BOARDS.map((b) => [`${b.id} ${b.name} ${b.effectId}`, b] as const))("CPU も選び終える: %s", (_name, b) => {
     const app = multiPickApp();
     start(app, swap(openMultiPick(b)!));
