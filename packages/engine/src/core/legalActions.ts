@@ -185,7 +185,7 @@ import { magiTicketCounterCandidates, magiTicketUsable, stageMagiTicket } from "
 import { countAvailablePower } from "./power";
 import { battleActBlocked, canSelfRushFromZone } from "../rules/keywordGapRuntime";
 import { appendIcyRushActions, icyStateForAction } from "../rules/legend1/icyLastResort";
-import { isFinishToken, isSingleUseConfirm } from "../rules/singleUseConfirm";
+import { isFinishToken, isMidMultiPick, isSingleUseConfirm } from "../rules/singleUseConfirm";
 import { revealGateActions } from "../rules/revealGate";
 import {
   getMorphReactionActorId,
@@ -1335,7 +1335,8 @@ function appendEffectChoiceActions(
     return;
   }
 
-  if (pending.optional || pending.effectId === "earth_force") {
+  // 「好きな枚数選ぶ」で1枚以上選んだあとの見送りは、確定と同じ処理なので出さない（rules/singleUseConfirm.ts）。
+  if ((pending.optional || pending.effectId === "earth_force") && !isMidMultiPick(pending)) {
     actions.push({ type: "skip_effect_choice", playerId });
   }
 
@@ -3016,7 +3017,10 @@ export function isLegalActionBase(state: GameState, action: GameAction): boolean
     return getLegalActions(state).some((a) => a.type === "resolve_effect_choice" && a.playerId === action.playerId);
   }
   const choice = state.pendingEffectChoice;
-  if (action.type === "resolve_effect_choice" && choice && isFinishToken(choice, action.instanceId) && choice.validInstanceIds.includes(action.instanceId)) {
+  if (
+    (action.type === "resolve_effect_choice" && choice && isFinishToken(choice, action.instanceId) && choice.validInstanceIds.includes(action.instanceId)) ||
+    (action.type === "skip_effect_choice" && isMidMultiPick(choice))
+  ) {
     return getLegalActions(state).some((a) => a.type === "confirm_effect_choice" && a.playerId === action.playerId);
   }
 
