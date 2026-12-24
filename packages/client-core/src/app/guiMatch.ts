@@ -264,7 +264,11 @@ type Mode =
 type UnitFirstPicks = { byCard: Map<string, MenuItem[]>; handled: Set<number> };
 
 /** `pile`: RS-580 の束（0 = 束1, 1 = 束2）を裏向き1枚で表すカード。選ぶと、その束の中身の一覧を開く・閉じる。 */
-type DialogItem = { kind: "card"; id: string; items: MenuItem[]; pile?: 0 | 1 } | { kind: "button"; items: MenuItem[] };
+type DialogItem =
+  | { kind: "card"; id: string; items: MenuItem[]; pile?: 0 | 1 }
+  /** `text`: the button's own words when it stands for several moves (its items keep their full labels for the list). */
+  | { kind: "button"; items: MenuItem[]; text?: string };
+const buttonText = (item: DialogItem): string => (item.kind === "button" ? item.text : undefined) ?? item.items[0]!.option.label;
 
 /** Which RS-580 split a choice is (the first card of each pile). */
 function pileKey(piles: [string[], string[]]): string {
@@ -274,6 +278,12 @@ function pileKey(piles: [string[], string[]]): string {
 /** 「束1（5枚）」: the pile's name as the buttons give it. */
 function pileName(index: 0 | 1, piles: [string[], string[]]): string {
   return `束${index + 1}（${piles[index].length}枚）`;
+}
+
+/** RS-013 シーロンの光のラッシュするか決める窓（engine rules/shironLight.ts）なら、選ばれたカードの instanceId。 */
+function shironRushStep(state: GameState): string | null {
+  const choice = state.pendingEffectChoice;
+  return choice?.kind === "shiron_light" && choice.playerId === HUMAN && choice.shironLightMeta?.step === "rush" ? (choice.shironLightMeta.pickedInstanceId ?? null) : null;
 }
 
 const BOARD_MOVES = new Set(["battle", "strike", "pass_battle_entry", "move_to_battle", "end_phase", "charge_power", "rush"]);
@@ -493,6 +503,9 @@ export class GuiMatch {
       // の revealOpenedDeckCards）は、窓で見えているので重ねて出さない。相手の画面には公開の窓として出る。
       const pending = this.state().pendingEffectChoice;
       const inMyWindow = new Set(pending && pending.playerId === HUMAN ? [...pending.validInstanceIds, ...(pending.viewedInstanceIds ?? [])] : []);
+      // RS-013 シーロンの光で相手が選んだカード: 次にラッシュするか決める窓が開くなら、通知はその窓にまとめる（2026-12-24）。
+      const next = pending?.kind === "shiron_light" ? pending.shironLightMeta : undefined;
+      if (next?.rushNext && next.ownerId === HUMAN && next.pickedInstanceId) inMyWindow.add(next.pickedInstanceId);
       const notices = [...(reveal.earlier ?? []), reveal].filter(
         (n) => n.seq > this.revealSeen && !(n.cards.length > 0 && n.cards.every((c) => c.destination === "stay" && inMyWindow.has(c.instanceId))),
       );
@@ -700,6 +713,8 @@ export class GuiMatch {
     if (!this.humanActive()) return false;
     if (this.callPick || this.variantPick) return true;
     const options = this.options();
+    // RS-013 シーロンの光: rushing the picked unit or not is asked in the window, though its answers are rush moves.
+    if (shironRushStep(this.state())) return options.length > 0;
     // The human's own battle entry is played on the board (attack targeting, strike, pass).
     if (options.some((o) => BOARD_MOVES.has(o.action.type))) return false;
     return this.pendingView() !== null && options.length > 0;
@@ -1010,6 +1025,15 @@ export class GuiMatch {
     const variant = this.activeVariant();
     if (variant) return this.variantItems(variant);
     if (this.checkMode()) return this.checkItems();
+    const shiron = shironRushStep(this.state());
+    if (shiron) {
+      const all = this.allItems();
+      return [
+        { kind: "card", id: shiron, items: [] },
+        { kind: "button", items: all.filter((i) => i.option.action.type !== "skip_effect_choice"), text: "ラッシュする" },
+        { kind: "button", items: all.filter((i) => i.option.action.type === "skip_effect_choice"), text: "ラッシュしない" },
+      ];
+    }
     const cards = new Map<string, MenuItem[]>();
     const buttons: DialogItem[] = [];
     const pass: DialogItem[] = [];
@@ -1988,7 +2012,7 @@ export class GuiMatch {
       return null;
     }
     if (!item || item.items.length === 0) return null;
-    const title = item.kind === "card" ? this.instanceName(item.id) : item.items[0]!.option.label;
+    const title = item.kind === "card" ? this.instanceName(item.id) : buttonText(item);
     return this.runItems(item.items, title);
   }
 
@@ -2422,7 +2446,7 @@ export class GuiMatch {
         cursor.index = buttonCursor;
         cursor.move(0);
       }
-      const buttons = this.boxRows(cursor, buttonItems.map((i) => i.items[0]!.option.label), y, base.x + 4, base.w - 8, wrap).map(
+      const buttons = this.boxRows(cursor, buttonItems.map(buttonText), y, base.x + 4, base.w - 8, wrap).map(
         (row) => ({ ...row, selected: row.selected && buttonCursor >= 0 }),
       );
       y += buttons.length * rowH;

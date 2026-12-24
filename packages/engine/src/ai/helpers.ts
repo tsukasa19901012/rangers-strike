@@ -1672,6 +1672,8 @@ export function pickEffectChoice(
     if (pending.shironLightMeta?.step === "reveal") {
       return actions.find((a) => a.type === "confirm_shiron_reveal") ?? null;
     }
+    // ラッシュするか決める窓は人の側だけに開く（時間切れの代打ちなど）: 出せるなら出す。
+    if (pending.shironLightMeta?.step === "rush") return actions.find((a) => a.type !== "skip_effect_choice") ?? actions[0] ?? null;
     if (pending.shironLightMeta?.step === "pick") {
       const ownerId = pending.shironLightMeta.ownerId;
       const owner = state.players[ownerId];

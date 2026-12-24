@@ -4,6 +4,7 @@ import type { PlayerId } from "../types/game";
 export const SHIRON_START = "start";
 export const SHIRON_PICKED_PREFIX = "picked:";
 export const SHIRON_RUSH_PREFIX = "rush:";
+export const SHIRON_PASS_PREFIX = "pass:";
 export const SHIRON_NOT_UNIT = "not_unit";
 
 /**
@@ -13,6 +14,7 @@ export const SHIRON_NOT_UNIT = "not_unit";
  * - `shiron_light|…|start` → 「あなたが「シーロンの光」を発動 → CPUがあなたの手札から1枚選ぶ」
  * - `shiron_light|…|picked:カード名` → 「CPUが「シーロンの光」であなたの手札から「X」を選んだ」
  * - `shiron_light|…|rush:カード名` → 「あなたは「シーロンの光」で「X」をラッシュしてよい」
+ * - `shiron_light|…|pass:カード名` → 「あなたは「シーロンの光」で「X」をラッシュしなかった」
  * - `shiron_light|…|not_unit` → 「選ばれたのがユニットカードではないので、「シーロンの光」ではラッシュできない」
  *
  * 当てはまらない行（前の版のログの `picked`・カード名だけの行を含む）は null。
@@ -26,5 +28,6 @@ export function formatShironLightLine(parts: readonly string[], labels: Readonly
   if (detail.startsWith(SHIRON_PICKED_PREFIX)) return `${picker}が「シーロンの光」で${owner}の手札から「${detail.slice(SHIRON_PICKED_PREFIX.length)}」を選んだ`;
   if (detail === SHIRON_NOT_UNIT) return "選ばれたのがユニットカードではないので、「シーロンの光」ではラッシュできない";
   if (detail.startsWith(SHIRON_RUSH_PREFIX)) return `${owner}は「シーロンの光」で「${detail.slice(SHIRON_RUSH_PREFIX.length)}」をラッシュしてよい`;
+  if (detail.startsWith(SHIRON_PASS_PREFIX)) return `${owner}は「シーロンの光」で「${detail.slice(SHIRON_PASS_PREFIX.length)}」をラッシュしなかった`;
   return null;
 }

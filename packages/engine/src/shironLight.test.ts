@@ -300,4 +300,57 @@ describe("shiron_light QA", () => {
       ]);
     });
   });
+
+  // 利用者の依頼（2026-12-24）: 「ラッシュする、ラッシュしないの2択にしてその場で決めて進めるようにしたい」。
+  describe("ラッシュするか決める窓（窓で選ぶプレイヤーだけ）", () => {
+    const board = (over: Record<string, unknown> = {}, fusionPickPlayers: ("player1" | "player2")[] = ["player1"]) => ({
+      ...createTestState({
+        phase: "rush",
+        activePlayer: "player1",
+        phasePlayerId: "player1",
+        definitions,
+        player1: { operation: [inst("RS-013", "op")], hand: [inst("TST-UNIT-0", "h1"), inst("RS-074", "h2"), inst("RS-124", "h3")], ...over },
+      } as never),
+      fusionPickPlayers,
+    });
+    const legalTypes = (s: ReturnType<typeof createTestState>) => getLegalActions(s).map((a) => a.type).sort();
+
+    it("ラッシュできるユニットなら窓が開き、選べるのはそのカードのラッシュと「ラッシュしない」だけ", () => {
+      const after = runShironReveal(board(), "TST-UNIT-0:h1")!;
+      expect(after.pendingEffectChoice).toMatchObject({ playerId: "player1", kind: "shiron_light", shironLightMeta: { step: "rush", pickedInstanceId: "TST-UNIT-0:h1" } });
+      expect(legalTypes(after)).toEqual(["rush", "skip_effect_choice"]);
+      const rushed = applyAction(after, getLegalActions(after).find((a) => a.type === "rush")!);
+      expect(rushed.ok && rushed.state.players.player1.rush.map((c) => c.instanceId)).toEqual(["TST-UNIT-0:h1"]);
+      expect(rushed.ok && rushed.state.pendingEffectChoice).toBeUndefined();
+    });
+
+    it("「ラッシュしない」で手札に残り、シーロンの光で出す権利はなくなる", () => {
+      const after = runShironReveal(board(), "TST-UNIT-0:h1")!;
+      const passed = applyAction(after, { type: "skip_effect_choice", playerId: "player1" });
+      if (!passed.ok) throw new Error(passed.error);
+      expect(passed.state.pendingEffectChoice).toBeUndefined();
+      expect(passed.state.players.player1.shironLightRushInstanceId).toBeUndefined();
+      expect(passed.state.players.player1.hand).toHaveLength(3);
+      expect(formatGameLog(passed.state.log.at(-1)!, definitions)).toBe(`あなたは「シーロンの光」で「${definitions["TST-UNIT-0"]!.name}」をラッシュしなかった`);
+    });
+
+    it("必要パワーが足りないユニット・ユニットでないカードなら窓は開かない", () => {
+      for (const id of ["RS-074:h2", "RS-124:h3"]) expect(runShironReveal(board(), id)!.pendingEffectChoice).toBeUndefined();
+    });
+
+    it("CPU（窓で選ばないプレイヤー）には開かず、相手だけが窓で選ぶときも開かない", () => {
+      for (const pickers of [[], ["player2"]] as ("player1" | "player2")[][]) {
+        const after = runShironReveal(board({}, pickers), "TST-UNIT-0:h1")!;
+        expect(after.pendingEffectChoice).toBeUndefined();
+        expect(after.players.player1.shironLightRushInstanceId).toBe("TST-UNIT-0:h1");
+      }
+    });
+
+    it("窓ができる前の操作の記録は、窓を閉じて続きを行うので、そのまま作り直せる", () => {
+      const after = runShironReveal(board(), "TST-UNIT-0:h1")!;
+      const next = applyAction(after, { type: "end_phase", playerId: "player1" });
+      expect(next.ok && next.state.phase).toBe("battle");
+      expect(applyAction(after, { type: "end_phase", playerId: "player2" }).ok).toBe(false);
+    });
+  });
 });

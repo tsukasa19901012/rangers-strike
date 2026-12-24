@@ -9,6 +9,8 @@ type Pending = NonNullable<GameState["pendingEffectChoice"]>;
 
 /** 発動するかではない確認（効果の途中の手順・相手が答える確認）: effectId -> [する, しない]。 */
 const EFFECT_BUTTONS: Record<string, readonly [string, string]> = {
+  // RS-013 シーロンの光で選ばれたユニットを、ラッシュするか決める窓（engine rules/shironLight.ts）。
+  shiron_light: ["ラッシュする", "ラッシュしない"],
   // RK-098【水中走行】「そうしたとき、相手も同じようにしてもよい」（相手が答える）。
   rk098_underwater_enemy: ["山札の下から1枚ひいてコマンドゾーンに置く", "置かない"],
   // 「相手は1枚ドローしてもよい」（相手が答える）。

@@ -434,6 +434,10 @@ import {
   applyConfirmShironReveal,
   applyShironPickSelect,
   clearShironLightRushTarget,
+  declineShironRush,
+  openShironRushDecision,
+  shironRushDecision,
+  withoutShironRushDecision,
   startShironLightChoice,
 } from "../rules/shironLight";
 import { applyActivateResidentOperation } from "../rules/permanentOperation";
@@ -1263,6 +1267,11 @@ export function applyAction(
   return result;
 }
 
+/** シーロンの光で選ばれたカードのラッシュを途中でやめたら、ラッシュするか決める窓に戻る（rules/shironLight.ts）。 */
+function reopenShironRush(state: GameState, playerId: PlayerId, instanceId: string | undefined): GameState {
+  return instanceId !== undefined && state.players[playerId].shironLightRushInstanceId === instanceId ? openShironRushDecision(state, playerId, getLegalActions) : state;
+}
+
 /** RK-172 ルリオオカミ・XG2-061 リョクオオザルの効果の後（バトルは行われない／反応の窓／バトルの解決）。 */
 function finishBattleCounter(
   definitions: GameState["definitions"],
@@ -1920,6 +1929,15 @@ function applyActionCore(
   options?: { trustLegality?: boolean },
 ): ActionResult {
   if (state.winner) return fail("game_already_over");
+  // シーロンの光のラッシュするか決める窓（rules/shironLight.ts）: 「ラッシュしない」のほかは、窓を閉じてその手を行う。
+  if (shironRushDecision(state)) {
+    if (action.playerId !== state.pendingEffectChoice!.playerId) return fail("illegal_action");
+    if (action.type === "skip_effect_choice") {
+      const declined = declineShironRush(state)!;
+      return ok(declined.state, declined.log);
+    }
+    return applyActionCore(withoutShironRushDecision(state), action, options);
+  }
   // 「山札の上から…をオモテにしてもよい」の発動の確認の間は、候補を選べない（rules/revealGate.ts）。
   if (blockedByRevealGate(state, action)) return fail("reveal_not_activated");
   if (
@@ -2249,7 +2267,7 @@ function applyActionCore(
         return fail("no_pending_zord_setup");
       }
       return ok(
-        { ...state, pendingZordSetup: undefined },
+        reopenShironRush({ ...state, pendingZordSetup: undefined }, playerId, state.pendingZordSetup.zordInstanceId),
         buildSimpleLogEntry(playerId, "zord_setup_cancel"),
       );
     }
@@ -2454,7 +2472,7 @@ function applyActionCore(
         if (!("error" in skipped)) cancelled = skipped.state;
       }
       return ok(
-        cancelled,
+        reopenShironRush(cancelled, playerId, state.pendingCommandPayment.sourceInstanceId),
         buildSimpleLogEntry(playerId, "command_payment_cancel"),
       );
     }
@@ -3822,7 +3840,7 @@ function applyActionCore(
       const result = applyConfirmShironReveal(state, playerId);
       if ("error" in result) return fail(result.error);
       return ok(
-        result.state,
+        openShironRushDecision(result.state, opponent(playerId), getLegalActions),
         result.log ?? buildSimpleLogEntry(playerId, "confirm_shiron_reveal"),
       );
     }
@@ -4014,7 +4032,12 @@ function applyActionCore(
       if (pending?.kind === "shiron_light") {
         const result = applyShironPickSelect(state, playerId, action.instanceId);
         if ("error" in result) return fail(result.error);
-        return ok(result.state, result.log ?? buildSimpleLogEntry(playerId, "resolve_effect_choice"));
+        // 公開を確認したあとに、ラッシュするか決める窓が開くか（UI が通知をその窓にまとめるための印）。
+        const confirmed = applyConfirmShironReveal(result.state, playerId);
+        const picked = result.state.pendingEffectChoice!;
+        const rushNext = !("error" in confirmed) && !!shironRushDecision(openShironRushDecision(confirmed.state, opponent(playerId), getLegalActions));
+        const marked = rushNext ? { ...result.state, pendingEffectChoice: { ...picked, shironLightMeta: { ...picked.shironLightMeta!, rushNext: true as const } } } : result.state;
+        return ok(marked, result.log ?? buildSimpleLogEntry(playerId, "resolve_effect_choice"));
       }
       const result = applyEffectChoiceSelect(state, playerId, action.instanceId);
       if ("error" in result) {
@@ -4098,6 +4121,12 @@ function applyActionCore(
           ),
           playerId,
         );
+      }
+      // 合体の素材を選ぶのをやめた: シーロンの光で選ばれたカードなら、ラッシュするか決める窓に戻る（rules/shironLight.ts）。
+      if (pending?.effectId === FUSION_PICK_EFFECT_ID && !pending.fusionPickMeta?.effectRush) {
+        const skipped = skipEffectChoice(state, playerId);
+        if ("error" in skipped) return fail(skipped.error);
+        return ok(reopenShironRush(skipped.state, playerId, pending.sourceInstanceId), skipped.log ?? buildSimpleLogEntry(playerId, "skip_effect_choice"));
       }
       if (pending?.effectId === MOBIL_MISSILE_EFFECT_ID && pending.mobilMissileStrike && pending.playerId === playerId) {
         // 発動しない — ストライクは通常どおり（ほかのストライクへの応答があれば開く）。
