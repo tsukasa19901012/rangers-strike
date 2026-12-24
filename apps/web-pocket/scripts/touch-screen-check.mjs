@@ -53,6 +53,7 @@ const point = (s, r, fx = 0.5, fy = 0.5) => ({ x: s.left + (r.x + r.w * fx) * s.
 const redraw = async (page) => {
   await page.evaluate(() => {
     const c = globalThis.__rsApp.controller;
+    c.touch(); // drops the kept view
     c.tick = () => {
       c.tick = () => false;
       return true;
