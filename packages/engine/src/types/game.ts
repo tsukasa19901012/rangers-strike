@@ -626,6 +626,11 @@ export type RevealNotice = {
   declaredNumber?: number;
   /** 条件に一致したか（一致で行き先が変わる効果のみ）。 */
   matched?: boolean;
+  /**
+   * このプレイヤーだけに見せる記録（RS-183「自分の手札を相手に見せずに1枚選ばせ」）。もう1人には、画面・ログ・view/viewFor.ts の
+   * どれでも見せない。省略時は両プレイヤーに見せる公開情報。
+   */
+  onlyFor?: PlayerId;
   cards: RevealedCardNotice[];
   /**
    * この公開の直前の公開（古い順、最大 REVEAL_EARLIER_MAX 件。それぞれ earlier は持たない）。1 つの操作で公開が 2 回以上あっても

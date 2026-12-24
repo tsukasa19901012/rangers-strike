@@ -1,6 +1,7 @@
 import type {
   CardInstance,
   GameState,
+  PlayerId,
   RevealDestination,
   RevealedCardNotice,
   RevealNotice,
@@ -33,6 +34,18 @@ export function revealNotices(state: Pick<GameState, "lastReveal">): RevealNotic
   if (!last) return [];
   const { earlier, ...only } = last;
   return [...(earlier ?? []), only as RevealNotice];
+}
+
+/** このプレイヤーに見せてよい記録か（RevealNotice.onlyFor）。 */
+export function noticeVisibleTo(notice: Pick<RevealNotice, "onlyFor">, viewer: PlayerId): boolean {
+  return notice.onlyFor === undefined || notice.onlyFor === viewer;
+}
+
+/** 記録のうち、このプレイヤーに見せてよいものだけにした lastReveal（なければ undefined）。 */
+export function lastRevealFor(state: Pick<GameState, "lastReveal">, viewer: PlayerId): RevealNotice | undefined {
+  const shown = revealNotices(state).filter((n) => noticeVisibleTo(n, viewer));
+  const last = shown.pop();
+  return last && { ...last, ...(shown.length > 0 ? { earlier: shown } : {}) };
 }
 
 /** 公開したカードの一覧を、行き先（固定値か、カードごとの関数）付きで作る。 */

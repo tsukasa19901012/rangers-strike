@@ -35,6 +35,7 @@ import { fireAkaRedSoulNc } from "./set6AuditFixes";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
 import { isUnitNow } from "../unitNow";
+import { revealPickedDiscard } from "../pickedDiscard";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -265,6 +266,7 @@ CHOICE_RESOLVERS[REVOLVER_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!picked) return { error: "invalid_target" };
   // すべてオモテにする。
   let next = patchPlayer(state, justiceOwner, (p) => ({ ...p, discard: p.discard.map(strip) }));
+  next = revealPickedDiscard(next, { pickerId: playerId, sourceCardId: "RS-475", effectLabel: "悪鬼突貫リボルバーファントム", card: picked, destination: "stay" });
   const limit = powerCostOf(state, picked, 0);
   // 相手（選んだプレイヤー）のユニットのうち、必要パワーの数字が limit 以下のもの。
   const ids = fieldUnits(next, playerId)

@@ -5,6 +5,7 @@ import type {
   RevealDestination,
   RevealNotice,
 } from "@rangers-strike/engine";
+import { lastRevealFor } from "@rangers-strike/engine";
 
 const DESTINATION_LABELS: Record<RevealDestination, string> = {
   hand: "手札に加えた",
@@ -50,12 +51,13 @@ export type RevealNoticeView = {
   cards: RevealNoticeCardView[];
 };
 
-/** 前回表示した seq より新しい公開があればそれを返す（無ければ null）。 */
+/** 前回表示した seq より新しい、viewerId に見せてよい公開があればそれを返す（無ければ null）。 */
 export function pickNewReveal(
   state: Pick<GameState, "lastReveal"> | null | undefined,
   lastShownSeq: number,
+  viewerId: PlayerId,
 ): RevealNotice | null {
-  const reveal = state?.lastReveal;
+  const reveal = state ? lastRevealFor(state, viewerId) : undefined;
   if (!reveal || reveal.seq <= lastShownSeq) return null;
   return reveal;
 }
@@ -82,10 +84,10 @@ export function buildRevealNoticeView(
         ? "自分の"
         : "相手の";
   const count = reveal.cards.length;
-  // 相手の手札から選んだカードを見せた（RS-013 シーロンの光・RK-276・RS-594）。
+  // 相手の手札・捨札から選んだカードを見せた（RS-013 シーロンの光・RS-389 ゴーブルーなど）。
   const summary =
-    reveal.from === "hand" && reveal.ownerId !== reveal.playerId
-      ? `${actor}が${reveal.ownerId === viewerId ? "あなたの" : "相手の"}手札から${count}枚選びました`
+    (reveal.from === "hand" || reveal.from === "discard") && reveal.ownerId !== reveal.playerId
+      ? `${actor}が${reveal.ownerId === viewerId ? "あなたの" : "相手の"}${FROM_LABELS[reveal.from]}から${count}枚選びました`
       : `${actor}が${owner}${FROM_LABELS[reveal.from]}から${count}枚オモテにしました`;
   let declaredText: string | undefined;
   if (reveal.declaredNumber !== undefined) {

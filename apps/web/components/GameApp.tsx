@@ -442,7 +442,7 @@ export function GameApp() {
       prevRevealSeqRef.current = seq;
       return;
     }
-    const reveal = pickNewReveal(state, prevRevealSeqRef.current);
+    const reveal = pickNewReveal(state, prevRevealSeqRef.current, HUMAN_PLAYER);
     if (!reveal) return;
     prevRevealSeqRef.current = reveal.seq;
     // RS-013 シーロンの光で自分が選んだカードは「公開」の窓（ShironLightModal）で見せるので、同じカードの通知は重ねない。

@@ -16,7 +16,7 @@
 import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import { isDenjiRevealAudience } from "../rules/denjiMachine";
 import { isShironRevealAudience } from "../rules/shironLight";
-import { revealNotices } from "../rules/revealNotice";
+import { lastRevealFor, noticeVisibleTo, revealNotices } from "../rules/revealNotice";
 import { choiceMetaViewedIds } from "../rules/choiceViewedMeta";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../types/game";
@@ -164,7 +164,7 @@ export function visibleInstanceIds(state: GameState, viewer: PlayerId, legal?: G
     for (const stacked of card.stackedCards ?? []) visible.add(stacked.instanceId);
   }
   for (const entry of state.resolvingOperations ?? []) addPublicCard(entry.card, visible);
-  for (const notice of revealNotices(state)) for (const card of notice.cards) visible.add(card.instanceId);
+  for (const notice of revealNotices(state)) if (noticeVisibleTo(notice, viewer)) for (const card of notice.cards) visible.add(card.instanceId);
   addChoiceIds(state, state.pendingEffectChoice, viewer, visible);
   if (getActionPlayerId(state) === viewer) {
     const known = collectInstances(state);
@@ -181,7 +181,7 @@ export function visibleCardIds(state: GameState, viewer: PlayerId): Set<string> 
     const card = known.get(id);
     if (card) cardIds.add(card.cardId);
   }
-  for (const notice of revealNotices(state)) for (const card of notice.cards) cardIds.add(card.cardId);
+  for (const notice of revealNotices(state)) if (noticeVisibleTo(notice, viewer)) for (const card of notice.cards) cardIds.add(card.cardId);
   return cardIds;
 }
 
@@ -315,7 +315,10 @@ export function viewFor(state: GameState, viewer: PlayerId, options: ViewOptions
     players[pid] = out;
   }
 
-  const { players: _players, definitions, log: _log, rngState: _rng, ...rest } = state;
+  const { players: _players, definitions, log: _log, rngState: _rng, lastReveal: _reveal, ...others } = state;
+  // もう1人だけに見せる記録（RevealNotice.onlyFor）は、あったことも渡さない。
+  const lastReveal = lastRevealFor(state, viewer);
+  const rest = { ...others, ...(lastReveal ? { lastReveal } : {}) };
   const body = redact(ctx, rest) as Partial<GameState>;
   const sortedRevealed = [...revealed].sort((a, b) => byCardId(a.card, b.card));
   const revealedCards = (redact(ctx, sortedRevealed.map((r) => r.card)) as CardInstance[]) ?? [];
@@ -443,6 +446,10 @@ export function redactNewLogLines(before: GameState, after: GameState, viewer: P
     else if (theirs.has(id)) heldByThem.add(card.cardId);
   }
   for (const cardId of heldByThem) if (!movedByMe.has(cardId)) sensitive.add(cardId);
+  // このプレイヤーだけに見せた記録（RevealNotice.onlyFor。RS-183 で自分の手札から選ばれたカード）は、同じ名前のカードが山札に
+  // 残っていても伏せない。
+  const shownBefore = before.lastReveal?.seq ?? 0;
+  for (const notice of revealNotices(after)) if (notice.seq > shownBefore && notice.onlyFor === viewer) for (const card of notice.cards) sensitive.delete(card.cardId);
   const sensitiveNames = new Set<string>([...sensitive].map((id) => definitions[id]?.name ?? "").filter((n) => n.length >= 2));
   const visibleNames = [...new Set([...seen].map((id) => definitions[id]?.name ?? "").filter(Boolean))].sort((a, b) => b.length - a.length);
 

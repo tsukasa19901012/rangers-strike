@@ -6,6 +6,7 @@ import { EFFECT_RESULT_PREFIX, cardNameOf, effectResultNotice } from "./effectRe
 import { registerLineText } from "./lineTextRegistry";
 import { formatHomingBulletLine } from "./homingBulletLog";
 import { formatShironLightLine } from "./shironLightLog";
+import { formatOpponentPickLine } from "./opponentPickLog";
 import { EFFECT_STEP_MARK, EFFECT_TARGET_PREFIX } from "./effectStep";
 import { formatMorphSwapLine } from "./morphSwapLog";
 import { formatHungerShuffleLine, parseHungerShuffleDetail } from "./hungerShuffleLog";
@@ -177,6 +178,9 @@ function formatGameLogLine(
     // RS-013 シーロンの光: 発動・相手が選んだカード・ラッシュできるか（log/shironLightLog.ts）。
     const shiron = formatShironLightLine(parts, labels);
     if (shiron) return shiron;
+    // 相手に1枚選ばせる効果（RS-183・RS-389・RS-475・XG3-049）: 何が選ばれたか（log/opponentPickLog.ts）。
+    const opponentPick = formatOpponentPickLine(parts, labels, definitions);
+    if (opponentPick) return opponentPick;
     const action = parts[1]!;
     const cardName = nameOfPart(parts[3]!, definitions);
     const detail = parts[4];

@@ -56,7 +56,7 @@ import { COMMAND_ZONE_MAX, WIN_DAMAGE } from "../types/game";
 import { evaluateState } from "./scoring";
 import { EFFECT_RUSH_PAY_MODE } from "../rules/effectRush";
 import { CASTOFF_PAY_MODE_EFFECT_ID } from "../rules/castoff";
-import { isSet7CChoiceEffect, QUIZ_DECLARE_EFFECT_ID, REVOLVER_PICK_EFFECT_ID } from "../rules/legend1/set7NamedEffectsC";
+import { isSet7CChoiceEffect, QUIZ_DECLARE_EFFECT_ID } from "../rules/legend1/set7NamedEffectsC";
 import { isSet8CChoiceEffect } from "../rules/legend1/set8NamedEffectsC";
 import { isSet9CChoiceEffect } from "../rules/legend1/set9NamedEffectsC";
 import {
@@ -1473,6 +1473,9 @@ export function pickEffectChoice(
   const playerId = pending.playerId;
   const skip = actions.find((a) => a.type === "skip_effect_choice");
 
+  const blind = pickBlindDiscard(state, pending, actions);
+  if (blind) return blind;
+
   // 「山札の上から…をオモテにしてもよい」の発動の確認（rules/revealGate.ts）: 確認の後の選択で見送るかを今までどおり決め、
   // 見送らないなら発動する。
   if (pending.revealGate) {
@@ -1843,8 +1846,19 @@ export function pickEffectChoice(
 }
 
 /**
+ * ウラ向きにしてシャッフルした相手の捨札から1枚選ぶ選択（RS-389・RS-475・XG3-049）: 中身は見えないので、結果を先読みせずに先頭を
+ * 選ぶ（並びはシャッフル済み）。そうでない選択は null。
+ */
+export function pickBlindDiscard(state: GameState, pending: PendingEffectChoice, actions: readonly GameAction[]): GameAction | null {
+  if (pending.validInstanceIds.length === 0) return null;
+  const down = new Set(state.players[pending.playerId === "player1" ? "player2" : "player1"].discard.filter((c) => c.faceDown).map((c) => c.instanceId));
+  if (down.size === 0 || !pending.validInstanceIds.every((id) => down.has(id))) return null;
+  return actions.find((a) => a.type === "resolve_effect_choice") ?? null;
+}
+
+/**
  * 第7弾 RS-474〜RS-494 の選択: 候補の行動（解決・見送り）をそれぞれ適用して局面を評価し、最も良いものを選ぶ。
- * 隠れた情報を当てる選択（RS-475 ウラ向きの捨札から選ぶ・RS-493 必要パワーの数字の宣言）は結果を先読みしない。
+ * 隠れた情報を当てる選択（RS-493 必要パワーの数字の宣言。RS-475 ウラ向きの捨札から選ぶのは pickBlindDiscard）は結果を先読みしない。
  */
 function pickSet7CEffectChoice(
   state: GameState,
@@ -1853,9 +1867,6 @@ function pickSet7CEffectChoice(
 ): GameAction | null {
   const candidates = actions.filter((a) => a.type === "resolve_effect_choice" || a.type === "skip_effect_choice");
   if (candidates.length === 0) return null;
-  if (pending.effectId === REVOLVER_PICK_EFFECT_ID) {
-    return candidates.find((a) => a.type === "resolve_effect_choice") ?? null;
-  }
   if (pending.effectId === QUIZ_DECLARE_EFFECT_ID) {
     return candidates.find((a) => a.type === "resolve_effect_choice" && a.instanceId === "3") ?? candidates[0] ?? null;
   }

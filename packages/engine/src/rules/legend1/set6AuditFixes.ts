@@ -33,6 +33,7 @@ import { gateReveal } from "../revealGate";
 import { keptIds } from "../zoneTransits";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
+import { revealPickedDiscard, turnFaceUp } from "../pickedDiscard";
 
 type ChoiceResolver = (state: GameState, playerId: PlayerId, instanceId: string) => ChoiceOutcome;
 type ChoiceSkipper = (state: GameState, playerId: PlayerId) => ChoiceOutcome;
@@ -491,7 +492,8 @@ function applyLifeSearch(state: GameState, _playerId: PlayerId): ChoiceOutcome {
   const pending = state.pendingEffectChoice!;
   const ownerId = pending.playerId;
   const owner = state.players[ownerId];
-  const shuffled = shuffleCards(owner.discard);
+  // 「すべてウラ向きにして」: 選ぶ相手にはウラ向きのまま見せる（前は選ぶ窓にオモテで並んでいた。2026-12-24）。
+  const shuffled = shuffleCards(owner.discard.map((c) => ({ ...c, faceDown: true })));
   const next: GameState = { ...state, ...updatePlayer(state, ownerId, { ...owner, discard: shuffled }) };
   return {
     state: reopen(next, pending, {
@@ -516,13 +518,14 @@ function resolveLifeSearchPick(state: GameState, _playerId: PlayerId, instanceId
   const found = findInZone(owner, "discard", instanceId);
   if (!found) return { error: "invalid_target" };
   const def = getDefinition(state.definitions, found.card.cardId);
-  let next = state;
-  if (def?.type === "unit" && unitSizeOf(state.definitions, found.card) === "S") {
-    next = applyReanimate(state, { playerId: ownerId, instanceId, from: "discard", to: "hand" });
-  }
+  const toHand = def?.type === "unit" && unitSizeOf(state.definitions, found.card) === "S";
+  // すべてオモテにする。何が選ばれたかは両プレイヤーに見せる。
+  let next: GameState = { ...state, ...updatePlayer(state, ownerId, { ...owner, discard: turnFaceUp(owner.discard) }) };
+  if (toHand) next = applyReanimate(next, { playerId: ownerId, instanceId, from: "discard", to: "hand" });
+  next = revealPickedDiscard(next, { pickerId: pending.playerId, sourceCardId: "RS-389", effectLabel: "人命検索", card: found.card, destination: toHand ? "hand" : "stay" });
   return {
     state: finish(next, pending),
-    log: log(ownerId, "RS-389", state, `life_search:${cardName(state.definitions, found.card.cardId)}`),
+    log: log(ownerId, "RS-389", state, `${toHand ? "life_search_hand" : "life_search"}:${cardName(state.definitions, found.card.cardId)}`),
   };
 }
 
