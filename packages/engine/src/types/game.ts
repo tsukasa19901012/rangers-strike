@@ -412,6 +412,10 @@ export type PendingLeave = {
   waitForIdle?: boolean;
   /** toZone が power のとき、ウラ向きにしてダメージとして置く（効果のパワー送りでダメージになるもの。留まる効果を見送ったとき）。 */
   powerDamage?: boolean;
+  /** toZone が command のとき、リリース状態で置く（XG2 の「持ち主のゾーンに置く」。省略時はホールド状態）。 */
+  commandReleased?: boolean;
+  /** toZone が deck_bottom のとき、置いたあとで山札をシャッフルする（RS-681「山札に戻してシャッフル」。留まる効果を見送ったとき）。 */
+  shuffleDeck?: boolean;
   leavingCardId: string;
   phasePlayerId: PlayerId;
   /** レジスト選択をスキップして捨札へ。 */

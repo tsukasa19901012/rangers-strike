@@ -18,65 +18,13 @@ import {
   checkOperation,
   hasEnterBattleTrigger,
   hasOnRushTrigger,
-  mk,
   type ChoicePolicy,
-  type DriveResult,
-  type Probe,
-  type Tweak,
 } from "./effectBoard";
-import type { CardDefinition } from "@rangers-strike/cards";
-import type { GameState, PlayerId } from "../types/game";
+import { placesIntoCommand, takakanMissed, takakanWatch, withTakakan, type TakakanWatch } from "./watch/takakan";
 
-const TAKAKAN = "XG6-060";
 const TIMEOUT = 180_000;
 const breathe = () => new Promise((resolve) => setImmediate(resolve));
 const POLICIES: ChoicePolicy[] = ["first", "last"];
-
-const placesIntoCommand = (c: CardDefinition) => /コマンドゾーンに[^。]{0,12}置/.test((c.text ?? "").normalize("NFKC"));
-
-/**
- * 両軍の手札（使うカードの後ろ）・山札の上と下・捨札・パワーゾーン（オモテ向き）にタカカンを足す。
- * 盤面のコマンドゾーンは埋まっていることが多いので、置ける空きを作る（両軍とも先頭の4枚だけ残す）。
- */
-const withTakakan: Tweak = (s) => {
-  const players = { ...s.players };
-  for (const pid of ["player1", "player2"] as PlayerId[]) {
-    const p = players[pid];
-    players[pid] = {
-      ...p,
-      hand: [...p.hand.slice(0, 1), mk(TAKAKAN), ...p.hand.slice(1)],
-      deck: [mk(TAKAKAN), ...p.deck, mk(TAKAKAN)],
-      discard: [mk(TAKAKAN), ...p.discard],
-      power: [...p.power, mk(TAKAKAN, { faceDown: false })],
-      command: p.command.slice(0, 4),
-    };
-  }
-  return { ...s, players };
-};
-
-type Watch = Probe & { arrived: Map<string, PlayerId>; offered: Set<string> };
-const makeWatch = (): Watch => {
-  const w: Watch = {
-    arrived: new Map(),
-    offered: new Set(),
-    afterAction: (before: GameState, after: GameState) => {
-      for (const pid of ["player1", "player2"] as PlayerId[]) {
-        const had = new Set(before.players[pid].command.map((c) => c.instanceId));
-        for (const c of after.players[pid].command) {
-          if (c.cardId === TAKAKAN && !had.has(c.instanceId)) w.arrived.set(c.instanceId, pid);
-        }
-      }
-      const pending = after.pendingEffectChoice;
-      if (pending?.effectId === "xg6060_to_hand" && pending.sourceInstanceId) {
-        // 持ち主に、置かれたそのターンのうちに開くこと。
-        if (w.arrived.get(pending.sourceInstanceId) === pending.playerId && after.turn === before.turn) w.offered.add(pending.sourceInstanceId);
-      }
-    },
-  };
-  return w;
-};
-/** タカカンが置かれたのに、確認が開かずに終わった（エラーで止まったものは effectsAllCards.test.ts の担当なので数えない）。 */
-const missed = (o: DriveResult, w: Watch) => o.kind !== "error" && [...w.arrived.keys()].some((id) => !w.offered.has(id));
 
 describe("XG6-060 タカカン※は、効果でコマンドゾーンに置かれたときも選べる", () => {
   for (const policy of POLICIES) {
@@ -84,8 +32,8 @@ describe("XG6-060 タカカン※は、効果でコマンドゾーンに置か�
       const bad: string[] = [];
       for (const u of allEffectUnits.filter((c) => hasOnRushTrigger(c) && placesIntoCommand(c))) {
         await breathe();
-        const w = makeWatch();
-        if (missed(checkOnRush(u, policy, undefined, withTakakan, w), w)) bad.push(`${u.id} ${u.name}`);
+        const w = takakanWatch();
+        if (takakanMissed(checkOnRush(u, policy, undefined, withTakakan, w), w)) bad.push(`${u.id} ${u.name}`);
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);
@@ -94,8 +42,8 @@ describe("XG6-060 タカカン※は、効果でコマンドゾーンに置か�
       const bad: string[] = [];
       for (const u of allEffectUnits.filter((c) => hasEnterBattleTrigger(c) && placesIntoCommand(c))) {
         await breathe();
-        const w = makeWatch();
-        if (missed(checkEnterBattle(u, policy, undefined, withTakakan, w), w)) bad.push(`${u.id} ${u.name}`);
+        const w = takakanWatch();
+        if (takakanMissed(checkEnterBattle(u, policy, undefined, withTakakan, w), w)) bad.push(`${u.id} ${u.name}`);
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);
@@ -104,8 +52,8 @@ describe("XG6-060 タカカン※は、効果でコマンドゾーンに置か�
       const bad: string[] = [];
       for (const op of allOperations.filter(placesIntoCommand)) {
         await breathe();
-        const w = makeWatch();
-        if (missed(checkOperation(op, policy, undefined, withTakakan, w), w)) bad.push(`${op.id} ${op.name}`);
+        const w = takakanWatch();
+        if (takakanMissed(checkOperation(op, policy, undefined, withTakakan, w), w)) bad.push(`${op.id} ${op.name}`);
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);
@@ -114,8 +62,8 @@ describe("XG6-060 タカカン※は、効果でコマンドゾーンに置か�
       const bad: string[] = [];
       for (const card of allFieldCards.filter(placesIntoCommand)) {
         await breathe();
-        for (const { where, outcome, probe } of checkActivations(card, policy, withTakakan, makeWatch)) {
-          if (probe && missed(outcome, probe as Watch)) bad.push(`${card.id} ${card.name} ${where}`);
+        for (const { where, outcome, probe } of checkActivations(card, policy, withTakakan, takakanWatch)) {
+          if (probe && takakanMissed(outcome, probe as TakakanWatch)) bad.push(`${card.id} ${card.name} ${where}`);
         }
       }
       expect(bad).toEqual([]);
@@ -126,7 +74,7 @@ describe("XG6-060 タカカン※は、効果でコマンドゾーンに置か�
   it("見張りが働いている（BK-014 でタカカンが置かれ、確認が開いたと数える）", () => {
     const op = allOperations.find((c) => c.id === "BK-014");
     expect(op).toBeDefined();
-    const w = makeWatch();
+    const w = takakanWatch();
     checkOperation(op!, "last", undefined, withTakakan, w);
     expect(w.arrived.size).toBeGreaterThan(0);
     expect(w.offered.size).toBe(w.arrived.size);

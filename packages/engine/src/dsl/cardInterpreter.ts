@@ -592,6 +592,8 @@ export function continueDslAfterChoice(
 
   const ctx: DslCardContext = {
     ...resume.context,
+    // 相手のターンに出たユニットの選択では、開いたあとにターンプレイヤーへそろえてある（core/helpers.ts keepTurnPlayer。RS-050 等）。
+    phasePlayerId: pending.phasePlayerId,
     triggerSourceInstanceId: instanceId,
   };
 

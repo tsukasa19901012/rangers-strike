@@ -1,6 +1,7 @@
 import type { GameState, PlayerId } from "../types/game";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
 import { battlePositionAfterMove, resolveAllyEnterTriggersAfterLeave } from "./combo";
+import { keepTurnPlayer, turnPlayerOf } from "../core/helpers";
 
 /**
  * 効果でバトルエリアに出たユニットの「バトルエリアに出たとき」の効果。
@@ -32,6 +33,7 @@ export function drainEffectEnteredBattle(state: GameState, isBlocked: (s: GameSt
     if (next.winner) return { ...next, effectEnteredBattleQueue: undefined };
     if (isBlocked(next)) return next;
     const [entry, ...rest] = queue;
+    const turnPlayer = turnPlayerOf(next);
     next = { ...next, effectEnteredBattleQueue: rest.length > 0 ? rest : undefined };
     const battle = next.players[entry!.playerId].battle;
     const card = battle.find((c) => c.instanceId === entry!.instanceId);
@@ -40,6 +42,7 @@ export function drainEffectEnteredBattle(state: GameState, isBlocked: (s: GameSt
       if (!entry!.resumeFrom) continue;
       const triggers = resolveAllyEnterTriggersAfterLeave(next, entry!.playerId, entry!.instanceId, entry!.resumeFrom);
       next = { ...triggers.state, log: triggers.logs.length > 0 ? [...triggers.state.log, ...triggers.logs] : triggers.state.log };
+      next = keepTurnPlayer(next, turnPlayer);
       if (next.pendingEffectChoice && triggers.enterResumeFrom) {
         next = { ...next, effectEnteredBattleQueue: [{ ...entry!, resumeFrom: triggers.enterResumeFrom }, ...(next.effectEnteredBattleQueue ?? [])] };
       }

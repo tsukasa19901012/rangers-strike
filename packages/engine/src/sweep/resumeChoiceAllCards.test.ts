@@ -18,28 +18,8 @@ import {
   hasEnterBattleTrigger,
   hasOnRushTrigger,
   type ChoicePolicy,
-  type DriveResult,
-  type Probe,
 } from "./effectBoard";
-import { appendResumeChoice } from "../rules/pendingChoices";
-import type { PendingEffectChoice } from "../types/game";
-
-const PROBE_ID = "PROBE-WAITING";
-const probeChoice: PendingEffectChoice = {
-  playerId: "player1",
-  phasePlayerId: "player1",
-  effectId: "rs558_key_holder_wish",
-  sourceCardId: "RS-558",
-  sourceInstanceId: PROBE_ID,
-  kind: "optional_deck_draw",
-  validInstanceIds: ["draw"],
-  selectedInstanceIds: [],
-  optional: true,
-};
-const makeProbe = (): Probe => ({
-  inject: (s) => (s.pendingEffectChoice ? { ...s, pendingEffectChoice: appendResumeChoice(s.pendingEffectChoice, probeChoice) } : s),
-  isProbe: (c) => c.sourceInstanceId === PROBE_ID,
-});
+import { waitingChoiceDropped, waitingChoiceProbe } from "./watch/waitingChoice";
 
 const TIMEOUT = 180_000;
 /**
@@ -49,17 +29,14 @@ const TIMEOUT = 180_000;
 const breathe = () => new Promise((resolve) => setImmediate(resolve));
 const POLICIES: ChoicePolicy[] = ["first", "decline"];
 
-/** 見張り役を積んだのに一度も開かずに終わった（エラーで止まったものは effectsAllCards.test.ts の担当なので数えない）。 */
-const dropped = (o: DriveResult, p: Probe) => o.kind !== "error" && !!p.injected && !p.seen;
-
 describe("選択の後ろで待つ選択が消えない", () => {
   for (const policy of POLICIES) {
     it(`「ラッシュしたとき」（選び方: ${policy}）`, async () => {
       const bad: string[] = [];
       for (const u of allEffectUnits.filter(hasOnRushTrigger)) {
         await breathe();
-        const p = makeProbe();
-        if (dropped(checkOnRush(u, policy, undefined, undefined, p), p)) bad.push(`${u.id} ${u.name}`);
+        const p = waitingChoiceProbe();
+        if (waitingChoiceDropped(checkOnRush(u, policy, undefined, undefined, p), p)) bad.push(`${u.id} ${u.name}`);
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);
@@ -68,8 +45,8 @@ describe("選択の後ろで待つ選択が消えない", () => {
       const bad: string[] = [];
       for (const u of allEffectUnits.filter(hasEnterBattleTrigger)) {
         await breathe();
-        const p = makeProbe();
-        if (dropped(checkEnterBattle(u, policy, undefined, undefined, p), p)) bad.push(`${u.id} ${u.name}`);
+        const p = waitingChoiceProbe();
+        if (waitingChoiceDropped(checkEnterBattle(u, policy, undefined, undefined, p), p)) bad.push(`${u.id} ${u.name}`);
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);
@@ -78,8 +55,8 @@ describe("選択の後ろで待つ選択が消えない", () => {
       const bad: string[] = [];
       for (const op of allOperations) {
         await breathe();
-        const p = makeProbe();
-        if (dropped(checkOperation(op, policy, undefined, undefined, p), p)) bad.push(`${op.id} ${op.name}`);
+        const p = waitingChoiceProbe();
+        if (waitingChoiceDropped(checkOperation(op, policy, undefined, undefined, p), p)) bad.push(`${op.id} ${op.name}`);
       }
       expect(bad).toEqual([]);
     }, TIMEOUT);
@@ -88,8 +65,8 @@ describe("選択の後ろで待つ選択が消えない", () => {
       const bad: string[] = [];
       for (const card of allFieldCards) {
         await breathe();
-        for (const { where, outcome, probe } of checkActivations(card, policy, undefined, makeProbe)) {
-          if (probe && dropped(outcome, probe)) bad.push(`${card.id} ${card.name} ${where}`);
+        for (const { where, outcome, probe } of checkActivations(card, policy, undefined, waitingChoiceProbe)) {
+          if (probe && waitingChoiceDropped(outcome, probe)) bad.push(`${card.id} ${card.name} ${where}`);
         }
       }
       expect(bad).toEqual([]);

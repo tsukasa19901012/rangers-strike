@@ -23,10 +23,10 @@ import { hasNameOrAlias } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
-import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyConfirmEffectChoice, openEffectChoice } from "../pendingChoices";
+import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
 import { startEffectRush } from "../effectRush";
@@ -237,28 +237,12 @@ function destroyAll(state: GameState, ctx: BaseCtx, sourceCardId: string, effect
   return "error" in destroyed ? state : destroyed.state;
 }
 
-/** 場のユニットを持ち主のコマンドゾーンにホールド状態で置く（置けなければ捨札。撃破ではない）。 */
+/**
+ * 場のユニットを持ち主のコマンドゾーンにホールド状態で置く（置けなければ捨札。撃破ではない）。「その場に留まる」効果・チェイスの機会を出すため、
+ * 離場の共通処理を通す（rules/fieldLeaveQueue.ts）。
+ */
 function placeInOwnerCommand(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
-  const zone = zoneOfField(state, ownerId, instanceId);
-  const found = findField(state, ownerId, instanceId);
-  if (!zone || !found) return state;
-  const toCommand = state.players[ownerId].command.length < COMMAND_ZONE_MAX;
-  const moved = patchPlayer(state, ownerId, (p) => ({
-    ...p,
-    [zone]: p[zone].filter((c) => c.instanceId !== instanceId).map((c) => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c)),
-    command: toCommand ? [...p.command, { ...stripForZone(found), commandHeld: true }] : p.command,
-    discard: [...p.discard, ...(toCommand ? [] : [stripForZone(found)]), ...(found.stackedCards ?? []).map(stripForZone)],
-  }));
-  const left = emitUnitLeftZoneAndResolve(moved, {
-    ownerPlayerId: ownerId,
-    instanceId,
-    cardId: found.cardId,
-    fromZone: zone,
-    toZone: toCommand ? "command" : "discard",
-    phasePlayerId,
-    destroyed: false,
-  });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
+  return sendFieldCardsToCommandHeld(state, ownerId, [instanceId], phasePlayerId);
 }
 
 /** カードを持ち主のパワーゾーンにダメージ（ウラ向き）として置く（場・ゾーンから外す処理は呼び出し側）。 */

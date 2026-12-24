@@ -1,3 +1,4 @@
+import { shuffleCards } from "../core/deckShuffle";
 import { categoriesBeforeLeaving } from "./traitsBeforeLeaving";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { promoNegatesUnnamedText } from "./promo/promoHooks";
@@ -2378,7 +2379,7 @@ export function finalizeLeavePending(
       ...owner,
       rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
       battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
-      deck: [...owner.deck, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
+      deck: pending.shuffleDeck ? shuffleCards([...owner.deck, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }]) : [...owner.deck, { instanceId: leavingCard.instanceId, cardId: leavingCard.cardId }],
       discard: [...owner.discard, ...stacked],
     };
   } else if (pending.toZone === "hand") {
@@ -2424,7 +2425,7 @@ export function finalizeLeavePending(
       damage: owner.damage + 1,
     };
   } else if (pending.toZone === "command") {
-    // 持ち主のコマンドゾーンにホールド状態で置く（置けなければ捨札。R-ZONE-08）。場の状態は持ち込まない。下に重ねていたカードは
+    // 持ち主のコマンドゾーンにホールド状態（commandReleased ならリリース状態）で置く（置けなければ捨札。R-ZONE-08）。場の状態は持ち込まない。下に重ねていたカードは
     // 捨札になり、これにライドしていたユニットはライドしていない状態になる（rules/fieldLeaveQueue.ts。R-KW-CHASE-01）。
     const unmount = (cards: typeof fromCards) =>
       cards.map((c) => {
@@ -2439,7 +2440,7 @@ export function finalizeLeavePending(
       ...owner,
       rush: unmount(pending.fromZone === "rush" ? fromCards : owner.rush),
       battle: unmount(pending.fromZone === "battle" ? fromCards : owner.battle),
-      command: toCommand ? [...owner.command, { ...plain, commandHeld: true }] : owner.command,
+      command: toCommand ? [...owner.command, { ...plain, commandHeld: !pending.commandReleased }] : owner.command,
       discard: [...owner.discard, ...(toCommand ? [] : [plain]), ...stacked],
     };
   } else if (
@@ -2839,14 +2840,14 @@ export function tryDestroyStrikerForStrike(
   const found = findInZone(strikerPlayer, "battle", pending.strikerInstanceId);
   if (!found) return { state, deferred: false };
 
-  const defenderId = opponent(strikerPlayerId);
   const leaveResult = tryLeaveField(state, {
     ownerPlayerId: strikerPlayerId,
     instanceId: pending.strikerInstanceId,
     fromZone: "battle",
     toZone: "discard",
     leavingCardId: found.card.cardId,
-    phasePlayerId: defenderId,
+    // ターンプレイヤーはストライクした側（RS-067 プラズマエネルギーで RS-303 の「かわりに捨札」等を選ぶと、ターンが相手に移っていた。2026-12-24）。
+    phasePlayerId: pending.battlePhasePlayer,
     resumePendingStrike: { damageCancelled },
   });
   if (leaveResult.deferred) {

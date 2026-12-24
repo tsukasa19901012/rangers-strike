@@ -16,7 +16,7 @@ import { movesBetween, placesOf } from "./effectResult";
 const other = (p: PlayerId): PlayerId => (p === "player1" ? "player2" : "player1");
 
 /** player1 のバトルエリア（または where）にカードを置いた盤面。turn はターンプレイヤー、phase はフェイズ。 */
-function placed(unit: CardDefinition, where: "battle" | "rush", turn: PlayerId, phase: "rush" | "battle", tweak?: Tweak) {
+export function placed(unit: CardDefinition, where: "battle" | "rush", turn: PlayerId, phase: "rush" | "battle", tweak?: Tweak) {
   const b = buildRushBoard(unit, { commands: "operation", extraPower: 2 });
   const card = mk(unit.id);
   const p1 = b.players.player1;

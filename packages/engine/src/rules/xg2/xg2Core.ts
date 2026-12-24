@@ -12,10 +12,8 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Pendi
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { getDefinition } from "../../core/catalog";
-import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
-import { leaveFieldInOrder } from "../fieldLeaveQueue";
-import { patchPlayer } from "../playerPatches";
-import { type ChoiceOutcome, close, findField, moveFieldUnit, proceed, skipLog, stripForZone, zoneOfField } from "../rm/rm1Effects";
+import { fieldMoveIntent, leaveFieldInOrder } from "../fieldLeaveQueue";
+import { type ChoiceOutcome, close, findField, moveFieldUnit, proceed, skipLog, zoneOfField } from "../rm/rm1Effects";
 import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
 
 export type { ChoiceOutcome };
@@ -335,29 +333,9 @@ export function placeInOwnersZone(state: GameState, ownerId: PlayerId, instanceI
   if (zone !== XG2_ZONE_COMMAND || state.players[ownerId].command.length >= COMMAND_ZONE_MAX) {
     return moveFieldUnit(state, ownerId, instanceId, phasePlayerId, "power");
   }
-  const from = zoneOfField(state, ownerId, instanceId);
-  const found = findField(state, ownerId, instanceId);
-  if (!from || !found) return state;
-  const moved = patchPlayer(state, ownerId, (p) => {
-    const strip = (cards: CardInstance[]) =>
-      cards.filter((c) => c.instanceId !== instanceId).map((c) => (c.mountedOnInstanceId === instanceId ? { ...c, mountedOnInstanceId: undefined } : c));
-    return {
-      ...p,
-      [from]: strip(p[from]),
-      command: [...p.command, { ...stripForZone(found), commandHeld: false }],
-      discard: [...p.discard, ...(found.stackedCards ?? []).map(stripForZone)],
-    };
-  });
-  const left = emitUnitLeftZoneAndResolve(moved, {
-    ownerPlayerId: ownerId,
-    instanceId,
-    cardId: found.cardId,
-    fromZone: from,
-    toZone: "command",
-    phasePlayerId,
-    destroyed: false,
-  });
-  return { ...left.state, log: [...left.state.log, ...left.logs] };
+  // 「その場に留まる」効果・チェイスの機会を出すため、離場の共通処理を通す（rules/fieldLeaveQueue.ts）。
+  const intent = fieldMoveIntent(state, ownerId, instanceId, phasePlayerId, "command");
+  return intent ? leaveFieldInOrder(state, [{ ...intent, commandReleased: true }]) : state;
 }
 
 /** 場のユニットを持ち主の山札の上・下に戻す（撃破ではない。離場の処理を通す）。 */
