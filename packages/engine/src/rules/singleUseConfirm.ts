@@ -30,3 +30,14 @@ const FINISH_TOKENS = new Set(["xg6_done", "confirm"]);
 export function isFinishToken(pending: PendingEffectChoice, instanceId: string): boolean {
   return !pending.revealGate && pending.kind !== "confirm" && pending.mayConfirm === true && (pending.selectedInstanceIds?.length ?? 0) > 0 && FINISH_TOKENS.has(instanceId);
 }
+
+/**
+ * 「好きな枚数選ぶ」（上の疑似 ID を使う7枚）で、1枚以上選んだ途中か。
+ *
+ * この途中の見送り（skip_effect_choice）は、選んだカードのまま効果を行う＝確定と同じ処理なので、合法手に出さない。「選ばない」と
+ * 出していた間は、押すと選んだカードに効果が出ていた（XG6-004 で2枚選んで「選ばない」→ 2点ダメージ。2026-12-24 のユーザー指示
+ * 「選ばないも消して」）。1枚も選んでいないときの「選ばない」は、効果を使わない手として残す。
+ */
+export function isMidMultiPick(pending: PendingEffectChoice | undefined): boolean {
+  return !!pending && pending.validInstanceIds.some((id) => isFinishToken(pending, id));
+}
