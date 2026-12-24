@@ -185,6 +185,7 @@ import { magiTicketCounterCandidates, magiTicketUsable, stageMagiTicket } from "
 import { countAvailablePower } from "./power";
 import { battleActBlocked, canSelfRushFromZone } from "../rules/keywordGapRuntime";
 import { appendIcyRushActions, icyStateForAction } from "../rules/legend1/icyLastResort";
+import { isFinishToken, isSingleUseConfirm } from "../rules/singleUseConfirm";
 import { revealGateActions } from "../rules/revealGate";
 import {
   getMorphReactionActorId,
@@ -1340,9 +1341,11 @@ function appendEffectChoiceActions(
 
   // 「～してもよい」の任意効果の確認（rules/optionalEffects.ts）: 行う＝confirm、行わない＝skip。
   if (pending.mayConfirm) {
-    if (!moduleConfirmBlocked(pending)) actions.push({ type: "confirm_effect_choice", playerId });
-    // 「行う」を選択肢（validInstanceIds）として選んでもよい（confirm と同じ）。
+    const confirmable = !moduleConfirmBlocked(pending) && !isSingleUseConfirm(pending);
+    if (confirmable) actions.push({ type: "confirm_effect_choice", playerId });
+    // 「行う」を選択肢（validInstanceIds）として選んでもよい（confirm と同じ）。選び終える疑似 ID は確定と同じなので出さない。
     for (const instanceId of choiceIds) {
+      if (confirmable && isFinishToken(pending, instanceId)) continue;
       actions.push({ type: "resolve_effect_choice", playerId, instanceId });
     }
     return;
@@ -1649,7 +1652,8 @@ function appendEffectChoiceActions(
     for (const instanceId of choiceIds) {
       actions.push({ type: "resolve_effect_choice", playerId, instanceId });
     }
-    actions.push({ type: "confirm_effect_choice", playerId });
+    // 「行う」が選択肢1つだけの確認は、選ぶことが確定と同じ（rules/singleUseConfirm.ts）。
+    if (!isSingleUseConfirm(pending)) actions.push({ type: "confirm_effect_choice", playerId });
     return;
   }
 
@@ -3012,6 +3016,15 @@ export function isLegalActionBase(state: GameState, action: GameAction): boolean
     ) {
       return true;
     }
+  }
+
+  // 合法手に出さなくなった確定（rules/singleUseConfirm.ts）も、「行う」を選べるなら受け付ける（前の記録・開いたままの窓）。
+  if (action.type === "confirm_effect_choice" && isSingleUseConfirm(state.pendingEffectChoice)) {
+    return getLegalActions(state).some((a) => a.type === "resolve_effect_choice" && a.playerId === action.playerId);
+  }
+  const choice = state.pendingEffectChoice;
+  if (action.type === "resolve_effect_choice" && choice && isFinishToken(choice, action.instanceId) && choice.validInstanceIds.includes(action.instanceId)) {
+    return getLegalActions(state).some((a) => a.type === "confirm_effect_choice" && a.playerId === action.playerId);
   }
 
   return getLegalActions(state).some((candidate) => actionsEqual(candidate, action));

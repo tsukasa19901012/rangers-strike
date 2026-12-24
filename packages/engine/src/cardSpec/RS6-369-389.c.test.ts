@@ -294,7 +294,7 @@ describe("RS-384 ブルースローワー", () => {
 
   it("RS-384: 【放水作業】敵軍コマンド4・自軍コマンド1なら、自軍山札の上から3枚をホールド状態で自軍コマンドゾーンに置き、同じ数にできる（出典: atwiki/page-529）", () => {
     let s = rushGogo("RS-384", 4, {}, { command: releasedCat("WB", 4, "ec") }).state;
-    if (s.pendingEffectChoice?.sourceCardId === "RS-384" && legal(s).some((a) => a.type === "confirm_effect_choice")) s = confirm(s);
+    if (s.pendingEffectChoice?.sourceCardId === "RS-384") s = pick(s, s.pendingEffectChoice.validInstanceIds[0]!);
     s = resolveAll(s);
     expect(s.players.player1.command).toHaveLength(4);
     expect(s.players.player1.command.filter((c) => c.instanceId.startsWith("TST-OP:dk")).every((c) => c.commandHeld)).toBe(true);
@@ -694,14 +694,14 @@ describe("RS-389 ゴーブルー", () => {
 
   it("RS-389: 【人命検索】NC 成立（3番目）で、捨札をシャッフルしたら相手が自軍捨札から1枚選ぶ（候補は自軍捨札のカード）（出典: atwiki/page-533）", () => {
     let s = enterGB([inst("TST-UNIT-0", "s"), inst("TST-OP", "op"), inst("TST-UNIT-2", "mu")]);
-    if (s.pendingEffectChoice?.playerId === "player1" && legal(s).some((a) => a.type === "confirm_effect_choice")) s = confirm(s);
+    if (s.pendingEffectChoice?.effectId === "rs389_life_search") s = pick(s, "rs389_life_search");
     expect(s.pendingEffectChoice?.playerId).toBe("player2");
     expect(choiceIds(s)).toEqual(["TST-OP:op", "TST-UNIT-0:s", "TST-UNIT-2:mu"]);
   });
 
   it("RS-389: 【人命検索】相手の選んだカードが S ユニットのカードなら手札に加える（出典: atwiki/page-533）", () => {
     let s = enterGB([inst("TST-UNIT-0", "s"), inst("TST-OP", "op")]);
-    if (s.pendingEffectChoice?.playerId === "player1" && legal(s).some((a) => a.type === "confirm_effect_choice")) s = confirm(s);
+    if (s.pendingEffectChoice?.effectId === "rs389_life_search") s = pick(s, "rs389_life_search");
     s = resolveAll(act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "TST-UNIT-0:s" }));
     expect(zoneOf(s, "player1", "TST-UNIT-0:s")).toBe("hand");
     expect(zoneOf(s, "player1", "TST-OP:op")).toBe("discard");
@@ -709,7 +709,7 @@ describe("RS-389 ゴーブルー", () => {
 
   it("RS-389: 【人命検索】相手の選んだカードが S ユニットでなければ（オペレーション・M ユニット）手札に加えず、捨札はすべてオモテに戻る（出典: atwiki/page-533）", () => {
     let s = enterGB([inst("TST-UNIT-0", "s"), inst("TST-OP", "op")]);
-    if (s.pendingEffectChoice?.playerId === "player1" && legal(s).some((a) => a.type === "confirm_effect_choice")) s = confirm(s);
+    if (s.pendingEffectChoice?.effectId === "rs389_life_search") s = pick(s, "rs389_life_search");
     s = resolveAll(act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: "TST-OP:op" }));
     expect(s.players.player1.hand).toHaveLength(0);
     expect(zoneIds(s, "player1", "discard").sort()).toEqual(["TST-OP:op", "TST-UNIT-0:s"]);
