@@ -446,8 +446,8 @@ export function skipXg4Attacked(state: GameState, playerId: PlayerId): BeforeRes
 // XG4-074 仮面ライダーX【ライドルスティック】（CN: RC）
 // 「これが敵軍Sユニットにアタックするとき、バトルの前にバトル相手のユニットを持ち主のコマンドゾーンに送ってもよい。置けなければ捨札にする。」
 // （atwiki/page-2055）。ライドオフしたターン（RC。docs/rules/07-keywords.md「RC は…ライドオフしたときに発動」）の記録があり、アタックした時点の相手が
-// S ユニットのとき。使うのはカウンターの窓のあと、バトルの前で、送るのはそのときのバトル相手（RS-018 隠流忍術で変わったユニットも。同じ文言の
-// XG2-032 の公式Q&A。rules/beforeBattle.ts）。コマンドゾーンへはほかの「コマンドゾーンに置く」と同じ離場の処理（rules/fieldLeaveQueue.ts）。
+// S ユニットのとき。使うのはカウンターの窓のあと、バトルの前で、送るのはそのときのバトル相手（隠流忍術で変わったユニットも。同じ文言の
+// デカレンジャーロボの公式Q&A。rules/beforeBattle.ts）。コマンドゾーンへはほかの「コマンドゾーンに置く」と同じ離場の処理（rules/fieldLeaveQueue.ts）。
 
 const RIDOL_HOOK_ID = "xg4_074";
 const RIDOL_EFFECT_ID = "xg4074_ridol_stick";
@@ -480,7 +480,7 @@ xg2Hook("beforeBattle", {
       {
         ...base({ playerId: battle.attackerPlayerId, phasePlayerId: battle.phasePlayerId, sourceInstanceId: attacker.instanceId }, "XG4-074"),
         effectId: RIDOL_EFFECT_ID,
-        // 変わったバトル相手が誰かが分かるように、確認だけでなくそのユニットを選んで答える（XG4-033・XG2-032 と同じ）。
+        // 変わったバトル相手が誰かが分かるように、確認だけでなくそのユニットを選んで答える（XG4-033 と同じ）。
         kind: "select_unit",
         validInstanceIds: [opp.card.instanceId],
         selectCount: 1,

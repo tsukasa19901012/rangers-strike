@@ -326,7 +326,7 @@ CHOICE_RESOLVERS[STINGER_EFFECT_ID] = (state, playerId, instanceId) => {
 // XG3-091 ジースタッグ【パルセイバー】「これが敵軍ユニットにアタックするとき、バトルの前にバトル相手のユニットのBPを-2000してもよい。
 //  （BP0以下になったユニットは撃破される）」（CN：RC。atwiki/page-1944）
 // RC か「昆虫」からのコンビネーションで出たターンに、その記録（state.xg3.pulseSaber）を残す。アタックのバトルを解決する直前
-// （rules/operationCounters.ts。RK-050 と同じ場所）に、そのときのバトル相手（RS-018 隠流忍術で変わったユニットも。rules/beforeBattle.ts）に
+// （rules/operationCounters.ts。RK-050 と同じ場所）に、そのときのバトル相手（隠流忍術で変わったユニットも。rules/beforeBattle.ts）に
 // 使うかの選択を開く（任意）。選んだらこのバトルの間 BP-2000。BP0 以下になるなら
 // バトルの前に撃破し、バトルは行わない。
 
