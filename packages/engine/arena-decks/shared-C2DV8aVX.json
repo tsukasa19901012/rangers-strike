@@ -1,0 +1,83 @@
+{
+  "id": "shared-C2DV8aVX",
+  "name": "緑単ゾードデッキ",
+  "source": "共有デッキ /?d=C2DV8aVX",
+  "entries": [
+    {
+      "cardId": "RK-203",
+      "count": 2
+    },
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-063",
+      "count": 3
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 2
+    },
+    {
+      "cardId": "RS-393",
+      "count": 1
+    },
+    {
+      "cardId": "RS-584",
+      "count": 2
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-056",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}
