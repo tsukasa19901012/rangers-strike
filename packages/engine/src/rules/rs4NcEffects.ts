@@ -1,3 +1,4 @@
+import { registerLeaveFirst } from "./leaveHoldState";
 import { fieldNamedTextLive } from "./namedTextLive";
 import { applyXg2BattlePhaseEnd } from "./xg2/xg2Core";
 import { resetRushPhaseFlags } from "./turnModifiers";
@@ -306,13 +307,25 @@ export function openTimeReturn(
   });
 }
 
+function timeReturnTargets(state: GameState, playerId: PlayerId) {
+  return fieldUnits(state, playerId)
+    .filter((u) => effectiveBp(state, playerId, u.card) <= 2000)
+    .map((u) => ({ id: u.card.instanceId, zone: u.zone }));
+}
+
+// 「すべて手札に戻してもよい。そうしたとき」— 1体でも場に残ったら、ラッシュフェイズのやり直しは起きない（rules/leaveHoldState.ts）。
+registerLeaveFirst(TIME_RETURN_EFFECT_ID, {
+  units: (state, pending) =>
+    pending.mayConfirm && isSameCardIdentity(pending.sourceCardId, "RS-208")
+      ? timeReturnTargets(state, pending.playerId).map((t) => ({ ownerPlayerId: pending.playerId, instanceId: t.id, toZone: "hand" }))
+      : null,
+});
+
 registerOptionalEffect(TIME_RETURN_EFFECT_ID, {
   apply: (state, pending) => {
     const playerId = pending.playerId;
     // BP2000 以下の自軍ユニットをすべて手札に戻す（補正後の BP。faq-card-4 RS-208 Q5）。
-    const targets = fieldUnits(state, playerId)
-      .filter((u) => effectiveBp(state, playerId, u.card) <= 2000)
-      .map((u) => ({ id: u.card.instanceId, zone: u.zone }));
+    const targets = timeReturnTargets(state, playerId);
     let next = state;
     for (const t of targets) {
       next = bounceToHand(next, { playerId, instanceId: t.id, fromZone: t.zone }).state;

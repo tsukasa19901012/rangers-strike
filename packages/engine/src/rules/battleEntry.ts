@@ -142,7 +142,7 @@ export function partnerRcOnStay(state: GameState, playerId: PlayerId, instanceId
 }
 
 export function promoteDeferredBattleEntry(state: GameState): GameState {
-  if (!state.deferredBattleEntry || state.pendingEffectChoice) return state;
+  if (!state.deferredBattleEntry || state.pendingEffectChoice || state.leaveHolds?.length) return state;
 
   const entry = state.deferredBattleEntry;
   let nextState: GameState = { ...state, deferredBattleEntry: undefined };

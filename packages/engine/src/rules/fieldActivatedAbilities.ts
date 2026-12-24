@@ -6,9 +6,7 @@ import { activateXg1aFieldAbility, canActivateXg1aFieldAbility, isXg1aFieldAbili
 import { activateXg1eFieldAbility, canActivateXg1eFieldAbility } from "./xg1/xg1eEffects";
 import { activateXg4FieldAbility, canActivateXg4FieldAbility, isXg4FieldAbilityCard, resolveXg4DiscardSelfAbility } from "./xg4/xg4Effects";
 import { activateXg2FieldAbility, canActivateXg2FieldAbility, isXg2FieldAbilityCard } from "./xg2/xg2Effects";
-import { tryLeaveField } from "./operationCounters";
-import { liveCommentaryStayAvailable } from "./legend1/set7NamedEffectsA";
-import { kuugaStayCandidates } from "./legend1/otherLinesNamedEffects";
+import { interceptLeave, tryLeaveField } from "./operationCounters";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 /**
  * 「自軍ラッシュフェイズ中、この〇〇を捨札にして（捨札にしてもよい）…」型の起動効果。
@@ -20,7 +18,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
  * - XG1-028 アバレンオージ【アバレンオーになりかけだから…】
  */
 import { isZordUpCost } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
+import type { CardInstance, GameState, PendingLeave, PlayerId, PlayerState } from "../types/game";
 import { findInZone, removeAt, updatePlayer } from "../core/helpers";
 import { commandCategoriesOf, cardCategories, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
 import { sameCardName } from "../core/cardNames";
@@ -695,16 +693,19 @@ export function activateFieldAbility(
 
   // 場のユニットを捨札にするコストで「ユニットでなくなるとき」の応答（その場に留まる）があるときは、離場の処理に任せる。
   // 留まったなら「捨札にする」を満たせないので、その後の処理は無効（atwiki/page-1665 Q1 アバレンオージと白熱する実況）。
-  if (unitHasStayResponse(state, playerId, found.card)) {
-    const leave = tryLeaveField(state, {
-      ownerPlayerId: playerId,
-      instanceId,
-      fromZone: zone,
-      toZone: "discard",
-      leavingCardId: found.card.cardId,
-      phasePlayerId: playerId,
-      notDestruction: true,
-    });
+  // 留まる方法（白熱する実況・凄まじき戦士・ダイノガッツ・チェイス等）は問わない（rules/operationCounters.ts interceptLeave）。
+  const intent: PendingLeave = {
+    ownerPlayerId: playerId,
+    instanceId,
+    fromZone: zone,
+    toZone: "discard",
+    leavingCardId: found.card.cardId,
+    phasePlayerId: playerId,
+    notDestruction: true,
+    skipRegister: true,
+  };
+  if (getDefinition(state.definitions, found.card.cardId)?.type === "unit" && interceptLeave(state, intent)) {
+    const leave = tryLeaveField(state, intent);
     const marker = { playerId, instanceId, cardId: found.card.cardId };
     if (leave.deferred || hasBlockingAfterLeave(leave.state)) {
       return { ...leave.state, pendingFieldAbilityAfterLeave: marker };
@@ -729,11 +730,6 @@ export function activateFieldAbility(
   // （grnrngr/faq-card-6 RS-350: 暗黒の鎧に重ねたマグを【修復作業】で捨札にしたとき、ダメージとして置かれた暗黒の鎧をオモテにできる）。
   const afterCost = settleDarkArmor(state, { ...state, ...updatePlayer(state, playerId, nextPlayer) });
   return ability.resolve(afterCost, playerId, found.card);
-}
-
-function unitHasStayResponse(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  if (getDefinition(state.definitions, card.cardId)?.type !== "unit") return false;
-  return liveCommentaryStayAvailable(state, playerId, card) || kuugaStayCandidates(state, playerId, card).length > 0;
 }
 
 function hasBlockingAfterLeave(state: GameState): boolean {

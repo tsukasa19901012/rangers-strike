@@ -279,6 +279,14 @@ function formatGameLogLine(
         }
         return `${player}の「${cardName}」の効果`;
       }
+      // 「…捨札にしてもよい。そうしたとき」等で、ユニットが離れるときの割り込みを先に聞く・場に残って続きを行わない（rules/leaveHold.ts）。
+      case "leave_hold":
+      case "leave_stayed": {
+        const units = (parts[4] ?? "").split(",").filter(Boolean).map((id) => `「${cardNameOf(id, definitions) ?? id}」`).join("");
+        const how: Record<string, string> = { discard: "捨札にする", hand: "手札に戻す", power: "パワーゾーンに置く", command: "コマンドゾーンに置く" };
+        if (parts[1] === "leave_hold") return `${player}の「${parts[3]}」：${units}を${how[parts[5] ?? ""] ?? "場から離す"}`;
+        return `${units}が場に残ったので、${player}の「${parts[3]}」の「そうしたとき」以降は行わない`;
+      }
       case "resolve_effect_choice": {
         // 選んだ選択肢（`…|opt=effectId:トークン`。log/choiceOptionLabels.ts）: 「…の効果 → 選択：山札の下」。
         const chosen = chosenOptionNotice(parts[5]);

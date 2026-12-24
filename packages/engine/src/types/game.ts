@@ -390,6 +390,25 @@ export type Rk7ChoiceMeta = {
   revealedId?: string;
 };
 
+/** 離れるかを先に確かめているユニット（rules/leaveHoldState.ts）。 */
+export type HeldLeaveUnit = {
+  ownerPlayerId: PlayerId;
+  instanceId: string;
+  toZone: PendingLeave["toZone"];
+  /** パワーゾーンにダメージ（ウラ向き）として置く。 */
+  powerDamage?: boolean;
+};
+
+/** 「…してもよい。そうしたとき」の、ユニットが離れるかの確認待ち（rules/leaveHoldState.ts）。 */
+export type LeaveHold = {
+  units: HeldLeaveUnit[];
+  /** 離れると決まったユニット。 */
+  passed: string[];
+  then:
+    | { kind: "choice"; pending: PendingEffectChoice; action: GameAction }
+    | { kind: "run"; key: string; ctx: unknown; phasePlayerId: PlayerId; playerId: PlayerId; sourceCardId: string };
+};
+
 export type PendingLeave = {
   /** RS-303【シティガーディアンズ隊長】の「かわりに捨札にしてもよい」を見送った（再度は尋ねない）。 */
   cityGuardiansDeclined?: boolean;
@@ -1546,6 +1565,12 @@ export type GameState = {
   pendingRush?: PendingRush;
   /** 離場の選択で待たせている、バトルの「撃破したとき」。 */
   battleDestroyFx?: BattleDestroyFx;
+  /** 「…捨札にしてもよい。そうしたとき」等で、場のユニットが離れるか（その場に留まるか）を先に確かめている効果（rules/leaveHoldState.ts）。 */
+  leaveHolds?: LeaveHold[];
+  /** 離れると決まったユニット（この操作の間、離れるときの割り込みをもう聞かない）。 */
+  leaveCleared?: string[];
+  /** 離れるかを確かめ終えた効果を解決し直している間の印（支払い・割り込みを繰り返さない）。 */
+  leaveReplay?: true;
   /** 敵ラッシュへのモーフ反応窓。 */
   pendingMorph?: PendingMorph;
   /** RK-169・RK-184 の選択を、操作待ちがなくなってから開く（rules/rk/rk9UnitEffects.ts applyRk9AfterAction）。 */

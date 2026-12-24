@@ -8,6 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { heldUnit, registerLeaveFirst } from "../leaveHoldState";
 import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
@@ -625,6 +626,14 @@ CHOICE_RESOLVERS[COSSACK_RETURN_EFFECT_ID] = (state, playerId, instanceId) => {
     log,
   };
 };
+// 場に残ったら「そうしたとき」以降（同じカード名を出す）は行わず、同時に戻った次のユニットへ（rules/leaveHoldState.ts）。
+registerLeaveFirst(COSSACK_RETURN_EFFECT_ID, {
+  units: (state, pending, action) => {
+    const unit = action.type === "resolve_effect_choice" ? heldUnit(state, pending.playerId, action.instanceId, "hand") : null;
+    return unit ? [unit] : null;
+  },
+  onFail: ({ state, pending }) => continueCossackQueue(state, pending),
+});
 CHOICE_SKIPPERS[COSSACK_RETURN_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   return { state: continueCossackQueue(state, pending), log: skipLog(state, playerId, "RS-441", pending.effectId) };
@@ -1627,7 +1636,7 @@ function discardFaceDownUnderLargeUnits(state: GameState, playerId: PlayerId): G
 }
 
 /** 白熱する実況の「その場に留まる」をいま使えるユニットか（自軍 L ユニットで、下にウラ向きのカードがある）。 */
-export function liveCommentaryStayAvailable(state: GameState, ownerId: PlayerId, unit: CardInstance): boolean {
+function liveCommentaryStayAvailable(state: GameState, ownerId: PlayerId, unit: CardInstance): boolean {
   if (!isLargeFieldUnit(state, unit)) return false;
   if (!hasResidentText(state, ownerId, LIVE_COMMENTARY_STAY_RE)) return false;
   return (unit.stackedCards ?? []).some((c) => c.faceDown);

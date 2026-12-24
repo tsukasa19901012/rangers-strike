@@ -48,7 +48,7 @@ describe("留まる効果は効果での離れ方に関係なく選べる", () =
     expect(s.players.player1.hand).toHaveLength(0);
   });
 
-  it("RS-565 轟雷旋風神【ローリングサンダーハリケーン】で手札に戻すときも留まる効果を選べる。後の「手札から1枚山札に戻す」の候補に場のディケイドCF は入らない。見送れば手札に戻り、もう一度は聞かない", () => {
+  it("RS-565 轟雷旋風神【ローリングサンダーハリケーン】で手札に戻すときも留まる効果を選べる。見送れば手札に戻り、もう一度は聞かず、「そうしたとき」の「手札から1枚山札に戻す」に進む", () => {
     let s = st({
       activePlayer: "player2",
       player1: { rush: [inst("XG2-042", "a")], power: [inst("XG2-043", "p1")], hand: [inst("TST-UNIT-0", "h1")], deck: deckCards(5) },
@@ -56,16 +56,17 @@ describe("留まる効果は効果での離れ方に関係なく選べる", () =
     });
     s = enter(s, "RS-565:r", "player2");
     s = pick(s, "RS-565:r");
-    expect(choiceIds(s)).toEqual(["TST-UNIT-0:h1"]);
-    s = pick(s, "TST-UNIT-0:h1");
     expectChoiceFrom(s, "player1", "XG2-042");
     s = skip(s);
-    expect(s.pendingEffectChoice).toBeUndefined();
     expect(zoneOf(s, "player1", "XG2-042:a")).toBe("hand");
+    expect(choiceIds(s)).toEqual(["TST-UNIT-0:h1", "XG2-042:a"]);
+    s = pick(s, "TST-UNIT-0:h1");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "TST-UNIT-0:h1")).toBe("deck");
     expect(zoneOf(s, "player1", "XG2-043:p1")).toBe("power");
   });
 
-  it("RS-565 轟雷旋風神: 留まる効果を使えばディケイドCF は場に残り、パワーの「仮面ライダー」が捨札になる", () => {
+  it("RS-565 轟雷旋風神: 留まる効果を使えばディケイドCF は場に残り、パワーの「仮面ライダー」が捨札になる。「そうしたとき」以降（手札から1枚山札に戻す）は起きない（R-RES-06）", () => {
     let s = st({
       activePlayer: "player2",
       player1: { rush: [inst("XG2-042", "a")], power: [inst("XG2-043", "p1")], hand: [inst("TST-UNIT-0", "h1")], deck: deckCards(5) },
@@ -73,8 +74,9 @@ describe("留まる効果は効果での離れ方に関係なく選べる", () =
     });
     s = enter(s, "RS-565:r", "player2");
     s = pick(s, "RS-565:r");
-    s = pick(s, "TST-UNIT-0:h1");
     s = pick(s, "XG2-043:p1");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(zoneOf(s, "player1", "TST-UNIT-0:h1")).toBe("hand");
     expect(zoneOf(s, "player1", "XG2-042:a")).toBe("rush");
     expect(zoneOf(s, "player1", "XG2-043:p1")).toBe("discard");
   });
