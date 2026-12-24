@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [starters, monkey, rest, vehicle, cards, triggers, coverage, sources]
+        group: [starters, monkey, rest, vehicle, cards, triggers, coverage, sources, cpu]
     steps:
       - uses: actions/checkout@v4
 
