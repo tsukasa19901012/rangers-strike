@@ -90,7 +90,8 @@ import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCo
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
 import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
 import { syncConditionalSizes } from "../rules/sizeSync";
-import { openBlueMoonSlash, openChargeInsteadOfBattle, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
+import { beginBattlePhase, resumeBattlePhaseStart } from "../rules/battlePhaseStart";
+import { openBlueMoonSlash, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
 import { applySet8AAfterAction, applyThunderboltSword, isSet8AResident } from "../rules/legend1/set8NamedEffectsA";
 import { applySet7DStrikeDamageTriggers, RIDE_OFF_RC_MARK, rideOffBlockedBySet7D } from "../rules/legend1/set7NamedEffectsD";
@@ -135,7 +136,7 @@ import { drainDeferredDestroyTriggers } from "../rules/destroyTriggerQueue";
 import { drainQueuedFieldLeaves, emitMaterialsLeftField } from "../rules/fieldLeaveQueue";
 import { applyStrikeDamageDealtDslTriggers } from "../rules/strikeDamageTriggers";
 import { applyRk16StrikeDamageTriggers } from "../rules/rk/rk16UnitEffects";
-import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, openXg2OnBattlePhaseStart, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
+import { applyXg2AfterAction, applyXg2BattleCounter, applyXg2BattlePhaseEnd, applyXg2StrikeDamageTriggers, isXg2ActivatableResident, isXg2BattleCounterCard, xg2RejectsOperationTarget } from "../rules/xg2/xg2Effects";
 import { promoOperationCostReduction } from "../rules/promo/promoHooks";
 import { applyPromoAfterAction, isPromoAttackedChoice, openPromoAttacked, resolvePromoAttacked, skipPromoAttacked } from "../rules/promo";
 import { applyRm1AfterAction, applyRm1DolFire, openAfter as openAfterRm1, applyRm1LeaveCounter, applyRm1StrikeDamageTriggers, close as closeRm1, isRm1LeaveCounterCard, proceed as proceedRm1 } from "../rules/rm/rm1Effects";
@@ -148,7 +149,6 @@ import {
   isXg4BeforeBattleChoice,
   confirmXg4BeforeBattle,
   openXg4OnStrike,
-  openXg4BattlePhaseStart,
   openXg4BeforeBattle,
   resolveXg4BeforeBattle,
   skipXg4BeforeBattle,
@@ -157,7 +157,7 @@ import { applyRm2AfterAction, rm2CyberianOnEntry } from "../rules/rm/rm2Effects"
 import { xg4GinkuronOnEntry } from "../rules/xg4/xg4eEffects";
 import { activateXg5HandEffect, applyXg5AfterAction, applyXg5StrikeResolved, openXg5Attacked } from "../rules/xg5/xg5Effects";
 import { openXg5BattleEntryEffects } from "../rules/xg5/xg5aEffects";
-import { openXg5ConfineVentWindow, playXg5ConfineVent } from "../rules/xg5/xg5dEffects";
+import { playXg5ConfineVent } from "../rules/xg5/xg5dEffects";
 import { openXg1aStrikeReplacement } from "../rules/xg1/xg1aEffects";
 import { openXg1bSakanamaru, xg1bOnAttackDeclared } from "../rules/xg1/xg1bEffects";
 import { xg1cBlackFangOnRide, xg1cOnAttackDeclared } from "../rules/xg1/xg1cEffects";
@@ -1604,6 +1604,26 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = applyRm2AfterAction(next);
   // RM-059 異次元調達屋カブト（WB の自軍 S ユニットがバトルエリアに出たとき。rules/rm/rm3Effects.ts）。
   if (applyActionDepth === 0) next = applyRm3AfterAction(state, next);
+  // RK-177【催眠音波】の選択を終えたら、中断したラッシュフェイズの終了（end_phase）を続ける。選択は済んだ印があるので2度は開かない。
+  // 「ラッシュフェイズを終えるとき」（XG5-046・XG5-050。下の XG5 の後処理がフェイズの変化を見る）より先に進める。
+  if (applyActionDepth === 0 && next.rk9RushEndAdvance && !next.pendingEffectChoice && !hasBlockingInteraction(next)) {
+    const endingPlayer = next.rk9RushEndAdvance;
+    const cleared: GameState = { ...next, rk9RushEndAdvance: undefined };
+    const stillInRush = cleared.phase === "rush" && cleared.activePlayer === endingPlayer;
+    next = cleared;
+    if (stillInRush) {
+      // 入れ子の操作として行う（この後の、操作の前後を比べる後処理が2度働かない）。
+      applyActionDepth += 1;
+      try {
+        const resumed = applyAction(cleared, { type: "end_phase", playerId: endingPlayer }, { trustLegality: true });
+        if (resumed.ok) next = resumed.state;
+      } finally {
+        applyActionDepth -= 1;
+      }
+    }
+  }
+  // RS-470【花の星獣】の確認のあとまで待たせた「バトルフェイズ開始時」（rules/battlePhaseStart.ts）。
+  if (applyActionDepth === 0 && next.battlePhaseStartWaiting && !next.winner && !hasBlockingInteraction(next)) next = resumeBattlePhaseStart(next);
   // クロスギャザー XG5 の後処理（rules/xg5/xg5Effects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG5", () => applyXg5AfterAction(state, n0, applyAction)); }
   // 条件で L/M ユニットになる継続効果（RS-558 ガンマジン等）のサイズを場のカードに合わせる
@@ -1628,21 +1648,6 @@ function applyActionWithRng(
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG2", () => applyXg2AfterAction(state, n0)); }
   // クロスギャザー ザ・Wインパクト XG3-002〜XG3-103 の後処理（rules/xg3/xg3Effects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG3", () => applyXg3AfterAction(state, n0)); }
-  // RK-177【催眠音波】の選択を終えたら、ラッシュフェイズを終える。
-  if (applyActionDepth === 0 && next.rk9RushEndAdvance && !next.pendingEffectChoice && !hasBlockingInteraction(next)) {
-    const endingPlayer = next.rk9RushEndAdvance;
-    const cleared: GameState = { ...next, rk9RushEndAdvance: undefined };
-    if (cleared.phase === "rush" && cleared.activePlayer === endingPlayer) {
-      let afterPhase = advancePhase(cleared);
-      if (afterPhase.phase === "battle") afterPhase = openChargeInsteadOfBattle(afterPhase, endingPlayer);
-      if (afterPhase.phase === "battle") afterPhase = openXg2OnBattlePhaseStart(afterPhase, endingPlayer);
-      // XG5-064 コンファインベント（敵軍バトルフェイズ開始時に発動できる※カウンター。rules/xg5/xg5dEffects.ts）。
-      if (afterPhase.phase === "battle") afterPhase = openXg5ConfineVentWindow(afterPhase, endingPlayer);
-      next = { ...afterPhase, log: [...afterPhase.log, buildSimpleLogEntry(endingPlayer, "end_phase", "rush")] };
-    } else {
-      next = cleared;
-    }
-  }
   // ルール: R-SIM-02 — 継続効果どうしの止められないループは、ターンプレイヤーが優先する効果を選ぶ（rules/loopPriority.ts）。
   // 選択・反応の窓が開いている間は開かない（無くなった組の結果を消すだけ）。
   if (applyActionDepth === 0 && !next.winner) next = openLoopPriorityIfNeeded(next, turnPlayerOf(next), !hasBlockingInteraction(next));
@@ -4839,14 +4844,8 @@ function applyActionCore(
       let afterPhase = nextState;
       // RS-473【ブルームーンスラッシュ】: チャージフェイズにパワーゾーンへカードを置かずに終えた（rules/legend1/set7NamedEffectsB.ts）。
       if (state.phase === "charge") afterPhase = openBlueMoonSlash(afterPhase, playerId);
-      // RS-470 ギンガット【花の星獣】: バトルフェイズを行うとき、かわりにチャージフェイズを行ってもよい（同上）。
-      if (state.phase === "rush" && afterPhase.phase === "battle") afterPhase = openChargeInsteadOfBattle(afterPhase, playerId);
-      // クロスギャザー ザ・ジェットアクセル XG4-059【自律変形】等「敵軍バトルフェイズ開始時」（rules/xg4/xg4Effects.ts）。
-      if (state.phase === "rush" && afterPhase.phase === "battle" && !afterPhase.pendingEffectChoice) afterPhase = openXg4BattlePhaseStart(afterPhase, playerId);
-      // XG2-009 コンピュータードラゴン【行動予測】（敵軍バトルフェイズ開始時。rules/xg2/xg2Effects.ts）。
-      if (state.phase === "rush" && afterPhase.phase === "battle") afterPhase = openXg2OnBattlePhaseStart(afterPhase, playerId);
-      // XG5-064 コンファインベント（敵軍バトルフェイズ開始時に発動できる※カウンター。rules/xg5/xg5dEffects.ts）。
-      if (state.phase === "rush" && afterPhase.phase === "battle") afterPhase = openXg5ConfineVentWindow(afterPhase, playerId);
+      // バトルフェイズの開始: RS-470【花の星獣】の確認と「敵軍バトルフェイズ開始時」の効果（rules/battlePhaseStart.ts）。
+      if (state.phase === "rush") afterPhase = beginBattlePhase(afterPhase, playerId);
       return ok(
         afterPhase,
         buildSimpleLogEntry(playerId, "end_phase", state.phase),
