@@ -38,10 +38,44 @@
 | XG4-033 ゴーオンシルバー・XG4-074 仮面ライダーX・XG3-093 ビーファイターミン | 隠流忍術などのカウンターより先に使う。相手は、バトル相手を変える前に元のユニットを失う |
 | XG3-091 ジースタッグ | 隠流忍術で変わったバトル相手には使えない |
 | XG2-032 デカレンジャーロボ・XG2-056 ファイズBF | 変わったバトル相手がアタックした側のユニットだと使えない |
-| XG2-032・XG2-056・XG3-091・XG4-033・XG4-074 | ブレイカーや「アタックされる以外では選ばれない」のユニットにアタックしても使えない（相手は選んでいないので使える。atwiki/page-1814・2055 カード評価） |
+| XG2-032・XG2-056・XG3-091・XG4-033・XG4-074 | ブレイカーや「アタックされる以外では選ばれない」のユニットにアタックしても使えない（相手は選んでいないので使える）。公式の裏付けはない。atwiki のカード評価に記述があるのは XG2-056（page-1814）と XG4-074（page-2055）だけで、XG4-033（page-2143）・XG3-091（page-1944）は名無しのコメント、XG2-032 は同じ文言からの判断 |
 
 見張りは `sweep/battleOpponentAllCards`。文面を持つカードが増えたら一覧の不一致で落ちる。
 
 ## 見つけたが直していないもの
 
 - XG1-045 イカファイア【墨攻撃】（山札の上をオモテにする）と RK-101 タイガーロイド【タイガーボンバー】（BP-3000）も同じ文面だが、カウンターの窓より先に処理する。選択は無い。相手は結果を見てからカウンターを使うかを決められ、バトルが無くなるとカウンターの窓も開かない。
+
+## 残り51件に足したテスト（15:40「残り51件にもテストを足す」）
+
+全カードのテストになじむものは `packages/engine/src/sweep`、画面は `packages/client-core` と実際のブラウザ、カードデータは `packages/cards` に足した。
+
+| 元の PR | テスト | 見ること |
+|---|---|---|
+| #55・#155・#192・#193・#198・#201 ほか | engine sweep/coverageRest.riding・rideNumberComboAllCards・wingHoldAllCards・rushReactionsAfterLeaveAllCards | ライド中の組が分かれない・片方だけ残らない、ライドして出ても NC が働く、ウイングの空打ちと前のターンのホールド、先に場を離れたユニットへの反応 |
+| #178・#195 ほか | sweep/coverageRest.choices | 文面に出てこない置き場の候補・同じカード2枚・見えないカード・ログの抜け |
+| #184 | sweep/coverageRest.names | 「「X」」は名前が完全に同じカードだけ |
+| #185・#183・#199・#89 | sweep/coverageRest.counter・effectRushDestinationsAllCards・rushWaysRest | 効果で出たユニットへのカウンター、追加条件の送り先、どの出し方でも文面どおりに反応する |
+| #164・#178 | sweep/traitSourceRest.sp・traitSourceRest.twin | 印刷の SP ではなく今の SP で見る。同じカードが2枚あっても選んだ1枚だけに効く |
+| #71・#170・#189・#241 | sweep/residentStackAllCards・bunshinRevealAllCards・heldLeadsAllCards | 常駐に重ねたカード、分身魔球、支払い済みのリード |
+| #203・#213 | sweep/destroyInTieAllCards・resistTieOrderRest | 相打ちとレジスト・超シールド進化、答える番 |
+| #45・#46・#190・#200 | sweep/turnEndMoveAllCards・waitingAfterTrophyAllCards・waitingChoiceAddedAllCards・silentEntryAllCards | ターンの終わりの離れ方と順番、待っていた選択の作り直し、「効果は発動しない」 |
+| #98 | sweep/officialQaTodo | 公式Q&A の it.todo は `testing/qaTodoAllowlist.txt` にあるものだけ |
+| #43・#56・#158・#240 | sweep/coverageCpuRest | `ai/arena-decks` の全デッキを CPU どうしで指し、同じ局面の行き来と止まりがない（Lv1 は全デッキ、Lv5 は48おき、Lv6 は64おき） |
+| #280 | sweep/hollowCardsRest | カードを文面も処理もない写しに替えて、違いが出る。出ないカードは許可リスト |
+| #1・#12・#52・#106・#113・#125・#217・#271 | client-core sweep/decisionWindowsAllCards・dropAllCards、app/startPhaseWindowAllStarters・everySizeBoards | 全カードの選択の窓・ボタンが画面の中に出る、ドラッグで始まる、画面の大きさごとの盤面 |
+| #28・#33・#39・#40・#117・#118 | web-pocket scripts/touch-screen-check・text-overflow-check（CI の web-screen） | 実際の Chromium で描いて、タップ・向き・拡大・文字のはみ出しを見る |
+| #258・#262・#269 | cards catalogAgainstSources・cardNameReadingConsistency | 番号の抜け、全部の欄を取り込み元のページと比べる、同じ語の読みの食い違い |
+
+### 見つけて直した不具合
+
+| カード | 直す前 | 根拠 |
+|---|---|---|
+| RS-126・PR-007 アカレンジャー、RS-133 ブーバ、RS-178、XG2-026、XG4-010、XG4-017 ガオシルバー、SX-005 ほか「これがバトルで…撃破したとき」 | 撃破した相手がレジスト・超シールド進化で残れると、効果が発動しない | R-DESTROY-02 [公式]・R-KW-RESIST-05 |
+| RS-133・RS-171・XG6-035・XG7-025・XG7-037 | 相打ちだと発動しない | R-BTL-02 [公式]・faq-card-3 RS-178 Q1・Q2・12/13 の利用者の裁定 |
+| XG2-055 変身一発・XG2-042【ファイナルアタックライド】で出した XG7-041・RS-281・RS-280・RS-282〜284・RK-094・XG4-007・XG4-075・XG6-048 | ターンの終わりに自分の効果でも離れるとき、順番を選べない | 公式Q&A XG2-055 Q3（atwiki/page-1764）・R-SIM-01 [公式] |
+| RM-017 オメデトロフィーの後ろの XG6-038・XG6-010・XG1-054・RS-504 | 山札の上のカードをコマンドゾーンに置くと、効果が消える・置いたカードを選べない・動く前の山札で選ぶ | R-SIM-01 [公式] |
+| RK-190 フォッグマザー × RS-607 ファルコンサモナー等 | 追加条件の「それぞれ1体ずつ」が1体で終わり、出ない | atwiki/page-1449「追加条件は満たすこと」 |
+| オペレーション14枚の特徴（RK-083〜086・171・172・249・250・XG5-010・015〜017・064・065） | カードデータに特徴がなく、PK-012・RK-333 龍騎サバイブ、RK-279、XG3-058、XG3-060、RK-252、XG3-027 で選べない | 各カードの atwiki のページ「特徴：」 |
+| XG1-062 ワイルドカリス | 1体も選ばずに確定すると、ログの行が出ない | — |
+| 選択の窓（iPhone SE の Safari 375×553） | 本文の長いカードで、3つ目のボタンが画面の下に切れる | — |

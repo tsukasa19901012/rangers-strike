@@ -36,6 +36,9 @@
     "test:sim:sources": {
       "dependsOn": ["^build", "build"]
     },
+    "test:sim:hollow": {
+      "dependsOn": ["^build", "build"]
+    },
     "test:sim:cpu": {
       "dependsOn": ["^build", "build"]
     },

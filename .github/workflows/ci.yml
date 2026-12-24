@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [starters, monkey, rest, vehicle, cards, triggers, coverage, sources, cpu]
+        group: [starters, monkey, rest, vehicle, cards, triggers, coverage, sources, cpu, hollow]
     steps:
       - uses: actions/checkout@v4
 
@@ -81,7 +81,8 @@ jobs:
 
   # Screen bugs that only show where the page is drawn (texts out of their box, a released command left sideways, …).
   web-screen:
-    runs-on: ubuntu-latest
+    # playwright 1.60 は ubuntu-latest（26.04）の chromium をまだ持っていない
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
