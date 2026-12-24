@@ -297,6 +297,16 @@ describe("RS-607 ファルコンサモナー", () => {
     expect(zoneOf(s, "player1", "RS-644:gw")).toBe("discard");
   });
 
+  it("RS-607: 「それぞれ1体ずつ手札に戻す」追加条件（RK-190 フォッグマザー）も実行して出せる。名前ごとに1体で、同じ名前の2体目は選べない（出典: atwiki/page-1449「ただし、追加条件は満たすこと」・page-911 追加条件。2026-12-24: 1体選んだところで止まり、何も出なかった）", () => {
+    const rush = [inst("RK-191", "g1"), inst("RK-191", "g2"), inst("RK-192", "a"), inst("RK-193", "z")];
+    let s = play(board([inst("RK-190", "fm"), inst("TST-OP", "x")], 1, { rush, power: powerCards(5) }));
+    expect(choiceIds(s)).toEqual(["RK-191:g1", "RK-191:g2", "RK-192:a", "RK-193:z"]);
+    s = pick(s, "RK-191:g2");
+    expect(zoneOf(s, "player1", "RK-190:fm")).toBe("rush");
+    expect(["RK-191:g2", "RK-192:a", "RK-193:z"].map((id) => zoneOf(s, "player1", id))).toEqual(["hand", "hand", "hand"]);
+    expect(zoneOf(s, "player1", "RK-191:g1")).toBe("rush");
+  });
+
   it("RS-607: 追加条件を満たせない「獣」ユニット（素材のいないギガフェニックス）は出せず手札に加わる（出典: atwiki/page-1449「出せなかったなら、オモテにしたカードを手札に加えた後」）", () => {
     const s = resolveAll(play(board([inst("RS-688", "gp"), inst("TST-OP", "x")], 1, { power: powerCards(5) })), ["TST-OP:h1"]);
     expect(zoneOf(s, "player1", "RS-688:gp")).not.toBe("rush");

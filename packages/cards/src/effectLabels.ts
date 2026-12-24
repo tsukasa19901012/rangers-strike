@@ -153,7 +153,7 @@ export const EFFECT_LABELS: Record<string, string> = {
   battle_entry_hand_discard: "手札捨札",
   dolphin_arrow: "ドルフィンアロー",
   // XG2-055 変身一発（atwiki/page-1764 Q3）
-  xg2_055_turn_end_order: "ターン終了時の処理順（選ぶとユニットの置き換えを先に、選ばないと変身一発のコマンド送りを先に処理）",
+  xg2_055_turn_end_order: "ターン終了時の処理順（選ぶとそのユニット自身の効果を先に、選ばないと変身一発・ファイナルアタックライドの移動を先に処理）",
   // 「好きな順で山札の下（上）に戻す」の順（engine rules/deckOrder.ts）
   deck_bottom_order: "山札の下に戻す順（選んだ順に番号が付き、1番が上、最後の番号が一番下）",
   deck_top_order: "山札の上に戻す順（選んだ順に番号が付き、1番が一番上）",

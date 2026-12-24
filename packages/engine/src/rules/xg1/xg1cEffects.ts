@@ -14,6 +14,7 @@
  *   - `xg1ForcedAttackFilter`: XG1-053 の「可能なら追加でアタックする」（core/legalActions.ts getLegalActions）。
  * 継続効果（XG1-043 のアタック先・XG1-044 のコマンドゾーンから出す・XG1-045 の特徴・XG1-058 の BP）は rules/xg1/xg1Fields.ts。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { allCategorySetsMatch } from "../categoryMatch";
@@ -485,6 +486,11 @@ function caliburChoice(state: GameState, ctx: BaseCtx, optional: boolean): Pendi
   const meta = { xg1Meta: { steps: top.map((c) => c.instanceId) } };
   return ids.length > 0 ? pickOne(ctx, "XG1-054", CALIBUR_EFFECT_ID, ids, optional, meta) : confirmOptions(ctx, "XG1-054", CALIBUR_EFFECT_ID, ["accept"], optional, meta);
 }
+
+// 先に解決した RM-017 オメデトロフィーで山札の上のカードが動いたら、そのときの上から2枚で選び直す。
+registerWaitingChoiceRefresher(CALIBUR_EFFECT_ID, (state, choice) =>
+  state.players[choice.playerId].deck.length === 0 ? null : { ...caliburChoice(state, pendingBase(choice), choice.optional === true), resumeChoice: choice.resumeChoice },
+);
 
 XG1_RESOLVERS[CALIBUR_REVEAL_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;

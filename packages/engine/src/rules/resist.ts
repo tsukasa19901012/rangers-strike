@@ -81,6 +81,7 @@ export function toPendingRegister(intent: LeaveIntent): PendingRegister {
     followUpAttackerLeave: intent.followUpAttackerLeave,
     resumePendingStrike: intent.resumePendingStrike,
     discardAsDamage: intent.discardAsDamage,
+    leave: intent,
   };
 }
 
@@ -134,6 +135,7 @@ export function finalizeRegisterDiscard(
   pending: PendingRegister,
 ): GameState {
   const leaveIntent: LeaveIntent = {
+    ...pending.leave,
     ownerPlayerId: pending.ownerPlayerId,
     instanceId: pending.instanceId,
     fromZone: pending.fromZone,

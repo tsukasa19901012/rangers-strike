@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Finds text that runs out of its box, on the real screens (scripts/serve.mjs + the built dist/):
 //   npm run web:build   (once; web:build:app after UI-only changes)
-//   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>]
+//   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>] [-- --seed=<n>]
 // Each viewport (phone 390x844, se 375x667, se-safari 375x553, se1-safari 320x454, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
 // the deck builder, 盤面を作る, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
 // checks the board, the every-action list (Tab), a card's popup, the log, a long replay toast, the settings panel and
@@ -24,6 +24,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const SECS = Number(arg("secs", "120"));
 const SHOTS = arg("shots", null);
+/** Same decks, shuffles and picks every run (CI), so a red check can be repeated: --seed=1. */
+const SEED = arg("seed", null);
 const VIEWPORTS = {
   phone: { width: 390, height: 844, mobile: true },
   se: { width: 375, height: 667, mobile: true },
@@ -109,6 +111,17 @@ async function checkViewport(tag) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(trackTree);
+  if (SEED !== null) {
+    await page.addInitScript((seed) => {
+      let a = seed;
+      Math.random = () => {
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }, Number(SEED));
+  }
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.waitForFunction(() => globalThis.__rsApp?.controller, null, { timeout: 60000 });
   await page.waitForTimeout(800);

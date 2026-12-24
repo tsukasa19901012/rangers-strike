@@ -43,4 +43,5 @@ export {
   xg2MorphStackCandidates,
   xg2MorphSwapFromStack,
 } from "./xg2dEffects";
-export { applyXg2BattleCounter, isXg2BattleCounterCard, isXg2BattleToRushTrigger, xg2BattleCounterConditionMet, xg2CanDeployFromDiscard, xg2DeployFromDiscard, xg2RejectsOperationTarget } from "./xg2cEffects";
+export { applyXg2BattleCounter, isXg2BattleCounterCard, isXg2BattleToRushTrigger, moveXg2OwnFirstUnits, openXg2TurnEndOrder, xg2BattleCounterConditionMet, xg2CanDeployFromDiscard, xg2DeployFromDiscard, xg2RejectsOperationTarget } from "./xg2cEffects";
+export { openGekiryuDraw } from "./xg2bEffects";

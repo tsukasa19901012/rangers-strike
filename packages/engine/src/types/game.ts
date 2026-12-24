@@ -467,11 +467,6 @@ export type PendingLeave = {
   discardAsDamage?: boolean;
   /** RS-009: Lユニットが捨札に到達したときのみ合体パーツを戻す。 */
   fusionReturnOnDiscard?: "battle";
-  /**
-   * バトルでこのユニットを撃破したユニット。離場の応答を待ったあと実際に撃破されたら、その「撃破したとき」
-   * （R-TIME-01 段階 1。RS-312【雷撃斬】）を開く。
-   */
-  destroyedByInBattle?: { ownerPlayerId: PlayerId; instanceId: string };
 };
 
 /**
@@ -502,6 +497,35 @@ export type MutualDestructionMeta = {
   attackerDestroyedDefenderInBattle?: boolean;
   /** BP の比べ合いで守り側が攻撃側を撃破したか。 */
   defenderDestroyedAttackerInBattle?: boolean;
+  /** 効果でのバトル（アタックではない。「これがアタックして…撃破したとき」は発動しない）。 */
+  effectBattle?: boolean;
+};
+
+/**
+ * バトルで撃破されたユニットの離場に選択（レジスト・置換・カウンター・留まる効果）が挟まったとき、選択がすべて終わってから解決する
+ * 「撃破したとき」（rules/operationCounters.ts resolveBattleDestroyFxWhenSettled）。場に残っても撃破した事実は残る（R-DESTROY-02・R-KW-RESIST-05）。
+ */
+export type BattleDestroyFx = {
+  /** バトルの時点の両軍の並び。 */
+  line: Record<PlayerId, { battle: CardInstance[]; rush: CardInstance[] }>;
+  /** 相打ち。 */
+  mutual?: MutualDestructionMeta;
+  /** アタックした側だけが撃破した。 */
+  won?: BattleWonContext;
+  /** アタックされた側だけが撃破した。 */
+  defended?: BattleDefendedContext;
+};
+
+/** アタックしてきたユニットを撃破した側の「撃破したとき」に要る値（離場の前に測る）。 */
+export type BattleDefendedContext = {
+  winnerId: PlayerId;
+  winnerCard: CardInstance;
+  defeatedOwner: PlayerId;
+  defeatedCard: CardInstance;
+  defeatedBp: number;
+  defeatedSp?: number;
+  defeatedSpBlank: boolean;
+  phasePlayerId: PlayerId;
 };
 
 /** ゲーム続行前にプレイヤーが対象/オプションを選ぶ必要がある。 */
@@ -1416,14 +1440,11 @@ export type PendingRegister = {
   followUpAttackerLeave?: PendingLeave["followUpAttackerLeave"];
   resumePendingStrike?: PendingLeave["resumePendingStrike"];
   discardAsDamage?: boolean;
-  /**
-   * バトルで撃破された（レジストの選択待ち）ときの撃破した側。レジストでホールドして場に残っても「撃破された」事実は残る（R-KW-RESIST-05）ので、
-   * 選択の後に撃破した側の「撃破したとき」「バトルに勝ったとき」を処理する（rules/operationCounters.ts resolveAttackerEffectsAfterRegister）。
-   */
-  battleDestroyedBy?: RegisterBattleDestroyContext;
+  /** レジストを使わなかったときに続ける、もとの離場（バトルの相手などを落とさない）。 */
+  leave?: PendingLeave;
 };
 
-export type RegisterBattleDestroyContext = {
+export type BattleWonContext = {
   attackerId: PlayerId;
   attackerInstanceId: string;
   defenderOwner: PlayerId;
@@ -1436,6 +1457,10 @@ export type RegisterBattleDestroyContext = {
   /** 「アタックしてバトルに勝ったとき」も処理するか（攻撃側が残り、効果のバトルではない）。 */
   attackWin: boolean;
   phasePlayerId: PlayerId;
+  /** 攻撃側が（自壊などで）撃破されていないか。 */
+  attackerSurvived: boolean;
+  defenderSp?: number;
+  battle: PendingBattle;
 };
 
 export type EffectStackFrameKind =
@@ -1519,6 +1544,8 @@ export type GameState = {
   pendingBattle?: PendingBattle;
   /** 相手がラッシュした後の守り側応答ウィンドウ。 */
   pendingRush?: PendingRush;
+  /** 離場の選択で待たせている、バトルの「撃破したとき」。 */
+  battleDestroyFx?: BattleDestroyFx;
   /** 敵ラッシュへのモーフ反応窓。 */
   pendingMorph?: PendingMorph;
   /** RK-169・RK-184 の選択を、操作待ちがなくなってから開く（rules/rk/rk9UnitEffects.ts applyRk9AfterAction）。 */
@@ -1920,6 +1947,9 @@ export type TurnEndProgress = {
   exodusFirst?: boolean;
   /** XG2 の「自分がターンを終えるとき」を処理済みか（rules/xg2/xg2cEffects.ts）。 */
   xg2Done?: boolean;
+  /** XG2-042・XG2-055 の移動と、そのユニット自身の効果のどちらを先にするかの選択を済ませたか・後に回した移動を済ませたか。 */
+  xg2OrderDone?: boolean;
+  xg2LateDone?: boolean;
   /** 第6弾の「ターンを終えるとき」の選択（RS-398【時間漂流者の送還】・RS-413 のコマンド捨札）のうち未処理のもの。 */
   set6bQueue?: string[];
   /** 第7弾 RS-484【ハリーアップ！】の「ターンを終えるとき」の選択のうち未処理のもの（rules/legend1/set7NamedEffectsC.ts）。 */

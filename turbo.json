@@ -30,6 +30,12 @@
     "test:sim:triggers": {
       "dependsOn": ["^build", "build"]
     },
+    "test:sim:coverage": {
+      "dependsOn": ["^build", "build"]
+    },
+    "test:sim:sources": {
+      "dependsOn": ["^build", "build"]
+    },
     "test:sim:rest": {
       "dependsOn": ["^build", "build"]
     },

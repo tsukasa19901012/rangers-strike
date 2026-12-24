@@ -1,7 +1,7 @@
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import { noteLeftZone } from "./zoneTransits";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { registerChoiceRefresher } from "./choiceRefreshers";
+import { registerChoiceRefresher, registerWaitingChoiceRefresher, type ChoiceRefresher } from "./choiceRefreshers";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { cardName, getDefinition } from "../core/catalog";
 import { sameCardName } from "../core/cardNames";
@@ -87,7 +87,7 @@ function countMereChameleonSources(state: GameState, playerId: PlayerId): number
   ).length;
 }
 
-registerChoiceRefresher(MERE_CHAMELEON_REFRESH_KEY, (state, choice) => {
+const refreshMereChameleon: ChoiceRefresher = (state, choice) => {
   const opened = startMereChameleonChoice(state, {
     playerId: choice.playerId,
     effectId: "kamereon_ken",
@@ -97,7 +97,10 @@ registerChoiceRefresher(MERE_CHAMELEON_REFRESH_KEY, (state, choice) => {
   });
   if (!opened?.pendingEffectChoice) return null;
   return { ...opened.pendingEffectChoice, resumeChoice: choice.resumeChoice };
-});
+};
+registerChoiceRefresher(MERE_CHAMELEON_REFRESH_KEY, refreshMereChameleon);
+// RM-017 オメデトロフィーで置いたコマンドも手札に戻せる（同時に誘発した効果の後で開くときの盤面から選ぶ。R-SIM-01）。
+registerWaitingChoiceRefresher("kamereon_ken", refreshMereChameleon);
 
 /**
  * RS-633: ※自軍スタートフェイズを終えるとき、このユニットがリリース状態ならホールドし、ホールド状態なら捨札にする。

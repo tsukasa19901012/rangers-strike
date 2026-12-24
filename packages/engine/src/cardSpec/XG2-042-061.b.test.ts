@@ -594,3 +594,29 @@ describe("XG2-055 変身一発", () => {
     expect(zoneOf(s, "player1", "XG3-044:st")).toBe("discard");
   });
 });
+
+describe("XG2-055 変身一発で出したユニットが、自分の効果でもターンを終えるときに離れるとき（公式Q&A Q3・R-SIM-01）", () => {
+  const cast = (unit: CardInstance) => {
+    const r = playOp(rushBoard({ command: releasedCat("ET", 1), hand: [inst("XG2-055", "ip"), unit] }), "player1", "XG2-055:ip");
+    expect(r.ok, r.error).toBe(true);
+    let s = settle(resolveAll(pick(r.state, unit.instanceId)));
+    for (let i = 0; i < 5 && s.activePlayer === "player1" && !s.pendingEffectChoice; i++) s = act(s, legal(s).find((a) => a.type === "end_phase")!);
+    return s;
+  };
+
+  it("XG7-041 仮面ライダーW・CJGX — 変身一発を先に処理すれば、除外されずにコマンドゾーンに置かれる。自分の効果を先にすれば除外される（出典: atwiki/page-1764 Q3）", () => {
+    const s = cast(inst("XG7-041", "w"));
+    expectChoiceFrom(s, "player1", "XG2-055");
+    expect(zoneOf(resolveAll(skip(s)), "player1", "XG7-041:w")).toBe("command");
+    const own = resolveAll(pick(s, "XG7-041:w"));
+    expect(own.players.player1.command.map((c) => c.instanceId)).not.toContain("XG7-041:w");
+    expect([...own.players.player1.rush, ...own.players.player1.discard].map((c) => c.instanceId)).not.toContain("XG7-041:w");
+  });
+
+  it("RS-281 ブラックコンドル — 自分の効果を先に処理すれば手札に戻る（出典: atwiki/page-1764 Q3）", () => {
+    const s = cast(inst("RS-281", "b"));
+    expectChoiceFrom(s, "player1", "XG2-055");
+    expect(zoneOf(resolveAll(pick(s, "RS-281:b")), "player1", "RS-281:b")).toBe("hand");
+    expect(zoneOf(resolveAll(skip(s)), "player1", "RS-281:b")).toBe("command");
+  });
+});

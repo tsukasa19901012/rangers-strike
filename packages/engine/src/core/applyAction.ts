@@ -420,7 +420,7 @@ import {
   getCounterEffectId,
   hasBattleCounterReactions,
   finalizeLeaveReaction,
-  resolveAttackerEffectsAfterRegister,
+  resolveBattleDestroyFxWhenSettled,
   finalizeRushPending,
   tryLeaveField,
 } from "../rules/operationCounters";
@@ -1400,6 +1400,8 @@ function applyActionWithRng(
   if (next.deferredRushReaction && !hasPendingPromptBlockingEffectRush(next)) {
     next = openDeferredRushReaction(next);
   }
+  // バトルで撃破されたユニットの離場に挟まった選択（レジスト等）が終わったら、待たせていた「撃破したとき」を解決する（rules/operationCounters.ts）。
+  if (next.battleDestroyFx) next = resolveBattleDestroyFxWhenSettled(next);
   // バトル進入の効果（RS-572【ディーソード・ベガ】等）の選択のあとにダメージの支払いなどが挟まると、中断したバトル進入
   // （deferredBattleEntry）を再開する経路がなかった。操作待ちがすべて終わった時点でここから再開する（2026-11-12）。
   // 「ラッシュするとき可能ならバトルエリアに置く」: ラッシュしたときの選択などで遅らせた分を、操作待ちが終わったら行う。
@@ -4340,8 +4342,6 @@ function applyActionCore(
       if (!pending) return fail("no_pending_register");
       if (playerId !== pending.ownerPlayerId) return fail("wrong_player");
       let nextState = applyRegisterHold(state, pending);
-      // 撃破した側の「撃破したとき」等（ホールドして残っても撃破された事実は残る。R-KW-RESIST-05）。
-      if (pending.battleDestroyedBy) nextState = resolveAttackerEffectsAfterRegister(nextState, state, pending.battleDestroyedBy);
       if (pending.followUpAttackerLeave) {
         const followUp = tryLeaveField(nextState, {
           ...pending.followUpAttackerLeave,
@@ -4366,7 +4366,6 @@ function applyActionCore(
       if (!pending) return fail("no_pending_register");
       if (playerId !== pending.ownerPlayerId) return fail("wrong_player");
       let nextState = finalizeRegisterDiscard(state, pending);
-      if (pending.battleDestroyedBy) nextState = resolveAttackerEffectsAfterRegister(nextState, state, pending.battleDestroyedBy);
       if (pending.followUpAttackerLeave) {
         const followUp = tryLeaveField(nextState, {
           ...pending.followUpAttackerLeave,
