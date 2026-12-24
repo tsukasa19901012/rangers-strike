@@ -531,8 +531,9 @@ CHOICE_RESOLVERS[JIRUMA_EFFECT_ID] = (state, playerId, instanceId) => {
   if (!unit) return { error: "invalid_target" };
   const bp = effectiveBp(state, enemyId, unit);
   const next = moveFieldUnit(close(state, pending), enemyId, instanceId, pending.phasePlayerId, "hand");
+  // 戻すユニットは、留まるか・チェイスするかを相手に聞いている間は場に残っている。撃破するのはほかのユニット。
   const ids = fieldUnits(next, enemyId)
-    .filter((c) => effectiveBp(next, enemyId, c) <= bp && selectableEnemy(next, playerId, "XG7-014", c))
+    .filter((c) => c.instanceId !== instanceId && effectiveBp(next, enemyId, c) <= bp && selectableEnemy(next, playerId, "XG7-014", c))
     .map((c) => c.instanceId);
   const log = logFor(state, playerId, "XG7-014", `${JIRUMA_EFFECT_ID}:${cardName(state.definitions, unit.cardId)}:${bp}`);
   if (ids.length === 0) return { state: proceed(next, pending), log };
