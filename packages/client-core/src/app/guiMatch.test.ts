@@ -2197,3 +2197,76 @@ describe("ウイングのホールドの後、バトルエリアに出たとき�
     expect(app.view().gui!.popup?.title).toBe("ジェットラスがウイングでアタック");
   });
 });
+
+// 利用者の報告（2026-12-24）: 「シーロンの光をタップした時、シロンの光となってるから、発動するとかの文言に変えて。また、相手が選んだ
+// カードが何かわからないから、通知するようして、ログに書いて」。
+describe("RS-013 シーロンの光", () => {
+  const PICKED = "XG6-020"; // アルティメットダイボウケン（CPU は必要パワーと BP の大きいユニットを選ぶ）
+  function shironBoard(owner: "player1" | "player2"): AppController {
+    const app = startGui(5);
+    const payload = parseSharePayload(JSON.parse(readFileSync(new URL("./fixtures/share-rk080-vrv-master.json", import.meta.url), "utf8")))!;
+    const s = payload.state;
+    const other = owner === "player1" ? "player2" : "player1";
+    s.phase = "rush";
+    s.activePlayer = owner;
+    s.players[owner] = { ...s.players[owner], hand: [{ instanceId: `${PICKED}-91`, cardId: PICKED }, { instanceId: "RS-124-92", cardId: "RS-124" }], operation: [{ instanceId: "RS-013-90", cardId: "RS-013" }] };
+    s.players[other] = { ...s.players[other], operation: [] };
+    app.startSharedMatch(payload);
+    return app;
+  }
+  const titleOf = (gui: GuiView) => gui.dialog!.titleLines.map((l) => l.text).join("");
+
+  it("自分が使う: ボタンは「発動する」、CPU が選んだカードを窓で見せてからログに残す", () => {
+    const app = shironBoard("player1");
+    app.dispatch(input.openCards(["RS-013-90"], "自分の常駐", { x: 0, y: 0, w: 40, h: 40 }));
+    const rows = app.view().gui!.popup!.rows.map((r) => r.text);
+    expect(rows.some((t) => t.includes("シロンの光"))).toBe(false);
+    const verb = rows.findIndex((t) => t.startsWith("発動する"));
+    expect(verb).toBeGreaterThanOrEqual(0);
+    app.dispatch(input.select(verb, true));
+    for (let i = 0; i < 10 && !app.session!.state.lastReveal; i++) app.tick();
+    const gui = app.view().gui!;
+    expect(titleOf(gui)).toBe("CPUがあなたの手札から1枚選んだ（シーロンの光）");
+    expect(gui.dialog!.cards.map((c) => c.instanceId)).toEqual([`${PICKED}-91`]);
+    // 窓を閉じるまで CPU は進まない。
+    const version = app.session!.version;
+    for (let i = 0; i < 5; i++) app.tick();
+    expect(app.session!.version).toBe(version);
+    app.dispatch(input.confirm);
+    for (let i = 0; i < 10 && app.session!.state.pendingEffectChoice; i++) app.tick();
+    expect(app.session!.state.players.player1.shironLightRushInstanceId).toBe(`${PICKED}-91`);
+    expect(app.session!.log.join("\n")).toContain("CPUが「シーロンの光」であなたの手札から「アルティメットダイボウケン」を選んだ");
+  });
+
+  it("CPU が使う: 自分が選んだカードは「公開を確認」の窓で見せ、同じカードの窓を重ねない", () => {
+    const app = shironBoard("player2");
+    for (let i = 0; i < 20 && app.session!.state.pendingEffectChoice?.kind !== "shiron_light"; i++) app.tick();
+    expect(app.session!.state.pendingEffectChoice?.shironLightMeta?.step).toBe("pick");
+    app.dispatch(input.select(0, true));
+    expect(app.session!.state.pendingEffectChoice?.shironLightMeta?.step).toBe("reveal");
+    const gui = app.view().gui!;
+    expect(gui.dialog!.buttons.map((b) => b.text)).toContain("公開を確認");
+    // 選んだカードだけがオモテで見える（残りの手札は出さない）。
+    expect(gui.dialog!.cards.map((c) => [c.instanceId, c.kind])).toEqual([[`${PICKED}-91`, "unit"]]);
+    pressDialogButton(app, "公開を確認");
+    expect(app.session!.state.pendingEffectChoice).toBeUndefined();
+    expect(app.session!.log.join("\n")).toContain("あなたが「シーロンの光」でCPUの手札から「アルティメットダイボウケン」を選んだ");
+  });
+
+  // 上の窓を直したときに見つけた同じ描き方: 見ないで選ぶ相手の手札が、選べる枚数に達すると残りだけオモテで見えていた。
+  it("RS-594 ガンパード: 相手の手札を3枚チェックしても、残りの手札は裏向きのまま", () => {
+    const app = shironBoard("player1");
+    const state = app.session!.state as { pendingEffectChoice?: unknown; players: Record<string, { hand: unknown[] }> };
+    const ids = ["RS-124-81", "RS-124-82", "RS-124-83", "RS-124-84"];
+    state.players.player2!.hand = ids.map((instanceId) => ({ instanceId, cardId: "RS-124" }));
+    state.pendingEffectChoice = {
+      playerId: "player1", effectId: "rs594_gunpard_gun", sourceCardId: "RS-594", sourceInstanceId: "RS-594-80", kind: "select_hand", phasePlayerId: "player1",
+      validInstanceIds: ids, selectedInstanceIds: [], selectCount: 3, optional: true, set8dMeta: { selected: [], maxCount: 3, ownerId: "player2" },
+    };
+    app.session!.version++;
+    for (const row of [0, 1, 2]) app.dispatch(input.select(row, true));
+    const cards = app.view().gui!.dialog!.cards;
+    expect(cards.filter((c) => c.checked)).toHaveLength(3);
+    expect(cards.map((c) => c.kind)).toEqual(ids.map(() => "hidden"));
+  });
+});

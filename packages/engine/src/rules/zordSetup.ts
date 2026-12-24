@@ -743,7 +743,7 @@ function completePartialMothershipPayment(
   const destination = setup.materialDestination;
   const holdsRequired = zordMaterialUnitCount(state, setup.zordCardId) - chosen.length;
   const shironRush = isShironLightRushTarget(player, setup.zordInstanceId);
-  // カテゴリのホールドが済んでいれば（またはシロンの光）すぐ母艦ホールドを選ぶ。
+  // カテゴリのホールドが済んでいれば（またはシーロンの光）すぐ母艦ホールドを選ぶ。
   if (shironRush || isCostWindowSatisfied(player, "rush_category")) {
     const mothership = buildPartialMothershipHoldPayment(
       state,

@@ -59,7 +59,7 @@ export const EFFECT_LABELS: Record<string, string> = {
   prism_power: "プリズムパワー",
   aura_power: "オーラパワー",
   science_academy: "科学アカデミー",
-  shiron_light: "シロンの光",
+  shiron_light: "シーロンの光",
   five_tech: "ファイブテクター",
   bird_nick_wave: "バードニックウェーブ",
   dino_chronicle: "恐竜クロニクル",

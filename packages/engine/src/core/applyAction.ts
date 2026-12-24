@@ -3,6 +3,7 @@ import { collectLeaveEvents, leaveEventsSoFar } from "../events/emitUnitLeftZone
 import { settleMissedFieldLeaves } from "../rules/missedLeaveNet";
 import { settleResidentLeaves } from "../rules/residentLeaveNet";
 import { zordSendPart } from "../log/zordMaterialLog";
+import { SHIRON_START } from "../log/shironLightLog";
 import { XG6_CANDROID_HAND_EFFECT_ID, activateXg6HandEffect, applyXg6AfterAction, applyXg6OnBattleStart, openXg6CommandArrivals, openXg6OnCharged, applyXg6StrikeDamageTriggers, endXg6BattlePhase, openXg6OnAttacked, openXg6OnStrike, takeXg6BattlePhaseEnd, queueMissedXg6OnesevenLeaves, resetXg6OnesevenLeaveNotes } from "../rules/xg6/xg6Hooks";
 import { syncSUnitsRecoveredFromDiscard } from "../rules/turnRecoveryTracking";
 import { hasDeckLookText, openDeckLook, withDeckLookView } from "../rules/deckLook";
@@ -4721,7 +4722,7 @@ function applyActionCore(
       if (!nextState) return fail("illegal_action");
       return ok(
         nextState,
-        buildLogEntry(playerId, "shiron_light", "RS-013", state.definitions, "start"),
+        buildLogEntry(playerId, "shiron_light", "RS-013", state.definitions, SHIRON_START),
       );
     }
 

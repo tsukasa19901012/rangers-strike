@@ -106,6 +106,18 @@ describe("revealNoticeUi", () => {
     expect(view.cards[0]?.destinationLabel).toBe("山札の下に戻した");
   });
 
+  it("相手がこちらの手札から選んだカード（RS-013 シーロンの光）は「選びました」と見せる", () => {
+    const picked = inst("RK-135", "h1");
+    const reveal = {
+      seq: 1, playerId: "player2" as const, ownerId: "player1" as const, sourceCardId: "RS-013", effectLabel: "シーロンの光", from: "hand" as const,
+      cards: [{ instanceId: picked.instanceId, cardId: picked.cardId, destination: "stay" as const }],
+    };
+    const view = buildRevealNoticeView(reveal, ALL_DEFINITIONS, "player1");
+    expect(view.title).toBe("【シーロンの光】公開");
+    expect(view.summary).toBe("相手があなたの手札から1枚選びました");
+    expect(view.cards[0]?.name).toBe(ALL_DEFINITIONS["RK-135"]!.name);
+  });
+
   it("表示済みの公開は二度出さない", () => {
     const bottom = inst("RK-135", "bottom");
     const after = declare(senkoSosaPending("player1", bottom), "player1", 1);

@@ -779,6 +779,8 @@ export class GuiMatch {
     const state = this.state();
     const pending = state.pendingEffectChoice;
     if (!pending || pending.playerId !== HUMAN || pending.deckOrderMeta || pending.mayConfirm || pending.revealGate) return false;
+    // RS-013 シーロンの光は1枚だけ選ぶ。選んだ後の「公開を確認」も同じ効果の窓なので、続けて選べる選択と取り違えない（2026-12-24）。
+    if (pending.kind === "shiron_light") return false;
     if (pending.selectCount !== undefined && pending.selectCount < 2 && !pending.multiPick) return false;
     const picks = this.cardPicks(state);
     if (picks.length < 2) return false;
@@ -2380,7 +2382,9 @@ export class GuiMatch {
             !!pendingChoice &&
             pendingChoice.playerId === HUMAN &&
             (choiceSeesDeckCard(state, pendingChoice, item.id) || (!viewing && at.zone === "deck" && !pendingChoice.revealGate));
-          const tile = cardTile(this.engine, state, viewing || seesHand || seesDeck ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
+          // 見ないで選ぶ相手の手札は、選べる枚数に達して選べなくなった残りも裏向きのまま（RS-594 ガンパード。2026-12-24）。
+          const blindHand = !!pendingChoice && at.zone === "hand" && at.player !== HUMAN && !seesHand;
+          const tile = cardTile(this.engine, state, (viewing && !blindHand) || seesHand || seesDeck ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           cards.push({
             ...tile,
             rect,

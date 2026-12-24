@@ -82,7 +82,11 @@ export function buildRevealNoticeView(
         ? "自分の"
         : "相手の";
   const count = reveal.cards.length;
-  const summary = `${actor}が${owner}${FROM_LABELS[reveal.from]}から${count}枚オモテにしました`;
+  // 相手の手札から選んだカードを見せた（RS-013 シーロンの光・RK-276・RS-594）。
+  const summary =
+    reveal.from === "hand" && reveal.ownerId !== reveal.playerId
+      ? `${actor}が${reveal.ownerId === viewerId ? "あなたの" : "相手の"}手札から${count}枚選びました`
+      : `${actor}が${owner}${FROM_LABELS[reveal.from]}から${count}枚オモテにしました`;
   let declaredText: string | undefined;
   if (reveal.declaredNumber !== undefined) {
     const result =

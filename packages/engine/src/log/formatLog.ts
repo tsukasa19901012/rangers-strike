@@ -5,6 +5,7 @@ import { choiceOptionLabel, chosenOptionNotice } from "./choiceOptionLabels";
 import { EFFECT_RESULT_PREFIX, cardNameOf, effectResultNotice } from "./effectResult";
 import { registerLineText } from "./lineTextRegistry";
 import { formatHomingBulletLine } from "./homingBulletLog";
+import { formatShironLightLine } from "./shironLightLog";
 import { EFFECT_STEP_MARK, EFFECT_TARGET_PREFIX } from "./effectStep";
 import { formatMorphSwapLine } from "./morphSwapLog";
 import { formatHungerShuffleLine, parseHungerShuffleDetail } from "./hungerShuffleLog";
@@ -173,6 +174,9 @@ function formatGameLogLine(
     // RM-045 ガンギブソン【ホーミングブリッド】: 相手が選んだユニット・選びなおさせたか（log/homingBulletLog.ts）。
     const homing = formatHomingBulletLine(parts, labels, definitions, effectResultNotice(parts.slice(5).find((p) => p.startsWith(EFFECT_RESULT_PREFIX)), playerId, definitions, labels));
     if (homing) return homing;
+    // RS-013 シーロンの光: 発動・相手が選んだカード・ラッシュできるか（log/shironLightLog.ts）。
+    const shiron = formatShironLightLine(parts, labels);
+    if (shiron) return shiron;
     const action = parts[1]!;
     const cardName = nameOfPart(parts[3]!, definitions);
     const detail = parts[4];

@@ -12,7 +12,9 @@ import {
 } from "../core/catalog";
 import { findInZone, opponent, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
+import { SHIRON_NOT_UNIT, SHIRON_PICKED_PREFIX } from "../log/shironLightLog";
 import { openEffectChoice } from "./pendingChoices";
+import { recordReveal, revealedCards } from "./revealNotice";
 
 export type ChoiceOutcome =
   | { state: GameState; log?: string; logs?: string[] }
@@ -169,9 +171,19 @@ export function applyShironPickSelect(
   const found = findInZone(owner, "hand", instanceId);
   if (!found) return { error: "invalid_target" };
 
+  // 「自分の手札から相手に1枚選ばせ見せる」: 何が選ばれたかを両プレイヤーに公開し、ログにも書く（利用者の報告 2026-12-24
+  // 「相手が選んだカードが何かわからない」）。選んだ側は次の「公開を確認」の窓で見る。
+  const revealed = recordReveal(state, {
+    playerId: pickerId,
+    ownerId: meta.ownerId,
+    sourceCardId: pending.sourceCardId,
+    effectLabel: "シーロンの光",
+    from: "hand",
+    cards: revealedCards([found.card], "stay"),
+  });
   return {
     state: {
-      ...state,
+      ...revealed,
       pendingEffectChoice: {
         ...pending,
         playerId: pickerId,
@@ -190,7 +202,7 @@ export function applyShironPickSelect(
       "shiron_light",
       pending.sourceCardId,
       state.definitions,
-      "picked",
+      `${SHIRON_PICKED_PREFIX}${cardNameOrId(state, found.card.cardId)}`,
     ),
   };
 }
@@ -223,7 +235,7 @@ export function applyConfirmShironReveal(
     );
   }
 
-  return finishShironLight(state, pending, "not_unit");
+  return finishShironLight(state, pending, SHIRON_NOT_UNIT);
 }
 
 function cardNameOrId(state: GameState, cardId: string): string {

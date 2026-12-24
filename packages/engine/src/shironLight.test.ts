@@ -4,6 +4,7 @@ import { legend1Catalog, getCardEffect } from "@rangers-strike/cards";
 import { applyAction } from "./core/applyAction";
 import { getLegalActions } from "./core/legalActions";
 import { placePermanentOperation } from "./effects/resolveOperation";
+import { formatGameLog } from "./log/formatLog";
 import { createTestState, inst } from "./testing/fixtures";
 
 function def(id: string): CardDefinition {
@@ -253,5 +254,50 @@ describe("shiron_light QA", () => {
     expect(
       getLegalActions(afterReveal!).some((a) => a.type === "shiron_light"),
     ).toBe(false);
+  });
+
+  // 利用者の報告（2026-12-24）: 「相手が選んだカードが何かわからないから、通知するようして、ログに書いて」。
+  describe("相手が選んだカードを両プレイヤーに見せ、ログに書く", () => {
+    const board = (hand: ReturnType<typeof inst>[]) =>
+      createTestState({
+        phase: "rush",
+        activePlayer: "player1",
+        phasePlayerId: "player1",
+        definitions,
+        player1: { operation: [inst("RS-013", "op")], hand },
+      } as never);
+    const lines = (state: ReturnType<typeof createTestState>, from: number, labels?: Record<"player1" | "player2", string>) =>
+      state.log.slice(from).map((l) => formatGameLog(l, state.definitions, labels));
+
+    it("ユニットカード: 選ばれたカードを公開し、発動・選んだカード・ラッシュしてよいことをログに書く", () => {
+      const start = board([inst("TST-UNIT-0", "h1"), inst("RS-124", "h2")]);
+      const name = definitions["TST-UNIT-0"]!.name;
+      const after = runShironReveal(start, "TST-UNIT-0:h1")!;
+      expect(after.lastReveal).toMatchObject({
+        playerId: "player2",
+        ownerId: "player1",
+        sourceCardId: "RS-013",
+        effectLabel: "シーロンの光",
+        from: "hand",
+        cards: [{ instanceId: "TST-UNIT-0:h1", cardId: "TST-UNIT-0", destination: "stay" }],
+      });
+      expect(lines(after, start.log.length)).toEqual([
+        "あなたが「シーロンの光」を発動 → CPUがあなたの手札から1枚選ぶ",
+        `CPUが「シーロンの光」であなたの手札から「${name}」を選んだ`,
+        `あなたは「シーロンの光」で「${name}」をラッシュしてよい`,
+      ]);
+      // 対人戦の相手の画面では「あなた」が選んだ側になる。
+      expect(lines(after, start.log.length, { player1: "相手", player2: "あなた" })[1]).toBe(`あなたが「シーロンの光」で相手の手札から「${name}」を選んだ`);
+    });
+
+    it("ユニットでないカード: 選ばれたカードを公開し、ラッシュできないことをログに書く", () => {
+      const start = board([inst("TST-UNIT-0", "h1"), inst("RS-124", "h2")]);
+      const after = runShironReveal(start, "RS-124:h2")!;
+      expect(after.lastReveal?.cards.map((c) => c.cardId)).toEqual(["RS-124"]);
+      expect(lines(after, start.log.length).slice(1)).toEqual([
+        "CPUが「シーロンの光」であなたの手札から「超レーダー」を選んだ",
+        "選ばれたのがユニットカードではないので、「シーロンの光」ではラッシュできない",
+      ]);
+    });
   });
 });
