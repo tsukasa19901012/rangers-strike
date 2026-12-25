@@ -10,8 +10,6 @@ import { OnlineView } from "./OnlineView";
 import { DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
 
 type DeckKind = "starter" | "custom";
-/** Where みんなのデッキからランダム draws from: neither the starters nor only the player's own decks. */
-const recipeNote = (count: number | null) => `ブログや大会、ほかの人のデッキ${count === null ? "" : ` ${count}種`}`;
 /** The picker's first step; みんなのデッキからランダム (CPU only) is chosen there, without a list. */
 type FirstStep = DeckKind | "random";
 
@@ -86,15 +84,12 @@ export function TitleView(props: Props) {
     const deck = which ? choices().find((d) => d.id === settings()[which]) : undefined;
     return deck ? (deck.custom ? "custom" : "starter") : null;
   };
-  /** The first step's rows: [kind, label, count]. */
-  const firstSteps = (): [FirstStep, string, string][] => {
-    const recipes = (props.view(), c.recipeCount);
-    return [
-      ...(picking() === "cpuDeck" && c.canDrawDecks ? ([["random", RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK], recipeNote(recipes)]] as [FirstStep, string, string][]) : []),
-      ["starter", "スターター", `${ofKind("starter").length}種`],
-      ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"],
-    ];
-  };
+  /** The first step's rows: [kind, label, count] (みんなのデッキからランダム shows its name alone, 2026-12-25). */
+  const firstSteps = (): [FirstStep, string, string][] => [
+    ...(picking() === "cpuDeck" && c.canDrawDecks ? ([["random", RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK], ""]] as [FirstStep, string, string][]) : []),
+    ["starter", "スターター", `${ofKind("starter").length}種`],
+    ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"],
+  ];
   const notice = () => (props.view(), c.notice);
   // On a low screen the heading, then 最近の対戦, give way to the settings and the three buttons (client-core titleFit).
   const fit = () => (props.view(), titleFit(props.height, c.matchRecords().length, !!c.notice));
@@ -106,7 +101,7 @@ export function TitleView(props: Props) {
   const openPicker = (which: "humanDeck" | "cpuDeck") => {
     setKind(null);
     setPicking(which);
-    // The count on the ランダム button, and the decks themselves, before they are needed.
+    // The recipes, before a match needs them.
     if (which === "cpuDeck") c.prefetchRecipes();
   };
   const openKind = (k: FirstStep) => (k === "random" ? pick({ id: RANDOM_RECIPE_DECK }) : setKind(k));
@@ -304,12 +299,7 @@ export function TitleView(props: Props) {
                               <Text class="text-xs text-slate-950 font-bold">自作</Text>
                             </View>
                           </Show>
-                          <View class="flex-col">
-                            <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
-                            <Show when={k === "random"}>
-                              <Text class={current() ? "text-xs text-sky-100" : "text-xs text-slate-400"}>{fitLine(count, { fontPx: 12, maxWidthPx: panelW() - 40 - 32 })}</Text>
-                            </Show>
-                          </View>
+                          <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
                         </View>
                         <Show when={k !== "random"}>
                           <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() ? count : `${count} ›`}</Text>
