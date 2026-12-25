@@ -21,6 +21,8 @@ export const FIRST_PLAYER_SETTINGS: readonly FirstPlayerSetting[] = ["human", "c
 export type MatchRecord = {
   humanDeck: string;
   cpuDeck: string;
+  /** The recipe's name when the CPU played one drawn at random (app/recipeDecks.ts): the engine does not know those decks. */
+  cpuDeckName?: string;
   winner: string | null;
   turns: number;
   cpuMoves: number;

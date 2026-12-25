@@ -3,13 +3,15 @@
 // desktop pointer gives hover (focus) and click (onPress) to every button.
 import { createSignal, For, Index, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { fitLine, START_STEP_LABELS, startOrder, titleFit, type AppController, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
+import { fitLine, RANDOM_CUSTOM_DECK, RANDOM_DECK_LABELS, RANDOM_RECIPE_DECK, RANDOM_STARTER_DECK, START_STEP_LABELS, startOrder, titleFit, type AppController, type FirstPlayerSetting, type ScreenView, type Settings } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import type { Lobby } from "./lobby";
 import { OnlineView } from "./OnlineView";
 import { DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
 
 type DeckKind = "starter" | "custom";
+/** The picker's first step; ランダム（デッキレシピ） (CPU only) is chosen there, without a list. */
+type FirstStep = DeckKind | "random";
 
 /** CPU戦の先攻・後攻（設定に保存。初期値はランダム）。 */
 const FIRST_PLAYER_CHOICES: [FirstPlayerSetting, string][] = [
@@ -62,14 +64,34 @@ export function TitleView(props: Props) {
   const [kind, setKind] = createSignal<DeckKind | null>(null);
   const settings = () => (props.view(), c.matchSettings);
   const choices = () => (props.view(), c.deckChoices());
-  const nameOf = (id: string) => choices().find((d) => d.id === id)?.name ?? id;
+  const nameOf = (id: string) => RANDOM_DECK_LABELS[id] ?? choices().find((d) => d.id === id)?.name ?? id;
   const ofKind = (k: DeckKind) => choices().filter((d) => d.custom === (k === "custom"));
   const listed = () => (kind() ? ofKind(kind()!) : []);
+  /** The rows of the open list: for the CPU, ランダム from that list comes first. */
+  const listRows = (k: DeckKind) => [
+    ...(picking() === "cpuDeck" && c.canDrawDecks ? [{ id: k === "custom" ? RANDOM_CUSTOM_DECK : RANDOM_STARTER_DECK, name: k === "custom" ? "ランダム（自作デッキから）" : "ランダム（スターターから）" }] : []),
+    ...listed().map((d) => ({ id: d.id, name: d.custom ? d.name.replace(/^自作: /, "") : d.name })),
+  ];
   /** The kind of the deck now chosen for the open picker (marks its button). */
-  const currentKind = (): DeckKind | null => {
+  const currentKind = (): FirstStep | null => {
     const which = picking();
+    if (which === "cpuDeck") {
+      const id = settings().cpuDeck;
+      if (id === RANDOM_RECIPE_DECK) return "random";
+      if (id === RANDOM_STARTER_DECK) return "starter";
+      if (id === RANDOM_CUSTOM_DECK) return "custom";
+    }
     const deck = which ? choices().find((d) => d.id === settings()[which]) : undefined;
     return deck ? (deck.custom ? "custom" : "starter") : null;
+  };
+  /** The first step's rows: [kind, label, count]. */
+  const firstSteps = (): [FirstStep, string, string][] => {
+    const recipes = (props.view(), c.recipeCount);
+    return [
+      ...(picking() === "cpuDeck" && c.canDrawDecks ? ([["random", RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK], recipes === null ? "" : `${recipes}種`]] as [FirstStep, string, string][]) : []),
+      ["starter", "スターター", `${ofKind("starter").length}種`],
+      ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"],
+    ];
   };
   const notice = () => (props.view(), c.notice);
   // On a low screen the heading, then 最近の対戦, give way to the settings and the three buttons (client-core titleFit).
@@ -82,8 +104,10 @@ export function TitleView(props: Props) {
   const openPicker = (which: "humanDeck" | "cpuDeck") => {
     setKind(null);
     setPicking(which);
+    // The count on the ランダム button, and the decks themselves, before they are needed.
+    if (which === "cpuDeck") c.prefetchRecipes();
   };
-  const openKind = (k: DeckKind) => setKind(k);
+  const openKind = (k: FirstStep) => (k === "random" ? pick({ id: RANDOM_RECIPE_DECK }) : setKind(k));
   const pick = (deck: { id: string }) => {
     const which = picking();
     if (which) c.updateSettings({ [which]: deck.id });
@@ -221,7 +245,7 @@ export function TitleView(props: Props) {
           <For each={records()}>
             {(r) => (
               <Text class="text-xs text-slate-400">
-                {`${r.winner === "player1" ? "勝ち" : r.winner ? "負け" : "-"}  ${nameOf(r.humanDeck)} vs ${nameOf(r.cpuDeck)}  ${r.turns}ターン`}
+                {`${r.winner === "player1" ? "勝ち" : r.winner ? "負け" : "-"}  ${c.recordDeckNames(r).human} vs ${c.recordDeckNames(r).cpu}  ${r.turns}ターン`}
               </Text>
             )}
           </For>
@@ -254,7 +278,7 @@ export function TitleView(props: Props) {
             fallback={
               <View class="flex-col gap-3">
                 <Text class="text-xs text-slate-400">{`今のデッキ: ${fitLine(picking() ? nameOf(settings()[picking()!]) : "", { fontPx: 12, maxWidthPx: panelW() - 40 - 72 })}`}</Text>
-                <For each={[["starter", "スターター", `${ofKind("starter").length}種`], ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"]] as [DeckKind, string, string][]}>
+                <For each={firstSteps()}>
                   {([k, label, count]) => {
                     const empty = () => k === "custom" && ofKind("custom").length === 0;
                     const current = () => currentKind() === k;
@@ -279,7 +303,7 @@ export function TitleView(props: Props) {
                           </Show>
                           <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
                         </View>
-                        <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() ? count : `${count} ›`}</Text>
+                        <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() || k === "random" ? count : `${count} ›`}</Text>
                       </View>
                     );
                   }}
@@ -290,7 +314,7 @@ export function TitleView(props: Props) {
             {(k) => (
               <DeckListStep
                 heading={k === "custom" ? `自作デッキ（${listed().length}件）` : `スターター（${listed().length}種）`}
-                decks={listed().map((d) => ({ id: d.id, name: d.custom ? d.name.replace(/^自作: /, "") : d.name }))}
+                decks={listRows(k)}
                 currentId={picking() ? settings()[picking()!] : null}
                 width={pickerW()}
                 screenH={props.height}

@@ -1,5 +1,5 @@
 // Browser implementations of the client-core platform seams.
-import { MemoryKeyValueStore, heapOrEstimateProbe, type KeyValueStore, type Platform } from "@rangers-strike/client-core";
+import { MemoryKeyValueStore, heapOrEstimateProbe, parseRecipes, type KeyValueStore, type Platform, type RecipeDeck } from "@rangers-strike/client-core";
 import { engine } from "./engine";
 import { sendGameRecord } from "./share";
 
@@ -38,6 +38,13 @@ function createStorage(): KeyValueStore {
   return new MemoryKeyValueStore();
 }
 
+/** The collected recipes for the CPU's ランダム: a file of its own, so a visit that never uses them does not load it. */
+async function loadRecipes(): Promise<RecipeDeck[]> {
+  const res = await fetch("/recipes.json", { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`recipes.json: ${res.status}`);
+  return parseRecipes(await res.json());
+}
+
 const now = g.performance?.now ? () => g.performance!.now!() : () => Date.now();
 
 export const webPlatform: Platform = {
@@ -48,6 +55,7 @@ export const webPlatform: Platform = {
   storage: createStorage(),
   assets: {
     loadMatchData: () => engine,
+    loadRecipes,
     chunks: () => [{ id: "full-playable", cardIds: engine.deckApi.cards.map((c) => c.id) }],
     cardImage: (cardId) => `cards/${cardId}.jpg`,
     fontStrategy: "baked-atlas",

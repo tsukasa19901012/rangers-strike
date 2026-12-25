@@ -69,6 +69,10 @@ export function ResultView(props: { controller: AppController; width: number; on
               >
                 {(r) => <Text class="text-sm text-slate-300">{onlineReason(r(), won())}</Text>}
               </Show>
+              {/* CPU のデッキがランダムだったとき: 何と戦っていたかは終わってから出す。 */}
+              <Show when={props.controller.drawnDeckName}>
+                {(name) => <Text class="text-sm text-sky-200">{fitLine(`CPUのデッキ: ${name()}`, { fontPx: 14, maxWidthPx: Math.min(456, props.width - 96) })}</Text>}
+              </Show>
             </>
           )}
         </Show>

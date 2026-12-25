@@ -20,14 +20,14 @@ export type GameRecord = {
   at: number;
   seed: number;
   cpuLevel: CpuLevel;
-  /** Starter ids, or the custom deck's id (custom:...). */
+  /** Starter ids, the custom deck's id (custom:...), or for the CPU a recipe drawn at random (recipe:..., app/recipeDecks.ts). */
   humanDeck: string;
   cpuDeck: string;
   /** Card ids of a custom deck in the order the session built it (the shuffle depends on the order). */
   humanCards?: string[];
   cpuCards?: string[];
   /**
-   * The name the player gave a custom deck, so the developers can tally decks by name
+   * The name the player gave a custom deck (or the recipe's name), so the developers can tally decks by name
    * (list-game-records.mjs). Only in the private record store: the daily deck intake into the public
    * repository (import-record-decks.ts) never copies it.
    */

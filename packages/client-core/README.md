@@ -17,6 +17,7 @@ DOM・Node・PocketJS には依存しません（`lib` は ES2022、`types` な�
 | `src/app/deckBuilder.ts` | デッキ構築画面の状態（一覧・絞り込み・保存）。`deckSharing` のシェルでは「共有する」「テキストから取り込む」も出す |
 | `src/app/boardDraft.ts` | 盤面を作るツールの盤面（純粋な関数）。両者のデッキを全部山札にした盤面から、どのカードもどの場所のどの位置にも足す・動かす・並べ替える・消す・裏にする・ホールドする・重ねる・ビークルに乗せる。対戦や共有 URL の盤面の読み込み（`loadBoard`。選択待ちは消す）と、共有形式への変換（`draftPayload`） |
 | `src/app/boardEditor.ts` | 盤面を作るツールの画面（`BoardEditor`）。開いている窓・選んだ場所・元に戻すを持ち、スマホと PC の配置を決めて、描くもの（`view().items`: 箱・文字・ボタン・カード・札を順番に）と、タップ・ドラッグ・ページ送り・文字入力への応答を返す。シェルは描いて指の動きを渡すだけ。`AppController` の `openBoardEditor`・`editMatchBoard`・`editorChanged`（保存と対戦開始）から使う |
+| `src/app/recipeDecks.ts` | CPU のデッキ「ランダム」（溜めたレシピ・スターター・自作デッキから、対戦ごとに 1 つ引く）。レシピの一覧はシェルの `AssetLoader.loadRecipes` から（ないシェル＝Vita では選べない）。記録のデッキ id は `recipe:<arena-decks の id>` |
 | `src/app/deckShare.ts` | デッキの共有形式（URL 用の `{v, name, cards}` とテキストのカードリスト）の作成と読み取り |
 | `src/session/session.ts` | 1 試合: 合法手 → ラベル付き選択肢、CPU 1 手の実行と時間計測、ログ整形（ターン交代の「━━ ターンN：〜のターン ━━」行、新しい 1000 行まで）、適用した手の記録（`actions`） |
 | `src/session/remoteSession.ts` | 対人戦の 1 試合（`RemoteSession`）: サーバーの表示を受け取って描き、選んだ手を送る。通信は `MatchTransport` に任せる |

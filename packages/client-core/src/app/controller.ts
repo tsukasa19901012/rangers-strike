@@ -23,6 +23,7 @@ import { CUSTOM_DECK_PREFIX, FIRST_PLAYER_SETTINGS } from "../platform/settings"
 import { buildSharePayload, sharedTurnStart, type SharePayload } from "./share";
 import { BoardEditor, type BoardEditorView, type EditorRequest } from "./boardEditor";
 import { buildGameRecord } from "./gameRecord";
+import { drawDeck, playableRecipes, RANDOM_CUSTOM_DECK, RANDOM_DECK_LABELS, RANDOM_RECIPE_DECK, RANDOM_STARTER_DECK, RECIPE_DECK_PREFIX, type RecipeDeck } from "./recipeDecks";
 
 export type Row = { text: string; selected: boolean };
 
@@ -116,6 +117,15 @@ export class AppController {
   private revision = 0;
   private cachedView: ScreenView | null = null;
   private deckIds: string[] = [];
+  /** The collected recipes, once loaded (only for the CPU's ランダム). */
+  private recipes: RecipeDeck[] | null = null;
+  private recipesLoading: Promise<RecipeDeck[]> | null = null;
+  /** The deck ランダム gave the CPU last (as in the records), so the next match brings another one. */
+  private lastDrawn: string | null = null;
+  /** Its name, for the match it was drawn for. */
+  private drawnName: string | null = null;
+  /** Something outside the frame loop (a load) changed the screen: the next tick says so. */
+  private loaded = false;
   private viewport: Viewport;
   private readonly guiEnabled: boolean;
   private readonly cardArt: boolean;
@@ -176,20 +186,106 @@ export class AppController {
     // Read once at boot: storage reads can be slow on the device.
     this.autoplay = this.settingsStore.autoplay();
     this.resetCursor();
+    // Ready before ゲーム開始 is pressed.
+    if (this.settings.cpuDeck === RANDOM_RECIPE_DECK) this.prefetchRecipes();
   }
 
   private setEngine(engine: EngineApi): void {
     this.engine = engine;
     this.refreshDeckIds();
-    if (!this.deckIds.includes(this.settings.humanDeck)) this.settings.humanDeck = this.deckIds[0] ?? "";
-    if (!this.deckIds.includes(this.settings.cpuDeck)) this.settings.cpuDeck = this.deckIds[1] ?? "";
+  }
+
+  /** The CPU can be given this deck: a starter, one of the player's, or ランダム where the shell offers it. */
+  private cpuDeckKnown(id: string): boolean {
+    if (id === RANDOM_CUSTOM_DECK) return this.canDrawDecks && this.deckIds.some((d) => d.startsWith(CUSTOM_DECK_PREFIX));
+    return this.deckIds.includes(id) || (id in RANDOM_DECK_LABELS && this.canDrawDecks);
   }
 
   private refreshDeckIds(): void {
     const custom = this.settingsStore.customDecks().map((d) => `${CUSTOM_DECK_PREFIX}${d.id}`);
     this.deckIds = [...custom, ...(this.engine?.ALL_STARTER_DECK_IDS ?? [])];
     if (!this.deckIds.includes(this.settings.humanDeck)) this.settings.humanDeck = this.deckIds[0] ?? "";
-    if (!this.deckIds.includes(this.settings.cpuDeck)) this.settings.cpuDeck = this.deckIds[1] ?? "";
+    if (!this.cpuDeckKnown(this.settings.cpuDeck)) this.settings.cpuDeck = this.deckIds[1] ?? "";
+  }
+
+  // ------------------------------------------------- CPU のデッキ「ランダム」
+
+  /** The CPU's deck can be ランダム (from the recipes, the starters or the player's decks): on shells that have the recipes. */
+  get canDrawDecks(): boolean {
+    return !!this.platform.assets.loadRecipes;
+  }
+
+  /** How many recipes ランダム（デッキレシピ） draws from (null until they are loaded). */
+  get recipeCount(): number | null {
+    return this.recipes?.length ?? null;
+  }
+
+  /** Loads the recipes ahead of the match (the CPU's deck list is open, or ランダム is set). A failure is tried again when they are needed. */
+  prefetchRecipes(): void {
+    if (this.recipes || !this.canDrawDecks) return;
+    this.loadRecipes().then(
+      () => this.touchLoaded(),
+      () => {},
+    );
+  }
+
+  private loadRecipes(): Promise<RecipeDeck[]> {
+    this.recipesLoading ??= this.platform.assets.loadRecipes!().then(
+      (all) => {
+        const decks = this.engine ? playableRecipes(all, this.engine.deckApi) : all;
+        if (decks.length === 0) throw new Error("no recipes");
+        this.recipes = decks;
+        return decks;
+      },
+    ).finally(() => {
+      this.recipesLoading = null;
+    });
+    return this.recipesLoading;
+  }
+
+  private touchLoaded(): void {
+    this.loaded = true;
+    this.touch();
+  }
+
+  /** The CPU's deck for a new match when it is ランダム: drawn from the recipes (already loaded), the starters, or the player's decks that hold the deck rules. */
+  private drawCpuDeck(engine: EngineApi, from: string): { id: string; name: string; entries?: DeckEntry[] } | null {
+    const pool =
+      from === RANDOM_RECIPE_DECK
+        ? (this.recipes ?? []).map((d) => ({ id: `${RECIPE_DECK_PREFIX}${d.id}`, name: d.name, entries: d.entries }))
+        : from === RANDOM_STARTER_DECK
+          ? engine.ALL_STARTER_DECK_IDS.map((id) => ({ id, name: this.deckName(id) }))
+          : this.settingsStore
+              .customDecks()
+              .filter((d) => engine.deckApi.validate(d.entries).ok)
+              .map((d) => ({ id: `${CUSTOM_DECK_PREFIX}${d.id}`, name: d.name }));
+    return drawDeck(pool, this.platform.random?.() ?? Math.random(), this.lastDrawn);
+  }
+
+  /** ゲーム開始 with ランダム（デッキレシピ） before the recipes are here: waits for them on the title, then starts (unless the player went elsewhere). */
+  private startAfterRecipes(): void {
+    this.screen = "loading";
+    this.message = "デッキレシピを読み込み中…";
+    this.loadRecipes().then(
+      () => {
+        if (this.screen !== "loading") return;
+        this.screen = "title";
+        this.message = "";
+        this.startMatch();
+        this.touchLoaded();
+      },
+      () => {
+        if (this.screen !== "loading") return;
+        this.screen = "title";
+        this.message = "デッキレシピを読み込めませんでした。もう一度お試しください";
+        this.touchLoaded();
+      },
+    );
+  }
+
+  /** The names of a finished match's decks (a recipe's is kept in the record). */
+  recordDeckNames(record: { humanDeck: string; cpuDeck: string; cpuDeckName?: string }): { human: string; cpu: string } {
+    return { human: this.deckName(record.humanDeck), cpu: record.cpuDeckName ?? this.deckName(record.cpuDeck) };
   }
 
   setViewport(viewport: Viewport): void {
@@ -387,7 +483,7 @@ export class AppController {
   /** Sets match settings directly (pointer shells pick from lists instead of cycling rows). */
   updateSettings(patch: Partial<Settings>): void {
     if (patch.humanDeck !== undefined && this.deckIds.includes(patch.humanDeck)) this.settings.humanDeck = patch.humanDeck;
-    if (patch.cpuDeck !== undefined && this.deckIds.includes(patch.cpuDeck)) this.settings.cpuDeck = patch.cpuDeck;
+    if (patch.cpuDeck !== undefined && this.cpuDeckKnown(patch.cpuDeck)) this.settings.cpuDeck = patch.cpuDeck;
     if (patch.cpuLevel !== undefined) this.settings.cpuLevel = Math.max(1, Math.min(CPU_LEVEL_MAX, Math.round(patch.cpuLevel)));
     if (patch.autoAssist !== undefined) this.settings.autoAssist = patch.autoAssist;
     if (patch.autoStart !== undefined) this.settings.autoStart = patch.autoStart;
@@ -521,7 +617,16 @@ export class AppController {
           return deck ? { cards: engine.deckApi.build(deck.entries) } : null;
         },
       },
-      { decks: { player1: this.settings.humanDeck, player2: this.settings.cpuDeck }, cpuLevel: this.settings.cpuLevel as CpuLevel, saved, seed: this.seed() },
+      {
+        decks: {
+          player1: this.settings.humanDeck,
+          // ランダム has no deck until a match starts.
+          player2: this.settings.cpuDeck in RANDOM_DECK_LABELS ? (engine.ALL_STARTER_DECK_IDS[1] ?? "") : this.settings.cpuDeck,
+        },
+        cpuLevel: this.settings.cpuLevel as CpuLevel,
+        saved,
+        seed: this.seed(),
+      },
       this.platform.random ?? Math.random,
     );
   }
@@ -790,17 +895,34 @@ export class AppController {
   }
 
   startMatch(shared?: SharePayload, fromEditor = false): void {
+    // Still waiting for the recipes of an earlier press.
+    if (this.screen === "loading" && !shared) return;
+    let drawn: ReturnType<AppController["drawCpuDeck"]> = null;
+    if (!shared && this.engine && this.settings.cpuDeck in RANDOM_DECK_LABELS) {
+      if (this.settings.cpuDeck === RANDOM_RECIPE_DECK && !this.recipes) {
+        this.startAfterRecipes();
+        return;
+      }
+      drawn = this.drawCpuDeck(this.engine, this.settings.cpuDeck);
+      if (!drawn) {
+        this.message = "対戦に使える自作デッキがありません（40枚以上・同名3枚まで）";
+        this.touch();
+        return;
+      }
+      this.lastDrawn = drawn.id;
+    }
+    this.drawnName = drawn?.name ?? null;
     // A shared board brings its own cards: the session is created from starter decks and then replaced.
     const starters = this.engine?.ALL_STARTER_DECK_IDS ?? [];
     const humanDeck = shared ? (starters[0] ?? this.settings.humanDeck) : this.settings.humanDeck;
-    const cpuDeck = shared ? (starters[1] ?? starters[0] ?? this.settings.cpuDeck) : this.settings.cpuDeck;
+    const cpuDeck = shared ? (starters[1] ?? starters[0] ?? this.settings.cpuDeck) : (drawn?.id ?? this.settings.cpuDeck);
     const loaded = this.platform.assets.loadMatchData({
       decks: [humanDeck, cpuDeck],
     });
     const begin = (engine: EngineApi) => {
       this.engine = engine;
       const human = this.customCards(engine, humanDeck);
-      const cpu = this.customCards(engine, cpuDeck);
+      const cpu = drawn?.entries ? { cards: engine.deckApi.build(drawn.entries), name: drawn.name, error: undefined } : this.customCards(engine, cpuDeck);
       if (human.error || cpu.error) {
         this.screen = "title";
         this.message = human.error ?? cpu.error ?? "";
@@ -856,6 +978,10 @@ export class AppController {
 
   /** Call once per frame. Runs at most one CPU move per call. Returns true if the view changed. */
   tick(): boolean {
+    if (this.loaded) {
+      this.loaded = false;
+      return true;
+    }
     if (this.screen === "title" || this.screen === "result") {
       // Autoplay (measurement): start the next CPU-vs-CPU match on its own.
       if (this.autoplay && this.engine && ++this.autoplayWait > 60) {
@@ -970,6 +1096,7 @@ export class AppController {
     if (!this.sharedMatch && !session.rewound) this.settingsStore.addRecord({
       humanDeck: session.options.humanDeck,
       cpuDeck: session.options.cpuDeck,
+      ...(session.options.cpuDeck.startsWith(RECIPE_DECK_PREFIX) && session.options.cpuDeckName ? { cpuDeckName: session.options.cpuDeckName } : {}),
       winner: session.winner,
       turns: session.state.turn,
       cpuMoves: session.metrics.moves,
@@ -1024,7 +1151,14 @@ export class AppController {
     return { fontPx: this.layout.fontPx, maxWidthPx: this.layout.sideTextWidth };
   }
 
+  /** The deck ランダム gave the CPU in this match (shown once it is over), or null. */
+  get drawnDeckName(): string | null {
+    return this.session && !(this.session instanceof RemoteSession) ? this.drawnName : null;
+  }
+
   private deckName(id: string): string {
+    const random = RANDOM_DECK_LABELS[id];
+    if (random) return random;
     if (id.startsWith(CUSTOM_DECK_PREFIX)) {
       const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === id);
       return deck ? `自作: ${deck.name}` : id;
@@ -1080,10 +1214,10 @@ export class AppController {
       if (this.tab === 1) {
         const records = this.settingsStore.records();
         const lines = records.length
-          ? records.map(
-              (r) =>
-                `${r.winner ? PLAYER_LABELS[r.winner as "player1"] : "-"}勝 ${this.deckName(r.humanDeck)} vs ${this.deckName(r.cpuDeck)} T${r.turns}`,
-            )
+          ? records.map((r) => {
+              const names = this.recordDeckNames(r);
+              return `${r.winner ? PLAYER_LABELS[r.winner as "player1"] : "-"}勝 ${names.human} vs ${names.cpu} T${r.turns}`;
+            })
           : ["記録なし"];
         if (!this.settingsStore.persistent) lines.push("（この端末では記録は終了時に消えます）");
         return lines.flatMap((l) => wrapText(l, wrap)).slice(0, max);
