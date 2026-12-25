@@ -10,7 +10,7 @@
  *    見えなくなったカード（山札に戻った・相手の手札に入った・ウラ向きになった）の別 ID は忘れ、次に見えたときは
  *    新しい別 ID にする（一度見たカードを追跡されないように）。対戦の進行側は、viewFor を呼ばない手の後にも
  *    forgetHiddenAliases を呼んで、短い間だけ見えなくなったカードも振り替える。
- *  - 乱数の状態（rngState）は渡さない。カード定義は、見えるカードの分だけ渡す。
+ *  - 乱数の状態（rngState）と、これまでの流れ（boardHistory）は渡さない。カード定義は、見えるカードの分だけ渡す。
  *  - ログは viewFor では作らない（その時点で見えたかで決まるので、対戦の進行側が redactNewLogLines で1行ずつ伏せて貯める）。
  */
 import { getActionPlayerId, getLegalActions } from "../core/legalActions";
@@ -88,7 +88,7 @@ export function collectInstances(state: GameState): Map<string, CardInstance> {
     }
     if (isCardInstance(value) && !found.has(value.instanceId)) found.set(value.instanceId, value);
     for (const [key, item] of Object.entries(value)) {
-      if (key === "definitions" || key === "log") continue;
+      if (key === "definitions" || key === "log" || key === "boardHistory") continue;
       walk(item, depth + 1);
     }
   };
@@ -315,7 +315,7 @@ export function viewFor(state: GameState, viewer: PlayerId, options: ViewOptions
     players[pid] = out;
   }
 
-  const { players: _players, definitions, log: _log, rngState: _rng, lastReveal: _reveal, ...others } = state;
+  const { players: _players, definitions, log: _log, rngState: _rng, boardHistory: _history, lastReveal: _reveal, ...others } = state;
   // もう1人だけに見せる記録（RevealNotice.onlyFor）は、あったことも渡さない。
   const lastReveal = lastRevealFor(state, viewer);
   const rest = { ...others, ...(lastReveal ? { lastReveal } : {}) };

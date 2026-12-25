@@ -28,6 +28,7 @@ UI 側（`packages/client-core`）は合法手をそのまま選択肢にし、�
 | `src/events/` | イベントキューとリスナー |
 | `src/effects/` | オペレーション解決などの効果ブリッジ |
 | `src/ai/` | CPU AI（ヒューリスティック・探索・チャージの先読み・ターン単位の読み・NC の並べ方・価値ネットワーク） |
+| `src/history/` | 対戦の流れ（効果の履歴・公開したカード・使ったカード）の記録。価値ネットワークの「盤面を再現できる入力」（`src/ai/boardTokens.ts`）用で、`startBoardHistory` で始めた盤面でだけ書く。両者の見えない情報を含むので `viewFor` では渡さない |
 | `src/view/` | 対人戦（サーバー判定）で1人のプレイヤーに渡す盤面（`viewFor`）と、その漏れ検査（`viewChecks.ts`） |
 | `src/match/` | 対人戦の対戦進行（部屋・操作の受け付け・持ち時間・保存と読み込み）。Vercel も Upstash も知らない純粋な処理 |
 | `src/ai/weights/` | Lv5（valueNetV1）・Lv6（valueNetV2、カードの埋め込みつき）が使う価値ネットワークの重み（`scripts/nn/pack.py` が作る。手で書き換えない） |

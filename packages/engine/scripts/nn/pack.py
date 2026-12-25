@@ -50,11 +50,18 @@ def main():
         e = src["embed"]
         tab = np.array(e["table"], dtype=np.float32)
         packed["embed"] = {"dim": e["dim"], "zones": e["zones"], "vocab": e["vocab"], "table": base64.b64encode(tab.astype("<f2").tobytes()).decode()}
+    if "board" in src:
+        # 盤面を再現できる入力（train_board.py）。
+        b = src["board"]
+        half16 = lambda v: base64.b64encode(np.array(v, dtype=np.float32).astype("<f2").tobytes()).decode()
+        lay = lambda ls: [{"out": len(l["b"]), "inp": len(l["w"][0]), "w": half16(l["w"]), "b": [g(v) for v in l["b"]]} for l in ls]
+        packed["board"] = {**b, "cards": half16(b["cards"]), "kinds": half16(b["kinds"]), "field": lay(b["field"]), "events": lay(b["events"])}
     val = src.get("val", {})
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
         f.write(f"// scripts/nn/pack.py が {os.path.basename(args.weights)} から作ったファイル。手で書き換えない。\n")
-        f.write(f"// 検証 logloss {val.get('logloss', float('nan')):.4f}（手書き評価だけ {val.get('baselineLogloss', float('nan')):.4f}）、検証 {val.get('rows', 0)} 盤面。\n")
+        base = f"（手書き評価だけ {val['baselineLogloss']:.4f}）" if "baselineLogloss" in val else ""
+        f.write(f"// 検証 logloss {val.get('logloss', float('nan')):.4f}{base}、検証 {val.get('rows', 0)} 盤面。\n")
         f.write('import type { ValueNetWeights } from "../valueNet";\n\n')
         f.write(f"export const {args.name}: ValueNetWeights = {json.dumps(packed, separators=(',', ':'))};\n")
     print(f"{args.out}: {os.path.getsize(args.out) / 1e3:.0f} kB, float16 max |logit diff| {diff:.5f}")

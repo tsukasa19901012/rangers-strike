@@ -476,6 +476,7 @@ import { clearZoneTransits } from "../rules/zoneTransits";
 import { settleLeaveHolds, startLeaveHold } from "../rules/leaveHold";
 import { clearLeaveCleared } from "../rules/leaveHoldState";
 import "../rules/leaveFirstCards";
+import { noteBoardHistory } from "../history/boardHistory";
 import { effectResultSeq, resetEffectScope, setEffectScopeDisabled, setEffectScopeEpoch, withRuleScope } from "../log/effectScope";
 
 export type ActionResult =
@@ -1209,7 +1210,9 @@ let applyActionDepth = 0;
 // 効果を解決するイベントの処理（Listener）ごとに、その処理の結果をその効果の行に書く（log/effectResult.ts noteListenerResult）。
 registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome, epoch, seq) => noteListenerResult(before, outcome, epoch, seq) });
 // CPU の探索の中では、効果の結果をその場で記録しない（log/effectScope.ts）。
-setEffectScopeDisabled(() => activeSearchCache() !== null);
+// ただし、これまでの流れ（history/boardHistory.ts）を残している盤面では、探索の中でもカードの移動を記録する。
+let historyTracking = false;
+setEffectScopeDisabled(() => activeSearchCache() !== null && !historyTracking);
 setEffectScopeEpoch(currentShuffleEpoch);
 
 /**
@@ -1351,6 +1354,8 @@ function applyActionUncached(
   // 効果で捨札やオモテになったウラ向きのカードが何だったかを、両プレイヤーに公開する（rules/faceDownReveal.ts）。
   const settled = (s: GameState) => (applyActionDepth === 0 ? revealTurnedUpFaceDownCards(state, settleWaitingChoiceCandidates(s), action) : s);
   const result = raw.ok && raw.state ? { ...raw, state: withDeckLookView(guardOpponentProtectedTargets(settled(raw.state))) } : raw;
+  // これまでの流れ（履歴を残している盤面だけ。いちばん外側の操作ごとに1回。history/boardHistory.ts）。
+  if (result.ok && applyActionDepth === 0 && state.boardHistory) result.state = noteBoardHistory(state, result.state, action);
   if (!result.ok || rngState === undefined) return result;
   const withRng = { ...result.state, rngState };
   sharePerCardCacheInSearch(result.state, withRng);
@@ -1389,6 +1394,7 @@ function applyActionWithRng(
   if (applyActionDepth === 0) {
     resetDestroyTracker();
     resetEffectScope();
+    historyTracking = state.boardHistory !== undefined;
     resetXg6OnesevenLeaveNotes();
   }
   // この操作の間にその場で記録した移動の始め（log/effectScope.ts）。

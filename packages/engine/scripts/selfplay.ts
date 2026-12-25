@@ -9,6 +9,8 @@
 // 出力（シャードごと）:
 //   <out>/shard-<k>.f32   Float32 の行。1 行 = [label, game, turn, ...features]（列名は features.json）
 //   <out>/shard-<k>.jsonl 1 試合 1 行のメタ情報（デッキ・レベル・勝者・手数）
+//   <out>/shard-<k>.ids   行ごとのカードの枠（ai/cardSlots.ts）
+//   <out>/shard-<k>.br{n,g,p,f,e}  行ごとの、盤面を再現できる入力（ai/boardTokens.ts、scripts/boardRows.ts）。--no-board で書かない
 //   <out>/features.json   列名と FEATURE_VERSION
 // --policy-out を付けると、読みの決定ごとに、比べた候補を書く（方策ネットワーク p2 の教師データ、scripts/nn/train_policy.py）:
 //   <out>/shard-<k>.pol2.f32  1 行 = [group, game, turn, score, chosen, ...手の特徴（ai/actionFeatures.ts）, ...盤面の特徴]
@@ -34,6 +36,9 @@ import { ACTION_EXTRA_COLUMNS, ACTION_FEATURE_DIM, ACTION_TYPES, encodeAction } 
 import type { CpuLevel } from "../src/ai/types";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
 import { CARD_SLOT_COUNT, CARD_ZONES, encodeCardSlots } from "../src/ai/cardSlots";
+import { encodeBoardTokens, type BoardTokens } from "../src/ai/boardTokens";
+import { startBoardHistory } from "../src/history/boardHistory";
+import { BOARD_SCHEMA, openBoardRows, type BoardRowWriter } from "./boardRows";
 import { allCardsCatalog } from "@rangers-strike/cards";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
 import { arenaDeck, resolveDeckPool } from "./arenaDecks";
@@ -79,6 +84,8 @@ setCpuLevelOverrides({
 const policyOut = process.argv.includes("--policy-out");
 const policySource = arg("policy-source", "deep");
 const policyRate = Number(arg("policy-rate", "1"));
+/** 盤面を再現できる入力（と、そのための対戦の流れの記録）を書く。 */
+const boardOut = !process.argv.includes("--no-board");
 const distillOut = process.argv.includes("--distill-out") ? arg("distill-out", "") : "";
 
 const MAX_STEPS = 6_000;
@@ -106,6 +113,7 @@ function play(seed: number, d1: string, d2: string, levels: Record<PlayerId, Cpu
     seed,
     firstPlayer: rand() < 0.5 ? "player1" : "player2",
   });
+  if (boardOut) state = startBoardHistory(state);
   const states: GameState[] = [];
   for (let step = 0; step < MAX_STEPS; step++) {
     if (state.winner) return { winner: state.winner, steps: step, states };
@@ -132,11 +140,12 @@ mkdirSync(outDir, { recursive: true });
 const cardVocab = [...new Set(allCardsCatalog.cards.map((c) => c.id))].sort();
 const vocabIndex = new Map(cardVocab.map((id, i) => [id, i + 1]));
 const indexOf = (id: string) => vocabIndex.get(id) ?? 0;
-const featuresJson = JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab, actionTypes: ACTION_TYPES, actionExtra: ACTION_EXTRA_COLUMNS }, null, 1);
+const featuresJson = JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab, actionTypes: ACTION_TYPES, actionExtra: ACTION_EXTRA_COLUMNS, ...(boardOut ? { board: BOARD_SCHEMA } : {}) }, null, 1);
 writeFileSync(join(outDir, "features.json"), featuresJson);
 const deepObservers: ((before: GameState, playerId: PlayerId, candidates: DeepPlanCandidate[], chosen: number) => void)[] = [];
 const binFd = openSync(join(outDir, `shard-${shard}.f32`), "w");
 const idsFd = openSync(join(outDir, `shard-${shard}.ids`), "w");
+const boardRows = boardOut ? openBoardRows(outDir, shard) : null;
 const metaFd = openSync(join(outDir, `shard-${shard}.jsonl`), "w");
 const width = 3 + FEATURE_DIM;
 const polWidth = 5 + ACTION_FEATURE_DIM + FEATURE_DIM;
@@ -180,13 +189,13 @@ if (policyOut) {
 }
 
 // 蒸留（--distill-out）: 読みの筋の盤面に、筋の先の勝つ確率をつけて書く。
-type DistillRow = { f: Float32Array; ids: Uint16Array };
+type DistillRow = { f: Float32Array; ids: Uint16Array; board: BoardTokens | null };
 const distill = distillOut
   ? (["after", "own-end"] as const).map((kind) => {
       const dir = join(distillOut, kind);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "features.json"), featuresJson);
-      return { kind, fd: openSync(join(dir, `shard-${shard}.f32`), "w"), idsFd: openSync(join(dir, `shard-${shard}.ids`), "w"), pending: [] as DistillRow[], rows: 0 };
+      return { kind, fd: openSync(join(dir, `shard-${shard}.f32`), "w"), idsFd: openSync(join(dir, `shard-${shard}.ids`), "w"), board: (boardOut ? openBoardRows(dir, shard) : null) as BoardRowWriter | null, pending: [] as DistillRow[], rows: 0 };
     })
   : [];
 if (distillOut) {
@@ -199,7 +208,7 @@ if (distillOut) {
     f[1] = currentGame;
     f[2] = state.turn;
     f.set(encodeState(state, playerId), 3);
-    distill[k]!.pending.push({ f, ids: encodeCardSlots(state, playerId, indexOf) });
+    distill[k]!.pending.push({ f, ids: encodeCardSlots(state, playerId, indexOf), board: boardOut ? encodeBoardTokens(state, playerId, indexOf) : null });
   };
   deepObservers.push((_before: GameState, playerId: PlayerId, candidates: DeepPlanCandidate[]) => {
     for (const c of candidates) {
@@ -268,6 +277,7 @@ for (let g = 0; g < games; g++) {
       });
       writeSync(d.fd, new Uint8Array(fb.buffer));
       writeSync(d.idsFd, new Uint8Array(ib.buffer));
+      d.board?.write(d.pending.map((p) => p.board!));
       d.rows += d.pending.length;
       d.pending = [];
     }
@@ -279,6 +289,7 @@ for (let g = 0; g < games; g++) {
   while (chosen.size < n) chosen.add(Math.floor(rand() * r.states.length));
   const buf = new Float32Array(n * 2 * width);
   const ids = new Uint16Array(n * 2 * CARD_SLOT_COUNT);
+  const board: BoardTokens[] = [];
   let o = 0;
   let io = 0;
   for (const i of [...chosen].sort((a, b) => a - b)) {
@@ -289,6 +300,7 @@ for (let g = 0; g < games; g++) {
       buf[o + 2] = s.turn;
       buf.set(encodeState(s, pid), o + 3);
       ids.set(encodeCardSlots(s, pid, indexOf), io);
+      if (boardOut) board.push(encodeBoardTokens(s, pid, indexOf));
       o += width;
       io += CARD_SLOT_COUNT;
       rows++;
@@ -296,10 +308,12 @@ for (let g = 0; g < games; g++) {
   }
   writeSync(binFd, new Uint8Array(buf.buffer));
   writeSync(idsFd, new Uint8Array(ids.buffer));
+  boardRows?.write(board);
   if (process.argv.includes("--verbose")) console.log(JSON.stringify(meta));
 }
 closeSync(binFd);
 closeSync(idsFd);
+boardRows?.close();
 closeSync(metaFd);
 if (policyOut) {
   closeSync(polFd);
@@ -308,6 +322,7 @@ if (policyOut) {
 for (const d of distill) {
   closeSync(d.fd);
   closeSync(d.idsFd);
+  d.board?.close();
 }
 const sec = (performance.now() - started) / 1000;
 console.log(JSON.stringify({ shard, played, decided, rows, width, ...(policyOut ? { polGroups: polGroup, polRows, polWidth } : {}), ...(distillOut ? { distillRows: Object.fromEntries(distill.map((d) => [d.kind, d.rows])) } : {}), sec: Math.round(sec), secPerGame: +(sec / Math.max(1, played)).toFixed(2) }));
