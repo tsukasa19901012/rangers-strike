@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy30hnt51k",
+  "name": "対戦記録のデッキ（ライダーパス・仮面ライダーコーカサス・レッドレーサー）",
+  "source": "本番の対戦記録 custom:dmy30hnt51k",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 1
+    },
+    {
+      "cardId": "RK-022",
+      "count": 3
+    },
+    {
+      "cardId": "RK-066",
+      "count": 2
+    },
+    {
+      "cardId": "RK-233",
+      "count": 3
+    },
+    {
+      "cardId": "RS-090",
+      "count": 3
+    },
+    {
+      "cardId": "RS-325",
+      "count": 3
+    },
+    {
+      "cardId": "RS-504",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-078",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    }
+  ]
+}

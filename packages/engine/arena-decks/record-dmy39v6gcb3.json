@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy39v6gcb3",
+  "name": "対戦記録のデッキ（オルタリング・オルタフォース・仮面ライダーアギトSF）",
+  "source": "本番の対戦記録 custom:dmy39v6gcb3",
+  "entries": [
+    {
+      "cardId": "BK-009",
+      "count": 1
+    },
+    {
+      "cardId": "BK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RK-082",
+      "count": 3
+    },
+    {
+      "cardId": "RK-105",
+      "count": 3
+    },
+    {
+      "cardId": "RK-106",
+      "count": 3
+    },
+    {
+      "cardId": "RK-107",
+      "count": 3
+    },
+    {
+      "cardId": "RK-108",
+      "count": 3
+    },
+    {
+      "cardId": "RK-162",
+      "count": 3
+    },
+    {
+      "cardId": "RS-018",
+      "count": 3
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-054",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-050",
+      "count": 3
+    }
+  ]
+}

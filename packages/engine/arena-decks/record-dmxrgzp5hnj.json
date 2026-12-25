@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxrgzp5hnj",
+  "name": "対戦記録のデッキ（仮面ライダードレイクMF・デネブ・クライマックス刑事）",
+  "source": "本番の対戦記録 custom:dmxrgzp5hnj",
+  "entries": [
+    {
+      "cardId": "RK-135",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-242",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 3
+    },
+    {
+      "cardId": "RS-186",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-006",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-020",
+      "count": 3
+    }
+  ]
+}
