@@ -14,7 +14,7 @@ import { allCategorySetsMatch } from "../categoryMatch";
 import { isSameCardIdentity, fusionMaterialAliasNames } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardCategories, effectiveBp, getDefinition } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import type { DamagePaymentResume } from "../../types/game";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
@@ -176,7 +176,7 @@ export function xg1dTrackHandDiscards(before: GameState, after: GameState): Game
     const chasers = shadowChasersRidden(after, pid);
     if (chasers.length === 0) continue;
     const moved = discardedFromHand(before, after, pid);
-    const phasePlayerId = after.pendingEffectChoice?.phasePlayerId ?? before.pendingEffectChoice?.phasePlayerId ?? after.activePlayer;
+    const phasePlayerId = turnPlayerOf(after);
     for (const card of moved) {
       const ids = releasedCommands(next, opponent(pid));
       if (ids.length === 0) break;

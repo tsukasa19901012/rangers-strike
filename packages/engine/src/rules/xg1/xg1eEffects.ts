@@ -21,7 +21,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { effectiveBp, getDefinition } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { unitFeatures } from "../addedFeatures";
@@ -137,9 +137,7 @@ function phaseOf(before: GameState, after: GameState): PlayerId {
     before.pendingStrike?.battlePhasePlayer ??
     before.pendingBattle?.phasePlayerId ??
     before.pendingEffectChoice?.phasePlayerId ??
-    after.pendingBattle?.phasePlayerId ??
-    after.pendingEffectChoice?.phasePlayerId ??
-    after.activePlayer
+    turnPlayerOf(after)
   );
 }
 

@@ -470,17 +470,18 @@ export function resolveDamagePaymentSelect(
   const defender = state.players[defenderId];
   const allFlipIds = autoPickRemainingFlips(defender, selectedFlipIds, remainingFlips);
   const resume = pending.resume;
+  const phasePlayerId = resume.kind === "none" ? resume.activePlayer : resume.pending.battlePhasePlayer;
+  // 選び終えたので、ウラ返すとき・ウラ返したときの効果は、選ばずに済んだときと同じくターンのプレイヤーの番として処理する。
   const nextState = flipPowerForDamage(
-    { ...state, pendingDamagePayment: undefined },
+    { ...state, pendingDamagePayment: undefined, ...(resume.kind === "none" ? { activePlayer: phasePlayerId } : {}) },
     {
       playerId: defenderId,
       flipIds: allFlipIds,
       deckDraws: pending.deckDraws,
       totalDamage: pending.totalDamage,
-      damagedOnEnemyTurn:
-        (resume.kind === "none" ? resume.activePlayer : resume.pending.battlePhasePlayer) !== defenderId,
+      damagedOnEnemyTurn: phasePlayerId !== defenderId,
       eventAmount: pending.totalDamage + (pending.replacedDamage ?? 0),
-      eventPhasePlayerId: state.activePlayer,
+      eventPhasePlayerId: phasePlayerId,
       resume,
       finishStrike: true,
       replacedAmount: pending.replacedDamage,

@@ -272,6 +272,8 @@ export function advancePhase(state: GameState): GameState {
     extraTurns,
   };
   if (!nextState.extraTurns) delete nextState.extraTurns;
+  // 次のターンの持ち主（core/helpers.ts restoreTurnOwner が操作の終わりに見て消す）。
+  if (state.phase === "end") nextState.turnStartedBy = activePlayer;
 
   if (next === "rush") {
     nextState = {

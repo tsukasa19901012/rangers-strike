@@ -766,7 +766,7 @@ function wolfLoaderEntered(before: GameState, after: GameState): GameState {
     for (const v of after.players[pid].battle) {
       if (!isCard(v.cardId, "XG4-018") || prev.has(v.instanceId)) continue;
       if (!after.players[pid].battle.some((c) => c.mountedOnInstanceId === v.instanceId)) continue;
-      const phasePlayerId = after.pendingRideOffChoice?.phasePlayerId ?? after.pendingBattleEntry?.phasePlayerId ?? before.activePlayer;
+      const phasePlayerId = after.pendingRideOffChoice?.phasePlayerId ?? after.pendingBattleEntry?.phasePlayerId ?? turnPlayerOf(before);
       const opened = XG4_KEYWORDS["XG4-018::hakugin"]!(next, { playerId: pid, phasePlayerId, sourceCardId: "XG4-018", effectId: "no_kaze", triggerSourceInstanceId: v.instanceId });
       if (opened.state === next || !opened.state.pendingEffectChoice) continue;
       next = opened.state;

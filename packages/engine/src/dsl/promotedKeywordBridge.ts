@@ -131,14 +131,7 @@ function rideBoostRiderMatches(state: GameState, playerId: PlayerId, vehicleCard
 
 /** ターンプレイヤー（保留中の処理があればそのフェイズのプレイヤー）。 */
 function currentTurnPlayer(state: GameState): PlayerId {
-  return (
-    state.pendingStrike?.battlePhasePlayer ??
-    state.pendingBattle?.phasePlayerId ??
-    state.pendingRush?.phasePlayerId ??
-    state.pendingLeave?.phasePlayerId ??
-    state.pendingEffectChoice?.phasePlayerId ??
-    state.activePlayer
-  );
+  return turnPlayerOf(state);
 }
 
 /**

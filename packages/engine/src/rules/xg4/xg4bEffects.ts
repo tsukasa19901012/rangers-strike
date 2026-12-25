@@ -109,7 +109,7 @@ function ninjaMisen(before: GameState, after: GameState): GameState {
       for (const src of misen) {
         const ids = next.players[pid].command.filter((c) => c.commandHeld).map((c) => c.instanceId);
         if (ids.length === 0) continue;
-        const phasePlayerId = next.pendingBattleEntry?.phasePlayerId ?? next.pendingRideOffChoice?.phasePlayerId ?? before.activePlayer;
+        const phasePlayerId = next.pendingBattleEntry?.phasePlayerId ?? next.pendingRideOffChoice?.phasePlayerId ?? turnPlayerOf(before);
         next = openBeforeEntry(next, pid, { ...base({ playerId: pid, phasePlayerId, sourceInstanceId: src.instanceId }, "XG4-022"), effectId: MISEN_EFFECT_ID, kind: "select_command", validInstanceIds: ids, selectCount: 1, optional: true });
       }
     }

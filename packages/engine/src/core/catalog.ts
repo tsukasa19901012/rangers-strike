@@ -596,7 +596,7 @@ function unitEffectiveCategoriesBase(
 function isTurnPlayerInActionContext(playerId: PlayerId): boolean {
   const ctx = actionContextState();
   if (!ctx) return false;
-  const turnPlayer = ctx.pendingRush?.phasePlayerId ?? ctx.pendingEffectChoice?.phasePlayerId ?? ctx.activePlayer;
+  const turnPlayer = turnPlayerOf(ctx);
   return turnPlayer === playerId;
 }
 
@@ -655,7 +655,7 @@ export function effectiveCommandCategories(
  * XG7-055〜XG7-059 の※（自軍ターン中に追加されるカテゴリ）・XG1-033・XG6-013/060 で増えたカテゴリを含む。
  */
 export function commandCategoriesOf(state: GameState, playerId: PlayerId, card: string | CommandCardRef): Category[] {
-  const turnPlayer = state.pendingRush?.phasePlayerId ?? state.pendingEffectChoice?.phasePlayerId ?? state.activePlayer;
+  const turnPlayer = turnPlayerOf(state as GameState);
   return effectiveCommandCategories(state.players[playerId], state.definitions, card, turnPlayer, state.phase);
 }
 
@@ -679,7 +679,7 @@ export function currentCommandCategories(state: CommandCategoryBoard, ownerId: P
       }
     }
   }
-  const turnPlayer = state.pendingRush?.phasePlayerId ?? state.pendingEffectChoice?.phasePlayerId ?? state.activePlayer;
+  const turnPlayer = turnPlayerOf(state as GameState);
   const cats = effectiveCommandCategories(state.players[ownerId], state.definitions, card, turnPlayer, state.phase);
   // XG1-033【汚れた大地】は敵軍エリアにあっても、両軍のコマンドゾーンのカードに DA を追加する（effectiveCommandCategories は
   // applyAction の入口の状態で敵軍エリアを見るので、ここでは渡された盤面で見る）。

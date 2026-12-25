@@ -7,6 +7,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { SpValue } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
+import { turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { rk1IsSmallNow } from "./rk1Features";
 
@@ -40,12 +41,7 @@ function ownerOf(state: Pick<GameState, "players">, instanceId: string): PlayerI
 
 /** そのときのターンプレイヤー（保留中の処理があればその処理のターンプレイヤー）。 */
 function turnPlayer(state: GameState): PlayerId {
-  if (state.pendingStrike) return state.pendingStrike.battlePhasePlayer;
-  if (state.pendingBattle) return state.pendingBattle.phasePlayerId;
-  if (state.pendingRush) return state.pendingRush.phasePlayerId;
-  if (state.pendingLeave) return state.pendingLeave.phasePlayerId;
-  if (state.pendingEffectChoice) return state.pendingEffectChoice.phasePlayerId;
-  return state.activePlayer;
+  return turnPlayerOf(state);
 }
 
 function hasTurnRule(state: Pick<GameState, "players">, playerId: PlayerId, ruleId: string): number {

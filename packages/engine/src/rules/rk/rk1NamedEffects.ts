@@ -821,7 +821,8 @@ export function rk1ThirdEyeIntercept(
   };
   return openEffectChoice(withoutWindows, {
     playerId: eyeOwner,
-    phasePlayerId: counterUserId,
+    // カウンターを使うのはターンのプレイヤーの相手。使った側を入れると、選ぶ間だけ相手のターンとして扱われていた（2026-12-25）。
+    phasePlayerId: turnPlayerOf(state),
     sourceCardId: "RK-011",
     sourceInstanceId: eye.instanceId,
     effectId: THIRD_EYE_EFFECT_ID,

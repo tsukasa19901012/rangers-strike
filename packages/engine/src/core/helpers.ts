@@ -8,8 +8,11 @@ export function opponent(playerId: PlayerId): PlayerId {
 /**
  * ターンプレイヤー。反応窓・選択の間は activePlayer が応答する側（守る側）に移っているので、開いている待ちの phasePlayerId を先に見る。
  * 効果の選択を開くときの phasePlayerId にはこれを使う（activePlayer を使うと、選択を閉じたときにターンが入れ替わる。2026-11-12 報告）。
+ * ダメージでウラ返すパワーを選ぶ間（pendingDamagePayment）は、終わったあとに戻す側（resume）がターンプレイヤー（2026-12-25 報告:
+ * XG6-010 グレートタイタン【タイタンノバ】で相手が選ぶ間、相手のターンとして扱っていた）。
  */
-export function turnPlayerOf(state: Pick<GameState, "activePlayer" | "pendingStrike" | "pendingBattle" | "pendingRush" | "pendingMorph" | "pendingLeave" | "pendingRegister" | "pendingBattleEntry" | "pendingRideOffChoice" | "pendingEffectChoice" | "pendingEffectRush">): PlayerId {
+export function turnPlayerOf(state: Pick<GameState, "activePlayer" | "pendingStrike" | "pendingBattle" | "pendingRush" | "pendingMorph" | "pendingLeave" | "pendingRegister" | "pendingBattleEntry" | "pendingRideOffChoice" | "pendingEffectChoice" | "pendingEffectRush"> & Partial<Pick<GameState, "pendingDamagePayment" | "pendingChase" | "pendingGiantBomb">>): PlayerId {
+  const damage = state.pendingDamagePayment?.resume;
   return (
     state.pendingStrike?.battlePhasePlayer ??
     state.pendingBattle?.phasePlayerId ??
@@ -21,8 +24,19 @@ export function turnPlayerOf(state: Pick<GameState, "activePlayer" | "pendingStr
     state.pendingRideOffChoice?.phasePlayerId ??
     state.pendingEffectChoice?.phasePlayerId ??
     state.pendingEffectRush?.phasePlayerId ??
+    (damage?.kind === "strike" ? damage.pending.battlePhasePlayer : damage?.activePlayer) ??
+    state.pendingChase?.phasePlayerId ??
+    state.pendingGiantBomb?.phasePlayerId ??
     state.activePlayer
   );
+}
+
+/**
+ * 応答を待つ窓（pending…）が開いているか。待ち行列（配列）と、スタートフェイズの戻しの持ち主（pendingBattleToRushPhasePlayerId。文字列で、
+ * 戻し終えたあとも次の操作まで残る）は窓ではない。
+ */
+export function windowOpen(state: GameState): boolean {
+  return Object.entries(state).some(([key, v]) => key.startsWith("pending") && v != null && typeof v === "object" && !Array.isArray(v));
 }
 
 /**
@@ -39,8 +53,35 @@ export function keepTurnPlayer(state: GameState, turnPlayer: PlayerId): GameStat
     if (pending && pending.phasePlayerId !== turnPlayer) next = { ...next, [key]: { ...pending, phasePlayerId: turnPlayer } };
   }
   // ダメージの支払い等、ターンプレイヤーを書いていない窓が開いていれば、応答する側の activePlayer をそのままにする。
-  const open = Object.entries(next).some(([key, v]) => key.startsWith("pending") && v != null && !(Array.isArray(v) && v.length === 0));
-  return open || next.activePlayer === turnPlayer ? next : { ...next, activePlayer: turnPlayer };
+  return windowOpen(next) || next.activePlayer === turnPlayer ? next : { ...next, activePlayer: turnPlayer };
+}
+
+/**
+ * 最後の安全網: 1つの操作の前後で、ターンの持ち主が入れ替わっていたら元に戻す（core/applyAction.ts のいちばん外側）。
+ *
+ * 番を書き換える処理はカードごとに200か所以上あり、1か所が間違えると相手のターンが飛ぶ・自分のターンが相手に渡る（2026-11-12・12-24・
+ * 12-25 の報告）。ターンが渡るのは advancePhase だけなので、同じターンなら操作の前の持ち主、ターンが進んだら advancePhase が決めた
+ * 持ち主（turnStartedBy）にそろえる。テストの見張り（core/applyAudit.ts）は直す前の状態を見るので、間違いはテストで分かる。
+ */
+export function restoreTurnOwner(before: GameState, after: GameState): GameState {
+  const { turnStartedBy, ...rest } = after;
+  const next = turnStartedBy ? (rest as GameState) : after;
+  if (next.winner) return next;
+  const owner = next.turn === before.turn ? turnPlayerOf(before) : turnStartedBy;
+  if (!owner || turnPlayerOf(next) === owner) return next;
+  // 開いている窓のターンのプレイヤーを、どの窓も持ち主にそろえる（ダメージの窓は、選び終えたあとに戻す側）。
+  const windows: Record<string, object> = {};
+  for (const [key, v] of Object.entries(next)) {
+    if (!key.startsWith("pending") || !v || typeof v !== "object" || Array.isArray(v)) continue;
+    if ("phasePlayerId" in v) windows[key] = { ...v, phasePlayerId: owner };
+    if ("battlePhasePlayer" in v) windows[key] = { ...v, battlePhasePlayer: owner };
+  }
+  const damage = next.pendingDamagePayment;
+  if (damage) {
+    const resume = damage.resume.kind === "strike" ? { ...damage.resume, pending: { ...damage.resume.pending, battlePhasePlayer: owner } } : { ...damage.resume, activePlayer: owner };
+    windows.pendingDamagePayment = { ...damage, resume };
+  }
+  return keepTurnPlayer({ ...next, ...windows } as GameState, owner);
 }
 
 /**

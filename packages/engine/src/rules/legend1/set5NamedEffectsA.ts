@@ -28,7 +28,7 @@ import {
   getDefinition,
   unitEffectiveCategories,
 } from "../../core/catalog";
-import { findInZone, opponent, updatePlayer } from "../../core/helpers";
+import { findInZone, opponent, turnPlayerOf, updatePlayer } from "../../core/helpers";
 import { addTurnRuleModifier, hasTurnRuleModifier } from "../../core/scopedModifiers";
 import { buildLogEntry } from "../../log/formatLog";
 import { hasBattleNcEffect } from "../namedUnitEffects";
@@ -1267,7 +1267,7 @@ export function openGiantBombWindow(before: GameState, after: GameState): GameSt
   if (after.winner) return after;
   // 同時に誘発した効果の選択（例: RK-206 ウルフオルフェノク ※の「仮面ライダーファイズ」を選ぶ）が開いていると activePlayer は選ぶプレイヤー
   // なので、ターンのプレイヤーはその選択の phasePlayerId から得る（atwiki/page-207 Q1「発動タイミングは同じ」）。
-  const turnPlayer = after.pendingEffectChoice?.phasePlayerId ?? after.activePlayer;
+  const turnPlayer = turnPlayerOf(after);
   const ownerId = opponent(turnPlayer);
   const owner = after.players[ownerId];
   const prevField = fieldUnits(before, ownerId);
