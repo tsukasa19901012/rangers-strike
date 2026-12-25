@@ -6,6 +6,7 @@ import { cardCategories, currentCommandCategories, getDefinition } from "../core
 import { updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
+import { drainEffectEnteredBattle, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
 import { openEffectChoice } from "../rules/pendingChoices";
 import { openRushCounterWindow } from "../rules/rushEffects";
 import { listUsableRushCounters } from "../rules/operationCounters";
@@ -430,6 +431,8 @@ export function resolveMorphReplacementChoice(
     extraLogs.push(...rushEffects.logs);
     // XG1-046【Vジェット】: ライドしているユニットがモーフで置き換えられたとき（rules/xg1/xg1cEffects.ts）。
     nextState = xg1cOnMorphSwap(nextState, defenderId, replacementInstanceId, morphPending.phasePlayerId);
+    // R-REPL-04・R-TIME-08: バトルエリアで置き換わったら「バトルエリアに出たとき」も、残りのモーフ・カウンターの窓より先に発動する。
+    if (entered.zone === "battle") nextState = resolveBattleEntriesBeforeWindows(queueUnresolvedBattleEntries(state, nextState), morphPending.phasePlayerId);
   }
   const continuation = {
     pending: resolvedPending,
@@ -444,6 +447,13 @@ export function resolveMorphReplacementChoice(
   return { state: next, log: swap.log, extraLogs: extraLogs.length > 0 ? extraLogs : undefined };
 }
 
+/** 待っている「バトルエリアに出たとき」を、次の「ラッシュされたとき」の窓を開く前に発動させる。 */
+function resolveBattleEntriesBeforeWindows(state: GameState, turnPlayerId: PlayerId): GameState {
+  if (!state.effectEnteredBattleQueue || hasPendingPromptBlockingEffectRush(state)) return state;
+  // 置き換えを選んだ側（守る側）が手番になっているので、ターンの持ち主（ラッシュした側）に戻してから発動させる。
+  return drainEffectEnteredBattle({ ...state, activePlayer: turnPlayerId }, hasPendingPromptBlockingEffectRush);
+}
+
 /**
  * モーフで出たユニットの「ラッシュしたとき」を終えたあとの続き: 他のカードの「ラッシュされたとき」の誘発 → 残りのモーフ・カウンター窓。
  * 選択待ちになったら deferredMorphContinuation に残し、操作待ちがなくなった時点で core/applyAction.ts の後処理から再び呼ばれる。
@@ -452,7 +462,9 @@ export function resumeMorphAfterEntry(
   state: GameState,
   continuation: NonNullable<GameState["deferredMorphContinuation"]>,
 ): GameState {
-  let next: GameState = { ...state, deferredMorphContinuation: undefined };
+  const entered = resolveBattleEntriesBeforeWindows(state, continuation.pending.phasePlayerId);
+  if (hasPendingPromptBlockingEffectRush(entered)) return { ...entered, deferredMorphContinuation: continuation };
+  let next: GameState = { ...entered, deferredMorphContinuation: undefined };
   const { pending } = continuation;
   if (!continuation.passiveDone) {
     const passive = applyPassiveRushTriggers(next, pending.defenderPlayerId, continuation.enteredInstanceId, pending.phasePlayerId);

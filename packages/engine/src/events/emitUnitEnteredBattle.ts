@@ -5,7 +5,7 @@ import { EventQueue } from "./EventQueue";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 import { resolveUntilBlocked } from "./EventResolver";
 import { keepTurnPlayer, turnPlayerOf } from "../core/helpers";
-import { noteEnteredBattle } from "../rules/zoneTransits";
+import { noteEnteredBattle, noteEnterHandled } from "../rules/zoneTransits";
 
 export function emitUnitEnteredBattleEffects(
   state: GameState,
@@ -40,7 +40,7 @@ export function emitUnitEnteredBattleEffects(
   );
 
   // このあとの効果で同じアクションの中で場を離れても「出た」ことは変わらない（RK-157 バットイマジンの※等）。
-  const resolved = resolveUntilBlocked(noteEnteredBattle(state, playerId, card), queue, getEngineEventDispatcher());
+  const resolved = resolveUntilBlocked(noteEnterHandled(noteEnteredBattle(state, playerId, card), "enter_effects", playerId, card), queue, getEngineEventDispatcher());
   return {
     // 相手のターンに出たユニットの効果でも、ターンは移らない。
     state: keepTurnPlayer(resolved.state, turnPlayerOf(state)),

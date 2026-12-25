@@ -60,6 +60,7 @@
 「バトルエリアに出たとき」は並び順の確定とは別のタイミングで、確定後に置き換えなどで出た場合も発動する。初期カードでタイミング記載のない効果は多くが「バトルエリアに出たとき」。
 - 出典: `atwiki/page-1828`
 - Web: https://w.atwiki.jp/renst/pages/1828.html
+- 実装: ✅ 出し方（置き換え・モーフ・相手の効果・カウンター・ターン終わりの置き換え等）によらず、アクションの前後を比べて、まだ「出たとき」を発動させていないユニットを拾う（`rules/effectEnteredBattle.ts` `queueUnresolvedBattleEntries`。2026-12-26 報告: RK-022 で入れ替えても RS-504 獣人メレが発動しなかった）。「出したユニットの効果は発動しない」カード（RS-194・RS-351・XG5-078 等）では、ほかのカードの効果だけを発動させる。NC は自軍バトルフェイズだけ（R-CN-04）。テスト: cardSpec/enterBattleByReplacement.test.ts、全カードは sweep/enterBattleEveryRouteAllCards.*.test.ts・sweep/swapEntersBattleAllCards.test.ts。カード別テスト全部で見張る（testing/battleEntryAudit.ts）
 
 ---
 
@@ -236,7 +237,7 @@ A を行ってもよいタイミングであれば、A を実行できなくて�
 - ユニット同士: 場所だけが入れ替わり、状態はそれぞれのまま。ラッシュではない。
 - 出典: `atwiki/page-1413`「2枚のカードの配置を、ホールドやリリースの状態はそのままに置き換えること。（公式用語集ver1.0より）」、本文「置き換えでエリアに出ることはラッシュに含まれる」「ユニットの状態を維持しているので、入れ替わってもラッシュには含まれない」
 - Web: https://w.atwiki.jp/renst/pages/1413.html
-- 実装: ✅ モーフで出たユニットは、出たユニット自身の「ラッシュしたとき」→ 他のカードの「ラッシュされたとき」（RK-053・RK-160・RS-318 等）→ 残りのモーフ・カウンター窓の順に処理する（`keywords/morphReaction.ts` `resolveMorphReplacementChoice`・`resumeMorphAfterEntry`。選択待ちの間は `deferredMorphContinuation` に残す）。以前はモーフ持ちユニットが移動した後に探していたため、どちらも発動していなかった。テスト: rulesSpec/07-morph.test.ts「R-REPL-04 モーフで出たユニットはラッシュされた扱い」
+- 実装: ✅ モーフで出たユニットは、出たユニット自身の「ラッシュしたとき」→ 他のカードの「ラッシュされたとき」（RK-053・RK-160・RS-318 等）→ 残りのモーフ・カウンター窓の順に処理する（`keywords/morphReaction.ts` `resolveMorphReplacementChoice`・`resumeMorphAfterEntry`。選択待ちの間は `deferredMorphContinuation` に残す）。以前はモーフ持ちユニットが移動した後に探していたため、どちらも発動していなかった。バトルエリアで置き換わったときは「バトルエリアに出たとき」も、残りの窓より先に発動する（R-TIME-08）。テスト: rulesSpec/07-morph.test.ts「R-REPL-04 モーフで出たユニットはラッシュされた扱い」・cardSpec/enterBattleByReplacement.test.ts
 
 ---
 

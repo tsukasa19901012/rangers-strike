@@ -656,7 +656,8 @@ registerOptionalEffect("sky_magic_slash", {
   },
 });
 
-const OWN_TURN_BATTLE_ENTRY_EFFECTS = new Set(["justice_flasher"]);
+// RS-118【プレシャスの護り手】・RS-119【シフトアップ】は「自軍バトルフェイズ中、これを自軍バトルエリアに出すとき」。
+const OWN_TURN_BATTLE_ENTRY_EFFECTS = new Set(["justice_flasher", "precious_guardian", "shift_up"]);
 
 /**
  * エラッタで「自軍ターン中、これがバトルエリアに出たとき」に限定された効果。
