@@ -6,6 +6,7 @@
 //   #33  the enlarged zone cards stay while the pointer goes from the zone to them, and a tapped zone stays under its menu
 //   #39  iPhone: focusing a text field does not zoom (viewport, touch-action, 16 px), and the page goes back when it is left
 //   #40  phone: a tap on empty space does not open the log; only the ログ button does
+//   D in the deck builder (PC) shows the whole text of the card in the detail panel, and the keys and the mouse leave that card alone
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -224,6 +225,65 @@ try {
       return called;
     });
     check(`${name}: 入力欄を離れるとページの位置が戻る`, back);
+    check(`${name}: ページのエラーなし`, errors.length === 0, errors.join(" / "));
+    await ctx.close();
+  }
+  // D: the whole text of the card in the deck builder's detail panel
+  {
+    const name = "PC のデッキ構築";
+    const { ctx, page, errors } = await open({ width: 1280, height: 800 }, false);
+    await page.evaluate(() => globalThis.__rsApp.controller.openDeckBuilder());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => globalThis.__rsApp.controller.dispatch({ type: "confirm" })); // 空のデッキから作る
+    await page.waitForFunction(() => globalThis.__rsApp.controller.view().deck?.textFields.length > 0, null, { timeout: 10000 });
+    await page.waitForTimeout(500);
+    const deck = () =>
+      page.evaluate(() => {
+        const a = globalThis.__rsApp;
+        const d = a.controller.view().deck;
+        return { card: d.detailArt?.cardId, open: a.fullText(), menu: !!a.controller.builderMenu(), copies: d.tiles.reduce((n, t) => n + t.count, 0), full: d.detailFull?.text.length ?? 0 };
+      });
+    const spots = await page.evaluate(() => {
+      const r = document.querySelector("canvas").getBoundingClientRect();
+      const d = globalThis.__rsApp.controller.view().deck;
+      const scale = r.width / d.geometry.width;
+      return d.tiles.map((t) => ({ x: r.left + (t.rect.x + t.rect.w / 2) * scale, y: r.top + (t.rect.y + t.rect.h / 2) * scale }));
+    });
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(300);
+    };
+    await page.mouse.move(spots[3].x, spots[3].y);
+    await page.waitForTimeout(300);
+    const before = await deck();
+    await press("d");
+    const opened = await deck();
+    check(`${name}: D で、詳細に出ているカードの全文が開く`, !before.open && opened.open && opened.full > 0 && opened.card === before.card, JSON.stringify([before, opened]));
+    await page.mouse.move(spots[0].x, spots[0].y, { steps: 10 });
+    await page.waitForTimeout(300);
+    for (const key of ["ArrowRight", "Enter", "Delete", "Space"]) await press(key);
+    const kept = await deck();
+    check(`${name}: 開いている間はマウスやほかのキーでカードが変わらない・増えない`, kept.open && kept.card === before.card && kept.copies === before.copies, JSON.stringify(kept));
+    await press("d");
+    check(`${name}: もう一度 D で閉じる`, !(await deck()).open);
+    await press("d");
+    await press("Escape");
+    const escaped = await deck();
+    check(`${name}: Esc は全文だけを閉じる`, !escaped.open && !escaped.menu, JSON.stringify(escaped));
+    // Held down: the browser repeats the keydown, the panel opens once.
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.down("d");
+      await page.waitForTimeout(100);
+    }
+    await page.keyboard.up("d");
+    await page.waitForTimeout(200);
+    check(`${name}: D を押し続けても開いたまま`, (await deck()).open);
+    await press("d");
+    await page.keyboard.press("/");
+    await page.keyboard.type("d");
+    await page.waitForTimeout(300);
+    const typed = await page.evaluate(() => document.querySelector('input.field[data-field="search"]')?.value);
+    check(`${name}: 検索欄では d の文字が入り、全文は開かない`, typed === "d" && !(await deck()).open, String(typed));
     check(`${name}: ページのエラーなし`, errors.length === 0, errors.join(" / "));
     await ctx.close();
   }

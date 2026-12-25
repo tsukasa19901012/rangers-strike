@@ -82,7 +82,8 @@ type HostCommand = { type: "rs.cursor"; pointer: boolean } | { type: "rs.fields"
 /**
  * Keys (host/host.js maps them to these buttons): arrows move over cards,
  * Enter = confirm, Esc = back / pass, Space = end the phase, Tab = every
- * action, L = log, Delete = remove a copy (deck builder).
+ * action, L = log, Delete = remove a copy (deck builder), D = the whole text
+ * of the card in the detail panel (deck builder; FULL_TEXT below).
  */
 const BINDINGS = [
   { mask: BTN.UP, input: input.prev, repeat: true },
@@ -96,6 +97,8 @@ const BINDINGS = [
   { mask: BTN.TRIANGLE, input: input.allActions },
   { mask: BTN.SQUARE, input: input.alt },
 ];
+/** D: not one of the core's inputs, the full-text panel belongs to this file. */
+const FULL_TEXT = BTN.SELECT;
 
 function readViewport(): { width: number; height: number } {
   const vp = (getOps() as unknown as { __viewport?: { w: number; h: number } }).__viewport;
@@ -178,7 +181,8 @@ function touchFooter(v: GuiView): string {
 }
 
 const DECK_TOUCH_FOOTER = "タップ: 選ぶ / もう一度タップか＋: 1枚入れる / －: 1枚抜く";
-const DECK_FOOTER = "クリック: 1枚入れる / 右クリック: 1枚抜く / マウスを乗せると詳細 / ホイール: スクロール / /: 検索 / Esc: メニュー";
+const DECK_FOOTER = "クリック: 1枚入れる / 右クリック: 1枚抜く / マウスを乗せると詳細 / ホイール: スクロール / /: 検索 / D: 全文 / Esc: メニュー";
+const DECK_FULL_TEXT_FOOTER = "D・Esc・クリック: 全文を閉じる / ホイール・↑↓: スクロール";
 
 export default function App() {
   let viewport = readViewport();
@@ -522,6 +526,8 @@ export default function App() {
     },
     /** The zone shown enlarged (hovered or tapped pile: discard, 除外, power, 常駐), or null. */
     peek: () => peek(),
+    /** The detail panel's card is shown whole (D or a click on 「タップで全文」). */
+    fullText: () => fullText(),
     /** The open deck panel's rectangles (share / open / paste). */
     deckPanel: () => deckPanelBox(),
     peekCards: () => {
@@ -1176,7 +1182,7 @@ export default function App() {
     }
     const button = e.button === 0 ? deck.detailButtons.find((b) => inside(b.rect, p)) : undefined;
     if (button) return button.enabled && dispatch(button.id === "add" ? input.confirm : input.alt);
-    if (e.button === 0 && deck.detailFull && inside(g.detail, p)) {
+    if (e.button === 0 && deck.detailCut && inside(g.detail, p)) {
       resetCardText();
       setFullText(true);
       return true;
@@ -1203,8 +1209,30 @@ export default function App() {
     return dispatch(hitTestDeck(deck, p));
   }
 
+  /**
+   * Keys in the deck builder. D shows the whole text of the card in the detail panel: on the way to the panel's
+   * 「タップで全文」 the mouse passes over other cards, which take the panel over (2026-12-25). While it is open the
+   * keys belong to it: D / Esc close it, up and down scroll it, and nothing adds, removes or changes the card behind it.
+   */
+  function onDeckKeys(deck: DeckBuilderView, events: LogicalInput[], fullTextKey: boolean): boolean {
+    if (fullText() && deck.detailFull) {
+      if (fullTextKey || events.some((event) => event.type === "cancel")) setFullText(false);
+      else for (const event of events) if (event.type === "next" || event.type === "prev") scrollCardText(event.type === "next" ? 1 : -1);
+      return fullTextKey || events.length > 0;
+    }
+    for (const event of events) controller.dispatch(event);
+    if (!fullTextKey || events.length > 0 || deck.menu || deck.filterPanel || !deck.detailFull) return events.length > 0;
+    resetCardText();
+    setFullText(true);
+    return true;
+  }
+
+  let buttonsBefore = 0;
   onFrame((buttons) => {
     let changed = false;
+    // Once per press, however long D is held.
+    const fullTextKey = (buttons & ~buttonsBefore & FULL_TEXT) !== 0;
+    buttonsBefore = buttons;
     const next = readViewport();
     if (next.width !== viewport.width || next.height !== viewport.height) {
       viewport = next;
@@ -1227,7 +1255,9 @@ export default function App() {
       }
     } else if (current.gui && replayHoldsInput(controller.replayView())) {
       repeater.frame(buttons);
-    } else if (current.gui || current.deck || current.editor) {
+    } else if (current.deck) {
+      changed = onDeckKeys(current.deck, repeater.frame(buttons), fullTextKey) || changed;
+    } else if (current.gui || current.editor) {
       for (const event of repeater.frame(buttons)) {
         // Esc closes an open whole card first (the editor's Esc would leave the screen behind it).
         if (current.editor && sheet()) {
@@ -1407,7 +1437,7 @@ export default function App() {
           />
         )}
       </Match>
-      <Match when={view().deck}>{(deck) => <DeckView view={{ ...deck(), menu: undefined }} hot={hot()} footer={isPortrait(deck().geometry) ? DECK_TOUCH_FOOTER : DECK_FOOTER} fullText={fullText()} />}</Match>
+      <Match when={view().deck}>{(deck) => <DeckView view={{ ...deck(), menu: undefined }} hot={hot()} footer={isPortrait(deck().geometry) ? DECK_TOUCH_FOOTER : fullText() && deck().detailFull ? DECK_FULL_TEXT_FOOTER : DECK_FOOTER} fullText={fullText()} />}</Match>
       <Match when={view().editor}>
         {(editor) => (
           <>
