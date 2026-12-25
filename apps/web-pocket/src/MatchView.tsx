@@ -1092,8 +1092,9 @@ export function MatchView(props: {
   const choose = () =>
     !v().endButton.enabled && !v().dialog && v().endButton.lines.includes("×:操作") && !v().rows.some((row) => row.tiles.some((tile) => tile.actionable));
   // 「CPUの番」 reads 「CPUのターン中…」 here (the button turns red on the other side's turn).
+  // In the person's own turn the other side only answers (picks the power to flip, passes a counter): 「CPUが選択中…」 (2026-12-25).
   const endLines = () =>
-    choose() ? ["操作を選ぶ"] : v().endButton.lines.filter((line) => line && line !== "R" && line !== "×:操作").map((line) => (line === "の番" ? "のターン中…" : line));
+    choose() ? ["操作を選ぶ"] : v().endButton.lines.filter((line) => line && line !== "R" && line !== "×:操作").map((line) => (line === "の番" ? (v().turnMine ? "が選択中…" : "のターン中…") : line));
   // The PC button: the core wraps at 14 px, the button draws 16 px, so a line that would run out is wrapped again.
   const pcEndLines = () => {
     const room = v().endButton.rect.w - 12;
