@@ -20,7 +20,7 @@ export type GameRecord = {
   at: number;
   seed: number;
   cpuLevel: CpuLevel;
-  /** Starter ids, or the custom deck's id (custom:...). */
+  /** Starter ids, the custom deck's id (custom:...), or for the CPU a recipe drawn at random (recipe:..., app/recipeDecks.ts). */
   humanDeck: string;
   cpuDeck: string;
   /** Card ids of a custom deck in the order the session built it (the shuffle depends on the order). */

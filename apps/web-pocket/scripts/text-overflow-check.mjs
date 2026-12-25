@@ -3,6 +3,8 @@
 //   npm run web:build   (once; web:build:app after UI-only changes)
 //   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>] [-- --seed=<n>]
 // Each viewport (phone 390x844, se 375x667, se-safari 375x553, se1-safari 320x454, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
+// the CPU's deck picker and its ランダム (pressed for real: a match with a drawn recipe has to start, and its result has to show the recipe, turn its pages and
+// save it as an own deck; with --shots these screens are always kept),
 // the deck builder, 盤面を作る, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
 // checks the board, the every-action list (Tab), a card's popup, the log, a long replay toast, the settings panel and
 // the result screen.
@@ -47,7 +49,15 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 
 /** Keeps the node tree the app builds through `globalThis.ui` (installed by host.js before the app starts). */
 function trackTree() {
-  const T = { parent: new Map(), text: new Map() };
+  const T = { parent: new Map(), text: new Map(), placed: new Set() };
+  // The texts now on the screen, oldest first. Taking a window away unlinks only its top node, so the chain of
+  // parents has to reach the root (the one node that was never put into another).
+  T.shown = () =>
+    [...T.text.entries()].filter(([id]) => {
+      let top = id;
+      while (T.parent.has(top)) top = T.parent.get(top);
+      return top !== id && !T.placed.has(top);
+    }).map(([, s]) => s);
   globalThis.__overflowTree = T;
   let real;
   Object.defineProperty(globalThis, "ui", {
@@ -57,7 +67,7 @@ function trackTree() {
       const w = { ...ops };
       Object.defineProperty(w, "__auxiliarySurface", { get: () => ops.__auxiliarySurface });
       w.destroyNode = (id) => (T.parent.delete(id), T.text.delete(id), ops.destroyNode(id));
-      w.insertBefore = (p, c, a) => (T.parent.set(c, p), ops.insertBefore(p, c, a));
+      w.insertBefore = (p, c, a) => (T.parent.set(c, p), T.placed.add(c), ops.insertBefore(p, c, a));
       w.removeChild = (p, c) => (T.parent.get(c) === p && T.parent.delete(c), ops.removeChild(p, c));
       w.setText = (id, s) => (T.text.set(id, String(s)), ops.setText(id, s));
       w.replaceText = (id, s) => (T.text.set(id, String(s)), ops.replaceText(id, s));
@@ -148,7 +158,11 @@ async function checkViewport(tag) {
       const xy = T.ops.debugRectXY();
       const wh = T.ops.debugRectWH();
       T.ops.debugInspect(0);
-      return xy === -1 ? null : { x: ((xy << 16) >> 16) + (wh & 0xffff) / 2, y: (xy >> 16) + (wh >> 16) / 2 };
+      if (xy === -1) return null;
+      // A short page is drawn scaled down (host.js): logical px to page px.
+      const canvas = document.querySelector("canvas").getBoundingClientRect();
+      const scale = T.ops.__viewport?.w ? canvas.width / T.ops.__viewport.w : 1;
+      return { x: canvas.left + (((xy << 16) >> 16) + (wh & 0xffff) / 2) * scale, y: canvas.top + ((xy >> 16) + (wh >> 16) / 2) * scale };
     }, needle);
     if (at) await tapAt(at.x, at.y);
     return !!at;
@@ -170,11 +184,89 @@ async function checkViewport(tag) {
     if (fresh.length && SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-${name}.png`) });
   };
 
+  /** CPU のデッキの「ランダム」: chosen by tapping, once from the recipes and once inside the starters; a match with it starts, its result shows the recipe, and the button saves it once. */
+  const cpuRandomDecks = async () => {
+    const need = (label, ok) => ok || errors.push(`CPU のデッキのランダム: ${label}`);
+    const keep = async (name) => {
+      await check(name);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-${name}.png`) });
+    };
+    const chosen = () => ctl(() => globalThis.__rsApp.controller.matchSettings.cpuDeck);
+    const before = await chosen();
+    const openPicker = async (name) => need(`「${name}」の欄を押せる`, await tapText(name));
+    await openPicker(await ctl(() => {
+      const c = globalThis.__rsApp.controller;
+      return c.deckChoices().find((d) => d.id === c.matchSettings.cpuDeck).name;
+    }));
+    await page.waitForFunction(() => globalThis.__rsApp.controller.recipeCount > 0, null, { timeout: 15000 }).catch(() => need("レシピを読み込める", false));
+    await page.waitForTimeout(300);
+    await keep("cpu-deck");
+    need("スターターの一覧を開ける", await tapText("スターター"));
+    await keep("cpu-starters");
+    need("スターターの中のランダムを押せる", await tapText("ランダム（スターターから）"));
+    need("スターターの中のランダムが選ばれる", (await chosen()) === "random:starter");
+    await openPicker("ランダム（スターター）");
+    need("レシピのランダムを押せる", await tapText("みんなのデッキからランダム"));
+    need("レシピのランダムが選ばれる", (await chosen()) === "random:recipe");
+    await keep("title-random");
+    need("ゲーム開始を押せる", await tapText("ゲーム開始"));
+    await page.waitForTimeout(1500);
+    need("レシピのデッキで対戦が始まる", await ctl(() => !!globalThis.__rsApp.controller.session?.options.cpuDeck.startsWith("recipe:")));
+    const end = async () => {
+      await ctl(() => {
+        const c = globalThis.__rsApp.controller;
+        if (c.session) c.session.state = { ...c.session.state, winner: "player1" };
+      });
+      await settle(1000);
+    };
+    const shown = (text) => ctl((text) => globalThis.__overflowTree.shown().some((s) => s.includes(text)), text);
+    const ownDecks = () => ctl(() => globalThis.__rsApp.controller.deckChoices().filter((d) => d.custom).length);
+    const own = await ownDecks();
+    await end();
+    await keep("result-recipe");
+    need("結果画面にデッキレシピが出る", await shown("CPUのデッキレシピ（"));
+    need("「自作デッキに取り込む」を押せる", await tapText("自作デッキに取り込む"));
+    need("自作デッキが1つ増える", (await ownDecks()) === own + 1);
+    await keep("result-recipe-saved");
+    need("取り込んだあとのボタンに変わる", await tapText("取り込み済み"));
+    need("もう一度押しても増えない", (await ownDecks()) === own + 1);
+    // The longest recipe (90 kinds): every card is on some page, and the buttons stay on the screen.
+    await ctl(() => {
+      const c = globalThis.__rsApp.controller;
+      c.backToTitle();
+      c.recipes = [[...c.recipes].sort((a, b) => b.entries.length - a.entries.length)[0]];
+      c.startMatch();
+    });
+    await settle(1000);
+    await end();
+    const pages = await ctl(() => Number(globalThis.__overflowTree.shown().find((s) => /^1 \/ \d+$/.test(s))?.split(" / ")[1] ?? 0));
+    need("長いレシピはページに分かれる", pages > 1);
+    await keep("result-recipe-long");
+    for (let n = 2; n <= pages; n++) {
+      need(`${n}ページ目へめくれる`, (await tapText("次へ ›")) && (await shown(`${n} / ${pages}`)));
+    }
+    await check("result-recipe-last");
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-result-recipe-last.png`) });
+    need("長いレシピでも「タイトルへ戻る」を押せる", (await tapText("タイトルへ戻る")) && (await ctl(() => globalThis.__rsApp.controller.currentScreen)) === "title");
+    // The rest of the walk plays the deck it always did.
+    await ctl((id) => {
+      const c = globalThis.__rsApp.controller;
+      for (const d of c.settingsStore.customDecks()) c.settingsStore.deleteCustomDeck(d.id);
+      c.recipes = null;
+      c.backToTitle();
+      c.refreshDeckIds();
+      c.updateSettings({ cpuDeck: id });
+    }, before);
+    await settle();
+    await keep("title-records");
+  };
+
   await check("title");
   if (await tapText("自動進行の設定")) {
     await check("title-auto");
     await tapText("閉じる");
   }
+  await cpuRandomDecks();
   await ctl(() => globalThis.__rsApp.controller.openDeckBuilder());
   await settle();
   await check("deck");

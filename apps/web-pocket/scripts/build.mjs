@@ -5,6 +5,7 @@
 //   dist/pocket/                   PocketJS WASM core + its JS binding
 //   dist/app/main.js, main.pak     the PocketJS guest bundle (Solid UI + client-core)
 //   dist/engine.js                 rules engine + every playable card (ESM, loaded by the host)
+//   dist/recipes.json              the CPU's random deck recipes (from packages/engine/arena-decks, loaded only when used)
 //   dist/cards/, card-images.json  card images (copied from apps/web/public/cards)
 //
 //   node scripts/build.mjs             full build
@@ -14,6 +15,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FRAMEWORK_ROOT, bunBinary, ensureToolchain } from "../../vita/scripts/toolchain.mjs";
+import { loadCpuRecipes, packCpuRecipes } from "../../../packages/engine/scripts/cpuRecipes.mjs";
 
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(APP_ROOT, "../..");
@@ -38,6 +40,12 @@ if (!appOnly || !existsSync(engineOut)) {
 
 // 1b. The 対人戦 server's engine (api/match.js imports it; Vercel makes it in the install step).
 if (!appOnly || !existsSync(join(APP_ROOT, "server/match-engine.mjs"))) run(process.execPath, [join(APP_ROOT, "scripts/build-server.mjs")]);
+
+// 1c. The recipes the CPU's 「みんなのデッキからランダム」 draws from.
+const recipes = loadCpuRecipes();
+const recipesOut = join(DIST, "recipes.json");
+writeFileSync(recipesOut, packCpuRecipes(recipes));
+console.log(`recipes: ${recipes.length} decks, ${(statSync(recipesOut).size / 1024).toFixed(0)} KiB`);
 
 // 2. Glyph coverage: every non-ASCII character the UI can draw (card names and
 //    texts, engine log strings, client-core and app UI strings).

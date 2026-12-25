@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { START_ORDERS } from "../app/assist";
-import { pickerPageSize, pickerWindowHeight, portraitMinHeight, settingsRows, titleFit } from "./shortScreen";
+import { pickerPageSize, pickerWindowHeight, portraitMinHeight, recipeListFit, settingsRows, titleFit } from "./shortScreen";
 import { computeWebDeckGeometry } from "./webGui";
 
 /** The logical screen host.js makes for an upright phone (`viewportFor`): 360〜600 wide, no lower than the screen's least height. */
@@ -50,6 +50,16 @@ describe("背の低いスマホで画面の下が切れない", () => {
   it("自動進行の設定は、対戦中（480〜）でもタイトル（640〜）でも「閉じる」まで画面に入る", () => {
     for (let h = portraitMinHeight("match"); h <= 1050; h += 1) expect(settingsRows(h, START_ORDERS.length).height).toBeLessThanOrEqual(h - 16);
     expect(settingsRows(640, START_ORDERS.length)).toMatchObject({ toggle: 48, order: 38, height: 508 });
+  });
+
+  it.each(PHONES)("%i×%i: 結果画面のデッキレシピは、何種類でもボタンまで画面に入り、全部のカードがどこかのページにある", (w, h) => {
+    const screen = phone(w, h, "other");
+    for (let kinds = 1; kinds <= 200; kinds++) {
+      const fit = recipeListFit(screen.width - 76, screen.height, kinds);
+      expect(fit.height).toBeLessThanOrEqual(screen.height);
+      expect(fit.perPage * fit.pages).toBeGreaterThanOrEqual(kinds);
+      expect(fit.perPage * (fit.pages - 1)).toBeLessThan(kinds);
+    }
   });
 
   it("高さが足りる画面は今までどおり（見出し・説明・記録4件、一覧は12件）", () => {

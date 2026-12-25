@@ -126,7 +126,8 @@ for (const [g, r] of records.entries()) {
         `ダメージ 人 ${p.player1.damage} / CPU ${p.player2.damage}\tCPU 山札 ${p.player2.deck.length}`,
     );
   }
-  if (nnOut && r.winner) {
+  // 地域対抗戦のデッキは計測用のテスト用デッキなので、CPU がランダムで引いた対戦（recipe:rstournament-…）は学習に入れない。
+  if (nnOut && r.winner && !r.cpuDeck.startsWith("recipe:rstournament-")) {
     // selfplay.ts と同じく、途中の盤面から positions 個を選んで両方のプレイヤーから見た特徴と勝ち負けを書く（記録の種で決まる）。
     let s = (r.seed * 2654435761) >>> 0;
     const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);

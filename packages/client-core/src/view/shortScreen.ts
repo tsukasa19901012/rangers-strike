@@ -30,6 +30,27 @@ export function pickerWindowHeight(windowW: number, count: number): number {
   return PICKER_CHROME_H + Math.ceil(count / (windowW < PICKER_TWO_COLUMNS_W ? 1 : 2)) * PICKER_ROW_H - 8;
 }
 
+/**
+ * What the result screen's box takes around the CPU's recipe: border and padding, 勝利／敗北, the turn and CPU思考 lines,
+ * the heading, the pager, the two buttons and the gaps between them, and 8 px outside it.
+ */
+const RESULT_CHROME_H = 4 + 40 + 28 + 20 + 16 + 20 + 32 + 44 + 48 + 12 * 7 + 16;
+export const RECIPE_ROW_H = 20;
+/** From this box width the recipe is listed in two columns. */
+const RECIPE_TWO_COLUMNS_W = 480;
+
+/**
+ * The CPU's recipe on the result screen (`boxW`: the width inside the box): kinds of cards in a column, and on a page.
+ * A deck can have 90 kinds, so the rest is on further pages; the rows stay as many on every page (the buttons do not move).
+ */
+export function recipeListFit(boxW: number, screenH: number, kinds: number): { columns: number; rows: number; perPage: number; pages: number; height: number } {
+  const columns = boxW >= RECIPE_TWO_COLUMNS_W ? 2 : 1;
+  const most = Math.max(4, Math.min(20, Math.floor((screenH - RESULT_CHROME_H) / RECIPE_ROW_H)));
+  const rows = Math.max(1, Math.min(most, Math.ceil(kinds / columns)));
+  const perPage = rows * columns;
+  return { columns, rows, perPage, pages: Math.max(1, Math.ceil(kinds / perPage)), height: RESULT_CHROME_H + rows * RECIPE_ROW_H };
+}
+
 /** 対戦設定: six blocks, so five gaps (gap-4, or gap-3 when compact). */
 const TITLE_PANEL_H = 437;
 const TITLE_PANEL_COMPACT_H = TITLE_PANEL_H - 5 * 4;
