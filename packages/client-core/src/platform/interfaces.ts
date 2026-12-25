@@ -2,6 +2,7 @@
 // provides these; the core never touches files, the DOM or native APIs.
 import type { EngineApi, GameState } from "../engineApi";
 import type { GameRecord } from "../app/gameRecord";
+import type { RecipeDeck } from "../app/recipeDecks";
 
 /** Monotonic-ish milliseconds (Date.now on QuickJS, performance.now in browsers). */
 export type Clock = () => number;
@@ -47,6 +48,11 @@ export type MatchDataRequest = { decks: string[] };
  */
 export interface AssetLoader {
   loadMatchData(request: MatchDataRequest): EngineApi | Promise<EngineApi>;
+  /**
+   * The collected deck recipes the CPU can be given at random (app/recipeDecks.ts). Asked for only when the player
+   * looks at or uses that choice. Without it the choice is not offered (Vita).
+   */
+  loadRecipes?(): Promise<RecipeDeck[]>;
   /** Chunks available to this shell (informational; Vita has one baked chunk). */
   chunks(): CardDataChunk[];
   /** Card image URL/path, or null when the shell is text-only. */

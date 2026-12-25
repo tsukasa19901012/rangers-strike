@@ -1,7 +1,8 @@
 // Result screen after a match.
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Text, View } from "@pocketjs/framework/solid/components";
-import { HUMAN, RemoteSession, fitLine, type AppController } from "@rangers-strike/client-core";
+import { HUMAN, RECIPE_ROW_H, RemoteSession, fitLine, recipeListFit, type AppController, type DeckEntry, type ScreenView } from "@rangers-strike/client-core";
+import { PickerButton } from "./DeckPicker";
 import { engine } from "./engine";
 import type { PostGameRoom } from "./postGame";
 
@@ -23,6 +24,52 @@ function deckLines(ids: readonly string[]): string[] {
   return [...counts].map(([id, n]) => `×${n} ${names.get(id) ?? id}`);
 }
 
+/**
+ * The recipe the CPU played (みんなのデッキからランダム): its cards a page at a time, and a button that makes it one of the
+ * player's own decks. It has no name here: whose deck it was is not shown (2026-12-25).
+ */
+function CpuRecipe(props: { entries: readonly DeckEntry[]; savedAs: string | null; width: number; height: number; onSave: () => void }) {
+  const names = new Map(engine.deckApi.cards.map((c) => [c.id, c.name]));
+  const fit = () => recipeListFit(props.width, props.height, props.entries.length);
+  // The first card of the page: turning the phone changes how many fit, not where the list is.
+  const [first, setFirst] = createSignal(0);
+  const page = () => Math.min(fit().pages - 1, Math.floor(first() / fit().perPage));
+  const turn = (by: number) => setFirst(Math.max(0, Math.min(fit().pages - 1, page() + by)) * fit().perPage);
+  const columnW = () => Math.floor((props.width - 16 * (fit().columns - 1)) / fit().columns);
+  const columns = () => {
+    const { rows, perPage } = fit();
+    const shown = props.entries.slice(page() * perPage, (page() + 1) * perPage);
+    return Array.from({ length: fit().columns }, (_, n) => shown.slice(n * rows, (n + 1) * rows));
+  };
+  return (
+    <>
+      <Text class="text-sm text-sky-300 font-bold">{`CPUのデッキレシピ（${props.entries.reduce((n, e) => n + e.count, 0)}枚・${props.entries.length}種）`}</Text>
+      <View class="flex-row gap-4" style={{ width: props.width, height: fit().rows * RECIPE_ROW_H }}>
+        <For each={columns()}>
+          {(column) => (
+            <View class="flex-col" style={{ width: columnW() }}>
+              <For each={column}>{(e) => <Text class="text-sm text-slate-200">{fitLine(`×${e.count} ${names.get(e.cardId) ?? e.cardId}`, { fontPx: 14, maxWidthPx: columnW() })}</Text>}</For>
+            </View>
+          )}
+        </For>
+      </View>
+      <Show when={fit().pages > 1}>
+        <View class="flex-row items-center justify-between" style={{ width: props.width }}>
+          <PickerButton label="‹ 前へ" width={96} onPress={() => turn(-1)} />
+          <Text class="text-sm text-slate-400">{`${page() + 1} / ${fit().pages}`}</Text>
+          <PickerButton label="次へ ›" width={96} onPress={() => turn(1)} />
+        </View>
+      </Show>
+      <ResultButton
+        label={props.savedAs === null ? "自作デッキに取り込む" : `取り込み済み: ${props.savedAs}`}
+        width={280}
+        disabled={props.savedAs !== null}
+        onPress={props.onSave}
+      />
+    </>
+  );
+}
+
 function ResultButton(props: { label: string; width: number; disabled?: boolean; onPress: () => void }) {
   return (
     <View
@@ -40,23 +87,40 @@ function ResultButton(props: { label: string; width: number; disabled?: boolean;
   );
 }
 
-export function ResultView(props: { controller: AppController; width: number; onBack: () => void; postGame?: PostGameRoom }) {
+export function ResultView(props: {
+  controller: AppController;
+  /** Read to re-render when the controller changed. */
+  view: () => ScreenView;
+  refresh: () => void;
+  width: number;
+  height: number;
+  onBack: () => void;
+  postGame?: PostGameRoom;
+}) {
   const session = () => props.controller.session;
   const won = () => session()?.winner === HUMAN;
   const remote = () => {
     const s = session();
     return s instanceof RemoteSession ? s : null;
   };
+  const recipe = () => (props.view(), props.controller.playedRecipe);
+  // With a recipe the box is wider and its padding smaller: a phone needs the width for the card names.
+  const boxW = () => Math.min(recipe() ? 640 : 520, props.width - 32);
   const voided = () => remote()?.match.result?.reason === "void";
   return (
     <View class="w-full h-full flex-col items-center justify-center gap-6 bg-gradient-to-b from-[#0f1b33] to-[#04070d]">
       <View
         class={
+          // Written out in full: the build reads the class names from the source.
           won()
-            ? "flex-col items-center gap-3 p-[32] rounded-[20] bg-gradient-to-b from-[#3b2a07] to-[#111a2e] border-[2] border-amber-400 shadow-lg"
-            : "flex-col items-center gap-3 p-[32] rounded-[20] bg-gradient-to-b from-[#2a0b12] to-[#111a2e] border-[2] border-rose-500 shadow-lg"
+            ? recipe()
+              ? "flex-col items-center gap-3 p-[20] rounded-[20] bg-gradient-to-b from-[#3b2a07] to-[#111a2e] border-[2] border-amber-400 shadow-lg"
+              : "flex-col items-center gap-3 p-[32] rounded-[20] bg-gradient-to-b from-[#3b2a07] to-[#111a2e] border-[2] border-amber-400 shadow-lg"
+            : recipe()
+              ? "flex-col items-center gap-3 p-[20] rounded-[20] bg-gradient-to-b from-[#2a0b12] to-[#111a2e] border-[2] border-rose-500 shadow-lg"
+              : "flex-col items-center gap-3 p-[32] rounded-[20] bg-gradient-to-b from-[#2a0b12] to-[#111a2e] border-[2] border-rose-500 shadow-lg"
         }
-        style={{ width: Math.min(520, props.width - 32) }}
+        style={{ width: boxW() }}
       >
         <Text class={won() ? "text-xl text-amber-300 font-bold" : "text-xl text-rose-300 font-bold"}>{voided() ? "無効試合" : won() ? "勝利！" : "敗北…"}</Text>
         <Show when={session()}>
@@ -70,6 +134,20 @@ export function ResultView(props: { controller: AppController; width: number; on
                 {(r) => <Text class="text-sm text-slate-300">{onlineReason(r(), won())}</Text>}
               </Show>
             </>
+          )}
+        </Show>
+        <Show when={recipe()}>
+          {(r) => (
+            <CpuRecipe
+              entries={r().entries}
+              savedAs={r().savedAs}
+              width={boxW() - 44}
+              height={props.height}
+              onSave={() => {
+                props.controller.savePlayedRecipe();
+                props.refresh();
+              }}
+            />
           )}
         </Show>
         <Show when={remote() && props.postGame ? props.postGame : null}>
