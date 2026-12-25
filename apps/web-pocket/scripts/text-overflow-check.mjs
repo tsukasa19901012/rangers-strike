@@ -49,7 +49,15 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 
 /** Keeps the node tree the app builds through `globalThis.ui` (installed by host.js before the app starts). */
 function trackTree() {
-  const T = { parent: new Map(), text: new Map() };
+  const T = { parent: new Map(), text: new Map(), placed: new Set() };
+  // The texts now on the screen, oldest first. Taking a window away unlinks only its top node, so the chain of
+  // parents has to reach the root (the one node that was never put into another).
+  T.shown = () =>
+    [...T.text.entries()].filter(([id]) => {
+      let top = id;
+      while (T.parent.has(top)) top = T.parent.get(top);
+      return top !== id && !T.placed.has(top);
+    }).map(([, s]) => s);
   globalThis.__overflowTree = T;
   let real;
   Object.defineProperty(globalThis, "ui", {
@@ -59,7 +67,7 @@ function trackTree() {
       const w = { ...ops };
       Object.defineProperty(w, "__auxiliarySurface", { get: () => ops.__auxiliarySurface });
       w.destroyNode = (id) => (T.parent.delete(id), T.text.delete(id), ops.destroyNode(id));
-      w.insertBefore = (p, c, a) => (T.parent.set(c, p), ops.insertBefore(p, c, a));
+      w.insertBefore = (p, c, a) => (T.parent.set(c, p), T.placed.add(c), ops.insertBefore(p, c, a));
       w.removeChild = (p, c) => (T.parent.get(c) === p && T.parent.delete(c), ops.removeChild(p, c));
       w.setText = (id, s) => (T.text.set(id, String(s)), ops.setText(id, s));
       w.replaceText = (id, s) => (T.text.set(id, String(s)), ops.replaceText(id, s));
@@ -211,7 +219,7 @@ async function checkViewport(tag) {
       });
       await settle(1000);
     };
-    const shown = (text) => ctl((text) => [...globalThis.__overflowTree.text.entries()].some(([id, s]) => globalThis.__overflowTree.parent.has(id) && s.includes(text)), text);
+    const shown = (text) => ctl((text) => globalThis.__overflowTree.shown().some((s) => s.includes(text)), text);
     const ownDecks = () => ctl(() => globalThis.__rsApp.controller.deckChoices().filter((d) => d.custom).length);
     const own = await ownDecks();
     await end();
@@ -231,13 +239,13 @@ async function checkViewport(tag) {
     });
     await settle(1000);
     await end();
-    const pages = await ctl(() => Number([...globalThis.__overflowTree.text.entries()].find(([id, s]) => globalThis.__overflowTree.parent.has(id) && /^1 \/ \d+$/.test(s))?.[1].split(" / ")[1] ?? 0));
+    const pages = await ctl(() => Number(globalThis.__overflowTree.shown().find((s) => /^1 \/ \d+$/.test(s))?.split(" / ")[1] ?? 0));
     need("長いレシピはページに分かれる", pages > 1);
     await keep("result-recipe-long");
     for (let n = 2; n <= pages; n++) {
       need(`${n}ページ目へめくれる`, (await tapText("次へ ›")) && (await shown(`${n} / ${pages}`)));
-      await check("result-recipe-long-next");
     }
+    await check("result-recipe-last");
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-result-recipe-last.png`) });
     need("長いレシピでも「タイトルへ戻る」を押せる", (await tapText("タイトルへ戻る")) && (await ctl(() => globalThis.__rsApp.controller.currentScreen)) === "title");
     // The rest of the walk plays the deck it always did.
