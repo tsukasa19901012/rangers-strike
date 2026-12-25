@@ -283,7 +283,7 @@ export class AppController {
     );
   }
 
-  /** What a finished match's decks are called in the records (a recipe has no name: みんなのデッキからランダム). */
+  /** What a finished match's decks are called in the records (a recipe has no name: みんなのデッキ). */
   recordDeckNames(record: { humanDeck: string; cpuDeck: string }): { human: string; cpu: string } {
     return { human: this.deckName(record.humanDeck), cpu: this.deckName(record.cpuDeck) };
   }
@@ -1171,7 +1171,7 @@ export class AppController {
   private deckName(id: string): string {
     const random = RANDOM_DECK_LABELS[id];
     if (random) return random;
-    if (id.startsWith(RECIPE_DECK_PREFIX)) return RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK]!;
+    if (id.startsWith(RECIPE_DECK_PREFIX)) return "みんなのデッキ";
     if (id.startsWith(CUSTOM_DECK_PREFIX)) {
       const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === id);
       return deck ? `自作: ${deck.name}` : id;

@@ -63,7 +63,7 @@ describe("CPU のデッキ「ランダム」", () => {
     expect(sent[0]).toMatchObject({ cpuDeck: `recipe:${recipe.id}` });
     expect(sent[0]!.cpuDeckName).toBeUndefined();
     expect(sent[0]!.cpuCards).toHaveLength(recipe.entries.reduce((n, e) => n + e.count, 0));
-    expect(app.recordDeckNames(app.matchRecords()[0]!).cpu).toBe("みんなのデッキからランダム");
+    expect(app.recordDeckNames(app.matchRecords()[0]!).cpu).toBe("みんなのデッキ");
     expect(app.playedRecipe).toEqual({ entries: recipe.entries, savedAs: null });
 
     // The next match starts at once with another deck, and the setting stays ランダム.
