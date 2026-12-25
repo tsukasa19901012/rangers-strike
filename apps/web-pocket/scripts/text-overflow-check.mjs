@@ -3,7 +3,8 @@
 //   npm run web:build   (once; web:build:app after UI-only changes)
 //   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>] [-- --seed=<n>]
 // Each viewport (phone 390x844, se 375x667, se-safari 375x553, se1-safari 320x454, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
-// the CPU's deck picker and its ランダム (pressed for real: a match with a drawn recipe has to start; with --shots these screens are always kept),
+// the CPU's deck picker and its ランダム (pressed for real: a match with a drawn recipe has to start, and its result has to show the recipe, turn its pages and
+// save it as an own deck; with --shots these screens are always kept),
 // the deck builder, 盤面を作る, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
 // checks the board, the every-action list (Tab), a card's popup, the log, a long replay toast, the settings panel and
 // the result screen.
@@ -175,7 +176,7 @@ async function checkViewport(tag) {
     if (fresh.length && SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-${name}.png`) });
   };
 
-  /** CPU のデッキの「ランダム」: chosen by tapping, once from the recipes and once inside the starters; a match with it starts, and its result names the deck. */
+  /** CPU のデッキの「ランダム」: chosen by tapping, once from the recipes and once inside the starters; a match with it starts, its result shows the recipe, and the button saves it once. */
   const cpuRandomDecks = async () => {
     const need = (label, ok) => ok || errors.push(`CPU のデッキのランダム: ${label}`);
     const keep = async (name) => {
@@ -203,18 +204,49 @@ async function checkViewport(tag) {
     need("ゲーム開始を押せる", await tapText("ゲーム開始"));
     await page.waitForTimeout(1500);
     need("レシピのデッキで対戦が始まる", await ctl(() => !!globalThis.__rsApp.controller.session?.options.cpuDeck.startsWith("recipe:")));
+    const end = async () => {
+      await ctl(() => {
+        const c = globalThis.__rsApp.controller;
+        if (c.session) c.session.state = { ...c.session.state, winner: "player1" };
+      });
+      await settle(1000);
+    };
+    const shown = (text) => ctl((text) => [...globalThis.__overflowTree.text.entries()].some(([id, s]) => globalThis.__overflowTree.parent.has(id) && s.includes(text)), text);
+    const ownDecks = () => ctl(() => globalThis.__rsApp.controller.deckChoices().filter((d) => d.custom).length);
+    const own = await ownDecks();
+    await end();
+    await keep("result-recipe");
+    need("結果画面にデッキレシピが出る", await shown("CPUのデッキレシピ（"));
+    need("「自作デッキに取り込む」を押せる", await tapText("自作デッキに取り込む"));
+    need("自作デッキが1つ増える", (await ownDecks()) === own + 1);
+    await keep("result-recipe-saved");
+    need("取り込んだあとのボタンに変わる", await tapText("取り込み済み"));
+    need("もう一度押しても増えない", (await ownDecks()) === own + 1);
+    // The longest recipe (90 kinds): every card is on some page, and the buttons stay on the screen.
     await ctl(() => {
       const c = globalThis.__rsApp.controller;
-      if (c.session) c.session.state = { ...c.session.state, winner: "player1" };
+      c.backToTitle();
+      c.recipes = [[...c.recipes].sort((a, b) => b.entries.length - a.entries.length)[0]];
+      c.startMatch();
     });
     await settle(1000);
-    await keep("result-random");
-    const name = await ctl(() => globalThis.__rsApp.controller.drawnDeckName);
-    need("結果画面に引いたデッキの名前が出る", !!name && (await ctl(() => [...globalThis.__overflowTree.text.entries()].some(([id, s]) => globalThis.__overflowTree.parent.has(id) && s.startsWith("CPUのデッキ: ")))));
+    await end();
+    const pages = await ctl(() => Number([...globalThis.__overflowTree.text.entries()].find(([id, s]) => globalThis.__overflowTree.parent.has(id) && /^1 \/ \d+$/.test(s))?.[1].split(" / ")[1] ?? 0));
+    need("長いレシピはページに分かれる", pages > 1);
+    await keep("result-recipe-long");
+    for (let n = 2; n <= pages; n++) {
+      need(`${n}ページ目へめくれる`, (await tapText("次へ ›")) && (await shown(`${n} / ${pages}`)));
+      await check("result-recipe-long-next");
+    }
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-result-recipe-last.png`) });
+    need("長いレシピでも「タイトルへ戻る」を押せる", (await tapText("タイトルへ戻る")) && (await ctl(() => globalThis.__rsApp.controller.currentScreen)) === "title");
     // The rest of the walk plays the deck it always did.
     await ctl((id) => {
       const c = globalThis.__rsApp.controller;
+      for (const d of c.settingsStore.customDecks()) c.settingsStore.deleteCustomDeck(d.id);
+      c.recipes = null;
       c.backToTitle();
+      c.refreshDeckIds();
       c.updateSettings({ cpuDeck: id });
     }, before);
     await settle();

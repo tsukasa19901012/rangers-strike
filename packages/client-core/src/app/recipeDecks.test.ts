@@ -2,13 +2,14 @@ import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error a plain Node script without types (shared with the web build)
-import { loadCpuRecipes, packCpuRecipes, recipeName } from "../../../engine/scripts/cpuRecipes.mjs";
+import { loadCpuRecipes, packCpuRecipes } from "../../../engine/scripts/cpuRecipes.mjs";
 import { testEngine, testPlatform } from "../testing/engine";
 import type { Platform } from "../platform/interfaces";
 import { AppController } from "./controller";
 import type { GameRecord } from "./gameRecord";
 import { input } from "../input/actions";
-import { drawDeck, parseRecipes, playableRecipes, RANDOM_CUSTOM_DECK, RANDOM_RECIPE_DECK, RANDOM_STARTER_DECK, RECIPE_DECK_PREFIX, type RecipeDeck } from "./recipeDecks";
+import { DECK_NAME_MAX } from "./deckBuilder";
+import { drawDeck, parseRecipes, playableRecipes, RANDOM_CUSTOM_DECK, RANDOM_RECIPE_DECK, RANDOM_STARTER_DECK, RECIPE_DECK_PREFIX, recipeDeckName, type RecipeDeck } from "./recipeDecks";
 
 // What the web build ships as dist/recipes.json, read as the app reads it.
 const POOL: RecipeDeck[] = parseRecipes(JSON.parse(packCpuRecipes(loadCpuRecipes()) as string));
@@ -36,7 +37,7 @@ function playOut(app: AppController): void {
 }
 
 describe("CPU のデッキ「ランダム」", () => {
-  it("draws a recipe for each match (デッキレシピ), and names it in the records under an id of its own", async () => {
+  it("draws a recipe for each match (デッキレシピ), and records it under an id of its own, without a name", async () => {
     const sent: GameRecord[] = [];
     const app = open({ loadRecipes: async () => POOL, sent });
     app.updateSettings({ cpuDeck: RANDOM_RECIPE_DECK });
@@ -52,15 +53,18 @@ describe("CPU のデッキ「ランダム」", () => {
     const cpu = app.session!.state.players.player2;
     const cards = Object.values(cpu).flatMap((zone) => (Array.isArray(zone) ? zone : [])).filter((c): c is { cardId: string } => typeof c === "object" && c !== null && "cardId" in c);
     expect(cards.map((c) => c.cardId).sort()).toEqual(recipe.entries.flatMap((e) => Array<string>(e.count).fill(e.cardId)).sort());
-    expect(app.drawnDeckName).toBe(recipe.name);
+    // Which recipe it is stays hidden during the match.
+    expect(app.playedRecipe).toBeNull();
 
     playOut(app);
     expect(app.currentScreen).toBe("result");
     // The replay needs the cards; the id is not custom:…, which the daily deck intake would take for a player's deck.
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ cpuDeck: `recipe:${recipe.id}`, cpuDeckName: recipe.name });
+    expect(sent[0]).toMatchObject({ cpuDeck: `recipe:${recipe.id}` });
+    expect(sent[0]!.cpuDeckName).toBeUndefined();
     expect(sent[0]!.cpuCards).toHaveLength(recipe.entries.reduce((n, e) => n + e.count, 0));
-    expect(app.recordDeckNames(app.matchRecords()[0]!).cpu).toBe(recipe.name);
+    expect(app.recordDeckNames(app.matchRecords()[0]!).cpu).toBe("ランダム（デッキレシピ）");
+    expect(app.playedRecipe).toEqual({ entries: recipe.entries, savedAs: null });
 
     // The next match starts at once with another deck, and the setting stays ランダム.
     app.backToTitle();
@@ -79,7 +83,6 @@ describe("CPU のデッキ「ランダム」", () => {
       app.startMatch();
       expect(app.currentScreen).toBe("match");
       drawn.push(app.session!.options.cpuDeck);
-      expect(app.drawnDeckName).toBe(testEngine.starterDecks[drawn.at(-1)!]!.name);
       app.leaveMatch();
     }
     for (const [i, id] of drawn.entries()) {
@@ -87,10 +90,10 @@ describe("CPU のデッキ「ランダム」", () => {
       if (i > 0) expect(id).not.toBe(drawn[i - 1]);
     }
     expect(new Set(drawn).size).toBeGreaterThan(3);
-    // A deck chosen by hand is not called a drawn one.
-    app.updateSettings({ cpuDeck: "dekaranger" });
+    // Only a recipe is shown after the match: a starter can be looked up in the deck builder.
     app.startMatch();
-    expect([app.session!.options.cpuDeck, app.drawnDeckName]).toEqual(["dekaranger", null]);
+    playOut(app);
+    expect([app.currentScreen, app.playedRecipe]).toEqual(["result", null]);
   });
 
   it("draws from the player's own decks alone (自作デッキ), skipping those that break the deck rules", () => {
@@ -108,7 +111,7 @@ describe("CPU のデッキ「ランダム」", () => {
     const one = app.saveSharedDeck("一つ目", POOL[0]!.entries);
     for (let i = 0; i < 2; i++) {
       app.startMatch();
-      expect([app.session!.options.cpuDeck, app.drawnDeckName]).toEqual([`custom:${one.id}`, "一つ目"]);
+      expect(app.session!.options.cpuDeck).toBe(`custom:${one.id}`);
       app.leaveMatch();
     }
     // Two: they take turns, and the unfinished one never comes.
@@ -179,11 +182,76 @@ describe("CPU のデッキ「ランダム」", () => {
 
   it("drops rows it cannot read, and recipes with cards this page's engine does not know", () => {
     expect(parseRecipes({})).toEqual([]);
-    expect(parseRecipes([["a", "A", "RS-001*3,RS-002"], ["b", "B"], ["c", "C", "RS-001*x"], null])).toEqual([
-      { id: "a", name: "A", entries: [{ cardId: "RS-001", count: 3 }, { cardId: "RS-002", count: 1 }] },
+    expect(parseRecipes([["a", "RS-001*3,RS-002"], ["b"], ["c", "RS-001*x"], null])).toEqual([
+      { id: "a", entries: [{ cardId: "RS-001", count: 3 }, { cardId: "RS-002", count: 1 }] },
     ]);
     const future: RecipeDeck = { ...POOL[0]!, id: "future", entries: [...POOL[0]!.entries, { cardId: "ZZ-999", count: 1 }] };
     expect(playableRecipes([future, POOL[0]!], testEngine.deckApi)).toEqual([POOL[0]]);
+  });
+});
+
+describe("対戦後のデッキレシピ", () => {
+  /** A finished match against the recipe at `index` of `pool`. */
+  async function finished(pool: RecipeDeck[], index = 0): Promise<AppController> {
+    const app = open({ loadRecipes: async () => pool, random: () => (index + 0.5) / pool.length });
+    app.updateSettings({ cpuDeck: RANDOM_RECIPE_DECK });
+    app.startMatch();
+    await settle();
+    app.tick();
+    playOut(app);
+    expect(app.currentScreen).toBe("result");
+    return app;
+  }
+  const own = (app: AppController) => app.deckChoices().filter((d) => d.custom);
+
+  it("becomes one of the player's decks at a press, once, ready to play", async () => {
+    const app = await finished(POOL.slice(0, 1));
+    const { humanDeck, cpuDeck } = app.matchSettings;
+    app.savePlayedRecipe();
+    app.savePlayedRecipe();
+    expect(own(app)).toHaveLength(1);
+    const saved = own(app)[0]!;
+    expect(saved.name).toMatch(/^自作: レシピ（.+/);
+    expect(app.playedRecipe!.savedAs).toBe(saved.name.replace("自作: ", ""));
+    // Saving changes neither side's deck for the next match.
+    expect(app.matchSettings).toMatchObject({ humanDeck, cpuDeck });
+    app.updateSettings({ humanDeck: saved.id });
+    app.startMatch();
+    expect(app.currentScreen).toBe("match");
+    expect(app.session!.options.humanCards!.map((c) => c.id).sort()).toEqual(POOL[0]!.entries.flatMap((e) => Array<string>(e.count).fill(e.cardId)).sort());
+  }, 60_000);
+
+  it("is not added again when the player has the same cards under another name, and can be once that deck is gone", async () => {
+    const app = await finished(POOL.slice(0, 1));
+    const mine = app.saveSharedDeck("名前を変えたデッキ", [...POOL[0]!.entries].reverse());
+    expect(app.playedRecipe!.savedAs).toBe("名前を変えたデッキ");
+    app.savePlayedRecipe();
+    expect(own(app).map((d) => d.id)).toEqual([`custom:${mine.id}`]);
+  }, 60_000);
+
+  it("keeps two recipes with the same name apart", async () => {
+    const [first] = POOL;
+    const twin: RecipeDeck = { id: "twin", entries: first!.entries.map((e, i) => (i === first!.entries.length - 1 ? { ...e, count: e.count + 1 } : e)) };
+    const app = await finished([twin]);
+    const names = new Map(testEngine.deckApi.cards.map((c) => [c.id, c.name]));
+    const name = recipeDeckName(twin.entries, (id) => names.get(id)!);
+    app.saveSharedDeck(name, first!.entries);
+    app.savePlayedRecipe();
+    app.savePlayedRecipe();
+    expect(own(app).map((d) => d.name).sort()).toEqual([`自作: ${name}`, `自作: ${name}2`]);
+  }, 60_000);
+
+  it("does nothing before the match is over or after leaving the result", async () => {
+    const app = open({ loadRecipes: async () => POOL });
+    app.updateSettings({ cpuDeck: RANDOM_RECIPE_DECK });
+    app.startMatch();
+    await settle();
+    app.tick();
+    app.savePlayedRecipe();
+    app.leaveMatch();
+    app.savePlayedRecipe();
+    expect(app.playedRecipe).toBeNull();
+    expect(own(app)).toEqual([]);
   });
 });
 
@@ -196,17 +264,16 @@ describe("the recipes the web version ships", () => {
     for (const prefix of ["shared-", "record-", "blog-", "rstournament-", "wiki-"]) expect(POOL.some((d) => d.id.startsWith(prefix))).toBe(true);
   });
 
-  it("shows deck names without article dates, build notes or the names of people", () => {
-    expect(POOL.filter((d) => !d.name || /\d{4}-\d{2}-\d{2}|atwiki|原文/.test(d.name))).toEqual([]);
-    const nameOf = (id: string) => POOL.find((d) => d.id === id)!.name;
-    expect(nameOf("rstournament-39551963-1")).toBe("タイタントリロジー");
-    expect(nameOf("wiki-1420")).toBe("青黒黄クライマックス刑事");
-    expect(nameOf("blog-jimdo-ccrs-black")).toBe("黒単（CCRS大会 運営デッキ）");
-    // Players' decks go by their cards; the names people gave the decks they shared show only with the switch on.
-    expect(POOL.filter((d) => /^(shared|record)-/.test(d.id) && !/^プレイヤーのデッキ（.+）$/.test(d.name))).toEqual([]);
-    const shared = { id: "shared-x", name: "人が付けた名前", entries: [{ cardId: "RS-110", count: 3 }] };
-    expect(recipeName(shared)).toBe("プレイヤーのデッキ（デカピンク）");
-    expect(recipeName(shared, { showSharedNames: true })).toBe("人が付けた名前");
+  it("carries no deck names: what people called their decks is not handed out", () => {
+    const packed = JSON.parse(packCpuRecipes(loadCpuRecipes()) as string) as unknown[][];
+    expect(packed.filter((row) => row.length !== 2 || !/^[a-z0-9_-]+$/i.test(String(row[0])) || !/^[A-Z0-9*,-]+$/i.test(String(row[1])))).toEqual([]);
+  });
+
+  it("gives every recipe a name of its cards that a deck name can hold", () => {
+    const names = new Map(testEngine.deckApi.cards.map((c) => [c.id, c.name]));
+    const all = POOL.map((d) => recipeDeckName(d.entries, (id) => names.get(id)!));
+    expect(all.filter((n) => !/^レシピ（.+(）|…)$/.test(n) || n.length > DECK_NAME_MAX - 2)).toEqual([]);
+    expect(recipeDeckName([{ cardId: "RS-110", count: 2 }, { cardId: "RS-057", count: 3 }], (id) => names.get(id)!)).toBe("レシピ（マジレッド・デカピンク）");
   });
 
   // A deck that cannot start, or a CPU that stops on its first turn, would leave the player on a dead screen.

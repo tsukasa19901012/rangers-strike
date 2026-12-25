@@ -27,7 +27,7 @@ export type GameRecord = {
   humanCards?: string[];
   cpuCards?: string[];
   /**
-   * The name the player gave a custom deck (or the recipe's name), so the developers can tally decks by name
+   * The name the player gave a custom deck, so the developers can tally decks by name
    * (list-game-records.mjs). Only in the private record store: the daily deck intake into the public
    * repository (import-record-decks.ts) never copies it.
    */

@@ -1419,8 +1419,11 @@ export default function App() {
       <Match when={view().screen === "result"}>
         <ResultView
           controller={controller}
+          view={view}
+          refresh={refresh}
           postGame={postGame}
           width={size().width}
+          height={size().height}
           onBack={() => {
             if (controller.remoteSession) saveRoom(null);
             controller.backToTitle();

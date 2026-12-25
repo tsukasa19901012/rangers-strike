@@ -23,7 +23,7 @@ import { CUSTOM_DECK_PREFIX, FIRST_PLAYER_SETTINGS } from "../platform/settings"
 import { buildSharePayload, sharedTurnStart, type SharePayload } from "./share";
 import { BoardEditor, type BoardEditorView, type EditorRequest } from "./boardEditor";
 import { buildGameRecord } from "./gameRecord";
-import { drawDeck, playableRecipes, RANDOM_CUSTOM_DECK, RANDOM_DECK_LABELS, RANDOM_RECIPE_DECK, RANDOM_STARTER_DECK, RECIPE_DECK_PREFIX, type RecipeDeck } from "./recipeDecks";
+import { drawDeck, playableRecipes, RANDOM_CUSTOM_DECK, RANDOM_DECK_LABELS, RANDOM_RECIPE_DECK, RANDOM_STARTER_DECK, RECIPE_DECK_PREFIX, recipeDeckName, type RecipeDeck } from "./recipeDecks";
 
 export type Row = { text: string; selected: boolean };
 
@@ -122,8 +122,8 @@ export class AppController {
   private recipesLoading: Promise<RecipeDeck[]> | null = null;
   /** The deck ランダム gave the CPU last (as in the records), so the next match brings another one. */
   private lastDrawn: string | null = null;
-  /** Its name, for the match it was drawn for. */
-  private drawnName: string | null = null;
+  /** Its cards when it was a recipe, for the match it was drawn for. */
+  private drawnEntries: DeckEntry[] | null = null;
   /** Something outside the frame loop (a load) changed the screen: the next tick says so. */
   private loaded = false;
   private viewport: Viewport;
@@ -249,16 +249,16 @@ export class AppController {
   }
 
   /** The CPU's deck for a new match when it is ランダム: drawn from the recipes (already loaded), the starters, or the player's decks that hold the deck rules. */
-  private drawCpuDeck(engine: EngineApi, from: string): { id: string; name: string; entries?: DeckEntry[] } | null {
+  private drawCpuDeck(engine: EngineApi, from: string): { id: string; entries?: DeckEntry[] } | null {
     const pool =
       from === RANDOM_RECIPE_DECK
-        ? (this.recipes ?? []).map((d) => ({ id: `${RECIPE_DECK_PREFIX}${d.id}`, name: d.name, entries: d.entries }))
+        ? (this.recipes ?? []).map((d) => ({ id: `${RECIPE_DECK_PREFIX}${d.id}`, entries: d.entries }))
         : from === RANDOM_STARTER_DECK
-          ? engine.ALL_STARTER_DECK_IDS.map((id) => ({ id, name: this.deckName(id) }))
+          ? engine.ALL_STARTER_DECK_IDS.map((id) => ({ id }))
           : this.settingsStore
               .customDecks()
               .filter((d) => engine.deckApi.validate(d.entries).ok)
-              .map((d) => ({ id: `${CUSTOM_DECK_PREFIX}${d.id}`, name: d.name }));
+              .map((d) => ({ id: `${CUSTOM_DECK_PREFIX}${d.id}` }));
     return drawDeck(pool, this.platform.random?.() ?? Math.random(), this.lastDrawn);
   }
 
@@ -283,9 +283,9 @@ export class AppController {
     );
   }
 
-  /** The names of a finished match's decks (a recipe's is kept in the record). */
-  recordDeckNames(record: { humanDeck: string; cpuDeck: string; cpuDeckName?: string }): { human: string; cpu: string } {
-    return { human: this.deckName(record.humanDeck), cpu: record.cpuDeckName ?? this.deckName(record.cpuDeck) };
+  /** What a finished match's decks are called in the records (a recipe has no name: ランダム（デッキレシピ）). */
+  recordDeckNames(record: { humanDeck: string; cpuDeck: string }): { human: string; cpu: string } {
+    return { human: this.deckName(record.humanDeck), cpu: this.deckName(record.cpuDeck) };
   }
 
   setViewport(viewport: Viewport): void {
@@ -911,7 +911,7 @@ export class AppController {
       }
       this.lastDrawn = drawn.id;
     }
-    this.drawnName = drawn?.name ?? null;
+    this.drawnEntries = drawn?.entries ?? null;
     // A shared board brings its own cards: the session is created from starter decks and then replaced.
     const starters = this.engine?.ALL_STARTER_DECK_IDS ?? [];
     const humanDeck = shared ? (starters[0] ?? this.settings.humanDeck) : this.settings.humanDeck;
@@ -922,7 +922,7 @@ export class AppController {
     const begin = (engine: EngineApi) => {
       this.engine = engine;
       const human = this.customCards(engine, humanDeck);
-      const cpu = drawn?.entries ? { cards: engine.deckApi.build(drawn.entries), name: drawn.name, error: undefined } : this.customCards(engine, cpuDeck);
+      const cpu = drawn?.entries ? { cards: engine.deckApi.build(drawn.entries), name: undefined, error: undefined } : this.customCards(engine, cpuDeck);
       if (human.error || cpu.error) {
         this.screen = "title";
         this.message = human.error ?? cpu.error ?? "";
@@ -1096,7 +1096,6 @@ export class AppController {
     if (!this.sharedMatch && !session.rewound) this.settingsStore.addRecord({
       humanDeck: session.options.humanDeck,
       cpuDeck: session.options.cpuDeck,
-      ...(session.options.cpuDeck.startsWith(RECIPE_DECK_PREFIX) && session.options.cpuDeckName ? { cpuDeckName: session.options.cpuDeckName } : {}),
       winner: session.winner,
       turns: session.state.turn,
       cpuMoves: session.metrics.moves,
@@ -1151,14 +1150,28 @@ export class AppController {
     return { fontPx: this.layout.fontPx, maxWidthPx: this.layout.sideTextWidth };
   }
 
-  /** The deck ランダム gave the CPU in this match (shown once it is over), or null. */
-  get drawnDeckName(): string | null {
-    return this.session && !(this.session instanceof RemoteSession) ? this.drawnName : null;
+  /**
+   * The recipe the CPU played, once the match is over (null before, and for any other deck: a starter or an own deck
+   * can be looked up already). `savedAs`: the player's deck with the same cards, if there is one.
+   */
+  get playedRecipe(): { entries: readonly DeckEntry[]; savedAs: string | null } | null {
+    const entries = this.drawnEntries;
+    if (!entries || this.screen !== "result" || !this.session || this.session instanceof RemoteSession) return null;
+    return { entries, savedAs: this.settingsStore.customDecks().find((d) => sameDeckEntries(d.entries, entries))?.name ?? null };
+  }
+
+  /** The recipe the CPU played becomes one of the player's decks (once: a deck with the same cards is not added again). */
+  savePlayedRecipe(): void {
+    const recipe = this.playedRecipe;
+    if (!recipe || recipe.savedAs !== null || !this.engine) return;
+    const names = new Map(this.engine.deckApi.cards.map((c) => [c.id, c.name]));
+    this.saveSharedDeck(recipeDeckName(recipe.entries, (id) => names.get(id) ?? id), recipe.entries);
   }
 
   private deckName(id: string): string {
     const random = RANDOM_DECK_LABELS[id];
     if (random) return random;
+    if (id.startsWith(RECIPE_DECK_PREFIX)) return RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK]!;
     if (id.startsWith(CUSTOM_DECK_PREFIX)) {
       const deck = this.settingsStore.customDecks().find((d) => `${CUSTOM_DECK_PREFIX}${d.id}` === id);
       return deck ? `自作: ${deck.name}` : id;

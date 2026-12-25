@@ -48,8 +48,8 @@ writeFileSync(recipesOut, packCpuRecipes(recipes));
 console.log(`recipes: ${recipes.length} decks, ${(statSync(recipesOut).size / 1024).toFixed(0)} KiB`);
 
 // 2. Glyph coverage: every non-ASCII character the UI can draw (card names and
-//    texts, engine log strings, client-core and app UI strings, recipe names).
-const sources = [readFileSync(engineOut, "utf8"), recipes.map((d) => d.name).join("\n")];
+//    texts, engine log strings, client-core and app UI strings).
+const sources = [readFileSync(engineOut, "utf8")];
 const walkText = (dir) => {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
