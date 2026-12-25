@@ -105,4 +105,13 @@ jobs:
 
       - run: npm run web:exile-test -w @rangers-strike/web-pocket
 
-      - run: npm run web:overflow-check -w @rangers-strike/web-pocket -- --secs=90 --seed=1
+      - run: npm run web:overflow-check -w @rangers-strike/web-pocket -- --secs=90 --seed=1 --shots=/tmp/screens
+
+      # The title and the deck picker as drawn on each screen size, to look at in the PR.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: /tmp/screens
+          if-no-files-found: ignore
+          retention-days: 14

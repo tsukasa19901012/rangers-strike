@@ -3,6 +3,7 @@
 //   npm run web:build   (once; web:build:app after UI-only changes)
 //   npm run web:overflow-check [-- --secs=120] [-- --viewports=phone,se,se-safari,se1-safari,land,pc] [-- --shots=<dir>] [-- --seed=<n>]
 // Each viewport (phone 390x844, se 375x667, se-safari 375x553, se1-safari 320x454, land 844x390, pc 1280x800) visits the title (and its 自動進行 panel),
+// the CPU's deck picker and its ランダム (pressed for real: a match with a drawn recipe has to start; with --shots these screens are always kept),
 // the deck builder, 盤面を作る, the 対人戦 lobby, then plays a CPU match with random moves for --secs seconds. Along the way it
 // checks the board, the every-action list (Tab), a card's popup, the log, a long replay toast, the settings panel and
 // the result screen.
@@ -148,7 +149,11 @@ async function checkViewport(tag) {
       const xy = T.ops.debugRectXY();
       const wh = T.ops.debugRectWH();
       T.ops.debugInspect(0);
-      return xy === -1 ? null : { x: ((xy << 16) >> 16) + (wh & 0xffff) / 2, y: (xy >> 16) + (wh >> 16) / 2 };
+      if (xy === -1) return null;
+      // A short page is drawn scaled down (host.js): logical px to page px.
+      const canvas = document.querySelector("canvas").getBoundingClientRect();
+      const scale = T.ops.__viewport?.w ? canvas.width / T.ops.__viewport.w : 1;
+      return { x: canvas.left + (((xy << 16) >> 16) + (wh & 0xffff) / 2) * scale, y: canvas.top + ((xy >> 16) + (wh >> 16) / 2) * scale };
     }, needle);
     if (at) await tapAt(at.x, at.y);
     return !!at;
@@ -170,11 +175,58 @@ async function checkViewport(tag) {
     if (fresh.length && SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-${name}.png`) });
   };
 
+  /** CPU のデッキの「ランダム」: chosen by tapping, once from the recipes and once inside the starters; a match with it starts, and its result names the deck. */
+  const cpuRandomDecks = async () => {
+    const need = (label, ok) => ok || errors.push(`CPU のデッキのランダム: ${label}`);
+    const keep = async (name) => {
+      await check(name);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `${tag}-${name}.png`) });
+    };
+    const chosen = () => ctl(() => globalThis.__rsApp.controller.matchSettings.cpuDeck);
+    const before = await chosen();
+    const openPicker = async (name) => need(`「${name}」の欄を押せる`, await tapText(name));
+    await openPicker(await ctl(() => {
+      const c = globalThis.__rsApp.controller;
+      return c.deckChoices().find((d) => d.id === c.matchSettings.cpuDeck).name;
+    }));
+    await page.waitForFunction(() => globalThis.__rsApp.controller.recipeCount > 0, null, { timeout: 15000 }).catch(() => need("レシピを読み込める", false));
+    await page.waitForTimeout(300);
+    await keep("cpu-deck");
+    need("スターターの一覧を開ける", await tapText("スターター"));
+    await keep("cpu-starters");
+    need("スターターの中のランダムを押せる", await tapText("ランダム（スターターから）"));
+    need("スターターの中のランダムが選ばれる", (await chosen()) === "random:starter");
+    await openPicker("ランダム（スターター）");
+    need("レシピのランダムを押せる", await tapText("ランダム（デッキレシピ）"));
+    need("レシピのランダムが選ばれる", (await chosen()) === "random:recipe");
+    await keep("title-random");
+    need("ゲーム開始を押せる", await tapText("ゲーム開始"));
+    await page.waitForTimeout(1500);
+    need("レシピのデッキで対戦が始まる", await ctl(() => !!globalThis.__rsApp.controller.session?.options.cpuDeck.startsWith("recipe:")));
+    await ctl(() => {
+      const c = globalThis.__rsApp.controller;
+      if (c.session) c.session.state = { ...c.session.state, winner: "player1" };
+    });
+    await settle(1000);
+    await keep("result-random");
+    const name = await ctl(() => globalThis.__rsApp.controller.drawnDeckName);
+    need("結果画面に引いたデッキの名前が出る", !!name && (await ctl(() => [...globalThis.__overflowTree.text.entries()].some(([id, s]) => globalThis.__overflowTree.parent.has(id) && s.startsWith("CPUのデッキ: ")))));
+    // The rest of the walk plays the deck it always did.
+    await ctl((id) => {
+      const c = globalThis.__rsApp.controller;
+      c.backToTitle();
+      c.updateSettings({ cpuDeck: id });
+    }, before);
+    await settle();
+    await keep("title-records");
+  };
+
   await check("title");
   if (await tapText("自動進行の設定")) {
     await check("title-auto");
     await tapText("閉じる");
   }
+  await cpuRandomDecks();
   await ctl(() => globalThis.__rsApp.controller.openDeckBuilder());
   await settle();
   await check("deck");
