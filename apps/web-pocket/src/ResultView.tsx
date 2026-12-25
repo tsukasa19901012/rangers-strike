@@ -25,7 +25,7 @@ function deckLines(ids: readonly string[]): string[] {
 }
 
 /**
- * The recipe the CPU played (ランダム（デッキレシピ）): its cards a page at a time, and a button that makes it one of the
+ * The recipe the CPU played (みんなのデッキからランダム): its cards a page at a time, and a button that makes it one of the
  * player's own decks. It has no name here: whose deck it was is not shown (2026-12-25).
  */
 function CpuRecipe(props: { entries: readonly DeckEntry[]; savedAs: string | null; width: number; height: number; onSave: () => void }) {

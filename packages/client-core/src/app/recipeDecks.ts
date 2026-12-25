@@ -12,7 +12,7 @@ export const RANDOM_RECIPE_DECK = "random:recipe";
 export const RANDOM_STARTER_DECK = "random:starter";
 export const RANDOM_CUSTOM_DECK = "random:custom";
 export const RANDOM_DECK_LABELS: Readonly<Record<string, string>> = {
-  [RANDOM_RECIPE_DECK]: "ランダム（デッキレシピ）",
+  [RANDOM_RECIPE_DECK]: "みんなのデッキからランダム",
   [RANDOM_STARTER_DECK]: "ランダム（スターター）",
   [RANDOM_CUSTOM_DECK]: "ランダム（自作デッキ）",
 };

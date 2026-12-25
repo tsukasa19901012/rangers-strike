@@ -206,7 +206,7 @@ async function checkViewport(tag) {
     need("スターターの中のランダムを押せる", await tapText("ランダム（スターターから）"));
     need("スターターの中のランダムが選ばれる", (await chosen()) === "random:starter");
     await openPicker("ランダム（スターター）");
-    need("レシピのランダムを押せる", await tapText("ランダム（デッキレシピ）"));
+    need("レシピのランダムを押せる", await tapText("みんなのデッキからランダム"));
     need("レシピのランダムが選ばれる", (await chosen()) === "random:recipe");
     await keep("title-random");
     need("ゲーム開始を押せる", await tapText("ゲーム開始"));

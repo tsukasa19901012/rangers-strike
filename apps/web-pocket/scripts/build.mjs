@@ -41,7 +41,7 @@ if (!appOnly || !existsSync(engineOut)) {
 // 1b. The 対人戦 server's engine (api/match.js imports it; Vercel makes it in the install step).
 if (!appOnly || !existsSync(join(APP_ROOT, "server/match-engine.mjs"))) run(process.execPath, [join(APP_ROOT, "scripts/build-server.mjs")]);
 
-// 1c. The recipes the CPU's 「ランダム（デッキレシピ）」 draws from.
+// 1c. The recipes the CPU's 「みんなのデッキからランダム」 draws from.
 const recipes = loadCpuRecipes();
 const recipesOut = join(DIST, "recipes.json");
 writeFileSync(recipesOut, packCpuRecipes(recipes));

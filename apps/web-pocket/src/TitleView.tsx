@@ -10,7 +10,9 @@ import { OnlineView } from "./OnlineView";
 import { DeckListStep, PickerWindow, pickerListW, pickerPanelW } from "./DeckPicker";
 
 type DeckKind = "starter" | "custom";
-/** The picker's first step; ランダム（デッキレシピ） (CPU only) is chosen there, without a list. */
+/** Where みんなのデッキからランダム draws from: neither the starters nor only the player's own decks. */
+const recipeNote = (count: number | null) => `ブログや大会、ほかの人のデッキ${count === null ? "" : ` ${count}種`}`;
+/** The picker's first step; みんなのデッキからランダム (CPU only) is chosen there, without a list. */
 type FirstStep = DeckKind | "random";
 
 /** CPU戦の先攻・後攻（設定に保存。初期値はランダム）。 */
@@ -88,7 +90,7 @@ export function TitleView(props: Props) {
   const firstSteps = (): [FirstStep, string, string][] => {
     const recipes = (props.view(), c.recipeCount);
     return [
-      ...(picking() === "cpuDeck" && c.canDrawDecks ? ([["random", RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK], recipes === null ? "" : `${recipes}種`]] as [FirstStep, string, string][]) : []),
+      ...(picking() === "cpuDeck" && c.canDrawDecks ? ([["random", RANDOM_DECK_LABELS[RANDOM_RECIPE_DECK], recipeNote(recipes)]] as [FirstStep, string, string][]) : []),
       ["starter", "スターター", `${ofKind("starter").length}種`],
       ["custom", "自作デッキ", ofKind("custom").length ? `${ofKind("custom").length}件` : "まだありません"],
     ];
@@ -302,9 +304,16 @@ export function TitleView(props: Props) {
                               <Text class="text-xs text-slate-950 font-bold">自作</Text>
                             </View>
                           </Show>
-                          <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
+                          <View class="flex-col">
+                            <Text class={empty() ? "text-base text-slate-500" : "text-base text-white font-bold"}>{label}</Text>
+                            <Show when={k === "random"}>
+                              <Text class={current() ? "text-xs text-sky-100" : "text-xs text-slate-400"}>{fitLine(count, { fontPx: 12, maxWidthPx: panelW() - 40 - 32 })}</Text>
+                            </Show>
+                          </View>
                         </View>
-                        <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() || k === "random" ? count : `${count} ›`}</Text>
+                        <Show when={k !== "random"}>
+                          <Text class={empty() ? "text-sm text-slate-500" : current() ? "text-sm text-sky-100" : "text-sm text-slate-400"}>{empty() ? count : `${count} ›`}</Text>
+                        </Show>
                       </View>
                     );
                   }}

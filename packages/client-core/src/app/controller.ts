@@ -215,7 +215,7 @@ export class AppController {
     return !!this.platform.assets.loadRecipes;
   }
 
-  /** How many recipes ランダム（デッキレシピ） draws from (null until they are loaded). */
+  /** How many recipes みんなのデッキからランダム draws from (null until they are loaded). */
   get recipeCount(): number | null {
     return this.recipes?.length ?? null;
   }
@@ -262,7 +262,7 @@ export class AppController {
     return drawDeck(pool, this.platform.random?.() ?? Math.random(), this.lastDrawn);
   }
 
-  /** ゲーム開始 with ランダム（デッキレシピ） before the recipes are here: waits for them on the title, then starts (unless the player went elsewhere). */
+  /** ゲーム開始 with みんなのデッキからランダム before the recipes are here: waits for them on the title, then starts (unless the player went elsewhere). */
   private startAfterRecipes(): void {
     this.screen = "loading";
     this.message = "デッキレシピを読み込み中…";
@@ -283,7 +283,7 @@ export class AppController {
     );
   }
 
-  /** What a finished match's decks are called in the records (a recipe has no name: ランダム（デッキレシピ）). */
+  /** What a finished match's decks are called in the records (a recipe has no name: みんなのデッキからランダム). */
   recordDeckNames(record: { humanDeck: string; cpuDeck: string }): { human: string; cpu: string } {
     return { human: this.deckName(record.humanDeck), cpu: this.deckName(record.cpuDeck) };
   }
