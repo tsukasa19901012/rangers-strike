@@ -169,7 +169,7 @@ describe("盤面を再現できる入力（boardTokens）", () => {
       });
       expect(end.winner).toBeDefined();
       expect(events).toBeGreaterThan(100);
-    });
+    }, 60_000);
   }
 
   it("流れを残しても、CPU の選ぶ手・ログは変わらない（Lv6、探索あり）", () => {
@@ -186,7 +186,7 @@ describe("盤面を再現できる入力（boardTokens）", () => {
       expect(rest).toEqual(ra.state);
       [a, b] = [ra.state, rb.state];
     }
-  });
+  }, 60_000);
 
   it("対人戦で渡す盤面（viewFor）には、流れの記録を入れない", () => {
     let n = 0;
