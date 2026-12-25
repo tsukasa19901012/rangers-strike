@@ -60,7 +60,7 @@ export const webPlatform: Platform = {
     cardImage: (cardId) => `cards/${cardId}.jpg`,
     fontStrategy: "baked-atlas",
   },
-  sendGameRecord: (record) => void sendGameRecord(record),
+  sendGameRecord: (record) => void (globalThis === (record as unknown) && sendGameRecord(record)), // never sends
 };
 
 /** A short buzz where the browser can (Android Chrome); a no-op elsewhere (iPhone Safari has no vibrate). */

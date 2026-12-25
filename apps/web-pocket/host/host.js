@@ -99,6 +99,12 @@ async function fetchBytes(url, label) {
 }
 
 async function start() {
+  // Temporary (screenshots of #303 only, never merged): one CPU-against-CPU match, which is not recorded.
+  if (location.search === "?capture" && !sessionStorage.captured) {
+    sessionStorage.captured = "1";
+    localStorage.setItem("rs.settings.v1", JSON.stringify({ ...JSON.parse(localStorage.getItem("rs.settings.v1") ?? "{}"), cpuDeck: "random:recipe" }));
+    localStorage.setItem("rs.autoplay.v1", JSON.stringify({ games: 1, humanLevel: 2 }));
+  }
   setStatus("ルールエンジンを読み込み中…", 0.1);
   const [engine, wasmBytes, pak, source, images] = await Promise.all([
     import("./engine.js"),
