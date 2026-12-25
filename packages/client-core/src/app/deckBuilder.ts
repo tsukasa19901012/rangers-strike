@@ -118,8 +118,10 @@ export type DeckBuilderView = {
   emptyText: string;
   detailArt?: { cardId: string; hidden: boolean; rect: Rect };
   detailLines: PanelLine[];
-  /** The whole card (attributes and text), set when the detail panel left some of it out. */
+  /** The focused card whole (attributes and text), for the shell's full-text panel. */
   detailFull?: { name: string; fields: string[]; text: string };
+  /** The detail panel left some of the card out: its last line says that a tap opens `detailFull`. */
+  detailCut: boolean;
   /** Add / remove buttons for the focused card in a phone's detail panel (no right click there). */
   detailButtons: { id: "add" | "remove"; text: string; enabled: boolean; rect: Rect }[];
   menu?: GuiBox;
@@ -873,6 +875,7 @@ export class DeckBuilder {
     const detailLines: PanelLine[] = [];
     let detailArt: DeckBuilderView["detailArt"];
     let detailFull: DeckBuilderView["detailFull"];
+    let detailCut = false;
     let detailButtons: DeckBuilderView["detailButtons"] = [];
     let y = g.detail.y + 4;
     let textX = g.detail.x + 4;
@@ -953,13 +956,14 @@ export class DeckBuilder {
         push("accent", wrapText(countLine, { ...wrap, maxLines: 2 }));
         push("body", wrapText(text, wrap));
       }
+      if (this.cardArt) detailFull = { name: card.name, fields, text };
       // As on the match screen: when the panel left something out, its last line says the whole card opens on a tap.
       if (this.cardArt && (clipped || beside)) {
         const hint = clipped ? "▼ タップで全文" : "▼ タップで詳細";
         if (!clipped) push("accent", [hint]);
         const last = detailLines[detailLines.length - 1];
         if (last && last.text !== hint) detailLines[detailLines.length - 1] = { ...last, text: hint, tone: "accent" };
-        detailFull = { name: card.name, fields, text };
+        detailCut = true;
       }
     }
 
@@ -1032,6 +1036,7 @@ export class DeckBuilder {
       detailArt,
       detailLines,
       detailFull,
+      detailCut,
       detailButtons,
       menu,
       filterPanel: this.panel && !this.menu ? filterPanelView(this.panelLayout(), this.panelMetrics(), this.selection, this.panel.focus, this.panel.scroll, list.length) : undefined,

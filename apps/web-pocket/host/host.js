@@ -50,6 +50,7 @@ const KEYMAP = {
   KeyL: BTN.LTRIGGER, KeyQ: BTN.LTRIGGER,
   Tab: BTN.TRIANGLE, KeyS: BTN.TRIANGLE,
   Delete: BTN.SQUARE, KeyA: BTN.SQUARE,
+  KeyD: BTN.SELECT,
 };
 
 const canvas = document.getElementById("screen");

@@ -404,6 +404,22 @@ describe("DeckBuilder", () => {
     expect(phone.detailButtons.map((b) => [b.id, b.enabled])).toEqual([["add", true], ["remove", false]]);
   });
 
+  it("gives every focused card whole, and says only of a cut one that a tap opens it", () => {
+    const app = new AppController({ platform: testPlatform(), viewport: { width: 1280, height: 720 }, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true, layouts: { deck: computeWebDeckGeometry } });
+    app.openDeckBuilder();
+    pickMenu(app, /空のデッキ/);
+    const cards = new Map(app.deckApi!.cards.map((c) => [c.id, c.name]));
+    const cut = new Set<boolean>();
+    for (let i = 0; i < 400; i++) {
+      const deck = app.view().deck!;
+      expect(deck.detailFull!.name).toBe(cards.get(deck.detailArt!.cardId));
+      expect(deck.detailLines.some((l) => l.text === "▼ タップで全文")).toBe(deck.detailCut);
+      cut.add(deck.detailCut);
+      app.dispatch(input.pageNext);
+    }
+    expect([...cut].sort()).toEqual([false, true]);
+  });
+
   it("picks a card on the first phone tap, adds on the second, and removes with －", () => {
     const app = new AppController({ platform: testPlatform(), viewport: { width: 390, height: 844 }, cpuDelayFrames: 0, seed: () => 5, gui: true, cardArt: true, layouts: { deck: computeWebDeckGeometry } });
     app.openDeckBuilder();
