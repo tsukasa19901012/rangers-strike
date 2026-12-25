@@ -1527,6 +1527,8 @@ export type GameState = {
   xg3?: import("../rules/xg3/xg3Types").Xg3State;
   turn: number;
   activePlayer: PlayerId;
+  /** 1つの操作の間だけ: advancePhase が決めた、始まったターンの持ち主（core/helpers.ts restoreTurnOwner）。 */
+  turnStartedBy?: PlayerId;
   /** 先攻プレイヤー（先攻）。 */
   firstPlayer: PlayerId;
   phase: Phase;

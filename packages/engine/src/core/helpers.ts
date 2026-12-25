@@ -57,6 +57,34 @@ export function keepTurnPlayer(state: GameState, turnPlayer: PlayerId): GameStat
 }
 
 /**
+ * 最後の安全網: 1つの操作の前後で、ターンの持ち主が入れ替わっていたら元に戻す（core/applyAction.ts のいちばん外側）。
+ *
+ * 番を書き換える処理はカードごとに200か所以上あり、1か所が間違えると相手のターンが飛ぶ・自分のターンが相手に渡る（2026-11-12・12-24・
+ * 12-25 の報告）。ターンが渡るのは advancePhase だけなので、同じターンなら操作の前の持ち主、ターンが進んだら advancePhase が決めた
+ * 持ち主（turnStartedBy）にそろえる。テストの見張り（core/applyAudit.ts）は直す前の状態を見るので、間違いはテストで分かる。
+ */
+export function restoreTurnOwner(before: GameState, after: GameState): GameState {
+  const { turnStartedBy, ...rest } = after;
+  const next = turnStartedBy ? (rest as GameState) : after;
+  if (next.winner) return next;
+  const owner = next.turn === before.turn ? turnPlayerOf(before) : turnStartedBy;
+  if (!owner || turnPlayerOf(next) === owner) return next;
+  // 開いている窓のターンのプレイヤーを、どの窓も持ち主にそろえる（ダメージの窓は、選び終えたあとに戻す側）。
+  const windows: Record<string, object> = {};
+  for (const [key, v] of Object.entries(next)) {
+    if (!key.startsWith("pending") || !v || typeof v !== "object" || Array.isArray(v)) continue;
+    if ("phasePlayerId" in v) windows[key] = { ...v, phasePlayerId: owner };
+    if ("battlePhasePlayer" in v) windows[key] = { ...v, battlePhasePlayer: owner };
+  }
+  const damage = next.pendingDamagePayment;
+  if (damage) {
+    const resume = damage.resume.kind === "strike" ? { ...damage.resume, pending: { ...damage.resume.pending, battlePhasePlayer: owner } } : { ...damage.resume, activePlayer: owner };
+    windows.pendingDamagePayment = { ...damage, resume };
+  }
+  return keepTurnPlayer({ ...next, ...windows } as GameState, owner);
+}
+
+/**
  * ラッシュ反応窓（pendingRush）で応答するプレイヤー（ターンプレイヤーの相手。R-CTR-01）。
  * 相手の効果で出された自軍ユニット（RS-284【スワンウィング】）には持ち主が応答する。
  */

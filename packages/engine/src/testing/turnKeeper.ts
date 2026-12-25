@@ -7,6 +7,9 @@
  *
  * 窓が開いている間も、turnPlayerOf（core/helpers.ts）がターンの持ち主を答えるかを見る。効果はこれで「自軍ターン中」を判定し、続けて開く
  * 窓にも渡す（2026-12-25 報告: XG6-010 グレートタイタン【タイタンノバ】で相手がウラ返すパワーを選ぶ間、相手を答えていた）。
+ *
+ * ターンが進んだときは、advancePhase が決めた持ち主（turnStartedBy。RS-484【ハリーアップ！】の追加ターンなら同じプレイヤー）の番に
+ * なっているかを見る（2026-12-25: 「ターンを終えるとき」の撃破に相手が応答すると、相手のターンが飛んでいた）。
  */
 import { turnPlayerOf, windowOpen } from "../core/helpers";
 import type { GameState, PlayerId } from "../types/game";
@@ -21,8 +24,8 @@ export function knownTurnOwner(state: GameState): PlayerId | undefined {
 
 /** 1つのアクションの前後を渡す。続けて呼ぶと、窓が何回続いても、開く前のターンの持ち主と比べる。 */
 export function turnKeeperProblems(before: GameState, after: GameState): string[] {
-  if (after.winner || before.turn !== after.turn || before.phase === "end" || after.phase === "end") return [];
-  const was = knownTurnOwner(before);
+  if (after.winner) return [];
+  const was = before.turn === after.turn ? knownTurnOwner(before) : after.turnStartedBy;
   if (!was) return [];
   if (windowOpen(after)) {
     ownerBeforeWindows.set(after, was);

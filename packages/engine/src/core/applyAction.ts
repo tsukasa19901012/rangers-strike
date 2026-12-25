@@ -26,7 +26,7 @@ import { OOO_COST_FLAG } from "../rules/xg7/xg7cEffects";
 import { mirrorWorldBlocksAllChoices, payMirrorWorldSelection, payMirrorWorldTarget } from "../rules/mirrorWorldSelection";
 import { runApplyAudit } from "./applyAudit";
 import { activeSearchCache, memoizeInSearch, sharePerCardCacheInSearch } from "./searchCache";
-import { isInstancePlacedAnywhere } from "./helpers";
+import { isInstancePlacedAnywhere, restoreTurnOwner } from "./helpers";
 import { rk6RecordSnakeSelected } from "../rules/rk/rk6Fields";
 import { rk6SideBasherOnEntry } from "../rules/rk/rk6UnitEffects";
 import { applyRk7AfterAction, openRk7LocustReplace } from "../rules/rk/rk7UnitEffects";
@@ -528,8 +528,12 @@ function withEndPhaseAutoFinalize(
   return finishTurnEnd(result.state, playerId);
 }
 
-/** {@link finalizeTurnEnd} を実行し、ターンが渡ったときだけ end_turn を記録する。 */
-function finishTurnEnd(state: GameState, playerId: PlayerId): ActionResult {
+/**
+ * {@link finalizeTurnEnd} を実行し、ターンが渡ったときだけ end_turn を記録する。記録するのはターンを終えたプレイヤー（最後の選択に相手が
+ * 答えたときも。answeredBy は操作したプレイヤー）。
+ */
+function finishTurnEnd(state: GameState, answeredBy: PlayerId): ActionResult {
+  const playerId = state.turnEndProgress?.endingPlayerId ?? answeredBy;
   const next = finalizeTurnEnd(state);
   if (next.phase === "end") return ok(next, buildSimpleLogEntry(playerId, "turn_ending_effects"));
   return ok(next, buildSimpleLogEntry(playerId, "end_turn"));
@@ -778,14 +782,21 @@ function resumeDeferredBattleEntryWhenIdle(state: GameState): GameState {
   return promoteDeferredBattleEntry(state);
 }
 
-function finalizeTurnEnd(state: GameState): GameState {
-  const prevPlayer = state.turnEndProgress?.endingPlayerId ?? state.activePlayer;
+function finalizeTurnEnd(given: GameState): GameState {
+  const prevPlayer = given.turnEndProgress?.endingPlayerId ?? given.activePlayer;
+  // ルール: R-END-01 — 相手の選択（RS-670【…パワーゾーンに置く】等）のあとに待たせていた撃破の続き（XG6-062【グラビトン…】等）は、
+  // ターンを渡す前に終える。渡したあとに続けると、番が終えたプレイヤーに戻って相手のターンが飛んでいた（2026-12-25）。
+  const state = drainDeferredDestroyTriggers(given);
+  if (state !== given && (state.winner || hasEndPhaseBlockingPending(state))) return withWinner(state);
   const ended = state.turnEndProgress
     ? resolveTurnEndingEffectsImpl(state, prevPlayer)
     : emitTurnEndingAndResolve(state, prevPlayer);
   // 「ターンを終えるとき」の効果のログ（XG2-087 の捨札など）を残す。落とすとユニットが黙って消えて見える。
-  const afterEffects: GameState =
+  const afterLogs: GameState =
     ended.logs.length > 0 ? { ...ended.state, log: [...ended.state.log, ...ended.logs] } : ended.state;
+  // 離場のイベントを出さずに場を離れたユニット（XG4-007 の撃破等）の「ユニットでなくなるとき」も、このターンのうちに処理する
+  // （rules/missedLeaveNet.ts）。ターンを渡したあとに窓が開くと、閉じたときに番が終えたプレイヤーに戻っていた（2026-12-25）。
+  const afterEffects = drainDeferredDestroyTriggers(settleMissedFieldLeaves(state, afterLogs, leaveEventsSoFar() ?? new Set(), prevPlayer, false));
   if (afterEffects.winner || hasEndPhaseBlockingPending(afterEffects)) {
     return withWinner(afterEffects);
   }
@@ -1253,9 +1264,14 @@ export function applyAction(
   // 結果は状態とアクションだけで決まる（乱数は状態の rngState から作る。イベント ID 等の採番は状態に残らない）。
   if (applyActionDepth !== 0 || hasActiveEngineRng()) return applyActionUncached(state, action, options);
   const key = `apply:${options?.trustLegality ? "T" : ""}${JSON.stringify(action)}`;
-  const result = memoizeInSearch(state, key, () => applyActionUncached(state, action, options));
-  if (result.ok) runApplyAudit(state, action, result.state);
-  return result;
+  return memoizeInSearch(state, key, () => {
+    const result = applyActionUncached(state, action, options);
+    if (!result.ok) return result;
+    // 見張り（テストだけ）は、ターンの持ち主を直す前の状態を見る。
+    runApplyAudit(state, action, result.state);
+    const kept = restoreTurnOwner(state, result.state);
+    return kept === result.state ? result : { ...result, state: kept };
+  });
 }
 
 /** シーロンの光で選ばれたカードのラッシュを途中でやめたら、ラッシュするか決める窓に戻る（rules/shironLight.ts）。 */

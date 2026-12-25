@@ -25,7 +25,7 @@ const withPower = (s: GameState, playerId: PlayerId): GameState => {
 
 /** 窓が開いたら onWindow を呼ぶ（どのカードで開いたかを数えるテスト用）。 */
 export function damageWindowProblems(before: GameState, action: GameAction, after: GameState, onWindow?: (window: GameState) => void): string[] {
-  if (after.winner || before.turn !== after.turn || before.phase === "end" || after.phase === "end" || before.pendingDamagePayment || !before.definitions[FILLER]) return [];
+  if (after.winner || before.turn !== after.turn || before.pendingDamagePayment || !before.definitions[FILLER]) return [];
   const owner = knownTurnOwner(before);
   if (!owner) return [];
   const problems: string[] = [];
@@ -43,7 +43,7 @@ export function damageWindowProblems(before: GameState, action: GameAction, afte
       if (!paid?.ok) return [...problems, `${pid} がウラ返すパワーを選べない`];
       s = paid.state;
     }
-    if (s.winner || s.turn !== before.turn || s.phase === "end") continue;
+    if (s.winner || s.turn !== before.turn) continue;
     const now = windowOpen(s) ? turnPlayerOf(s) : s.activePlayer;
     if (now !== owner) problems.push(`${pid} がウラ返すパワーを選び終えたら、${owner} から ${now} にターンが移った`);
   }
