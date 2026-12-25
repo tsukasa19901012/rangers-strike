@@ -129,11 +129,7 @@ export function choice(
 
 /** ターンプレイヤー（反応・選択の間に activePlayer が移っていても）。 */
 export function turnPlayer(state: GameState): PlayerId {
-  if (state.pendingStrike) return state.pendingStrike.battlePhasePlayer;
-  if (state.pendingBattle) return state.pendingBattle.phasePlayerId;
-  if (state.pendingLeave) return state.pendingLeave.phasePlayerId;
-  if (state.pendingEffectChoice) return state.pendingEffectChoice.phasePlayerId;
-  return state.activePlayer;
+  return turnPlayerOf(state);
 }
 
 /** 場のユニットを指定のゾーンへ移す（撃破ではない。離場の処理を通す）。toZone が command のとき place で置き方を変える。 */

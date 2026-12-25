@@ -65,12 +65,7 @@ function isOwnTurn(state: GameState, playerId: PlayerId): boolean {
 
 /** いまのターンのプレイヤー（反応の途中で activePlayer が入れ替わっていても）。 */
 function turnPlayer(state: GameState): PlayerId {
-  if (state.pendingStrike) return state.pendingStrike.battlePhasePlayer;
-  if (state.pendingBattle) return state.pendingBattle.phasePlayerId;
-  if (state.pendingRush) return state.pendingRush.phasePlayerId;
-  if (state.pendingLeave) return state.pendingLeave.phasePlayerId;
-  if (state.pendingEffectChoice) return state.pendingEffectChoice.phasePlayerId;
-  return state.activePlayer;
+  return turnPlayerOf(state);
 }
 
 function openFollow(state: GameState, pending: PendingEffectChoice, next: PendingEffectChoice): GameState {

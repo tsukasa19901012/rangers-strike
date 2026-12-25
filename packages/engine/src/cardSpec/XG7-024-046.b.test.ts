@@ -184,6 +184,8 @@ describe("XG7-033 仮面ライダーV3×ライダーマン", () => {
     const s = resolveAll(returned([inst("RK-157", "bi")]), ["XG7-033:v", "RK-157:bi"]);
     expect(zoneOf(s, "player2", "RK-157:bi")).toBe("discard");
     expect(s.log.join("\n")).toContain("destroy_on_enter_battle");
+    // 出したユニットの処理のあとも、自分のスタートフェイズのまま（2026-12-25: 相手の番になり、相手がドローしていた）。
+    expect(s.activePlayer).toBe("player1");
   });
 
   it("XG7-033: 【復讐の果てに得たもの】出した敵軍ユニットの「バトルエリアに出たとき」の効果は、制約がなければ発動する（RM-034 暴魂トップガンダーの※で、XG7-033 を使った側が1枚ドローするかを選ぶ）（利用者の決定 2026-12-12）", () => {

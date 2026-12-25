@@ -2,10 +2,12 @@
 //  - 盤面の決まり（stateIntegrity.ts）: カードが増えない・消えない・相手の側に移らない 等
 //  - 同じ操作の中で、ゾーンを離れて戻ったカード・置かれてすぐ離れたカード・バトルエリアに出てすぐ離れたカード: 印が付いているか（rules/zoneTransits.ts）
 //  - ターンの持ち主（turnKeeper.ts）: 同じターンのあいだに、ターンが相手に移らない
+//  - ダメージでウラ返すパワーを選ぶ窓（damageWindow.ts）: 受ける側にオモテ向きのパワーを足しても、ターンの持ち主が変わらない
 //  - 選べるカード（selectionAudit.ts）: 選択が開いたら、条件を1つだけ外したカードを足して、文面どおりの候補かを見る
 import { afterEach, beforeEach, expect } from "vitest";
 import { setApplyAudit } from "../core/applyAudit";
 import { auditSelection, boardChangesSelections } from "./selectionAudit";
+import { damageWindowProblems } from "./damageWindow";
 import { integrityProblems } from "./stateIntegrity";
 import { turnKeeperProblems } from "./turnKeeper";
 import { yieldToEventLoop } from "./yieldToEventLoop";
@@ -24,6 +26,7 @@ beforeEach(() => {
     problems.push(...integrityProblems(before, after).map((p) => `${action.type}: ${p}`));
     problems.push(...unnotedTransits(before, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
     problems.push(...turnKeeperProblems(before, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
+    problems.push(...damageWindowProblems(before, action, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
     const choice = after.pendingEffectChoice;
     if (!choice?.sourceCardId || choice.effectId === before.pendingEffectChoice?.effectId) return;
     if (choice.kind === "confirm" || choice.kind === "pick_effect_branch" || choice.kind === "declare_number") return;

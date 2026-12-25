@@ -544,6 +544,10 @@ export function turnPlayer(state: GameState): PlayerId {
     const phasePlayer = (value as { phasePlayerId?: PlayerId }).phasePlayerId;
     if (phasePlayer) return phasePlayer;
   }
+  // ダメージでウラ返すパワーを選ぶ窓（pendingDamagePayment）は、選び終えたあとに戻す側（resume）がターンのプレイヤー。これを見ないと、
+  // 効果のダメージで相手がパワーを選ぶ間、相手のターンになったように見えていた（2026-12-25 報告: グレートタイタン【タイタンノバ】）。
+  const damage = state.pendingDamagePayment?.resume;
+  if (damage) return damage.kind === "strike" ? damage.pending.battlePhasePlayer : damage.activePlayer;
   return state.activePlayer;
 }
 

@@ -212,6 +212,7 @@ import {
   payPowerCost,
   removeAt,
   rushReactorId,
+  turnPlayerOf,
   updatePlayer,
 } from "./helpers";
 import { getLegalActions, isLegalAction, isLegalActionBase, withUniqueExtraCommandHolds } from "./legalActions";
@@ -1106,16 +1107,6 @@ function fieldInstanceIds(state: GameState): Set<string> {
     for (const card of state.players[pid].battle) ids.add(card.instanceId);
   }
   return ids;
-}
-
-function turnPlayerOf(state: GameState): PlayerId {
-  return (
-    state.pendingRush?.phasePlayerId ??
-    state.pendingEffectChoice?.phasePlayerId ??
-    state.pendingLeave?.phasePlayerId ??
-    state.pendingMorph?.phasePlayerId ??
-    state.activePlayer
-  );
 }
 
 /**

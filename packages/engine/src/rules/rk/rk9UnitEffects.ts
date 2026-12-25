@@ -1103,7 +1103,8 @@ export function resolveRk9BerryPick(state: GameState, playerId: PlayerId, instan
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
   if (!card) return { error: "invalid_target" };
-  let next: GameState = { ...state, pendingEffectChoice: undefined };
+  // 選び終えたら、ターンのプレイヤー（アタックした側）に戻す。このあと開く窓（XG5-005 等）は、これを見てターンの持ち主を決める。
+  let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
   next = patchPlayer(next, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, stripForZone(card)] }));
   next = markFieldEntryHandled(next, [instanceId]);
   const taken = takeUnitOff(next, playerId, meta.battle.defenderInstanceId);
@@ -1117,7 +1118,7 @@ export function skipRk9Berry(state: GameState, playerId: PlayerId): { state: Gam
   const pending = state.pendingEffectChoice;
   const meta = pending?.rk9Meta;
   if (!pending || pending.effectId !== BERRY_EFFECT_ID || !meta?.battle || pending.playerId !== playerId) return null;
-  return { state: { ...state, pendingEffectChoice: undefined, log: [...state.log, skipLog(state, playerId, "RK-188", BERRY_EFFECT_ID)] }, battle: meta.battle, wingAttackFromRush: !!meta.wingAttackFromRush };
+  return { state: { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId, log: [...state.log, skipLog(state, playerId, "RK-188", BERRY_EFFECT_ID)] }, battle: meta.battle, wingAttackFromRush: !!meta.wingAttackFromRush };
 }
 
 // legalActions に候補を出すために登録する（解決は core/applyAction.ts の resolveRk9BerryPick・skipRk9Berry）。
