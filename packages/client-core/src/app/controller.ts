@@ -277,7 +277,7 @@ export class AppController {
       () => {
         if (this.screen !== "loading") return;
         this.screen = "title";
-        this.message = "デッキレシピを読み込めませんでした。もう一度お試しください";
+        this.message = "レシピを読み込めませんでした";
         this.touchLoaded();
       },
     );
@@ -905,7 +905,7 @@ export class AppController {
       }
       drawn = this.drawCpuDeck(this.engine, this.settings.cpuDeck);
       if (!drawn) {
-        this.message = "対戦に使える自作デッキがありません（40枚以上・同名3枚まで）";
+        this.message = "対戦に使える自作デッキがありません";
         this.touch();
         return;
       }

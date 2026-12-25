@@ -245,7 +245,8 @@ export function TitleView(props: Props) {
           <For each={records()}>
             {(r) => (
               <Text class="text-xs text-slate-400">
-                {`${r.winner === "player1" ? "勝ち" : r.winner ? "負け" : "-"}  ${c.recordDeckNames(r).human} vs ${c.recordDeckNames(r).cpu}  ${r.turns}ターン`}
+                {/* Long deck names are cut, never the turn count at the end. */}
+                {`${fitLine(`${r.winner === "player1" ? "勝ち" : r.winner ? "負け" : "-"}  ${c.recordDeckNames(r).human} vs ${c.recordDeckNames(r).cpu}`, { fontPx: 12, maxWidthPx: panelW() - 80 })}  ${r.turns}ターン`}
               </Text>
             )}
           </For>
