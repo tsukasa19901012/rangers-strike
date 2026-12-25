@@ -248,7 +248,7 @@ import { emitStrikeDeclared } from "../events/emitStrikeDeclared";
 import { openBunshinIfReady, queueBunshinOnAction } from "../rules/legend1/set7NamedEffectsC";
 import { emitTurnEndingAndResolve } from "../events/emitTurnEnding";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
-import { drainEffectEnteredBattle } from "../rules/effectEnteredBattle";
+import { drainEffectEnteredBattle, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
 import {
   drainEffectRushTriggers,
   emitUnitRushedAndFinalize,
@@ -782,11 +782,17 @@ function resumeDeferredBattleEntryWhenIdle(state: GameState): GameState {
   return promoteDeferredBattleEntry(state);
 }
 
+/** 待っている「バトルエリアに出たとき」を、ほかの処理の途中でなければ発動させる（rules/effectEnteredBattle.ts）。 */
+function drainBattleEntries(state: GameState): GameState {
+  return state.effectEnteredBattleQueue ? drainEffectEnteredBattle(state, (s) => hasBlockingInteraction(s) || !!s.rk10DeferredChoices) : state;
+}
+
 function finalizeTurnEnd(given: GameState): GameState {
   const prevPlayer = given.turnEndProgress?.endingPlayerId ?? given.activePlayer;
   // ルール: R-END-01 — 相手の選択（RS-670【…パワーゾーンに置く】等）のあとに待たせていた撃破の続き（XG6-062【グラビトン…】等）は、
   // ターンを渡す前に終える。渡したあとに続けると、番が終えたプレイヤーに戻って相手のターンが飛んでいた（2026-12-25）。
-  const state = drainDeferredDestroyTriggers(given);
+  // ターンの終わりの置き換え（XG3-045・XG3-095 等）で出たユニットの「バトルエリアに出たとき」の残りも同じ。
+  const state = drainDeferredDestroyTriggers(drainBattleEntries(given));
   if (state !== given && (state.winner || hasEndPhaseBlockingPending(state))) return withWinner(state);
   const ended = state.turnEndProgress
     ? resolveTurnEndingEffectsImpl(state, prevPlayer)
@@ -796,7 +802,9 @@ function finalizeTurnEnd(given: GameState): GameState {
     ended.logs.length > 0 ? { ...ended.state, log: [...ended.state.log, ...ended.logs] } : ended.state;
   // 離場のイベントを出さずに場を離れたユニット（XG4-007 の撃破等）の「ユニットでなくなるとき」も、このターンのうちに処理する
   // （rules/missedLeaveNet.ts）。ターンを渡したあとに窓が開くと、閉じたときに番が終えたプレイヤーに戻っていた（2026-12-25）。
-  const afterEffects = drainDeferredDestroyTriggers(settleMissedFieldLeaves(state, afterLogs, leaveEventsSoFar() ?? new Set(), prevPlayer, false));
+  const afterLeaves = drainDeferredDestroyTriggers(settleMissedFieldLeaves(state, afterLogs, leaveEventsSoFar() ?? new Set(), prevPlayer, false));
+  // 「自分がターンを終えるとき…置き換える」でバトルエリアに出たユニットの「バトルエリアに出たとき」も、ターンを渡す前に発動させる。
+  const afterEffects = drainBattleEntries(queueUnresolvedBattleEntries(state, afterLeaves));
   if (afterEffects.winner || hasEndPhaseBlockingPending(afterEffects)) {
     return withWinner(afterEffects);
   }
@@ -1633,7 +1641,9 @@ function applyActionWithRng(
     next = gatedAfterAction(state, n0, "XG4", () => applyXg4AfterActionRest(state, n0));
   }
   // 効果でバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」（rules/effectEnteredBattle.ts）。
-  if (applyActionDepth === 0 && next.effectEnteredBattleQueue) next = drainEffectEnteredBattle(next, (s) => hasBlockingInteraction(s) || !!s.rk10DeferredChoices);
+  // 置き換え・効果で直接出たユニットのうち、まだ「出たとき」を発動させていないものを、出し方によらずここで拾う。
+  if (applyActionDepth === 0) next = queueUnresolvedBattleEntries(state, next);
+  if (applyActionDepth === 0) next = drainBattleEntries(next);
   // プロモーションカードの、前後の状態を比べて発動する効果（XP-013【キョウリュウマル】等。rules/promo）。
   if (applyActionDepth === 0) next = applyPromoAfterAction(state, next);
   // RM-026 グランドバース【収容】: チェイス等の選択の後で、選んだビークルをパワーゾーンに送る（rules/rm/rm2Effects.ts）。

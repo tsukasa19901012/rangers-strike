@@ -3052,7 +3052,7 @@ const GREEN_CRUSH_EFFECT_ID = "green_crush";
  * RS-108【グリーンクラッシュ】: 「Sユニットを2体まで選んでバトルエリアに出してもよい（出す順番は自分が選ぶ）」。
  * 1体出すごとに呼ばれ、2体目を選べるなら選択を開き直す（任意）。出し終えたら、出したユニットの
  * 「バトルエリアに出たとき」（RS-115 ウルザード: 相手＝グリーンクラッシュの使用者は1枚ドローしてもよい。
- * faq-card-2 RS-115 Q1、R-TIME-08）を処理する。
+ * faq-card-2 RS-115 Q1、R-TIME-08）を、アクションの後処理（rules/effectEnteredBattle.ts）が出た順に発動させる。
  */
 function continueGreenCrush(
   state: GameState,
@@ -3080,30 +3080,7 @@ function continueGreenCrush(
       ),
     };
   }
-  return finishGreenCrush(state, next, enemyId, cardName(state.definitions, deployedCard.cardId));
-}
-
-function finishGreenCrush(
-  state: GameState,
-  pending: PendingEffectChoice,
-  enemyId: PlayerId,
-  detail: string,
-): ChoiceOutcome {
-  const finished = finishChoice(state, pending, detail);
-  if ("error" in finished || finished.state.pendingEffectChoice) return finished;
-  const enemyBattle = finished.state.players[enemyId].battle;
-  const urzards = (pending.processedInstanceIds ?? []).filter((id) =>
-    enemyBattle.some((c) => c.instanceId === id && c.cardId === "RS-115"),
-  );
-  let resume: PendingEffectChoice | undefined;
-  let next = finished.state;
-  for (let i = urzards.length - 1; i >= 0; i -= 1) {
-    const opened = startOpponentMayDrawChoice(next, pending.playerId, pending.phasePlayerId);
-    if (!opened?.pendingEffectChoice) break;
-    resume = { ...opened.pendingEffectChoice, resumeChoice: resume };
-  }
-  if (resume) next = openEffectChoice(next, resume);
-  return { ...finished, state: next };
+  return finishChoice(state, next, cardName(state.definitions, deployedCard.cardId));
 }
 
 /** 選択の再開チェーンの最後に、続けて開く選択を足す。 */
@@ -3505,8 +3482,8 @@ export function skipEffectChoice(state: GameState, playerId: PlayerId): ChoiceOu
     return applySeabedDrawSkip(state, playerId);
   }
   if (pending.effectId === GREEN_CRUSH_EFFECT_ID && (pending.processedInstanceIds?.length ?? 0) > 0) {
-    // RS-108: 1体目を出したあと2体目を出さないことを選んだ — 出したユニットの「出たとき」を処理する。
-    return finishGreenCrush(state, pending, opponent(playerId), "skipped");
+    // RS-108: 1体目を出したあと2体目を出さないことを選んだ（出したユニットの「出たとき」はこのあと後処理で発動する）。
+    return finishChoice(state, pending, "skipped");
   }
   if (pending.effectId === LION_DANCE_EFFECT_ID) {
     // RS-100【超忍法・舞獅子】: 出さないことを選んでも「その後、山札をシャッフルする」。
@@ -6171,7 +6148,7 @@ export function applyEffectChoiceSelect(
           battle: [...readyEnemy.battle, found.card],
         },
       );
-      let nextState = destroyOnEnterAfterEffectPlacement(
+      const nextState = destroyOnEnterAfterEffectPlacement(
         { ...state, ...updatePlayer(state, enemyId, nextEnemy) },
         enemyId,
         [found.card.instanceId],
@@ -6192,18 +6169,9 @@ export function applyEffectChoiceSelect(
         };
       }
 
-      const finished = finishChoice(nextState, pending, formatInstanceIdsAsNames(nextState, selected));
-      if ("error" in finished || finished.state.pendingEffectChoice) return finished;
       // ルール: R-TIME-08 — 並び順の確定とは別に、相手の効果で出されたときも「バトルエリアに出たとき」は発動する
-      // （RS-115 魔導騎士ウルザード: 相手は1枚ドローしてもよい）。
-      const enteredRs115 = selected.some((id) =>
-        finished.state.players[enemyId].battle.some((c) => c.instanceId === id && c.cardId === "RS-115"),
-      );
-      if (enteredRs115) {
-        const withDraw = startOpponentMayDrawChoice(finished.state, actorId, pending.phasePlayerId);
-        if (withDraw) return { ...finished, state: withDraw };
-      }
-      return finished;
+      // （RS-115 魔導騎士ウルザード等。出し終えてからアクションの後処理 rules/effectEnteredBattle.ts が出た順に発動させる）。
+      return finishChoice(nextState, pending, formatInstanceIdsAsNames(nextState, selected));
     }
 
     default:
