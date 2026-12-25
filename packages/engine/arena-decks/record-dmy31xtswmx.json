@@ -1,0 +1,91 @@
+{
+  "id": "record-dmy31xtswmx",
+  "name": "対戦記録のデッキ（ボウケンピンク・コスモバルカン・ブルバルカン）",
+  "source": "本番の対戦記録 custom:dmy31xtswmx",
+  "entries": [
+    {
+      "cardId": "PR-003",
+      "count": 1
+    },
+    {
+      "cardId": "RS-005",
+      "count": 1
+    },
+    {
+      "cardId": "RS-031",
+      "count": 2
+    },
+    {
+      "cardId": "RS-032",
+      "count": 2
+    },
+    {
+      "cardId": "RS-033",
+      "count": 2
+    },
+    {
+      "cardId": "RS-066",
+      "count": 3
+    },
+    {
+      "cardId": "RS-073",
+      "count": 2
+    },
+    {
+      "cardId": "RS-074",
+      "count": 3
+    },
+    {
+      "cardId": "RS-075",
+      "count": 3
+    },
+    {
+      "cardId": "RS-076",
+      "count": 2
+    },
+    {
+      "cardId": "RS-172",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 2
+    },
+    {
+      "cardId": "RS-362",
+      "count": 1
+    },
+    {
+      "cardId": "RS-363",
+      "count": 1
+    },
+    {
+      "cardId": "RS-585",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-003",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-005",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 2
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
+    }
+  ]
+}
