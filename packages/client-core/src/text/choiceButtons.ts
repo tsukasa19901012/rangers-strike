@@ -17,6 +17,14 @@ const EFFECT_BUTTONS: Record<string, readonly [string, string]> = {
   rk198_opponent_draw: ["1枚ドローする", "ドローしない"],
   rk199_opponent_draw: ["1枚ドローする", "ドローしない"],
   rm034_opponent_draw: ["1枚ドローする", "ドローしない"],
+  // 相手のカードの効果で自分が答えるとき「発動する／発動しない」だと、相手の効果を発動させるかを決めているように見えた
+  // （2026-12-26 の報告。RK-146 デネブ）。どれも決めるのは自分の分だけなので、することを書く。
+  // RK-146【デネブキャンディー】「相手、自分の順に行う⇒自分自身の山札を見てもよい」（両者がそれぞれ答える）。
+  deneb_candy_look: ["自分の山札を見る", "自分の山札を見ない"],
+  // RK-238【魂の捕獲】「その…ユニットの持ち主は1枚ドローしてもよい」（どちらの持ち主も答える）。
+  rk238_soul_capture: ["1枚ドローする", "ドローしない"],
+  // RK-259【トランプ占い】「相手は1枚ドローしてもよい」（相手が答える）。
+  rk259_tarot_draw: ["1枚ドローする", "ドローしない"],
   // RK-131【音響打・豪腕無双】Lユニットを選んだあと「自軍山札の上から7枚までオモテにしてもよい」。
   rk131_gouki_reveal: ["山札の上からオモテにする", "オモテにしない"],
   // RK-275【ザバギンバシグラ】「相手は自分自身の山札の上から1枚ひいて、自分自身のパワーゾーンに置いてもよい」（相手が答える）。
@@ -31,6 +39,21 @@ const EFFECT_BUTTONS: Record<string, readonly [string, string]> = {
   xg7060_sagittarius_back: ["パワーゾーンにオモテ向きで置き直す", "置き直さない"],
   xg7061_scorpio_back: ["敵軍パワーゾーンにダメージにして置き直す", "置き直さない"],
 };
+
+/** コマンドゾーンに置けるカードの数（engine types/game.ts COMMAND_ZONE_MAX）。 */
+const COMMAND_ZONE_MAX = 5;
+
+/** 効果に個別に書いた言葉（EFFECT_BUTTONS と、盤面で変わるもの）。 */
+function effectButtons(state: GameState, pending: Pending): readonly [string, string] | undefined {
+  // XG5-024【プレシャスの確保】「自軍山札の下から1枚ひいて…コマンドゾーンにホールド状態で置いてもよい（置けなければ手札に加える）。
+  // そうしたとき、相手も同じようにしてもよい」（自分、相手の順に、それぞれ自分の分を答える）。
+  if (pending.effectId === "xg5_024_precious") {
+    return state.players[pending.playerId].command.length < COMMAND_ZONE_MAX
+      ? ["自分の山札の下から1枚ひいてコマンドゾーンに置く", "置かない"]
+      : ["自分の山札の下から1枚ひいて手札に加える", "手札に加えない"];
+  }
+  return EFFECT_BUTTONS[pending.effectId];
+}
 
 /** 「使う」「決定」のような、効果を使うかだけの答え（エンジンの選択肢の言葉。labels.ts optionLabel）。 */
 const USE_WORDS = new Set(["使う", "決定"]);
@@ -69,7 +92,7 @@ export function effectChoiceButton(
   // 「山札を見て…」で選べるカードがなかった窓（engine rules/deckLook.ts）: 見るだけなので「見終わる」。
   if ((pending.effectId === "deck_look" || pending.effectId === "hand_look") && action.type === "skip_effect_choice") return "見終わる";
   const answer = action.type === "confirm_effect_choice" || action.type === "skip_effect_choice";
-  const own = EFFECT_BUTTONS[pending.effectId];
+  const own = effectButtons(state, pending);
   if (own && answer) return action.type === "confirm_effect_choice" ? own[0] : own[1];
   // 「する」が選択肢1つ（"confirm"）の確認（XG7-060・XG7-061 の「置き直してもよい」）も同じ言葉にする（いつもは「発動する」になっていた）。
   if (own && action.type === "resolve_effect_choice" && action.instanceId === "confirm") return own[0];

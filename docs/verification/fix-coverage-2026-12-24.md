@@ -58,7 +58,7 @@
 | #185・#183・#199・#89 | sweep/coverageRest.counter・effectRushDestinationsAllCards・rushWaysRest | 効果で出たユニットへのカウンター、追加条件の送り先、どの出し方でも文面どおりに反応する |
 | #164・#178 | sweep/traitSourceRest.sp・traitSourceRest.twin | 印刷の SP ではなく今の SP で見る。同じカードが2枚あっても選んだ1枚だけに効く |
 | #71・#170・#189・#241 | sweep/residentStackAllCards・bunshinRevealAllCards・heldLeadsAllCards | 常駐に重ねたカード、分身魔球、支払い済みのリード |
-| #203・#213 | sweep/destroyInTieAllCards・resistTieOrderRest | 相打ちとレジスト・超シールド進化、答える番 |
+| #203・#213 | sweep/destroyInTieAllCards・resistTieOrderRest | 相打ちとレジスト・超シールド進化、答える番、「撃破したとき」がレジストより先に出ること（2026-12-26） |
 | #45・#46・#190・#200 | sweep/turnEndMoveAllCards・waitingAfterTrophyAllCards・waitingChoiceAddedAllCards・silentEntryAllCards | ターンの終わりの離れ方と順番、待っていた選択の作り直し、「効果は発動しない」 |
 | #98 | sweep/officialQaTodo | 公式Q&A の it.todo は `testing/qaTodoAllowlist.txt` にあるものだけ |
 | #43・#56・#158・#240 | sweep/coverageCpuRest | `ai/arena-decks` の全デッキを CPU どうしで指し、同じ局面の行き来と止まりがない（Lv1 は全デッキ、Lv5 は48おき、Lv6 は64おき） |

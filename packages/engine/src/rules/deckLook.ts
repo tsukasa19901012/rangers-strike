@@ -14,15 +14,24 @@ import { openAfter, simpleSkip } from "./rm/rm1Effects";
 
 export const DECK_LOOK_EFFECT_ID = "deck_look";
 
-const LOOK_TEXT = /山札を見[てる]/;
+/**
+ * 山札全体から探す文。「自軍山札を見て…選び」のほか、「自軍山札から…を1枚選び」「自軍山札か、自軍常駐置き場…の中から…選び」（BK-018）
+ * も同じ（ユーザー要望 2026-12-26「山札から選ぶ処理は全て、対象がなくても山札の全カードは対象外で表示するよう統一」）。
+ * 「山札の上から…」は山札の上のカードだけを見るので入らない。
+ */
+const LOOK_TEXT = /山札を見[てる]|山札(から|か、)[^。]*?選/;
 const lookCache = new Map<string, boolean>();
 
-/** カードの本文に「山札を見て（見る）」があるか（山札全体から探す効果を持つか）。 */
+/** 本文が「山札を見て（見る）」「山札から…選び」か（山札全体から探す効果を持つか）。 */
+export function isDeckSearchText(text: string | undefined): boolean {
+  return LOOK_TEXT.test((text ?? "").normalize("NFKC"));
+}
+
+/** カードが山札全体から探す効果を持つか（isDeckSearchText をカード番号で覚える）。 */
 export function hasDeckLookText(state: Pick<GameState, "definitions">, cardId: string): boolean {
   const cached = lookCache.get(cardId);
   if (cached !== undefined) return cached;
-  const text = getDefinition(state.definitions, cardId)?.text ?? "";
-  const hit = LOOK_TEXT.test(text.normalize("NFKC"));
+  const hit = isDeckSearchText(getDefinition(state.definitions, cardId)?.text);
   lookCache.set(cardId, hit);
   return hit;
 }
@@ -30,19 +39,49 @@ export function hasDeckLookText(state: Pick<GameState, "definitions">, cardId: s
 const byCardId = (a: { cardId: string }, b: { cardId: string }) => (a.cardId < b.cardId ? -1 : a.cardId > b.cardId ? 1 : 0);
 
 /**
- * 「山札を見て」のカードの選択で、候補が全部、選ぶ人の山札のカードなら、山札の全部を見るだけのカードとして足す。
+ * 山札全体から探すカードの選択で、候補が全部、選ぶ人の山札のカードなら、山札の全部を見るだけのカードとして足す
+ * （「自軍山札か、自軍常駐置き場…の中から」の BK-018 は、候補に常駐置き場のカードが混ざっていても足す）。
  * 発動の確認（revealGate）の間は足さない（rules/revealGate.ts）。
  */
 export function withWholeDeckView(state: GameState, choice: PendingEffectChoice): PendingEffectChoice {
-  if (choice.deckLookInstanceIds || choice.revealGate) return choice;
+  if (choice.revealGate) return choice;
+  if (choice.deckLookInstanceIds) return refreshedDeckView(state, choice);
   // 「好きな順で山札の上（下）に戻す」の順番の選択は、山札を見る効果の続きでも戻すカードだけを出す
   // （山札の全部をもう一度出すと、効果がもう1回発動したように見えた。RS-186 プロバイダーベース、2026-11-05）。
   if (choice.deckOrderMeta) return choice;
-  if (choice.validInstanceIds.length === 0 || !hasDeckLookText(state, choice.sourceCardId)) return choice;
+  if (!hasDeckLookText(state, choice.sourceCardId)) return choice;
   const deck = state.players[choice.playerId]?.deck ?? [];
+  const deckLookInstanceIds = [...deck].sort(byCardId).map((c) => c.instanceId);
+  // 選べるカードがなくても自分の窓を開く効果（RS-178・RS-667 等。山札は viewedInstanceIds で見せる）。
+  if (choice.validInstanceIds.length === 0) return withSortedView(choice, deckLookInstanceIds);
   const inDeck = new Set(deck.map((c) => c.instanceId));
-  if (!choice.validInstanceIds.every((id) => inDeck.has(id))) return choice;
-  return { ...choice, deckLookInstanceIds: [...deck].sort(byCardId).map((c) => c.instanceId) };
+  const alsoFrom = hasDeckOrResidentText(state, choice.sourceCardId) ? residentIds(state, choice.playerId) : undefined;
+  if (!choice.validInstanceIds.every((id) => inDeck.has(id) || alsoFrom?.has(id))) return choice;
+  return withSortedView({ ...choice, deckLookInstanceIds }, deckLookInstanceIds);
+}
+
+/** 続けて選ぶ選択（「2枚まで」等）では、1枚目の窓の見るだけのカードが残っている。もう山札にないカードを外す。 */
+function refreshedDeckView(state: GameState, choice: PendingEffectChoice): PendingEffectChoice {
+  const inDeck = new Set((["player1", "player2"] as const).flatMap((p) => state.players[p].deck.map((c) => c.instanceId)));
+  const left = choice.deckLookInstanceIds!.filter((id) => inDeck.has(id));
+  return withSortedView(left.length === choice.deckLookInstanceIds!.length ? choice : { ...choice, deckLookInstanceIds: left }, left);
+}
+
+/** 自分で山札の全部を見せる選択（RS-404・RS-178 等の viewedInstanceIds）も、山札の並びのままでは見せない。 */
+function withSortedView(choice: PendingEffectChoice, all: string[]): PendingEffectChoice {
+  const viewed = choice.viewedInstanceIds;
+  if (!viewed || all.length === 0 || (viewed.length === all.length && viewed.every((id, i) => id === all[i]))) return choice;
+  const inViewed = new Set(viewed);
+  return all.every((id) => inViewed.has(id)) ? { ...choice, viewedInstanceIds: all } : choice;
+}
+
+/** 「自軍山札か、自軍常駐置き場でオモテ向きになっているカードの中から」（BK-018 デンオウベルト）。 */
+function hasDeckOrResidentText(state: Pick<GameState, "definitions">, cardId: string): boolean {
+  return (getDefinition(state.definitions, cardId)?.text ?? "").normalize("NFKC").includes("自軍山札か、自軍常駐置き場");
+}
+
+function residentIds(state: GameState, playerId: PlayerId): Set<string> {
+  return new Set(state.players[playerId].operation.flatMap((c) => [c.instanceId, ...(c.stackedCards ?? []).map((s) => s.instanceId)]));
 }
 
 /** applyAction の結果に開いている選択へ withWholeDeckView を当てる。 */

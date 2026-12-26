@@ -464,11 +464,15 @@ export type PendingLeave = {
   };
   /** RS-052: WB味方が破壊される際の任意代用。 */
   superShieldInstanceId?: string;
+  /** RS-052【超シールド進化】を見送った（同じ撃破で再び尋ねない）。 */
+  superShieldDeclined?: boolean;
   /**
    * 撃破ではなく効果で捨札にする離場（RS-052【超シールド進化】でかわりに捨札になるトリケラ）。
    * 「場を離れるとき」の応答（ダイノガッツ等）は開くが、撃破の誘発・置換は起きない。ルール: R-REPL-01
    */
   notDestruction?: boolean;
+  /** バトルで撃破したユニットを、捨札にするかわりに toZone へ動かす離場（撃破した事実は残る。レジストは使えない。rules/battleDestroyStep.ts）。 */
+  replacedDestruction?: boolean;
   /** RS-324 マジマザー【ジルマ・マジュナ】: かわりに捨札にできる自軍ラッシュエリアのマジマザー。 */
   magiMotherInstanceIds?: string[];
   /** RS-317【超シールド進化】の選択を断った（同じ撃破で再び選択を開かない）。 */
@@ -533,7 +537,22 @@ export type BattleDestroyFx = {
   won?: BattleWonContext;
   /** アタックされた側だけが撃破した。 */
   defended?: BattleDefendedContext;
+  /**
+   * 離場に割り込み（レジスト・留まる効果など）があるので、撃破されたユニットを場に置いたまま「撃破したとき」を先に解決している
+   * （R-TIME-01。rules/battleDestroyStep.ts）。leave: 「撃破したとき」の解決を待っている。after: 離場の割り込みを待っている。
+   * 省略時は、割り込み（RS-052【超シールド進化】「撃破されるとき」）が先で、「撃破したとき」はまだ。
+   */
+  step?: "leave" | "after";
+  /** step が leave のとき、このあと離すユニット（処理する順）。 */
+  leaves?: PendingLeave[];
+  /** 「かわりに」行き先を変えて離れたときだけ行う「そうしたとき」。 */
+  then?: BattleDestroyThen[];
+  /** 「撃破したとき」の効果で別のバトルを行ったとき、待たせている外側のバトルのぶん。 */
+  outer?: BattleDestroyFx;
 };
+
+/** 撃破したユニットを「捨札にするかわりに」動かしたあとの「そうしたとき」（ユニットが場に留まれば行わない）。 */
+export type BattleDestroyThen = { instanceId: string; ownerPlayerId: PlayerId } & ({ kind: "damage" } | { kind: "draw"; playerId: PlayerId });
 
 /** アタックしてきたユニットを撃破した側の「撃破したとき」に要る値（離場の前に測る）。 */
 export type BattleDefendedContext = {

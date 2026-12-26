@@ -399,7 +399,8 @@ xg2Hook("unitLeftZone", (state, event) => {
   const killerOwner = opponent(event.ownerPlayerId);
   let next = state;
   const phasePlayerId = event.phasePlayerId ?? turnPlayerOf(state);
-  if (event.toZone === "discard" && event.battleOpponentInstanceId) next = openGekiryuDraw(next, killerOwner, event.battleOpponentInstanceId, phasePlayerId);
+  // 離場に割り込みがあったときは、離す前に開いている（rules/operationCounters.ts resolveBattleWonFx）。
+  if (event.toZone === "discard" && event.battleOpponentInstanceId && !state.battleDestroyFx?.step) next = openGekiryuDraw(next, killerOwner, event.battleOpponentInstanceId, phasePlayerId);
   for (const tree of fieldUnits(next, killerOwner).filter((c) => isSameCardIdentity(c.cardId, "XG2-029"))) {
     if (next.players[killerOwner].deck.length === 0) break;
     next = openAfter(next, confirmChoice({ playerId: killerOwner, phasePlayerId, sourceInstanceId: tree.instanceId }, "XG2-029", SAIMA_EFFECT_ID));

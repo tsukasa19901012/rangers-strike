@@ -8,6 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { lookCtx, openDeckLook } from "../deckLook";
 import { heldUnit, registerLeaveFirst } from "../leaveHoldState";
 import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
@@ -938,7 +939,7 @@ function openAllPurposeShip(state: GameState, ctx: GrantKeywordContext): GrantKe
   const ids = state.players[playerId].deck
     .filter((c) => isLargeUnitCard(state, c.cardId) || isLrNumberUnitCard(state, c.cardId))
     .map((c) => c.instanceId);
-  if (ids.length === 0) return { state, detail: `${ALL_PURPOSE_SHIP_EFFECT_ID}:no_targets` };
+  if (ids.length === 0) return { state: openDeckLook(state, lookCtx(ctx), "RS-439"), detail: `${ALL_PURPOSE_SHIP_EFFECT_ID}:no_targets` };
   return {
     state: openEffectChoice(state, {
       playerId,

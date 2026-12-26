@@ -2,6 +2,7 @@
  * 「撃破されて捨札になったとき」「ターンを終えるとき」「アタックするとき」の効果を全カードで試す盤面と進め方
  * （triggersAllCards.test.ts）。盤面は effectBoard.ts の enrichBoard、進め方は drive を使う。
  */
+import { withDeckLookView } from "../rules/deckLook";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import { applyAction } from "../core/applyAction";
@@ -62,7 +63,8 @@ export function checkDestroyed(unit: CardDefinition, policy: ChoicePolicy, turn:
     if (!destroyed.players.player1.discard.some((c) => c.instanceId === card.instanceId) && !destroyed.pendingEffectChoice && !hasPending(destroyed))
       return { kind: "error", why: "撃破できなかった" };
     // 撃破の処理の中で開いた効果・出た行も見るため、比べる起点は撃破の前にする
-    const r = drive(destroyed, undefined, card, policy, undefined, probe);
+    // applyAction を通さずに撃破したので、applyAction の後処理（山札の全部を見せる。rules/deckLook.ts）をここで当てる。
+    const r = drive(withDeckLookView(destroyed), undefined, card, policy, undefined, probe);
     return r.state ? { ...r, start: s } : r;
   });
 }

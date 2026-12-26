@@ -21,7 +21,8 @@ import { parseSharePayload } from "../app/share";
 import { input } from "../input/actions";
 import { testPlatform } from "../testing/engine";
 
-const LOOK = /山札.{0,30}見[てるせ]/;
+// 「自軍山札から…を1枚選び」（BK-001・RS-404 等）も、山札の全部を見せる（engine rules/deckLook.ts、2026-12-26）。
+const LOOK = /山札.{0,30}見[てるせ]|山札(から|か、)[^。]*?選/;
 const targets = [...allFieldCards, ...allOperations].filter((d) => LOOK.test((d.text ?? "").normalize("NFKC")));
 
 const withDeck = (cards: () => string[]): Tweak => (s) => ({
@@ -59,7 +60,7 @@ function gui(): AppController {
 
 describe("山札を見る効果の選択窓", () => {
   it("対象のカードを読めている", () => {
-    expect(targets.map((d) => d.id)).toEqual(expect.arrayContaining(["XG3-063", "XG1-076", "RM-017", "XG3-061", "RS-186"]));
+    expect(targets.map((d) => d.id)).toEqual(expect.arrayContaining(["XG3-063", "XG1-076", "RM-017", "XG3-061", "RS-186", "RS-404", "BK-018", "RK-022"]));
   });
 
   it("選べるカードは選べ、見ている山札は「対象外」、「選択対象」は言葉で答える窓のカードだけ", async () => {

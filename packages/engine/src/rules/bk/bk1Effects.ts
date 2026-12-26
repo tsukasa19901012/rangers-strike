@@ -7,6 +7,7 @@
  * 既存の rules/bkOperationTurnRules.ts の記録を使う（判定は core/power.ts・rules/vehicleRules.ts・rules/rushDeclaration.ts・rules/effectRush.ts）。
  * 選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { lookCtx, openDeckLook } from "../deckLook";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -227,12 +228,12 @@ CHOICE_RESOLVERS[BELT_MODE_EFFECT_ID] = (state, playerId, mode) => {
   switch (mode) {
     case "search": {
       const ids = p.deck.filter((c) => hasName(cleared, c.cardId, belt.hero!)).map((c) => c.instanceId);
-      return { state: next(cleared, pending, { effectId: SEARCH_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, optional: true }, (s) => shuffleDeck(s, playerId)), log };
+      return { state: next(cleared, pending, { effectId: SEARCH_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, optional: true }, (s) => openDeckLook(shuffleDeck(s, playerId), pending, belt.cardId)), log };
     }
     case "rush": {
       if (belt.cardId === "BK-017") {
         const ids = p.deck.filter((c) => hasName(cleared, c.cardId, belt.hero!)).map((c) => c.instanceId);
-        return { state: next(cleared, pending, { effectId: DECK_RUSH_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, optional: true }, (s) => shuffleDeck(s, playerId)), log };
+        return { state: next(cleared, pending, { effectId: DECK_RUSH_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, optional: true }, (s) => openDeckLook(shuffleDeck(s, playerId), pending, belt.cardId)), log };
       }
       if (belt.cardId === "BK-019") {
         const ids = filterEffectRushCandidates(
@@ -552,7 +553,7 @@ function applyRecruit(cardId: string) {
     );
     const ids = [...main, ...resident];
     if (ids.length === 0) {
-      const shuffled = spec.from === "deck" ? shuffleDeck(state, ctx.playerId) : state;
+      const shuffled = spec.from === "deck" ? openDeckLook(shuffleDeck(state, ctx.playerId), lookCtx(ctx), cardId) : state;
       return { state: shuffled, detail: `${RECRUIT_EFFECT_ID}:no_targets` };
     }
     return {

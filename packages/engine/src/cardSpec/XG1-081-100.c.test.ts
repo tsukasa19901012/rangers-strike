@@ -87,10 +87,14 @@ describe("XG1-095 ビーファイターカブト", () => {
   it("XG1-095: 同じ BP（3000）の「男」と相打ちになっても【カブトランサー】が発動し、「男」を持つ敵軍コマンドを選べる（出典: atwiki/page-1523・R-BTL-02）", () => {
     const mutual = { battle: [inst("SPEC-MAN3", "m3")], command: [inst("SPEC-MAN", "cm"), inst("SPEC-WOM", "cw")] };
     const s = attackSettled(resolveAll(rcAt("XG1-095:kb", {}, mutual, EXTRA)), "XG1-095:kb", "SPEC-MAN3:m3");
-    expect(zoneOf(s, "player1", "XG1-095:kb")).toBe("discard");
-    expect(zoneOf(s, "player2", "SPEC-MAN3:m3")).toBe("discard");
+    // 自分もレジストを持つので、「撃破したとき」を先に選び、そのあとで2体とも場を離れる（R-KW-RESIST-05）。
     expectChoiceFrom(s, "player1", "XG1-095");
     expect(choiceIds(s)).toEqual(["SPEC-MAN:cm"]);
+    const picked = pick(s, "SPEC-MAN:cm");
+    expect(registerOffered(picked)).toBe(true);
+    const after = resolveAll(picked);
+    expect(zoneOf(after, "player2", "SPEC-MAN:cm")).toBe("discard");
+    expect(zoneOf(after, "player2", "SPEC-MAN3:m3")).toBe("discard");
   });
 
   it("XG1-095: 特徴「昆虫」を持つユニットからコンビネーションしたときも、ライドせずに発動する（既知の不具合: CARD-XG1-095 発動しない）（出典: atwiki/page-1523「（この効果は特徴「昆虫」を持つユニットからコンビネーションするときはナンバーに関係なく発動する）」）", () => {

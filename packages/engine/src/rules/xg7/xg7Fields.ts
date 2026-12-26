@@ -266,7 +266,8 @@ export function xg7AdjustLeaveIntent(state: GameState, intent: PendingLeave): Pe
   const by = areaCards(state, enemyId).find((c) => c.instanceId === intent.battleOpponentInstanceId);
   if (!by || !isId(by.cardId, "XG7-008") || !fieldNamedTextLive(state, by)) return intent;
   if (effectiveBp(state, enemyId, by) < 7000) return intent;
-  return { ...intent, xg7Exile: true };
+  // 捨札にしないので、レジスト（捨札にするかわりに…）は使えない。「ユニットでなくなるとき」に留まる効果は使える。撃破した事実は残る。
+  return { ...intent, xg7Exile: true, toZone: "exile", replacedDestruction: true };
 }
 
 /** このターンの記録があるか（xg7Registry.hasFlag の再輸出。fields だけを読み込む呼び出し側のため）。 */

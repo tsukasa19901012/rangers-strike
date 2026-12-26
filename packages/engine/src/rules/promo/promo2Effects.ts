@@ -3,6 +3,7 @@
  * （cardSpec PROMO2-SX-SR の監査）。起点は DSL の grant_keyword（`promo::<ID>::name`。rules/promo/promoRegistry.ts）と、
  * rules/promo/promoHooks.ts の継続効果の登録。
  */
+import { awaitsLeaveAfterDestroy, redirectDestroyedUnit, registerDestroyedUnitChoice } from "../battleDestroyStep";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { payMirrorWorldTarget } from "../mirrorWorldSelection";
 import { openDeckLook } from "../deckLook";
@@ -218,8 +219,8 @@ registerPromoKeyword("SX-004::sonic_samurai", (state, ctx) => {
 // 「このユニットは自軍コマンドゾーンにあるカードのカテゴリごとに次の能力を得る⇒WBがあればレジストを得る。MAがあれば、これが敵軍ユニットを
 //  バトルで撃破したとき、撃破したユニットを捨札にするかわりに持ち主のパワーゾーンにダメージにして置いてもよい。ETがあればBP+3000される。
 //  DAがあれば「SP1」になる。」（atwiki/page-2267）
-// カテゴリはコマンドゾーンのカード（リリース・ホールドを問わない。マルチカテゴリはそれぞれ）。MA の置き換えは、撃破して捨札になった直後に
-// 捨札から持ち主のパワーゾーンにウラ向きで移す（任意）。
+// カテゴリはコマンドゾーンのカード（リリース・ホールドを問わない。マルチカテゴリはそれぞれ）。MA の置き換えは、撃破したところで
+// 持ち主のパワーゾーンにウラ向きで移す（任意）。捨札にしないので、撃破したユニットはレジストを使えない（rules/battleDestroyStep.ts）。
 
 function commandCats(state: GameState, playerId: PlayerId): Set<string> {
   const p = state.players[playerId];
@@ -234,7 +235,7 @@ registerPromoKeywordGrant((state, ownerId, unit, keyword) => keyword === "regist
 registerPromoBpBonus((state, playerId, unit) => (isCjx(state, playerId, unit) && commandCats(state, playerId).has("ET") ? 3000 : 0));
 registerPromoSpFloor((state, playerId, unit) => (isCjx(state, playerId, unit) && commandCats(state, playerId).has("DA") ? 1 : 0));
 
-const CJX_DAMAGE = "sx005_finalization_damage";
+const CJX_DAMAGE = registerDestroyedUnitChoice("sx005_finalization_damage");
 registerPromoBattleDestroy(
   CJX_DAMAGE,
   (state, winnerId, winnerInstanceId, defeated) => {
@@ -245,7 +246,7 @@ registerPromoBattleDestroy(
   },
   (state, trigger) => {
     const { target, owner, sourceCardId } = (trigger.data ?? {}) as { target: string; owner: PlayerId; sourceCardId: string };
-    if (!state.players[owner].discard.some((c) => c.instanceId === target)) return null;
+    if (!awaitsLeaveAfterDestroy(state, target) && !state.players[owner].discard.some((c) => c.instanceId === target)) return null;
     const ctx = { playerId: trigger.playerId, phasePlayerId: trigger.phasePlayerId, sourceInstanceId: trigger.sourceInstanceId };
     return { ...base(ctx, sourceCardId), effectId: CJX_DAMAGE, kind: "select_unit", validInstanceIds: [target], selectCount: 1, optional: true, promoMeta: { owner } };
   },
@@ -256,6 +257,10 @@ registerPromoChoice(
   (state, playerId, instanceId) => {
     const pending = state.pendingEffectChoice!;
     const owner = (pending.promoMeta?.owner as PlayerId | undefined) ?? opponent(playerId);
+    if (pending.validInstanceIds.includes(instanceId) && awaitsLeaveAfterDestroy(state, instanceId)) {
+      const redirected = redirectDestroyedUnit(close(state, pending), instanceId, { toZone: "power", powerDamage: true });
+      return { state: proceed(redirected, pending), log: logFor(state, playerId, pending.sourceCardId, `${CJX_DAMAGE}:${instanceId}`) };
+    }
     const card = state.players[owner].discard.find((c) => c.instanceId === instanceId);
     if (!card || !pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
     const next = patchPlayer(close(state, pending), owner, (p) => ({

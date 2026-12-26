@@ -1,4 +1,5 @@
 import { rushedUnitView } from "../rushedUnitView";
+import { openDeckLook } from "../deckLook";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
@@ -682,7 +683,7 @@ CHOICE_RESOLVERS[JISHAKU_EFFECT_ID] = (state, playerId, instanceId) => {
   const next = holdFieldCard(close(state, pending), playerId, instanceId);
   const log = logFor(state, playerId, "XG3-098", `${JISHAKU_EFFECT_ID}:${instanceId}`);
   const ids = next.players[playerId].deck.filter((c) => printedFeatures(next, c.cardId).includes("スペシャルモード")).map((c) => c.instanceId);
-  if (ids.length === 0) return { state: proceed(shuffleDeck(next, playerId), pending), log };
+  if (ids.length === 0) return { state: proceed(openDeckLook(shuffleDeck(next, playerId), pending, "XG3-098"), pending), log };
   return { state: openFollow(next, pending, { ...base(pendingBase(pending), "XG3-098"), effectId: JISHAKU_PICK_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: false }), log };
 };
 CHOICE_RESOLVERS[JISHAKU_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
