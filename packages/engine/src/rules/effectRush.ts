@@ -42,12 +42,14 @@ import {
 import { rushAdditionalConditionApplies } from "./bkOperationTurnRules";
 import { promoteDeferredBattleEntry } from "./battleEntry";
 import { openEffectRushFusionPick } from "./fusionMaterialPick";
+import { isIcyPhantom, settleIcyPhantoms } from "./legend1/icyLastResort";
 import { appendResumeChoice, openEffectChoice, suppressesDeployedUnitEffects } from "./pendingChoices";
 import { resolveZordFusionPartnerSlots, resolveZordFusionSlotAlternatives } from "../dsl/zordBridge";
 import {
   applyAllZordFusionMaterials,
   collectZordMaterials,
   fieldCardMatchesPartner,
+  fusionMaterialsGoToPower,
   hasAllRequiredFusionMaterials,
   isValidZordUpMaterial,
   limitHandSubstituteMaterials,
@@ -119,7 +121,11 @@ const DENJI_ICY_CARD_ID = "RS-359";
 
 function icyApplies(state: GameState, card: CardInstance): boolean {
   const def = getDefinition(state.definitions, card.cardId);
-  return !!def && def.type === "unit" && unitSizeOf(state.definitions, card) === "L" && cardHasCategory(def, "OT");
+  if (!def || def.type !== "unit" || unitSizeOf(state.definitions, card) !== "L" || !cardHasCategory(def, "OT")) return false;
+  // 「捨札にしたことにできる」だけなので、「パワーゾーンに送る」追加条件は補えない（rules/legend1/icyLastResort.ts と同じ）。
+  const conditionId = resolveZordUpCondition(state.definitions, card.cardId)?.conditionId ?? getZordCondition(card.cardId);
+  if (conditionId === "discard_fusion_unit") return !fusionMaterialsGoToPower(state.definitions, card.cardId);
+  return conditionId?.startsWith("discard_") === true || conditionId === "send_s_unit_to_discard";
 }
 
 /** 使えるデンジ犬アイシー（自軍ラッシュエリア）。 */
@@ -134,6 +140,8 @@ function icyIds(state: GameState, playerId: PlayerId, card: CardInstance): strin
 function icyDeckMaterialIds(state: GameState, playerId: PlayerId, card: CardInstance): string[] {
   return state.players[playerId].deck
     .filter((c) => c.instanceId !== card.instanceId)
+    // 「必要なユニットのカード」— ビークル（RS-571 の「デカバイク」）は補えない。
+    .filter((c) => getDefinition(state.definitions, c.cardId)?.type === "unit")
     .filter((c) => isValidZordUpMaterial(state.definitions, card.cardId, card.instanceId, c))
     .map((c) => c.instanceId);
 }
@@ -986,6 +994,10 @@ export function continuePendingEffectRush(state: GameState): GameState {
   let next = state;
   for (let guard = 0; guard < 16; guard += 1) {
     const pending = next.pendingEffectRush;
+    // 素材を選ぶ窓に並べたアイシーの候補（withIcyFusionChoices）は、その素材で出すカード以外に進む前に片付ける。
+    if (!next.pendingEffectChoice && (!pending || next.players[pending.playerId].fusionMaterialPick?.instanceId !== pending.queue[0])) {
+      next = settleIcyPhantoms(next);
+    }
     if (!pending) return next;
     if (pending.picking || pending.current) return next;
     if (hasPendingPromptBlockingEffectRush(next)) return next;
@@ -1033,7 +1045,10 @@ export function continuePendingEffectRush(state: GameState): GameState {
       const beforeFusion = next;
       next = { ...next, ...updatePlayer(next, pending.playerId, recordEffectZordMaterials(next, owner, applied, found.card, materials)) };
       next = emitMaterialsLeftField(beforeFusion, next, pending.playerId, pending.phasePlayerId, [head!]);
-      next = placeUnit(next, head!, true);
+      // アイシーで「捨札にしたことにした」素材を使ったら、追加条件を実行したことにならない（grnrngr/faq-card-8 RS-558 Q2）。
+      const usedIcy = owner.rush.some((c) => isIcyPhantom(c) && materials.includes(c.instanceId));
+      next = settleIcyPhantoms(next);
+      next = placeUnit(next, head!, !usedIcy);
       continue;
     }
 
