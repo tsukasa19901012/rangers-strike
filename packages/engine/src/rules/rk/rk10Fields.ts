@@ -1,7 +1,7 @@
 /**
  * ザ・マスクドライダーEXP vol.3 RK-190〜RK-210 の継続効果の判定（低い層から呼ぶ小さなモジュール。rules/rk/rk10UnitEffects.ts が記録を書く）。
  *
- * - `rk10UnitHasResist`・`rk10AntlordGrantsResist`: RK-197 アントロード【女王の僕】（rules/resist.ts）と、レジストを持つユニットの判定（RK-192・RK-196）。
+ * - `rk10AntlordGrantsResist`: RK-197 アントロード【女王の僕】（rules/resistNow.ts）。
  * - `rk10G3xProtects`: RK-194 仮面ライダーG3-X ※（自軍ラッシュエリアの SP が空欄のユニットは相手に選ばれない。keywords/effectTargetability.ts）。
  * - `rk10BlocksBattleEntry`: RK-196 クイーンアントロード ※（rules/restrictions.ts）。
  * - `rk10OmegaIgnoresEntryHold`: RK-199 オメガゼール【ゼール種の統率】（rules/restrictions.ts requiredBattleEntryHolds）。
@@ -16,7 +16,7 @@ import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types
 import { getDefinition } from "../../core/catalog";
 import { opponent } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 
 export const RK10_GARAI_SP1_RULE = "rk191_garai_sp1";
 /** このターン、そのプレイヤーがアタック／ストライクを行った（RK-206【望まない争い】）。core/applyAction.ts が書く。 */
@@ -56,12 +56,6 @@ export function rk10AntlordGrantsResist(
   return state.players[ownerId].battle.some((c) => isSameCardIdentity(c.cardId, "RK-197"));
 }
 
-/** レジストを持つユニットか（本文のレジスト・アントロードで得たレジスト）。 */
-export function rk10UnitHasResist(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
-  if (getDefinition(state.definitions, card.cardId)?.type !== "unit") return false;
-  return cardHasRegisterKeyword(state, card.cardId, ownerId) || rk10AntlordGrantsResist(state, ownerId, card);
-}
-
 /**
  * RK-194 仮面ライダーG3-X「※これが自軍エリアにある間、自軍ラッシュエリアのSPが空欄のユニットは相手に選ばれない。」（atwiki/page-999）。
  * SP が付与されたユニットは外れる（コメント欄）。
@@ -86,7 +80,7 @@ export function rk10G3xProtects(
 export function rk10BlocksBattleEntry(state: GameState, playerId: PlayerId, unit: CardInstance): boolean {
   if (isSameCardIdentity(unit.cardId, "RK-196")) {
     const enemyId = opponent(playerId);
-    return !fieldOf(state, enemyId).some((c) => rk10UnitHasResist(state, enemyId, c));
+    return !fieldOf(state, enemyId).some((c) => unitHasResist(state, enemyId, c));
   }
   return false;
 }

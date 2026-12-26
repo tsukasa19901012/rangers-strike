@@ -22,7 +22,7 @@ import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
@@ -586,7 +586,7 @@ export const SCISSORS_EFFECT_ID = "rk096_cut_melt";
 function applyScissors(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => rk1IsSmallNow(state, c) && cardHasRegisterKeyword(state, c.cardId, enemyId) && selectableEnemy(state, ctx.playerId, "RK-096", c))
+    .filter((c) => rk1IsSmallNow(state, c) && unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "RK-096", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk096:no_targets" };
   return {

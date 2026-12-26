@@ -19,6 +19,7 @@ import { sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { listCardGrantKeywords } from "../../dsl/promotedKeywordBridge";
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { crossValueForCard } from "../../keywords/battleKeywords";
 import { openEffectChoice } from "../pendingChoices";
 import { fieldMoveIntent, sendFieldCardsToCommandOrDiscard } from "../fieldLeaveQueue";
@@ -235,7 +236,7 @@ const LAND_COMBI_EFFECT_ID = "xg7026_land_combi";
 
 function applyLandCombi(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
-  const units = fieldUnits(state, enemyId).filter((c) => rk1IsSmallNow(state, c) && cardHasRegisterKeyword(state, c.cardId, enemyId) && selectableEnemy(state, ctx.playerId, "XG7-026", c));
+  const units = fieldUnits(state, enemyId).filter((c) => rk1IsSmallNow(state, c) && unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "XG7-026", c));
   const commands = state.players[enemyId].command.filter((c) => cardHasRegisterKeyword(state, c.cardId, enemyId));
   const ids = [...units, ...commands].map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg7026:no_targets" };
@@ -412,7 +413,7 @@ const HEADER_COMMAND_EFFECT_ID = "xg7030_header_command";
 
 function hasHeaderKeyword(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
   if (unitHasWing(state, playerId, card)) return true;
-  if (cardHasRegisterKeyword(state, card.cardId, playerId)) return true;
+  if (unitHasResist(state, playerId, card)) return true;
   return listCardGrantKeywords(card.cardId).some((k) => /^(taxis|lead)(_|$)/.test(k));
 }
 

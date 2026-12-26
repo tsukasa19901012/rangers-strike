@@ -7,7 +7,7 @@ import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack, xg3NoAttackTextDisab
 import { namedTextNegated, set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
 import { rk5AttackerCanAttackRush } from "../rk/rk5Fields";
 import { rk11AttackerCanAttackRush, rk11EntryDiscardFeature } from "../rk/rk11Fields";
-import { rk10UnitHasResist } from "../rk/rk10Fields";
+import { unitHasResist } from "../resistNow";
 import { rk6SnakeBlocksSelection } from "../rk/rk6Fields";
 import { set9AAttackerCanAttackRush, set9ADefenderBlocksAttack } from "../legend1/set9NamedEffectsA";
 import { set7DDefenderBlocksAttack } from "../legend1/set7NamedEffectsD";
@@ -48,7 +48,6 @@ import {
 } from "../../dsl/promotedKeywordBridge";
 import { scrumBlocksAttack } from "../../keywords";
 import { canWingAttackFromRush } from "../../keywords/battleKeywords";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { notSelectableByOpponentAttack } from "../../keywords/effectTargetability";
 import { countAvailablePower, effectivePowerCost } from "../../core/power";
 import { findInZone, opponent } from "../../core/helpers";
@@ -540,7 +539,7 @@ export function canAttackDefender(
   if (
     defenderCard &&
     xg4DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard, (c) => unitHasWing(state, attackerPlayerId, c), {
-      hasResist: (c) => cardHasKeyword(state.definitions, c.cardId, "register", { state, playerId: defenderPlayerId }),
+      hasResist: (c) => unitHasResist(state, defenderPlayerId, c),
       bpOf: (c) => effectiveBp(state, defenderPlayerId, c),
     })
   ) {
@@ -587,7 +586,7 @@ export function canAttackDefender(
     // XG3-077 アギトトルネイダー【ファイナルアタックライド】（rules/xg3/xg3Fields.ts）。
     if (xg3AttackerCanAttackRush(state, attackerPlayerId, attacker.card)) return true;
     // RK-217 イーグルアンデッド【滑空攻撃】（敵軍ラッシュエリアのレジストを持つユニット。rules/rk/rk11Fields.ts）。
-    if (rk11AttackerCanAttackRush(attacker.card, () => rk10UnitHasResist(state, defenderPlayerId, inRush.card))) return true;
+    if (rk11AttackerCanAttackRush(attacker.card, () => unitHasResist(state, defenderPlayerId, inRush.card))) return true;
     // RS-213【炸裂超力バトン】（相手が選んだユニット）・RS-225【大回転獅子爆裂弾】で得た能力。
     if (
       chikaraBatonAllowsAttack(state, attackerPlayerId, attackerInstanceId, defenderInstanceId) ||

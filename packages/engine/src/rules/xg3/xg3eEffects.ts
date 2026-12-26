@@ -13,7 +13,7 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Pendi
 import { effectiveBp, getDefinition, isVehicle, parsePowerCost, unitBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { addTurnRestrictionModifier } from "../../core/scopedModifiers";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
+import { unitHasResist } from "../resistNow";
 import { patchPlayer } from "../playerPatches";
 import { battleOpponentOf, resolveBattleLogged } from "../beforeBattle";
 import { xg2Hook } from "../xg2/xg2Core";
@@ -237,8 +237,7 @@ UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) 
   const seen = rushedUnitView(state, rusherPlayerId, rushedInstanceId);
   const rushed = seen && fieldUnits(seen.view, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || unitOnlySize(state.definitions, rushed) !== "S") return state;
-  const ctx = { state: seen.view, playerId: rusherPlayerId };
-  if (!cardHasKeyword(state.definitions, rushed.cardId, "register", ctx) && !unitHasWing(seen.view, rusherPlayerId, rushed)) return state;
+  if (!unitHasResist(seen.view, rusherPlayerId, rushed) && !unitHasWing(seen.view, rusherPlayerId, rushed)) return state;
   const ownerId = opponent(rusherPlayerId);
   return openHardock(state, ownerId, rusherPlayerId, rushedInstanceId, phasePlayerId, state.players[ownerId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG3-088")).map((c) => c.instanceId));
 });
@@ -306,7 +305,7 @@ const STINGER_EFFECT_ID = "xg3089_stinger_drill";
 function openStinger(state: GameState, ctx: BaseCtx): GameState {
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
-    .filter((c) => isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && cardHasKeyword(state.definitions, c.cardId, "register", { state, playerId: enemyId }) && selectableEnemy(state, ctx.playerId, "XG3-089", c))
+    .filter((c) => isUnitCard(state, c.cardId) && rk1IsSmallNow(state, c) && unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "XG3-089", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
   return openAfter(state, { ...base(ctx, "XG3-089"), effectId: STINGER_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true });

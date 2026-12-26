@@ -18,7 +18,7 @@ import { buildLogEntry } from "../../log/formatLog";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { recordSUnitRecoveredFromDiscardToHand } from "../turnRecoveryTracking";
 import { openEffectChoice, requestDrawFromDeck } from "../pendingChoices";
@@ -29,8 +29,6 @@ import { shuffleCards } from "../errataCardEffects";
 import { startGenericEnemyUnitChoice } from "../rs/rsCatchallChoices";
 import { isSmallUnitNow } from "./set6NamedEffectsB";
 import { namedTextNegated } from "./set6NamedEffects348";
-import { riddenVehicleGrantsResist } from "./set7NamedEffectsB";
-import { set8BGrantsResist } from "./set8NamedEffectsB";
 import { unitHasWing } from "../wingNow";
 
 // ---------------------------------------------------------------------------
@@ -147,13 +145,6 @@ function stripForZone(card: Pick<CardInstance, "instanceId" | "cardId">): CardIn
 /** 効果名を持つテキストが、いま有効か（RS-603 等で無効になっていない）。 */
 function namedTextLive(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
   return !namedTextNegated(state, ownerId, card);
-}
-
-/** 「レジストを持つ」ユニットか（本文の※レジスト・効果で得たレジストを含む）。 */
-function unitHasResist(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
-  if (cardHasRegisterKeyword(state, card.cardId, ownerId)) return true;
-  if (riddenVehicleGrantsResist(state, ownerId, card.instanceId)) return true;
-  return set8BGrantsResist(state, ownerId, card.instanceId);
 }
 
 /** 「すべて〜してもよい」の「行う」を1つの選択肢にした確認（選択肢の値は effectId。UI は「効果を使う」と表示する）。 */

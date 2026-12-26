@@ -20,7 +20,7 @@ import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import { breakerBlocksEffectTarget, cardHasBattleKeyword, prepareWingUnitReturnedToRush } from "../../keywords/battleKeywords";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { deferredForInterrupt } from "../choiceRefreshers";
@@ -31,10 +31,8 @@ import { actsAsVehicleNow } from "../unitNow";
 import { unitFeatures } from "../addedFeatures";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
-import { riddenVehicleGrantsResist, riddenVehicleGrantsScrum } from "../legend1/set7NamedEffectsB";
-import { set8BGrantsResist } from "../legend1/set8NamedEffectsB";
+import { riddenVehicleGrantsScrum } from "../legend1/set7NamedEffectsB";
 import { rk1IsSmallNow } from "../rk/rk1Features";
-import { rk10AntlordGrantsResist } from "../rk/rk10Fields";
 import {
   type BaseCtx,
   type ChoiceOutcome,
@@ -62,7 +60,7 @@ import {
 } from "./rm1Effects";
 import { rm1GrantsScrum } from "./rm1Fields";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
-import { rm3AreaHasName, rm3GrantsResist } from "./rm3Fields";
+import { rm3AreaHasName } from "./rm3Fields";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -586,17 +584,6 @@ CHOICE_RESOLVERS[STINGER_CLAW_PICK_EFFECT_ID] = (state, playerId, instanceId) =>
   const next = moveFieldUnit(close(state, pending), playerId, instanceId, pending.phasePlayerId, "discard");
   return { state: proceed(next, pending), log: logFor(state, playerId, "RM-056", `${STINGER_CLAW_PICK_EFFECT_ID}:${instanceId}`) };
 };
-
-/** 「レジストを持つ」ユニットか（本文の※レジスト・効果で得たレジスト。無効になっていても持っているものとして見る）。 */
-function unitHasResist(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
-  return (
-    cardHasRegisterKeyword(state, card.cardId, ownerId) ||
-    riddenVehicleGrantsResist(state, ownerId, card.instanceId) ||
-    set8BGrantsResist(state, ownerId, card.instanceId) ||
-    rk10AntlordGrantsResist(state, ownerId, card) ||
-    rm3GrantsResist(state, ownerId, card.instanceId)
-  );
-}
 
 function applyStingerPlasma(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
