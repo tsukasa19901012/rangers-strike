@@ -15,7 +15,6 @@
 import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
-import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -713,19 +712,15 @@ export function applyRk14OnUnitLeft(state: GameState, event: Rk14LeaveEvent): Ga
   // RK-292。
   if (isSameCardIdentity(event.cardId, "RK-292")) {
     const ids = next.players[owner].deck.filter((c) => isSameCardIdentity(c.cardId, "RK-292") || isNamed(next, c.cardId, "クロコダイルオルフェノク格闘態")).map((c) => c.instanceId);
-    if (ids.length > 0) {
-      next = openOrQueue(next, {
-        ...base({ playerId: owner, phasePlayerId: turnPlayer, sourceInstanceId: event.instanceId }, "RK-292"),
-        effectId: SOULS_EFFECT_ID,
-        kind: "select_unit",
-        validInstanceIds: ids,
-        selectCount: 1,
-        optional: true,
-      });
-    } else {
-      // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts。発動しないこともできるので、シャッフルはしない）。
-      next = openDeckLook(next, { playerId: owner, phasePlayerId: turnPlayer, sourceInstanceId: event.instanceId }, "RK-292");
-    }
+    // 発動するかを先に聞き（rules/revealGate.ts）、発動したら、選ばなくても・選べるカードがなくても山札をシャッフルする。
+    next = openOrQueue(next, gateReveal({
+      ...base({ playerId: owner, phasePlayerId: turnPlayer, sourceInstanceId: event.instanceId }, "RK-292"),
+      effectId: SOULS_EFFECT_ID,
+      kind: "select_unit",
+      validInstanceIds: ids,
+      selectCount: 1,
+      optional: true,
+    }, true));
   }
   return next;
 }
@@ -766,7 +761,9 @@ CHOICE_RESOLVERS[SOULS_EFFECT_ID] = (state, playerId, instanceId) => {
   }));
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-292", `${SOULS_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`) };
 };
-CHOICE_SKIPPERS[SOULS_EFFECT_ID] = simpleSkip();
+// 確認が付いたままの見送り＝発動しない。外れていれば発動して選ばなかった（「その後、自軍山札をシャッフルする」）。
+CHOICE_SKIPPERS[SOULS_EFFECT_ID] = (state, playerId) =>
+  simpleSkip()(state.pendingEffectChoice!.revealGate ? state : patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), playerId);
 
 // ---------------------------------------------------------------------------
 // RK-286 仮面ライダーオーディン【戦いのリセット】（ラッシュしたとき）

@@ -10,7 +10,7 @@
  */
 import { getDefinition } from "../core/catalog";
 import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
-import { openAfter, simpleSkip } from "./rm/rm1Effects";
+import { openAfter, shuffleDeck, simpleSkip } from "./rm/rm1Effects";
 
 export const DECK_LOOK_EFFECT_ID = "deck_look";
 
@@ -120,6 +120,36 @@ export function deckLookChoice(state: GameState, ctx: LookCtx, sourceCardId: str
 export function openDeckLook(state: GameState, ctx: LookCtx, sourceCardId: string, deckOwner: PlayerId = ctx.playerId): GameState {
   const choice = deckLookChoice(state, ctx, sourceCardId, deckOwner);
   return choice ? openAfter(state, choice) : state;
+}
+
+/**
+ * openDeckLook と同じ窓を、山札をシャッフルしてから開く。「その後、山札をシャッフルする」は、選べるカードがなくても行う
+ * （公式Q&A RS-251 ブン・ターの特訓「はい、シャッフルしてください」）。見せる順はカード ID 順なので、先にシャッフルしても見え方は同じ。
+ */
+export function openDeckLookShuffled(state: GameState, ctx: LookCtx, sourceCardId: string): GameState {
+  return openDeckLook(shuffleDeck(state, ctx.playerId), ctx, sourceCardId);
+}
+
+/**
+ * 共通の「山札から選ぶ」窓（kind scry_keep_one）のうち、選ばずに閉じたときも山札をシャッフルする効果。
+ * 「…1枚選び…てもよい。その後、山札をシャッフルする」なので、山札を見たら、選ばなくてもシャッフルする（RS-404 マーフィーK9・RS-178 など。
+ * ユーザー依頼 2026-12-26。以前は選ばないとシャッフルせずに終わっていた）。自分の見送りの処理（CHOICE_SKIPPERS 等）を持つ効果は、そこで行う。
+ */
+const SHUFFLE_ON_DECLINE: ReadonlySet<string> = new Set([
+  "fx_unknown_e8bfbd", // RS-404 マーフィーK9【追跡】（1つ目のユニットを選ぶ窓は select_unit なので当てはまらない）
+  "sagas_sniper", // RS-178 ボウケンシルバー
+  "airlift", // RS-177 ゴーゴージェット
+  "hagada", // RS-411 冥府神ダゴン【今は俺が戒律だ】
+  "fuasutokurasuna", // RS-667 ジャン・ボエール
+  "address_book_search", // RS-349 スーパー戦隊アドレスブック
+  "wanpa_pot", // XG4-004 副長ゼルモダ
+]);
+
+/** 選ばずに閉じる窓なら、その前に山札をシャッフルした盤面（開いている選択はそのまま）を返す。発動するかの確認（revealGate）の間は、まだ山札を見ていない。 */
+export function shuffledForDecline(state: GameState): GameState {
+  const pending = state.pendingEffectChoice;
+  if (!pending || pending.kind !== "scry_keep_one" || pending.revealGate || !SHUFFLE_ON_DECLINE.has(pending.effectId)) return state;
+  return shuffleDeck(state, pending.playerId);
 }
 
 // ---------------------------------------------------------------------------

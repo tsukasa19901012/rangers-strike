@@ -38,7 +38,7 @@ import {
   st,
   zoneOf,
 } from "./PROMO1-PK-SK.helpers";
-import { enter, enterSeq, passEntry } from "./XG5-001-020.helpers";
+import { enter, enterSeq, passEntry, skip } from "./XG5-001-020.helpers";
 import { legal } from "./RK1-001-021.helpers";
 
 const under = (s: GameState, playerId: "player1" | "player2", id: string): CardInstance[] => cardIn(s, playerId, id)?.stackedCards ?? [];
@@ -148,7 +148,7 @@ describe("横展開: 効果のラッシュで「この追加条件で捨札に�
       player2: { deck: deckCards(5, "e") },
     });
     s = enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
-    s = resolveAll(enter(passEntry(resolveAll(s)), "XG5-009:d"), ["XG5-006:robo", "XG5-007:j", "XG5-008:t", "XG5-009:d"]);
+    s = resolveAll(enter(passEntry(resolveAll(skip(s))), "XG5-009:d"), ["XG5-006:robo", "XG5-007:j", "XG5-008:t", "XG5-009:d"]);
     expect(zoneOf(s, "player1", "XG5-006:robo")).toBe("rush");
     expect(under(s, "player1", "XG5-006:robo").map((c) => c.instanceId).sort()).toEqual(["XG5-007:j", "XG5-008:t", "XG5-009:d"]);
     expect(under(s, "player1", "XG5-006:robo").every((c) => c.faceDown)).toBe(true);
@@ -167,7 +167,7 @@ describe("横展開: 効果のラッシュで「この追加条件で捨札に�
     });
     s = { ...s, fusionPickPlayers: ["player1"] };
     s = enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
-    s = pick(enter(passEntry(resolveAll(s)), "XG5-009:d"), "XG5-006:robo");
+    s = pick(enter(passEntry(resolveAll(skip(s))), "XG5-009:d"), "XG5-006:robo");
     expect(s.pendingEffectChoice?.effectId).toBe("fusion_material_pick");
     s = pick(pick(pick(s, "XG5-007:j2"), "XG5-008:t"), "XG5-009:d");
     s = resolveAll(act(s, { type: "confirm_effect_choice", playerId: "player1" }));

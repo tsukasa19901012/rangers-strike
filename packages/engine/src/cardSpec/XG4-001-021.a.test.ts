@@ -202,7 +202,7 @@ describe("XG4-004 副長ゼルモダ", () => {
     return r.state;
   };
   /** 「次の効果を発動できる」の確認が開いていれば発動を選ぶ。 */
-  const activate = (s: GameState) => (s.pendingEffectChoice?.kind === "confirm" ? act(s, { type: "confirm_effect_choice", playerId: "player1" }) : s);
+  const activate = (s: GameState) => (s.pendingEffectChoice?.revealGate ? act(s, { type: "confirm_effect_choice", playerId: "player1" }) : s);
 
   it("XG4-004:【ワンパーの壺】— ラッシュしたとき、自軍山札の特徴「戦闘員」を持つカード（ユニット・ビークル）から選べる（ほかのカードは選べない。任意）（出典: atwiki/page-2069「自軍山札を見て特徴「戦闘員」を持つカードを2枚まで選び、自軍ラッシュエリアに出してもよい」・カード評価「ユニットに限らないため、ウガッツバイクもラッシュすることができる」）", () => {
     const s = activate(rushed());
@@ -223,7 +223,7 @@ describe("XG4-004 副長ゼルモダ", () => {
   });
 
   it("XG4-004: 公式Q&A — 山札に「戦闘員」のカードがなくても処理は中断されない（0枚選んだことにする）（出典: atwiki/page-2069 Q1）", () => {
-    const s = resolveAll(rushed([inst("SPEC-PLAIN", "p"), ...deckCards(3)]));
+    const s = resolveAll(activate(rushed([inst("SPEC-PLAIN", "p"), ...deckCards(3)])));
     expect(zoneOf(s, "player1", "XG4-004:z")).toBe("rush");
     expect(s.pendingEffectChoice).toBeUndefined();
     expect(s.players.player1.deck).toHaveLength(4);

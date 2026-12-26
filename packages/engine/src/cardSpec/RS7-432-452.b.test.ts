@@ -109,7 +109,7 @@ describe("RS-439 バトルシャーク", () => {
   });
 
   it("RS-439: 【万能戦艦】ナンバーに L／R を持つユニットカードなら2枚まで手札に加えられる（出典: atwiki/page-781「2枚まで選び」）", () => {
-    let s = rushShark(deck());
+    let s = act(rushShark(deck()), { type: "confirm_effect_choice", playerId: "player1" });
     s = pick(s, "RS-171:ln");
     if (s.pendingEffectChoice?.sourceCardId === "RS-439") s = pick(s, "RS-172:rn");
     s = resolveAll(s);
@@ -118,7 +118,7 @@ describe("RS-439 バトルシャーク", () => {
   });
 
   it("RS-439: 【万能戦艦】L ユニットのカードを選んだら、それ1枚だけ手札に加わる（出典: atwiki/page-781「Lユニットのカードを1枚か」）", () => {
-    let s = rushShark(deck());
+    let s = act(rushShark(deck()), { type: "confirm_effect_choice", playerId: "player1" });
     s = pick(s, "TST-UNIT-7:l");
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RS-439");
     s = resolveAll(s, ["__none__"]);

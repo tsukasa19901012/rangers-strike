@@ -1,5 +1,4 @@
 import { isSmallUnitOnField } from "../unitNow";
-import { openDeckLook } from "../deckLook";
 import { getUnitEffectBlock, hasUnnamedRule } from "@rangers-strike/cards";
 import type { GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
@@ -244,15 +243,7 @@ export function resolveLegend3OnRushEffects(
       break;
     }
     case "airlift": {
-      const withChoice = startDeckJointComboSearch(nextState, {
-        playerId: rusherPlayerId,
-        effectId,
-        sourceCardId: cardId,
-        phasePlayerId,
-        optional: true,
-      });
-      // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
-      nextState = withChoice ?? openDeckLook(nextState, { playerId: rusherPlayerId, phasePlayerId }, cardId);
+      nextState = startDeckJointComboSearch(nextState, { playerId: rusherPlayerId, effectId, sourceCardId: cardId, phasePlayerId });
       break;
     }
     case "assault": {

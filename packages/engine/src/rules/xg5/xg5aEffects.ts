@@ -6,7 +6,7 @@ import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
  */
 import { registerXg7GameStartResume } from "../xg7/xg7GameStartResume";
 import { openXg7BeforeOnRush } from "../xg7/xg7Effects";
-import { lookCtx, openDeckLook } from "../deckLook";
+import { gateReveal } from "../revealGate";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -299,9 +299,8 @@ XG5_KEYWORDS["XG5-008::gogo_change"] = (state, ctx) => {
   const pid = ctx.playerId;
   if (state.players[pid].command.length > 4) return { state, detail: "xg5_008:command_over_4" };
   const ids = state.players[pid].deck.filter((c) => defOf(state, c.cardId)?.type === "unit" && sizeOf(state, c) === "L").map((c) => c.instanceId);
-  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts。発動しないこともできるので、シャッフルはしない）。
-  if (ids.length === 0) return { state: openDeckLook(state, lookCtx(ctx), "XG5-008"), detail: "xg5_008:no_targets" };
-  return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-008", TANK_PICK, ids, true)), detail: TANK_PICK };
+  // 発動するかを先に聞き（rules/revealGate.ts）、発動したら、選ばなくても・選べるカードがなくても山札をシャッフルする。
+  return { state: openAfter(state, gateReveal(selectOne(ctxBase(ctx), "XG5-008", TANK_PICK, ids, true))), detail: TANK_PICK };
 };
 CHOICE_RESOLVERS[TANK_PICK] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
@@ -309,7 +308,7 @@ CHOICE_RESOLVERS[TANK_PICK] = (state, playerId, instanceId) => {
   const next = shuffleDeck(cmdHeldPut(close(state, pending), playerId, card, "deck"), playerId);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-008", `${TANK_PICK}:${instanceId}`) };
 };
-CHOICE_SKIPPERS[TANK_PICK] = simpleSkip();
+CHOICE_SKIPPERS[TANK_PICK] = simpleSkip((s, pending) => (pending.revealGate ? s : shuffleDeck(s, pending.playerId)));
 
 // ---------------------------------------------------------------------------
 // XG5-009 ゴーグルダンプ【ゴーゴーチェンジ】（NC）

@@ -1018,8 +1018,11 @@ describe("R-ERR-XG4-004 副長ゼルモダ", () => {
 
   // atwiki/page-2069 Q1:「その場合は0枚選んだとしてそのまま処理を続けてください」
   it("R-ERR-XG4-004: Q&A — 山札に「戦闘員」がなくても処理は中断されずラッシュが完了する（出典: atwiki/page-2069 Q1）", () => {
-    const { s, z } = zerumodaRushed([inst("TST-OP", "x1"), inst("TST-OP", "x2")]);
-    expect(zoneIds(s, "player1", "rush")).toContain(z);
+    const { s: asked, z } = zerumodaRushed([inst("TST-OP", "x1"), inst("TST-OP", "x2")]);
+    expect(zoneIds(asked, "player1", "rush")).toContain(z);
+    // 発動するかを先に聞く（rules/revealGate.ts）。
+    expect(asked.pendingEffectChoice?.revealGate).toBe(true);
+    const s = act(asked, { type: "confirm_effect_choice", playerId: "player1" });
     // 山札を見るだけの窓（選べるカードはない。rules/deckLook.ts）が開き、閉じれば終わる。
     expect(s.pendingEffectChoice?.effectId).toBe("deck_look");
     expect(s.pendingEffectChoice?.deckLookInstanceIds).toHaveLength(2);
