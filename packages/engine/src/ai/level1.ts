@@ -315,6 +315,57 @@ function withoutEndlessRushes(state: GameState, playerId: PlayerId, actions: Gam
   });
 }
 
+/** 同じターンに、同じカードの同じ「～してもよい」の効果を行う回数の上限。 */
+const REPEATED_CHOICE_LIMIT = 8;
+
+/** このターンに自分が記録したログの行のうち、条件に合う数。 */
+function countThisTurn(state: GameState, playerId: PlayerId, matches: (fields: string[]) => boolean): number {
+  let n = 0;
+  for (let i = state.log.length - 1; i >= 0 && state.log[i] !== "phase:end->start"; i--) {
+    const line = state.log[i]!;
+    if (line.startsWith(`${playerId}|`) && matches(line.split("|"))) n++;
+  }
+  return n;
+}
+
+/**
+ * 同じターンに同じ「～してもよい」の効果を何度も行っていたら、見送る手だけにする。
+ * XG5-080 マシンディケイダー【アタックライド】は、パワーゾーンのもう 1 枚のマシンディケイダーと置き換えるとまた発動するので、
+ * 2 枚を永久に入れ替え続けた（2026-12-26 の自己対戦）。
+ */
+export function withoutEndlessChoices(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  const pending = state.pendingEffectChoice;
+  if (!pending || (pending.selectCount ?? 1) > 1 || !actions.some((a) => a.type === "skip_effect_choice")) return actions;
+  const { sourceCardId, effectId } = pending;
+  const done = countThisTurn(state, playerId, (f) => f[1] === "resolve_effect_choice" && f[2] === sourceCardId && !!f[4]?.startsWith(effectId));
+  return done >= REPEATED_CHOICE_LIMIT ? actions.filter((a) => a.type === "skip_effect_choice") : actions;
+}
+
+/**
+ * 同じターンに同じカード（カード番号）が、いま自分の場・手札・捨札にある枚数より 3 回以上多くアタックしていたら、負けるアタックはもうしない。
+ * XG2-041 スーパーシンケンイエローは、格上にアタックして撃破されると捨札の「シンケンイエロー」が出て、自分も手札に戻り、
+ * それを捨札にして出し直せるので、何も進まないまま永久にアタックし続けた（2026-12-26 の自己対戦）。
+ */
+export function withoutEndlessLosingBattles(state: GameState, playerId: PlayerId, actions: GameAction[]): GameAction[] {
+  const losing = actionsOfType(actions, "battle").filter((a) => isLosingBattle(state, a));
+  if (losing.length === 0) return actions;
+  const p = state.players[playerId];
+  const field = [...p.battle, ...p.rush];
+  const near = [...field, ...p.hand, ...p.discard];
+  const endless = new Map<string, boolean>();
+  const isEndless = (attackerId: string): boolean => {
+    const cardId = field.find((c) => c.instanceId === attackerId)?.cardId;
+    if (!cardId) return false;
+    if (!endless.has(cardId)) {
+      const attacks = countThisTurn(state, playerId, (f) => f[1] === "battle" && f[2] === cardId);
+      endless.set(cardId, attacks >= near.filter((c) => c.cardId === cardId).length + 3);
+    }
+    return endless.get(cardId)!;
+  };
+  const dropped = new Set<GameAction>(losing.filter((a) => isEndless(a.attackerInstanceId)));
+  return dropped.size > 0 ? actions.filter((a) => !dropped.has(a)) : actions;
+}
+
 /**
  * 空撃ち（ai/dryFire.ts）になる手を外す。続きの選択は、空撃ちを外さない CPU が選ぶとおりに進めて確かめる。
  * 効果の選択では「見送る」がある（任意の代償）ときだけ外す。
@@ -630,7 +681,7 @@ function pickCpuActionInner(
     const legal = getLegalActions(state);
     const blind = pickBlindDiscard(state, pending, legal);
     if (blind) return blind;
-    const actions = withoutDryFires(state, playerId, legal, options);
+    const actions = withoutDryFires(state, playerId, withoutEndlessChoices(state, playerId, legal), options);
 
     // 配置するときに山札から重ねる選択（ライダーパス等）は読まずに上限まで重ねる（盤面評価では重ねない方が良く見える）。
     const deckStack = pickDeckStackChoice(state, pending, actions);
@@ -722,7 +773,7 @@ function pickCpuActionInner(
 
   if (state.pendingBattleEntry) {
     if (playerId !== state.pendingBattleEntry.playerId) return null;
-    const actions = withoutDryFires(state, playerId, getLegalActions(state), options);
+    const actions = withoutDryFires(state, playerId, withoutEndlessLosingBattles(state, playerId, getLegalActions(state)), options);
     const lethal = pickBestStrike(state, playerId, actions);
     if (lethal) return lethal;
     // 出た直後に起動できる NC 効果（「「MA」の自軍コマンドを１つホールドして、次の効果を発動できる」等）は、
@@ -767,7 +818,7 @@ function pickCpuActionInner(
 
   if (state.activePlayer !== playerId) return null;
 
-  const legalNow = withoutDryFires(state, playerId, withoutEndlessRushes(state, playerId, getLegalActions(state)), options);
+  const legalNow = withoutDryFires(state, playerId, withoutEndlessLosingBattles(state, playerId, withoutEndlessRushes(state, playerId, getLegalActions(state))), options);
   const actions = options.finisherPlan && state.phase === "rush" ? conserveRushForFinisher(state, playerId, legalNow) : legalNow;
   if (actions.length === 0) return null;
 

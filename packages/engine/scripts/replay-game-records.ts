@@ -4,13 +4,16 @@
 //   --positions all: 記録の全ての盤面を使う（記録は数が少ないので、学習に足すときはこちら。2026-12-05 ユーザー「web の対戦データも学習に」）。
 // 記録は種・デッキ・指した手の全部なので、同じエンジンで再生すれば同じ対戦になる（エンジンが変わって手が通らなくなったら「再生失敗」）。
 // --log <key>: その対戦のログ（日本語）を全部出す。
-// --nn-out: selfplay.ts と同じ形式（shard-0.f32 / shard-0.jsonl / features.json）で学習用の局面を書く（scripts/nn/train.py にそのまま渡せる）。
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// --nn-out: selfplay.ts と同じ形式（shard-0.f32 / .ids / .br* / .jsonl / features.json）で学習用の局面を書く（scripts/nn/train.py にそのまま渡せる）。
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { allCardsCatalog, getFullPlayableCardById, type CardDefinition } from "@rangers-strike/cards";
 import { applyAction } from "../src/core/applyAction";
 import { FEATURE_DIM, FEATURE_NAMES, FEATURE_VERSION, encodeState } from "../src/ai/valueFeatures";
-import { CARD_SLOT_COUNT, CARD_ZONES, encodeCardSlots } from "../src/ai/cardSlots";
+import { CARD_ZONES, encodeCardSlots } from "../src/ai/cardSlots";
+import { encodeBoardTokens, type BoardTokens } from "../src/ai/boardTokens";
+import { startBoardHistory } from "../src/history/boardHistory";
+import { BOARD_SCHEMA, openBoardRows } from "./boardRows";
 import { allCardsCatalog as cardsForVocab } from "@rangers-strike/cards";
 import { formatGameLog } from "../src/log/formatLog";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
@@ -72,6 +75,8 @@ function replay(r: GameRecord): Replay {
     ...(r.firstPlayer ? { firstPlayer: r.firstPlayer } : {}),
   });
   if (r.fusionPick) state = { ...state, fusionPickPlayers: r.pvp ? ["player1", "player2"] : ["player1"] };
+  // 学習用の局面には、対戦の流れ（盤面を再現できる入力）も書く。指し手の結果は変わらない。
+  if (nnOut) state = startBoardHistory(state);
   const states: GameState[] = [];
   for (let i = 0; i < r.actions.length; i++) {
     states.push(state);
@@ -88,12 +93,14 @@ const date = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace("T"
 const logKey = arg("log", "");
 const nnOut = arg("nn-out", "");
 const positions = arg("positions", "12") === "all" ? 0 : Number(arg("positions", "12"));
-const rows: Float32Array[] = [];
 // カード埋め込み用の枠（selfplay.ts と同じ形式の shard-0.ids、ai/cardSlots.ts）。
 const cardVocab = [...new Set(cardsForVocab.cards.map((c) => c.id))].sort();
 const vocabIndex = new Map(cardVocab.map((id, i) => [id, i + 1]));
-const idRows: Uint16Array[] = [];
 const metas: string[] = [];
+// 盤面は対戦ごとに書き出す（全部をメモリに持つと、記録が増えたときに 2 GB を超える）。
+if (nnOut) mkdirSync(nnOut, { recursive: true });
+const out = nnOut ? { f32: openSync(join(nnOut, "shard-0.f32"), "w"), ids: openSync(join(nnOut, "shard-0.ids"), "w"), board: openBoardRows(nnOut, 0) } : null;
+let rowCount = 0;
 let failed = 0;
 const losses: string[] = [];
 
@@ -127,13 +134,16 @@ for (const [g, r] of records.entries()) {
     );
   }
   // 地域対抗戦のデッキは計測用のテスト用デッキなので、CPU がランダムで引いた対戦（recipe:rstournament-…）は学習に入れない。
-  if (nnOut && r.winner && !r.cpuDeck.startsWith("recipe:rstournament-")) {
+  if (out && r.winner && !r.cpuDeck.startsWith("recipe:rstournament-")) {
     // selfplay.ts と同じく、途中の盤面から positions 個を選んで両方のプレイヤーから見た特徴と勝ち負けを書く（記録の種で決まる）。
     let s = (r.seed * 2654435761) >>> 0;
     const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
     const n = Math.min(positions > 0 ? positions : rep.states.length, rep.states.length);
     const chosen = new Set<number>();
     while (chosen.size < n) chosen.add(Math.floor(rand() * rep.states.length));
+    const rows: Float32Array[] = [];
+    const idRows: Uint16Array[] = [];
+    const boardRows: BoardTokens[] = [];
     for (const i of [...chosen].sort((a, b) => a - b)) {
       const st = rep.states[i]!;
       for (const pid of ["player1", "player2"] as const) {
@@ -144,8 +154,14 @@ for (const [g, r] of records.entries()) {
         row.set(encodeState(st, pid), 3);
         rows.push(row);
         idRows.push(encodeCardSlots(st, pid, (id) => vocabIndex.get(id) ?? 0));
+        boardRows.push(encodeBoardTokens(st, pid, (id) => vocabIndex.get(id) ?? 0));
       }
     }
+    const bytes = (a: readonly (Float32Array | Uint16Array)[]) => Buffer.concat(a.map((x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength)));
+    writeSync(out.f32, bytes(rows));
+    writeSync(out.ids, bytes(idRows));
+    out.board.write(boardRows);
+    rowCount += rows.length;
     metas.push(JSON.stringify({ game: g, key: r.key, d1: r.humanDeck, d2: r.cpuDeck, lv1: "human", lv2: r.pvp ? "human" : r.cpuLevel, winner: r.winner, steps: r.actions.length, turn: r.turns }));
   }
 }
@@ -157,15 +173,11 @@ if (losses.length) {
   console.log("CPU の負けた対戦（--log <key> で手順を表示）:");
   for (const l of losses) console.log(l);
 }
-if (nnOut) {
-  mkdirSync(nnOut, { recursive: true });
-  writeFileSync(join(nnOut, "features.json"), JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab }, null, 1));
-  const ids = new Uint16Array(idRows.length * CARD_SLOT_COUNT);
-  idRows.forEach((r, i) => ids.set(r, i * CARD_SLOT_COUNT));
-  writeFileSync(join(nnOut, "shard-0.ids"), new Uint8Array(ids.buffer));
-  const buf = new Float32Array(rows.length * (3 + FEATURE_DIM));
-  rows.forEach((row, i) => buf.set(row, i * (3 + FEATURE_DIM)));
-  writeFileSync(join(nnOut, "shard-0.f32"), new Uint8Array(buf.buffer));
+if (out) {
+  closeSync(out.f32);
+  closeSync(out.ids);
+  out.board.close();
+  writeFileSync(join(nnOut, "features.json"), JSON.stringify({ version: FEATURE_VERSION, columns: ["label", "game", "turn", ...FEATURE_NAMES], cardZones: CARD_ZONES, cardVocab, board: BOARD_SCHEMA }, null, 1));
   writeFileSync(join(nnOut, "shard-0.jsonl"), metas.map((m) => m + "\n").join(""));
-  console.log(`学習用の局面 ${rows.length} 行を ${nnOut} に書いた`);
+  console.log(`学習用の局面 ${rowCount} 行を ${nnOut} に書いた`);
 }

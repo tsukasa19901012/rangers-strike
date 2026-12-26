@@ -293,7 +293,6 @@ function applyAutomaticTurnEnd(
   nextState = applyTempDiscardAtTurnEnd(nextState, endingPlayerId);
   nextState = applyElectroBeamTurnEnd(nextState, endingPlayerId);
   nextState = applyOrochiTurnEnd(nextState, endingPlayerId);
-  nextState = openDragonHarley(nextState);
   // RS-234【ウイングペンタクト】: アバレキラーからコンビネーションした「WB」の M ユニットは撃破される。
   for (const id of wingPentactUnitsToDestroy(nextState, endingPlayerId)) {
     const leave = applyUnitLeave(nextState, id, "discard", endingPlayerId);
@@ -301,6 +300,9 @@ function applyAutomaticTurnEnd(
   }
   const keywordEnd = applyKeywordTurnEndEffects(nextState, endingPlayerId);
   nextState = clearEnemyTurnDamageFlag(keywordEnd.state, endingPlayerId);
+  // RS-288【ドラゴンハーレー】は、選ぶことのない効果でユニットが離れたあとの盤面で候補を決める。先に開くと、このあと捨札になる
+  // XG2-087 ゴールドプラチナムだけが候補に残り、選べるカードが無くなって対戦が止まっていた（2026-12-26 の自己対戦）。
+  nextState = openDragonHarley(nextState);
   // RS-371【マスキーリボン】の後半（相手が手札のユニットカードをラッシュエリアに出す。rules/legend1/set6AuditFixes.ts）。
   nextState = applySet6TurnEnd(nextState, endingPlayerId);
   return { state: nextState, logs: keywordEnd.logs };

@@ -271,6 +271,33 @@ describe("RS-288 守護獣ドラゴンシーザー（出典: atwiki/page-99）",
     s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "B3K:m3000" });
     expect(zoneIds(s, "player2", "discard")).toContain("B3K:m3000");
   });
+
+  it("RS-288【ドラゴンハーレー】: ターンを終えるとき捨札になる XG2-087 だけが BP3000 なら、選択を開かずにターンが終わる", () => {
+    // 先に選択を開いて、そのあと候補のゴールドプラチナムが捨札になり、選べる手が無くなって対戦が止まっていた（2026-12-26 の自己対戦）。
+    let s = specState(["RS-288", "XG2-087"], {
+      phase: "battle",
+      player1: { rush: [inst("RS-288", "dc")], battle: [inst("XG2-087", "gp")] },
+    });
+    s = act(s, { type: "end_phase", playerId: "player1" });
+    expect(zoneIds(s, "player1", "discard")).toContain("XG2-087:gp");
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(legal(s).length).toBeGreaterThan(0);
+    expect(s.activePlayer).toBe("player2");
+  });
+
+  it("RS-288【ドラゴンハーレー】: XG2-087 が捨札になっても、ほかに BP3000 のユニットがいればそれを選ぶ", () => {
+    let s = specState(["RS-288", "XG2-087"], {
+      phase: "battle",
+      player1: { rush: [inst("RS-288", "dc")], battle: [inst("XG2-087", "gp")] },
+      player2: { battle: [inst("B3K", "m3000")] },
+    });
+    s.definitions["B3K"] = sUnit("B3K", { bp: 3000 });
+    s = act(s, { type: "end_phase", playerId: "player1" });
+    expect(s.pendingEffectChoice?.validInstanceIds).toEqual(["B3K:m3000"]);
+    s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "B3K:m3000" });
+    expect(zoneIds(s, "player2", "discard")).toContain("B3K:m3000");
+    expect(s.activePlayer).toBe("player2");
+  });
 });
 
 describe("XG1-028 アバレンオージ（出典: atwiki/page-1665）", () => {

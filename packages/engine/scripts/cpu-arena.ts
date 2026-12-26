@@ -14,6 +14,7 @@ import { setPolicyEvaluator } from "../src/ai/simulation";
 import { createPolicyNet } from "../src/ai/policyNet";
 import { createValueNet, heuristicEvaluate, pickCpuAction, setCpuLevelOverrides, setEvalWeights, setValueEvaluator, type CpuLevelConfig, type EvalWeights } from "../src/ai/index";
 import type { CpuLevel } from "../src/ai/types";
+import { startBoardHistory } from "../src/history/boardHistory";
 import { createStarterGame } from "../src/verticalSlice/createStarterGame";
 import type { GameState, PlayerId } from "../src/types/game";
 import type { GameAction } from "../src/types/actions";
@@ -44,10 +45,14 @@ const weightsB = JSON.parse(arg("wb", "{}")) as Partial<EvalWeights>;
 const overA = JSON.parse(arg("oa", "{}")) as Partial<CpuLevelConfig>;
 const overB = JSON.parse(arg("ob", "{}")) as Partial<CpuLevelConfig>;
 // --nna / --nnb: その側の盤面評価に、学習した価値ネットワーク（scripts/nn/train.py の JSON）を使う。
-const loadNet = (flag: string) => {
+const needsHistory = { nna: false, nnb: false };
+const loadNet = (flag: "nna" | "nnb") => {
   const path = process.argv.includes(`--${flag}`) ? arg(flag, "") : "";
   if (!path) return null;
-  const net = createValueNet(JSON.parse(readFileSync(path, "utf8")));
+  const weights = JSON.parse(readFileSync(path, "utf8"));
+  // 盤面を再現できる入力の net（train_board.py）は、対戦の流れの記録が要る。
+  needsHistory[flag] = weights.board !== undefined;
+  const net = createValueNet(weights);
   // --nn-blend w: 手書き評価にネットの評価の w 倍を足す（0 / 省略でネットだけ）。
   const blend = Number(arg("nn-blend", "0"));
   return blend > 0 ? (s: GameState, p: PlayerId) => heuristicEvaluate(s, p) + blend * net.evaluate(s, p) : net.evaluate;
@@ -73,7 +78,8 @@ const policyB = loadPolicy("pb");
 const shard = Number(arg("shard", "0"));
 const shards = Number(arg("shards", "1"));
 
-const MAX_STEPS = 6_000;
+// 決着した試合は長くても 2,200 手ほど（11 万戦の実測）。それより長いのは、どちらも攻めきれずに続く試合なので打ち切る。
+const MAX_STEPS = 2_500;
 const maxMs = { A: 0, B: 0 };
 /** 1 手の時間の分布: [<100ms, 100ms〜, 1s〜, 5s〜, 20s〜] の手の数。 */
 const SLOW_BUCKETS = [100, 1_000, 5_000, 20_000];
@@ -93,6 +99,8 @@ function play(seed: number, deck1: string, deck2: string, aSeat: PlayerId): { wi
     seed,
     firstPlayer: seed % 2 === 0 ? "player1" : "player2",
   });
+  // 流れの記録つきの同じ盤面。記録の要る側だけに渡す（要らない側の思考時間に記録の分が入らないように）。
+  let withHistory = needsHistory.nna || needsHistory.nnb ? startBoardHistory(state) : null;
   const ms = { A: 0, B: 0 };
   for (let step = 0; step < MAX_STEPS; step++) {
     if (state.winner) {
@@ -104,12 +112,13 @@ function play(seed: number, deck1: string, deck2: string, aSeat: PlayerId): { wi
     if (actions.length === 0) break;
     const actor = actions[0]!.playerId;
     const side = actor === aSeat ? "A" : "B";
+    const seen = withHistory && needsHistory[side === "A" ? "nna" : "nnb"] ? withHistory : state;
     const t = performance.now();
     setEvalWeights(side === "A" ? weightsA : weightsB);
     setValueEvaluator(side === "A" ? netA : netB);
     setPolicyEvaluator(side === "A" ? policyA : policyB);
     setCpuLevelOverrides(side === "A" ? { [levelA]: overA } : { [levelB]: overB });
-    const picked = side === "A" ? pickA(state, actor, levelA) : pickB(state, actor, levelB);
+    const picked = side === "A" ? pickA(seen, actor, levelA) : pickB(seen, actor, levelB);
     const dt = performance.now() - t;
     ms[side] += dt;
     maxMs[side] = Math.max(maxMs[side], dt);
@@ -118,13 +127,22 @@ function play(seed: number, deck1: string, deck2: string, aSeat: PlayerId): { wi
     // SLOW_MOVE_MS: これより長くかかった手を 1 行ずつ標準エラーに書く（スマホで待たされる手を探す）。
     if (SLOW_MOVE_MS > 0 && dt >= SLOW_MOVE_MS) console.error(JSON.stringify({ slow: Math.round(dt), side, deck1, deck2, seed, step, turn: state.turn, phase: state.phase, action: picked?.type }));
     // アプリ（client-core の session）と同じく、選んだ手が適用できなければ他の合法手を順に試す。
+    let applied = picked;
     let result = picked && isLegalAction(state, picked) ? applyAction(state, picked) : null;
     for (const candidate of actions) {
       if (result?.ok) break;
-      if (candidate.playerId === actor) result = applyAction(state, candidate);
+      if (candidate.playerId === actor) {
+        applied = candidate;
+        result = applyAction(state, candidate);
+      }
     }
     if (!result?.ok) break;
     state = result.state;
+    if (withHistory) {
+      const same = applyAction(withHistory, applied!);
+      if (!same.ok) throw new Error(`the same move failed with history: ${JSON.stringify(applied)}`);
+      withHistory = same.state;
+    }
   }
   return { winner: null, steps: MAX_STEPS, ms };
 }

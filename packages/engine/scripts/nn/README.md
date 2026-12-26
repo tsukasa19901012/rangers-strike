@@ -106,7 +106,7 @@ python3 scripts/nn/check_data.py .cache/selfplay/run1
 - レベルは `--mix` で決めます。既定は `2:2=45,3:2=20,3:3=20,5:5=15`（Lv2 同士 45%、Lv3 と Lv2 が 20%、…）。
 - `--explore 0.03` で、3% の手を無作為な合法手にできます（似た局面ばかりになるのを防ぐ）。既定は 0 です。
 - 1 試合から `--positions`（既定 12）個の盤面を無作為に選び、両方のプレイヤーから見た行を書くので、1 試合 24 行になります。
-- 決着しなかった試合（6,000 手を超えたもの）は捨てます。
+- 決着しなかった試合（2,500 手を超えたもの）は捨てます。
 
 ## データの形式
 
@@ -135,6 +135,24 @@ python3 scripts/nn/train.py .cache/selfplay/run3 ... .cache/selfplay/run11 --arc
 
 `train.py --embed 16` で、カードごとに 16 次元のベクトルを学び、ゾーンごとに足して（1/sqrt(枠の数) 倍）特徴の後ろにつなぎます。`.ids` の無い run の行は、カードのベクトルが 0 のまま学習に入ります。`--embed-min`（既定 20）より少ない行にしか出ないカードは語彙に入れず、初めて見るカードと同じく 0 にします。書き出した JSON の `embed`（語彙と表）は `src/ai/valueNet.ts` が読み、`pack.py` も float16 にして詰めます。
 
+### 盤面を再現できる入力（2026-12-25〜）
+
+そのプレイヤーに見えている盤面を組み立て直せるだけの情報を、枠の上限なしで書きます（`src/ai/boardTokens.ts`。`selfplay.ts` は既定で書き、`--no-board` で止める。`replay-game-records.ts --nn-out` も書く）。行ごとに件数の違う並びなので、ファイルを分けてつなげています（すべて int16。件数だけ uint16）。
+
+| ファイル | 1 件の中身 |
+|---|---|
+| `shard-<k>.brn` | 行ごとの plain・field・events の件数（3 個） |
+| `shard-<k>.brp` | plain: `[置き場, カード]`。手札・捨札・山札の残り・知られている手札・一度公開されたカード・使ったカードなど 25 種類の置き場 |
+| `shard-<k>.brf` | field: 場・コマンド・常駐・重ねたカード 1 枚ずつの並び順・ホールド・行動済み・BP・SP・サイズ・乗っているビークルなどと、続いている効果 1 つずつ（1 ターンに 1 回の使用済み・このターンだけの変化） |
+| `shard-<k>.bre` | events: このターンと 1 つ前のターンの出来事。使ったカード・対象のカード・種類・どこからどこへ・フェイズ・順番・撃破されたか、を対象ごとに 1 件 |
+| `shard-<k>.brg` | globals: ダメージ・枚数・処理待ちの種類など（値は 100 倍） |
+
+- 列の意味は `features.json` の `board`（`BOARD_SCHEMA`）にあります。列や並びを変えたら `BOARD_VERSION` を上げてください。違う表のデータは混ぜられず、違う表で学習した重みは `createValueNet` が読みません。
+- 出来事は `src/history/boardHistory.ts` が、`startBoardHistory` で始めた盤面でだけ、操作ごとに書き足します（ふだんの対戦では持たない）。CPU の探索の中でも同じ中身になり、あっても CPU の選ぶ手は変わりません。
+- 出来事は件数で切りません。このターンと 1 つ前のターンの分を全部入れます（100 試合の実測で中央値 12〜13 件、99% が 38 件以下、最大 51 件）。
+- 相手の手札・山札・デッキレシピ、ウラ向きのカードの中身、山札の順番は入れません。相手が見えないまま選んだカードは「何かを選んだ」とだけ入ります。自分のウラ向きのパワーは本人にも見えないので、山札の残りと合わせて「どこかにあるカード」（`self_unseen`）に入れます。
+- `src/ai/boardTokens.test.ts` が、トークンから盤面を組み立て直して `viewFor` と同じになること、見えないカードを入れ替えてもトークンが変わらないことを確かめます。
+
 ## 学習する（Phase 3）
 
 ```sh
@@ -151,6 +169,22 @@ python3 scripts/nn/train.py .cache/selfplay/run1 --out .cache/nn/value-v1.json
 - `--run-weights 1,1,4` のように、run ごとに学習での重みを付けられます（run と同じ順）。新しい CPU の試合を重く見たいときに使います。run を 2 つ以上渡すと、最後に run ごとの検証 logloss も出します。
 - データは CPU のメモリに置き、バッチごとに GPU へ送ります。MPS は 1 つのテンソルに約 21 億要素までしか載らないので、以前は 500 万行を超えると落ちていました。
 - 2026-10-22 の value-v1（21.8 万試合、513 万行）は、MPS で 11 エポック約 100 秒でした。検証 logloss は 0.4145 で、手書き評価だけだと 0.5590 です。
+
+### 盤面を再現できる入力で学習する（train_board.py）
+
+```bash
+python3 scripts/nn/train_board.py .cache/selfplay/run20 .cache/selfplay/run16 .cache/selfplay/web --run-weights 1,1,4 --out .cache/nn/value-b1.json
+```
+
+- カードごとのベクトル（16 次元）を置き場ごとに足し、field・events は 1 件ずつ小さな 2 層のネットに通してから置き場・ターンごとに足して、特徴の後ろにつなぎます（`scripts/nn/board_net.py`）。
+- `.br*` の無い古い run も混ぜられます。カードの枠（`.ids`）だけを plain に直し、場の状態と出来事は「分からない」（`has_history` = 0）として読みます。
+- 書き出した JSON は `src/ai/valueNet.ts` が読み（`board`）、`cpu-arena.ts --nna` と `pack.py` にそのまま渡せます。対戦台は、この入力の重みを使う側にだけ流れの記録を渡します。
+- 計算を変えたら、学習側とゲーム側の一致を確かめてください（2026-12-25 の実測で logit の差は最大 1.2e-4、`pack.py` で詰めたあとは 1.6e-4）。
+
+```bash
+python3 scripts/nn/train_board.py <run> --out b.json --dump dump.json --epochs 3
+npx tsx scripts/nn/check_board.ts b.json dump.json
+```
 
 ## 対戦台で比べる（Phase 4）
 

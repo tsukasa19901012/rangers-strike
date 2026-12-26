@@ -1568,6 +1568,11 @@ export type GameState = {
    */
   rngState?: number;
   /**
+   * これまでの流れ（効果の履歴・公開したカード・使ったカード。価値ネットワークの入力用。history/boardHistory.ts）。
+   * startBoardHistory で始めたときだけ持つ。両プレイヤーの見えない情報を含むので、viewFor では渡さない。
+   */
+  boardHistory?: import("../history/boardHistory").BoardHistory;
+  /**
    * 効果で合体ユニットを出すとき、素材の組み合わせが2通り以上なら素材を選ぶ窓を開くプレイヤー（rules/fusionMaterialPick.ts）。
    * CPU 戦の人の側だけ（client-core の GameSession が入れる）。CPU と対人戦は入れず、これまで通り素材を自動で決める。
    */

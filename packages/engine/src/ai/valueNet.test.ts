@@ -7,6 +7,7 @@ import { VALUE_NET_V1 } from "./weights/valueNetV1";
 import { getCpuLevelConfig } from "./types";
 import { pickCpuAction } from "./index";
 import { CARD_ZONES } from "./cardSlots";
+import { BOARD_SCHEMA, EVENT_SCHEMA, FIELD_SCHEMA, FIELD_ZONES, GLOBAL_NAMES, PLAIN_SCALES, PLAIN_ZONES, type TokenColumn } from "./boardTokens";
 
 /** 隠れ層 1 つ（2 ユニット）の小さなネット。self_battle の列だけを見る。 */
 function tinyNet(): ValueNetWeights {
@@ -43,7 +44,66 @@ function tinyEmbedNet(): ValueNetWeights {
   };
 }
 
+/** 列の始まり（カード 1 次元・種類 1 次元のとき。カード・種類の列が先、残りが後）。 */
+function columnAt(schema: readonly TokenColumn[], name: string): number {
+  const vector = (c: TokenColumn) => c.type === "card" || c.type === "kind";
+  const ordered = [...schema.filter(vector), ...schema.filter((c) => !vector(c))];
+  let at = 0;
+  for (const c of ordered) {
+    if (c.name === name) return at;
+    at += c.type === "bits" ? c.names.length : "n" in c ? c.n : 1;
+  }
+  return at;
+}
+
+/**
+ * 盤面を再現できる入力の小さなネット。RS-508 のベクトルは 1 次元で値 2。出力は
+ * 自分のバトルエリアの RS-508 の和（plain）＋ 行動済みの RS-508 だけを数える field の和（2 層目まで通す）。
+ */
+function tinyBoardNet(): ValueNetWeights {
+  const row = (n: number, set: Record<number, number>) => Array.from({ length: n }, (_, i) => set[i] ?? 0);
+  const fieldIn = columnAt(FIELD_SCHEMA, "");
+  const acted = columnAt(FIELD_SCHEMA, "flags_a") + (FIELD_SCHEMA.find((c) => c.name === "flags_a") as { names: string[] }).names.indexOf("battle_acted");
+  const plainAt = FEATURE_DIM + GLOBAL_NAMES.length;
+  const fieldAt = plainAt + PLAIN_ZONES.length;
+  const inp = fieldAt + FIELD_ZONES.length + 2;
+  return {
+    featureVersion: FEATURE_VERSION,
+    mean: new Array(FEATURE_DIM).fill(0),
+    std: new Array(FEATURE_DIM).fill(1),
+    layers: [{ w: [row(inp, { [plainAt + PLAIN_ZONES.indexOf("self_battle")]: 1, [fieldAt + FIELD_ZONES.indexOf("self_battle")]: 1 })], b: [0] }],
+    board: {
+      schema: JSON.parse(JSON.stringify(BOARD_SCHEMA)),
+      vocab: ["RS-508"],
+      cardDim: 1,
+      cards: [[0], [2]],
+      kindDim: 1,
+      kinds: Array.from({ length: BOARD_SCHEMA.kindBuckets }, () => [0]),
+      // カード（2）＋ 行動済み（1）− 2 → 行動済みの RS-508 だけ 1、2 層目で 3 倍。
+      field: [{ w: [row(fieldIn, { 0: 1, [acted]: 1 })], b: [-2] }, { w: [[3]], b: [0] }],
+      events: [{ w: [row(columnAt(EVENT_SCHEMA, ""), {})], b: [0] }, { w: [[1]], b: [0] }],
+    },
+  };
+}
+
 describe("価値ネットワーク（valueNet）", () => {
+  it("盤面を再現できる入力: カードの和と、1 件ずつ 2 層に通した和を、置き場ごとに最初の層へ入れる", () => {
+    const net = createValueNet(tinyBoardNet());
+    const plain = PLAIN_SCALES[PLAIN_ZONES.indexOf("self_battle")]!;
+    expect(net.evaluate(board(0), "player1")).toBeCloseTo(0, 5);
+    expect(net.evaluate(board(2), "player1") / 5_000).toBeCloseTo(4 * plain, 5);
+    const s = board(2);
+    s.players.player1.battle[0]!.battleActed = true;
+    expect(net.evaluate(s, "player1") / 5_000).toBeCloseTo(4 * plain + 3 * BOARD_SCHEMA.fieldPoolScale, 5);
+    expect(net.evaluate(s, "player2")).toBeCloseTo(0, 5);
+  });
+
+  it("列の表が違う重みは読まない", () => {
+    const w = tinyBoardNet();
+    (w.board!.schema as { version: number }).version++;
+    expect(() => createValueNet(w)).toThrow("board schema");
+  });
+
   it("カード埋め込み: ゾーンのカードのベクトルを足して 1/sqrt(枠の数) 倍し、特徴の後ろにつなぐ", () => {
     const net = createValueNet(tinyEmbedNet());
     const slots = CARD_ZONES.find(([z]) => z === "self_battle")![1];
