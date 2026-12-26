@@ -43,6 +43,8 @@ describe("共有盤面: バイオロボの素材を、アイシー2体で両方�
       const cards = dialog(app).cards;
       expect(cards.map((c) => c.cardId).sort()).toEqual(["RS-128", "RS-128", "RS-129"]);
       expect(cards.filter((c) => c.caption === "自山札").map((c) => c.cardId).sort()).toEqual(["RS-128", "RS-129"]);
+      // Web の画面は、label があればそれを、なければカードのある場所を出す（apps/web-pocket MatchView.tsx）。
+      expect(cards.filter((c) => c.label === "自山札").map((c) => c.cardId).sort()).toEqual(["RS-128", "RS-129"]);
       expect(cards.find((c) => c.instanceId === FIELD_JET1)!.caption).toMatch(/^自ラッシ/);
       expect(app.view().gui && JSON.stringify(app.view())).toContain("1体捨札にします");
     });

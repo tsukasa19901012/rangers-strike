@@ -2435,7 +2435,7 @@ export class GuiMatch {
             rect,
             focused: index === this.dialogCursor,
             caption: clipLine(viewing ? viewNote : (sideCaption(at) ?? pickCaption(at)), fitTile),
-            ...(viewing || at.zone === "deck" || orderChoice ? { label: viewing ? viewNote : (sideCaption(at) ?? pickCaption(at)) } : {}),
+            ...(viewing || at.zone === "deck" || orderChoice || at.card.icyPhantomDeckIndex !== undefined ? { label: viewing ? viewNote : (sideCaption(at) ?? pickCaption(at)) } : {}),
             ...(viewing ? { note: viewNote } : {}),
             // The number a card got in a deck-bottom order choice (1 = upper, the last = the very bottom).
             ...(orderOf(item.id) > 0 ? { order: orderOf(item.id), note: clipLine(`${orderOf(item.id)}番目`, fitTile) } : {}),
