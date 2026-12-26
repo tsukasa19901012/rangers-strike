@@ -17,7 +17,8 @@ export type ZoneTransit =
   | { kind: "left"; zone: TransitZone; ownerId: PlayerId; card: CardInstance }
   | { kind: "entered_battle"; ownerId: PlayerId; card: CardInstance }
   | { kind: "left_battle"; ownerId: PlayerId; card: CardInstance }
-  | { kind: "power_count"; ownerId: PlayerId; count: number };
+  | { kind: "power_count"; ownerId: PlayerId; count: number }
+  | { kind: "enter_effects" | "enter_destroy"; ownerId: PlayerId; card: LeftCard };
 
 function note(state: GameState, added: ZoneTransit[]): GameState {
   return added.length === 0 ? state : { ...state, zoneTransits: [...(state.zoneTransits ?? []), ...added] };
@@ -31,6 +32,19 @@ export function noteLeftZone(state: GameState, ownerId: PlayerId, zone: TransitZ
 /** ownerId のユニットがバトルエリアに出た（「出たとき」の効果やバトルで、同じアクションの中で離れることがある）。 */
 export function noteEnteredBattle(state: GameState, ownerId: PlayerId, card: CardInstance): GameState {
   return note(state, [{ kind: "entered_battle", ownerId, card }]);
+}
+
+/**
+ * ownerId のユニットの「バトルエリアに出たとき」を発動させた（enter_effects）・「※これはバトルエリアに出たとき撃破される」を先に処理した
+ * （enter_destroy）。効果で出たユニットの受け皿（rules/effectEnteredBattle.ts）が、同じ処理を2度行わないために見る。
+ */
+export function noteEnterHandled(state: GameState, kind: "enter_effects" | "enter_destroy", ownerId: PlayerId, card: LeftCard): GameState {
+  return note(state, [{ kind, ownerId, card: { instanceId: card.instanceId, cardId: card.cardId } }]);
+}
+
+/** このアクションの間に noteEnterHandled の印が付いたか。 */
+export function enterHandled(state: GameState, kind: "enter_effects" | "enter_destroy", instanceId: string): boolean {
+  return (state.zoneTransits ?? []).some((t) => t.kind === kind && t.card.instanceId === instanceId);
 }
 
 /** ownerId のパワーゾーンの枚数が、アクションの途中でこの枚数になった（同じ処理の中でまた増減するとき。RK-169 の「8枚になったとき」）。 */
@@ -112,8 +126,11 @@ export function noteLeftBattle(state: GameState, ownerId: PlayerId, card: LeftCa
 export function enteredBattleAndLeft(before: GameState, after: GameState, ownerId: PlayerId): CardInstance[] {
   if (!after.zoneTransits) return [];
   const seen = new Set([...before.players[ownerId].battle, ...after.players[ownerId].battle].map((c) => c.instanceId));
+  // アクションの途中から比べるとき（ターンの終わり・モーフの置き換え）、その前に付いた印は数えない。
+  const earlier = new Set(before.zoneTransits);
   const out: CardInstance[] = [];
   for (const t of after.zoneTransits) {
+    if (earlier.has(t)) continue;
     if ((t.kind !== "entered_battle" && t.kind !== "left_battle") || t.ownerId !== ownerId || seen.has(t.card.instanceId)) continue;
     seen.add(t.card.instanceId);
     out.push(t.card);

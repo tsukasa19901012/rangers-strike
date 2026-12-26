@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy35x1xf2h",
+  "name": "対戦記録のデッキ（蜂女・マジブルー・大帝ラー・デウス）",
+  "source": "本番の対戦記録 custom:dmy35x1xf2h",
+  "entries": [
+    {
+      "cardId": "RK-177",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-203",
+      "count": 3
+    },
+    {
+      "cardId": "RS-205",
+      "count": 3
+    },
+    {
+      "cardId": "RS-209",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 1
+    },
+    {
+      "cardId": "RS-457",
+      "count": 3
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "RS-535",
+      "count": 3
+    },
+    {
+      "cardId": "RS-537",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "RS-637",
+      "count": 3
+    },
+    {
+      "cardId": "RS-674",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    }
+  ]
+}

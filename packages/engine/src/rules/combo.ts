@@ -947,6 +947,7 @@ export function resolveEnterBattleEffects(
  * 出たユニットが、出たときの処理の途中で場を離れていた（自分の効果で自分をラッシュエリアや手札に戻した等）ときの続き。
  * そのユニット自身の残りの処理（NC・JC・※）は行わないが、ほかのカードの「自軍ユニットがバトルエリアに出たとき」は
  * 出た時点で発動しているので解決する（R-RES-03・R-SIM-01）。
+ * 「出したユニットの効果は発動しない」カードで出たユニットにも使う（そのユニット自身の効果だけが発動しない）。
  * 2026-12-24 X の報告（12/15）: RS-203 で「獣」を得た RS-444 バトルケニアが【トロピカルダンス】で自分も戻すと、
  * RS-029【勇気の魔法】でコマンドをリリースできなかった。
  */
@@ -956,7 +957,8 @@ export function resolveAllyEnterTriggersAfterLeave(
   instanceId: string,
   resumeFrom: EnterBattleResumeFrom | undefined,
 ): ComboOutcome {
-  const card = findLeftCard(state, instanceId);
+  // 場にいるまま呼ばれるのは「出したユニットの効果は発動しない」カードで出たとき（rules/effectEnteredBattle.ts の othersOnly）。
+  const card = state.players[playerId].battle.find((c) => c.instanceId === instanceId) ?? findLeftCard(state, instanceId);
   if (!card || state.winner) return { state, logs: [] };
   const from = !resumeFrom || resumeFrom.startsWith("conditional") ? conditionalResumeIndex(resumeFrom) : Infinity;
   const ownBattle = isOwnBattlePhase(state, playerId);

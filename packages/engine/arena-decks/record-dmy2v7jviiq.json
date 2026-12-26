@@ -1,0 +1,75 @@
+{
+  "id": "record-dmy2v7jviiq",
+  "name": "対戦記録のデッキ（オメデトロフィー・ゴーゴーファイヤー・バイクル）",
+  "source": "本番の対戦記録 custom:dmy2v7jviiq",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-238",
+      "count": 3
+    },
+    {
+      "cardId": "RS-383",
+      "count": 1
+    },
+    {
+      "cardId": "RS-386",
+      "count": 1
+    },
+    {
+      "cardId": "RS-446",
+      "count": 2
+    },
+    {
+      "cardId": "RS-472",
+      "count": 2
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-060",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-067",
+      "count": 2
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy329da0n7",
+  "name": "対戦記録のデッキ（レッドファルコン・宏のオルゴール時計・オメデトロフィー）",
+  "source": "本番の対戦記録 custom:dmy329da0n7",
+  "entries": [
+    {
+      "cardId": "PR-019",
+      "count": 3
+    },
+    {
+      "cardId": "RK-012",
+      "count": 3
+    },
+    {
+      "cardId": "RM-017",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-058",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 2
+    }
+  ]
+}

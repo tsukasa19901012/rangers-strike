@@ -1,0 +1,91 @@
+{
+  "id": "shared-3qRygDkd",
+  "name": "自作デッキ",
+  "source": "共有デッキ /?d=3qRygDkd",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
+      "cardId": "PK-004",
+      "count": 2
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 1
+    },
+    {
+      "cardId": "SX-009",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-040",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-045",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-049",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 1
+    }
+  ]
+}

@@ -1847,7 +1847,16 @@ export type GameState = {
    * 効果でラッシュエリアからバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」の効果を、
    * その効果の処理を終えてから、出た順に発動させる待ち行列（rules/effectEnteredBattle.ts。2026-12-12 利用者決定）。
    */
-  effectEnteredBattleQueue?: Array<{ playerId: PlayerId; instanceId: string; battleBeforeEnterInstanceIds: string[]; resumeFrom?: EnterBattleResumeFrom }>;
+  effectEnteredBattleQueue?: Array<{
+    playerId: PlayerId;
+    instanceId: string;
+    battleBeforeEnterInstanceIds: string[];
+    resumeFrom?: EnterBattleResumeFrom;
+    /** 「出したユニットの効果は発動しない」: ほかのカードの「自軍ユニットがバトルエリアに出たとき」だけを発動させる。 */
+    othersOnly?: boolean;
+  }>;
+  /** 待ち行列のユニットのうち、「※これはバトルエリアに出たとき撃破される」を出した直後に処理済みのもの（rules/destroyOnEnterBattle.ts）。 */
+  enterDestroyDoneIds?: string[];
   promoPendingTriggers?: Array<{ kind: string; playerId: PlayerId; sourceInstanceId: string; phasePlayerId: PlayerId; data?: Readonly<Record<string, unknown>> }>;
   /** RK-153【車両強奪】で選ばれたユニット（次の相手のスタートフェイズに戻せない。rules/rk/rk8UnitEffects.ts）。 */
   rk8Seized?: Array<{ playerId: PlayerId; instanceId: string }>;
