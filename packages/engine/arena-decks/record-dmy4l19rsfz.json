@@ -1,0 +1,71 @@
+{
+  "id": "record-dmy4l19rsfz",
+  "name": "対戦記録のデッキ（オーレンジャーロボ・スカイフェニックス・グランタウラス）",
+  "source": "本番の対戦記録 custom:dmy4l19rsfz",
+  "entries": [
+    {
+      "cardId": "RS-142",
+      "count": 3
+    },
+    {
+      "cardId": "RS-143",
+      "count": 3
+    },
+    {
+      "cardId": "RS-144",
+      "count": 3
+    },
+    {
+      "cardId": "RS-145",
+      "count": 3
+    },
+    {
+      "cardId": "RS-146",
+      "count": 2
+    },
+    {
+      "cardId": "RS-147",
+      "count": 2
+    },
+    {
+      "cardId": "RS-203",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-610",
+      "count": 3
+    },
+    {
+      "cardId": "RS-674",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-024",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-046",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    }
+  ]
+}

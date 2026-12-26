@@ -7,7 +7,7 @@ import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
 import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import { recordReveal } from "./revealNotice";
-import { deckLookChoice, openDeckLook, skipDeckLook } from "./deckLook";
+import { deckLookChoice, openDeckLook, openDeckLookShuffled, shuffledForDecline, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
 import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
@@ -2067,7 +2067,7 @@ export function startOnRushDeckResidentChoice(
       );
     })
     .map((c) => c.instanceId);
-  if (valid.length === 0) return player.deck.length > 0 ? openDeckLook(state, params, params.sourceCardId) : null;
+  if (valid.length === 0) return player.deck.length > 0 ? openDeckLookShuffled(state, params, params.sourceCardId) : null;
   return openEffectChoice(state, {
     ...params,
     kind: "scry_keep_one",
@@ -2129,9 +2129,8 @@ export function startDeckJointComboSearch(
     effectId: string;
     sourceCardId: string;
     phasePlayerId: PlayerId;
-    optional?: boolean;
   },
-): GameState | null {
+): GameState {
   const player = state.players[params.playerId];
   const valid = player.deck
     .filter((c) => {
@@ -2139,16 +2138,16 @@ export function startDeckJointComboSearch(
       return cn === "L" || cn === "R";
     })
     .map((c) => c.instanceId);
-  if (valid.length === 0) return null;
-  return openEffectChoice(state, {
+  // 発動するかを先に聞き（rules/revealGate.ts）、発動したら、選べるカードがなくても山札をシャッフルする。
+  return openEffectChoice(state, gateReveal({
     ...params,
     kind: "scry_keep_one",
     validInstanceIds: valid,
     viewedInstanceIds: valid,
     unitDestination: "rush",
     selectCount: 1,
-    optional: params.optional ?? true,
-  });
+    optional: true,
+  }));
 }
 
 /** RS-106 ジュウクンドー: 敵ラッシュユニットを複数選択（印刷BP合計 ≤ 予算）。 */
@@ -3179,9 +3178,10 @@ function applyPostHoldContinuation(
   if (pending.effectId === "castoff_hold_command") {
     const continued = continueCastoffAfterHold(state, pending);
     if (continued) return { state: continued, done: true };
-    // 出せるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。閉じたら効果の続きへ。
+    // 出せるカードがなくても、山札をシャッフルして山札を見る窓を開く（rules/deckLook.ts）。閉じたら効果の続きへ。
     const look = deckLookChoice(state, pending, pending.sourceCardId);
-    if (look) return { state: { ...state, pendingEffectChoice: { ...look, resumeChoice: pending.resumeChoice }, activePlayer: look.playerId }, done: true };
+    const owner = state.players[pending.playerId];
+    if (look) return { state: { ...state, ...updatePlayer(state, pending.playerId, { ...owner, deck: shuffleDeck(owner.deck) }), pendingEffectChoice: { ...look, resumeChoice: pending.resumeChoice }, activePlayer: look.playerId }, done: true };
   }
   let nextState = state;
   if (pending.effectId === "shift_up" && pending.sourceInstanceId) {
@@ -3334,6 +3334,8 @@ export function skipEffectChoice(state: GameState, playerId: PlayerId): ChoiceOu
   if (pending.playerId !== playerId) return { error: "wrong_player" };
   const deckLook = skipDeckLook(state, playerId);
   if (deckLook) return deckLook;
+  // 「その後、山札をシャッフルする」: 山札を見たら、選ばなくてもシャッフルする（rules/deckLook.ts）。
+  state = shuffledForDecline(state);
   if (pending.pickThenDeckOrder) {
     return {
       state: closeWithDeckOrder(state, pending, pending.processedInstanceIds ?? [], pending.pickThenDeckOrder),
@@ -4374,7 +4376,7 @@ export function applyEffectChoiceSelect(
           return { state: deckChoice };
         }
         // 山札に同じ名前のカードがない: 山札を見るだけの窓を開く（rules/deckLook.ts）。
-        return finishChoice(openDeckLook(cleared, pending, pending.sourceCardId), pending, selectedName);
+        return finishChoice(openDeckLookShuffled(cleared, pending, pending.sourceCardId), pending, selectedName);
       }
       if (pending.unitDestination === "vehicle_battle_without_ride") {
         const located = findCardOwner(state, instanceId);

@@ -211,13 +211,13 @@ describe("RK-156 マシンデンバード", () => {
   });
 
   it("RK-156: 選んだカードは手札に加わる（出典: atwiki/page-680「自分の手札に加えてもよい」）", () => {
-    const s = settle(pick(returned(), "RK-151:d4"));
+    const s = settle(pick(confirm(returned()), "RK-151:d4"));
     expect(zoneOf(s, "player1", "RK-151:d4")).toBe("hand");
     expect(s.players.player1.deck).toHaveLength(4);
   });
 
   it("RK-156: その後、山札をシャッフルする（敵軍 RK-132 闘鬼【妻子のバックアップ】が発動できる）（出典: atwiki/page-680「その後、山札をシャッフルする」・RK-132 本文「敵軍山札がシャッフルされたとき」）", () => {
-    const s = settle(pick(returned(true, { rush: [heldUnit("RK-132", "tk")] }), "RK-151:d4"));
+    const s = settle(pick(confirm(returned(true, { rush: [heldUnit("RK-132", "tk")] })), "RK-151:d4"));
     expectChoiceFrom(s, "player2", "RK-132");
   });
 

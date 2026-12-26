@@ -81,7 +81,7 @@ function gogoChange(): GameState {
   });
   s = { ...s, fusionPickPlayers: ["player1", "player2"] };
   s = G.enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
-  s = G.enter(G.passEntry(G.resolveAll(s)), "XG5-009:d");
+  s = G.enter(G.passEntry(G.resolveAll(G.skip(s))), "XG5-009:d");
   return G.pick(s, "XG5-006:robo");
 }
 

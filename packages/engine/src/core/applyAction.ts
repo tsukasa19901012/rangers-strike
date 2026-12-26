@@ -2456,7 +2456,8 @@ function applyActionCore(
         return countered;
       }
       // RK-252 変身音叉 音角: 「このカードを使用するためにホールドしたコマンド」を記録する（rules/rk/rk12UnitEffects.ts）。
-      nextState = { ...nextState, rk12OpPaid: { instanceId: pending.sourceInstanceId, commandIds: paidIds } };
+      // プリズムパワーで2つホールドしたときは印を付ける（SX-008 トリロジーは2つのカテゴリを見ない。rules/promo/promo2Effects.ts）。
+      nextState = { ...nextState, rk12OpPaid: { instanceId: pending.sourceInstanceId, commandIds: paidIds, ...(pending.prismSubstitute ? { prism: true } : {}) } };
       return applyAction(
         nextState,
         {
@@ -2514,8 +2515,11 @@ function applyActionCore(
       }
       // RS-325【マジチケット】（rules/legend1/set5NamedEffects.ts）: 手札から使うのと同じ解決（play_operation）に通す。
       if (state.phase !== "rush") return fail("wrong_phase");
-      const staged = stageMagiTicket(state, playerId, action.instanceId);
-      if (!staged) return fail("card_not_in_command");
+      const stagedTicket = stageMagiTicket(state, playerId, action.instanceId);
+      if (!stagedTicket) return fail("card_not_in_command");
+      // 使用のためにホールドしたコマンドはない（atwiki/page-485 Q8）。同じカードを前に手札から使ったときの支払いの記録を見ないように消す
+      // （前の記録が残っていると、SX-008 トリロジー・RM-015 などが前にホールドしたコマンドで効果を発動していた）。
+      const staged = { ...stagedTicket, rk12OpPaid: undefined };
       const played = playMagiTicketOperation(staged, {
         playerId,
         instanceId: action.instanceId,
@@ -3909,7 +3913,8 @@ function applyActionCore(
           const skipped = applyActionCore(revealed.state, { type: "skip_effect_choice", playerId }, { trustLegality: true });
           // 「自軍山札を見て…」は、選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
           if (!skipped.ok || !skipped.state || !hasDeckLookText(state, pending.sourceCardId)) return skipped;
-          return { ...skipped, state: openDeckLook(skipped.state, pending, pending.sourceCardId) };
+          // 見送りの続きでターンが進んでいることがある（「ターンを終えるとき」に撃破された RK-292 等）ので、今のターンの持ち主を渡す。
+          return { ...skipped, state: openDeckLook(skipped.state, { ...pending, phasePlayerId: turnPlayerOf(skipped.state) }, pending.sourceCardId) };
         }
         if (revealed) return ok(revealed.state, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
       }

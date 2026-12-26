@@ -27,6 +27,7 @@ import {
   cardIn,
   chaseTargets,
   choiceIds,
+  confirm,
   damageOf,
   deckCards,
   enter,
@@ -244,7 +245,7 @@ describe("RM-024 高次元戦闘車ギャビオン", () => {
   });
 
   it("RM-024:【搭載】— 選んだカードは山札をシャッフルした後で山札の上に戻る（山札の枚数は変わらない）（出典: atwiki/page-839「その後、山札をシャッフルし、選んだカードを山札の上に戻す」）", () => {
-    const s = resolveAll(pick(rushed(), "RM-023:sc"));
+    const s = resolveAll(pick(confirm(rushed()), "RM-023:sc"));
     expect(s.players.player1.deck[0]?.instanceId).toBe("RM-023:sc");
     expect(s.players.player1.deck).toHaveLength(DECK.length);
     expect(zoneOf(s, "player1", "RM-024:h")).toBe("rush");

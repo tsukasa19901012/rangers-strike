@@ -15,7 +15,7 @@ import { isVehicleNow } from "../unitNow";
  * - `applyRm2AfterAction`: RM-026 の「その後、選んだビークルをパワーゾーンに送る」の続き（チェイスの選択の後。core/applyAction.ts）。
  * 継続効果の判定（RM-023・RM-029 の※）は rules/rm/rm2Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
-import { lookCtx, openDeckLook } from "../deckLook";
+import { gateReveal } from "../revealGate";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
@@ -271,8 +271,8 @@ CHOICE_RESOLVERS[SCOOPER_DISCARD_EFFECT_ID] = (state, playerId, instanceId) => {
 // ---------------------------------------------------------------------------
 // RM-024 高次元戦闘車ギャビオン【搭載】（ラッシュしたとき）
 // 「次の効果を発動できる⇒自軍山札を見て、特徴「車両」を持つSユニットのカードを1枚選び、相手に見せる。その後、山札をシャッフルし、選んだカードを
-//  山札の上に戻す。」（atwiki/page-839）。選ぶのはカードの種類がユニットで印刷のサイズが S、印刷の特徴に「車両」を持つカード。選ぶことが発動の宣言
-//  （見送れば何もしない）。
+//  山札の上に戻す。」（atwiki/page-839）。選ぶのはカードの種類がユニットで印刷のサイズが S、印刷の特徴に「車両」を持つカード。発動するかを
+//  先に聞き（rules/revealGate.ts）、発動したら選べるカードがなくてもシャッフルする。
 
 const GAVION_EFFECT_ID = "rm024_tousai";
 
@@ -283,10 +283,8 @@ function applyGavion(state: GameState, ctx: GrantKeywordContext): GrantKeywordRe
       return d?.type === "unit" && unitSizeOf(state.definitions, c) === "S" && (d.features ?? []).includes("車両");
     })
     .map((c) => c.instanceId);
-  // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts。発動しないこともできるので、シャッフルはしない）。
-  if (ids.length === 0) return { state: openDeckLook(state, lookCtx(ctx), "RM-024"), detail: "rm024:no_targets" };
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "RM-024"), effectId: GAVION_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
+    state: openAfter(state, gateReveal({ ...base(ctxBase(ctx), "RM-024"), effectId: GAVION_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true })),
     detail: GAVION_EFFECT_ID,
   };
 }
@@ -300,7 +298,7 @@ CHOICE_RESOLVERS[GAVION_EFFECT_ID] = (state, playerId, instanceId) => {
   next = patchPlayer(next, playerId, (p) => ({ ...p, deck: [card, ...p.deck] }));
   return { state: proceed(next, pending), log: logFor(state, playerId, "RM-024", `${GAVION_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`) };
 };
-CHOICE_SKIPPERS[GAVION_EFFECT_ID] = simpleSkip();
+CHOICE_SKIPPERS[GAVION_EFFECT_ID] = simpleSkip((s, pending) => (pending.revealGate ? s : shuffleDeck(s, pending.playerId)));
 
 // ---------------------------------------------------------------------------
 // RM-025 宇宙刑事シャリバン【シャリバンクラッシュ】（RC）

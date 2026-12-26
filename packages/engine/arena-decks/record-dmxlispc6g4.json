@@ -1,6 +1,6 @@
 {
   "id": "record-dmxlispc6g4",
-  "name": "対戦記録のデッキ（仮面ライダーガイ・ライドシューター・仮面ライダーカリス）",
+  "name": "対戦記録のデッキ（仮面ライダーカリス・ドラゴンレンジャー・ゲキブルー）",
   "source": "本番の対戦記録 custom:dmxlispc6g4",
   "entries": [
     {
@@ -8,32 +8,12 @@
       "count": 2
     },
     {
-      "cardId": "RK-038",
-      "count": 3
-    },
-    {
-      "cardId": "RK-039",
-      "count": 1
-    },
-    {
-      "cardId": "RK-043",
-      "count": 3
-    },
-    {
       "cardId": "RK-066",
-      "count": 1
-    },
-    {
-      "cardId": "RK-112",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RK-127",
       "count": 3
-    },
-    {
-      "cardId": "RK-284",
-      "count": 1
     },
     {
       "cardId": "RM-019",
@@ -41,6 +21,14 @@
     },
     {
       "cardId": "RM-020",
+      "count": 2
+    },
+    {
+      "cardId": "RM-057",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
       "count": 2
     },
     {
@@ -56,6 +44,14 @@
       "count": 3
     },
     {
+      "cardId": "RS-428",
+      "count": 1
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
       "cardId": "RS-505",
       "count": 2
     },
@@ -68,8 +64,8 @@
       "count": 2
     },
     {
-      "cardId": "RS-600",
-      "count": 1
+      "cardId": "RS-549",
+      "count": 2
     },
     {
       "cardId": "XG1-083",
@@ -81,10 +77,6 @@
     },
     {
       "cardId": "XG4-033",
-      "count": 2
-    },
-    {
-      "cardId": "XG4-097",
       "count": 2
     },
     {

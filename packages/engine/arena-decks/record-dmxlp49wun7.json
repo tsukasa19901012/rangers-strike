@@ -4,16 +4,16 @@
   "source": "本番の対戦記録 custom:dmxlp49wun7",
   "entries": [
     {
+      "cardId": "BK-018",
+      "count": 2
+    },
+    {
       "cardId": "RK-055",
       "count": 3
     },
     {
       "cardId": "RK-066",
       "count": 3
-    },
-    {
-      "cardId": "RM-017",
-      "count": 2
     },
     {
       "cardId": "RS-204",
@@ -36,6 +36,10 @@
       "count": 1
     },
     {
+      "cardId": "RS-605",
+      "count": 2
+    },
+    {
       "cardId": "RS-666",
       "count": 3
     },
@@ -44,8 +48,12 @@
       "count": 1
     },
     {
-      "cardId": "XG2-067",
+      "cardId": "XG1-089",
       "count": 1
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 2
     },
     {
       "cardId": "XG4-009",
@@ -61,19 +69,11 @@
     },
     {
       "cardId": "XG5-052",
-      "count": 3
-    },
-    {
-      "cardId": "XG5-081",
       "count": 2
     },
     {
       "cardId": "XG7-067",
       "count": 3
-    },
-    {
-      "cardId": "XP-026",
-      "count": 2
     }
   ]
 }

@@ -1,0 +1,43 @@
+{
+  "id": "record-dmy4alc6amo",
+  "name": "対戦記録のデッキ（ナナシ連中・デネブ・プリズムパワー）",
+  "source": "本番の対戦記録 custom:dmy4alc6amo",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-010",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-617",
+      "count": 3
+    },
+    {
+      "cardId": "RS-619",
+      "count": 3
+    },
+    {
+      "cardId": "RS-621",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-033",
+      "count": 16
+    },
+    {
+      "cardId": "XG4-004",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-031",
+      "count": 3
+    }
+  ]
+}

@@ -11,7 +11,8 @@ import { fieldNamedTextLive } from "./namedTextLive";
 import { isUnitNow } from "./unitNow";
 import { allCategorySetsMatch } from "./categoryMatch";
 import { fieldUnitsNow, isSmallUnitOnField } from "./unitNow";
-import { deckLookChoice, lookCtx, openDeckLook } from "./deckLook";
+import { deckLookChoice, lookCtx, openDeckLookShuffled } from "./deckLook";
+import { gateReveal } from "./revealGate";
 import { shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import type { GrantKeywordContext, GrantKeywordResult } from "../dsl/grantKeyword";
@@ -950,12 +951,12 @@ const WANPA_POT = "wanpa_pot";
  * ルール: R-ERR-XG4-004 — 自軍山札を見て特徴「戦闘員」を持つカードを2枚まで選び、自軍ラッシュエリアに
  * 出してもよい。その後、山札をシャッフルする（戦闘員がなければ0枚として続行: atwiki/page-2069 Q1）。
  */
-function beginWanpaPot(state: GameState, ctx: GrantKeywordContext): GameState | null {
+function beginWanpaPot(state: GameState, ctx: GrantKeywordContext): GameState {
   const valid = state.players[ctx.playerId].deck
     .filter((c) => (getDefinition(state.definitions, c.cardId)?.features ?? []).includes("戦闘員"))
     .map((c) => c.instanceId);
-  if (valid.length === 0) return null;
-  return openEffectChoice(state, {
+  // 発動するかを先に聞き（rules/revealGate.ts）、発動したら、選ばなくても・選べるカードがなくても山札をシャッフルする。
+  return openEffectChoice(state, gateReveal({
     playerId: ctx.playerId,
     effectId: WANPA_POT,
     sourceCardId: ctx.sourceCardId,
@@ -964,9 +965,9 @@ function beginWanpaPot(state: GameState, ctx: GrantKeywordContext): GameState | 
     kind: "scry_keep_one",
     validInstanceIds: valid,
     viewedInstanceIds: valid,
-    selectCount: Math.min(2, valid.length),
+    selectCount: Math.max(1, Math.min(2, valid.length)),
     optional: true,
-  });
+  }, true));
 }
 
 function finishWanpaPot(
@@ -2097,7 +2098,7 @@ export function tryErrataCardEffect(
     case "RS-349::deck_to_hand": {
       const next = beginAddressBook(state, ctx);
       // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
-      return next ? { state: next, detail: ADDRESS_BOOK } : { state: openDeckLook(state, lookCtx(ctx), ctx.sourceCardId), detail: `${ADDRESS_BOOK}:no_targets` };
+      return next ? { state: next, detail: ADDRESS_BOOK } : { state: openDeckLookShuffled(state, lookCtx(ctx), ctx.sourceCardId), detail: `${ADDRESS_BOOK}:no_targets` };
     }
     case "RK-146::denebukyandei": {
       const next = openDenebCandyFor(
@@ -2112,9 +2113,7 @@ export function tryErrataCardEffect(
       return { state: next, detail: DENEB_CANDY };
     }
     case "XG4-004::wanpano": {
-      const next = beginWanpaPot(state, ctx);
-      // 選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
-      return next ? { state: next, detail: WANPA_POT } : { state: openDeckLook(state, lookCtx(ctx), ctx.sourceCardId), detail: `${WANPA_POT}:none` };
+      return { state: beginWanpaPot(state, ctx), detail: WANPA_POT };
     }
     case "XG2-014::chikara_chikara": {
       const next = beginKiryoku(state, ctx);

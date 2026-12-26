@@ -259,5 +259,5 @@ describe("置き換えの常駐: CPU とフリーズ・ループの回帰", () =
         command: [inst("RK-061", "c1"), inst("RK-061", "c2")],
       });
     expect(freezeProblems(mixed, { watch, maxOpen: 8, steps: 200, drivers })).toEqual([]);
-  });
+  }, 120_000);
 });

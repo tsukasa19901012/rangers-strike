@@ -1,11 +1,11 @@
 {
   "id": "record-dmxt4s2ceo3",
-  "name": "対戦記録のデッキ（仮面ライダー電王SF・スーパー戦隊アドレスブック・ディケイドライバー）",
+  "name": "対戦記録のデッキ（レッドファルコン・スーパー戦隊アドレスブック・ディケイドライバー）",
   "source": "本番の対戦記録 custom:dmxt4s2ceo3",
   "entries": [
     {
       "cardId": "PR-019",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RK-012",
@@ -13,7 +13,7 @@
     },
     {
       "cardId": "RK-066",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-146",
@@ -29,10 +29,6 @@
     },
     {
       "cardId": "RS-356",
-      "count": 2
-    },
-    {
-      "cardId": "RS-585",
       "count": 2
     },
     {
@@ -66,6 +62,10 @@
     {
       "cardId": "XG3-083",
       "count": 3
+    },
+    {
+      "cardId": "XP-026",
+      "count": 2
     }
   ]
 }
