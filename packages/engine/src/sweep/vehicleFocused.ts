@@ -146,6 +146,7 @@ function runFocused(d: CardDefinition, hits: Set<string>, covered: Set<string>) 
           break;
         }
         if (actions.length === 0) break;
+        if (state.pendingEffectChoice?.sourceCardId === d.id) covered.add(d.id);
         // 山札を見るだけの窓（rules/deckLook.ts）は閉じるだけなので、乱数も手数も使わずに閉じる（乱数の進み方を変えない）。
         if (state.pendingEffectChoice?.effectId === DECK_LOOK_EFFECT_ID) {
           const closed = applyAction(state, actions[0]!);
@@ -154,7 +155,6 @@ function runFocused(d: CardDefinition, hits: Set<string>, covered: Set<string>) 
           step--;
           continue;
         }
-        if (state.pendingEffectChoice?.sourceCardId === d.id) covered.add(d.id);
         const vehicles = fieldVehicles(state);
         for (const a of actions) {
           if (!TARGETING.test(a.type)) continue;
