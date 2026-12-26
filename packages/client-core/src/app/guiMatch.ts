@@ -2375,8 +2375,9 @@ export class GuiMatch {
       const viewNoteOf = (id: string) => (anyPickable || noAnswer || deckLook.has(id) ? "対象外" : "選択対象");
       // 選べるカードの下: 山札から選ぶ窓（「自軍山札を見て…を選び」）は「選択可能」、山札に戻す順番の窓は「選択対象」、
       // ほかはカードのある場所（自バトル など）。
-      const pickCaption = (at: { player: string; zone: string }) =>
-        orderChoice ? "選択対象" : at.zone === "deck" ? "選択可能" : `${at.player === HUMAN ? "自" : "敵"}${zoneLabel(at.zone)}`;
+      // デンジ犬アイシーで山札から補う素材（engine rules/legend1/icyLastResort.ts。手続きの間だけラッシュエリアに置いてある）は「自山札」。
+      const pickCaption = (at: { player: string; zone: string; card: { icyPhantomDeckIndex?: number } }) =>
+        at.card.icyPhantomDeckIndex !== undefined ? "自山札" : orderChoice ? "選択対象" : at.zone === "deck" ? "選択可能" : `${at.player === HUMAN ? "自" : "敵"}${zoneLabel(at.zone)}`;
       // 自軍と敵軍の山札のカードが1つの窓に並ぶとき（RS-387 の山札の下に戻す順番など）は、山札のカードの下に「自山札」「敵山札」
       // （2026-12-02 XG2-048 の横展開）。片方だけなら窓の題が「（敵軍山札のカード）」などと言う。
       const deckSides = new Set(cardItems.map((i) => locateInstance(state, i.id)).filter((at) => at?.zone === "deck").map((at) => at!.player));

@@ -2475,7 +2475,8 @@ function applyActionCore(
       if (state.pendingCommandPayment.playerId !== playerId) {
         return fail("no_pending_payment");
       }
-      const payer = state.players[playerId];
+      // 選んだ合体の素材（rules/fusionMaterialPick.ts）は、やめたラッシュのもの。残すと、その素材が場を離れたあとラッシュできなくなる。
+      const { fusionMaterialPick: _pick, ...payer } = state.players[playerId];
       let cancelled: GameState = {
         ...state,
         pendingCommandPayment: undefined,

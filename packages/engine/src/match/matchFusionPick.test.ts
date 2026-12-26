@@ -187,6 +187,45 @@ describe("対人戦の合体の素材を選ぶ窓（2026-12-16「対人戦にも
     expect(m.game!.pendingEffectChoice?.effectId).not.toBe("fusion_material_pick");
   });
 
+  // 2026-12-26 の報告（?s=MrWobbMk、バイオロボの素材をアイシー2体で補う組み合わせを選べない）: 対人戦でも選べる。
+  it("アイシー（RS-359）で補える山札のカードも窓に並び、選べる。相手の画面には、山札に何があるかを見せない", () => {
+    const deps = makeDeps();
+    const m = started(deps);
+    const deck = [inst("RS-110", "x"), inst("RS-128", "d1"), inst("RS-129", "d2"), inst("RS-110", "y")];
+    useBoard(m, {
+      ...rushBoard({
+        hand: [inst("RS-127", "bio")],
+        rush: [inst("RS-128", "f1"), inst("RS-359", "i1"), inst("RS-359", "i2")],
+        deck,
+        command: releasedCat("OT", 1),
+        power: powerCards(7),
+      }),
+      fusionPickPlayers: ["player1", "player2"],
+    });
+    const { action: open } = viewAction(m, "player1", deps, (a) => a.type === "pick_fusion_materials");
+    expect(send(m, "player1", deps, open)).toEqual({ ok: true });
+    expect([...m.game!.pendingEffectChoice!.validInstanceIds].sort()).toEqual(["RS-128:d1", "RS-128:f1", "RS-129:d2"]);
+    const mine = matchView(m, "player1", deps).view!.state;
+    expect(mine.players.player1.rush.map((c) => c.cardId)).toEqual(["RS-128", "RS-359", "RS-359", "RS-128", "RS-129"]);
+    // 山札の何枚目だったかは、本人にも見せない。
+    expect(mine.players.player1.rush.filter((c) => c.icyPhantomDeckIndex !== undefined).map((c) => c.icyPhantomDeckIndex)).toEqual([0, 0]);
+    const theirs = matchView(m, "player2", deps).view!;
+    expect(theirs.state.players.player1.rush.map((c) => c.cardId)).toEqual(["RS-128", "RS-359", "RS-359"]);
+    expect(theirs.state.players.player1.deck).toHaveLength(deck.length);
+    expect(JSON.stringify([theirs.state, theirs.revealedCards, Object.keys(theirs.state.definitions)])).not.toContain("RS-129");
+    for (const id of ["RS-128:d1", "RS-129:d2"]) {
+      const { action } = viewAction(m, "player1", deps, (a, real) => a.type === "resolve_effect_choice" && real(a.instanceId) === id);
+      expect(send(m, "player1", deps, action)).toEqual({ ok: true });
+    }
+    const { action: confirm } = viewAction(m, "player1", deps, (a) => a.type === "confirm_effect_choice");
+    expect(send(m, "player1", deps, confirm)).toEqual({ ok: true });
+    const { action: pay } = viewAction(m, "player1", deps, (a) => a.type === "resolve_command_payment");
+    expect(send(m, "player1", deps, pay)).toEqual({ ok: true });
+    expect(zoneOf(m.game!, "player1", "RS-127:bio")).toBe("rush");
+    expect(zoneOf(m.game!, "player1", "RS-128:f1")).toBe("rush");
+    for (const id of ["RS-359:i1", "RS-359:i2", "RS-128:d1", "RS-129:d2"]) expect(zoneOf(m.game!, "player1", id)).toBe("discard");
+  });
+
   it("操作番でない人の表示には「素材を選ぶ」は入らず、送っても通らない", () => {
     const deps = makeDeps();
     const m = started(deps);

@@ -12,6 +12,11 @@
  * ラッシュエリアに置いた状態（icyPhantomDeckIndex 付き）で通常の追加条件の手続き（素材の選択・支払い・ラッシュ）を行う。
  * 手続きが終わったら（settleIcyPhantoms）、素材として捨札になった候補1枚につきアイシーを1体捨札にして山札をシャッフルし、
  * 選ばれなかった候補は山札の元の位置に戻す。
+ *
+ * どの素材を【最後の手段】で補うかはプレイヤーが選ぶ（「これを捨札にして次の効果を発動できる」「必要なユニットの1体を捨札にしたことにできる」。
+ * 2026-12-26 の報告 ?s=MrWobbMk: 場にバイオジェット1号がいると、アイシー2体で1号・2号の両方を補う組み合わせを選べなかった）。
+ * 合体ユニットは、素材を選ぶ窓（rules/fusionMaterialPick.ts）に、補えば合体がそろう山札の候補をすべて並べる（withIcyFusionChoices）。
+ * 自動で決めるとき（CPU・組み合わせが1通り）は、今までどおり場のユニットを優先して、アイシーを使う数を最少にする（withIcyPhantoms）。
  */
 import { getZordCondition, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import type { GameAction } from "../../types/actions";
@@ -22,17 +27,23 @@ import { buildLogEntry } from "../../log/formatLog";
 import { shuffleCards } from "../errataCardEffects";
 import { withEffectiveRushConditionDefinitions } from "../rushAdditionalCondition";
 import { withZordFeatureContext } from "../zordFeatureContext";
-import { hasAllRequiredFusionMaterials, isValidZordUpMaterial, requiresAllFusionPartners } from "../zord";
+import {
+  ICY_CARD_ID,
+  fusionMaterialsGoToPower,
+  fusionPickCandidates,
+  fusionPickStep,
+  hasAllRequiredFusionMaterials,
+  isIcyPhantom,
+  isValidZordUpMaterial,
+  requiresAllFusionPartners,
+} from "../zord";
 
-const ICY_CARD_ID = "RS-359";
+export { isIcyPhantom };
+
 const ICY_CONDITIONS = new Set(["discard_named_unit", "discard_fusion_unit", "discard_feature_unit"]);
 
-function isPhantom(card: CardInstance): boolean {
-  return card.icyPhantomDeckIndex !== undefined;
-}
-
 function icyIds(player: PlayerState): string[] {
-  return player.rush.filter((c) => c.cardId === ICY_CARD_ID && !isPhantom(c)).map((c) => c.instanceId);
+  return player.rush.filter((c) => c.cardId === ICY_CARD_ID && !isIcyPhantom(c)).map((c) => c.instanceId);
 }
 
 /** 手札のこのカードのラッシュに【最後の手段】を使えるか（OT の L ユニットで、追加条件が「捨札にする」ユニット）。 */
@@ -41,6 +52,9 @@ function icyRushCondition(state: GameState, playerId: PlayerId, card: CardInstan
   if (!def || def.type !== "unit" || unitSizeOf(state.definitions, card) !== "L" || !cardCategories(def).includes("OT")) return null;
   const conditionId = resolveRushAdditionalCondition(card.cardId, def)?.conditionId ?? getZordCondition(card.cardId);
   if (!conditionId || !ICY_CONDITIONS.has(conditionId)) return null;
+  // 「自軍合体ユニットをパワーゾーンに送る」（RS-569・RS-592・RS-663・RS-664・XG2-035）は「捨札にしたことに」しても満たせない
+  // （atwiki/page-549 のカード評価と、使えるカードの一覧「エンジンオーG9（追加条件変更時）」）。
+  if (conditionId === "discard_fusion_unit" && fusionMaterialsGoToPower(state.definitions, card.cardId)) return null;
   return icyIds(state.players[playerId]).length > 0 ? conditionId : null;
 }
 
@@ -52,6 +66,21 @@ function withPhantoms(player: PlayerState, deckIndexes: number[]): PlayerState {
     deck: player.deck.filter((_, i) => !set.has(i)),
     rush: [...player.rush, ...phantoms],
   };
+}
+
+/** 山札にある、追加条件に必要なユニットのカード（同じカードは1枚）の位置。 */
+function deckCandidates(view: GameState, player: PlayerState, card: CardInstance): number[] {
+  const seen = new Set<string>();
+  const candidates: number[] = [];
+  player.deck.forEach((c, i) => {
+    if (seen.has(c.cardId) || c.instanceId === card.instanceId) return;
+    // 「必要なユニットのカード」— デカバイクロボ（RS-571）の「デカバイク」はビークルなので補えない（atwiki/page-1214 のカード評価）。
+    if (getDefinition(view.definitions, c.cardId)?.type !== "unit") return;
+    if (!isValidZordUpMaterial(view.definitions, card.cardId, card.instanceId, c)) return;
+    seen.add(c.cardId);
+    candidates.push(i);
+  });
+  return candidates;
 }
 
 function combinations(items: number[], k: number, limit = 200): number[][] {
@@ -81,15 +110,8 @@ export function withIcyPhantoms(state: GameState, playerId: PlayerId, zordInstan
   const view = withEffectiveRushConditionDefinitions(state);
   const conditionId = card ? icyRushCondition(view, playerId, card) : null;
   if (!card || !conditionId) return null;
-  if (player.rush.some(isPhantom)) return null;
-  const seen = new Set<string>();
-  const candidates: number[] = [];
-  player.deck.forEach((c, i) => {
-    if (seen.has(c.cardId)) return;
-    if (!isValidZordUpMaterial(view.definitions, card.cardId, card.instanceId, c)) return;
-    seen.add(c.cardId);
-    candidates.push(i);
-  });
+  if (player.rush.some(isIcyPhantom)) return null;
+  const candidates = deckCandidates(view, player, card);
   if (candidates.length === 0) return null;
   const icyCount = icyIds(player).length;
   let chosen: number[] | null = null;
@@ -111,6 +133,42 @@ export function withIcyPhantoms(state: GameState, playerId: PlayerId, zordInstan
   return { ...state, ...updatePlayer(state, playerId, withPhantoms(player, chosen)) };
 }
 
+/**
+ * 合体の素材を選ぶ窓のための状態: 山札の候補のうち、場のユニットとアイシーの数までの候補で合体がそろう組み合わせに入るものを、
+ * すべてラッシュエリアに置く（どの素材をアイシーで補うかは窓で選ぶ）。そういう候補がなければ null（ふつうの素材だけの窓でよい）。
+ */
+export function withIcyFusionChoices(state: GameState, playerId: PlayerId, rushing: CardInstance): GameState | null {
+  const player = state.players[playerId];
+  if (player.rush.some(isIcyPhantom)) return null;
+  const view = withEffectiveRushConditionDefinitions(state);
+  if (icyRushCondition(view, playerId, rushing) !== "discard_fusion_unit") return null;
+  const valid = withZordFeatureContext(view, () => {
+    if (!requiresAllFusionPartners(rushing.cardId)) return [];
+    const all = withPhantoms(player, deckCandidates(view, player, rushing));
+    const picks = fusionPickCandidates(all, view.definitions, rushing.cardId, rushing.instanceId);
+    return fusionPickStep(all, view.definitions, rushing.cardId, rushing.instanceId, picks, []).valid;
+  });
+  const candidates = deckCandidates(view, player, rushing);
+  const usable = candidates.filter((i) => valid.includes(player.deck[i]!.instanceId));
+  if (usable.length === 0) return null;
+  return { ...state, ...updatePlayer(state, playerId, withPhantoms(player, usable)) };
+}
+
+/** 素材を選ぶ窓で確定したら、選ばなかった候補を先に山札の元の位置に戻す（選んだ候補は、ラッシュの手続きが終わるまで置いておく）。 */
+export function returnUnpickedIcyPhantoms(player: PlayerState, pickedIds: readonly string[]): PlayerState {
+  const phantoms = player.rush.filter(isIcyPhantom);
+  const kept = phantoms.filter((c) => pickedIds.includes(c.instanceId));
+  if (phantoms.length === kept.length) return player;
+  const deck = [...player.deck];
+  const unpicked = phantoms.filter((c) => !kept.includes(c)).sort((a, b) => a.icyPhantomDeckIndex! - b.icyPhantomDeckIndex!);
+  for (const { icyPhantomDeckIndex, ...card } of unpicked) {
+    // まだ置いてある候補の分だけ、山札の前のほうが詰まっている。
+    const index = icyPhantomDeckIndex! - kept.filter((c) => c.icyPhantomDeckIndex! < icyPhantomDeckIndex!).length;
+    deck.splice(Math.min(index, deck.length), 0, card);
+  }
+  return { ...player, deck, rush: player.rush.filter((c) => !unpicked.includes(c)) };
+}
+
 /** 手札のユニットのラッシュを始めるアクションの対象（begin_zord_setup・カテゴリの支払い・rush）。 */
 function rushStartTarget(action: GameAction): string | null {
   if (action.type === "begin_zord_setup") return action.zordInstanceId;
@@ -130,6 +188,11 @@ export function icyStateForAction(
   isLegal: (s: GameState, a: GameAction) => boolean,
 ): GameState | null {
   if (state.phase !== "rush" || state.pendingZordSetup || state.pendingCommandPayment) return null;
+  if (action.type === "pick_fusion_materials") {
+    // 合体の素材を選ぶ窓は、アイシーで補える候補も並べて開く（ふつうの素材だけで窓を開けるときも）。
+    const rushing = state.players[action.playerId].hand.find((c) => c.instanceId === action.instanceId);
+    return rushing && isLegal(state, action) ? withIcyFusionChoices(state, action.playerId, rushing) : null;
+  }
   const target = rushStartTarget(action);
   if (!target) return null;
   const virtual = withIcyPhantoms(state, action.playerId, target);
@@ -175,35 +238,37 @@ export function appendIcyRushActions(
  */
 export function settleIcyPhantoms(state: GameState): GameState {
   if (state.pendingZordSetup || state.pendingCommandPayment) return state;
+  // 合体の素材を選ぶ窓が開いている間は、候補を並べておく（rules/fusionMaterialPick.ts FUSION_PICK_EFFECT_ID）。
+  if (state.pendingEffectChoice?.effectId === "fusion_material_pick") return state;
   let next = state;
   for (const pid of ["player1", "player2"] as const) {
     const player = next.players[pid];
     const zones = ["rush", "battle", "discard", "command", "power", "hand"] as const;
-    if (!zones.some((z) => player[z].some(isPhantom))) continue;
+    if (!zones.some((z) => player[z].some(isIcyPhantom))) continue;
     const strip = (c: CardInstance): CardInstance => {
       const { icyPhantomDeckIndex: _i, ...rest } = c;
       return rest as CardInstance;
     };
     // 選ばれなかった候補（ラッシュエリアに残ったもの）を山札の元の位置に戻す。
-    const unused = [...player.rush, ...player.battle].filter(isPhantom).sort((a, b) => a.icyPhantomDeckIndex! - b.icyPhantomDeckIndex!);
+    const unused = [...player.rush, ...player.battle].filter(isIcyPhantom).sort((a, b) => a.icyPhantomDeckIndex! - b.icyPhantomDeckIndex!);
     const deck = [...player.deck];
     for (const c of unused) deck.splice(Math.min(c.icyPhantomDeckIndex!, deck.length), 0, strip(c));
     // 素材として場を離れた候補（捨札にしたことにした）。
-    const used = (["discard", "command", "power", "hand"] as const).reduce((n, z) => n + player[z].filter(isPhantom).length, 0);
-    let rush = player.rush.filter((c) => !isPhantom(c));
-    const discard = player.discard.map((c) => (isPhantom(c) ? strip(c) : c));
+    const used = (["discard", "command", "power", "hand"] as const).reduce((n, z) => n + player[z].filter(isIcyPhantom).length, 0);
+    let rush = player.rush.filter((c) => !isIcyPhantom(c));
+    const discard = player.discard.map((c) => (isIcyPhantom(c) ? strip(c) : c));
     const icys = rush.filter((c) => c.cardId === ICY_CARD_ID).slice(0, used);
     const icySet = new Set(icys.map((c) => c.instanceId));
     rush = rush.filter((c) => !icySet.has(c.instanceId));
     const updated: PlayerState = {
       ...player,
       rush,
-      battle: player.battle.filter((c) => !isPhantom(c)),
+      battle: player.battle.filter((c) => !isIcyPhantom(c)),
       deck: used > 0 ? shuffleCards(deck) : deck,
       discard: [...discard, ...icys.map(strip)],
-      command: player.command.map((c) => (isPhantom(c) ? strip(c) : c)),
-      power: player.power.map((c) => (isPhantom(c) ? strip(c) : c)),
-      hand: player.hand.map((c) => (isPhantom(c) ? strip(c) : c)),
+      command: player.command.map((c) => (isIcyPhantom(c) ? strip(c) : c)),
+      power: player.power.map((c) => (isIcyPhantom(c) ? strip(c) : c)),
+      hand: player.hand.map((c) => (isIcyPhantom(c) ? strip(c) : c)),
     };
     next = { ...next, ...updatePlayer(next, pid, updated) };
     if (used > 0) {
@@ -211,9 +276,4 @@ export function settleIcyPhantoms(state: GameState): GameState {
     }
   }
   return next;
-}
-
-/** 【最後の手段】の手続き中の候補（効果ラッシュ等の「新しく場に出た」扱いから外す）。 */
-export function isIcyPhantom(card: CardInstance): boolean {
-  return isPhantom(card);
 }

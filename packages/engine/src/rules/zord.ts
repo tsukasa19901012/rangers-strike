@@ -31,6 +31,18 @@ import { xg4FusionSlotWaived, xg4HandSubstituteBudget, xg4HoldForHandSubstitute,
 import { partnerNameMatches } from "../core/cardNames";
 import { actsAsVehicleInPlayer } from "./unitNow";
 
+/** RS-359 デンジ犬アイシー【最後の手段】のために、手続きの間だけラッシュエリアに置いた山札の候補か（rules/legend1/icyLastResort.ts）。 */
+export function isIcyPhantom(card: CardInstance): boolean {
+  return card.icyPhantomDeckIndex !== undefined;
+}
+
+export const ICY_CARD_ID = "RS-359";
+
+/** 【最後の手段】を使える回数（自軍ラッシュエリアのアイシーの数）。 */
+function icyBudget(player: PlayerState): number {
+  return player.rush.filter((c) => c.cardId === ICY_CARD_ID && !isIcyPhantom(c)).length;
+}
+
 /** ゾードアップ素材を取れるゾーン（フィールドのみ、手札不可）。 */
 export type ZordMaterialZone = "rush" | "battle" | "hand";
 
@@ -337,6 +349,8 @@ export function collectFusionMaterialsFrom(
   try {
     const found = collectRequiredFusionMaterialsAuto(player, definitions, rushingCardId, rushingInstanceId);
     if (!found || found.length !== fusionPool.size) return null;
+    // RS-359【最後の手段】で山札から補えるのは、自軍ラッシュエリアのアイシーの数まで（rules/legend1/icyLastResort.ts）。
+    if (found.filter((f) => isIcyPhantom(f.card)).length > icyBudget(player)) return null;
     return found.every((f) => fusionPool!.has(f.card.instanceId)) ? found : null;
   } finally {
     fusionPool = previous;
@@ -468,6 +482,9 @@ function fusionSlotAssignments(
   const alternatives = resolveZordFusionSlotAlternatives(rushingCardId);
   const altIndexes = [...alternatives.keys()];
   const out: string[][] = [];
+  // アイシーの数を超えて山札の候補を使う組は作らない（作る組の上限を、使えない組で埋めない）。
+  const phantomIds = new Set(cards.filter(isIcyPhantom).map((c) => c.instanceId));
+  const budget = icyBudget(player);
   for (let mask = 0; mask < 1 << altIndexes.length; mask++) {
     const flat = slots.flatMap((slot, i) => {
       const bit = altIndexes.indexOf(i);
@@ -490,6 +507,7 @@ function fusionSlotAssignments(
       }
       for (const card of cards) {
         if (used.includes(card.instanceId)) continue;
+        if (phantomIds.has(card.instanceId) && used.filter((id) => phantomIds.has(id)).length >= budget) continue;
         const names = multiFusionAliasNames(getDefinition(definitions, card.cardId));
         if (names.length > 0) {
           // 1枚で複数の枠: この枠を含めて、名前の合う枠をまとめて満たす。
