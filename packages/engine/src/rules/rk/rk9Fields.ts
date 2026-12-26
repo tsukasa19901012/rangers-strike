@@ -5,13 +5,14 @@
  * - `rk9EnemyKeywordsNullified`: RK-175 新1号【ライダーキック】（レジスト・スクラム・チェイスの無効。rules/resist.ts・keywords/battleKeywords.ts・keywords/chase.ts）。
  * - `rk9UsePrintedDefenderBp`: RK-182 Zブリンガー（rules/namedUnitEffects.ts）。
  * - `rk9FieldBpBonus`: RK-173 鬼の鎧（rules/fieldAuras.ts）。
- * - `rk9BlocksBattleEntry`: RK-177 蜂女【催眠音波】（rules/restrictions.ts）。
+ * - `rk9BlocksBattleEntry`: RK-177 蜂女【催眠音波】（rules/restrictions.ts）。`dropRk9HachiMarksOffField` は core/applyAction.ts の後処理。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
 import { getDefinition } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
+import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 
 export const RK9_CONTRACT_RULE = "rk171_contract";
@@ -72,18 +73,44 @@ export function rk9FieldBpBonus(state: Pick<GameState, "players" | "activePlayer
   return armors * released * 1000;
 }
 
-function hachiOnField(state: Pick<GameState, "players">): boolean {
-  return (["player1", "player2"] as const).some((pid) =>
-    [...state.players[pid].battle, ...state.players[pid].rush].some((c) => isSameCardIdentity(c.cardId, "RK-177")),
+/** RK-177【催眠音波】が働いている蜂女（両軍のエリア。効果名を持つテキストが無効の間は除く — RK-334 仮面ライダー電王LF 等）。 */
+export function rk9LiveHachi(state: Pick<GameState, "players">): CardInstance[] {
+  return (["player1", "player2"] as const).flatMap((pid) =>
+    [...state.players[pid].battle, ...state.players[pid].rush].filter((c) => isSameCardIdentity(c.cardId, "RK-177") && fieldNamedTextLive(state, c)),
   );
 }
 
-/** RK-177【催眠音波】「ホールドしないことを選んだとき、そのユニットはそのターン中、バトルエリアに出られない。」— 蜂女が場にある間だけ（コメント欄）。 */
+/** ホールドしなかった（できなかった）記録。hachiId の【催眠音波】の制限を満たしていない instanceId のユニット。 */
+export type Rk9NotHeld = { instanceId?: string; hachiId?: string };
+
+/**
+ * RK-177【催眠音波】「ホールドしないことを選んだとき、そのユニットはそのターン中、バトルエリアに出られない。」
+ * 制限は蜂女1体ごと（同じ制限は枚数分重複する — R-CONT-01・R-ADD-07）で、その蜂女が場にある間だけ（atwiki/page-909 コメント欄
+ * 「どの蜂女の制限を解除しているかを明確にしないと」「制限が残ってる蜂女だけを除去すれば出られる」）。
+ */
 export function rk9BlocksBattleEntry(state: Pick<GameState, "players">, playerId: PlayerId, unit: CardInstance): boolean {
-  if (!rk9HasInstancePayload(state, playerId, RK9_HACHI_NOT_HELD_RULE, unit.instanceId)) return false;
-  return hachiOnField(state);
+  const notHeld = rk9TurnPayloads<Rk9NotHeld>(state, playerId, RK9_HACHI_NOT_HELD_RULE).filter((p) => p?.instanceId === unit.instanceId);
+  if (notHeld.length === 0) return false;
+  return rk9LiveHachi(state).some((h) => notHeld.some((p) => !p.hachiId || p.hachiId === h.instanceId));
 }
 
-export function rk9HachiOnField(state: Pick<GameState, "players">): boolean {
-  return hachiOnField(state);
+/**
+ * 場を離れたユニット・蜂女の記録を消す（場を離れて出直したカードは別のユニット — R-ZONE-04。core/applyAction.ts の後処理で毎回呼ぶ）。
+ * 変化がなければ同じ state を返す。
+ */
+export function dropRk9HachiMarksOffField(state: GameState): GameState {
+  let next = state;
+  for (const pid of ["player1", "player2"] as const) {
+    const modifiers = getPlayerModifiers(next.players[pid]);
+    if (!modifiers.some((m) => m.kind === "rule" && m.ruleId === RK9_HACHI_NOT_HELD_RULE)) continue;
+    const onField = new Set((["player1", "player2"] as const).flatMap((id) => [...next.players[id].battle, ...next.players[id].rush].map((c) => c.instanceId)));
+    const kept = modifiers.filter((m) => {
+      if (m.kind !== "rule" || m.ruleId !== RK9_HACHI_NOT_HELD_RULE) return true;
+      const { instanceId, hachiId } = ((m as { payload?: unknown }).payload ?? {}) as Rk9NotHeld;
+      return !!instanceId && onField.has(instanceId) && (!hachiId || onField.has(hachiId));
+    });
+    if (kept.length === modifiers.length) continue;
+    next = { ...next, players: { ...next.players, [pid]: { ...next.players[pid], modifiers: kept.length > 0 ? kept : undefined } } };
+  }
+  return next;
 }

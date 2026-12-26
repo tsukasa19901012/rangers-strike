@@ -9,6 +9,7 @@
  * レアリティは atwiki の「ノーマル／ノーマルレア／レア／スーパーレア」を N／NR／R／SR として照合する。
  */
 import { describe, expect, it } from "vitest";
+import { dropRk9HachiMarksOffField } from "../rules/rk/rk9Fields";
 import type { GameState } from "../types/game";
 import {
   PLAIN_VEHICLE,
@@ -18,8 +19,10 @@ import {
   attackersOf,
   bpOf,
   canEnter,
+  canMount,
   canSkip,
   canStrike,
+  canWing,
   cardIn,
   choiceIds,
   deckCards,
@@ -70,7 +73,8 @@ const NORC = sUnit("SPEC-NORC", { category: "DA", bp: 1000 });
 const WB_VEHICLE = { ...PLAIN_VEHICLE, id: "SPEC-WB-VEHICLE", name: "SPEC-WB-VEHICLE", category: "WB" } as typeof PLAIN_VEHICLE;
 const MA_VEHICLE = { ...PLAIN_VEHICLE, id: "SPEC-MA-VEHICLE", name: "SPEC-MA-VEHICLE", category: "MA" } as typeof PLAIN_VEHICLE;
 const AMAZON_LIKE = sUnit("SPEC-ATK2000", { bp: 3000, powerCost: 1 });
-const EXTRA = [PLAIN_VEHICLE, WB_VEHICLE, MA_VEHICLE, E4000, E3500, E4000M, E2000, E2500, E9000, E9000M, L_UNIT, B500, ET_RIDER, WB_RIDER, MULTI_RIDER, RIDER3, NORC, AMAZON_LIKE];
+const C3 = sUnit("SPEC-C3", { bp: 1000, powerCost: 3 });
+const EXTRA = [C3, PLAIN_VEHICLE, WB_VEHICLE, MA_VEHICLE, E4000, E3500, E4000M, E2000, E2500, E9000, E9000M, L_UNIT, B500, ET_RIDER, WB_RIDER, MULTI_RIDER, RIDER3, NORC, AMAZON_LIKE];
 
 const board = (p1: Partial<GameState["players"]["player1"]> = {}, p2: Partial<GameState["players"]["player2"]> = {}) =>
   p1Battle(p1, p2, EXTRA);
@@ -211,9 +215,102 @@ describe("RK-177 蜂女", () => {
     expect(s.phase).toBe("battle");
   });
 
-  it.todo(
-    "RK-177: ラッシュしたターンにコール等ですでにホールドされた S ユニットは「ホールドできない」ので出られないか、2体目の蜂女の制限はどう数えるか（出典: atwiki/page-909 コメント欄の質問）— 確かな回答がない（「そうなるんじゃないかな」のみ）ため",
-  );
+  it("RK-177: 蜂女が2体なら制限も2つ。1回しかホールドできないので、新しくラッシュした S ユニットはバトルエリアに出られない（2026-12-26 ユーザー報告 nXwrbPtb。出典: 同じ「自分も相手も次の制限を受ける」の RS-030 アドベンチャー「はい、重複します」grnrngr/faq-card-1 RS-030 Q1、「制限はすべてひとつずつ解決します」同 RS-069 Q3、atwiki/page-909 コメント欄 2009-05-26）", () => {
+    for (const [p1, p2] of [
+      [{ rush: [inst("RK-177", "h1"), inst("RK-177", "h2")] }, {}],
+      [{ rush: [inst("RK-177", "h1")] }, { battle: [inst("RK-177", "h2")] }],
+      [{}, { battle: [inst("RK-177", "h1")], rush: [inst("RK-177", "h2"), inst("RK-177", "h3")] }],
+    ] as const) {
+      const s = toPhase(pick(rushThenEnd({ ...p1 } as never, { ...p2 } as never), "TST-UNIT-0:new"), "player1", "battle");
+      expect(cardIn(s, "player1", "TST-UNIT-0:new")?.commandHeld).toBe(true);
+      expect(canEnter(s, "TST-UNIT-0:new")).toBe(false);
+    }
+  });
+
+  it("RK-177: 蜂女が2体いても、前からいた S ユニットとこのターンにラッシュした M ユニットは出られる（出典: atwiki/page-909「そのターン中にラッシュした自分自身のSユニット」）", () => {
+    const s = toPhase(skip(skip(rushThenEnd({ rush: [inst("RK-177", "h1"), inst("RK-177", "h2"), inst("TST-UNIT-0", "old"), inst("TST-UNIT-2", "m")] }))), "player1", "battle");
+    expect(canEnter(s, "TST-UNIT-0:old")).toBe(true);
+    expect(canEnter(s, "TST-UNIT-2:m")).toBe(true);
+    expect(canEnter(s, "TST-UNIT-0:new")).toBe(false);
+  });
+
+  const without = (s: GameState, id: string): GameState => ({ ...s, players: { ...s.players, player1: { ...s.players.player1, rush: s.players.player1.rush.filter((c) => c.instanceId !== id) } } });
+
+  it("RK-177: どの蜂女の制限のためにホールドしたかを区別し、制限が残っている蜂女だけがいなくなれば出られる（出典: atwiki/page-909 コメント欄 2010-01-15「どの蜂女の制限を解除しているかを明確にしないとね。制限が残ってる蜂女だけを除去すれば出られるようになる」）", () => {
+    const two = { rush: [inst("RK-177", "h1"), inst("RK-177", "h2")] };
+    // 1体目でホールドした: 2体目の制限が残る。
+    const first = toPhase(pick(rushThenEnd(two), "TST-UNIT-0:new"), "player1", "battle");
+    expect(canEnter(without(first, "RK-177:h1"), "TST-UNIT-0:new")).toBe(false);
+    expect(canEnter(without(first, "RK-177:h2"), "TST-UNIT-0:new")).toBe(true);
+    // 1体目では見送り、2体目でホールドした: 1体目の制限が残る。
+    const asked = skip(rushThenEnd(two));
+    expect(asked.pendingEffectChoice?.sourceInstanceId).toBe("RK-177:h2");
+    const second = toPhase(pick(asked, "TST-UNIT-0:new"), "player1", "battle");
+    expect(canEnter(without(second, "RK-177:h2"), "TST-UNIT-0:new")).toBe(false);
+    expect(canEnter(without(second, "RK-177:h1"), "TST-UNIT-0:new")).toBe(true);
+  });
+
+  it("RK-177: ラッシュしたときからホールド状態の S ユニットは「ホールドする」を選べないので、蜂女が1体でも出られない（出典: atwiki/page-909 コメント欄 2009-05-26「｢ホールドできない｣という理由でバトルエリアに出すことはできない」→「そうなるんじゃないかな」。RK-245 仮面ライダーキバ「可能ならホールド状態で置く」）", () => {
+    const rush = (hachi: number) => {
+      const s0 = rushPhase({ hand: [inst("RK-245", "kiba")], command: releasedCat("MA", 1), power: powerCards(4), rush: Array.from({ length: hachi }, (_, i) => inst("RK-177", `h${i}`)) });
+      const r = rushFromHand(s0, "player1", "RK-245:kiba");
+      expect(r.ok, r.error).toBe(true);
+      return toPhase(settle(r.state), "player1", "battle");
+    };
+    expect(cardIn(rush(0), "player1", "RK-245:kiba")?.commandHeld).toBe(true);
+    expect(canEnter(rush(0), "RK-245:kiba")).toBe(true);
+    expect(canEnter(rush(1), "RK-245:kiba")).toBe(false);
+  });
+
+  it("RK-177: 敵軍の XG5-025 ボウケンブルーATがいるとホールドできないので、選択は開かず、新しくラッシュした S ユニットは出られない（出典: atwiki/page-2265【上空からの牽制】カード評価「蜂女と絡ませることで、ロックをすることも可能」）", () => {
+    const s = rushThenEnd({ rush: [inst("RK-177", "hb")] }, { rush: [inst("XG5-025", "at")] });
+    expect(s.phase).toBe("battle");
+    expect(cardIn(s, "player1", "TST-UNIT-0:new")?.commandHeld).toBeFalsy();
+    expect(canEnter(s, "TST-UNIT-0:new")).toBe(false);
+  });
+
+  it("RK-177: RK-334 仮面ライダー電王LFで効果名を持つテキストが無効の間は、何体いても選ばず、出られる（蜂女の必要パワーは2。出典: atwiki/page-909・RK-334 本文「必要パワーの数字が2以下のユニットは…効果名を持つテキストは無効」）", () => {
+    const s0 = rushPhase({ hand: [inst("SPEC-C3", "new")], command: releasedCat("WB", 1), power: powerCards(4), rush: [inst("RK-177", "h1"), inst("RK-177", "h2")] }, { rush: [inst("RK-334", "lf")] });
+    const r = rushFromHand(s0, "player1", "SPEC-C3:new");
+    expect(r.ok, r.error).toBe(true);
+    const s = act(settle(r.state), legal(settle(r.state)).find((a) => a.type === "end_phase")!);
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.phase).toBe("battle");
+    expect(canEnter(s, "SPEC-C3:new")).toBe(true);
+  });
+
+  it("RK-177: 制限の残るユニットは、ビークルにライドしても出られない（1体の蜂女の制限を満たせばライドして出られる）（出典: atwiki/page-909「そのユニットはそのターン中、バトルエリアに出られない」）", () => {
+    const rides = (hachi: number) => {
+      const s0 = rushPhase({ hand: [inst("SPEC-WB-RIDER", "new")], command: releasedCat("WB", 1), rush: [inst("SPEC-WB-VEHICLE", "v"), ...Array.from({ length: hachi }, (_, i) => inst("RK-177", `h${i}`))] });
+      const r = rushFromHand(s0, "player1", "SPEC-WB-RIDER:new");
+      expect(r.ok, r.error).toBe(true);
+      const end = act(settle(r.state), legal(settle(r.state)).find((a) => a.type === "end_phase")!);
+      return canMount(toPhase(pick(end, "SPEC-WB-RIDER:new"), "player1", "battle"), "SPEC-WB-RIDER:new", "SPEC-WB-VEHICLE:v");
+    };
+    expect(rides(1)).toBe(true);
+    expect(rides(2)).toBe(false);
+  });
+
+  it("RK-177: 制限の残るユニットも、リリース状態ならウイングでアタックできる（出典: R-KW-WING-02「バトルエリアに出られない制限を受けていても発動できる」）", () => {
+    const s0 = rushPhase({ hand: [inst("RS-631", "w")], command: [...releasedCat("WB", 1), ...releasedCat("ET", 1), ...releasedCat("OT", 1), ...releasedCat("MA", 1), ...releasedCat("DA", 1)], power: powerCards(8), rush: [inst("RK-177", "h1"), inst("RK-177", "h2")] }, { battle: [inst("TST-UNIT-0", "d")] });
+    const r = rushFromHand(s0, "player1", "RS-631:w");
+    expect(r.ok, r.error).toBe(true);
+    const end = act(settle(r.state), legal(settle(r.state)).find((a) => a.type === "end_phase")!);
+    const s = toPhase(skip(skip(end)), "player1", "battle");
+    expect(canEnter(s, "RS-631:w")).toBe(false);
+    expect(canWing(s, "RS-631:w")).toBe(true);
+  });
+
+  it("RK-177: 出られなかったユニットが場を離れて出し直されれば、別のユニットとして出られる（出典: R-ZONE-04）", () => {
+    const blocked = toPhase(skip(rushThenEnd({ rush: [inst("RK-177", "hb")] })), "player1", "battle");
+    const unit = cardIn(blocked, "player1", "TST-UNIT-0:new")!;
+    const p1 = blocked.players.player1;
+    const away: GameState = { ...blocked, players: { ...blocked.players, player1: { ...p1, rush: p1.rush.filter((c) => c !== unit), hand: [...p1.hand, unit] } } };
+    const cleaned = dropRk9HachiMarksOffField(away);
+    const back: GameState = { ...cleaned, players: { ...cleaned.players, player1: { ...cleaned.players.player1, hand: p1.hand, rush: p1.rush } } };
+    expect(canEnter(back, "TST-UNIT-0:new")).toBe(true);
+    expect(dropRk9HachiMarksOffField(blocked)).toBe(blocked);
+  });
 });
 
 // ===========================================================================

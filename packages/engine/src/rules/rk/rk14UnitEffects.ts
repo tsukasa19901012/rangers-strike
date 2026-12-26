@@ -12,6 +12,7 @@
  * 継続効果の判定（RK-278・RK-280〜RK-282・RK-288・RK-292）は rules/rk/rk14Fields.ts・rules/rk/rk14Features.ts、RK-294 は keywords/battleKeywords.ts。
  * 構成は rules/rk/rk13UnitEffects.ts と同じ。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -980,6 +981,11 @@ CHOICE_RESOLVERS[WHIP_EFFECT_ID] = (state, playerId, commandId) => {
   };
 };
 CHOICE_SKIPPERS[WHIP_EFFECT_ID] = simpleSkip();
+// 2体目以降は、1体目の【捕縛する鞭】の後で開く。1体目のためにホールドしたコマンドでは2体目の支払いにならない（ひとつずつ解決する — R-ADD-07）。
+registerWaitingChoiceRefresher(WHIP_EFFECT_ID, (state, choice) => {
+  const ids = releasedCommandIds(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
 
 CHOICE_RESOLVERS[WHIP_ENEMY_EFFECT_ID] = (state, playerId, commandId) => {
   const pending = state.pendingEffectChoice!;
