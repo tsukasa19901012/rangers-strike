@@ -186,6 +186,14 @@ export function effectExcerpt(engine: EngineApi, text: string | undefined, effec
   return parts.join("\n");
 }
 
+/** 素材の窓に、デンジ犬アイシー（RS-359【最後の手段】）で補える山札のカードが並んでいるときの説明。 */
+function icyNote(state: GameState, playerId: PlayerId): string | undefined {
+  const rush = state.players[playerId].rush;
+  if (!rush.some((c) => c.icyPhantomDeckIndex !== undefined)) return undefined;
+  const icy = rush.filter((c) => c.cardId === "RS-359" && c.icyPhantomDeckIndex === undefined).length;
+  return `「自山札」を選ぶと、1枚につき${cardName(state, "RS-359")}を1体捨札にします（いま${icy}体）`;
+}
+
 /** Describes the pending choice or reaction window, if any. */
 export function buildPendingView(engine: EngineApi, state: GameState): PendingView | null {
   const index = indexInstances(state);
@@ -368,7 +376,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       actor: who(choice.playerId),
       title: `「${name}」をラッシュ: 合体の素材を選ぶ（${selected}体選択中・${hint}）`,
       source: name,
-      detail: line,
+      detail: [line, icyNote(state, choice.playerId)].filter(Boolean).join("\n") || undefined,
     };
   }
   if (choice) {
@@ -413,7 +421,9 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   }
   const zord = state.pendingZordSetup;
   if (zord) {
+    const icy = icyNote(state, zord.playerId);
     return {
+      ...(icy ? { detail: icy } : {}),
       actor: who(zord.playerId),
       // 送り先を聞く手順も、窓では素材を先に選ぶ（app/guiMatch.ts unitFirstPicks）。
       title: zord.step === "destination" ? `「${instanceName(state, zord.zordInstanceId, index)}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）` : "ゾードラッシュの素材を選択",

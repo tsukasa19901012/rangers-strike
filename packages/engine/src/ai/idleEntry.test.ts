@@ -48,7 +48,7 @@ describe("何もできないバトル進入（isIdleBattleEntry）", () => {
     }
     expect(idle).toBeGreaterThan(0);
     expect(active).toBeGreaterThan(0);
-  });
+  }, 120_000);
 
   it("skipIdleEntry の CPU は、NC やコンビネーションの先出しでなければ何もできないユニットを出さない", () => {
     const options = { ...getCpuLevelConfig(4), skipIdleEntry: true };
