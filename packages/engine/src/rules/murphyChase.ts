@@ -82,7 +82,8 @@ export function openMurphyChaseDeckChoice(
   selectedInstanceId: string,
 ): GameState | null {
   const player = state.players[pending.playerId];
-  if (player.deck.length === 0 || player.hand.length >= 6) return null;
+  // ルール: R-SETUP-04 — 手札に上限はない。手札が何枚あっても山札から加えられる（2026-12-26 報告: 手札6枚だと山札を選ぶ窓が開かなかった）。
+  if (player.deck.length === 0) return null;
 
   const { validInstanceIds, viewedInstanceIds } = collectMurphyChaseDeckTargets(
     state,

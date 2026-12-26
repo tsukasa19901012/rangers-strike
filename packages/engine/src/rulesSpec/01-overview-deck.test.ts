@@ -2,6 +2,7 @@
  * docs/rules/01-overview-deck.md（概要・デッキ構築・ゲーム準備・勝敗）のルール仕様テスト。
  * 期待値はルールブックと docs/rules/sources/web/ の公式・wiki 原文に従う（現行エンジンの挙動ではない）。
  */
+import { applyGrantKeyword } from "../dsl/grantKeyword";
 import { describe, expect, it } from "vitest";
 import {
   allCardsCatalog,
@@ -441,6 +442,19 @@ describe("R-SETUP-04 手札上限なし", () => {
     });
     const next = unwrap(applyAction(state, { type: "draw", playerId: "player1" }));
     expect(next.players.player1.hand).toHaveLength(21);
+  });
+
+  // 「何枚でも持つことができます」。効果の部品「1枚ドローする。その後、自分の手札からカードを1枚選び、自軍山札の上に戻す」も、手札6枚以上で
+  // 止まっていた（2026-12-26 のマーフィーK9の報告と同じ条件。全カードは sweep/handSizeAllCards.test.ts）。
+  it("R-SETUP-04: 手札が多くても「ドローしてから手札を山札の上に戻す」効果は進む（出典: 公式FAQ リファレンス「手札」）", () => {
+    const state = createTestState({
+      phase: "rush",
+      activePlayer: "player1",
+      player1: { hand: deckOf("h", 6), deck: deckOf("d", 5) },
+    });
+    const next = applyGrantKeyword(state, { playerId: "player1", phasePlayerId: "player1", sourceCardId: "TST-OP", effectId: "draw_then_return" }, "draw_then_hand_to_deck_top").state;
+    expect(next.players.player1.hand).toHaveLength(7);
+    expect(next.pendingEffectChoice?.validInstanceIds).toHaveLength(7);
   });
 });
 

@@ -158,8 +158,7 @@ export function applyDrawThenHandToDeckTop(
   state: GameState,
   ctx: GrantKeywordContext,
 ): GameState | null {
-  const player = state.players[ctx.playerId];
-  if (player.hand.length >= 6) return null;
+  // ルール: R-SETUP-04 — 手札に上限はない（手札が何枚あってもドローできる）。
   // ルール: R-START-05, R-WIN-03 — 山札が無ければドローできずに敗北（requestDrawFromDeck が deckedOut を立てる）。
   const drawn = requestDrawFromDeck(state, ctx.playerId, ctx.phasePlayerId, {
     count: 1,

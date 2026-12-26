@@ -121,6 +121,21 @@ describe("RS-404 マーフィーK9", () => {
     expect(zoneOf(s, "player1", "RS-576:mf")).toBe("hand");
   });
 
+  // ユーザー報告（2026-12-26）「マーフィーK9で相手のマジブルーを選択したがドロー効果が発動しない」: 手札が6枚以上あると、山札から選ぶ窓が
+  // 開かずに終わっていた。手札に上限はない（R-SETUP-04、atwiki/page-122 Q1「何枚でも持つことができます」）。
+  it.each([5, 6, 7, 12])("RS-404: 手札がほかに%i枚あっても、敵軍のマジブルーを選んで山札のマジブルーを手札に加えられる（出典: atwiki/page-561、R-SETUP-04）", (n) => {
+    const hand = Array.from({ length: n }, (_, i) => inst("TST-OP", `h${i}`));
+    let s = rushMurphy({ hand: [inst("RS-404", "m"), ...hand], deck: [inst("RS-059", "mb1"), inst("TST-UNIT-0", "dx"), inst("RS-059", "mb2")] }, { rush: [inst("RS-059", "enemy")] });
+    expect(choiceIds(s)).toEqual(["RS-059:enemy"]);
+    s = pick(s, "RS-059:enemy");
+    expect(choiceIds(s)).toEqual(["RS-059:mb1", "RS-059:mb2"]);
+    s = pick(s, "RS-059:mb1");
+    expect(zoneOf(s, "player1", "RS-059:mb1")).toBe("hand");
+    expect(s.players.player1.hand).toHaveLength(n + 1);
+    expect(s.players.player1.deck).toHaveLength(2);
+    expect(s.pendingEffectChoice).toBeUndefined();
+  });
+
   it("RS-404: 「次の効果を発動できる」— 発動しないことを選べる（出典: atwiki/page-561「発動できる」）", () => {
     let s = rushMurphy({ rush: [inst("RS-405", "own")] });
     expect(canSkip(s)).toBe(true);
