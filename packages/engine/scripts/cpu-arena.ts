@@ -78,7 +78,8 @@ const policyB = loadPolicy("pb");
 const shard = Number(arg("shard", "0"));
 const shards = Number(arg("shards", "1"));
 
-const MAX_STEPS = 6_000;
+// 決着した試合は長くても 2,200 手ほど（11 万戦の実測）。それより長いのは、どちらも攻めきれずに続く試合なので打ち切る。
+const MAX_STEPS = 2_500;
 const maxMs = { A: 0, B: 0 };
 /** 1 手の時間の分布: [<100ms, 100ms〜, 1s〜, 5s〜, 20s〜] の手の数。 */
 const SLOW_BUCKETS = [100, 1_000, 5_000, 20_000];

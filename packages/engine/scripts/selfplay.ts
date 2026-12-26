@@ -88,7 +88,8 @@ const policyRate = Number(arg("policy-rate", "1"));
 const boardOut = !process.argv.includes("--no-board");
 const distillOut = process.argv.includes("--distill-out") ? arg("distill-out", "") : "";
 
-const MAX_STEPS = 6_000;
+// 決着した試合は長くても 2,200 手ほど（11 万戦の実測）。それより長いのは、どちらも攻めきれずに続く試合なので打ち切る。
+const MAX_STEPS = 2_500;
 
 /** 試合番号から決まる乱数（mulberry32）。同じ --seed なら同じ組み合わせになる。 */
 function rng(seed: number): () => number {
