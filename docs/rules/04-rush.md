@@ -101,6 +101,7 @@
 - 出典: `grnrngr/faq-card-1` RS-069 Q2・Q3（「制限はすべてひとつずつ解決します」）、RS-009 Q3（効果で捨札から出す場合も1体ごとにホールド）、`grnrngr/faq-card-2` RS-097 Q7
 - Web: https://www.grnrngr.com/documents/rangersstrike/faq/card_1.html , https://www.grnrngr.com/documents/rangersstrike/faq/card_2.html
 - 実装: ✅ ※・稲妻重力エネルギー・ハリケンレオン（体数分）を `requiredBattleEntryHolds` で合算し、出る直前にリリース状態のコマンドを新たにホールドする（既にホールド済みのコマンドでは満たせない）。効果で出す場合も1体ごとに適用（`autoHoldForBattleEntry`）
+- ユニット自身のホールドを求める RK-177 蜂女・相手が払うかを選ぶ RK-293 センチピードオルフェノクも、1体ごとに数える（2026-12-26）。例外は「…と書かれているかのように扱う」制限（RS-364・RS-468）で、何枚あっても1つ（`grnrngr/faq-card-6` RS-364 Q5）。全カードの確認: sweep/restrictionStackAllCards.test.ts
 
 #### R-ADD-08 追加条件の代替手段がある場合 [公式] `web照合済(2026-10-10)`
 母艦（ジャガーバルカン、デカベースクローラー）などの代替手段で満たせるなら、強制の追加条件（人身略取）は満たさなければならない。母艦の置き換えは足りないSユニットの分だけに使える。
