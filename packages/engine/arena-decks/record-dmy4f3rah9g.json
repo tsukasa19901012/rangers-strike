@@ -1,0 +1,55 @@
+{
+  "id": "record-dmy4f3rah9g",
+  "name": "対戦記録のデッキ（マゲラッパ・マジブルー・ホウオウレンジャー）",
+  "source": "本番の対戦記録 custom:dmy4f3rah9g",
+  "entries": [
+    {
+      "cardId": "RS-018",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-209",
+      "count": 3
+    },
+    {
+      "cardId": "RS-306",
+      "count": 3
+    },
+    {
+      "cardId": "RS-314",
+      "count": 10
+    },
+    {
+      "cardId": "RS-432",
+      "count": 2
+    },
+    {
+      "cardId": "RS-433",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 2
+    },
+    {
+      "cardId": "RS-457",
+      "count": 3
+    },
+    {
+      "cardId": "RS-459",
+      "count": 3
+    },
+    {
+      "cardId": "RS-579",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-004",
+      "count": 3
+    }
+  ]
+}

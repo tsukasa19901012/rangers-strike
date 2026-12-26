@@ -1621,7 +1621,8 @@ export type GameState = {
   /** 直近のラッシュでホールドしたコマンド（RK-205【フライングアタッカー】。core/applyAction.ts resolve_command_payment が記録）。 */
   rk10RushPaid?: { instanceId: string; commandIds: string[] };
   /** RK-252 変身音叉 音角: オペレーションを使用するためにホールドしたコマンド（rules/rk/rk12UnitEffects.ts）。 */
-  rk12OpPaid?: { instanceId: string; commandIds: string[] };
+  /** prism: RS-010・RS-248 プリズムパワーで、2つのホールドを1つのかわりにした（SX-008。rules/promo/promo2Effects.ts）。 */
+  rk12OpPaid?: { instanceId: string; commandIds: string[]; prism?: boolean };
   /** RK-251 ゴルゴムの仕業を使わなかった: このオペレーションの使用を続ける（core/applyAction.ts の後処理）。 */
   rk12ResumeOperation?: { playerId: PlayerId; instanceId: string; targetInstanceId?: string; extraInstanceId?: string };
   /** RK-008 メカニック忍者の解決の途中で割り込んだ選択（RS-238【プロジェットカノン】）の後で続ける「その後、」（core/applyAction.ts の後処理）。 */

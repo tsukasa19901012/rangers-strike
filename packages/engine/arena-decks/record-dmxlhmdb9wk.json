@@ -1,6 +1,6 @@
 {
   "id": "record-dmxlhmdb9wk",
-  "name": "対戦記録のデッキ（仮面ライダーカブトMF・仮面ライダーカブトRF・ロボタック）",
+  "name": "対戦記録のデッキ（ダイアナレディ・仮面ライダーカブトMF・仮面ライダーカブトRF）",
   "source": "本番の対戦記録 custom:dmxlhmdb9wk",
   "entries": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "cardId": "RS-280",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-512",
@@ -28,11 +28,11 @@
       "count": 1
     },
     {
-      "cardId": "XG1-088",
-      "count": 2
+      "cardId": "XG1-085",
+      "count": 3
     },
     {
-      "cardId": "XG1-089",
+      "cardId": "XG1-086",
       "count": 1
     },
     {
@@ -57,11 +57,7 @@
     },
     {
       "cardId": "XG4-061",
-      "count": 2
-    },
-    {
-      "cardId": "XG4-097",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "XG5-052",
@@ -76,6 +72,14 @@
       "count": 1
     },
     {
+      "cardId": "XG6-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-045",
+      "count": 2
+    },
+    {
       "cardId": "XG7-043",
       "count": 2
     },
@@ -85,7 +89,7 @@
     },
     {
       "cardId": "XP-026",
-      "count": 1
+      "count": 2
     }
   ]
 }

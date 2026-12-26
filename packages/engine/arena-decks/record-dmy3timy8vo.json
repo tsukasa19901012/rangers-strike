@@ -1,0 +1,75 @@
+{
+  "id": "record-dmy3timy8vo",
+  "name": "対戦記録のデッキ（ガライ・ファイタージゲン・バラクティカ）",
+  "source": "本番の対戦記録 custom:dmy3timy8vo",
+  "entries": [
+    {
+      "cardId": "RK-191",
+      "count": 3
+    },
+    {
+      "cardId": "RS-285",
+      "count": 3
+    },
+    {
+      "cardId": "RS-296",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 2
+    },
+    {
+      "cardId": "RS-512",
+      "count": 3
+    },
+    {
+      "cardId": "RS-600",
+      "count": 1
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "RS-666",
+      "count": 3
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-668",
+      "count": 3
+    },
+    {
+      "cardId": "RS-686",
+      "count": 3
+    },
+    {
+      "cardId": "SK-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-025",
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "shared-bTQbMUJS",
+  "name": "共同戦線チェンジ",
+  "source": "共有デッキ /?d=bTQbMUJS",
+  "entries": [
+    {
+      "cardId": "RK-014",
+      "count": 3
+    },
+    {
+      "cardId": "RK-194",
+      "count": 3
+    },
+    {
+      "cardId": "RS-005",
+      "count": 2
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-537",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    }
+  ]
+}
