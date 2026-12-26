@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy4wgfe8rc",
+  "name": "対戦記録のデッキ（ガライ・勇気の魔法・ヘルサターン総統）",
+  "source": "本番の対戦記録 custom:dmy4wgfe8rc",
+  "entries": [
+    {
+      "cardId": "RK-191",
+      "count": 3
+    },
+    {
+      "cardId": "RS-029",
+      "count": 3
+    },
+    {
+      "cardId": "RS-364",
+      "count": 3
+    },
+    {
+      "cardId": "RS-488",
+      "count": 3
+    },
+    {
+      "cardId": "RS-497",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-053",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-051",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-057",
+      "count": 3
+    }
+  ]
+}
