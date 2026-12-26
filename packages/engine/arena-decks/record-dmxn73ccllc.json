@@ -1,6 +1,6 @@
 {
   "id": "record-dmxn73ccllc",
-  "name": "対戦記録のデッキ（仮面ライダー響鬼・仮面ライダーキバGF・仮面ライダーキバDGBKF）",
+  "name": "対戦記録のデッキ（仮面ライダー響鬼・仮面ライダーキバDGBKF・メディテーション）",
   "source": "本番の対戦記録 custom:dmxn73ccllc",
   "entries": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "cardId": "RK-246",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-313",
@@ -17,14 +17,6 @@
     },
     {
       "cardId": "RS-348",
-      "count": 3
-    },
-    {
-      "cardId": "RS-453",
-      "count": 3
-    },
-    {
-      "cardId": "RS-454",
       "count": 3
     },
     {
@@ -44,6 +36,14 @@
       "count": 3
     },
     {
+      "cardId": "XG1-085",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-086",
+      "count": 1
+    },
+    {
       "cardId": "XG2-076",
       "count": 3
     },
@@ -57,6 +57,14 @@
     },
     {
       "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-045",
       "count": 2
     }
   ]

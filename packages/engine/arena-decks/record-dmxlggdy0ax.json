@@ -1,6 +1,6 @@
 {
   "id": "record-dmxlggdy0ax",
-  "name": "対戦記録のデッキ（仮面ライダーキバDGBKF・バイオハンター・シルバ・デンオウベルト）",
+  "name": "対戦記録のデッキ（マシンボクサー・デンオウベルト・仮面ライダー電王SF）",
   "source": "本番の対戦記録 custom:dmxlggdy0ax",
   "entries": [
     {
@@ -9,15 +9,11 @@
     },
     {
       "cardId": "RK-066",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RK-146",
       "count": 2
-    },
-    {
-      "cardId": "RK-188",
-      "count": 1
     },
     {
       "cardId": "RK-221",
@@ -37,19 +33,15 @@
     },
     {
       "cardId": "RK-313",
-      "count": 3
-    },
-    {
-      "cardId": "RK-323",
       "count": 2
     },
     {
       "cardId": "RS-008",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-079",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-185",
@@ -65,7 +57,15 @@
     },
     {
       "cardId": "RS-406",
-      "count": 2
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 1
+    },
+    {
+      "cardId": "RS-507",
+      "count": 1
     },
     {
       "cardId": "RS-509",
@@ -76,19 +76,19 @@
       "count": 2
     },
     {
+      "cardId": "RS-597",
+      "count": 1
+    },
+    {
       "cardId": "RS-600",
-      "count": 1
-    },
-    {
-      "cardId": "XG2-067",
-      "count": 1
-    },
-    {
-      "cardId": "XG4-033",
       "count": 2
     },
     {
       "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-074",
       "count": 2
     },
     {
@@ -97,10 +97,6 @@
     },
     {
       "cardId": "XG6-048",
-      "count": 1
-    },
-    {
-      "cardId": "XP-008",
       "count": 1
     }
   ]
