@@ -5,9 +5,9 @@ import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
 import { memoizeOnObjectInSearch } from "../core/searchCache";
 import { cardHasGrantKeyword } from "../dsl/promotedKeywordBridge";
-import { cardHasKeyword } from "../keywords/cardKeywords";
 import { playerHasAllyWithLeadOnField } from "./callLead";
 import { xg2FusionOrNamedCondition, xg2HasFusionOrNamedCondition, xg2NameContainsGate } from "./xg2/xg2Fields";
+import { cardHasWing } from "./wingNow";
 
 const CONDITION_CHANGE =
   /※このカードの追加条件は、(.+?)の?とき、次のように変更される(?:⇒|→)\s*(.+?)(?:。|\s*【|$)/;
@@ -57,7 +57,7 @@ function rushConditionGateMet(
     const count = countDiscardUnitCardsMatching(player, state.definitions, (cardId) => {
       return (
         isSmallUnitOnField(state, cardId) &&
-        cardHasKeyword(state.definitions, cardId, "wing")
+        cardHasWing(state, cardId)
       );
     });
     return count >= Number(wingSDiscardMatch[1]);

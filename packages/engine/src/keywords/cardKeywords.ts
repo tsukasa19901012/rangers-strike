@@ -1,8 +1,8 @@
 import type { CardDefinition, KeywordNotationLabel } from "@rangers-strike/cards";
 import { textHasKeywordNotation } from "@rangers-strike/cards";
-import type { GameState, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { cardHasDslGrantKeyword } from "../dsl/promotedKeywordBridge";
-import { rocketBoosterMatchesCard } from "../rules/rocketBooster";
+import { rocketBoosterGrants, rocketBoosterMatchesCard } from "../rules/rocketBooster";
 import { fieldAuraGrantsKeyword } from "../rules/fieldGrantedKeywords";
 import { xg1GrantsChase } from "../rules/xg1/xg1Fields";
 import { promoGrantsKeyword } from "../rules/promo/promoHooks";
@@ -39,12 +39,15 @@ export function cardHasKeyword(
   definitions: Record<string, CardDefinition>,
   cardId: string,
   keyword: CardKeyword,
-  context?: { state: GameState; playerId: PlayerId },
+  context?: { state: GameState; playerId: PlayerId; instance?: CardInstance },
 ): boolean {
+  // XG4-031 ロケットブースターで得たウイング。場のユニットの判定は rules/wingNow.ts の unitHasWing（個体を渡す）から。
   if (
     keyword === "wing" &&
     context &&
-    rocketBoosterMatchesCard(context.state, context.playerId, cardId)
+    (context.instance
+      ? rocketBoosterGrants(context.state, context.instance)
+      : rocketBoosterMatchesCard(context.state, context.playerId, cardId))
   ) {
     return true;
   }
@@ -82,13 +85,4 @@ export function playerHasChaseUnitInField(
   const player = state.players[playerId];
   const zones = [...player.rush, ...player.battle] as const;
   return zones.some((c) => cardHasKeyword(state.definitions, c.cardId, "chase"));
-}
-
-export function playerHasWingUnitInField(
-  state: GameState,
-  playerId: PlayerId,
-): boolean {
-  const player = state.players[playerId];
-  const zones = [...player.rush, ...player.battle] as const;
-  return zones.some((c) => cardHasKeyword(state.definitions, c.cardId, "wing"));
 }

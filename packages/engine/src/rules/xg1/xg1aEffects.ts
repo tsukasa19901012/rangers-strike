@@ -47,6 +47,7 @@ import { xg1cAfterBattle } from "./xg1cEffects";
 import { xg1eAfterBattle } from "./xg1eEffects";
 import { costNumber, enemySUnits, fieldUnitToCommandReleased, holdThen, isUnitDef, registerHold, releasedCommands, residentZoneCards, unitCatsNow } from "./xg1Shared";
 import { residentsGuarded } from "./xg1Residents";
+import { unitHasWing } from "../wingNow";
 
 const CATEGORIES = ["WB", "MA", "OT", "ET", "DA"];
 
@@ -463,7 +464,7 @@ function kingStickTargets(state: GameState, playerId: PlayerId): string[] {
 function kingStickCost(state: GameState, playerId: PlayerId, instanceId: string): number {
   const owner = findField(state, playerId, instanceId) ? playerId : opponent(playerId);
   const unit = findField(state, owner, instanceId);
-  return unit && cardHasKeyword(state.definitions, unit.cardId, "wing", { state, playerId: owner }) ? 4 : 2;
+  return unit && unitHasWing(state, owner, unit) ? 4 : 2;
 }
 
 XG1_RESOLVERS[KING_STICK_EFFECT_ID] = (state, playerId, instanceId) => {

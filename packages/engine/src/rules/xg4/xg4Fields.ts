@@ -17,10 +17,10 @@ import type { CardInstance, GameState, PendingBattle, PlayerId, PlayerState } fr
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { isCostWindowSatisfied } from "../../core/costWindow";
 import { unitOnlySize, unitEffectiveCategories, effectiveCommandCategories } from "../../core/catalog";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { rk12UnitHeldThisTurn } from "../rk/rk12Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { isInLastBattleSlot, battleNeighbors } from "../battleLine";
+import { unitHasWing } from "../wingNow";
 
 type View = Pick<GameState, "players" | "definitions">;
 
@@ -84,11 +84,6 @@ function printedFeaturesOf(state: Pick<GameState, "definitions">, cardId: string
   return (state.definitions[cardId] as { features?: string[] } | undefined)?.features ?? [];
 }
 
-/** 場のユニットがウイングを持つか（効果で得たウイングを含む。XG4-087）。 */
-function fieldUnitHasWing(state: View, playerId: PlayerId, instance: CardInstance): boolean {
-  return cardHasKeyword(state.definitions, instance.cardId, "wing", { state: state as GameState, playerId }) || xg4RiddenVehicleGrantsWing(state, playerId, instance);
-}
-
 /**
  * XG4-098【トリプルボンバー】「このユニットの両隣に特徴「女」を持つ自軍ユニットが並んでいる間」（バトルエリア。いまの特徴）。
  */
@@ -127,7 +122,7 @@ export function xg4FieldBpBonus(state: View, playerId: PlayerId, instance: CardI
   // スカイライダーは1枚につき（どちらの場にあっても）。
   if (isUnit(state, instance.cardId) && isSmallUnitOnField(state, instance)) {
     const skyriders = (["player1", "player2"] as const).reduce((n, pid) => n + fieldOf(state, pid).filter((c) => isSameCardIdentity(c.cardId, "XG4-087") && fieldNamedTextLive(state, c)).length, 0);
-    if (skyriders > 0 && !fieldUnitHasWing(state, playerId, instance)) bonus -= skyriders * 500;
+    if (skyriders > 0 && !unitHasWing(state as GameState, playerId, instance)) bonus -= skyriders * 500;
   }
   // XG4-098【トリプルボンバー】「このユニットの両隣に特徴「女」を持つ自軍ユニットが並んでいる間、このユニットはBP+2000され」（atwiki/page-2119）。
   if (isSameCardIdentity(instance.cardId, "XG4-098") && fieldNamedTextLive(state, instance) && xg4FlankedByWomen(state, playerId, instance.instanceId)) bonus += 2000;

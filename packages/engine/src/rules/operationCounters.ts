@@ -65,7 +65,6 @@ import type {
 } from "../types/game";
 import { COMMAND_ZONE_MAX } from "../types/game";
 import { unitFeatures } from "./addedFeatures";
-import { cardHasKeyword } from "../keywords/cardKeywords";
 import { addTurnRuleModifier } from "../core/scopedModifiers";
 import {
   allCategoriesExistInCommandZone,
@@ -172,6 +171,7 @@ import { registerBattlePendingResolver } from "../events/listeners/battleDeclare
 import { promoOnBattleDestroy, promoStayOnLeave } from "./promo/promoRegistry";
 import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 import { fieldUnitPowerCost } from "./fieldUnitPowerCost";
+import { unitHasWing } from "./wingNow";
 
 function isEnemyTurn(state: GameState, counterPlayerId: PlayerId): boolean {
   return state.activePlayer !== counterPlayerId;
@@ -208,7 +208,7 @@ function winDestroyOpponentQualifies(
   if (feature) return unitFeatures(state, opponentOwner, opponentCard).includes(feature);
   // 「※これは敵軍ターン中、ウイングを持つユニットとバトルしたとき…」（XG6-030）。
   if (/※これは敵軍ターン中、ウイングを持つユニットとバトルしたとき/.test(text)) {
-    return cardHasKeyword(state.definitions, opponentCard.cardId, "wing", { state, playerId: opponentOwner });
+    return unitHasWing(state, opponentOwner, opponentCard);
   }
   // 「SP1以上のユニット」は SP の数字だけで決める（ストライクできるかどうかではない）。分数 SP・※タクスは並びが成立している間 SP1
   // （rules/fractionalSp.ts）。ストライクできない制限（RS-370・RM-018 等）があっても SP1 以上なら当てはまる。

@@ -43,6 +43,7 @@ import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import { MUSIC_BOX_SKIP_BATTLE_RULE } from "../operationCounters";
 import { powerCostOf } from "../fieldUnitPowerCost";
 import { deckRevealSwapsFirst, registerDeckRevealStep, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { unitHasWing } from "../wingNow";
 
 /** 継続効果・別の入口で処理するカードのキーワード（DSL の grant_keyword から呼ばれても何もしない）。 */
 for (const key of [
@@ -236,7 +237,7 @@ UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId, phasePlayerId) 
   const rushed = seen && fieldUnits(seen.view, rusherPlayerId).find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || unitOnlySize(state.definitions, rushed) !== "S") return state;
   const ctx = { state: seen.view, playerId: rusherPlayerId };
-  if (!cardHasKeyword(state.definitions, rushed.cardId, "register", ctx) && !cardHasKeyword(state.definitions, rushed.cardId, "wing", ctx)) return state;
+  if (!cardHasKeyword(state.definitions, rushed.cardId, "register", ctx) && !unitHasWing(seen.view, rusherPlayerId, rushed)) return state;
   const ownerId = opponent(rusherPlayerId);
   return openHardock(state, ownerId, rusherPlayerId, rushedInstanceId, phasePlayerId, state.players[ownerId].hand.filter((c) => isSameCardIdentity(c.cardId, "XG3-088")).map((c) => c.instanceId));
 });

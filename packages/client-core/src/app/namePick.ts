@@ -7,16 +7,22 @@
 //     7件ずつ並べる（入らない分は「次へ」）。
 //   - 作品から探す: スーパー戦隊・仮面ライダー・メタルヒーロー他 → 作品 → 名前。
 //   - 「〜を宣言」「宣言しない」: 名前を押すと選ぶだけで、宣言は「〜を宣言」で決める。
+// XG4-031 ロケットブースター（2026-12-27）も同じ窓。宣言した名前のSユニットに自分が使う効果なので、最初に並べるのは自分のSユニットで、
+// 「自分のSユニットをすべて見る」「相手が見せたカード」からも探せる。宣言は必ず行うので「宣言しない」はない。
 // 窓の状態は画面だけのもの（エンジンには名前を選ぶ手と見送る手しかない）。
 import type { CardDefinition, EngineApi, GameState, PlayerId } from "../engineApi";
 
 /** カード名を宣言する選択の effectId。 */
-export const NAME_DECLARE_EFFECTS: ReadonlySet<string> = new Set(["xg2_011_tora_no_ko"]);
+export const NAME_DECLARE_EFFECTS: ReadonlySet<string> = new Set(["xg2_011_tora_no_ko", "rocket_booster"]);
+/** 自分のSユニットを先頭に並べる宣言（ほかは相手が見せたカード）。 */
+export const OWN_UNITS_FIRST_EFFECTS: ReadonlySet<string> = new Set(["rocket_booster"]);
 
 export type NamePickStage =
   /** 読みで探す（入力が空で行も選んでいなければ最初の画面）。page は候補の一覧の何ページ目か。 */
   | { stage: "kana"; prefix: string; history: string[]; row?: string; page?: number }
-  | { stage: "works"; series?: string; work?: string; page?: number };
+  | { stage: "works"; series?: string; work?: string; page?: number }
+  /** 自分のSユニット／相手が見せたカードの一覧（自分のSユニットを先頭に並べる窓だけ）。 */
+  | { stage: "list"; who: "own" | "enemy"; page?: number };
 
 /** 最初の画面（相手が見せたカードと、かなの行のボタン）。 */
 export const NAME_PICK_TOP: NamePickStage = { stage: "kana", prefix: "", history: [] };
@@ -41,6 +47,8 @@ export type NamePickOptions = {
   listLimit?: number;
   /** 相手が見せたカードを何件まで並べるか（0 なら見せたカードの欄を出さない）。 */
   seenLimit?: number;
+  /** 先頭に並べるカード（省略時は相手が見せたカード）。 */
+  lead?: "enemy" | "own";
 };
 
 /** 相手が見せたカードを最初の画面に並べる数の上限。 */
@@ -144,6 +152,28 @@ export function seenEnemyNames(state: GameState, viewer: PlayerId, declarable: r
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 }
 
+/**
+ * 自分のSユニットのカード名（宣言できる名前だけ）。場 → 手札 → そのほか（読みの順）。
+ * 「そのほか」は山札と、捨札・コマンド・パワー（ダメージを含む）などをまとめて読みの順に並べる（山札の並びや、どれがダメージになっているかが
+ * 分からないように、置き場も枚数も書かない）。対人戦では山札の中身が送られないので、見えているカードだけになる。
+ */
+export function ownSmallUnitNames(state: GameState, viewer: PlayerId, declarable: readonly string[], readingOf: (name: string) => string): string[] {
+  const p = state.players[viewer] as unknown as Record<string, { cardId: string }[] | undefined>;
+  const allowed = new Set(declarable);
+  const namesIn = (zones: string[]) => {
+    const out: string[] = [];
+    for (const zone of zones) {
+      for (const card of p[zone] ?? []) {
+        const def = state.definitions[card.cardId] as CardDefinition | undefined;
+        if (def?.type === "unit" && def.size === "S" && allowed.has(def.name)) out.push(def.name);
+      }
+    }
+    return out;
+  };
+  const rest = [...new Set(namesIn(["deck", "discard", "command", "power", "operation", "exile"]))].sort((a, b) => (readingOf(a) < readingOf(b) ? -1 : readingOf(a) > readingOf(b) ? 1 : 0));
+  return [...new Set([...namesIn(["rush", "battle", "hand"]), ...rest])];
+}
+
 /** 名前のボタンの言葉（相手が見せた枚数・ルビの正式名を添える。選んでいる名前には ✓）。 */
 function nameLabel(index: NameIndex, name: string, seen: Map<string, number>, selected: string | null | undefined, withRuby: boolean): string {
   const ruby = withRuby ? index.ruby.get(name) : undefined;
@@ -205,7 +235,10 @@ export function namePickEntries(
 ): NamePickEntry[] {
   const index = buildIndex(engine, state, declarable);
   const seenList = seenEnemyNames(state, viewer, declarable);
-  const seen = new Map(seenList.map((s) => [s.name, s.count]));
+  const ownFirst = options.lead === "own";
+  // 枚数を添えるのは相手が見せたカードだけ。自分のSユニットを先頭に並べる窓では、相手の一覧でだけ添える。
+  const seen = new Map(ownFirst && !(stage.stage === "list" && stage.who === "enemy") ? [] : seenList.map((s) => [s.name, s.count]));
+  const own = ownFirst ? ownSmallUnitNames(state, viewer, declarable, (n) => index.reading.get(n) ?? n) : [];
   const selected = options.selected ?? null;
   const limit = Math.max(1, options.listLimit ?? NAME_LIST_LIMIT);
   const chipName = (n: string): NamePickEntry => ({ kind: "name", name: n, label: nameLabel(index, n, seen, selected, false), style: "chip" });
@@ -215,6 +248,10 @@ export function namePickEntries(
   const seenPart: NamePickEntry[] =
     seenLimit <= 0
       ? []
+      : ownFirst
+        ? own.length > 0
+          ? [{ kind: "heading", text: "自分のSユニット", tone: "head" }, ...own.slice(0, seenLimit).map(chipName)]
+          : []
       : seenList.length > 0
         ? [{ kind: "heading", text: "相手が見せたカード（多い順）", tone: "head" }, ...seenList.slice(0, seenLimit).map((s) => chipName(s.name))]
         : [{ kind: "heading", text: "相手が見せたカードはまだない", tone: "dim" }];
@@ -234,7 +271,11 @@ export function namePickEntries(
       // 最初の画面: かなの行（ア〜ワ）。行 → 1文字目の順に入れる。
       out.push(...[...new Set(nextChars.map(rowOf))].map(rowKey));
       out.push({ kind: "heading", text: "行→1文字目の順。漢字や英字の名前も読みで出ます", tone: "dim" });
-      out.push({ kind: "nav", label: "作品から探す", next: { stage: "works" }, style: "row" });
+      if (ownFirst) {
+        if (own.length > seenLimit) out.push({ kind: "nav", label: `自分のSユニットをすべて見る（${own.length}件）`, next: { stage: "list", who: "own" }, style: "chip" });
+        if (seenList.length > 0) out.push({ kind: "nav", label: `相手が見せたカード（${seenList.length}件）`, next: { stage: "list", who: "enemy" }, style: "chip" });
+      }
+      out.push({ kind: "nav", label: "作品から探す", next: { stage: "works" }, style: ownFirst ? "chip" : "row" });
       return [...out, ...declare];
     }
     // 次の文字が多いときは、先に行を選ぶ（入力が空なら、行を選んだあとの1文字目）。
@@ -256,8 +297,17 @@ export function namePickEntries(
     }
     return [...out, ...declare];
   }
-  // 作品から探す
   const top: NamePickEntry = { kind: "nav", label: "最初の画面に戻る", next: NAME_PICK_TOP, style: "chip" };
+  if (stage.stage === "list") {
+    const names = stage.who === "own" ? own : seenList.map((s) => s.name);
+    return [
+      { kind: "heading", text: `${stage.who === "own" ? "自分のSユニット" : "相手が見せたカード（多い順）"}: ${names.length}件`, tone: "head" },
+      ...pageOf(names, stage.page ?? 0, limit, (page) => ({ ...stage, page }), rowName),
+      top,
+      ...declare,
+    ];
+  }
+  // 作品から探す
   const out: NamePickEntry[] = [...seenPart, { kind: "heading", text: `作品から探す${stage.series ? `: ${stage.series}` : ""}${stage.work ? ` › ${stage.work}` : ""}`, tone: "head" }];
   if (!stage.series) {
     out.push(
@@ -291,3 +341,6 @@ export function namePickEntries(
 export const NAME_PICK_QUESTION = "宣言するカード名を選ぶ（任意）";
 /** 窓の題の下の説明。 */
 export const NAME_PICK_HINT = "相手が見せた名前が先頭。ほかは文字ボタンで探します";
+/** 自分のSユニットを先頭に並べる窓の、題（宣言は必ず行う）と説明。 */
+export const NAME_PICK_QUESTION_OWN = "宣言するカード名を選ぶ";
+export const NAME_PICK_HINT_OWN = "どのカード名でも宣言できます。場に無くてもかまいません";

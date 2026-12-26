@@ -18,7 +18,6 @@ import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { listCardGrantKeywords } from "../../dsl/promotedKeywordBridge";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
 import { crossValueForCard } from "../../keywords/battleKeywords";
 import { openEffectChoice } from "../pendingChoices";
@@ -60,6 +59,7 @@ import { CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG7_KEYWORDS, addFlag, costNumberOf,
 import { addTurnCross, boostBp, registerMultiPick, selectOne, selfUnit } from "./xg7aEffects";
 import { gateReveal } from "../revealGate";
 import { registerGateRevealSwaps } from "../promo/promoRegistry";
+import { unitHasWing } from "../wingNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -393,7 +393,7 @@ function openGreatStrike(state: GameState, playerId: PlayerId, card: CardInstanc
   if (unitOnlySize(state.definitions, card) !== "L" || unitEffectiveCategories(state, playerId, card, "battle").length < 2) return state;
   const enemyId = opponent(playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => !cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: enemyId }) && selectableEnemy(state, playerId, "XG7-029", c))
+    .filter((c) => !unitHasWing(state, enemyId, c) && selectableEnemy(state, playerId, "XG7-029", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
   return openAfter(state, selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: left.instanceId }, "XG7-029", GREAT_STRIKE_EFFECT_ID, ids, true));
@@ -411,7 +411,7 @@ const HEADER_EFFECT_ID = "xg7030_header";
 const HEADER_COMMAND_EFFECT_ID = "xg7030_header_command";
 
 function hasHeaderKeyword(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  if (cardHasKeyword(state.definitions, card.cardId, "wing", { state, playerId })) return true;
+  if (unitHasWing(state, playerId, card)) return true;
   if (cardHasRegisterKeyword(state, card.cardId, playerId)) return true;
   return listCardGrantKeywords(card.cardId).some((k) => /^(taxis|lead)(_|$)/.test(k));
 }

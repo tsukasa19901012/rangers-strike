@@ -18,7 +18,6 @@ import { buildLogEntry } from "../../log/formatLog";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { recordSUnitRecoveredFromDiscardToHand } from "../turnRecoveryTracking";
@@ -32,6 +31,7 @@ import { isSmallUnitNow } from "./set6NamedEffectsB";
 import { namedTextNegated } from "./set6NamedEffects348";
 import { riddenVehicleGrantsResist } from "./set7NamedEffectsB";
 import { set8BGrantsResist } from "./set8NamedEffectsB";
+import { unitHasWing } from "../wingNow";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -154,10 +154,6 @@ function unitHasResist(state: GameState, ownerId: PlayerId, card: CardInstance):
   if (cardHasRegisterKeyword(state, card.cardId, ownerId)) return true;
   if (riddenVehicleGrantsResist(state, ownerId, card.instanceId)) return true;
   return set8BGrantsResist(state, ownerId, card.instanceId);
-}
-
-function unitHasWing(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
-  return cardHasKeyword(state.definitions, card.cardId, "wing", { state, playerId: ownerId });
 }
 
 /** 「すべて〜してもよい」の「行う」を1つの選択肢にした確認（選択肢の値は effectId。UI は「効果を使う」と表示する）。 */

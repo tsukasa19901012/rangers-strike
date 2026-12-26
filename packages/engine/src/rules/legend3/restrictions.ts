@@ -69,6 +69,7 @@ import { xg7DefenderBlocksAttack } from "../xg7/xg7Fields";
 import { xg1AttackerCanAttackRush, xg1DefenderBlocksAttack, xg1RushProtected } from "../xg1/xg1Fields";
 import { xg4DefenderBlocksAttack } from "../xg4/xg4Fields";
 import { isInLastBattleSlot } from "../battleLine";
+import { unitHasWing } from "../wingNow";
 
 export function hasDarkDealInRush(state: GameState, playerId: PlayerId): boolean {
   return state.players[playerId].rush.some(
@@ -393,11 +394,7 @@ function noteOtherNcAttackRestriction(
 
   // XG1-049: can't be attacked by non-wing units
   if (defId === "XG1-049") {
-    const attackerHasWing = cardHasKeyword(state.definitions, atkId, "wing", {
-      state,
-      playerId: attackerPlayerId,
-    });
-    if (!attackerHasWing) return true;
+    if (!unitHasWing(state, attackerPlayerId, attackerCard)) return true;
   }
 
   // XG1-077: can't attack released units (commandHeld: false or undefined)
@@ -542,7 +539,7 @@ export function canAttackDefender(
   // クロスギャザー ザ・ジェットアクセル XG4-013 の※等（rules/xg4/xg4Fields.ts）。
   if (
     defenderCard &&
-    xg4DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard, (c) => cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: attackerPlayerId }), {
+    xg4DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard, (c) => unitHasWing(state, attackerPlayerId, c), {
       hasResist: (c) => cardHasKeyword(state.definitions, c.cardId, "register", { state, playerId: defenderPlayerId }),
       bpOf: (c) => effectiveBp(state, defenderPlayerId, c),
     })

@@ -14,9 +14,9 @@ import { RIDER_PASS_SEARCH_EFFECT_ID } from "../rules/rk/rk2UnitEffects";
 import { RIDER_PASS_CARD, RIDER_PASS_DESTINATION, RIDER_PASS_MATERIAL, RIDER_PASS_PAY_MODE, RIDER_PASS_UNIT } from "../rules/errataCardEffects";
 import { HOMERUN_HOLD_EFFECT_ID, HOMERUN_REVEAL_EFFECT_ID } from "../rules/legend1/set5NamedEffectsA";
 import { BOOK_EFFECT_ID } from "../rules/xg2/xg2dEffects";
-import { getCardEffect, listZordFusionPartnerIds } from "@rangers-strike/cards";
+import { getCardEffect, isSameCardIdentity, listZordFusionPartnerIds } from "@rangers-strike/cards";
 import type { GameAction } from "../types/actions";
-import type { GameState, PendingEffectChoice, PlayerId } from "../types/game";
+import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { applyAction } from "../core/applyAction";
 import { memoizeInSearch } from "../core/searchCache";
 import {
@@ -25,6 +25,7 @@ import {
   getDefinition,
   hasReleasedCommandForCategories,
   parsePowerCost,
+  unitBp,
 } from "../core/catalog";
 import { countAvailablePower, effectivePowerCost } from "../core/power";
 import { findInZone, opponent } from "../core/helpers";
@@ -60,6 +61,9 @@ import { CASTOFF_PAY_MODE_EFFECT_ID } from "../rules/castoff";
 import { isSet7CChoiceEffect, QUIZ_DECLARE_EFFECT_ID } from "../rules/legend1/set7NamedEffectsC";
 import { isSet8CChoiceEffect } from "../rules/legend1/set8NamedEffectsC";
 import { isSet9CChoiceEffect } from "../rules/legend1/set9NamedEffectsC";
+import { ROCKET_BOOSTER_RULE } from "../rules/rocketBooster";
+import { isSmallUnitOnField } from "../rules/unitNow";
+import { cardHasWing, unitHasWing } from "../rules/wingNow";
 import {
   getBattleEntryPaymentNeeds,
   getCategoryPaymentOptions,
@@ -1466,6 +1470,35 @@ function mostSeenEnemyName(state: GameState, playerId: PlayerId, declarable: rea
   return best;
 }
 
+/**
+ * XG4-031 ロケットブースターで CPU が宣言するカード名。まだウイングを持たない自分のSユニットから、
+ * 1. 手札に RS-605 異次元からの翼があれば、山札のSユニットで BP が一番高いもの（山札から出す）。
+ * 2. ラッシュエリアのリリース状態のSユニットで BP が一番高いもの（ラッシュエリアからアタックする）。
+ * 3. 手札のSユニットで BP が一番高いもの、場のSユニット。
+ * 相手の見えないカードは見ない。
+ */
+function rocketBoosterNameForCpu(state: GameState, playerId: PlayerId, declarable: readonly string[]): string | undefined {
+  const p = state.players[playerId];
+  const allowed = new Set(declarable);
+  const best = (cards: readonly CardInstance[], onField: boolean): string | undefined => {
+    let pick: CardInstance | undefined;
+    for (const c of cards) {
+      const def = getDefinition(state.definitions, c.cardId);
+      if (def?.type !== "unit" || !allowed.has(def.name) || !isSmallUnitOnField(state, c)) continue;
+      if (onField ? unitHasWing(state, playerId, c) : cardHasWing(state, c.cardId)) continue;
+      if (!pick || unitBp(def) > unitBp(getDefinition(state.definitions, pick.cardId))) pick = c;
+    }
+    return pick && getDefinition(state.definitions, pick.cardId)?.name;
+  };
+  const wingFromDeck = p.hand.some((c) => isSameCardIdentity(c.cardId, "RS-605"));
+  return (
+    (wingFromDeck ? best(p.deck, false) : undefined) ??
+    best(p.rush.filter((c) => !c.commandHeld), true) ??
+    best(p.hand, false) ??
+    best([...p.rush, ...p.battle], true)
+  );
+}
+
 export function pickEffectChoice(
   state: GameState,
   pending: PendingEffectChoice,
@@ -1494,6 +1527,12 @@ export function pickEffectChoice(
     const name = mostSeenEnemyName(state, playerId, pending.validInstanceIds);
     const declare = name ? actions.find((a) => a.type === "resolve_effect_choice" && a.instanceId === name) : undefined;
     return declare ?? skip ?? actions.find((a) => a.type === "resolve_effect_choice") ?? null;
+  }
+
+  // XG4-031 ロケットブースター: 宣言するカード名（候補は全カード名。読まずに選ぶ）。
+  if (pending.effectId === ROCKET_BOOSTER_RULE) {
+    const name = rocketBoosterNameForCpu(state, playerId, pending.validInstanceIds);
+    return actions.find((a) => a.type === "resolve_effect_choice" && a.instanceId === name) ?? actions.find((a) => a.type === "resolve_effect_choice") ?? null;
   }
 
   // RS-580 絶対神ン・マ【全てを飲み込む飢餓】: 2つの束のどちらを山札にするか。枚数の多い束（同じなら1つ目）を残す

@@ -5,12 +5,10 @@
  */
 import { categoriesBeforeLeaving } from "../traitsBeforeLeaving";
 import { fieldNamedTextLive } from "../namedTextLive";
-import { isSmallUnitOnField } from "../unitNow";
 import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { currentCommandCategories, unitOnlySize, cardCategories, cardName, effectiveBp, getDefinition, unitSizeOf } from "../../core/catalog";
 import { opponent, performDeckDraws, turnPlayerOf } from "../../core/helpers";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import type { GrantKeywordContext } from "../../dsl/grantKeyword";
 import { patchPlayer } from "../playerPatches";
 import { battleOpponentOf, resolveBattleLogged } from "../beforeBattle";
@@ -19,7 +17,7 @@ import { openEffectChoice } from "../pendingChoices";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { holdFieldUnit } from "../errataCardEffects";
 import { bounceToHand } from "../bounce";
-import { isRocketBoosterDeclaredName, startRocketBoosterChoice } from "../rocketBooster";
+import { rocketBoosterGrants, startRocketBoosterChoice } from "../rocketBooster";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { rm1CostNumber } from "../rm/rm1Fields";
 import { enteredBattleCards } from "../zoneTransits";
@@ -49,6 +47,7 @@ import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { returnToDeckInOrder } from "../deckOrder";
 import { registerDeckRevealStep, revealWithSwaps, swapsBeforeResolve, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { type CardRef } from "../fieldUnitPowerCost";
+import { unitHasWing } from "../wingNow";
 
 function costNumber(state: GameState, card: CardRef): number {
   return rm1CostNumber(state, card);
@@ -278,11 +277,10 @@ XG4_SKIPPERS[SENZAN_EFFECT_ID] = simpleSkip();
 // XG4-031 ロケットブースター（オペレーション）
 // 「カード名を１つ宣言する。このターン、宣言したカード名と同じカード名を持つSユニットとSユニットのカードは次のテキストを得る⇒「ウイング」、
 //  「このユニットの持ち主は、自分自身のターンを終えるとき、このユニットがラッシュエリアにあれば手札に戻してもよい。」」（atwiki/page-2094）
-// 宣言とウイングは rules/rocketBooster.ts（keywords/cardKeywords.ts）。ターンを終えるときの手札に戻す選択は collectXg4bTurnEndQueue。
+// 宣言は rules/rocketBooster.ts、ウイングを持つかは rules/wingNow.ts。ターンを終えるときの手札に戻す選択は collectRocketReturns。
 
 XG4_KEYWORDS["XG4-031::rocket_booster"] = (state, ctx) => {
-  const opened = startRocketBoosterChoice(state, ctx.playerId, ctx.operationInstanceId ?? ctx.triggerSourceInstanceId ?? "XG4-031");
-  return opened ? { state: opened, detail: "rocket_booster:declare" } : { state, detail: "rocket_booster:no_names" };
+  return { state: startRocketBoosterChoice(state, ctx.playerId, ctx.operationInstanceId ?? ctx.triggerSourceInstanceId ?? "XG4-031"), detail: "rocket_booster:declare" };
 };
 
 const ROCKET_RETURN_EFFECT_ID = "xg4031_rocket_return";
@@ -293,6 +291,18 @@ XG4_RESOLVERS[ROCKET_RETURN_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: bounced.state, log: logFor(state, playerId, "XG4-031", `${ROCKET_RETURN_EFFECT_ID}:${instanceId}`) };
 };
 XG4_SKIPPERS[ROCKET_RETURN_EFFECT_ID] = simpleSkip();
+
+/** 「このユニットの持ち主は、自分自身のターンを終えるとき、…ラッシュエリアにあれば手札に戻してもよい」を持つ自軍のユニット。 */
+export function collectRocketReturns(state: GameState, endingPlayerId: PlayerId): string[] {
+  return state.players[endingPlayerId].rush.filter((c) => rocketBoosterGrants(state, c)).map((c) => c.instanceId);
+}
+
+/** 1体ずつ戻すか聞く（rules/turnEndingEffects.ts）。 */
+export function openRocketReturn(state: GameState, endingPlayerId: PlayerId, instanceId: string): GameState {
+  if (!state.players[endingPlayerId].rush.some((c) => c.instanceId === instanceId)) return state;
+  const ctx: BaseCtx = { playerId: endingPlayerId, phasePlayerId: endingPlayerId, sourceInstanceId: instanceId };
+  return openEffectChoice(state, { ...base(ctx, "XG4-031"), effectId: ROCKET_RETURN_EFFECT_ID, kind: "select_unit", validInstanceIds: [instanceId], selectCount: 1, optional: true });
+}
 
 // ---------------------------------------------------------------------------
 // XG4-032 ゴーオンゴールド【バーニングダガー】（NC・ウイングでアタックするとき）
@@ -532,7 +542,7 @@ const TENSOU_EFFECT_ID = "xg4040_tensou";
 XG4_KEYWORDS["XG4-040::tensou"] = (state, ctx) => {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => !cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: enemyId }) && selectableEnemy(state, ctx.playerId, "XG4-040", c))
+    .filter((c) => !unitHasWing(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "XG4-040", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg4040:no_targets" };
   return { state: openAfter(state, damagePick(ctxBase(ctx), "XG4-040", TENSOU_EFFECT_ID, ids)), detail: TENSOU_EFFECT_ID };
@@ -607,9 +617,6 @@ export function applyXg4bAfterAction(before: GameState, after: GameState): GameS
 export function collectXg4bTurnEndQueue(state: GameState, endingPlayerId: PlayerId): string[] {
   const p = state.players[endingPlayerId];
   const queue: string[] = [];
-  for (const c of p.rush) {
-    if (isUnit(state, c.cardId) && isSmallUnitOnField(state, c) && isRocketBoosterDeclaredName(state, endingPlayerId, c.cardId)) queue.push(`rocket:${c.instanceId}`);
-  }
   for (const c of [...p.battle, ...p.rush]) if (isCard(c.cardId, "XG4-039")) queue.push(`danen:${c.instanceId}`);
   return queue;
 }
@@ -617,10 +624,6 @@ export function collectXg4bTurnEndQueue(state: GameState, endingPlayerId: Player
 export function openXg4bTurnEndEntry(state: GameState, endingPlayerId: PlayerId, entry: string): GameState {
   const [kind, instanceId] = entry.split(/:(.*)/s) as [string, string];
   const ctx: BaseCtx = { playerId: endingPlayerId, phasePlayerId: endingPlayerId, sourceInstanceId: instanceId };
-  if (kind === "rocket") {
-    if (!state.players[endingPlayerId].rush.some((c) => c.instanceId === instanceId)) return state;
-    return openEffectChoice(state, { ...base(ctx, "XG4-031"), effectId: ROCKET_RETURN_EFFECT_ID, kind: "select_unit", validInstanceIds: [instanceId], selectCount: 1, optional: true });
-  }
   if (kind === "danen") {
     if (!findField(state, endingPlayerId, instanceId)) return state;
     const enemyId = opponent(endingPlayerId);

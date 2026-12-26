@@ -11,12 +11,12 @@ import { fieldNamedTextLive } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PlayerId } from "../../types/game";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { currentCommandCategories, cardCategories, getDefinition, isVehicle, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { logicalBattlePosition } from "../battleLine";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { loopWinner } from "../loopPriority";
+import { unitHasWing } from "../wingNow";
 
 export const IMOYOKAN_CARD_ID = "XG3-004";
 export const ZIEG_JENNE_CARD_ID = "XG3-010";
@@ -91,7 +91,7 @@ export function xg3DefenderBlocksAttack(
   void defenderPlayerId;
   if (xg3NoAttackTextDisabled(state, defender.instanceId)) return false;
   if (defender.commandHeld && isSameCardIdentity(defender.cardId, MAX_LINER_CARD_ID)) {
-    if (!cardHasKeyword(state.definitions, attacker.cardId, "wing", { state, playerId: attackerPlayerId })) return true;
+    if (!unitHasWing(state, attackerPlayerId, attacker)) return true;
   }
   // XG3-054 牛鬼【受け止める覚悟】「これはMAを持たない敵軍Sユニットにアタックされない」（いまのカテゴリ。atwiki/page-1918）。
   if (isSameCardIdentity(defender.cardId, "XG3-054") && unitOnlySize(state.definitions, attacker) === "S") {

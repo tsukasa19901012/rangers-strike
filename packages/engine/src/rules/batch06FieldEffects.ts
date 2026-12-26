@@ -14,7 +14,6 @@ import {
   unitOnlySize,
   unitSizeOf,
 } from "../core/catalog";
-import { cardHasKeyword } from "../keywords/cardKeywords";
 import { listZordFusionPartnerIds, resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { getCardDslDocument } from "../dsl/effectLookup";
@@ -32,13 +31,14 @@ import {
   startFuasutokurasunaChoice,
   startZorobAntGeneChoice,
 } from "./pendingChoices";
+import { cardHasWing } from "./wingNow";
 
 export function collectOwnWingCommands(state: GameState, playerId: PlayerId): string[] {
   const player = state.players[playerId];
   return player.command
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
-      return def?.type === "unit" && cardHasKeyword(state.definitions, c.cardId, "wing");
+      return def?.type === "unit" && cardHasWing(state, c.cardId);
     })
     .map((c) => c.instanceId);
 }

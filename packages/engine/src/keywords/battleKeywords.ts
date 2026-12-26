@@ -21,7 +21,7 @@ import {
   addTurnRestrictionModifier,
   clearTurnRestrictionModifiersForInstance,
 } from "../core/scopedModifiers";
-import { cardHasGrantKeyword, listCardGrantKeywords, stackedEquipmentGrantsWing } from "../dsl/promotedKeywordBridge";
+import { cardHasGrantKeyword, listCardGrantKeywords } from "../dsl/promotedKeywordBridge";
 import { battlePositionOneBased } from "../rules/fractionalSp";
 import { logicalBattlePosition } from "../rules/battleLine";
 import { srBigBatonTaxisCategory } from "../rules/srEffects";
@@ -30,9 +30,9 @@ import { RESTRICTION_IDS } from "../types/scopedModifiers";
 import { findInZone, updatePlayer } from "../core/helpers";
 import { riddenVehicleGrantsScrum } from "../rules/legend1/set7NamedEffectsB";
 import { hasBakiBakiExtraAttack } from "../rules/turnModifierBridge";
-import { xg4RiddenVehicleGrantsWing } from "../rules/xg4/xg4Fields";
 import { unitFeatures } from "../rules/addedFeatures";
 import { featuresMatchKeywordSlug } from "../dsl/featureKeywords";
+import { unitHasWing } from "../rules/wingNow";
 
 const TAXIS_POSITION: Record<Category, number> = {
   WB: 1,
@@ -374,13 +374,7 @@ export function canWingAttackFromRush(
   unit: CardInstance,
 ): boolean {
   if (state.phase !== "battle") return false;
-  if (
-    !cardHasKeyword(state.definitions, unit.cardId, "wing", { state, playerId }) &&
-    !stackedEquipmentGrantsWing(unit) &&
-    !xg4RiddenVehicleGrantsWing(state, playerId, unit)
-  ) {
-    return false;
-  }
+  if (!unitHasWing(state, playerId, unit)) return false;
   // 「追加でアタックできる」（RS-167 と同じ記録。XG4-060【フォトンブレイカー】等）を得ていれば、アタックしたあとでもラッシュエリアからアタックできる。
   if (unit.battleActed && !hasBakiBakiExtraAttack(state.players[playerId], unit.instanceId)) return false;
   if (!unit.commandHeld) return false;
@@ -401,13 +395,7 @@ export function canHoldForWing(
   unit: CardInstance,
 ): boolean {
   if (state.phase !== "battle") return false;
-  if (
-    !cardHasKeyword(state.definitions, unit.cardId, "wing", { state, playerId }) &&
-    !stackedEquipmentGrantsWing(unit) &&
-    !xg4RiddenVehicleGrantsWing(state, playerId, unit)
-  ) {
-    return false;
-  }
+  if (!unitHasWing(state, playerId, unit)) return false;
   // ルール: R-KW-WING-02 — バトルエリアに出られない制限を受けていても発動できる。
   // ルール: R-KW-WING-03 — ウイングでアタックした後もリリースされれば同じターンに再び発動できる
   // （発動できるかはリリース状態かどうかだけで決まる）。
