@@ -12,6 +12,7 @@ import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { applyAction, getLegalActions } from "../index";
 import { getDefinition } from "../core/catalog";
+import { DECK_LOOK_EFFECT_ID } from "../rules/deckLook";
 import { enrichBoard, mk } from "./effectBoard";
 import { all, buildRushBoard, real } from "./rushBoard";
 
@@ -146,6 +147,14 @@ function runFocused(d: CardDefinition, hits: Set<string>, covered: Set<string>) 
         }
         if (actions.length === 0) break;
         if (state.pendingEffectChoice?.sourceCardId === d.id) covered.add(d.id);
+        // 山札を見るだけの窓（rules/deckLook.ts）は閉じるだけなので、乱数も手数も使わずに閉じる（乱数の進み方を変えない）。
+        if (state.pendingEffectChoice?.effectId === DECK_LOOK_EFFECT_ID) {
+          const closed = applyAction(state, actions[0]!);
+          if (!closed.ok) break;
+          state = closed.state;
+          step--;
+          continue;
+        }
         const vehicles = fieldVehicles(state);
         for (const a of actions) {
           if (!TARGETING.test(a.type)) continue;

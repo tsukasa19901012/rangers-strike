@@ -7,6 +7,7 @@
  * - 常時の効果（BP・アタックの制限・特徴・カウンター・スタートフェイズ等）は、それぞれの処理の場所から呼ぶ。
  * 構成は rules/rk/rk1NamedEffects.ts と同じ。
  */
+import { openDeckLook } from "../deckLook";
 import { categorySetsMatch } from "../categoryMatch";
 import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive, contextNamedTextLive } from "../namedTextLive";
@@ -198,9 +199,10 @@ function riderPassSearchIds(state: GameState, playerId: PlayerId): string[] {
 export function applyRk2ResidentPlaced(state: GameState, ownerId: PlayerId, opInstanceId: string, cardId: string): GameState {
   if (cardId !== "RK-022") return state;
   const ids = riderPassSearchIds(state, ownerId);
-  if (ids.length === 0) return patchPlayer(state, ownerId, (p) => ({ ...p, deck: shuffleCards(p.deck) }));
+  const ctx = { playerId: ownerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: opInstanceId };
+  if (ids.length === 0) return openDeckLook(patchPlayer(state, ownerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), ctx, "RK-022");
   return openOrQueue(state, {
-    ...base({ playerId: ownerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: opInstanceId }, "RK-022"),
+    ...base(ctx, "RK-022"),
     effectId: RIDER_PASS_SEARCH_EFFECT_ID,
     kind: "select_unit",
     validInstanceIds: ids,

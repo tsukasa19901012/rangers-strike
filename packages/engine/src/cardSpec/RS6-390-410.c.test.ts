@@ -136,6 +136,18 @@ describe("RS-404 マーフィーK9", () => {
     expect(s.pendingEffectChoice).toBeUndefined();
   });
 
+  // ユーザー要望（2026-12-26）「山札から選ぶ処理は全て、対象がなくても山札の全カードは対象外で表示するよう統一して」。
+  it("RS-404: 山札に同じカード名のカードがなければ、山札の全部を見るだけの窓が開き、閉じると終わる（出典: atwiki/page-561「自軍山札から1枚選び」、rules/deckLook.ts）", () => {
+    let s = rushMurphy({ deck: [inst("TST-UNIT-0", "dx"), inst("RS-405", "d5"), inst("RS-057", "mr")] }, { rush: [inst("RS-059", "enemy")] });
+    s = pick(s, "RS-059:enemy");
+    expect(s.pendingEffectChoice).toMatchObject({ sourceCardId: "RS-404", effectId: "deck_look", validInstanceIds: [] });
+    expect(s.pendingEffectChoice!.deckLookInstanceIds).toEqual(["RS-057:mr", "RS-405:d5", "TST-UNIT-0:dx"]);
+    s = skip(s);
+    expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player1.hand).toHaveLength(0);
+    expect(s.players.player1.deck).toHaveLength(3);
+  });
+
   it("RS-404: 「次の効果を発動できる」— 発動しないことを選べる（出典: atwiki/page-561「発動できる」）", () => {
     let s = rushMurphy({ rush: [inst("RS-405", "own")] });
     expect(canSkip(s)).toBe(true);

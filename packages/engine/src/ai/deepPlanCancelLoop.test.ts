@@ -8,6 +8,7 @@ import { applyAction } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
 import type { GameAction } from "../types/actions";
 import type { GameState } from "../types/game";
+import { isLookOnlyEffect } from "../rules/deckLook";
 import { createStarterGame } from "../verticalSlice/createStarterGame";
 import { cpuWouldCancelProcedure } from "./helpers";
 import { pickCpuAction, setCpuLevelOverrides } from "./index";
@@ -23,6 +24,12 @@ function loopState(): GameState {
     firstPlayer: replay.firstPlayer,
   });
   for (const action of replay.actions) {
+    // 記録した後にできた、山札を見るだけの窓（選べるカードがないとき。rules/deckLook.ts、2026-12-26）は閉じて続ける。
+    const look = state.pendingEffectChoice;
+    if (isLookOnlyEffect(look?.effectId) && action.type !== "skip_effect_choice") {
+      const closed = applyAction(state, { type: "skip_effect_choice", playerId: look!.playerId });
+      if (closed.ok) state = closed.state;
+    }
     const result = applyAction(state, action);
     if (!result.ok) throw new Error(`replay failed: ${result.error}`);
     state = result.state;
