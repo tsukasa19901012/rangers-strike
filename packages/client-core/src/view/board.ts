@@ -191,7 +191,7 @@ function icyNote(state: GameState, playerId: PlayerId): string | undefined {
   const rush = state.players[playerId].rush;
   if (!rush.some((c) => c.icyPhantomDeckIndex !== undefined)) return undefined;
   const icy = rush.filter((c) => c.cardId === "RS-359" && c.icyPhantomDeckIndex === undefined).length;
-  return `「自山札」のカードを選ぶと、1枚につきラッシュエリアの${cardName(state, "RS-359")}を1体捨札にします（いま${icy}体）`;
+  return `「自山札」を選ぶと、1枚につき${cardName(state, "RS-359")}を1体捨札にします（いま${icy}体）`;
 }
 
 /** Describes the pending choice or reaction window, if any. */
