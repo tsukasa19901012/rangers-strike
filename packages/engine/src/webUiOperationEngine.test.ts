@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listImplementedOperations } from "@rangers-strike/cards";
 import { applyAction, getLegalActions } from "./index";
-import { createTestState, heldEtCommand, inst } from "./testing/fixtures";
+import { createPaidTestState as createTestState, heldEtCommand, inst } from "./testing/fixtures";
 
 function def(cardId: string) {
   return {

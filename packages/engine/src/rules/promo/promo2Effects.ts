@@ -3,6 +3,7 @@
  * （cardSpec PROMO2-SX-SR の監査）。起点は DSL の grant_keyword（`promo::<ID>::name`。rules/promo/promoRegistry.ts）と、
  * rules/promo/promoHooks.ts の継続効果の登録。
  */
+import { commandsHeldToUse } from "../heldToUse";
 import { awaitsLeaveAfterDestroy, redirectDestroyedUnit, registerDestroyedUnitChoice } from "../battleDestroyStep";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { payMirrorWorldTarget } from "../mirrorWorldSelection";
@@ -365,7 +366,7 @@ const TRI_PRISM = "sx008_trilogy_category";
 const TRI_CATS = ["WB", "OT", "MA"];
 
 function trilogyCats(state: GameState, ctx: GrantKeywordContext): Set<string> {
-  const paid = state.rk12OpPaid && state.rk12OpPaid.instanceId === ctx.operationInstanceId ? state.rk12OpPaid.commandIds : [];
+  const paid = commandsHeldToUse(state, ctx.operationInstanceId);
   const p = state.players[ctx.playerId];
   const cats = new Set<string>();
   for (const id of paid) {

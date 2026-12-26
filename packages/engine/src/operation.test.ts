@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fullPlayableCatalog, legend1Catalog } from "@rangers-strike/cards";
 import { applyAction, getLegalActions } from "./index";
-import { createTestState, heldEtCommand, heldMaCommand, heldWbCommand, inst } from "./testing/fixtures";
+import { createPaidTestState as createTestState, heldEtCommand, heldMaCommand, heldWbCommand, inst } from "./testing/fixtures";
 import { getComboNumberDelta } from "./rules/turnModifierBridge";
 
 function def(id: string) {

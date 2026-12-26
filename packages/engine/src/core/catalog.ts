@@ -1023,12 +1023,9 @@ export function canPlayOperation(
     // RS-292【虎の子大秘術】: どのカテゴリのコマンドのホールドでも使用できる。
     return hasCommandForCardUse(player, state.definitions, operationPaymentCategories(state, playerId, definition), "lead");
   }
-  // ルール: R-CMD-01 — 使用のたびにリリース状態のコマンドをホールドする。別のカードの使用のために
-  // 支払いでホールドしたコマンド（paymentHeld）は、このオペレーションの支払いに再利用できない。
-  // リード（※リード）で前にホールドしたユニット（ウイングでホールドしたまま残っているもの等）も、このオペレーションの支払いには
-  // ならない。支払いの窓を開かずに使えてしまい、SX-008 超・電王トリロジーの「ホールドしたコマンドのカテゴリ」が空になっていた。
-  const unspent = { ...player, command: player.command.filter((c) => !(c.paymentHeld && c.commandHeld)) };
-  return hasCommandForCardUse(unspent, state.definitions, opCats);
+  // ルール: R-CMD-01 — 使用のたびにリリース状態のコマンドをホールドする。支払いを済ませていないのに使えるのは、カテゴリのない
+  // オペレーションだけ。前からホールドしているコマンド（別のカードの支払い・効果・リード）は、このオペレーションの支払いにならない。
+  return false;
 }
 
 export { needsZordMaterial } from "../rules/zord";

@@ -936,7 +936,8 @@ CHOICE_SKIPPERS[OGRE_EFFECT_ID] = simpleSkip();
 // 【フライングアタッカー】「これはラッシュしたときバトルエリアに出してもよい。そうしたとき、これをラッシュするためにホールドしたコマンドの必要パワーの
 //  数字を見て、その数字と同じ必要パワーの数字を持つ敵軍Sユニット1体選び、持ち主のコマンドゾーンにホールド状態で置く。置けなければ捨札にする。
 //  このとき、これはアタックもストライクもできない。」（atwiki/page-956）。選ぶのは強制・エリアを問わない。
-//  ラッシュのためにホールドしたコマンドは state.rk10RushPaid（core/applyAction.ts の resolve_command_payment が記録）。
+//  ラッシュのためにホールドしたコマンドは state.rk10RushPaid（core/applyAction.ts の resolve_command_payment が記録。プリズムパワーで
+//  2つホールドしたときは含めない。rules/heldToUse.ts と同じ考え方）。
 
 export const SAIGA_EFFECT_ID = "rk205_flying_attacker";
 export const SAIGA_PICK_EFFECT_ID = "rk205_flying_attacker_pick";

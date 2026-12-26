@@ -221,6 +221,23 @@ export function withCostWindow(
   };
 }
 
+/**
+ * 盤面のホールド状態のコマンドを、手札のオペレーションの支払いを済ませたものとして扱う（支払いの画面を通さずに play_operation を試すテスト用）。
+ *
+ * 前からホールドしているコマンドだけではオペレーションを使えない（core/catalog.ts canPlayOperation・sweep/heldToUseAllCards.test.ts）ので、
+ * 「このコマンドで支払った」ところから始めるテストは、これで支払い済みにする。別のカードの支払い（paymentHeld）でホールドしたものは数えない。
+ */
+export function operationPaid(state: GameState): GameState {
+  const player = state.players[state.activePlayer];
+  if (!player.command.some((c) => c.commandHeld && !c.paymentHeld)) return state;
+  return { ...state, players: { ...state.players, [player.id]: { ...player, costWindows: { ...player.costWindows, ...withCostWindow("operation_category").costWindows } } } };
+}
+
+/** 手札のオペレーションの支払いを済ませたところから始める createTestState（operationPaid）。 */
+export function createPaidTestState(options: TestStateOptions = {}): GameState {
+  return operationPaid(createTestState(options));
+}
+
 /** ラッシュテスト用の WB ホールドコマンド（TST-UNIT-* は WB カテゴリ）。 */
 export function heldWbCommand(suffix = "cmd"): CardInstance {
   return { ...inst("TST-OP", suffix), commandHeld: true };
