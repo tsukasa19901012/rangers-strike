@@ -45,6 +45,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // 遅い実行環境では、ふだん 2〜3 秒のテストが既定の 5 秒を超えて落ちることがある（client-core と同じ値）。
+    testTimeout: 60_000,
     setupFiles: ["src/testing/effectResultGuard.setup.ts", "src/testing/applyAudit.setup.ts"],
   },
 });
