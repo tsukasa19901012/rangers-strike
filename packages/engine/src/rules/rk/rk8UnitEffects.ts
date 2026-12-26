@@ -14,7 +14,7 @@
  * - `rk8KaiserBmOnEntry`: RK-167 の（）書き（サイドバッシャーBM からコンビネーションするとき。rules/battleEntry.ts）。
  * 構成は rules/rk/rk7UnitEffects.ts と同じ。
  */
-import { openDeckLook } from "../deckLook";
+import { gateReveal } from "../revealGate";
 import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity, resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -547,8 +547,8 @@ export function tryRk8BattleToRush(state: GameState, playerId: PlayerId, card: C
   if (isSameCardIdentity(card.cardId, "RK-156")) {
     if (!p.rush.some((c) => c.mountedOnInstanceId === card.instanceId)) return state;
     const ids = p.deck.filter((c) => isVehicleMUnitCard(state, playerId, c.cardId)).map((c) => c.instanceId);
-    if (ids.length === 0) return openDeckLook(state, ctx, "RK-156");
-    return openOrQueue(state, { ...base(ctx, "RK-156"), effectId: DENBIRD_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true });
+    // 発動するかを先に聞き（rules/revealGate.ts）、発動したら、選ばなくても・選べるカードがなくても山札をシャッフルする。
+    return openOrQueue(state, gateReveal({ ...base(ctx, "RK-156"), effectId: DENBIRD_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }, true));
   }
   if (isSameCardIdentity(card.cardId, "RK-157")) {
     const ids = p.operation.map((c) => c.instanceId);
@@ -582,7 +582,9 @@ CHOICE_RESOLVERS[DENBIRD_EFFECT_ID] = (state, playerId, instanceId) => {
   }));
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-156", `${DENBIRD_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`) };
 };
-CHOICE_SKIPPERS[DENBIRD_EFFECT_ID] = simpleSkip();
+// 確認が付いたままの見送り＝発動しない。外れていれば発動して選ばなかった（「その後、山札をシャッフルする」）。
+CHOICE_SKIPPERS[DENBIRD_EFFECT_ID] = (state, playerId) =>
+  simpleSkip()(state.pendingEffectChoice!.revealGate ? state : patchPlayer(state, playerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), playerId);
 
 CHOICE_RESOLVERS[BAT_IMAGIN_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

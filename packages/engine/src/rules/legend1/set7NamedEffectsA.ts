@@ -8,7 +8,7 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
-import { lookCtx, openDeckLook } from "../deckLook";
+import { gateReveal } from "../revealGate";
 import { heldUnit, registerLeaveFirst } from "../leaveHoldState";
 import { rushedUnitView } from "../rushedUnitView";
 import { categorySetsMatch } from "../categoryMatch";
@@ -939,9 +939,9 @@ function openAllPurposeShip(state: GameState, ctx: GrantKeywordContext): GrantKe
   const ids = state.players[playerId].deck
     .filter((c) => isLargeUnitCard(state, c.cardId) || isLrNumberUnitCard(state, c.cardId))
     .map((c) => c.instanceId);
-  if (ids.length === 0) return { state: openDeckLook(state, lookCtx(ctx), "RS-439"), detail: `${ALL_PURPOSE_SHIP_EFFECT_ID}:no_targets` };
+  // 発動するかを先に聞き（rules/revealGate.ts）、発動したら、選ばなくても・選べるカードがなくても山札をシャッフルする。
   return {
-    state: openEffectChoice(state, {
+    state: openEffectChoice(state, gateReveal({
       playerId,
       effectId: ALL_PURPOSE_SHIP_EFFECT_ID,
       sourceCardId: "RS-439",
@@ -954,7 +954,7 @@ function openAllPurposeShip(state: GameState, ctx: GrantKeywordContext): GrantKe
       multiPick: { limit: 2 },
       optional: true,
       set7aMeta: { remaining: 2 },
-    }),
+    }, true)),
     detail: ALL_PURPOSE_SHIP_EFFECT_ID,
   };
 }
@@ -999,10 +999,8 @@ CHOICE_RESOLVERS[ALL_PURPOSE_SHIP_EFFECT_ID] = (state, playerId, instanceId) => 
 };
 CHOICE_SKIPPERS[ALL_PURPOSE_SHIP_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  // 1枚選んだあとの見送りは「その後、山札をシャッフルする」まで行う。
-  const picked = (pending.selectedInstanceIds ?? []).length > 0;
-  const next = picked ? shuffleDeck(state, playerId) : state;
-  return { state: finish(next, pending), log: skipLog(state, playerId, "RS-439", pending.effectId) };
+  // 確認が付いたままの見送り＝発動しない。外れていれば発動して選ばなかった（「その後、山札をシャッフルする」）。
+  return { state: finish(pending.revealGate ? state : shuffleDeck(state, playerId), pending), log: skipLog(state, playerId, "RS-439", pending.effectId) };
 };
 
 // ---------------------------------------------------------------------------

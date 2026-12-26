@@ -317,7 +317,7 @@ describe("RK-292 クロコダイルオルフェノク格闘態", () => {
   });
 
   it("RK-292: 選んだカードは手札に加わり、自軍山札はシャッフルされる（出典: atwiki/page-1360「自分の手札に加えてもよい。その後、自軍山札をシャッフルする」）", () => {
-    const s = resolveAll(pick(souls(), "RK-292:k2"));
+    const s = resolveAll(pick(act(souls(), { type: "confirm_effect_choice", playerId: "player1" }), "RK-292:k2"));
     expect(zoneOf(s, "player1", "RK-292:k2")).toBe("hand");
     expect(s.players.player1.deck).toHaveLength(3);
   });
