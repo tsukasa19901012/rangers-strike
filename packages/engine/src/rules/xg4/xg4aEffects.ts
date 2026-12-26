@@ -3,6 +3,7 @@
  * DSL の grant_keyword（`xg4::cardId::name`）と、ほかの処理の場所から呼ぶ起点（rules/xg4/xg4Hooks.ts）の中身。
  * 継続効果の判定は rules/xg4/xg4Fields.ts。選択の組み立ては rules/rm/rm1Effects.ts と同じ部品を使う。
  */
+import { awaitsLeaveAfterDestroy, redirectDestroyedUnit, registerDestroyedUnitChoice } from "../battleDestroyStep";
 import { unitEffectiveCategories } from "../../core/catalog";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isVehicleNow } from "../unitNow";
@@ -242,10 +243,11 @@ XG4_KEYWORDS["XG4-009::kinkyu_shutsudo"] = (state, ctx) => {
 // ---------------------------------------------------------------------------
 // XG4-010 獣装光ギンガブルー【閃光星獣剣】（NC）
 // 「「SP1」これが敵軍ユニットをバトルで撃破したとき、撃破したユニットを捨札にする代わりにゲームから除外してもよい。そうしたとき、自分は1枚ドローする。」
-// （atwiki/page-2103）。NC が成立したターンの記録。撃破して捨札になったところで、除外するかを確認する（xg4aOnBattleDestroy）。
+// （atwiki/page-2103）。NC が成立したターンの記録。撃破したところで、除外するかを確認する（xg4aOnBattleDestroy）。
+// 捨札にしないので、撃破したユニットはレジストを使えない（atwiki/page-2103 のカード評価。rules/battleDestroyStep.ts）。
 
 const SENKO_RULE = "xg4_010_senko";
-const SENKO_EFFECT_ID = "xg4010_senko_exile";
+const SENKO_EFFECT_ID = registerDestroyedUnitChoice("xg4010_senko_exile");
 
 XG4_KEYWORDS["XG4-010::senko"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
@@ -260,6 +262,10 @@ XG4_CONFIRMERS[SENKO_EFFECT_ID] = (state, playerId) => {
   const ownerId = (pending.xg4Meta?.owner as PlayerId | undefined) ?? opponent(playerId);
   const id = pending.xg4Meta?.target as string | undefined;
   let next = close(state, pending);
+  if (id && awaitsLeaveAfterDestroy(next, id)) {
+    next = redirectDestroyedUnit(next, id, { toZone: "exile" }, { kind: "draw", instanceId: id, ownerPlayerId: ownerId, playerId });
+    return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-010", `${SENKO_EFFECT_ID}:exiled`) };
+  }
   const card = next.players[ownerId].discard.find((c) => c.instanceId === id);
   if (card) {
     next = patchPlayer(next, ownerId, (p) => ({ ...p, discard: p.discard.filter((c) => c.instanceId !== id), exile: [...(p.exile ?? []), stripForZone(card)] }));
@@ -725,7 +731,7 @@ export function xg4aOnBattleDestroy(
   const ctx = { playerId: winnerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: winnerInstanceId };
   // XG4-010【閃光星獣剣】: 撃破して捨札になったユニットを除外するか。
   if (isCard(winner.cardId, "XG4-010") && fieldNamedTextLive(next, winner) && hasTurnRecordFor(next, winnerId, SENKO_RULE, winnerInstanceId)) {
-    if (next.players[defeatedOwnerId].discard.some((c) => c.instanceId === defeatedInstanceId)) {
+    if (awaitsLeaveAfterDestroy(next, defeatedInstanceId) || next.players[defeatedOwnerId].discard.some((c) => c.instanceId === defeatedInstanceId)) {
       next = openAfter(next, { ...confirmChoice(ctx, "XG4-010", SENKO_EFFECT_ID), xg4Meta: { target: defeatedInstanceId, owner: defeatedOwnerId } });
     }
   }

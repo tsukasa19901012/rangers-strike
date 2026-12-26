@@ -1027,7 +1027,7 @@ CHOICE_RESOLVERS[SCOUT_PLACE_EFFECT_ID] = (state, playerId, where) => {
 // RK-271 仮面ライダークウガRM【ライジングマイティキック】（RC）
 // 「これがバトルで敵軍ユニットを撃破したとき、これが撃破した敵軍ユニットのBP以下のBPを持つ、自分と相手のバトルエリアのSユニットをすべて撃破する。」
 // （atwiki/page-1399）。比べる BP はバトルの時点の BP（RS-226 Q3 と同じ）。バトルで撃破したユニットは重ねて撃破しない（Q4）。撃破は、進行中の処理
-// （レジストの選択等）が終わってから行う（applyRk13AfterAction）。
+// が終わってから行う（applyRk13AfterAction）。撃破した相手がレジスト等で残れるときは、その選択より先に行う（resolveRk13Kick。R-KW-RESIST-05）。
 
 /** バトルで敵軍ユニットを撃破したとき（rules/operationCounters.ts のバトルの解決）。 */
 export function rk13OnBattleDestroy(
@@ -1273,7 +1273,12 @@ CHOICE_RESOLVERS[PEGASUS_DAMAGE_EFFECT_ID] = (state, playerId, instanceId) => {
 // アクション後の処理（core/applyAction.ts）
 
 export function applyRk13AfterAction(prev: GameState, next: GameState): GameState {
-  let out = settleTitans(prev, next);
+  return resolveRk13Kick(settleTitans(prev, next));
+}
+
+/** RK-271【ライジングマイティキック】の撃破（ほかの操作待ちがないとき）。撃破した相手がレジスト等で残れるときは、その前に rules/operationCounters.ts から呼ぶ。 */
+export function resolveRk13Kick(state: GameState): GameState {
+  let out = state;
   const kick = out.rk13PendingKick;
   if (kick && !blocking(out) && !out.winner) {
     const ids = kick.ids.filter((id) => (["player1", "player2"] as const).some((pid) => out.players[pid].battle.some((c) => c.instanceId === id)));

@@ -1,4 +1,6 @@
+import { isSameCardIdentity } from "@rangers-strike/cards";
 import { leaveAlreadyCleared, passHeldLeave } from "./leaveHoldState";
+import { dropDestroyedFromChoices } from "./battleDestroyStep";
 import { shuffleCards } from "../core/deckShuffle";
 import { categoriesBeforeLeaving } from "./traitsBeforeLeaving";
 import { fieldNamedTextLive } from "./namedTextLive";
@@ -9,7 +11,7 @@ import { uncountHungerShuffle } from "../log/hungerShuffleLog";
 import { isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { afterCommandCardsLeft } from "./commandLeaveRefill";
 import { magiTicketCounterCandidates, stageMagiTicket } from "./magiTicketStage";
-import { applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
+import { applyXg5AttackLostToDiscard, applyXg5AttackWin, applyXg5MutualDestroy, XG5_CONFINE_WINDOW_EFFECT_ID } from "./xg5/xg5Core";
 import { xg5BattleUsesPrintedBp } from "./xg5/xg5Fields";
 import { rm2AfterBattle } from "./rm/rm2Effects";
 import { xg1aAfterBattle } from "./xg1/xg1aEffects";
@@ -28,7 +30,7 @@ import { isRk9BattleCounterCard, rk9AfterBattle, rk9BattleCounterConditionMet, r
 import { rk15WinButDestroyed } from "./rk/rk15UnitEffects";
 import { rk16OnBattleDestroy } from "./rk/rk16UnitEffects";
 import { applyXg4AfterUnitLeft, isXg4BattleCounterCard, xg4BattleCounterConditionMet, xg4DestroyedToDeckInstead, xg4OnAttackWin, xg4OnBattleDestroy, xg4ShuffleInto } from "./xg4/xg4Effects";
-import { rk13OnAttackWin, rk13OnBattleDestroy } from "./rk/rk13UnitEffects";
+import { resolveRk13Kick, rk13OnAttackWin, rk13OnBattleDestroy } from "./rk/rk13UnitEffects";
 import { openXg6StayOnLeave, xg6OnAttackWin } from "./xg6/xg6Hooks";
 import { xg6WinButDestroyed } from "./xg6/xg6Fields";
 import { rk13BattleUsesPrintedBp, rk13BlocksResist, rk13PrintedBp } from "./rk/rk13Fields";
@@ -64,6 +66,7 @@ import type {
   PlayerState,
 } from "../types/game";
 import { COMMAND_ZONE_MAX } from "../types/game";
+import { applyDamageToPlayer } from "./damagePayment";
 import { unitFeatures } from "./addedFeatures";
 import { cardHasKeyword } from "../keywords/cardKeywords";
 import { addTurnRuleModifier } from "../core/scopedModifiers";
@@ -80,7 +83,7 @@ import {
   parsePowerCost,
 } from "../core/catalog";
 import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
-import { findInZone, leaveCommandZone, opponent, removeAt, takeFromDeckTop, turnPlayerOf, updatePlayer } from "../core/helpers";
+import { findInZone, leaveCommandZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, turnPlayerOf, updatePlayer } from "../core/helpers";
 import { drawToDiscardFromDeck } from "./pendingChoices";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
 import { emitMaterialsLeftField } from "./fieldLeaveQueue";
@@ -169,7 +172,7 @@ import { magiMotherSubstitutes, openKasumoShieldChoice, openRaigekiZanChoice } f
 import { openBatLeeChoice } from "./legend1/set7NamedEffectsD";
 import { applySet8BAfterUnitLeft } from "./legend1/set8NamedEffectsB";
 import { registerBattlePendingResolver } from "../events/listeners/battleDeclaredListener";
-import { promoOnBattleDestroy, promoStayOnLeave } from "./promo/promoRegistry";
+import { openPromoTriggers, promoOnBattleDestroy, promoStayOnLeave } from "./promo/promoRegistry";
 import { fieldUnitSpBlank } from "./legend3/fieldEffects";
 import { fieldUnitPowerCost } from "./fieldUnitPowerCost";
 
@@ -219,7 +222,7 @@ export function findSuperShieldSubstitute(
   state: GameState,
   intent: LeaveIntent,
 ): string | undefined {
-  if (intent.toZone !== "discard") return undefined;
+  if (intent.toZone !== "discard" || intent.superShieldDeclined) return undefined;
   if (intent.notDestruction) return undefined;
   if (!isWildBeastUnit(state, intent.ownerPlayerId, intent.instanceId, intent.leavingCardId)) return undefined;
 
@@ -1262,48 +1265,60 @@ export function processMutualDestruction(
   const [first, second] = defenderFirst
     ? [ctx.defenderIntent, ctx.attackerIntent]
     : [ctx.attackerIntent, ctx.defenderIntent];
-  const applyDefenderDestroyedEffects = (base: GameState): GameState => {
-    let next = base;
-    if (ctx.attackerCardId === "RS-065") {
-      const fb = resolveFocusedBreakthroughDamage(
-        next,
-        ctx.attackerPlayerId,
-        ctx.attackerInstanceId,
-        ctx.defenderOwner,
-        ctx.defenderCard,
-        ctx.focusedBreakthroughQualifies,
-      );
-      next = { ...fb.state, log: [...fb.state.log, ...fb.logs] };
-    }
-    {
-      // RK-005 超電子ダイナモの能力（相打ちでも撃破した事実は残る。R-BTL-02）。
-      const dynamo = applyRk1DestroyerDamage(next, ctx.attackerPlayerId, ctx.attackerInstanceId, ctx.defenderCard.cardId, ctx.defenderSpBlankAtBattle);
-      next = { ...dynamo.state, log: [...dynamo.state.log, ...dynamo.logs] };
-    }
-    if (ctx.attackerCardId === "RS-685") {
-      const bc = resolveBlackCondorDestroyDamage(
-        next,
-        ctx.attackerPlayerId,
-        ctx.attackerInstanceId,
-        ctx.defenderOwner,
-        ctx.defenderCard,
-        ctx.attackerCardId,
-      );
-      next = { ...bc.state, log: [...bc.state.log, ...bc.logs] };
-    }
-    return next;
-  };
-
+  // R-TIME-01・R-KW-RESIST-05 — どちらかの離場にレジスト・留まる効果などが挟まるなら、2体とも場に置いたまま、互いの「撃破したとき」を先に解決する。
+  if (asksToLeaveAfterDestroy(state, [first, second])) {
+    return { state: startDestroyerStep(state, { mutual: ctx, line: battleLine(state) }, [first, second]), deferred: true };
+  }
   // 攻撃側が守り側を撃破した事実（R-BTL-02「互いに相手を撃破したことになる」）による効果は、
   // 攻撃側がまだ並びにある時点で処理順に関係なく解決する。
-  const withDestroyFx = applyDefenderDestroyedEffects(state);
-  const r1 = tryLeaveField(withDestroyFx, { ...first, followUpAttackerLeave: second });
+  const withDestroyFx = applyMutualDestroyerDamage(state, ctx);
+  const left = leaveMutually(withDestroyFx, withDestroyFx, first, second);
+  // 中断したぶんの「撃破したとき」は、選択がすべて終わってから解決する（2026-12-24: レジスト持ちと相打ちになると発動しなかった）。
+  if (left.interrupted) return { state: waitDestroyFx(left.state, { mutual: ctx, line: battleLine(withDestroyFx) }), deferred: true };
+  // 選択が開いたまま（先・後の離場のあとの「撃破したとき」等）なら、呼び出し側は選択の解決を待つ。
+  return { state: resolveMutualDestroyed(withDestroyFx, left.state, ctx), deferred: left.deferred };
+}
+
+/** 相打ちで、攻撃側が守り側を撃破したことによるダメージ（RS-065・RK-005・RS-685）。 */
+function applyMutualDestroyerDamage(state: GameState, ctx: MutualDestructionContext): GameState {
+  let next = state;
+  if (ctx.attackerCardId === "RS-065") {
+    const fb = resolveFocusedBreakthroughDamage(
+      next,
+      ctx.attackerPlayerId,
+      ctx.attackerInstanceId,
+      ctx.defenderOwner,
+      ctx.defenderCard,
+      ctx.focusedBreakthroughQualifies,
+    );
+    next = { ...fb.state, log: [...fb.state.log, ...fb.logs] };
+  }
+  {
+    // RK-005 超電子ダイナモの能力（相打ちでも撃破した事実は残る。R-BTL-02）。
+    const dynamo = applyRk1DestroyerDamage(next, ctx.attackerPlayerId, ctx.attackerInstanceId, ctx.defenderCard.cardId, ctx.defenderSpBlankAtBattle);
+    next = { ...dynamo.state, log: [...dynamo.state.log, ...dynamo.logs] };
+  }
+  if (ctx.attackerCardId === "RS-685") {
+    const bc = resolveBlackCondorDestroyDamage(
+      next,
+      ctx.attackerPlayerId,
+      ctx.attackerInstanceId,
+      ctx.defenderOwner,
+      ctx.defenderCard,
+      ctx.attackerCardId,
+    );
+    next = { ...bc.state, log: [...bc.state.log, ...bc.logs] };
+  }
+  return next;
+}
+
+/** 相打ちの2体を first → second の順に離す。interrupted は、離場の割り込みで先（後）のユニットがまだ場に残っているか。 */
+function leaveMutually(pre: GameState, state: GameState, first: LeaveIntent, second: LeaveIntent): { state: GameState; deferred: boolean; interrupted: boolean } {
+  const r1 = tryLeaveField(state, { ...first, followUpAttackerLeave: second });
   // 離場の応答・置き換えの選択などで先のユニットがまだ場に残っているときは、その解決後に後のユニットを続ける（followUpAttackerLeave）。
   // 先のユニットが場を離れ終え、そのあとの「撃破したとき」等の選択が開いただけ（XG2-026【激流一刀】のドロー等）なら、
   // 後のユニットもここで離場させる（そうしないと後のユニットが場に残ってしまう。R-BTL-02）。
-  // 中断したぶんの「撃破したとき」は、選択がすべて終わってから解決する（2026-12-24: レジスト持ちと相打ちになると発動しなかった）。
-  const interrupted = (s: GameState) => ({ state: { ...s, battleDestroyFx: { mutual: ctx, line: battleLine(withDestroyFx) } }, deferred: true });
-  if (r1.deferred && !mutualLeaverHasLeft(r1.state, first)) return interrupted(r1.state);
+  if (r1.deferred && !mutualLeaverHasLeft(r1.state, first)) return { state: r1.state, deferred: true, interrupted: true };
   // 後に処理するユニットを撃破したのは、先に場を離れたユニット。撃破した側がバトルの時点の並びにいる形で離場させ、
   // 離場のときに撃破した側を見る効果（XG7-008 の除外・XG2-026【激流一刀】等）が相打ちでも働くようにする（R-BTL-02）。
   // 同じ持ち主どうしのバトル（RS-018 隠流忍術で自軍ユニットと相撃ち等）は、敵軍ユニットを撃破したことにならないので戻さない。
@@ -1315,24 +1330,27 @@ export function processMutualDestruction(
   };
   const r2State =
     first.ownerPlayerId !== second.ownerPlayerId
-      ? withMutualGhost(withDestroyFx, r1.state, first.ownerPlayerId, first.instanceId, leaveSecond)
+      ? withMutualGhost(pre, r1.state, first.ownerPlayerId, first.instanceId, leaveSecond)
       : leaveSecond(r1.state);
-  if (secondDeferred && !mutualLeaverHasLeft(r2State, second)) return interrupted(r2State);
-  // 選択が開いたまま（先・後の離場のあとの「撃破したとき」等）なら、呼び出し側は選択の解決を待つ。
-  return { state: resolveMutualDestroyed(withDestroyFx, restoreHungerGodMutualPartner(r2State, first, second), ctx), deferred: r1.deferred || secondDeferred };
+  if (secondDeferred && !mutualLeaverHasLeft(r2State, second)) return { state: r2State, deferred: true, interrupted: true };
+  return { state: restoreHungerGodMutualPartner(r2State, first, second), deferred: r1.deferred || secondDeferred, interrupted: false };
 }
 
 /** 相打ちの2体が場を離れたあと（または留まることが決まったあと）の、互いの「撃破したとき」。pre はバトルの時点。 */
 function resolveMutualDestroyed(pre: GameState, afterBoth: GameState, ctx: MutualDestructionContext): GameState {
+  // RS-450 地帝忍オヨブー【皇帝への忠義】（お互いに撃破されて捨札になったとき。rules/legend1/set7NamedEffectsA.ts）。
+  return openLoyaltyToEmperor(resolveMutualDestroyers(pre, afterBoth, ctx, false), ctx);
+}
+
+/** 互いの「撃破したとき」だけ。beforeLeave は、2体ともまだ場にいる（捨札になったあとの RS-212 は、離れてから開く）。 */
+function resolveMutualDestroyers(pre: GameState, afterBoth: GameState, ctx: MutualDestructionContext, beforeLeave: boolean): GameState {
   // 「これがバトルで撃破したとき」— 相打ちでも互いに相手を撃破したことになる（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。
   // ターンプレイヤー（攻撃側）の効果から。
-  const afterAttackerFx = applyMutualBattleDestroyFx(pre, afterBoth, ctx, "attacker");
-  const afterDefenderFx = applyMutualBattleDestroyFx(pre, afterAttackerFx, ctx, "defender");
+  const afterAttackerFx = applyMutualBattleDestroyFx(pre, afterBoth, ctx, "attacker", beforeLeave);
+  const afterDefenderFx = applyMutualBattleDestroyFx(pre, afterAttackerFx, ctx, "defender", beforeLeave);
   // XG5-052 電王CF【俺達の必殺技】等（相打ちでも敵軍ユニットを撃破したことになる。rules/xg5/xg5Core.ts MUTUAL_DESTROY_HOOKS）。
   const afterXg5 = applyXg5MutualDestroy(afterDefenderFx, ctx.attackerPlayerId, ctx.attackerCardId, ctx.attackerInstanceId, ctx.defenderCard.instanceId);
-  const afterSniper = applySagasSniperOnMutualDestruction(afterXg5, ctx);
-  // RS-450 地帝忍オヨブー【皇帝への忠義】（お互いに撃破されて捨札になったとき。rules/legend1/set7NamedEffectsA.ts）。
-  return openLoyaltyToEmperor(afterSniper, ctx);
+  return applySagasSniperOnMutualDestruction(afterXg5, ctx);
 }
 
 const battleLine = (state: GameState): BattleDestroyFx["line"] => ({
@@ -1348,9 +1366,25 @@ const battleLine = (state: GameState): BattleDestroyFx["line"] => ({
  * 相手がレジストを持つと RS-211【オーブルー】等も発動しなかった。
  */
 export function resolveBattleDestroyFxWhenSettled(state: GameState): GameState {
+  let next = state;
+  for (let guard = 0; guard < 8 && next.battleDestroyFx; guard += 1) {
+    const fx: BattleDestroyFx = next.battleDestroyFx;
+    next = fx.step ? settleDestroyerStep(next) : settleWaitingDestroyers(next);
+    // 効果で行ったバトルのぶんが済んだら、外側のバトルのぶんを続ける。
+    if (next.battleDestroyFx !== fx.outer) break;
+  }
+  return next;
+}
+
+/** 待たせる「撃破したとき」を置く。途中で効果のバトルが挟まったときは、外側のバトルのぶんを outer に残す。 */
+function waitDestroyFx(state: GameState, fx: BattleDestroyFx): GameState {
+  return { ...state, battleDestroyFx: state.battleDestroyFx ? { ...fx, outer: state.battleDestroyFx } : fx };
+}
+
+function settleWaitingDestroyers(state: GameState): GameState {
   const wait = state.battleDestroyFx;
   if (!wait || state.pendingLeave || state.pendingRegister || state.pendingChase || state.pendingEffectChoice || state.pendingDamagePayment || state.queuedFieldLeaves?.length) return state;
-  const cleared: GameState = { ...state, battleDestroyFx: undefined };
+  const cleared: GameState = { ...state, battleDestroyFx: state.winner ? undefined : wait.outer };
   if (state.winner) return cleared;
   const pre: GameState = {
     ...cleared,
@@ -1359,6 +1393,154 @@ export function resolveBattleDestroyFxWhenSettled(state: GameState): GameState {
   if (wait.mutual) return resolveMutualDestroyed(pre, cleared, wait.mutual);
   if (wait.won) return resolveBattleWonFx(cleared, pre, wait.won);
   return wait.defended ? resolveBattleDefendedFx(cleared, wait.defended) : cleared;
+}
+
+/** 撃破したユニットの行き先を変えるか選べるカード（XG7-008 は選ばずに除外する。rules/xg7/xg7Fields.ts）。 */
+const MOVES_DESTROYED_UNIT = ["XG5-052", "XG4-010", "SX-005", "RS-133"];
+function movesDestroyedUnit(state: GameState, destroyerInstanceId: string | undefined): boolean {
+  const destroyer = (["player1", "player2"] as const).flatMap((p) => [...state.players[p].battle, ...state.players[p].rush]).find((c) => c.instanceId === destroyerInstanceId);
+  return !!destroyer && MOVES_DESTROYED_UNIT.some((id) => isSameCardIdentity(destroyer.cardId, id));
+}
+
+/**
+ * 撃破されたユニットの離場に、「撃破したとき」より後のタイミングの割り込みが挟まるか — レジスト・「撃破されたとき…かわりに」・
+ * 「ユニットでなくなるとき」の留まる効果・チェイス・ダイノガッツ等。選ばずに捨札以外へ行く効果（RS-089・XG4-070）は、撃破した側が行き先を変えられるときだけ。
+ * RS-052【超シールド進化】だけは「撃破される“とき”」で「撃破したとき」より前なので、先に聞く（R-TIME-01）。
+ */
+function asksToLeaveAfterDestroy(state: GameState, intents: LeaveIntent[]): boolean {
+  const probe: GameState = { ...state, pendingEffectChoice: undefined, pendingLeave: undefined, pendingChase: undefined };
+  let asks = false;
+  for (const raw of intents) {
+    const intent = xg7AdjustLeaveIntent(probe, raw);
+    const hit = interceptLeave(probe, intent);
+    if (hit?.state.pendingLeave?.superShieldInstanceId) return false;
+    const card = findInZone(probe.players[intent.ownerPlayerId], intent.fromZone, intent.instanceId)?.card;
+    if (
+      hit ||
+      canOfferRegister(probe, intent) ||
+      (intent.toZone === "discard" &&
+        !!card &&
+        (shouldOfferToPowerOnDestroy(intent) ||
+          !!triConcordVanishSource(probe, intent) ||
+          (movesDestroyedUnit(probe, intent.battleOpponentInstanceId) &&
+            (shouldMedicalRescueToPower(probe, intent.ownerPlayerId, card) || xg4DestroyedToDeckInstead(card.cardId, intent.ownerPlayerId, intent.phasePlayerId)))))
+    ) {
+      asks = true;
+    }
+  }
+  return asks;
+}
+
+/**
+ * 撃破されたユニットを場に置いたまま「撃破したとき」を解決し始める（R-TIME-01・R-KW-RESIST-05。rules/battleDestroyStep.ts）。
+ * 解決が終わったら settleDestroyerStep が離す（バトルの解決の終わりと、core/applyAction.ts の後処理から呼ぶ）。
+ * 2026-12-26 報告: レジストを先に聞いていたので、レジストを使われると XG5-052 電王CF【俺達の必殺技】が出なかった。
+ */
+function startDestroyerStep(state: GameState, fx: BattleDestroyFx, intents: LeaveIntent[], mutualDamageDone = false): GameState {
+  const phasePlayerId = intents[0]!.phasePlayerId;
+  // XG7-008【アースの戦士】の「捨札にするかわりに除外する」は、撃破した時点で決まる。
+  const leaves = intents.map((i) => xg7AdjustLeaveIntent(state, i));
+  const base = waitDestroyFx({ ...state, activePlayer: phasePlayerId }, { ...fx, step: "leave", leaves });
+  if (state.winner) return base;
+  const pre = preBattleState(base, fx.line);
+  if (fx.won) return resolveBattleWonFx(base, pre, fx.won, true);
+  if (fx.defended) return resolveBattleDefendedFx(base, fx.defended);
+  return fx.mutual ? resolveMutualDestroyers(pre, mutualDamageDone ? base : applyMutualDestroyerDamage(base, fx.mutual), fx.mutual, true) : base;
+}
+
+function preBattleState(state: GameState, line: BattleDestroyFx["line"]): GameState {
+  return { ...state, players: { player1: { ...state.players.player1, ...line.player1 }, player2: { ...state.players.player2, ...line.player2 } } };
+}
+
+function destroyerStepBlocked(state: GameState): boolean {
+  return !!(
+    state.pendingLeave ||
+    state.pendingRegister ||
+    state.pendingChase ||
+    state.pendingEffectChoice ||
+    state.pendingDamagePayment ||
+    state.pendingCommandPayment ||
+    state.queuedFieldLeaves?.length
+  );
+}
+
+/** 「撃破したとき」→ 離場（割り込みを聞く）→ 離れたあとの処理、を操作待ちがなくなるたびに1つずつ進める。 */
+function settleDestroyerStep(state: GameState): GameState {
+  let next = dropDestroyedFromChoices(state);
+  if (next.winner) return { ...next, battleDestroyFx: undefined };
+  if (next.battleDestroyFx?.step === "leave") {
+    if (destroyerStepBlocked(next)) return next;
+    // 後処理で解決する「撃破したとき」（RK-271 の撃破・PM-001 と SX-005 の選択）も、離す前に済ませる。
+    next = dropDestroyedFromChoices(openPromoTriggers(resolveRk13Kick(next)));
+    if (next.winner) return { ...next, battleDestroyFx: undefined };
+    if (destroyerStepBlocked(next)) return next;
+    next = leaveAfterDestroy(next);
+  }
+  const fx = next.battleDestroyFx;
+  if (fx?.step !== "after" || destroyerStepBlocked(next)) return next;
+  return afterDestroyedLeft({ ...next, battleDestroyFx: fx.outer }, fx);
+}
+
+/** 「撃破したとき」を解決し終えたユニットを離す。効果で先に場を離れていれば何もしない。 */
+function leaveAfterDestroy(state: GameState): GameState {
+  const fx = state.battleDestroyFx!;
+  const leaves = (fx.leaves ?? []).flatMap((leave) => {
+    const zone = (["battle", "rush"] as const).find((z) => findInZone(state.players[leave.ownerPlayerId], z, leave.instanceId));
+    return zone ? [{ ...leave, fromZone: zone }] : [];
+  });
+  const base: GameState = { ...state, battleDestroyFx: { ...fx, step: "after", leaves: undefined } };
+  // 行き先を変えたときは、「そうしたとき」までが「撃破したとき」の効果なので、撃破された側の誘発は待たせる（R-TIME-01）。
+  const ready = fx.then?.length ? beginDestroyTriggerHold(base) : base;
+  const [first, second] = leaves;
+  if (!first) return ready;
+  return second ? leaveMutually(preBattleState(ready, fx.line), ready, first, second).state : tryLeaveField(ready, first).state;
+}
+
+/** 離場がすべて済んだあと: 「そうしたとき」→ 撃破されて捨札になったあとの効果。 */
+function afterDestroyedLeft(state: GameState, fx: BattleDestroyFx): GameState {
+  let next = fx.then?.length ? endDestroyTriggerHold(state) : state;
+  for (const then of fx.then ?? []) {
+    // 場に留まったなら「…に送ってもよい」を実行できていないので、「そうしたとき」以降は行わない（R-RES-06）。
+    if (findCardOwner(next, then.instanceId)) continue;
+    next =
+      then.kind === "damage"
+        ? applyDamageToPlayer(next, then.ownerPlayerId, 1, { kind: "none", activePlayer: turnPlayerOf(next) })
+        : { ...next, ...updatePlayer(next, then.playerId, performDeckDraws(next.players[then.playerId], 1, "top")) };
+  }
+  const pre = preBattleState(next, fx.line);
+  if (fx.won) {
+    const { attackerId, attackerInstanceId, defenderOwner, defenderCard, defenderBp, phasePlayerId } = fx.won;
+    // RK-324【凄いのが来るぜ！】「撃破して捨札にしたとき」。
+    next = rk16OnBattleDestroy(next, attackerId, attackerInstanceId, defenderOwner, defenderCard.instanceId, defenderBp);
+    if (fx.won.attackWin) next = applyXg5AttackLostToDiscard(next, attackerId, attackerInstanceId, phasePlayerId, defenderCard.instanceId);
+    next = queueMirageKnuckle(next, attackerId, attackerInstanceId, phasePlayerId);
+  } else if (fx.defended) {
+    const { winnerId, winnerCard, defeatedOwner, defeatedCard, defeatedBp } = fx.defended;
+    next = rk16OnBattleDestroy(next, winnerId, winnerCard.instanceId, defeatedOwner, defeatedCard.instanceId, defeatedBp);
+  } else if (fx.mutual) {
+    const ctx = fx.mutual;
+    const attacker = ctx.attackerPlayerId;
+    const enemies = attacker !== ctx.defenderOwner;
+    if (enemies && ctx.attackerDestroyedDefenderInBattle !== false && ctx.defenderBpAtBattle !== undefined) {
+      const bp = ctx.defenderBpAtBattle;
+      next = withMutualGhost(pre, next, attacker, ctx.attackerInstanceId, (s) =>
+        openMirageKnuckleChoice(
+          rk16OnBattleDestroy(s, attacker, ctx.attackerInstanceId, ctx.defenderOwner, ctx.defenderCard.instanceId, bp),
+          attacker,
+          ctx.attackerInstanceId,
+          ctx.attackerIntent.phasePlayerId,
+        ),
+      );
+    }
+    if (enemies && ctx.defenderDestroyedAttackerInBattle !== false && ctx.attackerBpAtBattle !== undefined) {
+      const bp = ctx.attackerBpAtBattle;
+      next = withMutualGhost(pre, next, ctx.defenderOwner, ctx.defenderCard.instanceId, (s) =>
+        rk16OnBattleDestroy(s, ctx.defenderOwner, ctx.defenderCard.instanceId, attacker, ctx.attackerInstanceId, bp),
+      );
+    }
+    next = openLoyaltyToEmperor(next, ctx);
+  }
+  return drainDeferredDestroyTriggers(next);
 }
 
 /** 相打ちで離場するユニットが、離場元（バトル／ラッシュエリア）からいなくなったか。 */
@@ -1428,7 +1610,7 @@ function withMutualGhost(pre: GameState, post: GameState, ownerId: PlayerId, ins
  * 守り側: 片方だけが撃破されたときに守り側で解決する効果（RK-324・XG4 系・XG3-045・本文の N 点）。
  * XG1-003・XG1-095 はバトルの解決の後の続き（xg1aAfterBattle）で両方の向きを解決している。
  */
-function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: MutualDestructionContext, side: "attacker" | "defender"): GameState {
+function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: MutualDestructionContext, side: "attacker" | "defender", beforeLeave: boolean): GameState {
   if (post.winner) return post;
   if (ctx.attackerPlayerId === ctx.defenderOwner) return post;
   const attackerCard = [...pre.players[ctx.attackerPlayerId].battle, ...pre.players[ctx.attackerPlayerId].rush].find((c) => c.instanceId === ctx.attackerInstanceId);
@@ -1451,7 +1633,7 @@ function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: Mutual
       if (findCardOwner(s, defeated.instanceId)) s = openGekiryuDraw(s, winnerId, winnerInstanceId, phasePlayerId);
       s = openInazumaTonfaChoice(s, winnerId, winnerInstanceId);
       // RS-212【爆烈ミラージュナックル】: 撃破したユニットは捨札に移ったあと（段階 4）なので、待ち行列に積まずに今開く。
-      s = openMirageKnuckleChoice(s, winnerId, winnerInstanceId, phasePlayerId);
+      if (!beforeLeave) s = openMirageKnuckleChoice(s, winnerId, winnerInstanceId, phasePlayerId);
       s = openDeathStingerChoice(s, winnerId, winnerInstanceId, defeatedBp, phasePlayerId);
       s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, defeated, phasePlayerId);
       if (s.activePlayer === winnerId) {
@@ -1621,10 +1803,10 @@ function resolveBattlePendingCoreImpl(
     }
     // RK-183【ZOキック】: バトルを終えるたび、このターン BP-1000（rules/rk/rk9UnitEffects.ts）。
     if (!pending.battleCancelled) resolved = rk9AfterBattle(resolved, pending);
-    const restored = restorePhaseActivePlayerUnlessBlocked(
-      { ...resolved, pendingBattle: undefined },
-      pending.phasePlayerId,
-    );
+    resolved = { ...resolved, pendingBattle: undefined };
+    // バトルの後の「撃破したとき」（XG1-003・XG1-095 等）まで済んだら、場に置いたままの撃破されたユニットを離す。
+    if (resolved.battleDestroyFx?.step && resolved.battleDestroyFx !== state.battleDestroyFx) resolved = settleDestroyerStep(resolved);
+    const restored = restorePhaseActivePlayerUnlessBlocked(resolved, pending.phasePlayerId);
     return {
       // 効果でのバトル（effectBattle）はアタックではないので、バトル進入の手番（アタック／ストライク／パス）は終えない。
       state: pending.effectBattle ? restored : finishBattleEntryIf(restored, pending.attackerInstanceId),
@@ -1986,6 +2168,25 @@ function resolveBattlePendingCoreImpl(
   if (finalDestroyDefender) {
     // ルール: R-TIME-01 — 撃破された側の誘発（段階 2「撃破されたとき」・段階 4「撃破されて捨札になったとき」）は、
     // 撃破した側の段階 1「撃破したとき」（自動処理・選択とも）を解決し終えるまで待たせる（rules/destroyTriggerQueue.ts）。
+    const won: BattleWonContext = {
+      attackerId,
+      attackerInstanceId: pending.attackerInstanceId,
+      defenderOwner,
+      defenderCard: refreshedDefenderFound.card,
+      defenderBp,
+      defenderSpBlank: defenderSpBlankAtBattle,
+      defenderSp: defenderSpAtBattle,
+      focusedBreakthroughQualifies,
+      destroyedByBpCompare: destroyDefender,
+      attackWin: !pending.effectBattle,
+      attackerSurvived: true,
+      phasePlayerId: pending.phasePlayerId,
+      battle: pending,
+    };
+    // レジスト・留まる効果などが挟まるなら、離す前に「撃破したとき」を解決する（R-KW-RESIST-05）。
+    if (asksToLeaveAfterDestroy(nextState, [defenderLeaveIntent])) {
+      return finish(startDestroyerStep(markAttackerActed(nextState), { won, line: battleLine(battleState) }, [defenderLeaveIntent]), log);
+    }
     const leaveResult = tryLeaveField(beginDestroyTriggerHold(nextState), defenderLeaveIntent);
     if (leaveResult.deferred) {
       const released = endDestroyTriggerHold(leaveResult.state);
@@ -1993,22 +2194,7 @@ function resolveBattlePendingCoreImpl(
       // 離場の応答（ダイノガッツ・超シールド進化等）やレジストの選択待ち: 場に残っても撃破した事実は残る（R-DESTROY-02・R-KW-RESIST-05）。
       // 撃破した側の「撃破したとき」「バトルに勝ったとき」は、選択が終わってから解決する（resolveBattleDestroyFxWhenSettled）。
       if (withAttacker.pendingLeave || withAttacker.pendingRegister) {
-        const won: BattleWonContext = {
-          attackerId,
-          attackerInstanceId: pending.attackerInstanceId,
-          defenderOwner,
-          defenderCard: refreshedDefenderFound.card,
-          defenderBp,
-          defenderSpBlank: defenderSpBlankAtBattle,
-          defenderSp: defenderSpAtBattle,
-          focusedBreakthroughQualifies,
-          destroyedByBpCompare: destroyDefender,
-          attackWin: !finalDestroyAttacker && !pending.effectBattle,
-          attackerSurvived: !finalDestroyAttacker,
-          phasePlayerId: pending.phasePlayerId,
-          battle: pending,
-        };
-        return finish({ ...withAttacker, battleDestroyFx: { won, line: battleLine(battleState) } }, log);
+        return finish(waitDestroyFx(withAttacker, { won, line: battleLine(battleState) }), log);
       }
       if (!finalDestroyAttacker) withAttacker = applyBattleDestroyHooks(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, refreshedDefenderFound.card, defenderBp, defenderSpAtBattle, defenderSpBlankAtBattle);
       if (!withAttacker.pendingLeave && !withAttacker.pendingRegister) {
@@ -2039,6 +2225,7 @@ function resolveBattlePendingCoreImpl(
           withAttacker = rk13OnAttackWin(withAttacker, attackerId, pending.attackerInstanceId, pending.phasePlayerId);
           // XG5-029・XG5-034（rules/xg5/xg5bEffects.ts）。
           withAttacker = applyXg5AttackWin(withAttacker, attackerId, pending.attackerInstanceId, pending.phasePlayerId, refreshedDefenderFound.card.instanceId);
+          withAttacker = applyXg5AttackLostToDiscard(withAttacker, attackerId, pending.attackerInstanceId, pending.phasePlayerId, refreshedDefenderFound.card.instanceId);
           // XG7-025【正義のツバサ】・XG7-037 ※（rules/xg7/xg7Effects.ts）。
           withAttacker = xg7OnAttackWin(withAttacker, battleState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
           // XG6-035【ビッカーチャージブレイク】（rules/xg6/xg6bEffects.ts）。
@@ -2114,7 +2301,6 @@ function resolveBattlePendingCoreImpl(
   }
 
   if (finalDestroyAttacker) {
-    const leaveResult = tryLeaveField(nextState, attackerLeaveIntent);
     const defended: BattleDefendedContext | undefined = finalDestroyDefender
       ? undefined
       : {
@@ -2127,8 +2313,12 @@ function resolveBattlePendingCoreImpl(
           defeatedSpBlank: attackerSpBlankAtBattle,
           phasePlayerId: pending.phasePlayerId,
         };
+    if (defended && asksToLeaveAfterDestroy(nextState, [attackerLeaveIntent])) {
+      return finish(startDestroyerStep(nextState, { defended, line: battleLine(battleState) }, [attackerLeaveIntent]), log);
+    }
+    const leaveResult = tryLeaveField(nextState, attackerLeaveIntent);
     if (leaveResult.deferred) {
-      return finish(defended ? { ...leaveResult.state, battleDestroyFx: { defended, line: battleLine(battleState) } } : leaveResult.state, log);
+      return finish(defended ? waitDestroyFx(leaveResult.state, { defended, line: battleLine(battleState) }) : leaveResult.state, log);
     }
     nextState = leaveResult.state;
     if (defended) {
@@ -2161,6 +2351,8 @@ function resolveBattlePendingCoreImpl(
     if (!pending.effectBattle) nextState = rk13OnAttackWin(nextState, attackerId, pending.attackerInstanceId, pending.phasePlayerId);
     // XG5-029【頑頑ナックル落とし】・XG5-034【二刀流烈火大斬刀】（rules/xg5/xg5bEffects.ts）。
     if (!pending.effectBattle) nextState = applyXg5AttackWin(nextState, attackerId, pending.attackerInstanceId, pending.phasePlayerId, refreshedDefenderFound.card.instanceId);
+    // XG5-069【待ち伏せ】: 撃破されて捨札になったとき（rules/xg5/xg5dEffects.ts）。
+    if (!pending.effectBattle) nextState = applyXg5AttackLostToDiscard(nextState, attackerId, pending.attackerInstanceId, pending.phasePlayerId, refreshedDefenderFound.card.instanceId);
     // XG7-025【正義のツバサ】・XG7-037 ※: アタックして敵軍ユニットを撃破したとき（rules/xg7/xg7Effects.ts）。
     if (!pending.effectBattle) nextState = xg7OnAttackWin(nextState, battleState, attackerId, pending.attackerInstanceId, defenderOwner, defenderInstanceId, defenderBp);
     // XG6-035【ビッカーチャージブレイク】: アタックして敵軍ユニットを撃破したとき（rules/xg6/xg6bEffects.ts）。
@@ -2219,7 +2411,7 @@ function resolveBattleDefendedFx(state: GameState, ctx: BattleDefendedContext): 
  * 撃破されたユニットの離場に挟まった選択の後で、アタックした側の「撃破したとき」「アタックしてバトルに勝ったとき」を処理する。
  * before はバトルの時点の並び。バトルの解決（resolveBattlePendingCore）で撃破がすぐ済んだときと同じ効果を、同じ順に処理する。
  */
-function resolveBattleWonFx(state: GameState, before: GameState, ctx: BattleWonContext): GameState {
+function resolveBattleWonFx(state: GameState, before: GameState, ctx: BattleWonContext, beforeLeave = false): GameState {
   let next = state;
   let logs: string[] = [];
   const attackerCard =
@@ -2239,7 +2431,8 @@ function resolveBattleWonFx(state: GameState, before: GameState, ctx: BattleWonC
     next = openInazumaTonfaChoice(next, ctx.attackerId, ctx.attackerInstanceId);
     if (ctx.destroyedByBpCompare) next = openMiracleKikoudanChoice(next, ctx.attackerId, attackerCard.cardId);
   }
-  next = queueMirageKnuckle(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
+  // 「捨札にしたあとで選ぶ」— 離す前の解決（beforeLeave）では、離れてから積む（afterDestroyedLeft）。
+  if (!beforeLeave) next = queueMirageKnuckle(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
   next = openDeathStingerChoice(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderBp, ctx.phasePlayerId);
   next = openRaigekiZanChoice(next, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderCard, ctx.phasePlayerId);
   if (attackerCard) {
@@ -2267,11 +2460,12 @@ function resolveBattleWonFx(state: GameState, before: GameState, ctx: BattleWonC
     next = rk10OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
     next = rk13OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId);
     next = applyXg5AttackWin(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId, ctx.defenderCard.instanceId);
+    if (!beforeLeave) next = applyXg5AttackLostToDiscard(next, ctx.attackerId, ctx.attackerInstanceId, ctx.phasePlayerId, ctx.defenderCard.instanceId);
     next = xg7OnAttackWin(next, before, ctx.attackerId, ctx.attackerInstanceId, ctx.defenderOwner, ctx.defenderCard.instanceId, ctx.defenderBp, true);
     next = xg6OnAttackWin(next, ctx.attackerId, ctx.attackerInstanceId);
     next = xg4OnAttackWin(next, { attackerPlayerId: ctx.attackerId, attackerInstanceId: ctx.attackerInstanceId }, ctx.defenderBp);
   }
-  next = drainDeferredDestroyTriggers(next);
+  if (!beforeLeave) next = drainDeferredDestroyTriggers(next);
   return logs.length > 0 ? { ...next, log: [...next.log, ...logs] } : next;
 }
 
@@ -2304,10 +2498,10 @@ export function finalizeRushPending(state: GameState, pending: PendingRush): Gam
  * （registerEligible）は置き先がパワーゾーンでも撃破。効果でパワー／コマンドゾーンに置くのは撃破ではない。
  */
 export function isDestructionLeave(
-  pending: Pick<PendingLeave, "toZone" | "registerEligible" | "notDestruction">,
+  pending: Pick<PendingLeave, "toZone" | "registerEligible" | "notDestruction" | "replacedDestruction">,
 ): boolean {
   if (pending.notDestruction) return false;
-  return pending.toZone === "discard" || pending.registerEligible === true;
+  return pending.toZone === "discard" || pending.registerEligible === true || pending.replacedDestruction === true;
 }
 
 export function finalizeLeavePending(
@@ -2333,6 +2527,14 @@ export function finalizeLeavePending(
   if (held) return held;
 
   if (canOfferRegister(state, pending)) {
+    // RS-052【超シールド進化】を見送ったあと、レジストより先に「撃破したとき」を解決する（R-KW-RESIST-05）。
+    const waiting = state.battleDestroyFx;
+    if (waiting && !waiting.step) {
+      const { followUpAttackerLeave: follow, superShieldInstanceId: _s, ...rest } = pending;
+      const leave: LeaveIntent = { ...rest, superShieldDeclined: true };
+      const { outer, ...fx } = waiting;
+      return startDestroyerStep({ ...state, pendingLeave: undefined, battleDestroyFx: outer }, fx, follow ? [leave, follow] : [leave], true);
+    }
     return {
       ...state,
       pendingRegister: toPendingRegister(pending),

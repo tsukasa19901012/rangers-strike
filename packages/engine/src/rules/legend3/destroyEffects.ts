@@ -1,4 +1,5 @@
 import { featuresBeforeLeaving } from "../traitsBeforeLeaving";
+import { awaitsLeaveAfterDestroy, redirectDestroyedUnit } from "../battleDestroyStep";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { getConditionalNamedEffect } from "@rangers-strike/cards";
 import { activeNamedEffect, namedEffectActive } from "../ncGatedEffects";
@@ -125,6 +126,13 @@ export function applyMaximumPenetration(state: GameState, attackerId: PlayerId, 
 export function applyBlueBadosLifeSword(state: GameState, attackerId: PlayerId, attacker: CardInstance, defenderOwnerId: PlayerId, defender: CardInstance): { state: GameState; logs: string[] } {
   if (state.activePlayer !== attackerId || !activeNamedEffect(attacker, "blue_bados_life_sword")) return { state, logs: [] };
   if (!featuresBeforeLeaving(state, defenderOwnerId, defender.instanceId, defender.cardId).includes("女")) return { state, logs: [] };
+  // レジスト等で残れる相手は、まだ場にいる。「撃破したとき」なので、レジストより先に山札の上へ戻す（atwiki/page-335 のカード評価。rules/battleDestroyStep.ts）。
+  if (awaitsLeaveAfterDestroy(state, defender.instanceId)) {
+    return {
+      state: redirectDestroyedUnit(state, defender.instanceId, { toZone: "deck_top" }),
+      logs: [buildLogEntry(attackerId, "named_effect", attacker.cardId, state.definitions, "blue_bados_life_sword")],
+    };
+  }
   const owner = state.players[defenderOwnerId];
   const discardIdx = owner.discard.findIndex((c) => c.instanceId === defender.instanceId);
   if (discardIdx < 0) return { state, logs: [] };

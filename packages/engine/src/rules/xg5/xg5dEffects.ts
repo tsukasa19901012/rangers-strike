@@ -42,6 +42,7 @@ import {
 } from "../rm/rm1Effects";
 import {
   AFTER_ACTION_HOOKS,
+  ATTACK_LOST_TO_DISCARD_HOOKS,
   ATTACK_WIN_HOOKS,
   CHOICE_CONFIRMERS,
   CHOICE_RESOLVERS,
@@ -331,10 +332,10 @@ CHOICE_RESOLVERS[SURVIVE_POWER] = (state, playerId, instanceId) => {
 // ---------------------------------------------------------------------------
 // XG5-069 キハダガニ【待ち伏せ】
 // 「敵軍ターン中、これがSユニットとのバトルで撃破されて捨札になったとき、これとバトルしたユニットを、持ち主の山札の下に戻してもよい。」（atwiki/page-2214）。
-// 敵軍の S ユニットにアタックされ、バトルで撃破されて捨札になったとき（rules/operationCounters.ts の applyXg5AttackWin）。
+// 敵軍の S ユニットにアタックされ、バトルで撃破されて捨札になったとき（rules/operationCounters.ts の applyXg5AttackLostToDiscard）。
 
 const AMBUSH = "xg5_069_ambush";
-ATTACK_WIN_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId) => {
+ATTACK_LOST_TO_DISCARD_HOOKS.push((state, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId) => {
   if (phasePlayerId !== attackerId || !defenderInstanceId) return state;
   const ownerId = opp(attackerId);
   const dead = state.players[ownerId].discard.find((c) => c.instanceId === defenderInstanceId);

@@ -57,6 +57,13 @@ export function applyXg5AttackWin(state: GameState, attackerId: PlayerId, attack
   for (const hook of ATTACK_WIN_HOOKS) next = hook(next, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId);
   return next;
 }
+/** アタックされたユニットがバトルで撃破されて捨札になったとき（R-TIME-01 の段階 4。撃破した側の「撃破したとき」と離場の割り込みのあと）。 */
+export const ATTACK_LOST_TO_DISCARD_HOOKS: AttackWinHook[] = [];
+export function applyXg5AttackLostToDiscard(state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId, defenderInstanceId?: string): GameState {
+  let next = state;
+  for (const hook of ATTACK_LOST_TO_DISCARD_HOOKS) next = hook(next, attackerId, attackerInstanceId, phasePlayerId, defenderInstanceId);
+  return next;
+}
 /** アタックされたとき（core/applyAction.ts continueAttackAfterDeclaration。「アタックしたとき」の後、カウンターの前）。開いた state か null。 */
 export type AttackedHook = (state: GameState, battle: PendingBattle, wingAttackFromRush: boolean) => GameState | null;
 export const ATTACKED_HOOKS: AttackedHook[] = [];
