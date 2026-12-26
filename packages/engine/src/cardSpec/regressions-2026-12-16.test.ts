@@ -221,10 +221,17 @@ describe("レジストを持つユニットを撃破しても「撃破したと�
   });
 
   it("XG7-025【正義のツバサ】: ウイングで撃破したレジスト持ちがホールドして残っても、隣り合う S ユニットを選べる（出典: XG7-025 本文・R-KW-RESIST-05）", () => {
-    const s = toRegister("XG7-025", "SPEC-R500:e1", true, [inst("SPEC-E500", "e0"), inst("SPEC-R500", "e1"), inst("SPEC-E500", "e2")]);
-    const after = settle(act(s, { type: "use_register", playerId: "player2" }));
-    expect(after.pendingEffectChoice?.sourceCardId).toBe("XG7-025");
-    expect(choiceIds(after).sort()).toEqual(["SPEC-E500:e0", "SPEC-E500:e2"]);
+    // 「撃破したとき」なので、レジストを聞くより先に選ぶ（2026-12-26。R-KW-RESIST-05）。
+    let s = battleState({ rush: [inst("XG7-025", "a")] }, { battle: [inst("SPEC-E500", "e0"), inst("SPEC-R500", "e1"), inst("SPEC-E500", "e2")] });
+    s = settle(attack(act(s, { type: "hold_for_wing", playerId: "player1", instanceId: "XG7-025:a" }), "XG7-025:a", "SPEC-R500:e1"));
+    expect(s.pendingRegister).toBeUndefined();
+    expect(s.pendingEffectChoice?.sourceCardId).toBe("XG7-025");
+    expect(choiceIds(s).sort()).toEqual(["SPEC-E500:e0", "SPEC-E500:e2"]);
+    s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "SPEC-E500:e0" });
+    expect(s.pendingRegister?.instanceId).toBe("SPEC-R500:e1");
+    const after = hold(s);
+    expect(zoneOf(after, "player2", "SPEC-E500:e0")).toBe("discard");
+    expect(zoneOf(after, "player2", "SPEC-R500:e1")).toBe("battle");
   });
 });
 
