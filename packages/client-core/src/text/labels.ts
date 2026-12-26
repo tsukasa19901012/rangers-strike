@@ -216,6 +216,8 @@ const EFFECT_VALUE_LABELS: Record<string, Record<string, string>> = {
   xg3026_shoulder: { xg3026_damage: "1点ダメージを受ける", xg3026_hold: "リリース状態のコマンドをすべてホールド" },
   xg5_019_double_screw: { damage: "1点ダメージを受ける", return_commands: "リリース状態のコマンドをすべて手札に戻す" },
   xg7036_declare: { sp_1_2: "SP1/2を宣言", cross1: "クロス1を宣言" },
+  // SX-008 超・電王トリロジーをプリズムパワーで使ったとき、どのカテゴリのコマンドのかわりにしたか。
+  sx008_trilogy_category: { WB: "WB：敵軍Sユニットを除外", OT: "OT：自軍SユニットをSP1", MA: "MA：3枚ドロー" },
   rs462_opponent_destroy_or_penalty: { take_damage: "1点ダメージを受ける" },
   xg5_007_gogo_change: { release: "リリース状態で置く", discard: "捨札にする" },
   // XG4-082【バイオアタック】: 相手は自分の S ユニットを撃破するか、バイオライダーを手札に戻すかを選ぶ。

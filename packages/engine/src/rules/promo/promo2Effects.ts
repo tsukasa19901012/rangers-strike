@@ -349,10 +349,15 @@ registerPromoChoice(
 //  ◎OTなら、自軍Sユニットを１体選ぶ。このターン、選んだユニットは「SP1」になる。 ◎MAなら、自分は３枚ドローする。」（atwiki/page-2357）
 // ホールドしたコマンドは支払いの記録（state.rk12OpPaid）。コマンドゾーンのカードはそのカテゴリ（マルチカテゴリはそれぞれ）、リードで
 // ホールドしたユニットはそのユニットのカテゴリ（Q1「ＭＡとＷＢになります」）。WB→OT→MA の順に処理し、WB・OT は選ばずに見送れる。
-// MA のドローは選択を開かずに行う。
+// MA のドローは選択を開かずに行う。「OTなら」はホールドしたコマンドの条件で、選ぶ自軍 S ユニットのカテゴリは問わない（WB の敵軍 S ユニットも同じ）。
+// RS-010・RS-248 プリズムパワーで2つホールドして使ったときは、その2つのカテゴリは見ない。「効果はプリズムパワーで指定した1カテゴリ分しか発動しない。
+// コマンド2つのホールドはプリズムパワーの効果を得るためにされたもので、これを使用するためのものではない」（atwiki/page-2357 カード評価。
+// 同じ考え方の公式Q&A: atwiki/page-276 Q2・page-2245 Q1）ので、WB・OT・MA のどれのかわりにしたかを聞く。
 
 const TRI_WB = "sx008_trilogy_wb";
 const TRI_OT = "sx008_trilogy_ot";
+const TRI_PRISM = "sx008_trilogy_category";
+const TRI_CATS = ["WB", "OT", "MA"];
 
 function trilogyCats(state: GameState, ctx: GrantKeywordContext): Set<string> {
   const paid = state.rk12OpPaid && state.rk12OpPaid.instanceId === ctx.operationInstanceId ? state.rk12OpPaid.commandIds : [];
@@ -395,9 +400,13 @@ function trilogyStep(state: GameState, choiceBase: PendingEffectChoice | null, c
 }
 
 registerPromoKeyword("SX-008::trilogy", (state, ctx) => {
-  const cats = trilogyCats(state, ctx);
-  const steps = ["WB", "OT", "MA"].filter((c) => cats.has(c));
   const c = { ...ctxBase(ctx), sourceCardId: ctx.sourceCardId };
+  if (state.rk12OpPaid?.prism && state.rk12OpPaid.instanceId === ctx.operationInstanceId) {
+    const choice: PendingEffectChoice = { ...base(c, ctx.sourceCardId), effectId: TRI_PRISM, kind: "pick_effect_branch", validInstanceIds: TRI_CATS, selectCount: 1, optional: false };
+    return { state: openAfter(state, choice), detail: TRI_PRISM };
+  }
+  const cats = trilogyCats(state, ctx);
+  const steps = TRI_CATS.filter((x) => cats.has(x));
   return { state: trilogyStep(state, null, c, steps), detail: `sx008_trilogy:${steps.join("+")}` };
 });
 
@@ -405,6 +414,13 @@ function trilogyResume(state: GameState, pending: PendingEffectChoice): GameStat
   const rest = (pending.promoMeta?.rest as string[] | undefined) ?? [];
   return trilogyStep(state, pending, { playerId: pending.playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: pending.sourceInstanceId, sourceCardId: pending.sourceCardId }, rest);
 }
+
+registerPromoChoice(TRI_PRISM, (state, playerId, category) => {
+  const pending = state.pendingEffectChoice!;
+  if (!pending.validInstanceIds.includes(category)) return { error: "invalid_target" };
+  const ctx = { playerId: pending.playerId, phasePlayerId: pending.phasePlayerId, sourceInstanceId: pending.sourceInstanceId, sourceCardId: pending.sourceCardId };
+  return { state: trilogyStep(close(state, pending), pending, ctx, [category]), log: logFor(state, playerId, pending.sourceCardId, `${TRI_PRISM}:${category}`) };
+});
 
 registerPromoChoice(
   TRI_WB,
