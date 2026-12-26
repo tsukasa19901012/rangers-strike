@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy4b0eo1g7",
+  "name": "対戦記録のデッキ（守護獣プテラノドン・アバレブラック・闇の戒律）",
+  "source": "本番の対戦記録 custom:dmy4b0eo1g7",
+  "entries": [
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "RS-256",
+      "count": 3
+    },
+    {
+      "cardId": "RS-402",
+      "count": 2
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 3
+    },
+    {
+      "cardId": "RS-411",
+      "count": 2
+    },
+    {
+      "cardId": "RS-431",
+      "count": 3
+    },
+    {
+      "cardId": "RS-504",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-095",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-093",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-007",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-050",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-016",
+      "count": 3
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 {
   "id": "record-dmxn23qq2y4",
-  "name": "対戦記録のデッキ（仮面ライダーガイ・仮面ライダーカリス・ガライ）",
+  "name": "対戦記録のデッキ（ガライ・クロコダイルオルフェノク格闘態・ドラゴンレンジャー）",
   "source": "本番の対戦記録 custom:dmxn23qq2y4",
   "entries": [
     {
       "cardId": "RK-038",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-039",
@@ -17,11 +17,15 @@
     },
     {
       "cardId": "RK-127",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RK-191",
       "count": 3
+    },
+    {
+      "cardId": "RK-231",
+      "count": 2
     },
     {
       "cardId": "RK-292",
@@ -40,8 +44,12 @@
       "count": 3
     },
     {
-      "cardId": "RS-341",
+      "cardId": "RS-380",
       "count": 2
+    },
+    {
+      "cardId": "RS-462",
+      "count": 1
     },
     {
       "cardId": "RS-492",
@@ -78,6 +86,10 @@
     {
       "cardId": "XG4-084",
       "count": 2
+    },
+    {
+      "cardId": "XG5-059",
+      "count": 1
     },
     {
       "cardId": "XG6-017",

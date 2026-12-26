@@ -1,0 +1,59 @@
+{
+  "id": "record-dmy48r5u758",
+  "name": "対戦記録のデッキ（ショッカー戦闘員・ウエイクアップ！・蜂女）",
+  "source": "本番の対戦記録 custom:dmy48r5u758",
+  "entries": [
+    {
+      "cardId": "PK-010",
+      "count": 3
+    },
+    {
+      "cardId": "RK-090",
+      "count": 10
+    },
+    {
+      "cardId": "RK-177",
+      "count": 3
+    },
+    {
+      "cardId": "RK-225",
+      "count": 1
+    },
+    {
+      "cardId": "RM-040",
+      "count": 3
+    },
+    {
+      "cardId": "RS-018",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-206",
+      "count": 3
+    },
+    {
+      "cardId": "RS-209",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 1
+    },
+    {
+      "cardId": "RS-449",
+      "count": 3
+    },
+    {
+      "cardId": "RS-519",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-004",
+      "count": 3
+    }
+  ]
+}

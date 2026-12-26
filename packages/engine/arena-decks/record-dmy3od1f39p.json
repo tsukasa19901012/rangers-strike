@@ -1,0 +1,79 @@
+{
+  "id": "record-dmy3od1f39p",
+  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダー電王RF・マシンデンバード）",
+  "source": "本番の対戦記録 custom:dmy3od1f39p",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 3
+    },
+    {
+      "cardId": "RK-022",
+      "count": 2
+    },
+    {
+      "cardId": "RK-061",
+      "count": 3
+    },
+    {
+      "cardId": "RK-062",
+      "count": 2
+    },
+    {
+      "cardId": "RK-139",
+      "count": 2
+    },
+    {
+      "cardId": "RK-140",
+      "count": 2
+    },
+    {
+      "cardId": "RK-147",
+      "count": 2
+    },
+    {
+      "cardId": "RK-155",
+      "count": 2
+    },
+    {
+      "cardId": "RK-156",
+      "count": 3
+    },
+    {
+      "cardId": "RK-311",
+      "count": 2
+    },
+    {
+      "cardId": "SX-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-073",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-044",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-045",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-040",
+      "count": 2
+    },
+    {
+      "cardId": "XP-031",
+      "count": 2
+    }
+  ]
+}
