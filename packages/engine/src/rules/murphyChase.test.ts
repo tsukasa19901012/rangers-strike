@@ -141,4 +141,61 @@ describe("RS-404 Murphy K9 chase", () => {
 
     expect(rushed.state.pendingEffectChoice).toBeUndefined();
   });
+
+  // 「…自分の手札に加えてもよい。その後、山札をシャッフルする。」 山札を見たら、選ばなくても・選べるカードがなくてもシャッフルする
+  // （公式Q&A RS-251 と同じ。ユーザー報告・依頼 2026-12-26）。シャッフルは RS-571 デカバイクロボ（山札がシャッフルされたとき「SP1」）で見る。
+  describe("shuffles the deck once it has been looked at", () => {
+    const rushed = (deckIds: string[]) => {
+      const murphy = inst("RS-404", "murphy");
+      const result = applyAction(
+        createTestState({
+          definitions: defs,
+          phase: "rush",
+          player1: {
+            hand: [murphy],
+            deck: deckIds.map((id, i) => inst(id, `deck-${i}`)),
+            rush: [],
+            power: [{ ...inst("TST-P", "pwr"), faceDown: false }],
+            command: [heldOtCommand("ot")],
+            ...withCostWindow("rush_category"),
+          },
+          player2: { battle: [inst("RS-405", "ally"), inst("RS-571", "bike")] },
+        }),
+        { type: "rush", playerId: "player1", instanceId: murphy.instanceId },
+      );
+      if (!result.ok) throw new Error(result.error);
+      return result.state;
+    };
+    const act = (state: ReturnType<typeof rushed>, instanceId?: string) => {
+      const result = applyAction(state, instanceId ? { type: "resolve_effect_choice", playerId: "player1", instanceId } : { type: "skip_effect_choice", playerId: "player1" });
+      if (!result.ok) throw new Error(result.error);
+      return result.state;
+    };
+    const shuffled = (state: ReturnType<typeof rushed>) => state.players.player2.battle.find((c) => c.cardId === "RS-571")!.spOverride === 1;
+
+    it("when declining to take the card", () => {
+      const looking = act(rushed(["RS-405", "RS-001", "RS-002", "RS-003"]), "RS-405:ally");
+      expect(looking.pendingEffectChoice?.kind).toBe("scry_keep_one");
+      expect(shuffled(looking)).toBe(false);
+      const declined = act(looking);
+      expect(declined.pendingEffectChoice).toBeUndefined();
+      expect(declined.players.player1.deck).toHaveLength(4);
+      expect(shuffled(declined)).toBe(true);
+    });
+
+    it("when the deck has no card of that name", () => {
+      const looking = act(rushed(["RS-001", "RS-002", "RS-003"]), "RS-405:ally");
+      expect(looking.pendingEffectChoice?.effectId).toBe("deck_look");
+      const closed = act(looking);
+      expect(closed.pendingEffectChoice).toBeUndefined();
+      expect(shuffled(closed)).toBe(true);
+    });
+
+    it("but not when the effect is declined before looking", () => {
+      const declined = act(rushed(["RS-405", "RS-001", "RS-002"]));
+      expect(declined.pendingEffectChoice).toBeUndefined();
+      expect(shuffled(declined)).toBe(false);
+      expect(declined.players.player1.deck.map((c) => c.cardId)).toEqual(["RS-405", "RS-001", "RS-002"]);
+    });
+  });
 });

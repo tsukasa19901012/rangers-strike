@@ -634,7 +634,7 @@ describe("RS-177 ゴーゴージェット", () => {
 
   // faq-card-3 RS-170 Q1「「ラッシュエリアに出す」とある効果は…ラッシュの条件（追加条件、必要パワー）に関わらずラッシュエリアに出すことができる」
   it("RS-177: 選んだカードは、カテゴリ・追加条件に関わらずラッシュエリアに出る（WB のガオエレファント）（出典: atwiki/page-359・grnrngr/faq-card-3 RS-170 Q1）", () => {
-    let s = rushJet();
+    let s = act(rushJet(), { type: "confirm_effect_choice", playerId: "player1" });
     s = settle(act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "RS-158:cnR" }));
     expect(zoneOf(s, "player1", "RS-158:cnR")).toBe("rush");
     expect(s.players.player1.deck).toHaveLength(4);

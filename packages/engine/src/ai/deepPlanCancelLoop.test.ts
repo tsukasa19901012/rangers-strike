@@ -30,6 +30,13 @@ function loopState(): GameState {
       const closed = applyAction(state, { type: "skip_effect_choice", playerId: look!.playerId });
       if (closed.ok) state = closed.state;
     }
+    // 同じく後からできた、発動するかの確認（rules/revealGate.ts）: 記録でカードを選んでいれば発動し、選択がなかったなら発動しない。
+    const gate = state.pendingEffectChoice;
+    if (gate?.revealGate && !/^(skip|confirm)_effect_choice$/.test(action.type)) {
+      const type = action.type === "resolve_effect_choice" ? "confirm_effect_choice" : "skip_effect_choice";
+      const answered = applyAction(state, { type, playerId: gate.playerId });
+      if (answered.ok) state = answered.state;
+    }
     const result = applyAction(state, action);
     if (!result.ok) throw new Error(`replay failed: ${result.error}`);
     state = result.state;

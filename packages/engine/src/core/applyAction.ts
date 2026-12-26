@@ -3913,7 +3913,8 @@ function applyActionCore(
           const skipped = applyActionCore(revealed.state, { type: "skip_effect_choice", playerId }, { trustLegality: true });
           // 「自軍山札を見て…」は、選べるカードがなくても山札を見る窓を開く（rules/deckLook.ts）。
           if (!skipped.ok || !skipped.state || !hasDeckLookText(state, pending.sourceCardId)) return skipped;
-          return { ...skipped, state: openDeckLook(skipped.state, pending, pending.sourceCardId) };
+          // 見送りの続きでターンが進んでいることがある（「ターンを終えるとき」に撃破された RK-292 等）ので、今のターンの持ち主を渡す。
+          return { ...skipped, state: openDeckLook(skipped.state, { ...pending, phasePlayerId: turnPlayerOf(skipped.state) }, pending.sourceCardId) };
         }
         if (revealed) return ok(revealed.state, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
       }

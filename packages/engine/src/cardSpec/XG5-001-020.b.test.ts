@@ -97,7 +97,7 @@ describe("XG5-008 ゴーグルタンク", () => {
   });
 
   it("XG5-008: NC【ゴーゴーチェンジ】— 自軍山札の L ユニットのカードを1枚選び、自軍コマンドゾーンにホールド状態で置く（M ユニット・オペレーションは選べない）（出典: atwiki/page-2189「自軍山札を見てLユニットのカードを1枚選び、自軍コマンドゾーンにホールド状態で置く」）", () => {
-    const s = resolveAll(nc("XG5-008:t", 1, { deck: DECK() }), ["SPEC-L-PLAIN:l2"]);
+    const s = resolveAll(confirm(nc("XG5-008:t", 1, { deck: DECK() })), ["SPEC-L-PLAIN:l2"]);
     expect(zoneOf(s, "player1", "SPEC-L-PLAIN:l2")).toBe("command");
     expect(commandState(s, "player1", "SPEC-L-PLAIN:l2")).toBe("held");
     expect(zoneOf(s, "player1", "SPEC-M-PLAIN:m")).toBe("deck");
@@ -111,7 +111,7 @@ describe("XG5-008 ゴーグルタンク", () => {
   });
 
   it("XG5-008: 選ぶ前にそのカードが山札から離れていたら（割り込んだ効果で動いた）、何も置かずに終わる（自己対戦 seed 1 game 4907 で、RM-017【オメデトロフィー】がそのカードをコマンドゾーンに置いた後に選んで落ちた）", () => {
-    const opened = nc("XG5-008:t", 1, { deck: DECK() });
+    const opened = confirm(nc("XG5-008:t", 1, { deck: DECK() }));
     const moved = opened.players.player1.deck.find((c) => c.instanceId === "SPEC-L-PLAIN:l2")!;
     const s0 = {
       ...opened,
@@ -165,8 +165,8 @@ describe("XG5-009 ゴーグルダンプ", () => {
   it("XG5-009: NC【ゴーゴーチェンジ】— ジェット（1番目）・タンク（2番目）・ダンプ（3番目）で、コマンドゾーンの「ゴーグルロボ」を合体（バトルエリアの3体を捨札）で出せば、相手に1点ダメージ（出典: atwiki/page-2190「出したユニットが「ゴーグルロボ」だったなら、相手に1点ダメージを与える」・カード評価「この効果で合体に使うユニットはエリアを問わない」）", () => {
     let s = battle({ rush: [inst("XG5-007", "j"), inst("XG5-008", "t"), inst("XG5-009", "d")], command: [released("XG5-006", "robo")], power: powerCards(5) });
     s = enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
-    // タンクの NC は山札に L ユニットがないので、山札を見るだけの窓（rules/deckLook.ts）を閉じてからバトル進入を終える。
-    s = resolveAll(enter(passEntry(resolveAll(s)), "XG5-009:d"), ["XG5-006:robo", "XG5-007:j", "XG5-008:t", "XG5-009:d"]);
+    // タンクの NC は発動しない（山札を見る前に「発動しない」を選ぶ。rules/revealGate.ts）でバトル進入を終える。
+    s = resolveAll(enter(passEntry(resolveAll(skip(s))), "XG5-009:d"), ["XG5-006:robo", "XG5-007:j", "XG5-008:t", "XG5-009:d"]);
     expect(zoneOf(s, "player1", "XG5-006:robo")).toBe("rush");
     for (const p of ["XG5-007:j", "XG5-008:t", "XG5-009:d"]) expect(zoneOf(s, "player1", p)).toBe("discard");
     expect(damageOf(s, "player2")).toBe(1);
@@ -183,7 +183,7 @@ describe("XG5-009 ゴーグルダンプ", () => {
     });
     if (opts.pickers !== false) s = { ...s, fusionPickPlayers: ["player1"] };
     s = enterSeq(s, ["XG5-007:j", "XG5-008:t"]);
-    s = enter(passEntry(resolveAll(s)), "XG5-009:d");
+    s = enter(passEntry(resolveAll(skip(s))), "XG5-009:d");
     expectChoiceFrom(s, "player1", "XG5-009");
     return pick(s, "XG5-006:robo");
   };
