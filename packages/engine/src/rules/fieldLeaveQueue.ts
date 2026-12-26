@@ -173,6 +173,8 @@ export function emitMaterialsLeftField(
   let next = after;
   for (const { c: card, from } of was) {
     if (excludeInstanceIds.includes(card.instanceId)) continue;
+    // RS-359【最後の手段】で「捨札にしたことにした」山札のカードは、場のユニットではなかった（rules/legend1/icyLastResort.ts）。
+    if (card.icyPhantomDeckIndex !== undefined) continue;
     if (fieldZoneOf(next, ownerId, card.instanceId)) continue;
     const p = next.players[ownerId];
     const toZone = ZONES_AFTER_LEAVE.find((z) => ((p[z] ?? []) as CardInstance[]).some((x) => x.instanceId === card.instanceId));

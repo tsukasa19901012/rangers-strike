@@ -17,6 +17,7 @@ import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import { isDenjiRevealAudience } from "../rules/denjiMachine";
 import { isShironRevealAudience } from "../rules/shironLight";
 import { lastRevealFor, noticeVisibleTo, revealNotices } from "../rules/revealNotice";
+import { isIcyPhantom } from "../rules/legend1/icyLastResort";
 import { choiceMetaViewedIds } from "../rules/choiceViewedMeta";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../types/game";
@@ -154,9 +155,9 @@ function collectIdStrings(value: unknown, known: Map<string, CardInstance>, into
  */
 export function visibleInstanceIds(state: GameState, viewer: PlayerId, legal?: GameAction[]): Set<string> {
   const visible = new Set<string>();
-  for (const player of Object.values(state.players) as PlayerState[]) {
+  for (const [pid, player] of Object.entries(state.players) as Array<[PlayerId, PlayerState]>) {
     for (const zone of PUBLIC_ZONES) {
-      for (const card of player[zone] ?? []) addPublicCard(card, visible);
+      for (const card of player[zone] ?? []) if (pid === viewer || !isIcyPhantom(card)) addPublicCard(card, visible);
     }
   }
   for (const card of state.players[viewer]?.hand ?? []) {
@@ -171,6 +172,24 @@ export function visibleInstanceIds(state: GameState, viewer: PlayerId, legal?: G
     collectIdStrings(legal ?? getLegalActions(state), known, visible);
   }
   return visible;
+}
+
+/**
+ * RS-359【最後の手段】の手続きの間だけラッシュエリアに置いた山札の候補（rules/legend1/icyLastResort.ts）は、まだ山札のカードなので、
+ * 相手の画面では山札に戻す（山札に何があるかを見せない）。本人の画面では、山札の何枚目だったかを消す。
+ */
+function withIcyPhantomsFor(state: GameState, viewer: PlayerId): GameState {
+  let players = state.players;
+  for (const [pid, player] of Object.entries(state.players) as Array<[PlayerId, PlayerState]>) {
+    const phantoms = player.rush.filter(isIcyPhantom);
+    if (phantoms.length === 0) continue;
+    const shown: PlayerState =
+      pid === viewer
+        ? { ...player, rush: player.rush.map((c) => (isIcyPhantom(c) ? { ...c, icyPhantomDeckIndex: 0 } : c)) }
+        : { ...player, rush: player.rush.filter((c) => !isIcyPhantom(c)), deck: [...player.deck, ...phantoms] };
+    players = { ...players, [pid]: shown };
+  }
+  return players === state.players ? state : { ...state, players };
 }
 
 /** 見えるカードのカード番号（ログを伏せるときに使う）。 */
@@ -284,11 +303,12 @@ function collectCardIds(value: unknown, definitions: GameState["definitions"], i
 const byCardId = (a: CardInstance, b: CardInstance) => (a.cardId < b.cardId ? -1 : a.cardId > b.cardId ? 1 : 0);
 
 /** 1人のプレイヤーに渡す盤面・見えているカード・合法手。aliases は書き足される。 */
-export function viewFor(state: GameState, viewer: PlayerId, options: ViewOptions): PlayerView {
-  const actionPlayerId = getActionPlayerId(state);
+export function viewFor(input: GameState, viewer: PlayerId, options: ViewOptions): PlayerView {
+  const actionPlayerId = getActionPlayerId(input);
   const legal =
-    actionPlayerId === viewer ? [...getLegalActions(state), ...(options.extraLegal?.(state) ?? []).filter((a) => (a as { playerId?: PlayerId }).playerId === viewer)] : [];
-  const visible = visibleInstanceIds(state, viewer, legal);
+    actionPlayerId === viewer ? [...getLegalActions(input), ...(options.extraLegal?.(input) ?? []).filter((a) => (a as { playerId?: PlayerId }).playerId === viewer)] : [];
+  const state = withIcyPhantomsFor(input, viewer);
+  const visible = visibleInstanceIds(input, viewer, legal);
   forgetHiddenAliases(state, viewer, options.aliases, visible);
   const ctx: Ctx = {
     known: collectInstances(state),

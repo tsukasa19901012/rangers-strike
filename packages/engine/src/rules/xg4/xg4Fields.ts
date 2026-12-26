@@ -364,12 +364,17 @@ function rushCategoryHoldPending(player: PlayerState, rushingInstanceId: string)
  * 1つホールドするので、リリース状態の ET のコマンドの数（ラッシュのカテゴリのホールドがまだなら、その1つを除く）まで。
  * 2026-12-24 報告 ?s=5BYLjv4h: 効果で出すとき（異次元からの翼）も1つ除いていたので、ET のコマンドが2つでは
  * アルティメットダイボウケンの2体を手札で代えられず、候補に入らなかった。
+ *
+ * materialIds は、同じラッシュでスーパーフォーメーションの素材にするコマンドゾーンのカード。捨札になるので、ホールドする分には数えない。
+ * OT/ET のユニット（ファイブロボ）は、OT のコマンドでラッシュのカテゴリを払えれば、ET のコマンドを取り分けない（R-CAT-02
+ * 「いずれかのカテゴリのコマンドをホールドする」）。
  */
 export function xg4HandSubstituteBudget(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
   rushingCardId: string,
   rushingInstanceId: string,
+  materialIds: ReadonlySet<string> = new Set(),
 ): number {
   const field = [...player.battle, ...player.rush];
   if (!field.some((c) => isSameCardIdentity(c.cardId, "XG4-008") && contextNamedTextLive(c))) return 0;
@@ -377,7 +382,17 @@ export function xg4HandSubstituteBudget(
   const rushing = definitions[rushingCardId];
   if (rushing?.type !== "unit" || rushing.size !== "L") return 0;
   if (!categoriesOfDef(rushing).includes("ET") || !((rushing as { features?: string[] }).features ?? []).includes("メカ")) return 0;
-  return Math.max(0, releasedEtCommands(player, definitions).length - (rushCategoryHoldPending(player, rushingInstanceId) ? 1 : 0));
+  const et = releasedEtCommands(player, definitions).filter((c) => !materialIds.has(c.instanceId));
+  if (!rushCategoryHoldPending(player, rushingInstanceId)) return et.length;
+  const others = categoriesOfDef(rushing).filter((c) => c !== "ET");
+  const paidByOther = player.command.some(
+    (c) =>
+      !c.commandHeld &&
+      !materialIds.has(c.instanceId) &&
+      !et.includes(c) &&
+      effectiveCommandCategories(player, definitions, c).some((x) => others.includes(x)),
+  );
+  return Math.max(0, et.length - (paidByOther ? 0 : 1));
 }
 
 /** 手札のカードを素材にしたとき、ET の自軍コマンドを1つホールドする（xg4IsHandSubstituteMaterial のとき）。 */
