@@ -7,6 +7,7 @@
  * 選ぶ人に見えていたこと（選択の候補か、見るだけのカード deckLookInstanceIds・viewedInstanceIds）。
  * 盤面は effectBoard.ts（ラッシュしたとき・出たとき・オペレーション・起動効果）。山札は 3 通り（いろいろ混ぜたもの／オペレーションだけ／
  * 特徴の少ない S ユニットだけ）にして、選べるカードがある場合とない場合を両方通す。
+ * 「自軍山札から…選び」のカードも含めて全カードが実際に働いたことまで確かめるのは deckPickAllCards.test.ts。
  */
 import { describe, expect, it } from "vitest";
 import type { GameState, PlayerId } from "../types/game";

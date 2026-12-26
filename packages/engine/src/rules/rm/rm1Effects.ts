@@ -395,7 +395,7 @@ CHOICE_RESOLVERS[BELT_MODE_EFFECT_ID] = (state, playerId, mode) => {
     const ids = cleared.players[playerId].deck
       .filter((c) => isUnitCard(cleared, c.cardId) && hasNameOrAlias(getDefinition(cleared.definitions, c.cardId), belt.hero))
       .map((c) => c.instanceId);
-    if (ids.length === 0) return { state: proceed(shuffleDeck(cleared, playerId), pending), log };
+    if (ids.length === 0) return { state: proceed(openDeckLook(shuffleDeck(cleared, playerId), pending, belt.cardId), pending), log };
     return { state: openNext(cleared, pending, { ...pending, effectId: BELT_HERO_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectedInstanceIds: [], optional: true }), log };
   }
   const ids = fieldUnits(cleared, playerId).filter((c) => rk1IsSmallNow(cleared, c)).map((c) => c.instanceId);
@@ -829,7 +829,7 @@ const SOL_EFFECT_ID = "rm010_sol_indicator";
 
 function applySolIndicator(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const ids = state.players[ctx.playerId].deck.filter((c) => getDefinition(state.definitions, c.cardId)?.type === "vehicle").map((c) => c.instanceId);
-  if (ids.length === 0) return { state: shuffleDeck(state, ctx.playerId), detail: "rm010:no_vehicle" };
+  if (ids.length === 0) return { state: openDeckLook(shuffleDeck(state, ctx.playerId), lookCtx(ctx), "RM-010"), detail: "rm010:no_vehicle" };
   return {
     state: openAfter(state, { ...base(ctxBase(ctx), "RM-010"), effectId: SOL_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }),
     detail: SOL_EFFECT_ID,

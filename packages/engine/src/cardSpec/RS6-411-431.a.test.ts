@@ -151,9 +151,13 @@ describe("RS-411 冥府神ダゴン", () => {
     );
   });
 
-  it("RS-411: 【今は俺が戒律だ】山札に DA の常駐オペレーションがなければ何も選ばない（出典: atwiki/page-608）", () => {
-    const s = rushDagon({ deck: [inst("TST-OP", "a"), inst(WB_RESIDENT, "wbres")] });
+  it("RS-411: 【今は俺が戒律だ】山札に DA の常駐オペレーションがなければ、山札を見るだけで何も選ばない（出典: atwiki/page-608）", () => {
+    let s = rushDagon({ deck: [inst("TST-OP", "a"), inst(WB_RESIDENT, "wbres")] });
+    expect(s.pendingEffectChoice).toMatchObject({ effectId: "deck_look", validInstanceIds: [] });
+    expect(s.pendingEffectChoice!.deckLookInstanceIds).toHaveLength(2);
+    s = act(s, { type: "skip_effect_choice", playerId: "player1" });
     expect(s.pendingEffectChoice).toBeUndefined();
+    expect(s.players.player1.operation).toHaveLength(0);
     expect(zoneOf(s, "player1", "RS-411:dg")).toBe("rush");
   });
 

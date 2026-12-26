@@ -6,6 +6,7 @@
  * - 継続効果・制限の参照関数（BP 補正、ターン終了時の撃破など）。
  * 型・構成は rules/legend1/set5NamedEffectsA.ts と同じ。
  */
+import { openDeckLook } from "../deckLook";
 import { isUnitNow } from "../unitNow";
 import { set8DNamedTextNegated } from "./set8NamedEffectsD";
 import type { CardInstance, GameState, PlayerId } from "../../types/game";
@@ -707,7 +708,7 @@ CHOICE_RESOLVERS[ALL_ABOARD_COST_EFFECT_ID] = (state, playerId, instanceId) => {
   next = { ...next, ...updatePlayer(next, playerId, { ...shuffledOwner, deck: shuffleCards(shuffledOwner.deck) }) };
   const candidates = allAboardDeckTargets(next, playerId);
   const log = logFor(state, playerId, "RS-366", `${ALL_ABOARD_COST_EFFECT_ID}:${cardName(state.definitions, unit.cardId)}`);
-  if (candidates.length === 0) return { state: finish(next, pending.phasePlayerId), log };
+  if (candidates.length === 0) return { state: finish(openDeckLook(next, pending, "RS-366"), pending.phasePlayerId), log };
   next = startEffectRush(next, {
     playerId,
     phasePlayerId: pending.phasePlayerId,
