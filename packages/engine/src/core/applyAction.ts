@@ -48,11 +48,13 @@ import {
   isRk9BattleCounterCard,
   isRk9BerryChoice,
   openRk9Berry,
+  HACHI_EFFECT_ID,
   openRk9HachiAtRushEnd,
   resolveRk9BerryPick,
   rk9RecordAttack,
   skipRk9Berry,
 } from "../rules/rk/rk9UnitEffects";
+import { dropRk9HachiMarksOffField } from "../rules/rk/rk9Fields";
 import { isRk5BattleCounterCard, openRk5GuardVent, rk5GuardVentCost, rk5TigerBomberDestroy, rk5TigerBomberDestroys, rk5TigerBomberPenalty } from "../rules/rk/rk5UnitEffects";
 import { openRk3OnEnemyRush } from "../rules/rk/rk3UnitEffects";
 import { applyRk2StrikeDamageTriggers, rk2RecordStartRelease } from "../rules/rk/rk2UnitEffects";
@@ -1424,7 +1426,7 @@ function applyActionWithRng(
   // ルール: R-ZONE-04, R-HOLD-02 — エリアを離れたカードの付加情報はどの経路で移動しても消える。
   let next = clearRegisterHoldOffField(result.state);
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
-  next = dropUnitTurnMarksOffField(next);
+  next = dropRk9HachiMarksOffField(dropUnitTurnMarksOffField(next));
   // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
   next = refreshUnitsReturnedToRush(state, next);
   next = settleEffectRushes(state, next);
@@ -1656,7 +1658,7 @@ function applyActionWithRng(
   if (applyActionDepth === 0) next = applyRm2AfterAction(next);
   // RM-059 異次元調達屋カブト（WB の自軍 S ユニットがバトルエリアに出たとき。rules/rm/rm3Effects.ts）。
   if (applyActionDepth === 0) next = applyRm3AfterAction(state, next);
-  // RK-177【催眠音波】の選択を終えたら、中断したラッシュフェイズの終了（end_phase）を続ける。選択は済んだ印があるので2度は開かない。
+  // RK-177【催眠音波】の選択を終えたら、中断したラッシュフェイズの終了（end_phase）を続ける。選んだ蜂女には印があり、残りの蜂女があれば次の選択が開く。
   // 「ラッシュフェイズを終えるとき」（XG5-046・XG5-050。下の XG5 の後処理がフェイズの変化を見る）より先に進める。
   if (applyActionDepth === 0 && next.rk9RushEndAdvance && !next.pendingEffectChoice && !hasBlockingInteraction(next)) {
     const endingPlayer = next.rk9RushEndAdvance;
@@ -1755,7 +1757,7 @@ function applyActionWithRng(
   // 結果を書けなかった選択の最後の行には、選んだ公開カードを書く（log/effectStep.ts）。
   if (applyActionDepth === 0) next = noteFinalEffectTarget(state, next, action);
   // R-ZONE-04: 後処理で場を離れたカード（出てすぐ BP0 で撃破された RS-267 等・アタックの続きで撃破された相手）の「このターン」の印・場だけの値も消す。
-  if (applyActionDepth === 0) next = dropUnitTurnMarksOffField(clearRegisterHoldOffField(next));
+  if (applyActionDepth === 0) next = dropRk9HachiMarksOffField(dropUnitTurnMarksOffField(clearRegisterHoldOffField(next)));
   // 途中で通ったゾーン・バトルエリアの印は、このアクションの後処理だけで使う（rules/zoneTransits.ts）。
   if (applyActionDepth === 0) next = clearZoneTransits(next);
   // RK-011 第三の眼で無効にしなかったカウンターの使用を、そのまま処理し直す（rules/rk/rk1NamedEffects.ts）。
@@ -4886,8 +4888,8 @@ function applyActionCore(
 
       // RK-177 蜂女【催眠音波】: 自分自身のラッシュフェイズを終えるとき（rules/rk/rk9UnitEffects.ts）。選び終えたら後処理でフェイズを進める。
       if (state.phase === "rush") {
-        const hachi = openRk9HachiAtRushEnd(state, playerId);
-        if (hachi) return ok(hachi, buildSimpleLogEntry(playerId, "rk177_hypnotic_wave"));
+        state = openRk9HachiAtRushEnd(state, playerId);
+        if (state.pendingEffectChoice?.effectId === HACHI_EFFECT_ID) return ok(state, buildSimpleLogEntry(playerId, "rk177_hypnotic_wave"));
         // RS-470 ギンガット【花の星獣】: バトルフェイズを行えないターンでも、かわりにチャージフェイズを行ってもよい（rules/legend1/set7NamedEffectsB.ts）。
         const flower = openChargeInsteadOfSkippedBattle(state, playerId);
         if (flower) return ok(flower, buildSimpleLogEntry(playerId, "rs470_charge_instead"));
