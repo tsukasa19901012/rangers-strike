@@ -6,6 +6,8 @@
  * - カードを選ばない「〜してもよい」の確認に「選択を確定」「選ばない」が出ない（「発動する／発動しない」か、効果の言葉）。
  * - 効果の言葉1つだけの確認に「選ぶ: 使う」「選ぶ: 決定」が出ない（「発動する」）。
  * - どのボタンにも言葉がある（空・内部の id のままでない）。
+ * - 相手のカードの効果で自分が答える確認に「発動する／発動しない」が出ない（2026-12-26 RK-146 デネブ: 相手の効果を発動させるかを
+ *   こちらが決めているように見えた）。
  */
 import { describe, expect, it } from "vitest";
 import { getLegalActions, type GameState } from "@rangers-strike/engine";
@@ -15,9 +17,9 @@ import { isActivationConfirm } from "../text/choiceButtons";
 
 type Window = { cardId: string; state: GameState };
 
-/** 人の軍が答える効果の選択の盤面（カードと効果ごとに1つ）。 */
-function choiceWindows(): Window[] {
-  const out: Window[] = [];
+/** 効果の選択の盤面（カードと効果ごとに1つ）。own = カードを使う人の軍が答える窓、enemy = 相手が答える窓。 */
+function choiceWindows(): { own: Window[]; enemy: Window[] } {
+  const out = { own: [] as Window[], enemy: [] as Window[] };
   const keys = new Set<string>();
   for (const d of [...allFieldCards, ...allOperations]) {
     const seen: GameState[] = [];
@@ -34,22 +36,23 @@ function choiceWindows(): Window[] {
     }
     for (const s of seen) {
       const c = s.pendingEffectChoice;
-      if (!c || c.playerId !== "player1") continue;
-      const key = `${d.id}|${c.effectId}`;
+      if (!c) continue;
+      const side = c.playerId === "player1" ? "own" : "enemy";
+      const key = `${side}|${d.id}|${c.effectId}`;
       if (keys.has(key)) continue;
       keys.add(key);
-      out.push({ cardId: d.id, state: s });
+      out[side].push({ cardId: d.id, state: s });
     }
   }
   return out;
 }
 
-const windows = choiceWindows();
+const { own: windows, enemy: enemyWindows } = choiceWindows();
 
-function buttons(state: GameState): string[] {
+function buttons(state: GameState, player = "player1"): string[] {
   const index = indexInstances(state);
   return getLegalActions(state)
-    .filter((a) => (a as { playerId?: string }).playerId === "player1")
+    .filter((a) => (a as { playerId?: string }).playerId === player)
     .filter((a) => a.type === "confirm_effect_choice" || a.type === "skip_effect_choice" || a.type === "resolve_effect_choice" || a.type === "initiate_command_payment")
     .map((a) => describeAction(state, a, index));
 }
@@ -77,6 +80,16 @@ describe("効果の選択のボタンの言葉（全カード）", () => {
 
   it("どのボタンにも言葉がある", () => {
     const bad = windows.flatMap((w) => buttons(w.state).filter((l) => !l || /^[a-z_]+$/.test(l)).map((l) => `${w.cardId}: ${l}`));
+    expect(bad).toEqual([]);
+  });
+
+  it("相手のカードの効果で自分が答える確認に「発動する／発動しない」が出ない", () => {
+    // player1 のカード（1枚だけ使う盤面）の効果に、player2 が答える窓。
+    const confirms = enemyWindows.filter((w) => w.state.pendingEffectChoice!.sourceCardId === w.cardId && isActivationConfirm(w.state.pendingEffectChoice!));
+    expect(confirms.map((w) => w.cardId)).toEqual(expect.arrayContaining(["RK-146", "RK-198", "RK-275", "RM-034"]));
+    const bad = confirms
+      .map((w) => ({ card: w.cardId, effect: w.state.pendingEffectChoice!.effectId, labels: buttons(w.state, "player2") }))
+      .filter((w) => w.labels.some((l) => l.startsWith("発動")));
     expect(bad).toEqual([]);
   });
 });
