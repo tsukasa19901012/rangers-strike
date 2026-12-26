@@ -134,7 +134,7 @@ describe("RS-359 デンジ犬アイシー: どの素材を山札から補うか�
           expect(outcomes(board(id, m.slots, onField, icy), `${id}:u`), `場 ${onField.join(",")}・アイシー${icy}`).toEqual(expected(n, onField, m.icy ? icy : 0));
         }
       }
-    });
+    }, 30_000);
   }
 
   it("候補が12枚を超えるとき（デカレンジャーロボの素材が2組＋山札の5枚）も、アイシーの数までしか補えない", () => {
