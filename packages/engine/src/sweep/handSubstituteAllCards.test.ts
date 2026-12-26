@@ -7,7 +7,8 @@
  *
  * 素材のうち k 枚を手札に、残りを場に置き、リリース状態の ET のコマンドの数を変えて確かめる。
  * - 効果で出す・シーロンの光（RS-013）で出す: k 個で出せる。k-1 個では出せない。
- * - 手札からのラッシュ: カテゴリの分を足した k+1 個で出せる。k 個では出せない。
+ * - 手札からのラッシュ: カテゴリの分を足した k+1 個で出せる。k 個では出せない。ほかのカテゴリも持つ XG2-004 ファイブロボ（OT/ET）は、
+ *   OT のコマンドでカテゴリの分を払えるので k 個で出せる（R-CAT-02）。
  * 出せるときは最後まで進め、手札の k 枚が手札を離れ、ET のコマンドがちょうど使う数だけホールドされることを見る。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
@@ -173,12 +174,13 @@ describe("XG4-008 の手札の代わりの素材は、出し方ごとに正し�
     expect(picked).toBeGreaterThan(20);
   });
 
-  it("手札からのラッシュ: カテゴリの分を足した k+1 個で出せて、k 個では出せない", () => {
-    const { problems } = eachBoard((_card, k, make) => {
-      const enough = make(k + 1, "hand");
+  it("手札からのラッシュ: カテゴリの分を足した k+1 個（OT で払えるファイブロボは k 個）で出せて、1つ少なければ出せない", () => {
+    const { problems } = eachBoard((card, k, make) => {
+      const need = k + (otherUnits(card).length > 0 ? 0 : 1);
+      const enough = make(need, "hand");
       const r = rushThroughLegalActions(enough.state, enough.unit.instanceId);
       if (!r.ok) return r.why;
-      const short = make(k, "hand");
+      const short = make(need - 1, "hand");
       return rushThroughLegalActions(short.state, short.unit.instanceId).ok ? "ET のコマンドが足りないのに出せる" : undefined;
     });
     expect(problems).toEqual([]);

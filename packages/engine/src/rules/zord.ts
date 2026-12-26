@@ -765,6 +765,12 @@ function matchFusionCombination(
     }
   }
 
+  // スーパーフォーメーションの素材にするコマンドゾーンのカードは捨札になるので、XG4-008 でホールドする ET のコマンドには数えない。
+  const handCount = found.filter((f) => f.zone === "hand").length;
+  if (handCount > 0) {
+    const commandIds = new Set(found.filter((f) => f.zone === "command").map((f) => f.card.instanceId));
+    if (handCount > xg4HandSubstituteBudget(player, definitions, rushingCardId, rushingInstanceId, commandIds)) return null;
+  }
   return found;
 }
 
