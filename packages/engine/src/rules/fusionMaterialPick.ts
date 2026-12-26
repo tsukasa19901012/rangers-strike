@@ -27,7 +27,10 @@
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../types/game";
 import { fusionPickCandidates, fusionPickIsLarge, fusionPickStep, listFusionMaterialSets, requiresAllFusionPartners } from "./zord";
+import { returnUnpickedIcyPhantoms, withIcyFusionChoices } from "./legend1/icyLastResort";
 import { registerPromoChoice } from "./promo/promoRegistry";
+import { withEffectiveRushConditionDefinitions } from "./rushAdditionalCondition";
+import { withZordFeatureContext } from "./zordFeatureContext";
 import { withoutRushCategoryHold } from "./xg4/xg4Fields";
 
 export const FUSION_PICK_EFFECT_ID = "fusion_material_pick";
@@ -116,11 +119,25 @@ export function paymentActionForPick(legal: readonly GameAction[], state: GameSt
   );
 }
 
+/**
+ * RS-359 デンジ犬アイシー【最後の手段】で補える山札の候補も並べた盤面（使えなければそのまま）。候補を置いた窓は、確定・見送りのあと
+ * applyAction の後処理が片付ける（rules/legend1/icyLastResort.ts settleIcyPhantoms）。
+ */
+function withIcyChoices(state: GameState, playerId: PlayerId, instanceId: string): GameState {
+  const card = findRushingCard(state, playerId, instanceId);
+  return (card && withIcyFusionChoices(state, playerId, card)) ?? state;
+}
+
 function materialSets(state: GameState, playerId: PlayerId, instanceId: string): string[][] {
   const player = state.players[playerId];
   const card = findRushingCard(state, playerId, instanceId);
-  if (!card || !requiresAllFusionPartners(card.cardId)) return [];
-  return listFusionMaterialSets(player, state.definitions, card.cardId, instanceId);
+  if (!card) return [];
+  // 「※このカードの追加条件は、…のとき、次のように変更される」（RS-663 エンジンオーG12・RS-664 G9・XG6-019 ダイボウケン）で合体以外の
+  // 追加条件に変わっていれば、合体の素材は選ばない（変更前の定義で数えていたため、合体の素材も2組そろうと、開けない窓だけが出てラッシュできなかった）。
+  const view = withEffectiveRushConditionDefinitions(state);
+  return withZordFeatureContext(view, () =>
+    requiresAllFusionPartners(card.cardId) ? listFusionMaterialSets(player, view.definitions, card.cardId, instanceId) : [],
+  );
 }
 
 /**
@@ -140,7 +157,7 @@ export function fusionPickActionsFrom(
     if (!id || !playerId || seen.has(id)) continue;
     seen.add(id);
     if (!state.players[playerId].hand.some((c) => c.instanceId === id)) continue;
-    if (materialSets(state, playerId, id).length < 2 && !paymentMaterialSets(legal, playerId, id)) continue;
+    if (materialSets(withIcyChoices(state, playerId, id), playerId, id).length < 2 && !paymentMaterialSets(legal, playerId, id)) continue;
     out.push({ type: "pick_fusion_materials", playerId, instanceId: id });
   }
   return out;
@@ -252,7 +269,7 @@ function openPaymentPick(
 export function openEffectRushFusionPick(state: GameState, playerId: PlayerId, instanceId: string, forced: boolean): GameState | null {
   if (!state.fusionPickPlayers?.includes(playerId)) return null;
   if (state.players[playerId].fusionMaterialPick?.instanceId === instanceId) return null;
-  return openFusionMaterialPick(state, playerId, instanceId, { effectRush: true, optional: !forced });
+  return openFusionMaterialPick(withIcyChoices(state, playerId, instanceId), playerId, instanceId, { effectRush: true, optional: !forced });
 }
 
 /** 確定: 選んだ素材を記録して窓を閉じる。ラッシュは呼び出し側（core/applyAction.ts）が行う。 */
@@ -260,7 +277,8 @@ export function confirmFusionMaterialPick(state: GameState, playerId: PlayerId):
   const pending = state.pendingEffectChoice;
   if (!pending || pending.effectId !== FUSION_PICK_EFFECT_ID || pending.playerId !== playerId || !pending.mayConfirm) return null;
   const instanceId = pending.sourceInstanceId!;
-  const player = state.players[playerId];
+  const picked = [...(pending.selectedInstanceIds ?? [])];
+  const player = returnUnpickedIcyPhantoms(state.players[playerId], picked);
   return {
     instanceId,
     state: {
@@ -268,7 +286,7 @@ export function confirmFusionMaterialPick(state: GameState, playerId: PlayerId):
       pendingEffectChoice: undefined,
       players: {
         ...state.players,
-        [playerId]: { ...player, fusionMaterialPick: { instanceId, materialInstanceIds: [...(pending.selectedInstanceIds ?? [])] } },
+        [playerId]: { ...player, fusionMaterialPick: { instanceId, materialInstanceIds: picked } },
       },
     },
   };
