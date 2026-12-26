@@ -3,6 +3,7 @@
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-041・049・050・051・054・059 の BP・SP・選ばれない・可能なら出る／アタックする）は
  * rules/xg5/xg5Fields.ts。
  */
+import { awaitsLeaveAfterDestroy, redirectDestroyedUnit, registerDestroyedUnitChoice } from "../battleDestroyStep";
 import { holdLeavesThen } from "../leaveHold";
 import { registerHeldRun } from "../leaveHoldState";
 import { unitFeatures } from "../addedFeatures";
@@ -358,11 +359,12 @@ CHOICE_SKIPPERS[TEN_NO_MICHI] = simpleSkip();
 // XG5-052 仮面ライダー電王CF【俺達の必殺技】
 // 「自軍ターン中、これがバトルで敵軍ユニットを撃破したとき、撃破したユニットを捨札にするかわりに持ち主のパワーゾーンに送ってもよい。そうしたとき、相手に1点ダメージを
 //  与える。」（atwiki/page-2226）。アタックしてバトルで撃破したとき（rules/operationCounters.ts の applyXg5AttackWin）、捨札になったそのカードを送るかを確認する。
-// 送ったカードはオモテ向き（ダメージではない）。
+// 送ったカードはオモテ向き（ダメージではない）。撃破した相手がレジスト等を使えるときは、それより先に確認する（捨札にしないのでレジストは使えない。
+// 「ユニットでなくなるとき」に留まる効果は使えて、留まればダメージはない。atwiki/page-2226 のカード評価。rules/battleDestroyStep.ts）。
 
-const ORETACHI = "xg5_052_oretachi";
+const ORETACHI = registerDestroyedUnitChoice("xg5_052_oretachi");
 function openOretachi(state: GameState, attackerId: PlayerId, attackerInstanceId: string, phasePlayerId: PlayerId, defenderInstanceId: string): GameState {
-  if (!state.players[opp(attackerId)].discard.some((c) => c.instanceId === defenderInstanceId)) return state;
+  if (!awaitsLeaveAfterDestroy(state, defenderInstanceId) && !state.players[opp(attackerId)].discard.some((c) => c.instanceId === defenderInstanceId)) return state;
   return openAfter(state, {
     ...selectOne({ playerId: attackerId, phasePlayerId, sourceInstanceId: attackerInstanceId }, "XG5-052", ORETACHI, [defenderInstanceId], true),
     xg5Meta: { target: defenderInstanceId },
@@ -386,6 +388,10 @@ CHOICE_RESOLVERS[ORETACHI] = (state, playerId) => {
   const enemyId = opp(playerId);
   const id = pending.xg5Meta?.target;
   let next = close(state, pending);
+  if (id && awaitsLeaveAfterDestroy(next, id)) {
+    next = redirectDestroyedUnit(next, id, { toZone: "power" }, { kind: "damage", instanceId: id, ownerPlayerId: enemyId });
+    return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-052", `${ORETACHI}:to_power`) };
+  }
   const card = next.players[enemyId].discard.find((c) => c.instanceId === id);
   if (!card) return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-052", `${ORETACHI}:gone`) };
   next = patchPlayer(next, enemyId, (p) => ({ ...p, discard: p.discard.filter((c) => c.instanceId !== id), power: [...p.power, { ...stripForZone(card), faceDown: false }] }));

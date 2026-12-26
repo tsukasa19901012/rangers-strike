@@ -7,7 +7,7 @@ import { actsAsVehicleNow, isSmallUnitOnField, isUnitNow } from "./unitNow";
 import { recordLoopPriority } from "./loopPriority";
 import { NOT_CHOOSING_EFFECT_IDS } from "./notChoosingEffects";
 import { recordReveal } from "./revealNotice";
-import { deckLookChoice, skipDeckLook } from "./deckLook";
+import { deckLookChoice, openDeckLook, skipDeckLook } from "./deckLook";
 import { closeWithDeckOrder, deckOrderChoice, resolveDeckOrderPick } from "./deckOrder";
 import { hasNameOrAlias } from "../core/cardNames";
 import { currentShuffleEpoch, shuffleCards as shuffleDeckCards } from "../core/deckShuffle";
@@ -1973,13 +1973,15 @@ function openSiteTransportDeckStep(
   const pickCount = Math.min(discardCount, valid.length);
   if (pickCount <= 0) {
     const shuffled = shuffleDeck(player.deck);
-    return clearChoice(
+    const cleared = clearChoice(
       {
         ...state,
         ...updatePlayer(state, pending.playerId, { ...player, deck: shuffled }),
       },
       pending.phasePlayerId,
     );
+    // 選べるカードがなくても山札を見る（rules/deckLook.ts）。コマンドを捨札にしていなければ山札は見ない（「そうしたとき」）。
+    return discardCount > 0 ? openDeckLook(cleared, pending, pending.sourceCardId) : cleared;
   }
   return openEffectChoice(clearChoice(state, pending.phasePlayerId), {
     playerId: pending.playerId,
@@ -2065,7 +2067,7 @@ export function startOnRushDeckResidentChoice(
       );
     })
     .map((c) => c.instanceId);
-  if (valid.length === 0) return null;
+  if (valid.length === 0) return player.deck.length > 0 ? openDeckLook(state, params, params.sourceCardId) : null;
   return openEffectChoice(state, {
     ...params,
     kind: "scry_keep_one",
@@ -4371,7 +4373,8 @@ export function applyEffectChoiceSelect(
         if (deckChoice) {
           return { state: deckChoice };
         }
-        return finishChoice(cleared, pending, selectedName);
+        // 山札に同じ名前のカードがない: 山札を見るだけの窓を開く（rules/deckLook.ts）。
+        return finishChoice(openDeckLook(cleared, pending, pending.sourceCardId), pending, selectedName);
       }
       if (pending.unitDestination === "vehicle_battle_without_ride") {
         const located = findCardOwner(state, instanceId);

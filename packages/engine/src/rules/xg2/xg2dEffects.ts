@@ -3,6 +3,7 @@
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-065 のアタックされない・XG2-067 の SP・XG2-068 の「可能なら出る」・XG2-074 のライドなしの進入・
  * XG2-080 の BP）は rules/xg2/xg2Fields.ts。
  */
+import { openDeckLook } from "../deckLook";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { isSameCardIdentity } from "@rangers-strike/cards";
@@ -308,8 +309,9 @@ function finishBook(state: GameState, pending: PendingEffectChoice): GameState {
 xg2Hook("residentPlaced", (state, ownerId, opInstanceId, cardId) => {
   if (!isSameCardIdentity(cardId, "XG2-070")) return null;
   const ids = bookSearchIds(state, ownerId);
-  if (ids.length === 0) return patchPlayer(state, ownerId, (p) => ({ ...p, deck: shuffleCards(p.deck) }));
-  return openAfter(state, selectOne({ playerId: ownerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: opInstanceId }, "XG2-070", BOOK_EFFECT_ID, ids, true, { selectCount: BOOK_MAX }));
+  const ctx = { playerId: ownerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: opInstanceId };
+  if (ids.length === 0) return openDeckLook(patchPlayer(state, ownerId, (p) => ({ ...p, deck: shuffleCards(p.deck) })), ctx, "XG2-070");
+  return openAfter(state, selectOne(ctx, "XG2-070", BOOK_EFFECT_ID, ids, true, { selectCount: BOOK_MAX }));
 });
 
 registerXg2Choice(BOOK_EFFECT_ID, {

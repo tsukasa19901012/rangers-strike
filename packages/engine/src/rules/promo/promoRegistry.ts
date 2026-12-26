@@ -535,6 +535,16 @@ export function applyPromoAfterAction(before: GameState, after: GameState): Game
   const s = triggerStore();
   const queue = [...(after.promoPendingTriggers ?? [])];
   for (const detect of s.detectors) queue.push(...detect(before, after));
+  return openQueued(after, queue);
+}
+
+/** 積んである発動（バトルで撃破したとき等）を1つ開く。撃破した相手がレジスト等で残れるときは、その前に rules/operationCounters.ts から呼ぶ。 */
+export function openPromoTriggers(state: GameState): GameState {
+  return state.promoPendingTriggers?.length ? openQueued(state, [...state.promoPendingTriggers]) : state;
+}
+
+function openQueued(after: GameState, queue: PromoTrigger[]): GameState {
+  const s = triggerStore();
   if (queue.length === 0) return after.promoPendingTriggers ? { ...after, promoPendingTriggers: undefined } : after;
   let next: GameState = after;
   if (blocked(next) || next.winner) return { ...next, promoPendingTriggers: queue };
