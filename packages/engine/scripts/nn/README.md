@@ -167,7 +167,7 @@ python3 scripts/nn/train.py .cache/selfplay/run1 --out .cache/nn/value-v1.json
 - 途中で止めたシャードの最後の欠けた行は、読むときに切り捨てます。
 - run3・run4 は `--mix 5:5=50,5:3=20,3:3=15,2:2=15` で集めたものです。v3b は `train.py .cache/selfplay/run3 .cache/selfplay/run4 --out .cache/nn/value-v3b.json`。run6・run7 は同じ `--mix` に `--decks starters,arena` を足したもので、v5r は `train.py .cache/selfplay/run3 .cache/selfplay/run4 .cache/selfplay/run6 .cache/selfplay/run7 --out .cache/nn/value-v5r.json`。run9 は同じ `--mix` に `--decks starters=1,arena=1,livedoor=1,blog2=1` を足したもので、v7 は `train.py .cache/selfplay/run3 .cache/selfplay/run4 .cache/selfplay/run6 .cache/selfplay/run7 .cache/selfplay/run8 .cache/selfplay/run9 --out .cache/nn/value-v7.json`。run10 は同じ `--mix` に `--decks starters=1,arena=1,livedoor=1,blog2=1,shared=1` を足したもので、v8 は v7 の run に `.cache/selfplay/run10` を足して `--out .cache/nn/value-v8.json`。run11 は同じ `--mix` に `--decks starters=1,arena=1,livedoor=1,blog2=1,shared=1,records=1` を足したもので、v9・v9r は v8 の run に `.cache/selfplay/run11` を足して `--out .cache/nn/value-v9.json`（v9r は同じコマンドで `--out .cache/nn/value-v9r.json`）。
 - `--run-weights 1,1,4` のように、run ごとに学習での重みを付けられます（run と同じ順）。新しい CPU の試合を重く見たいときに使います。run を 2 つ以上渡すと、最後に run ごとの検証 logloss も出します。
-- データは CPU のメモリに置き、バッチごとに GPU へ送ります。MPS は 1 つのテンソルに約 21 億要素までしか載らないので、以前は 500 万行を超えると落ちていました。
+- データは CPU のメモリに置き、バッチごとに GPU へ送ります。MPS は 1 つのテンソルに約 21 億要素までしか載らないので、以前は 500 万行を超えると落ちていました。 特徴は標準化して float16、カードの枠は int16 の番号で持ちます（float32 のままでは、2,770 万行で 64GB の Mac に収まらず止められました。2026-12-27）。
 - 2026-10-22 の value-v1（21.8 万試合、513 万行）は、MPS で 11 エポック約 100 秒でした。検証 logloss は 0.4145 で、手書き評価だけだと 0.5590 です。
 
 ### 盤面を再現できる入力で学習する（train_board.py）
