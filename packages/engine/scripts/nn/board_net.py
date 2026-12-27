@@ -256,6 +256,40 @@ class BoardNet(nn.Module):
         return self.mlp(torch.cat([x, g * self.schema["globalScale"], self.drop(torch.cat(parts, dim=1))], dim=1)).squeeze(1)
 
 
+def warm_start(model, data, vocab, base):
+    """今までの入力の重み（train.py --embed の JSON）を写し、それ以外の入力の重みを 0 にする。
+    写した入力の列（最初の層の重みの列番号、BoolTensor）を返す。"""
+    emb, schema = base["embed"], data["schema"]
+    if base["columns"] != data["cols"][3:]:
+        raise SystemExit("--init: 特徴の列がデータと違います")
+    if emb["dim"] != model.cards.embedding_dim or [len(l["b"]) for l in base["layers"]] != [m.out_features for m in model.mlp if isinstance(m, nn.Linear)]:
+        raise SystemExit("--init: カードの次元（--card-dim）か隠れ層（--hidden）が違います")
+    index, d = {c: i + 1 for i, c in enumerate(emb["vocab"])}, emb["dim"]
+    first, xs = np.array(base["layers"][0]["w"], np.float32), len(base["columns"])
+    w = np.zeros(tuple(model.mlp[0].weight.shape), np.float32)
+    kept = np.zeros(w.shape[1], bool)
+    # 標準化の平均・分散の違いを、重みとバイアスで打ち消す。
+    mean, std = np.array(base["mean"], np.float32), np.array(base["std"], np.float32)
+    w[:, :xs], kept[:xs] = first[:, :xs] * (data["std"] / std), True
+    bias = np.array(base["layers"][0]["b"], np.float32) + first[:, :xs] @ ((data["mean"] - mean) / std)
+    at = xs + len(schema["globals"])
+    for i, (zone, n) in enumerate(emb["zones"]):
+        j = schema["plainZones"].index(OLD_ZONES.get(zone, zone))
+        here = slice(at + j * d, at + (j + 1) * d)
+        w[:, here], kept[here] = first[:, xs + i * d : xs + (i + 1) * d] / (n ** 0.5 * schema["plainScales"][j]), True
+    linear = [m for m in model.mlp if isinstance(m, nn.Linear)]
+    with torch.no_grad():
+        table = torch.tensor(emb["table"], dtype=torch.float32)
+        for i, c in enumerate(vocab):
+            model.cards.weight[i + 1] = table[index[c]] if c in index else 0.0
+        linear[0].weight.copy_(torch.from_numpy(w))
+        linear[0].bias.copy_(torch.from_numpy(bias))
+        for m, l in zip(linear[1:], base["layers"][1:]):
+            m.weight.copy_(torch.tensor(l["w"]))
+            m.bias.copy_(torch.tensor(l["b"]))
+    return torch.from_numpy(kept).to(model.mlp[0].weight.device)
+
+
 def export(model, data, vocab):
     """src/ai/valueNet.ts の ValueNetWeights（board つき）の形にする。"""
     arr = lambda t: t.detach().cpu().numpy().round(6).tolist()

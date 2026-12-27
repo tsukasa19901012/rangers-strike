@@ -186,6 +186,8 @@ python3 scripts/nn/train_board.py <run> --out b.json --dump dump.json --epochs 3
 npx tsx scripts/nn/check_board.ts b.json dump.json
 ```
 
+run27brd（2026-12-27、10 万試合）では、何もないところから学習した新しい入力の重み（b1m・b1r）は 1 周目から過学習し、v16d2 に 49.3%・47.2%（各 5,520 戦、±1.3）で勝てませんでした。同じデータ・同じ検証の試合の logloss も、今までの入力（c1m）の 0.4277 に対して b1m は 0.4316 です。`--init <今までの入力の重み>` は、その重みから始めて新しい情報の重みを 0 から足す学習です（`--freeze-base` で元の重みを固定、`--board-only` で新しい入力のある行だけを使う）。
+
 ## 対戦台で比べる（Phase 4）
 
 ```sh
