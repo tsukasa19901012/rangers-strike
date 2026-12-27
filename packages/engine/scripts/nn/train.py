@@ -47,59 +47,76 @@ def arch_columns(a, meta_path, arch):
 
 
 def load_runs(tops, arch=None, embed=False):
-    """全シャードの行と、試合ごとに一意な番号（int64）と、各行がコマンドラインの何番目の run から来たかを返す。
+    """全シャードの行を読む。特徴は標準化して float16 で持つ（float32 のまま全部つなぐと、2,770 万行で 64GB の Mac のメモリに
+    収まらず学習が止められた。2026-12-27）。平均と分散は、先に学習側の行だけを読んで求める。
+    返すのは dict: cols, version, x（標準化済み float16）, y, val（検証の行か）, source（コマンドラインの何番目の run か）, mean, std。
     arch（--arch-decks）を渡すと、FEATURE_VERSION 2 の run にデッキタイプの列を足して 3 として読む。
-    embed=True なら、カードの枠（shard-*.ids、ai/cardSlots.ts）も読み、(カード ID の行列, 各行がその何行目か（無ければ -1）, ゾーン) を返す。
-    カード ID は run ごとの語彙（features.json の cardVocab）から、カードの ID の文字列に揃える。"""
-    cols, parts, games, source = None, [], [], []
-    id_parts, id_ptr, zones, n_id_rows, n_rows = [], [], None, 0, 0
+    embed=True なら、カードの枠（shard-*.ids、ai/cardSlots.ts）も読み、ids（カード番号 int16 の行列）, ptr（各行がその何行目か。無ければ -1）,
+    names（番号 → カードの ID。0 は空き）, zones を足す。番号は run ごとの語彙（features.json の cardVocab）から付け直して揃える。"""
+    cols, version, zones, shards = None, None, None, []
     # features.json の無いフォルダは、その下の run（小分けにして回したもの）をまとめて読む。
     dirs = [(k, d) for k, top in enumerate(tops) for d in ([top] if os.path.exists(os.path.join(top, "features.json")) else sorted(glob.glob(os.path.join(top, "*", ""))))]
     for k, d in dirs:
         meta = json.load(open(os.path.join(d, "features.json")))
-        run_cols, run_version = meta["columns"], meta["version"]
-        backfill = arch is not None and run_version == 2
-        here = run_cols + arch["columns"] if backfill else run_cols
+        backfill = arch is not None and meta["version"] == 2
+        here = meta["columns"] + arch["columns"] if backfill else meta["columns"]
         if cols is None:
-            cols, version = here, (3 if backfill else run_version)
+            cols, version = here, (3 if backfill else meta["version"])
         elif here != cols:
-            raise SystemExit(f"{d}: 特徴の列が他のデータと違います（FEATURE_VERSION {run_version} と {version}）")
+            raise SystemExit(f"{d}: 特徴の列が他のデータと違います（FEATURE_VERSION {meta['version']} と {version}）")
         # 方策ネットワークの教師データ（shard-*.pol.f32 / .pol2.f32、--policy-out）は別の形なので読まない。
         for f in sorted(x for x in glob.glob(os.path.join(d, "shard-*.f32")) if ".pol" not in os.path.basename(x)):
-            raw = np.fromfile(f, dtype=np.float32)
-            # 途中で止めたシャードは最後の行が欠けていることがあるので、行の幅で切り詰める。
-            a = raw[: len(raw) // len(run_cols) * len(run_cols)].reshape(-1, len(run_cols))
-            if backfill:
-                a = arch_columns(a, f[: -len(".f32")] + ".jsonl", arch)
-            # 別のシャード・run の同じ試合番号と混ざらないよう、ファイルごとにずらす（float32 では桁が足りないので int64 で持つ）。
-            games.append(a[:, 1].astype(np.int64) + len(parts) * 10_000_000)
-            source.append(np.full(len(a), k, dtype=np.int8))
-            parts.append(a)
-            if embed:
-                idf = f[: -len(".f32")] + ".ids"
-                if "cardVocab" in meta and os.path.exists(idf):
-                    z = [tuple(x) for x in meta["cardZones"]]
-                    if zones is None:
-                        zones = z
-                    elif z != zones:
-                        raise SystemExit(f"{d}: カードの枠（cardZones）が他のデータと違います")
-                    width = sum(n for _, n in zones)
-                    ids = np.fromfile(idf, dtype=np.uint16)[: len(a) * width].reshape(-1, width)
-                    vocab = np.array([""] + meta["cardVocab"], dtype=object)
-                    id_parts.append(vocab[ids])
-                    id_ptr.append(np.arange(n_id_rows, n_id_rows + len(ids), dtype=np.int64))
-                    n_id_rows += len(ids)
-                    if len(ids) < len(a):
-                        id_ptr.append(np.full(len(a) - len(ids), -1, dtype=np.int64))
-                else:
-                    id_ptr.append(np.full(len(a), -1, dtype=np.int64))
-            n_rows += len(a)
-    out = (cols, version, np.concatenate(parts), np.concatenate(games), np.concatenate(source))
-    if not embed:
-        return out
-    if not id_parts:
-        raise SystemExit("--embed: カードの枠（shard-*.ids）のある run がありません")
-    return out + ((np.concatenate(id_parts), np.concatenate(id_ptr), zones),)
+            shards.append((k, f[: -len(".f32")], meta, backfill))
+
+    def rows_of(i):
+        """i 番目のシャードの行と、試合ごとに一意な番号（別のシャードの同じ試合番号と混ざらないようずらす。float32 では桁が足りない）。"""
+        _, base, meta, backfill = shards[i]
+        raw = np.fromfile(base + ".f32", dtype=np.float32)
+        # 途中で止めたシャードは最後の行が欠けていることがあるので、行の幅で切り詰める。
+        w = len(meta["columns"])
+        a = raw[: len(raw) // w * w].reshape(-1, w)
+        if backfill:
+            a = arch_columns(a, base + ".jsonl", arch)
+        return a, (a[:, 1].astype(np.int64) + i * 10_000_000) * 2654435761 % 10 == 0
+
+    total, n, s1, s2 = 0, 0, 0.0, 0.0
+    for i in range(len(shards)):
+        a, held = rows_of(i)
+        x = a[~held, 3:].astype(np.float64)
+        total, n, s1, s2 = total + len(a), n + len(x), s1 + x.sum(axis=0), s2 + (x * x).sum(axis=0)
+    mean = (s1 / n).astype(np.float32)
+    std = np.sqrt(np.maximum(s2 / n - (s1 / n) ** 2, 0)).astype(np.float32)
+    std[std < 1e-6] = 1.0
+
+    out = {
+        "cols": cols, "version": version, "mean": mean, "std": std, "x": np.empty((total, len(cols) - 3), np.float16),
+        "y": np.empty(total, np.float32), "val": np.empty(total, bool), "source": np.empty(total, np.int8),
+    }
+    number, id_parts, ptr, used, id_rows = {"": 0}, [], np.full(total, -1, np.int64), 0, 0
+    for i, (k, base, meta, _) in enumerate(shards):
+        a, held = rows_of(i)
+        here = slice(used, used + len(a))
+        out["x"][here] = (a[:, 3:] - mean) / std
+        out["y"][here], out["val"][here], out["source"][here] = a[:, 0], held, k
+        if embed and "cardVocab" in meta and os.path.exists(base + ".ids"):
+            z = [tuple(x) for x in meta["cardZones"]]
+            if zones is None:
+                zones = z
+            elif z != zones:
+                raise SystemExit(f"{base}: カードの枠（cardZones）が他のデータと違います")
+            width = sum(c for _, c in zones)
+            ids = np.fromfile(base + ".ids", dtype=np.uint16)
+            ids = ids[: min(len(ids) // width, len(a)) * width].reshape(-1, width)
+            to = np.array([number.setdefault(c, len(number)) for c in [""] + meta["cardVocab"]], np.int16)
+            id_parts.append(to[ids])
+            ptr[used : used + len(ids)] = np.arange(id_rows, id_rows + len(ids))
+            id_rows += len(ids)
+        used += len(a)
+    if embed:
+        if not id_parts:
+            raise SystemExit("--embed: カードの枠（shard-*.ids）のある run がありません")
+        out.update(ids=np.concatenate(id_parts), ptr=ptr, names=list(number), zones=zones)
+    return out
 
 
 class EmbedNet(nn.Module):
@@ -179,19 +196,20 @@ def make_model(dim, hidden):
     return nn.Sequential(*layers)
 
 
-def evaluate(model, x, y, device, batch=65536, ids=None):
-    """ids を渡すと model(x, ids) で評価する（--embed）。ids は行ごとのカード番号を返す関数（行の範囲 → LongTensor）。"""
+def evaluate(model, x, y, rows, device, batch=65536, ids=None):
+    """rows の行で評価する。ids を渡すと model(x, ids) で評価する（--embed）。ids は行番号 → カード番号（LongTensor）の関数。"""
     model.eval()
     total = 0.0
     correct = 0
     with torch.no_grad():
-        for i in range(0, len(y), batch):
-            yb = y[i : i + batch].to(device)
-            xb = x[i : i + batch].to(device)
-            logits = (model(xb, ids(i, i + batch).to(device)) if ids else model(xb)).squeeze(1)
+        for i in range(0, len(rows), batch):
+            r = rows[i : i + batch]
+            yb = y[r].to(device)
+            xb = x[r].float().to(device)
+            logits = (model(xb, ids(r).to(device)) if ids else model(xb)).squeeze(1)
             total += nn.functional.binary_cross_entropy_with_logits(logits, yb, reduction="sum").item()
             correct += ((logits > 0) == (yb > 0.5)).sum().item()
-    return total / len(y), correct / len(y)
+    return total / len(rows), correct / len(rows)
 
 
 def main():
@@ -214,36 +232,33 @@ def main():
 
     arch = json.load(open(args.arch_decks)) if args.arch_decks else None
     loaded = load_runs(args.runs, arch, embed=args.embed > 0)
-    cols, version, data, game, source = loaded[:5]
-    y_all = data[:, 0]
-    x_all = data[:, 3:]
-    val = (game * 2654435761 % 10) == 0
-    print(f"rows {len(y_all)} (train {int((~val).sum())}, val {int(val.sum())}), features {x_all.shape[1]}, FEATURE_VERSION {version}")
-
-    # 列ごとに平均 0・分散 1 に揃える（値は JSON に入れ、ゲーム側でも同じ変換をする）。
-    mean = x_all[~val].mean(axis=0)
-    std = x_all[~val].std(axis=0)
-    std[std < 1e-6] = 1.0
-    x_all = (x_all - mean) / std
+    cols, version, val, source, mean, std = (loaded[k] for k in ("cols", "version", "val", "source", "mean", "std"))
+    # 列ごとに平均 0・分散 1 に揃えてある（値は JSON に入れ、ゲーム側でも同じ変換をする）。
+    x, y = torch.from_numpy(loaded["x"]), torch.from_numpy(loaded["y"])
+    train, held = torch.from_numpy(np.nonzero(~val)[0]), torch.from_numpy(np.nonzero(val)[0])
+    print(f"rows {len(y)} (train {len(train)}, val {len(held)}), features {x.shape[1]}, FEATURE_VERSION {version}", flush=True)
 
     device = pick_device()
     print(f"device {device}")
     run_w = np.array([float(w) for w in args.run_weights.split(",")] if args.run_weights else [1.0] * len(args.runs), dtype=np.float32)
     if len(run_w) != len(args.runs):
         raise SystemExit("--run-weights の数が run の数と違います")
-    wt = torch.from_numpy(run_w[source[~val]])
+    wt = torch.from_numpy(run_w[source])
     if args.run_weights:
         print("run weights " + ", ".join(f"{r}={w:g} ({int((source[~val] == k).sum())} rows)" for k, (r, w) in enumerate(zip(args.runs, run_w))))
     if args.embed:
-        id_str, id_ptr, zones = loaded[5]
-        tr_ptr = id_ptr[~val]
-        u, c = np.unique(id_str[tr_ptr[tr_ptr >= 0]], return_counts=True)
-        vocab = [s for s, n in zip(u.tolist(), c.tolist()) if s and n >= args.embed_min]
+        id_num, ptr, names, zones = (loaded.pop(k) for k in ("ids", "ptr", "names", "zones"))
+        in_train = np.zeros(len(id_num), bool)
+        in_train[ptr[~val & (ptr >= 0)]] = True
+        count = np.zeros(len(names), np.int64)
+        for i in range(0, len(id_num), 1_000_000):
+            count += np.bincount(id_num[i : i + 1_000_000][in_train[i : i + 1_000_000]].ravel(), minlength=len(names))
+        seen = {names[i] for i in range(1, len(names)) if count[i] > 0}
+        vocab = sorted(names[i] for i in range(1, len(names)) if count[i] >= max(1, args.embed_min))
         if args.embed_tags:
             # タグがあれば、学習で見ていないカードも語彙に入れる（ベクトルはタグから作る）。補正は --embed-min 回以上のカードだけ。
             tag_data = json.load(open(args.embed_tags, encoding="utf-8"))
             frequent = set(vocab)
-            seen = {s for s in u.tolist() if s}
             vocab = sorted(set(tag_data["cards"]) | seen)
             k = len(tag_data["names"])
             tag_matrix = np.zeros((len(vocab) + 1, k), np.float32)
@@ -254,30 +269,23 @@ def main():
                 resid_mask[i + 1] = 1.0 if s in frequent else 0.0
             print(f"embed tags {k} columns, {len(vocab)} cards ({int(resid_mask.sum())} with their own correction)")
         index = {s: i + 1 for i, s in enumerate(vocab)}
-        id_num = np.vectorize(lambda s: index.get(s, 0), otypes=[np.int16])(id_str) if len(id_str) else np.zeros((0, 1), np.int16)
-        id_num = np.concatenate([id_num, np.zeros((1, id_num.shape[1]), np.int16)])  # 最後の行 = カードの枠の無い行
-        id_tensor = torch.from_numpy(id_num.astype(np.int64))
-        del id_str, id_num
-        print(f"embed dim {args.embed}, vocab {len(vocab)} cards (>= {args.embed_min} rows), rows with cards {int((id_ptr >= 0).sum())}")
+        to = np.array([index.get(c, 0) for c in names], np.int16)
+        for i in range(0, len(id_num), 1_000_000):
+            id_num[i : i + 1_000_000] = to[id_num[i : i + 1_000_000]]
+        id_tensor, id_row = torch.from_numpy(id_num), torch.from_numpy(ptr)
+        print(f"embed dim {args.embed}, vocab {len(vocab)} cards (>= {args.embed_min} rows), rows with cards {int((ptr >= 0).sum())}", flush=True)
 
-        def ids_for(ptr):
-            p = torch.from_numpy(np.where(ptr >= 0, ptr, len(id_tensor) - 1))
-            return lambda i, j: id_tensor[p[i:j]]
-
-        ids_train_ptr = torch.from_numpy(np.where(tr_ptr >= 0, tr_ptr, len(id_tensor) - 1))
-        ids_val = ids_for(id_ptr[val])
-    xt = torch.from_numpy(np.ascontiguousarray(x_all[~val]))
-    yt = torch.from_numpy(np.ascontiguousarray(y_all[~val]))
-    xv = torch.from_numpy(np.ascontiguousarray(x_all[val]))
-    yv = torch.from_numpy(np.ascontiguousarray(y_all[val]))
-    del x_all
+        def ids_of(rows):
+            p = id_row[rows]
+            return id_tensor[p.clamp(min=0)].long() * (p >= 0)[:, None]  # カードの枠の無い行は 0（空き）
 
     # 比較: 手書き評価だけのロジスティック回帰。
     ev = cols.index("eval") - 3
     base = nn.Linear(1, 1).to(device)
     opt = torch.optim.LBFGS(base.parameters(), max_iter=200)
 
-    ev_col, yt_dev = xt[:, ev : ev + 1].contiguous().to(device), yt.to(device)
+    ev_only = x[:, ev : ev + 1].contiguous()
+    ev_col, yt_dev = ev_only[train].float().to(device), y[train].to(device)
 
     def closure():
         opt.zero_grad()
@@ -286,51 +294,50 @@ def main():
         return loss
 
     opt.step(closure)
-    base_loss, base_acc = evaluate(base, xv[:, ev : ev + 1], yv, device)
+    base_loss, base_acc = evaluate(base, ev_only, y, held, device)
     del ev_col, yt_dev
     print(f"baseline (hand-written eval only): val logloss {base_loss:.4f}  accuracy {base_acc * 100:.1f}%")
 
     hidden = [int(h) for h in args.hidden.split(",") if h]
     if args.embed and args.embed_tags:
-        model = TagEmbedNet(xt.shape[1], tag_matrix, resid_mask, args.embed, zones, hidden, resid=not args.no_embed_resid).to(device)
+        model = TagEmbedNet(x.shape[1], tag_matrix, resid_mask, args.embed, zones, hidden, resid=not args.no_embed_resid).to(device)
     else:
-        model = (EmbedNet(xt.shape[1], len(vocab) + 1, args.embed, zones, hidden) if args.embed else make_model(xt.shape[1], hidden)).to(device)
+        model = (EmbedNet(x.shape[1], len(vocab) + 1, args.embed, zones, hidden) if args.embed else make_model(x.shape[1], hidden)).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     best, best_state, stale = float("inf"), None, 0
-    n = len(yt)
+    n = len(train)
     for epoch in range(args.epochs):
         t = time.time()
         model.train()
         perm = torch.randperm(n)
         for i in range(0, n, args.batch):
-            idx = perm[i : i + args.batch]
+            idx = train[perm[i : i + args.batch]]
             w = wt[idx].to(device)
-            xb = xt[idx].to(device)
-            out_b = model(xb, id_tensor[ids_train_ptr[idx]].to(device)) if args.embed else model(xb)
-            loss = (nn.functional.binary_cross_entropy_with_logits(out_b.squeeze(1), yt[idx].to(device), reduction="none") * w).sum() / w.sum()
+            xb = x[idx].float().to(device)
+            out_b = model(xb, ids_of(idx).to(device)) if args.embed else model(xb)
+            loss = (nn.functional.binary_cross_entropy_with_logits(out_b.squeeze(1), y[idx].to(device), reduction="none") * w).sum() / w.sum()
             opt.zero_grad()
             loss.backward()
             opt.step()
-        val_loss, val_acc = evaluate(model, xv, yv, device, ids=ids_val if args.embed else None)
+        val_loss, val_acc = evaluate(model, x, y, held, device, ids=ids_of if args.embed else None)
         mark = ""
         if val_loss < best:
             best, best_state, stale, mark = val_loss, {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, 0, " *"
         else:
             stale += 1
-        print(f"epoch {epoch + 1:3d}  val logloss {val_loss:.4f}  accuracy {val_acc * 100:.1f}%  ({time.time() - t:.1f}s){mark}")
+        print(f"epoch {epoch + 1:3d}  val logloss {val_loss:.4f}  accuracy {val_acc * 100:.1f}%  ({time.time() - t:.1f}s){mark}", flush=True)
         if stale >= args.patience:
             break
 
     model.load_state_dict(best_state)
     # run ごとの検証 logloss（新しい run の盤面にどれだけ合っているかを見る）。
     if len(args.runs) > 1:
-        sv = torch.from_numpy(source[val])
         for k, r in enumerate(args.runs):
-            m = sv == k
-            if m.any():
-                l, acc = evaluate(model, xv[m], yv[m], device, ids=ids_for(id_ptr[val][m.numpy()]) if args.embed else None)
-                bl, _ = evaluate(base, xv[m][:, ev : ev + 1], yv[m], device)
-                print(f"  {r}: val logloss {l:.4f} (hand-written {bl:.4f}), accuracy {acc * 100:.1f}%, {int(m.sum())} rows")
+            m = held[torch.from_numpy(source[val] == k)]
+            if len(m):
+                l, acc = evaluate(model, x, y, m, device, ids=ids_of if args.embed else None)
+                bl, _ = evaluate(base, ev_only, y, m, device)
+                print(f"  {r}: val logloss {l:.4f} (hand-written {bl:.4f}), accuracy {acc * 100:.1f}%, {len(m)} rows")
     linears = [m for m in (model.mlp if args.embed else model) if isinstance(m, nn.Linear)]
     out = {
         "featureVersion": version,
