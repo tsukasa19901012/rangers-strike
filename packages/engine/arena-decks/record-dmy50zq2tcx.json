@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy50zq2tcx",
+  "name": "対戦記録のデッキ（キバットベルト・アカネタカ・仮面ライダー蛮鬼）",
+  "source": "本番の対戦記録 custom:dmy50zq2tcx",
+  "entries": [
+    {
+      "cardId": "BK-019",
+      "count": 3
+    },
+    {
+      "cardId": "RK-086",
+      "count": 3
+    },
+    {
+      "cardId": "RK-133",
+      "count": 3
+    },
+    {
+      "cardId": "RK-237",
+      "count": 2
+    },
+    {
+      "cardId": "RK-239",
+      "count": 3
+    },
+    {
+      "cardId": "RK-245",
+      "count": 1
+    },
+    {
+      "cardId": "RK-253",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-576",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-053",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-072",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    }
+  ]
+}

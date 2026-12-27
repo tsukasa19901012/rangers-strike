@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy5zf8ghma",
+  "name": "対戦記録のデッキ（ジャガーバルカン・ランドライオン・ダイナレッド）",
+  "source": "本番の対戦記録 custom:dmy5zf8ghma",
+  "entries": [
+    {
+      "cardId": "RS-075",
+      "count": 2
+    },
+    {
+      "cardId": "RS-076",
+      "count": 3
+    },
+    {
+      "cardId": "RS-136",
+      "count": 3
+    },
+    {
+      "cardId": "RS-191",
+      "count": 3
+    },
+    {
+      "cardId": "RS-252",
+      "count": 3
+    },
+    {
+      "cardId": "RS-293",
+      "count": 3
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 2
+    },
+    {
+      "cardId": "RS-434",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-017",
+      "count": 3
+    }
+  ]
+}

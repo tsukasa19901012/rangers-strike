@@ -1,6 +1,6 @@
 {
   "id": "record-dmxq1aywuuc",
-  "name": "対戦記録のデッキ（ライダーパス・仮面ライダーカブトMF・仮面ライダーガタックMF）",
+  "name": "対戦記録のデッキ（ライダーパス・仮面ライダーカブトMF・仮面ライダードレイクMF）",
   "source": "本番の対戦記録 custom:dmxq1aywuuc",
   "entries": [
     {
@@ -16,6 +16,14 @@
       "count": 2
     },
     {
+      "cardId": "RS-345",
+      "count": 1
+    },
+    {
+      "cardId": "RS-572",
+      "count": 2
+    },
+    {
       "cardId": "XG2-064",
       "count": 3
     },
@@ -25,7 +33,7 @@
     },
     {
       "cardId": "XG3-061",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG3-062",
@@ -41,7 +49,7 @@
     },
     {
       "cardId": "XG3-065",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG3-066",
@@ -57,7 +65,7 @@
     },
     {
       "cardId": "XG6-010",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "XG6-011",

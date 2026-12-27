@@ -1,12 +1,8 @@
 {
   "id": "record-dmy4b0eo1g7",
-  "name": "対戦記録のデッキ（守護獣プテラノドン・アバレブラック・闇の戒律）",
+  "name": "対戦記録のデッキ（アバレブラック・闇の戒律・冥府神スレイプニル）",
   "source": "本番の対戦記録 custom:dmy4b0eo1g7",
   "entries": [
-    {
-      "cardId": "RS-039",
-      "count": 3
-    },
     {
       "cardId": "RS-233",
       "count": 3
@@ -32,6 +28,10 @@
       "count": 2
     },
     {
+      "cardId": "RS-416",
+      "count": 2
+    },
+    {
       "cardId": "RS-431",
       "count": 3
     },
@@ -41,7 +41,7 @@
     },
     {
       "cardId": "XG2-095",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG4-093",

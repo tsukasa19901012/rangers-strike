@@ -1,6 +1,6 @@
 {
   "id": "record-dmxv6zin2t6",
-  "name": "対戦記録のデッキ（デネブ・守護獣プテラノドン・レスキューファイター）",
+  "name": "対戦記録のデッキ（デネブ・守護獣ティラノザウルス・守護獣プテラノドン）",
   "source": "本番の対戦記録 custom:dmxv6zin2t6",
   "entries": [
     {
@@ -8,8 +8,12 @@
       "count": 3
     },
     {
+      "cardId": "RM-016",
+      "count": 1
+    },
+    {
       "cardId": "RS-035",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-036",
@@ -69,10 +73,6 @@
     },
     {
       "cardId": "XG5-010",
-      "count": 2
-    },
-    {
-      "cardId": "XG5-016",
       "count": 2
     },
     {
