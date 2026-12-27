@@ -3,6 +3,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { commandsHeldToUse } from "../heldToUse";
 import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
@@ -1062,12 +1063,12 @@ CHOICE_SKIPPERS[WIND_CITY_EFFECT_ID] = simpleSkip();
 // XG7-045 ロストドライバー ◎（オペレーション）
 // 「自軍山札を見て、これを使用するためにホールドしたコマンドと同じ必要パワーを持つSユニットのカードを1枚選び、相手に見せてから手札に加えてもよい。
 //  その後、山札をシャッフルする。」同じ必要パワーは「+」「-」を除いた数字で比べる（カテゴリ・追加条件は問わない）。
-// 使用のためにホールドしたコマンドは支払いの記録（state.rk12OpPaid）。
+// 使用のためにホールドしたコマンドは支払いの記録（state.rk12OpPaid）。プリズムパワーで2つホールドして使ったときは見ない（rules/heldToUse.ts）。
 
 const LOST_SEARCH_EFFECT_ID = "xg7045_lost_search";
 
 function applyLostSearch(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const paid = state.rk12OpPaid && state.rk12OpPaid.instanceId === ctx.operationInstanceId ? state.rk12OpPaid.commandIds : [];
+  const paid = commandsHeldToUse(state, ctx.operationInstanceId);
   const p = state.players[ctx.playerId];
   const numbers = paid
     .map((id) => [...p.command, ...p.battle, ...p.rush].find((c) => c.instanceId === id))

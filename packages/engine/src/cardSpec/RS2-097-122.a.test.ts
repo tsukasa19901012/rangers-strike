@@ -8,6 +8,7 @@
  * 期待値は出典に従う。エンジンが誤っている箇所は it.fails（「既知の不具合: CARD-RS-NNN …」）で残す。
  */
 import { describe, expect, it } from "vitest";
+import { operationPaid } from "../testing/fixtures";
 import {
   DEFS,
   act,
@@ -183,11 +184,12 @@ describe("RS-097 ハリケンレオン", () => {
         },
       });
     const run = (s0: GameState) => {
-      const play = legal(s0).find(
+      const paid = operationPaid(s0);
+      const play = legal(paid).find(
         (a) => a.type === "play_operation" && a.instanceId === "RS-009:bz" && a.targetInstanceId === "RS-112:ulk",
       );
       expect(play).toBeDefined();
-      let s = act(s0, play!);
+      let s = act(paid, play!);
       for (let i = 0; i < 6; i++) {
         if (s.pendingEffectChoice?.playerId === "player2") {
           s = act(s, { type: "resolve_effect_choice", playerId: "player2", instanceId: s.pendingEffectChoice.validInstanceIds[0]! });

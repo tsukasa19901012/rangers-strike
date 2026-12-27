@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { legend1Catalog } from "@rangers-strike/cards";
 import { applyAction, getLegalActions } from "./index";
-import { createTestState, inst } from "./testing/fixtures";
+import { createPaidTestState as createTestState, inst } from "./testing/fixtures";
 
 function def(id: string) {
   const card = legend1Catalog.cards.find((c) => c.id === id);

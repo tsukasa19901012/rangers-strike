@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { legend1Catalog, legend2Catalog } from "@rangers-strike/cards";
 import { applyAction } from "./index";
 import { resolveInfiniteChain } from "./rules/legend2/operations";
-import { createTestState, inst, TEST_DEFINITIONS } from "./testing/fixtures";
+import { createPaidTestState as createTestState, inst, TEST_DEFINITIONS } from "./testing/fixtures";
 import { rushWithCategoryHold } from "./testing/rushPayment";
 import { battleFillers, moveToBattle } from "./testing/battleEntry";
 

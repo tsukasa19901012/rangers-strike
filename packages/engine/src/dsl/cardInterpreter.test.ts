@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { legend1Catalog } from "@rangers-strike/cards";
 import { applyAction, getLegalActions } from "../index";
 import {
-  createTestState,
+  createPaidTestState as createTestState,
   heldMaCommand,
   heldOtCommand,
   heldWbCommand,

@@ -8,6 +8,12 @@ import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
 import { zoneSendTitle } from "../text/zoneSend";
 
+/** RK-177 蜂女が2体以上いるとき、何体目の【催眠音波】の選択か（制限は1体ごと。engine rules/rk/rk9UnitEffects.ts）。 */
+function hachiNote(choice: NonNullable<GameState["pendingEffectChoice"]>): string {
+  const hachi = choice.rk9Meta?.hachi;
+  return hachi && hachi.count > 1 ? `: 蜂女${hachi.count}体のうち${hachi.index}体目（ホールド1回で外れる制限は1体分）` : "";
+}
+
 export type ZoneLine = { label: string; text: string };
 
 export type PlayerBoardView = {
@@ -386,7 +392,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";
     return {
       actor: who(choice.playerId),
-      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${choiceDeckNote(state, choice)}`,
+      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${hachiNote(choice)}${choiceDeckNote(state, choice)}`,
       source: choice.sourceCardId === "engine" ? undefined : cardName(state, choice.sourceCardId),
       detail:
         choice.sourceCardId === "engine"

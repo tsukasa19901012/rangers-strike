@@ -635,7 +635,7 @@ describe("RS-020 クルマジックパワー", () => {
     const brain = inst("RS-008", "brain"); // 必要パワー1
     let s = specState(["RS-020", "RS-008"], {
       phase: "rush",
-      player1: { hand: [op, brain], power: [], command: [held("TST-OP-OT", "c"), held("TST-OP-OT", "c2")] },
+      player1: { hand: [op, brain], power: [], command: [held("TST-OP-OT", "c"), released("TST-OP-OT", "c2")] },
     });
     expect(canPlayOp(s, brain.instanceId)).toBe(false);
     s = playOp(s, op.instanceId);

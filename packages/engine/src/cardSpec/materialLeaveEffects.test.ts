@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
 import { choiceIds, deckCards, inst, pick, playOp, powerCards, released, releasedCat, resolveAll, rushVia, st, zoneOf } from "./RS8-560-581.helpers";
 import { held } from "./PROMO1-PK-SK.helpers";
+import { operationPaid } from "../testing/fixtures";
 import { formatGameLog } from "../log/formatLog";
 import { collectZordMaterials } from "../rules/zord";
 
@@ -60,7 +61,7 @@ describe("RS-580 絶対神ン・マを追加条件で捨札にしたとき、※
       },
       player2: { deck: deckCards(3, "e"), discard: [inst("TST-UNIT-0", "c")] },
     });
-    const r = playOp(s0, "player1", "RS-005:op");
+    const r = playOp(operationPaid(s0), "player1", "RS-005:op");
     expect(r.ok, r.error).toBe(true);
     let s = r.state;
     if (choiceIds(s).includes("RS-203:d")) s = pick(s, "RS-203:d");

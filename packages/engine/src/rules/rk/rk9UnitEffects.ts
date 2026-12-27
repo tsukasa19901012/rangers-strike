@@ -58,12 +58,13 @@ import {
   RK9_RIDER_KICK_ATTACKED_RULE,
   RK9_RIDER_KICK_RULE,
   RK9_ZO_KICK_RULE,
-  rk9HachiOnField,
   rk9HasInstancePayload,
+  rk9LiveHachi,
 } from "./rk9Fields";
 import { powerCostOf } from "../fieldUnitPowerCost";
 import { powerCounts } from "../zoneTransits";
 import { isUnitNow, isVehicleNow } from "../unitNow";
+import { xg5BlocksOwnTurnHold } from "../xg5/xg5Fields";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -634,40 +635,61 @@ export function rk9NewNigoOnEntry(state: GameState, playerId: PlayerId, instance
 // RK-177 蜂女【催眠音波】
 // 「これが自軍エリアにある間、自分も相手も次の制限を受ける⇒自分自身のラッシュフェイズを終えるとき、そのターン中にラッシュした自分自身のSユニットを
 //  ホールドするかしないかを選ぶ。ホールドしないことを選んだとき、そのユニットはそのターン中、バトルエリアに出られない。」（atwiki/page-909）
-// - ラッシュフェイズを終えるとき、そのターンにラッシュしたリリース状態の自軍 S ユニットから、ホールドするものを1体ずつ選ぶ（見送ったら残りはホールドしない）。
-// - ホールドしなかったユニットは、蜂女が場にある間そのターン中バトルエリアに出られない（rk9Fields.rk9BlocksBattleEntry。コメント欄「蜂女除去できれば出せる」）。
-// - 蜂女が何体いても選ぶのは1回（2体目の扱いはコメント欄で確かな回答がないため）。選び終えたらラッシュフェイズを終える（core/applyAction.ts）。
+// - 制限は蜂女1体ごと。同じ文面（「自分も相手も次の制限を受ける」）の RS-030 アドベンチャーは「はい、重複します」（grnrngr/faq-card-1 RS-030 Q1）、
+//   「〜しなければ出られない」制限は「すべてひとつずつ解決します」（同 RS-069 Q3）。1体ずつ順に選び、すべての制限を満たしたユニットだけが出られる。
+//   どの蜂女の制限を満たすかは、その蜂女の選択でホールドするか見送るかで決める（atwiki/page-909 コメント欄 2010-01-15）。
+// - ホールドできないユニット（すでにホールド状態・敵軍の XG5-025【上空からの牽制】）は「ホールドする」を選べないので、ホールドしないことになる
+//   （同コメント欄 2009-05-26、atwiki/page-2265 カード評価「蜂女と絡ませることで、ロックをすることも可能」。同じ文面の RK-293 も同じ扱い）。
+// - ホールドしなかったユニットは、その蜂女が場にある間そのターン中バトルエリアに出られない（rk9Fields.rk9BlocksBattleEntry）。
+// - 全部の蜂女について選び終えたらラッシュフェイズを終える（core/applyAction.ts）。
 
 export const HACHI_EFFECT_ID = "rk177_hypnotic_wave";
 
-function hachiCandidates(state: GameState, playerId: PlayerId): string[] {
+function hachiTargets(state: GameState, playerId: PlayerId): CardInstance[] {
   const p = state.players[playerId];
-  return fieldUnits(state, playerId)
-    .filter((c) => !c.commandHeld && rk1IsSmallNow(state, c) && wasRushedThisTurn(p, c.instanceId))
-    .map((c) => c.instanceId);
+  return fieldUnits(state, playerId).filter((c) => rk1IsSmallNow(state, c) && wasRushedThisTurn(p, c.instanceId));
 }
 
-/** ラッシュフェイズを終えるとき（core/applyAction.ts の end_phase から）。選択を開いたら state、対象がなければ null。 */
-export function openRk9HachiAtRushEnd(state: GameState, playerId: PlayerId): GameState | null {
-  if (state.phase !== "rush" || state.pendingEffectChoice) return null;
-  if (!rk9HachiOnField(state)) return null;
-  if (rk9HasInstancePayload(state, playerId, RK9_HACHI_DONE_RULE, playerId)) return null;
-  const ids = hachiCandidates(state, playerId);
-  if (ids.length === 0) return null;
-  const marked = addTurnPayload(state, playerId, RK9_HACHI_DONE_RULE, "RK-177", { instanceId: playerId });
-  const source = [...fieldCards(state, "player1"), ...fieldCards(state, "player2")].find((c) => isSameCardIdentity(c.cardId, "RK-177"));
-  return {
-    ...openEffectChoice(marked, {
-      ...base({ playerId, phasePlayerId: playerId, sourceInstanceId: source?.instanceId }, "RK-177"),
-      effectId: HACHI_EFFECT_ID,
-      kind: "select_unit",
-      validInstanceIds: ids,
-      selectCount: 1,
-      optional: true,
-      rk9Meta: { pendingIds: ids },
-    }),
-    rk9RushEndAdvance: playerId,
-  };
+function markNotHeld(state: GameState, playerId: PlayerId, hachiId: string | undefined, unitIds: readonly string[]): GameState {
+  return unitIds.reduce((next, instanceId) => addTurnPayload(next, playerId, RK9_HACHI_NOT_HELD_RULE, "RK-177", { instanceId, hachiId }), state);
+}
+
+function markHachiDone(state: GameState, playerId: PlayerId, hachiId: string | undefined): GameState {
+  return addTurnPayload(state, playerId, RK9_HACHI_DONE_RULE, "RK-177", { instanceId: hachiId });
+}
+
+/**
+ * ラッシュフェイズを終えるとき（core/applyAction.ts の end_phase から）。まだ選んでいない蜂女を1体ずつ見て、ホールドできるユニットがあれば選択を開く。
+ * 選択の後処理が end_phase を続けるので、次の蜂女はそのとき開く。ホールドできるユニットがなければ記録だけして進む。
+ */
+export function openRk9HachiAtRushEnd(state: GameState, playerId: PlayerId): GameState {
+  if (state.phase !== "rush" || state.pendingEffectChoice) return state;
+  let next = state;
+  const all = rk9LiveHachi(state);
+  for (const [i, hachi] of all.entries()) {
+    if (rk9HasInstancePayload(next, playerId, RK9_HACHI_DONE_RULE, hachi.instanceId)) continue;
+    const targets = hachiTargets(next, playerId);
+    const canHold = (c: CardInstance): boolean => !c.commandHeld && !xg5BlocksOwnTurnHold(next, playerId);
+    const ids = targets.filter(canHold).map((c) => c.instanceId);
+    next = markNotHeld(next, playerId, hachi.instanceId, targets.filter((c) => !canHold(c)).map((c) => c.instanceId));
+    if (ids.length === 0) {
+      next = markHachiDone(next, playerId, hachi.instanceId);
+      continue;
+    }
+    return {
+      ...openEffectChoice(next, {
+        ...base({ playerId, phasePlayerId: playerId, sourceInstanceId: hachi.instanceId }, "RK-177"),
+        effectId: HACHI_EFFECT_ID,
+        kind: "select_unit",
+        validInstanceIds: ids,
+        selectCount: 1,
+        optional: true,
+        rk9Meta: { pendingIds: ids, hachi: { index: i + 1, count: all.length } },
+      }),
+      rk9RushEndAdvance: playerId,
+    };
+  }
+  return next;
 }
 
 CHOICE_RESOLVERS[HACHI_EFFECT_ID] = (state, playerId, instanceId) => {
@@ -676,14 +698,13 @@ CHOICE_RESOLVERS[HACHI_EFFECT_ID] = (state, playerId, instanceId) => {
   const next = patchPlayer(close(state, pending), playerId, (p) => ({ ...p, rush: p.rush.map(hold), battle: p.battle.map(hold) }));
   const remaining = (pending.rk9Meta?.pendingIds ?? []).filter((id) => id !== instanceId && fieldCards(next, playerId).some((c) => c.instanceId === id));
   const log = logFor(state, playerId, "RK-177", `${HACHI_EFFECT_ID}:hold:${instanceId}`);
-  if (remaining.length === 0) return { state: proceed(next, pending), log };
-  return { state: openNext(next, pending, { ...pending, validInstanceIds: remaining, selectedInstanceIds: [], rk9Meta: { pendingIds: remaining } }), log };
+  if (remaining.length === 0) return { state: proceed(markHachiDone(next, playerId, pending.sourceInstanceId), pending), log };
+  return { state: openNext(next, pending, { ...pending, validInstanceIds: remaining, selectedInstanceIds: [], rk9Meta: { ...pending.rk9Meta, pendingIds: remaining } }), log };
 };
 CHOICE_SKIPPERS[HACHI_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  let next = close(state, pending);
-  for (const id of pending.rk9Meta?.pendingIds ?? []) next = addTurnPayload(next, playerId, RK9_HACHI_NOT_HELD_RULE, "RK-177", { instanceId: id });
-  return { state: proceed(next, pending), log: skipLog(state, playerId, "RK-177", HACHI_EFFECT_ID) };
+  const next = markNotHeld(close(state, pending), playerId, pending.sourceInstanceId, pending.rk9Meta?.pendingIds ?? []);
+  return { state: proceed(markHachiDone(next, playerId, pending.sourceInstanceId), pending), log: skipLog(state, playerId, "RK-177", HACHI_EFFECT_ID) };
 };
 
 // ---------------------------------------------------------------------------

@@ -960,6 +960,10 @@ export function explainCannotEnterBattle(
     return `${who}の「${controllerName}」の【交通整理】の効果で、先にバトルエリアへ入ったユニット（${requiredSize}）と同じサイズのユニットしか出せません。`;
   }
 
+  if (rk9BlocksBattleEntry(state, playerId, unit)) {
+    return `「${unitName}」は「蜂女」の【催眠音波】の制限が残っているので、このターンはバトルエリアに出せません（「蜂女」1体ごとに1回ずつホールドが必要です）。`;
+  }
+
   if (isBattleBlocked(player, unit.instanceId)) {
     return "【バトルダンス】でラッシュエリアに戻したユニットは、このターンはバトルエリアに出せません。";
   }

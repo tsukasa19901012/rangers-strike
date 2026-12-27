@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
+import { operationPaid } from "../testing/fixtures";
 import { battleFillers } from "../testing/battleEntry";
 import { act, canStrike, hasLegal, inst, powerCards, realDef, state, unitDef, where } from "./07-helpers";
 
@@ -27,8 +28,9 @@ function rushPhase(hand: CardInstance[], p1: Partial<GameState["players"]["playe
   });
 }
 
+/** 1枚使うごとに支払いを済ませて使う。 */
 const play = (s: GameState, instanceId: string, playerId: "player1" | "player2" = "player1") =>
-  act(s, { type: "play_operation", playerId, instanceId });
+  act(operationPaid(s), { type: "play_operation", playerId, instanceId });
 
 describe("R-KW-PERM-01 常駐", () => {
   // 「場に配置して、離れるまで効果が有効になる」
@@ -51,7 +53,7 @@ describe("R-KW-PERM-01 常駐", () => {
   it("R-KW-PERM-01: 配置中の常駐と同名のカードも上書きして配置できる（出典: atwiki/page-1296 A1）", () => {
     let s = rushPhase([inst(KAIZOG.id, "k1"), inst(KAIZOG.id, "k2")]);
     s = play(s, `${KAIZOG.id}:k1`);
-    expect(hasLegal(s, (a) => a.type === "play_operation" && a.instanceId === `${KAIZOG.id}:k2`)).toBe(true);
+    expect(hasLegal(operationPaid(s), (a) => a.type === "play_operation" && a.instanceId === `${KAIZOG.id}:k2`)).toBe(true);
     s = play(s, `${KAIZOG.id}:k2`);
     expect(where(s, "player1", `${KAIZOG.id}:k1`)).toBe("discard");
     expect(where(s, "player1", `${KAIZOG.id}:k2`)).toBe("operation");

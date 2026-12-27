@@ -21,7 +21,7 @@ import { strikeDamageFor } from "../rules/combo";
 import { legendDefinitions } from "../testing/battleEntry";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { createTestState, inst, type TestStateOptions } from "../testing/fixtures";
+import { createPaidTestState as createTestState, inst, type TestStateOptions } from "../testing/fixtures";
 
 export { inst };
 

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameState, PlayerId } from "../types/game";
 import { applyAction } from "../index";
+import { operationPaid } from "../testing/fixtures";
 import {
   act,
   battleEntryHoldsRequired,
@@ -91,7 +92,7 @@ const T04: Record<string, CardDefinition> = {
 
 type MkOptions = Parameters<typeof mk>[0];
 function mk4(options: MkOptions = {}): GameState {
-  return mk({ ...options, definitions: { ...T04, ...(options?.definitions ?? {}) } });
+  return operationPaid(mk({ ...options, definitions: { ...T04, ...(options?.definitions ?? {}) } }));
 }
 
 /** 保留中の効果選択を、指定インスタンス（無ければ先頭の候補）で解決する。 */

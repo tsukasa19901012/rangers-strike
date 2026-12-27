@@ -23,7 +23,7 @@ import {
   unwrap,
   VEHICLE_DEF,
 } from "./03-helpers";
-import { TEST_DEFINITIONS, type TestStateOptions } from "../testing/fixtures";
+import { createPaidTestState, TEST_DEFINITIONS, type TestStateOptions } from "../testing/fixtures";
 
 const released = (id: string, suffix: string) => ({ ...inst(id, suffix), commandHeld: false });
 const held = (id: string, suffix: string) => ({ ...inst(id, suffix), commandHeld: true });
@@ -817,7 +817,7 @@ describe("R-START-04 ドローの定義", () => {
     const judgment = inst("RS-028", "judg");
     const target = inst("TST-UNIT-0", "t1");
     const deckTop = inst("TST-UNIT-0", "deck-s");
-    let state = createTestState({
+    let state = createPaidTestState({
       phase: "rush",
       activePlayer: "player1",
       definitions: allDefs(),

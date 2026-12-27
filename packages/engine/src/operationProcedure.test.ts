@@ -11,7 +11,7 @@ import {
   stackCardOnPermanentOperation,
 } from "./rules/operationProcedure";
 import { placePermanentOperation } from "./rules/permanentOperation";
-import { createTestState, heldEtCommand, heldWbCommand, inst } from "./testing/fixtures";
+import { createPaidTestState as createTestState, heldEtCommand, heldWbCommand, inst } from "./testing/fixtures";
 
 function def(id: string) {
   const card =

@@ -1031,8 +1031,10 @@ export type PendingEffectChoice = {
     /** RK-174: 戻した RF のあとに置くプットオン本体。RK-180: 選んだビークル。RK-189: 残りの数。 */
     picked?: string;
     remaining?: number;
-    /** RK-177: このターンにラッシュした、まだ選んでいない S ユニット。 */
+    /** RK-177: このターンにラッシュした、この蜂女（sourceInstanceId）についてまだ選んでいない S ユニット。 */
     pendingIds?: string[];
+    /** RK-177: 場の蜂女 count 体のうち index 体目についての選択（選択窓の題に出す）。 */
+    hachi?: { index: number; count: number };
     /** RK-188: 続けるアタック。 */
     battle?: PendingBattle;
     wingAttackFromRush?: boolean;
@@ -1652,7 +1654,7 @@ export type GameState = {
   rk13RcBypass?: string;
   /** RK-271【ライジングマイティキック】: 操作待ちがなくなってから撃破するユニット（rules/rk/rk13UnitEffects.ts applyRk13AfterAction）。 */
   rk13PendingKick?: { playerId: PlayerId; ids: string[] };
-  /** RK-177【催眠音波】の選択を終えたら、このプレイヤーのラッシュフェイズを終える（core/applyAction.ts）。 */
+  /** RK-177【催眠音波】の選択を終えたら、このプレイヤーのラッシュフェイズの終了を続ける（core/applyAction.ts。残りの蜂女の選択があれば先に開く）。 */
   rk9RushEndAdvance?: PlayerId;
   /** RS-470【花の星獣】の確認のあとに開く「バトルフェイズ開始時」の効果を待たせている（rules/battlePhaseStart.ts）。 */
   battlePhaseStartWaiting?: { playerId: PlayerId; turn: number };
