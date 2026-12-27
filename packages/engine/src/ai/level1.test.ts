@@ -564,7 +564,7 @@ describe("CPU level 1", () => {
       player2: {
         hand: [op],
         power: Array.from({ length: 6 }, (_, i) => inst("TST-P", `p${i}`)),
-        command: [heldWbCommand("c1")],
+        command: [{ ...heldWbCommand("c1"), commandHeld: false }],
       },
       player1: {
         battle: [weak],
@@ -580,11 +580,14 @@ describe("CPU level 1", () => {
       powerCost: 6,
     };
 
-    const action = pickCpuAction(state, "player2");
-    expect(action?.type).toBe("play_operation");
-    if (action?.type === "play_operation") {
-      expect(action.targetInstanceId).toBe(weak.instanceId);
-    }
+    // 使うには、リリース状態のコマンドをホールドする支払いから始める（R-CMD-01）。払うとそのまま使う。
+    const paying = pickCpuAction(state, "player2")!;
+    expect(paying).toMatchObject({ type: "initiate_command_payment", sourceInstanceId: op.instanceId, targetInstanceId: weak.instanceId });
+    const window = applyAction(state, paying);
+    if (!window.ok) throw new Error(window.error);
+    const paid = applyAction(window.state, pickCpuAction(window.state, "player2")!);
+    if (!paid.ok) throw new Error(paid.error);
+    expect(paid.state.players.player2.hand).toEqual([]);
   });
 });
 

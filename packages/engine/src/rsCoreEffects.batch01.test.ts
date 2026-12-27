@@ -20,7 +20,7 @@ import {
   moveToBattle,
 } from "./testing/battleEntry";
 import {
-  createTestState,
+  createPaidTestState as createTestState,
   heldEtCommand,
   heldMaCommand,
   heldWbCommand,

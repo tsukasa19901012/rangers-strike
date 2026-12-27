@@ -9,6 +9,7 @@
  * atwiki の Q 番号を使う（公式 card_1.html の同じ問いは本文で併記）。
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { operationPaid } from "../testing/fixtures";
 import { getAuraPowerInstanceId, getComboNumberDelta } from "../rules/turnModifierBridge";
 import { ON_RUSH_EFFECTS } from "../rules/rushEffects";
 import { effectiveComboNumber } from "../core/catalog";
@@ -750,7 +751,7 @@ describe("RS-015 バードニックウェーブ", () => {
 
   function playAllThenBattle(s0: GameState, waves: ReturnType<typeof inst>[]): GameState {
     let s = s0;
-    for (const w of waves) s = playOp(s, w.instanceId);
+    for (const w of waves) s = playOp(operationPaid(s), w.instanceId);
     s = actLegal(s, (a) => a.type === "end_phase");
     return s;
   }

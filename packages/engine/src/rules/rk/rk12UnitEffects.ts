@@ -14,6 +14,7 @@
  * - `trackRk12UnitHolds`: このターン自軍ユニットがホールドされたかの記録（RK-240・RK-247。core/applyAction.ts の後処理）。
  * 継続効果の判定は rules/rk/rk12Fields.ts。構成は rules/rk/rk11UnitEffects.ts と同じ。
  */
+import { commandsHeldToUse } from "../heldToUse";
 import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
@@ -1333,13 +1334,14 @@ CHOICE_CONFIRMERS[GORGOM_EFFECT_ID] = (state, playerId) => {
 //  オモテにする。このカードを使用するためにホールドしたコマンドが特徴「ディスクアニマル」を持つなら、自分は1枚ドローする。その後、オモテにしたカードは
 //  持ち主の山札の上に戻す。」（atwiki/page-1339）
 // 使用のためにホールドしたコマンドは、支払いの記録（state.rk12OpPaid。core/applyAction.ts）で見る。
+// プリズムパワーで2つホールドして使ったときは、特徴を見るコマンドがなく、ドローしない（rules/heldToUse.ts）。
 
 export const ONKAKU_EFFECT_ID = "rk252_onkaku";
 export const ONKAKU_HIBIKI_EFFECT_ID = "rk252_onkaku_hibiki";
 const ONKAKU_MODES = ["hibiki_rush", "reveal_draw"];
 
 function applyOnkaku(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  const paid = state.rk12OpPaid && state.rk12OpPaid.instanceId === ctx.operationInstanceId ? state.rk12OpPaid.commandIds : [];
+  const paid = commandsHeldToUse(state, ctx.operationInstanceId);
   return {
     state: openOrQueue(state, {
       ...base({ playerId: ctx.playerId, phasePlayerId: ctx.phasePlayerId, sourceInstanceId: ctx.operationInstanceId }, ctx.sourceCardId),

@@ -1,4 +1,5 @@
 import { rushedUnitView } from "../rushedUnitView";
+import { commandsHeldToUse } from "../heldToUse";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
  * スペシャルメタルエディション RM-001〜RM-021（蒸着〜ギラン円盤）のカード固有の効果（cardSpec RM1-001-021 の監査）。
@@ -1022,13 +1023,13 @@ CHOICE_RESOLVERS[JP_OTHER_EFFECT_ID] = (state, playerId, instanceId) => {
 //  する。そうして撃破したユニットが捨札になる前に敵軍捨札を見て、撃破したユニットと同じカード名のユニットカードがあれば、このカードが捨札になるとき、
 //  かわりに手札に戻してもよい。」（atwiki/page-893）
 // 使用のためにホールドしたコマンドは支払いの記録（state.rk12OpPaid。リードでホールドしたユニットを含む。atwiki/page-2250 Q3）。数字は「+」「-」を除く。
-// ホールドしたコマンドが複数（プリズム等）なら、どれかの数字と同じものを選べる。敵軍 S ユニットはエリアを問わない。
+// プリズムパワーで2つホールドして使ったときは、数字を見るコマンドがなく、撃破しない（rules/heldToUse.ts）。敵軍 S ユニットはエリアを問わない。
 
 const INPUT_GUN_EFFECT_ID = "rm015_input_card_gun";
 const INPUT_GUN_RETURN_EFFECT_ID = "rm015_input_card_gun_return";
 
 function paidCostNumbers(state: GameState, ctx: GrantKeywordContext): number[] {
-  const paid = state.rk12OpPaid && state.rk12OpPaid.instanceId === ctx.operationInstanceId ? state.rk12OpPaid.commandIds : [];
+  const paid = commandsHeldToUse(state, ctx.operationInstanceId);
   const p = state.players[ctx.playerId];
   return paid
     .map((id) => [...p.command, ...p.battle, ...p.rush].find((c) => c.instanceId === id))

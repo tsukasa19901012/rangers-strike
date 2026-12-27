@@ -17,6 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
+import { operationPaid } from "../testing/fixtures";
 import { unitFeatures } from "../rules/addedFeatures";
 import {
   act,
@@ -96,7 +97,7 @@ describe("横展開: 効果のラッシュで「この追加条件で捨札に�
       player1: { hand: [inst("RS-005", "op")], power: powerCards(power), command: [held("TST-OP-ET", "pay"), ...command], deck: deckCards(3), ...p1 },
       player2: { rush: [inst("TST-UNIT-0", "e")], deck: deckCards(3, "e") },
     });
-    const r = playOp(s, "player1", "RS-005:op");
+    const r = playOp(operationPaid(s), "player1", "RS-005:op");
     expect(r.ok, r.error).toBe(true);
     return r.state;
   };
@@ -278,7 +279,7 @@ describe("追加条件で選んだカードに重なっていたカードは「�
       },
       player2: { rush: [inst("TST-UNIT-0", "e")], deck: deckCards(3, "e") },
     });
-    const r = playOp(s0, "player1", "RS-005:op");
+    const r = playOp(operationPaid(s0), "player1", "RS-005:op");
     expect(r.ok, r.error).toBe(true);
     let s = r.state;
     if (choiceIds(s).includes("RK-277:dg")) s = pick(s, "RK-277:dg");

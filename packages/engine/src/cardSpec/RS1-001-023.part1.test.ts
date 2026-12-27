@@ -9,6 +9,7 @@ import { applyAction } from "../core/applyAction";
  * 期待値は出典に従う。エンジンが違えば it.fails（既知の不具合）として残す。
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { operationPaid } from "../testing/fixtures";
 import { getSComboFinisher } from "../rules/turnModifierBridge";
 import { ON_RUSH_EFFECTS } from "../rules/rushEffects";
 import {
@@ -133,7 +134,7 @@ describe("RS-001 ゴレンジャーストーム", () => {
       },
     };
     s = playOp(s, aura.instanceId, { targetInstanceId: units[4]!.instanceId });
-    s = playThenBattle(s, op.instanceId);
+    s = playThenBattle(operationPaid(s), op.instanceId);
     for (const u of units) s = enter(s, u.instanceId);
     expect(bpOf(s, "player1", units[4]!.instanceId)).toBe(12000);
   });

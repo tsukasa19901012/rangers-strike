@@ -2381,7 +2381,7 @@ function applyActionCore(
       }
       if (cont.type === "rush") {
         // RK-205【フライングアタッカー】: 「これをラッシュするためにホールドしたコマンド」を記録する（rules/rk/rk10UnitEffects.ts）。
-        nextState = { ...nextState, rk10RushPaid: { instanceId: pending.sourceInstanceId, commandIds: paidIds } };
+        nextState = { ...nextState, rk10RushPaid: { instanceId: pending.sourceInstanceId, commandIds: pending.prismSubstitute ? [] : paidIds } };
         const holdIds =
           pending.kind === "mothership_hold"
             ? paidIds

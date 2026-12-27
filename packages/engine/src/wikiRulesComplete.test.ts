@@ -11,7 +11,7 @@ import { legend1Catalog, legend2Catalog, JOINT_L_EFFECTS } from "@rangers-strike
 import { applyAction, getLegalActions } from "./index";
 import { emitUnitRushedAndFinalize } from "./events/emitUnitRushed";
 import { placePermanentOperation } from "./rules/permanentOperation";
-import { createTestState, heldDaCommand, heldEtCommand, heldWbCommand, inst, MERGED_DEFINITIONS } from "./testing/fixtures";
+import { createPaidTestState as createTestState, heldDaCommand, heldEtCommand, heldWbCommand, inst, MERGED_DEFINITIONS } from "./testing/fixtures";
 
 const LEGEND2_DEFINITIONS = {
   ...MERGED_DEFINITIONS,
