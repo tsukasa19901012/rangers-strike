@@ -21,7 +21,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from board_net import BoardNet, batch_of, export, load, warm_start
+from board_net import OLD_ZONES, BoardNet, batch_of, export, load, warm_start
 from train import pick_device
 
 
@@ -80,6 +80,7 @@ def main():
     ap.add_argument("--init", default="", help="今までの入力で学習した重み（train.py --embed の JSON）から始める")
     ap.add_argument("--freeze-base", action="store_true", help="--init の重みは動かさず、新しい情報の重みだけを学習する")
     ap.add_argument("--board-only", action="store_true", help="盤面を再現できる入力（.br*）のある行だけで学習・検証する")
+    ap.add_argument("--old-only", action="store_true", help="今までの入力（カードの枠と特徴）だけを見せる。新しい情報の効果と、学習のしかたの効果を分ける比較用（--init と一緒に使う）")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--dump", default="", help="検証の先頭 --dump-rows 行の番号と logit を JSON で書く（run が 1 つのときだけ）")
     ap.add_argument("--dump-rows", type=int, default=300)
@@ -93,6 +94,14 @@ def main():
     val = (data["game"] * 2654435761 % 10) == 0
     train, held = np.nonzero(~val)[0], np.nonzero(val)[0]
     known = data["globals"][:, data["schema"]["globals"].index("has_history")] > 0
+    if args.old_only:
+        if not args.init:
+            raise SystemExit("--old-only には --init が要ります（使わない入力の重みを 0 のままにするため）")
+        old = {OLD_ZONES.get(z, z) for z, _ in json.load(open(args.init))["embed"]["zones"]}
+        hidden = [i for i, z in enumerate(data["schema"]["plainZones"]) if z not in old]
+        data["plain"].data[np.isin(data["plain"].data[:, 0], hidden), 1] = 0
+        data["field"].count[:] = data["events"].count[:] = 0
+        data["globals"][:] = 0
     if args.board_only:
         train, held = train[known[train]], held[known[held]]
     print(f"rows {len(y)} (train {len(train)}, val {len(held)}, with board {int(known.sum())}), features {data['x'].shape[1]}, load {time.time() - t:.0f}s", flush=True)
