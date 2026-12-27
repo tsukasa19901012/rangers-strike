@@ -16,7 +16,7 @@ import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import {
   MERGED_DEFINITIONS,
-  createTestState,
+  createPaidTestState as createTestState,
   inst,
   type TestStateOptions,
 } from "../testing/fixtures";

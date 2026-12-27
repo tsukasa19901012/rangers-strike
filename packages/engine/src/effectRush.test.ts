@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { legend1Catalog } from "@rangers-strike/cards";
 import { applyAction, getLegalActions } from "./index";
 import { ON_RUSH_EFFECTS } from "./rules/rushEffects";
-import { createTestState, heldEtCommand, inst } from "./testing/fixtures";
+import { createPaidTestState as createTestState, heldEtCommand, inst } from "./testing/fixtures";
 import type { GameState } from "./types/game";
 
 function def(id: string) {

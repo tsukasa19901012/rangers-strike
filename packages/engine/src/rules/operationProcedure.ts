@@ -10,6 +10,7 @@ import {
   isPermanentOperation,
   parsePowerCost,
 } from "../core/catalog";
+import { isCostWindowSatisfied } from "../core/costWindow";
 import { countAvailablePower, effectivePowerCost } from "../core/helpers";
 import { hasCommandForCardUse } from "./restrictions";
 import { xg4OperationCostIncrease } from "./xg4/xg4Fields";
@@ -49,12 +50,10 @@ export function canSatisfyOperationCommandHold(
   playerId: PlayerId,
   definition: CardDefinition,
 ): boolean {
-  return hasCommandForCardUse(
-    state.players[playerId],
-    state.definitions,
-    cardCategories(definition),
-    "lead",
-  );
+  // 前からホールドしているコマンドは支払いにならない（core/catalog.ts canPlayOperation と同じ）。
+  const player = state.players[playerId];
+  const categories = cardCategories(definition);
+  return categories.length === 0 || (isCostWindowSatisfied(player, "operation_category") && hasCommandForCardUse(player, state.definitions, categories, "lead"));
 }
 
 export type OperationPlayBlockReason =

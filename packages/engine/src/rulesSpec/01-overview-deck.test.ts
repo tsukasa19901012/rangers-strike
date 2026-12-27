@@ -19,7 +19,7 @@ import {
 import { applyAction, createGame, getLegalActions } from "../index";
 import type { GameState, PlayerId } from "../types/game";
 import { counterWithCategoryHold } from "../testing/counterPayment";
-import { createTestState, inst, releasedWbCommand } from "../testing/fixtures";
+import { createPaidTestState, createTestState, inst, releasedWbCommand } from "../testing/fixtures";
 import {
   advanceUntil,
   deckOf,
@@ -736,7 +736,7 @@ describe("R-WIN-03 デッキアウト", () => {
 
 describe("R-WIN-04 効果の発動可否はカードごと", () => {
   function denjiState(deckSize: number) {
-    return createTestState({
+    return createPaidTestState({
       phase: "rush",
       activePlayer: "player1",
       definitions: withDefs("RS-004", "RS-020"),

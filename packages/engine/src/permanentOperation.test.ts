@@ -3,7 +3,7 @@ import { legend2Catalog, resolvePlayableCard } from "@rangers-strike/cards";
 import { applyAction } from "./core/applyAction";
 import { placePermanentOperation } from "./rules/permanentOperation";
 import { resetRushPhaseFlags } from "./rules/turnModifiers";
-import { createTestState, heldDaCommand, inst, MERGED_DEFINITIONS } from "./testing/fixtures";
+import { createPaidTestState as createTestState, heldDaCommand, inst, MERGED_DEFINITIONS } from "./testing/fixtures";
 
 const LEGEND2_DEFINITIONS = {
   ...MERGED_DEFINITIONS,

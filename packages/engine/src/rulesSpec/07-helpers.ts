@@ -8,7 +8,7 @@ import { applyAction } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
-import { createTestState, inst, MERGED_DEFINITIONS, type TestStateOptions } from "../testing/fixtures";
+import { createPaidTestState as createTestState, inst, MERGED_DEFINITIONS, type TestStateOptions } from "../testing/fixtures";
 
 export { inst };
 
