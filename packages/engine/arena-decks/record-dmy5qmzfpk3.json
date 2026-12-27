@@ -1,0 +1,43 @@
+{
+  "id": "record-dmy5qmzfpk3",
+  "name": "対戦記録のデッキ（ジャリュウ兵・レッドル・ガオホワイト）",
+  "source": "本番の対戦記録 custom:dmy5qmzfpk3",
+  "entries": [
+    {
+      "cardId": "RM-057",
+      "count": 3
+    },
+    {
+      "cardId": "RS-164",
+      "count": 3
+    },
+    {
+      "cardId": "RS-289",
+      "count": 3
+    },
+    {
+      "cardId": "RS-338",
+      "count": 16
+    },
+    {
+      "cardId": "RS-519",
+      "count": 3
+    },
+    {
+      "cardId": "RS-524",
+      "count": 3
+    },
+    {
+      "cardId": "RS-548",
+      "count": 3
+    },
+    {
+      "cardId": "RS-586",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    }
+  ]
+}

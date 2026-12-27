@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy5loeawa9",
+  "name": "対戦記録のデッキ（ライダーパス・仮面ライダー電王SF・冥府神スレイプニル）",
+  "source": "本番の対戦記録 custom:dmy5loeawa9",
+  "entries": [
+    {
+      "cardId": "RK-022",
+      "count": 3
+    },
+    {
+      "cardId": "RK-066",
+      "count": 3
+    },
+    {
+      "cardId": "RK-142",
+      "count": 2
+    },
+    {
+      "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    }
+  ]
+}

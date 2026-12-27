@@ -1,0 +1,63 @@
+{
+  "id": "record-dmxbz7t973o",
+  "name": "対戦記録のデッキ（マジブルー・旋風神・レジェンドマジブルー）",
+  "source": "本番の対戦記録 custom:dmxbz7t973o",
+  "entries": [
+    {
+      "cardId": "RS-026",
+      "count": 2
+    },
+    {
+      "cardId": "RS-029",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-095",
+      "count": 3
+    },
+    {
+      "cardId": "RS-335",
+      "count": 3
+    },
+    {
+      "cardId": "RS-453",
+      "count": 3
+    },
+    {
+      "cardId": "RS-454",
+      "count": 3
+    },
+    {
+      "cardId": "RS-486",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-566",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-002",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-026",
+      "count": 3
+    }
+  ]
+}

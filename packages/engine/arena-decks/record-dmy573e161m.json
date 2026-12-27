@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy573e161m",
+  "name": "対戦記録のデッキ（仮面ライダーパンチホッパー・仮面ライダーキックホッパー・アカネタカ）",
+  "source": "本番の対戦記録 custom:dmy573e161m",
+  "entries": [
+    {
+      "cardId": "PK-004",
+      "count": 2
+    },
+    {
+      "cardId": "RK-055",
+      "count": 3
+    },
+    {
+      "cardId": "RK-071",
+      "count": 3
+    },
+    {
+      "cardId": "RK-086",
+      "count": 3
+    },
+    {
+      "cardId": "RK-142",
+      "count": 3
+    },
+    {
+      "cardId": "RK-300",
+      "count": 2
+    },
+    {
+      "cardId": "RK-301",
+      "count": 2
+    },
+    {
+      "cardId": "RS-019",
+      "count": 2
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-218",
+      "count": 3
+    },
+    {
+      "cardId": "RS-312",
+      "count": 3
+    },
+    {
+      "cardId": "RS-313",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-043",
+      "count": 2
+    }
+  ]
+}

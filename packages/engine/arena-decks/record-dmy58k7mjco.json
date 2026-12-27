@@ -1,0 +1,75 @@
+{
+  "id": "record-dmy58k7mjco",
+  "name": "対戦記録のデッキ（デネブ・超電子頭脳・デカピンク）",
+  "source": "本番の対戦記録 custom:dmy58k7mjco",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-008",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-186",
+      "count": 3
+    },
+    {
+      "cardId": "RS-299",
+      "count": 3
+    },
+    {
+      "cardId": "RS-394",
+      "count": 1
+    },
+    {
+      "cardId": "RS-395",
+      "count": 1
+    },
+    {
+      "cardId": "RS-397",
+      "count": 2
+    },
+    {
+      "cardId": "RS-398",
+      "count": 2
+    },
+    {
+      "cardId": "RS-399",
+      "count": 2
+    },
+    {
+      "cardId": "RS-400",
+      "count": 2
+    },
+    {
+      "cardId": "RS-401",
+      "count": 2
+    },
+    {
+      "cardId": "SX-006",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-032",
+      "count": 3
+    }
+  ]
+}
