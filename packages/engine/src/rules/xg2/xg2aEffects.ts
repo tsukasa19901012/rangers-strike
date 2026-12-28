@@ -45,6 +45,7 @@ import {
 import { type ChoiceOutcome, costNumber, metaOf, ownTurn, ownerZoneOptions, placeInOwnersZone, registerXg2Choice, registerXg2Keyword, returnFieldUnitToDeck, simpleSkipXg2, xg2Hook, xg2ChoiceResolvers } from "./xg2Core";
 import { battleOpponentOf } from "../beforeBattle";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
+import { declarableCardNames } from "../declarableNames";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -309,18 +310,10 @@ registerXg2Choice(KICK_EFFECT_ID, {
 
 const TIGER_EFFECT_ID = "xg2_011_tora_no_ko";
 
-function declarableNames(state: GameState): string[] {
-  const names = new Set<string>();
-  for (const def of Object.values(state.definitions) as CardDefinition[]) {
-    if (def?.name && (def.type === "unit" || def.type === "operation" || def.type === "vehicle")) names.add(def.name);
-  }
-  return [...names].sort();
-}
-
 function applyTigerSecret(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (state.players[opponent(ctx.playerId)].deck.length === 0) return { state, detail: "xg2_011:no_deck" };
   return {
-    state: openAfter(state, { ...base(ctxBase(ctx), "XG2-011"), effectId: TIGER_EFFECT_ID, kind: "confirm", validInstanceIds: declarableNames(state), selectCount: 1, optional: true }),
+    state: openAfter(state, { ...base(ctxBase(ctx), "XG2-011"), effectId: TIGER_EFFECT_ID, kind: "confirm", validInstanceIds: declarableCardNames(state), selectCount: 1, optional: true }),
     detail: TIGER_EFFECT_ID,
   };
 }

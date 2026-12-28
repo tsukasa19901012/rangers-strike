@@ -43,7 +43,8 @@ import { applyDamageToPlayer } from "../damagePayment";
 import { resolveBattlePending } from "../operationCounters";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { RK10_GARAI_SP1_RULE, rk10HasInstancePayload, rk10UnitHasResist } from "./rk10Fields";
+import { RK10_GARAI_SP1_RULE, rk10HasInstancePayload } from "./rk10Fields";
+import { unitHasResist } from "../resistNow";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
 import { powerCostOf } from "../fieldUnitPowerCost";
 import { isUnitNow } from "../unitNow";
@@ -437,7 +438,7 @@ export const AGITO_EFFECT_ID = "rk192_agito_fang";
 function applyAgitoFang(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => rk1IsSmallNow(state, c) && rk10UnitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "RK-192", c))
+    .filter((c) => rk1IsSmallNow(state, c) && unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "RK-192", c))
     .map((c) => c.instanceId);
   if (ids.length === 0 || !ctx.triggerSourceInstanceId) return { state, detail: "rk192:no_targets" };
   return {
@@ -590,7 +591,7 @@ function applyYomiNoAbumi(state: GameState, ctx: GrantKeywordContext): GrantKeyw
   if (state.activePlayer !== ctx.playerId && ctx.phasePlayerId !== ctx.playerId) return { state, detail: "rk196:enemy_turn" };
   const ids = (["player1", "player2"] as const).flatMap((pid) =>
     fieldUnits(state, pid)
-      .filter((c) => rk10UnitHasResist(state, pid, c) && (pid === ctx.playerId || selectableEnemy(state, ctx.playerId, "RK-196", c)))
+      .filter((c) => unitHasResist(state, pid, c) && (pid === ctx.playerId || selectableEnemy(state, ctx.playerId, "RK-196", c)))
       .map((c) => c.instanceId),
   );
   if (ids.length === 0) return { state, detail: "rk196:no_targets" };
@@ -656,7 +657,7 @@ CHOICE_CONFIRMERS[DRIVE_DIVIDER_EFFECT_ID] = (state, playerId) => {
   const cleared = close(state, pending);
   const enemyId = opponent(playerId);
   const ids = fieldUnits(cleared, enemyId)
-    .filter((c) => rk1IsSmallNow(cleared, c) && !rk10UnitHasResist(cleared, enemyId, c) && !c.commandHeld && selectableEnemy(cleared, playerId, "RK-198", c))
+    .filter((c) => rk1IsSmallNow(cleared, c) && !unitHasResist(cleared, enemyId, c) && !c.commandHeld && selectableEnemy(cleared, playerId, "RK-198", c))
     .map((c) => c.instanceId);
   const limit = countFeature(cleared, "レイヨウ型", ["player1", "player2"]);
   const log = logFor(state, playerId, "RK-198", `${DRIVE_DIVIDER_EFFECT_ID}:accept`);

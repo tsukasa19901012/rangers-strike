@@ -22,7 +22,7 @@ import { deckShuffledSince } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { deferredForInterrupt } from "../choiceRefreshers";
@@ -572,7 +572,7 @@ export function applyRk7OnStrike(state: GameState, playerId: PlayerId, striker: 
   for (let i = 0; i < granted.length; i++) {
     const enemyId = opponent(playerId);
     const ids = fieldUnits(next, enemyId)
-      .filter((c) => rk1IsSmallNow(next, c) && cardHasRegisterKeyword(next, c.cardId, enemyId) && selectableEnemy(next, playerId, "RK-130", c))
+      .filter((c) => rk1IsSmallNow(next, c) && unitHasResist(next, enemyId, c) && selectableEnemy(next, playerId, "RK-130", c))
       .map((c) => c.instanceId);
     if (ids.length === 0) break;
     next = openOrQueue(next, {

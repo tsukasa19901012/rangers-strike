@@ -7,7 +7,7 @@ import { xg3AttackerCanAttackRush, xg3DefenderBlocksAttack, xg3NoAttackTextDisab
 import { namedTextNegated, set6LowDefenderBlocksAttack } from "../legend1/set6NamedEffects348";
 import { rk5AttackerCanAttackRush } from "../rk/rk5Fields";
 import { rk11AttackerCanAttackRush, rk11EntryDiscardFeature } from "../rk/rk11Fields";
-import { rk10UnitHasResist } from "../rk/rk10Fields";
+import { unitHasResist } from "../resistNow";
 import { rk6SnakeBlocksSelection } from "../rk/rk6Fields";
 import { set9AAttackerCanAttackRush, set9ADefenderBlocksAttack } from "../legend1/set9NamedEffectsA";
 import { set7DDefenderBlocksAttack } from "../legend1/set7NamedEffectsD";
@@ -48,7 +48,6 @@ import {
 } from "../../dsl/promotedKeywordBridge";
 import { scrumBlocksAttack } from "../../keywords";
 import { canWingAttackFromRush } from "../../keywords/battleKeywords";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { notSelectableByOpponentAttack } from "../../keywords/effectTargetability";
 import { countAvailablePower, effectivePowerCost } from "../../core/power";
 import { findInZone, opponent } from "../../core/helpers";
@@ -69,6 +68,7 @@ import { xg7DefenderBlocksAttack } from "../xg7/xg7Fields";
 import { xg1AttackerCanAttackRush, xg1DefenderBlocksAttack, xg1RushProtected } from "../xg1/xg1Fields";
 import { xg4DefenderBlocksAttack } from "../xg4/xg4Fields";
 import { isInLastBattleSlot } from "../battleLine";
+import { unitHasWing } from "../wingNow";
 
 export function hasDarkDealInRush(state: GameState, playerId: PlayerId): boolean {
   return state.players[playerId].rush.some(
@@ -393,11 +393,7 @@ function noteOtherNcAttackRestriction(
 
   // XG1-049: can't be attacked by non-wing units
   if (defId === "XG1-049") {
-    const attackerHasWing = cardHasKeyword(state.definitions, atkId, "wing", {
-      state,
-      playerId: attackerPlayerId,
-    });
-    if (!attackerHasWing) return true;
+    if (!unitHasWing(state, attackerPlayerId, attackerCard)) return true;
   }
 
   // XG1-077: can't attack released units (commandHeld: false or undefined)
@@ -542,8 +538,8 @@ export function canAttackDefender(
   // クロスギャザー ザ・ジェットアクセル XG4-013 の※等（rules/xg4/xg4Fields.ts）。
   if (
     defenderCard &&
-    xg4DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard, (c) => cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: attackerPlayerId }), {
-      hasResist: (c) => cardHasKeyword(state.definitions, c.cardId, "register", { state, playerId: defenderPlayerId }),
+    xg4DefenderBlocksAttack(state, attackerPlayerId, attacker.card, defenderPlayerId, defenderCard, (c) => unitHasWing(state, attackerPlayerId, c), {
+      hasResist: (c) => unitHasResist(state, defenderPlayerId, c),
       bpOf: (c) => effectiveBp(state, defenderPlayerId, c),
     })
   ) {
@@ -590,7 +586,7 @@ export function canAttackDefender(
     // XG3-077 アギトトルネイダー【ファイナルアタックライド】（rules/xg3/xg3Fields.ts）。
     if (xg3AttackerCanAttackRush(state, attackerPlayerId, attacker.card)) return true;
     // RK-217 イーグルアンデッド【滑空攻撃】（敵軍ラッシュエリアのレジストを持つユニット。rules/rk/rk11Fields.ts）。
-    if (rk11AttackerCanAttackRush(attacker.card, () => rk10UnitHasResist(state, defenderPlayerId, inRush.card))) return true;
+    if (rk11AttackerCanAttackRush(attacker.card, () => unitHasResist(state, defenderPlayerId, inRush.card))) return true;
     // RS-213【炸裂超力バトン】（相手が選んだユニット）・RS-225【大回転獅子爆裂弾】で得た能力。
     if (
       chikaraBatonAllowsAttack(state, attackerPlayerId, attackerInstanceId, defenderInstanceId) ||

@@ -75,6 +75,7 @@ import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { deckOrderChoice } from "../deckOrder";
 import { discardedFromHand } from "../zoneTransits";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
+import { cardHasWing } from "../wingNow";
 
 const PLAYERS: PlayerId[] = ["player1", "player2"];
 
@@ -149,17 +150,19 @@ registerHeldRun<TensoRun>(TENSO_RUN, tensoGattai);
 // ---------------------------------------------------------------------------
 // XG5-043 シーイックゴセイグレート・XG5-044 ランディックゴセイグレート・XG5-045 スカイックゴセイグレート
 // 「自軍ターン中、これがバトルエリアに出たとき、次の効果を発動する⇒自軍捨札にある○○を持つカードの枚数を数え、その数以下の必要パワーの数字を持つ敵軍ユニットを
-//  1体選び、持ち主のパワーゾーンにダメージにして置く。」（atwiki/page-2242・2176・2275）。○○はタクス・レジスト・ウイング（本文の「※○○」で数える）。
+//  1体選び、持ち主のパワーゾーンにダメージにして置く。」（atwiki/page-2242・2176・2275）。○○はタクス・レジスト・ウイング（本文の「※○○」で数える。
+// ロケットブースターで得たウイングも数える。rules/wingNow.ts）。
 // 敵軍ユニットはエリアを問わない。見送れない。
 
 const GREAT = "xg5_great_strike";
-const GREAT_KW: Record<string, RegExp> = { "XG5-043": /※タクス/, "XG5-044": /※レジスト/, "XG5-045": /※ウイング/ };
+const writes = (kw: RegExp) => (state: GameState, cardId: string) => kw.test((defOf(state, cardId)?.text ?? "").normalize("NFKC"));
+const GREAT_KW: Record<string, (state: GameState, cardId: string) => boolean> = { "XG5-043": writes(/※タクス/), "XG5-044": writes(/※レジスト/), "XG5-045": cardHasWing };
 for (const id of Object.keys(GREAT_KW)) {
   XG5_KEYWORDS[`${id}::great_strike`] = (state, ctx) => {
     const pid = ctx.playerId;
     if (xg5TurnPlayer(state) !== pid) return { state, detail: `${id}:enemy_turn` };
     const kw = GREAT_KW[id]!;
-    const count = state.players[pid].discard.filter((c) => kw.test((defOf(state, c.cardId)?.text ?? "").normalize("NFKC"))).length;
+    const count = state.players[pid].discard.filter((c) => kw(state, c.cardId)).length;
     const enemyId = opp(pid);
     const ids = fieldUnits(state, enemyId)
       .filter((c) => xg5CostNumber(state, pid, enemyId, c) <= count && selectableEnemy(state, pid, id, c))

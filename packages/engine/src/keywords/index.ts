@@ -7,6 +7,7 @@ import { findInZone, opponent } from "../core/helpers";
 import { cardHasKeyword, playerHasChaseUnitInField } from "./cardKeywords";
 import { battleChaseVehicleIds, buildPendingChaseFromIntent } from "./chase";
 import { findRiddenVehicleInField } from "./ride";
+import { unitHasWing } from "../rules/wingNow";
 
 export type { PendingChase, WingBattleRule, CommanderZoneRule } from "../types/keywords";
 export {
@@ -136,7 +137,7 @@ export function wingAllowsEmptyBattleStrike(
   playerId: PlayerId,
   striker: CardInstance,
 ): boolean {
-  if (!cardHasKeyword(state.definitions, striker.cardId, "wing", { state, playerId })) {
+  if (!unitHasWing(state, playerId, striker)) {
     return false;
   }
   const battle = state.players[playerId].battle;

@@ -603,14 +603,8 @@ export function resolveOperationEffect(ctx: EffectContext): EffectOutcome {
 
     case "rocket_booster":
     case "named_e383ade382b1e38383e38388": {
-      const withChoice = startRocketBoosterChoice(
-        ctx.state,
-        ctx.playerId,
-        ctx.operationCardId,
-      );
-      if (!withChoice) return fail(ctx.state, "no_name_choices");
       return {
-        state: withChoice,
+        state: startRocketBoosterChoice(ctx.state, ctx.playerId, ctx.operationCardId),
         detail: "rocket_booster:declare",
         discardOperation: true,
       };

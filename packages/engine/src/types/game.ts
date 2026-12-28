@@ -2057,6 +2057,8 @@ export type TurnEndProgress = {
   xg7Queue?: string[];
   /** XG1-052【ファイヤーストームアタック】・XG1-053 の撃破（rules/xg1/xg1cEffects.ts）。 */
   xg1Queue?: string[];
+  /** XG4-031 ロケットブースターで得た「手札に戻してもよい」をまだ聞いていない自軍のSユニット（rules/xg4/xg4bEffects.ts）。 */
+  rocketQueue?: string[];
   /** クロスギャザー ザ・ジェットアクセル XG4 の「ターンを終えるとき」（rules/xg4/xg4Effects.ts）。 */
   xg4Queue?: string[];
   /** クロスギャザー ザ・Wインパクト XG3 の「自分がターンを終えるとき」（rules/xg3/xg3Effects.ts）。 */

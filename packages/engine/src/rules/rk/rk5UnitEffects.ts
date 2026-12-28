@@ -22,8 +22,7 @@ import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
@@ -39,6 +38,7 @@ import { APOLLO_SP_RULE, BLAST_PEGASUS_RULE } from "./rk5Fields";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { powerCostOf } from "../fieldUnitPowerCost";
 import { isUnitNow } from "../unitNow";
+import { unitHasWing } from "../wingNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -551,16 +551,17 @@ function applyBoardingRefusal(state: GameState, ctx: GrantKeywordContext): Grant
 
 export const SPIDER_EFFECT_ID = "rk093_assassination";
 
-function writtenCannotEnter(state: GameState, cardId: string): boolean {
-  const text = (getDefinition(state.definitions, cardId)?.text ?? "").normalize("NFKC");
+function writtenCannotEnter(state: GameState, ownerId: PlayerId, card: CardInstance): boolean {
+  const text = (getDefinition(state.definitions, card.cardId)?.text ?? "").normalize("NFKC");
   if (text.includes("これはバトルエリアに出られない") || text.includes("これは自軍ターン中、バトルエリアに出られない")) return true;
-  return cardHasKeyword(state.definitions, cardId, "wing");
+  // XG4-031 ロケットブースターは「次のテキストを得る⇒「ウイング」」なので、得たユニットにも書かれている（rules/wingNow.ts）。
+  return unitHasWing(state, ownerId, card);
 }
 
 function applySpider(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => writtenCannotEnter(state, c.cardId) && selectableEnemy(state, ctx.playerId, "RK-093", c))
+    .filter((c) => writtenCannotEnter(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "RK-093", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk093:no_targets" };
   return {
@@ -585,7 +586,7 @@ export const SCISSORS_EFFECT_ID = "rk096_cut_melt";
 function applyScissors(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => rk1IsSmallNow(state, c) && cardHasRegisterKeyword(state, c.cardId, enemyId) && selectableEnemy(state, ctx.playerId, "RK-096", c))
+    .filter((c) => rk1IsSmallNow(state, c) && unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "RK-096", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk096:no_targets" };
   return {

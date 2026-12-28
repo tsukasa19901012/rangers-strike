@@ -15,7 +15,7 @@ import { COMMAND_ZONE_MAX } from "../../types/game";
 import { currentCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { drawOne, opponent } from "../../core/helpers";
 import { sharesCardName } from "../../core/cardNames";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
+import { unitHasResist } from "../resistNow";
 import { prepareWingUnitReturnedToRush } from "../../keywords/battleKeywords";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { hasBattleNcEffect, markBattleNcEffect } from "../namedUnitEffects";
@@ -47,6 +47,7 @@ import { xg1cAfterBattle } from "./xg1cEffects";
 import { xg1eAfterBattle } from "./xg1eEffects";
 import { costNumber, enemySUnits, fieldUnitToCommandReleased, holdThen, isUnitDef, registerHold, releasedCommands, residentZoneCards, unitCatsNow } from "./xg1Shared";
 import { residentsGuarded } from "./xg1Residents";
+import { unitHasWing } from "../wingNow";
 
 const CATEGORIES = ["WB", "MA", "OT", "ET", "DA"];
 
@@ -62,12 +63,12 @@ function markNc(state: GameState, ctx: GrantKeywordContext, effectId: string): G
 // ---------------------------------------------------------------------------
 // XG1-001 バトルジャパン【空手技】（NC）
 // 「「SP1」レジストを持つ敵軍Sユニットを1体選び、持ち主のコマンドゾーンにホールド状態で置く。置けなければ捨札にする。」（atwiki/page-1544）
-// エリアを問わない（カード評価「ラッシュエリアに届くのが強み」）。レジストはカードの持つキーワード（※レジスト）。
+// エリアを問わない（カード評価「ラッシュエリアに届くのが強み」）。レジストは効果で得たものも（rules/resistNow.ts）。
 
 const KARATE_EFFECT_ID = "xg1_001_karate";
 
 XG1_KEYWORDS["XG1-001::karate"] = (state, ctx) => {
-  const ids = enemySUnits(state, ctx.playerId, "XG1-001", (c) => cardHasKeyword(state.definitions, c.cardId, "register", { state, playerId: opponent(ctx.playerId) }));
+  const ids = enemySUnits(state, ctx.playerId, "XG1-001", (c) => unitHasResist(state, opponent(ctx.playerId), c));
   if (ids.length === 0) return { state, detail: "xg1_001:no_targets" };
   return { state: openAfter(state, pickOne(ctxBase(ctx), "XG1-001", KARATE_EFFECT_ID, ids, false)), detail: KARATE_EFFECT_ID };
 };
@@ -463,7 +464,7 @@ function kingStickTargets(state: GameState, playerId: PlayerId): string[] {
 function kingStickCost(state: GameState, playerId: PlayerId, instanceId: string): number {
   const owner = findField(state, playerId, instanceId) ? playerId : opponent(playerId);
   const unit = findField(state, owner, instanceId);
-  return unit && cardHasKeyword(state.definitions, unit.cardId, "wing", { state, playerId: owner }) ? 4 : 2;
+  return unit && unitHasWing(state, owner, unit) ? 4 : 2;
 }
 
 XG1_RESOLVERS[KING_STICK_EFFECT_ID] = (state, playerId, instanceId) => {

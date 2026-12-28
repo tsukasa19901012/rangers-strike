@@ -9,7 +9,6 @@ import { categorySetsMatch } from "../categoryMatch";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { currentCommandCategories, cardCategories, effectiveBp, getDefinition, unitEffectiveCategories } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { patchPlayer, grantSp1OnPlayer } from "../playerPatches";
 import { openEffectChoice } from "../pendingChoices";
 import { unitFeatures } from "../addedFeatures";
@@ -40,6 +39,7 @@ import {
 } from "../rm/rm1Effects";
 import { xg4FlankedByWomen } from "./xg4Fields";
 import { XG4_CONFIRMERS, XG4_KEYWORDS, XG4_RESOLVERS, XG4_SKIPPERS, isCard, noop } from "./xg4Common";
+import { unitHasWing } from "../wingNow";
 
 const COMMAND_LIMIT = 5;
 
@@ -171,7 +171,7 @@ const IXA_EFFECT_ID = "xg4086_ixa_gun";
 XG4_KEYWORDS["XG4-086::ixa"] = (state, ctx) => {
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => isUnit(state, c.cardId) && rk1IsSmallNow(state, c) && cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: enemyId }) && selectableEnemy(state, ctx.playerId, "XG4-086", c))
+    .filter((c) => isUnit(state, c.cardId) && rk1IsSmallNow(state, c) && unitHasWing(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "XG4-086", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg4086:no_targets" };
   return { state: openAfter(state, genericPick(ctxBase(ctx), "XG4-086", IXA_EFFECT_ID, ids, false, "discard")), detail: IXA_EFFECT_ID };

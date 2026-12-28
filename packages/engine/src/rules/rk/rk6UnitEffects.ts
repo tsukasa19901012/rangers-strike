@@ -21,7 +21,7 @@ import { getPlayerModifiers } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
-import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyConfirmEffectChoice, applyUnitLeave, openEffectChoice } from "../pendingChoices";
 import { moveRiddenOffToRight, patchPlayer } from "../playerPatches";
@@ -518,7 +518,7 @@ function applyClaw(state: GameState, ctx: GrantKeywordContext): GrantKeywordResu
   if (!ownTurn(state, ctx)) return { state, detail: "rk118:not_own_turn" };
   const enemyId = opponent(ctx.playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => !c.commandHeld && rk1IsSmallNow(state, c) && !cardHasRegisterKeyword(state, c.cardId, enemyId) && selectableEnemy(state, ctx.playerId, "RK-118", c))
+    .filter((c) => !c.commandHeld && rk1IsSmallNow(state, c) && !unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "RK-118", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "rk118:no_targets" };
   return {

@@ -18,10 +18,10 @@ import { hasNameOrAlias } from "../../core/cardNames";
 import { cardCategories, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers, hasTurnRuleModifier } from "../../core/scopedModifiers";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { arkLargeLoopLost } from "../loopPriority";
 import { hasBecomesLAbility } from "../legend1/set8NamedEffectsB";
 import { isUnitNow } from "../unitNow";
+import { unitHasWing } from "../wingNow";
 
 type Marks = NonNullable<NonNullable<GameState["xg6"]>["marks"]>;
 type Mark = Marks[number];
@@ -371,7 +371,7 @@ export function xg6AttackerBlocked(state: Pick<GameState, "players" | "definitio
 /** XG6-049 仮面ライダーオーガ「※これはウイングを持つユニットとバトルしたときバトルに勝っても撃破される。」（自軍ターンでも。カード評価） */
 export function xg6WinButDestroyed(state: GameState, selfCard: CardInstance, opponentCard: CardInstance, opponentOwner: PlayerId): boolean {
   if (!isCardId(selfCard.cardId, "XG6-049")) return false;
-  return cardHasKeyword(state.definitions, opponentCard.cardId, "wing", { state, playerId: opponentOwner });
+  return unitHasWing(state, opponentOwner, opponentCard);
 }
 
 /**

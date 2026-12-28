@@ -28,11 +28,11 @@ import { bounceToHand, isBounced } from "./bounce";
 import { applyOnTurnEndBattleEffects } from "./legend2/destroyEffects";
 import { hasEndPhaseBlockingPending } from "./legend3/endTurnEffects";
 import { collectTurnEndResidentQueue, resolveTurnEndResident } from "./residentOperation";
-import { applyRocketBoosterEndTurnRushReturn } from "./rocketBooster";
 import { applyKeywordTurnEndEffects, clearEnemyTurnDamageFlag } from "./keywordGapRuntime";
 import { applyGegeruTurnEnd } from "./residentOps";
 import { applyTempDiscardAtTurnEnd } from "./riderKickEffects";
 import { collectXg4TurnEndQueue, openXg4TurnEndEntry } from "./xg4/xg4Effects";
+import { collectRocketReturns, openRocketReturn } from "./xg4/xg4bEffects";
 import {
   applyDragonHarleyTurnEnd,
   applyElectroBeamTurnEnd,
@@ -283,7 +283,6 @@ function applyAutomaticTurnEnd(
   nextState = applyKakuhengeTurnEndDestroy(nextState);
   // RS-372 X1マスク【チェンジパワー】: 自分がターンを終えるとき BP8000 以上なら撃破される。
   nextState = applyChangePowerTurnEnd(nextState, endingPlayerId);
-  nextState = applyRocketBoosterEndTurnRushReturn(nextState, endingPlayerId);
   nextState = applyNoteOtherNcTurnEndEffects(nextState, endingPlayerId, exodusFirst);
   nextState = applyGegeruTurnEnd(nextState, endingPlayerId);
   // RK-094 ショッカー戦闘員バイク部隊の※（ビークルにライドしていなければ撃破される。rules/rk/rk5UnitEffects.ts）。
@@ -372,6 +371,16 @@ export function resolveTurnEndingEffectsImpl(
     const ask = openXg2TurnEndOrder(nextState, endingPlayerId, (id) => automaticTurnEndZone(nextState, endingPlayerId, id));
     if (ask) return save(ask);
     progress = { ...progress, xg2OrderDone: true };
+  }
+  // XG4-031 ロケットブースターで得た「手札に戻してもよい」（rules/xg4/xg4bEffects.ts）。同じときにそのユニットを場から離す効果
+  // （XG7-041 の除外・XG4-007 の撃破等）と同時なので、順番はターンプレイヤーが決める（R-SIM-01）。先に聞けば、戻すなら先に手札に戻り、
+  // 戻さないならほかの効果を受ける。
+  if (!progress.rocketQueue) progress = { ...progress, rocketQueue: collectRocketReturns(nextState, endingPlayerId) };
+  while ((progress.rocketQueue ?? []).length > 0) {
+    const [entry, ...rest] = progress.rocketQueue!;
+    progress = { ...progress, rocketQueue: rest };
+    nextState = openRocketReturn(nextState, endingPlayerId, entry!);
+    if (turnEndBlocked(nextState)) return save(nextState);
   }
   // RS-398【時間漂流者の送還】・RS-413【もの言わぬ石と化せ】（rules/legend1/set6NamedEffectsB.ts）。
   if (!progress.set6bQueue) progress = { ...progress, set6bQueue: collectSet6BTurnEndQueue(nextState, endingPlayerId) };

@@ -11,7 +11,7 @@
 // legal actions). The GUI only groups them, it never decides legality, and △
 // always lists every option so nothing the engine allows is unreachable.
 import type { EngineApi, GameAction, GameState } from "../engineApi";
-import { NAME_DECLARE_EFFECTS, NAME_LIST_LIMIT, NAME_PICK_HINT, NAME_PICK_QUESTION, NAME_PICK_TOP, SEEN_LIMIT, namePickEntries, type NamePickStage, type NamePickStyle } from "./namePick";
+import { NAME_DECLARE_EFFECTS, NAME_LIST_LIMIT, NAME_PICK_HINT, NAME_PICK_HINT_OWN, NAME_PICK_QUESTION, NAME_PICK_QUESTION_OWN, NAME_PICK_TOP, OWN_UNITS_FIRST_EFFECTS, SEEN_LIMIT, namePickEntries, type NamePickStage, type NamePickStyle } from "./namePick";
 import { CPU, HUMAN } from "../engineApi";
 import type { LogicalInput } from "../input/actions";
 import { ListCursor } from "../input/actions";
@@ -456,7 +456,7 @@ export class GuiMatch {
    * パワーゾーン等のように表示」）。`key` はその選択の束（違う選択になったら閉じている扱い）。
    */
   private pileOpen: { key: string; index: 0 | 1 } | null = null;
-  /** カード名を宣言する窓（XG2-011）で見ている画面（app/namePick.ts）。`key` はその選択（違う選択になったら最初の画面）。 */
+  /** カード名を宣言する窓（XG2-011・XG4-031）で見ている画面（app/namePick.ts）。`key` はその選択（違う選択になったら最初の画面）。 */
   private namePick: { key: string; stage: NamePickStage; selected: string | null } | null = null;
   private variantPick: VariantPick | null = null;
   private variantChecked: string[] = [];
@@ -1143,15 +1143,16 @@ export class GuiMatch {
     const view = this.pendingView();
     const label = view?.detail?.match(/^【[^】]+】/)?.[0] ?? "";
     const source = view?.source ?? "";
+    const ownFirst = OWN_UNITS_FIRST_EFFECTS.has(pending.effectId);
     const wrap: WrapOptions = { fontPx: g.fontPx, maxWidthPx: base.w - 8 };
-    const questionLines = [...wrapText(`${source}${label}`, wrap), ...wrapText(NAME_PICK_QUESTION, wrap)];
+    const questionLines = [...wrapText(`${source}${label}`, wrap), ...wrapText(ownFirst ? NAME_PICK_QUESTION_OWN : NAME_PICK_QUESTION, wrap)];
     const rowH = menuRowHeight(g);
     const gap = 4;
     const x = base.x + 4;
     const w = base.w - 8;
     const limitY = g.board.y + g.board.h - 8;
     const plan = (listLimit: number, withHint: boolean, seenLimit: number) => {
-      const entries = namePickEntries(this.engine, state, HUMAN, pending.validInstanceIds, pick.stage, { selected: pick.selected, listLimit, seenLimit });
+      const entries = namePickEntries(this.engine, state, HUMAN, pending.validInstanceIds, pick.stage, { selected: pick.selected, listLimit, seenLimit, lead: ownFirst ? "own" : "enemy" });
       const items: DialogItem[] = [];
       const lines: PanelLine[] = [];
       const rows: { text: string; rect: Rect }[] = [];
@@ -1161,7 +1162,7 @@ export class GuiMatch {
         y += g.lineHeight;
       }
       if (withHint) {
-        lines.push({ text: fitLine(NAME_PICK_HINT, wrap), tone: "dim", rect: { x, y, w, h: g.lineHeight } });
+        lines.push({ text: fitLine(ownFirst ? NAME_PICK_HINT_OWN : NAME_PICK_HINT, wrap), tone: "dim", rect: { x, y, w, h: g.lineHeight } });
         y += g.lineHeight;
       }
       y += 2;
@@ -2319,7 +2320,7 @@ export class GuiMatch {
     };
     const pickPlan = dialogShown ? this.namePickPlan() : null;
     if (pickPlan) {
-      // カード名を宣言する窓（XG2-011）: 見出しとボタンを namePickPlan の配置で。
+      // カード名を宣言する窓（XG2-011・XG4-031）: 見出しとボタンを namePickPlan の配置で。
       const base = this.dialogRect();
       this.dialogButtonRows = pickPlan.items.length;
       dialog = {

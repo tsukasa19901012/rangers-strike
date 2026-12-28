@@ -18,8 +18,6 @@ import { opponent } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { stackedEquipmentGrantsWing } from "../../dsl/promotedKeywordBridge";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { buildLogEntry } from "../../log/formatLog";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { filterEffectRushCandidates, startEffectRush } from "../effectRush";
@@ -34,6 +32,7 @@ import { getNumberComboEffect, isSameCardIdentity } from "@rangers-strike/cards"
 import { applyNumberComboEffect } from "../numberComboEffects";
 import { zordMaterialFeatures } from "../zordFeatureContext";
 import { registerDeckRevealContinuation, startDeckTopSwaps } from "../promo/promoRegistry";
+import { cardHasWing, unitHasWing } from "../wingNow";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -163,12 +162,7 @@ function fieldUnits(state: Pick<GameState, "players">, playerId: PlayerId): Card
 /** カードとしてウイングを持つユニットカード（山札・捨札のカード）。 */
 function isWingUnitCard(state: GameState, cardId: string): boolean {
   const def = getDefinition(state.definitions, cardId);
-  return def?.type === "unit" && cardHasKeyword(state.definitions, cardId, "wing");
-}
-
-/** 場のユニットがウイングを持つか（効果で得たウイング・翼合体を含む）。 */
-function unitHasWing(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  return cardHasKeyword(state.definitions, card.cardId, "wing", { state, playerId }) || stackedEquipmentGrantsWing(card);
+  return def?.type === "unit" && cardHasWing(state, cardId);
 }
 
 function printedBp(state: GameState, cardId: string): number {

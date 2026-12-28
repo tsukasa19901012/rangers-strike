@@ -19,8 +19,8 @@ import { drawOne, opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { listCardGrantKeywords } from "../../dsl/promotedKeywordBridge";
-import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { cardHasRegisterKeyword } from "../../keywords/registerReaction";
+import { unitHasResist } from "../resistNow";
 import { crossValueForCard } from "../../keywords/battleKeywords";
 import { openEffectChoice } from "../pendingChoices";
 import { fieldMoveIntent, sendFieldCardsToCommandOrDiscard } from "../fieldLeaveQueue";
@@ -61,6 +61,7 @@ import { CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG7_KEYWORDS, addFlag, costNumberOf,
 import { addTurnCross, boostBp, registerMultiPick, selectOne, selfUnit } from "./xg7aEffects";
 import { gateReveal } from "../revealGate";
 import { registerGateRevealSwaps } from "../promo/promoRegistry";
+import { unitHasWing } from "../wingNow";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -236,7 +237,7 @@ const LAND_COMBI_EFFECT_ID = "xg7026_land_combi";
 
 function applyLandCombi(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const enemyId = opponent(ctx.playerId);
-  const units = fieldUnits(state, enemyId).filter((c) => rk1IsSmallNow(state, c) && cardHasRegisterKeyword(state, c.cardId, enemyId) && selectableEnemy(state, ctx.playerId, "XG7-026", c));
+  const units = fieldUnits(state, enemyId).filter((c) => rk1IsSmallNow(state, c) && unitHasResist(state, enemyId, c) && selectableEnemy(state, ctx.playerId, "XG7-026", c));
   const commands = state.players[enemyId].command.filter((c) => cardHasRegisterKeyword(state, c.cardId, enemyId));
   const ids = [...units, ...commands].map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg7026:no_targets" };
@@ -394,7 +395,7 @@ function openGreatStrike(state: GameState, playerId: PlayerId, card: CardInstanc
   if (unitOnlySize(state.definitions, card) !== "L" || unitEffectiveCategories(state, playerId, card, "battle").length < 2) return state;
   const enemyId = opponent(playerId);
   const ids = fieldUnits(state, enemyId)
-    .filter((c) => !cardHasKeyword(state.definitions, c.cardId, "wing", { state, playerId: enemyId }) && selectableEnemy(state, playerId, "XG7-029", c))
+    .filter((c) => !unitHasWing(state, enemyId, c) && selectableEnemy(state, playerId, "XG7-029", c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return state;
   return openAfter(state, selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: left.instanceId }, "XG7-029", GREAT_STRIKE_EFFECT_ID, ids, true));
@@ -412,8 +413,8 @@ const HEADER_EFFECT_ID = "xg7030_header";
 const HEADER_COMMAND_EFFECT_ID = "xg7030_header_command";
 
 function hasHeaderKeyword(state: GameState, playerId: PlayerId, card: CardInstance): boolean {
-  if (cardHasKeyword(state.definitions, card.cardId, "wing", { state, playerId })) return true;
-  if (cardHasRegisterKeyword(state, card.cardId, playerId)) return true;
+  if (unitHasWing(state, playerId, card)) return true;
+  if (unitHasResist(state, playerId, card)) return true;
   return listCardGrantKeywords(card.cardId).some((k) => /^(taxis|lead)(_|$)/.test(k));
 }
 
