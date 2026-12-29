@@ -37,6 +37,8 @@ function run(unit: string, cossack: boolean, NCMD: number, POLICY: "skip" | "res
     if (!r) return "no_retreat";
     s = A(s, r);
     if (s.pendingEffectChoice?.effectId === "rs003_battle_dance_hold") { s = A(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-OP-ET:r0" }); s = A(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-OP-ET:r1" }); }
+    // 戻ったユニット自身の「戻るとき」（RK-157・XP-026）は、コサックダンスより先に開く（rules/returnToRush.ts）。
+    if (s.pendingEffectChoice?.sourceInstanceId === `${unit}:a`) s = A(s, { type: "skip_effect_choice", playerId: "player1" });
     if (s.pendingEffectChoice?.effectId !== "rs441_cossack_return") return "no_return:" + s.pendingEffectChoice?.effectId;
     s = A(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: `${unit}:a` });
     if (s.pendingEffectChoice?.effectId !== "rs441_cossack_deploy") return "no_deploy:" + s.pendingEffectChoice?.effectId;
