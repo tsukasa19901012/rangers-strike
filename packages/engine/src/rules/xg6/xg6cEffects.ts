@@ -22,7 +22,7 @@ import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { enterInPlaceOf } from "../replacement";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { currentCommandCategories, cardCategories, effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, effectiveBp, unitOnlySize } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower, countOpponentMultiCategoryCommands } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -547,7 +547,7 @@ const GO_TO_HELL = "xg6053_go_to_hell";
 
 /** 「これがLユニットなら」: ※で L になっているときのほか、バルジオンにライドしている・J パワー等を重ねているときも L ユニット。 */
 function arkLargeNow(state: GameState, playerId: PlayerId, ark: CardInstance): boolean {
-  return xg6ArkIsLarge(state, playerId, ark) || largeByRide(state, playerId, ark) || unitSizeOf(state.definitions, { ...ark, sizeOverride: undefined }) === "L";
+  return xg6ArkIsLarge(state, playerId, ark) || largeByRide(state, playerId, ark) || unitOnlySize(state.definitions, { ...ark, sizeOverride: undefined }) === "L";
 }
 
 function applyGoToHell(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
