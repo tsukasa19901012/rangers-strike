@@ -2211,7 +2211,8 @@ function resolveBattlePendingCoreImpl(
       // 撃破されたことで発動するほかのカードの選択（RK-303【擬態の解除】・XG6-001 火の山、吠える・RK-081 ゲゲル・XG2-029【災魔ツリー】等）が
       // 開くとき: 「撃破したとき」はそれより前（R-TIME-01）。離す前に戻って「撃破したとき」を解決してから離す。
       // 2026-12-30: ここで一部の効果しか開いておらず、RS-126【レッドビュート】・RS-178・RS-211・RS-422 等の選択が出なかった。
-      if (withAttacker.pendingEffectChoice) {
+      // 開いたのがアタックした側自身の「撃破したとき」（XG2-026【激流一刀】のドロー）なら、戻らずにそのまま答える。
+      if (withAttacker.pendingEffectChoice && withAttacker.pendingEffectChoice.sourceInstanceId !== pending.attackerInstanceId) {
         return finish(startDestroyerStep(markAttackerActed(nextState), { won, line: battleLine(battleState) }, [defenderLeaveIntent]), log);
       }
       if (!finalDestroyAttacker) withAttacker = applyBattleDestroyHooks(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, refreshedDefenderFound.card, defenderBp, defenderSpAtBattle, defenderSpBlankAtBattle);

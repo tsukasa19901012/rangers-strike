@@ -394,6 +394,25 @@ describe("XG2-026 ギンガブルー", () => {
     expect(handN(s)).toBe(before + 1);
   });
 
+  for (const [name, p1] of [
+    ["RK-081 ゲゲル", { operation: [inst("RK-081", "gg")] }],
+    ["XG2-029 幽魔王サラマンデス【災魔ツリー】", { rush: [inst("XG2-029", "tr")] }],
+  ] as const)
+    it(`XG2-026: 【激流一刀】${name}の選択と重なっても、ドローは1回だけ聞き、どちらも済んで撃破した敵軍ユニットは捨札になる（R-TIME-01）`, () => {
+      let s = attack(settle(ncEnter("XG2-026:b", 1, p1, { battle: [inst("TST-UNIT-0", "x")] })), "XG2-026:b", "TST-UNIT-0:x");
+      s = settle(s);
+      const before = handN(s);
+      const asked: string[] = [];
+      for (let i = 0; i < 6 && s.pendingEffectChoice; i++) {
+        asked.push(s.pendingEffectChoice.sourceCardId);
+        s = accept(s);
+      }
+      expect(asked.filter((id) => id === "XG2-026")).toHaveLength(1);
+      expect(asked).toHaveLength(2);
+      expect(handN(s)).toBe(before + 1);
+      expect(zoneOf(s, "player2", "TST-UNIT-0:x")).toBe("discard");
+    });
+
   // 相打ちも「互いに相手を撃破したことになる」（R-BTL-02・faq-card-3 RS-178 Q1・Q2）。2026-12-13 ユーザー判断で相打ちでも発動させる。
   it("XG2-026: 【激流一刀】同じ BP（3000）の敵軍ユニットと相打ちになっても、1枚ドローするかを選べる（出典: atwiki/page-1749・R-BTL-02）", () => {
     let s = settle(attack(settle(ncEnter("XG2-026:b", 1, {}, { battle: [inst("SPEC-BP3000-S", "x")] }, EXTRA)), "XG2-026:b", "SPEC-BP3000-S:x"));
