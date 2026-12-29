@@ -194,8 +194,10 @@ describe("敵軍ターン中のモーフで出たユニットに、カウンタ�
 
 describe("ほかの置き換えで出たユニットへの窓", () => {
   /** 自軍バトルフェイズ、XG2-077 がライドオフして【カメンライド】で XG4-083 ディケイド ファイズ（BP4000）と置き換える。 */
+  const kamenBoard = (card: string, p2: Partial<PlayerState>, more: PlayerState["rush"] = []) =>
+    board("battle", "player1", { rush: [inst(card, "dc"), inst("RK-030", "tr"), ...more], command: [released("XG4-083", "fz")] }, p2);
   function kamenRide(card: string, p2: Partial<PlayerState>): GameState {
-    let s = board("battle", "player1", { rush: [inst(card, "dc"), inst("RK-030", "tr")], command: [released("XG4-083", "fz")] }, p2);
+    let s = kamenBoard(card, p2);
     s = act(s, (a) => a.type === "mount_ride");
     for (let i = 0; i < 6 && s.pendingEffectChoice?.effectId !== "kamen_ride_morph"; i++) {
       s = act(s, (a) => (a.type === "resolve_ride_off_choice" ? a.rideOff : skip(a)));
@@ -263,6 +265,14 @@ describe("ほかの置き換えで出たユニットへの窓", () => {
 
   it("フリーズ・ループの回帰: ベリー・カメンライドの窓", () => {
     expect(freezeProblems(() => berry())).toEqual([]);
+    // 2026-12-29 の横展開で反応するようになったカードが、両軍に並んでいるとき。
+    const crowded = kamenBoard("XG2-077", {
+      hand: [inst("RK-012", "mb"), inst("XG7-056", "ln"), inst("RK-154", "dz")],
+      rush: [inst("ET-MORPH", "m"), inst("RK-160", "jg"), inst("RS-318", "dk"), { ...inst("RS-528", "sv"), commandHeld: true }],
+      battle: [inst("TST-UNIT-0", "e"), inst("RK-293", "cp"), inst("RK-053", "gt")],
+      command: [ET("ec"), released("F-3500", "f"), released("XG7-044", "ac")],
+    }, [inst("RS-299", "vr")]);
+    expect(freezeProblems(() => crowded)).toEqual([]);
     expect(freezeProblems(() => kamenRide("XG2-077", { hand: [inst("RK-012", "mb")], rush: [inst("ET-MORPH", "m")], battle: [inst("TST-UNIT-0", "e")], command: [ET("ec"), released("F-3500", "f")] }))).toEqual([]);
   });
 });

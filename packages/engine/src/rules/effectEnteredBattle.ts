@@ -29,6 +29,12 @@ export function queueEffectEnteredBattle(before: GameState, after: GameState, ow
 
 const SILENT_TEXT = /出したユニットの効果は発動しない/;
 
+/** 「出したユニットの効果は発動しない」カードの選択で出た（R-RUSH-24）。 */
+export function entersWithoutOwnEffects(before: GameState, after: GameState): boolean {
+  const source = before.pendingEffectChoice?.sourceCardId;
+  return !!source && SILENT_TEXT.test((getDefinition(after.definitions, source)?.text ?? "").normalize("NFKC"));
+}
+
 /**
  * アクションの前後を比べて、バトルエリアに新しく出たのに「バトルエリアに出たとき」をまだ発動させていないユニットを、すべて待ち行列に足す。
  *
@@ -45,8 +51,7 @@ const SILENT_TEXT = /出したユニットの効果は発動しない/;
 export function queueUnresolvedBattleEntries(before: GameState, after: GameState): GameState {
   if (after.winner) return after;
   let next = after;
-  const source = before.pendingEffectChoice?.sourceCardId;
-  const silent = !!source && SILENT_TEXT.test((getDefinition(after.definitions, source)?.text ?? "").normalize("NFKC"));
+  const silent = entersWithoutOwnEffects(before, after);
   for (const playerId of ["player1", "player2"] as const) {
     for (const card of enteredBattleCards(before, after, playerId)) {
       const id = card.instanceId;

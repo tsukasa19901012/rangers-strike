@@ -25,6 +25,7 @@ import {
   type RushMethod,
 } from "../rules/morphProcedure";
 import { applyOnRushUnitEffects, applyPassiveRushTriggers } from "../rules/onRushUnitEffects";
+import { markRushedThisTurn } from "../rules/turnModifiers";
 import { rk16MorphDiscardCost, rk16MorphEntryHolds } from "../rules/rk/rk16Fields";
 import { xg2MorphSwapFromStack } from "../rules/xg2/xg2Effects";
 
@@ -243,7 +244,6 @@ export function openMorphReactionWindow(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
   rushMethod: RushMethod = "normal",
-  options: { directBattleEntry?: boolean } = {},
 ): GameState {
   const defenderId = rusherPlayerId === "player1" ? "player2" : "player1";
   // 効果で直接バトルエリアに出たユニット（RK-061【一本釣り】等）もラッシュされたユニット（R-RUSH-22。atwiki/page-166 カード評価
@@ -274,7 +274,6 @@ export function openMorphReactionWindow(
           rusherPlayerId,
         ),
     ...(state.rushedBpSnapshot?.instanceId === rushedInstanceId ? { rushedBpAtOpen: state.rushedBpSnapshot } : {}),
-    ...(options.directBattleEntry ? { directBattleEntry: true } : {}),
   };
 
   if (reactors.length === 1) {
@@ -422,6 +421,14 @@ export function resolveMorphReplacementChoice(
   const extraLogs: string[] = [];
   const entered = findMorphUnit(nextState.players[defenderId], replacementInstanceId);
   if (entered) {
+    // 置き換えを選んだ側が手番になっているので、ターンの持ち主に戻してから発動させる。戻さないと「自軍ラッシュフェイズ中」「敵軍ラッシュフェイズ中」
+    // 「自軍バトルフェイズ中」の条件が逆になる（2026-12-29 報告の横展開: XG2-063【鬼幻術・鬼火】が反応せず、RK-236・RS-433 が逆の番で発動した）。
+    // 「※これはラッシュしたターンにバトルエリアに出られない」等のため、ラッシュした記録も付ける（R-RUSH-01）。
+    nextState = {
+      ...nextState,
+      ...updatePlayer(nextState, defenderId, markRushedThisTurn(nextState.players[defenderId], replacementInstanceId)),
+      activePlayer: morphPending.phasePlayerId,
+    };
     // カウンターの条件は「ラッシュされた時点」の BP で見る（出たユニットの「ラッシュしたとき」の BP 修正より前。atwiki/page-198 Q6）。
     nextState = { ...nextState, rushedBpSnapshot: { instanceId: replacementInstanceId, bp: effectiveBp(nextState, defenderId, entered.card) } };
     const rushEffects = applyOnRushUnitEffects(
@@ -469,8 +476,8 @@ export function resumeMorphAfterEntry(
 ): GameState {
   const entered = resolveBattleEntriesBeforeWindows(state, continuation.pending.phasePlayerId);
   if (hasPendingPromptBlockingEffectRush(entered)) return { ...entered, deferredMorphContinuation: continuation };
-  let next: GameState = { ...entered, deferredMorphContinuation: undefined };
   const { pending } = continuation;
+  let next: GameState = { ...entered, deferredMorphContinuation: undefined, activePlayer: pending.phasePlayerId };
   if (!continuation.passiveDone) {
     const passive = applyPassiveRushTriggers(next, pending.defenderPlayerId, continuation.enteredInstanceId, pending.phasePlayerId);
     next = passive.logs.length > 0 ? { ...passive.state, log: [...passive.state.log, ...passive.logs] } : passive.state;
@@ -484,7 +491,7 @@ export function resumeMorphAfterEntry(
   // 2026-12-29 報告（?s=PpAAhnZk）: 敵軍ターン中に XG3-048 を BP4000 の S ユニットとモーフしても RK-012 が使えなかった。
   if (!continuation.counterDone) {
     const opened = openRushCounterWindow(
-      { ...next, activePlayer: pending.phasePlayerId },
+      next,
       pending.defenderPlayerId,
       continuation.enteredInstanceId,
       pending.phasePlayerId,

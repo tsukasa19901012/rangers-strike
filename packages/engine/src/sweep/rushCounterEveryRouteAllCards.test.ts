@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { turnPlayerOf } from "../core/helpers";
 import { listUsableRushCounters } from "../rules/operationCounters";
 import { rushedCardIsVehicle } from "../rules/unitNow";
+import { wasRushedThisTurn } from "../rules/turnModifiers";
 import type { GameState, PlayerId } from "../types/game";
 import { allEffectUnits, allFieldCards, allOperations, checkActivations, checkEnterBattle, checkOnRush, checkOperation, hasEnterBattleTrigger, hasOnRushTrigger, mk, type DriveResult, type Probe } from "./effectBoard";
 import { yieldToEventLoop } from "../testing/yieldToEventLoop";
@@ -36,9 +37,9 @@ const usable = (s: GameState, id: string, owner: PlayerId) => {
   return listUsableRushCounters({ ...s, activePlayer: turn }, other(turn), id, owner).length > 0;
 };
 
-type Watch = { entered: Map<string, { pid: PlayerId; cardId: string; by: string }>; seen: Set<string>; last?: GameState };
+type Watch = { entered: Map<string, { pid: PlayerId; cardId: string; by: string }>; seen: Set<string>; unmarked: string[]; last?: GameState };
 function watcher(): { w: Watch; probe: Probe } {
-  const w: Watch = { entered: new Map(), seen: new Set() };
+  const w: Watch = { entered: new Map(), seen: new Set(), unmarked: [] };
   return {
     w,
     probe: {
@@ -49,6 +50,8 @@ function watcher(): { w: Watch; probe: Probe } {
         const was = new Set(onField(before).map((x) => x.card.instanceId));
         for (const { pid, card } of onField(after)) {
           if (was.has(card.instanceId) || after.definitions[card.cardId]?.type !== "unit" || rushedCardIsVehicle(after, card.instanceId)) continue;
+          // どの出し方でも、ラッシュした記録が付く（R-RUSH-01。「※これはラッシュしたターンに…できない」）。
+          if (before.turn === after.turn && !wasRushedThisTurn(after.players[pid], card.instanceId)) w.unmarked.push(`${pid} ${card.cardId}（${action.type}/${before.pendingEffectChoice?.effectId ?? ""}）`);
           if (usable(after, card.instanceId, pid)) w.entered.set(card.instanceId, { pid, cardId: card.cardId, by: `${action.type}/${before.pendingEffectChoice?.effectId ?? ""}` });
         }
       },
@@ -63,6 +66,7 @@ function judge(label: string, w: Watch, r: DriveResult) {
     if (r.why !== "撃破できなかった") tally.problems.push(`${label}: ${r.why}`);
     return;
   }
+  for (const u of w.unmarked) tally.problems.push(`${label}: ${u} にラッシュした記録が付かない`);
   for (const [id, e] of w.entered) {
     tally.entries += 1;
     tally.byCard.add(label.split(" ")[0]!);
