@@ -8,6 +8,8 @@
  * - 選択の解決: `tryResolveSet7AChoice` / `trySkipSet7AChoice` / `tryConfirmSet7AChoice`
  * 構成は rules/legend1/set6NamedEffectsB.ts と同じ。
  */
+import { openReturnTriggers } from "../returnToRush";
+import { noteReturnHandled } from "../zoneTransits";
 import { gateReveal } from "../revealGate";
 import { heldUnit, registerLeaveFirst } from "../leaveHoldState";
 import { rushedUnitView } from "../rushedUnitView";
@@ -503,8 +505,17 @@ CHOICE_RESOLVERS[TROPICAL_DANCE_EFFECT_ID] = (state, playerId, instanceId) => {
   return { state: finishTropicalDance(moved, withQueue), log };
 };
 
-/** 選び終えたら、戻したユニットの「ラッシュエリアに戻るたび」（RS-441【コサックダンス】）を処理する。 */
+/** 戻すユニットを1体ずつ選んでいる途中か（戻ったときの誘発は、選び終えたところで開く。rules/returnToRush.ts）。 */
+export function isReturningOneByOne(choice: PendingEffectChoice | undefined): boolean {
+  return choice?.effectId === TROPICAL_DANCE_EFFECT_ID && (choice.set7aMeta?.queue ?? []).length > 0;
+}
+
+/** 選び終えたら、戻したユニットの「ラッシュエリアに戻るとき」「戻るたび」を処理する。 */
 function finishTropicalDance(state: GameState, pending: PendingEffectChoice): GameState {
+  return openReturnTriggers(finishOwnDance(state, pending), pending.playerId, pending.set7aMeta?.queue ?? [], pending.phasePlayerId);
+}
+
+function finishOwnDance(state: GameState, pending: PendingEffectChoice): GameState {
   const returned = pending.set7aMeta?.queue ?? [];
   // 出たときの残りの効果（RS-029【勇気の魔法】）と「戻るたび」（RS-441【コサックダンス】のホールド）は、ターンプレイヤーが
   // 順番を決められる（R-SIM-01）。ホールド状態の自軍コマンドがなければ【勇気の魔法】は空振りするので、「戻るたび」を先に解決する。
@@ -546,6 +557,8 @@ export function afterUnitsReturnedToRush(
 ): GameState {
   if (returnedInstanceIds.length === 0) return state;
   if (!ncEstablishedThisTurn(state, playerId, "kosakudansu")) return state;
+  // 戻し方によらない受け皿（rules/returnToRush.ts）が、同じ戻りでもう一度発動させないための印。
+  state = noteReturnHandled(state, "return_dance", playerId, returnedInstanceIds.map((instanceId) => ({ instanceId, cardId: "" })));
   if (state.activePlayer !== playerId && phasePlayerId !== playerId) return state;
   const queue = returnedInstanceIds.filter((id) => state.players[playerId].rush.some((c) => c.instanceId === id));
   if (queue.length === 0) return state;

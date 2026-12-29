@@ -18,7 +18,7 @@ export type ZoneTransit =
   | { kind: "entered_battle"; ownerId: PlayerId; card: CardInstance }
   | { kind: "left_battle"; ownerId: PlayerId; card: CardInstance }
   | { kind: "power_count"; ownerId: PlayerId; count: number }
-  | { kind: "enter_effects" | "enter_destroy"; ownerId: PlayerId; card: LeftCard };
+  | { kind: "enter_effects" | "enter_destroy" | "return_effects" | "return_dance"; ownerId: PlayerId; card: LeftCard };
 
 function note(state: GameState, added: ZoneTransit[]): GameState {
   return added.length === 0 ? state : { ...state, zoneTransits: [...(state.zoneTransits ?? []), ...added] };
@@ -44,6 +44,19 @@ export function noteEnterHandled(state: GameState, kind: "enter_effects" | "ente
 
 /** このアクションの間に noteEnterHandled の印が付いたか。 */
 export function enterHandled(state: GameState, kind: "enter_effects" | "enter_destroy", instanceId: string): boolean {
+  return (state.zoneTransits ?? []).some((t) => t.kind === kind && t.card.instanceId === instanceId);
+}
+
+/**
+ * バトルエリアからラッシュエリアに戻ったカードの「戻るとき」「戻るたび」を発動させた（return_effects）・RS-441【コサックダンス】を
+ * 発動させた（return_dance）。戻し方によらない受け皿（rules/returnToRush.ts）が、同じ戻りで2度発動させないために見る。
+ */
+export function noteReturnHandled(state: GameState, kind: "return_effects" | "return_dance", ownerId: PlayerId, cards: readonly LeftCard[]): GameState {
+  return note(state, cards.map((c) => ({ kind, ownerId, card: { instanceId: c.instanceId, cardId: c.cardId } })));
+}
+
+/** このアクションの間に noteReturnHandled の印が付いたか。 */
+export function returnHandled(state: GameState, kind: "return_effects" | "return_dance", instanceId: string): boolean {
   return (state.zoneTransits ?? []).some((t) => t.kind === kind && t.card.instanceId === instanceId);
 }
 

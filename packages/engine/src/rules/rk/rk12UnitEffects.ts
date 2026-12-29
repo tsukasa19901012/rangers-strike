@@ -14,6 +14,7 @@
  * - `trackRk12UnitHolds`: このターン自軍ユニットがホールドされたかの記録（RK-240・RK-247。core/applyAction.ts の後処理）。
  * 継続効果の判定は rules/rk/rk12Fields.ts。構成は rules/rk/rk11UnitEffects.ts と同じ。
  */
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { commandsHeldToUse } from "../heldToUse";
 import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
@@ -437,6 +438,29 @@ function applyShoulderTackle(state: GameState, ctx: GrantKeywordContext): GrantK
   };
 }
 
+/** 戻したユニット（returnedId）とバトルさせられる、カテゴリの重ならない敵軍ラッシュエリアのユニット。戻したユニットがもういなければ空。 */
+function shoulderTackleOpponents(state: GameState, playerId: PlayerId, returnedId: string): string[] {
+  const enemyId = opponent(playerId);
+  const returned = state.players[enemyId].rush.find((c) => c.instanceId === returnedId);
+  if (!returned) return [];
+  const cats = new Set(unitEffectiveCategories(state, enemyId, returned, "rush"));
+  return state.players[enemyId].rush
+    .filter(
+      (c) =>
+        c.instanceId !== returnedId &&
+        isUnitCard(state, c.cardId) &&
+        !unitEffectiveCategories(state, enemyId, c, "rush").some((cat) => cats.has(cat)) &&
+        selectableEnemy(state, playerId, "RK-234", c),
+    )
+    .map((c) => c.instanceId);
+}
+
+// 戻したときの誘発（RS-417 冥府神サイクロプス【消滅の緋色】等。rules/returnToRush.ts）の後で開くときは、そのときの盤面から選ぶ。
+registerWaitingChoiceRefresher(SHOULDER_TACKLE_BATTLE_EFFECT_ID, (state, choice) => {
+  const ids = shoulderTackleOpponents(state, choice.playerId, choice.rk12Meta?.target ?? "");
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
+
 CHOICE_RESOLVERS[SHOULDER_TACKLE_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const enemyId = opponent(playerId);
@@ -448,16 +472,7 @@ CHOICE_RESOLVERS[SHOULDER_TACKLE_EFFECT_ID] = (state, playerId, instanceId) => {
     battle: p.battle.filter((c) => c.instanceId !== instanceId),
     rush: [...p.rush, returned],
   }));
-  const cats = new Set(unitEffectiveCategories(next, enemyId, returned, "rush"));
-  const ids = next.players[enemyId].rush
-    .filter(
-      (c) =>
-        c.instanceId !== instanceId &&
-        isUnitCard(next, c.cardId) &&
-        !unitEffectiveCategories(next, enemyId, c, "rush").some((cat) => cats.has(cat)) &&
-        selectableEnemy(next, playerId, "RK-234", c),
-    )
-    .map((c) => c.instanceId);
+  const ids = shoulderTackleOpponents(next, playerId, instanceId);
   const log = logFor(state, playerId, "RK-234", `${SHOULDER_TACKLE_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (ids.length === 0) {
     next = proceed(next, pending);
