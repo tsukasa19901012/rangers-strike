@@ -367,6 +367,8 @@ export type PendingMorph = {
   activeMorphUnitInstanceId?: string;
   /** 窓が開いた時点で発動できた「ラッシュされたとき」のカウンター（R-TIME-03）。 */
   counterInstanceIdsAtOpen?: string[];
+  /** ラッシュされた時点の BP（rushedBpSnapshot）。モーフで出たユニットの窓が rushedBpSnapshot を使うので、最後のカウンターの窓の前に戻す。 */
+  rushedBpAtOpen?: { instanceId: string; bp: number };
   /** モーフを1つ以上解決した（効果の解決に入った。R-TIME-03）。 */
   morphResolved?: boolean;
   /** 効果で直接バトルエリアに出たユニットへのモーフ（EffectRushTrigger.battleEntry）。ラッシュされたユニットはバトルエリアにいる。 */
@@ -1629,8 +1631,6 @@ export type GameState = {
   rk1MechanicNinjaResume?: { defenderId: PlayerId; activePlayer: PlayerId; pendingBattle: PendingBattle };
   /** XG7-028【アルティメットストライク】の1回ごとのリリースの間に RK-195【再起動と暴走】が割り込んだ: 残りのリリースの続き（core/applyAction.ts の後処理）。 */
   xg7UltimateResume?: { pending: PendingEffectChoice; selected: string[]; next: number };
-  /** XG7-055【神出鬼没の疾風】で置き換えたユニットへの「ラッシュされたとき」の窓の後で続けるバトル（core/applyAction.ts の後処理）。 */
-  xg7CycloneResumeAttack?: { battle: PendingBattle; wingAttackFromRush: boolean };
   /** RK-036 ライアの支払いで割り込んだ選択（RS-238【プロジェットカノン】）の後で続けるカウンターの使用（core/applyAction.ts の後処理）。 */
   rk2RaiaResumeCounter?: {
     playerId: PlayerId;
@@ -1668,7 +1668,14 @@ export type GameState = {
    * モーフの処理（残りのモーフ・「ラッシュされたとき」の誘発・カウンター窓）。選択がすべて終わった時点で続ける
    * （R-REPL-04「エリアに出る方はラッシュに含まれる」。keywords/morphReaction.ts resumeMorphAfterEntry）。
    */
-  deferredMorphContinuation?: { pending: PendingMorph; usedMorphUnitInstanceId: string; enteredInstanceId: string; passiveDone: boolean };
+  deferredMorphContinuation?: {
+    pending: PendingMorph;
+    usedMorphUnitInstanceId: string;
+    enteredInstanceId: string;
+    passiveDone: boolean;
+    /** モーフで出たユニットへの「ラッシュされたとき」のカウンターの窓を開いた（R-TIME-04）。 */
+    counterDone?: boolean;
+  };
   /**
    * 「ラッシュしたとき」の効果の解決（選択）待ちのため、まだ開いていない「ラッシュされたとき」の反応
    * （モーフ・カウンター）。選択がすべて終わった時点で開く（R-TIME-01, R-KW-MORPH-01）。

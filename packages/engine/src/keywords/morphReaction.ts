@@ -2,7 +2,7 @@ import { xg1cOnMorphSwap } from "../rules/xg1/xg1cEffects";
 import { filthyAirActive } from "../rules/legend1/otherLinesNamedEffects";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingMorph, PlayerId, PlayerState } from "../types/game";
-import { cardCategories, currentCommandCategories, getDefinition } from "../core/catalog";
+import { cardCategories, currentCommandCategories, effectiveBp, getDefinition } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
@@ -273,6 +273,7 @@ export function openMorphReactionWindow(
           rushedInstanceId,
           rusherPlayerId,
         ),
+    ...(state.rushedBpSnapshot?.instanceId === rushedInstanceId ? { rushedBpAtOpen: state.rushedBpSnapshot } : {}),
     ...(options.directBattleEntry ? { directBattleEntry: true } : {}),
   };
 
@@ -319,6 +320,7 @@ export function finalizeMorphAndContinue(
     ...state,
     pendingMorph: undefined,
     activePlayer: state.pendingEffectChoice ? state.activePlayer : pending.phasePlayerId,
+    ...(pending.rushedBpAtOpen ? { rushedBpSnapshot: pending.rushedBpAtOpen } : {}),
   };
   return openRushCounterWindow(
     withoutMorph,
@@ -420,6 +422,8 @@ export function resolveMorphReplacementChoice(
   const extraLogs: string[] = [];
   const entered = findMorphUnit(nextState.players[defenderId], replacementInstanceId);
   if (entered) {
+    // カウンターの条件は「ラッシュされた時点」の BP で見る（出たユニットの「ラッシュしたとき」の BP 修正より前。atwiki/page-198 Q6）。
+    nextState = { ...nextState, rushedBpSnapshot: { instanceId: replacementInstanceId, bp: effectiveBp(nextState, defenderId, entered.card) } };
     const rushEffects = applyOnRushUnitEffects(
       nextState,
       defenderId,
@@ -455,7 +459,8 @@ function resolveBattleEntriesBeforeWindows(state: GameState, turnPlayerId: Playe
 }
 
 /**
- * モーフで出たユニットの「ラッシュしたとき」を終えたあとの続き: 他のカードの「ラッシュされたとき」の誘発 → 残りのモーフ・カウンター窓。
+ * モーフで出たユニットの「ラッシュしたとき」を終えたあとの続き: 他のカードの「ラッシュされたとき」の誘発 → 出たユニットへのカウンターの窓
+ * → 残りのモーフ → 元のラッシュへのカウンターの窓。
  * 選択待ちになったら deferredMorphContinuation に残し、操作待ちがなくなった時点で core/applyAction.ts の後処理から再び呼ばれる。
  */
 export function resumeMorphAfterEntry(
@@ -471,6 +476,21 @@ export function resumeMorphAfterEntry(
     next = passive.logs.length > 0 ? { ...passive.state, log: [...passive.state.log, ...passive.logs] } : passive.state;
     if (hasPendingPromptBlockingEffectRush(next)) {
       return { ...next, deferredMorphContinuation: { ...continuation, passiveDone: true } };
+    }
+  }
+  // ルール: R-TIME-04・R-REPL-04 — モーフで出たユニットも新しくラッシュされたユニットなので、そのユニットに対する「ラッシュされたとき」の
+  // タイミングが入れ子で発生する（atwiki/page-1828「このタイミング中に別のBP4000以上のSユニットのラッシュが起きれば、新たにタイミングが
+  // 発生するため、それに対しオルゴール時計を発動できる」）。R-TIME-03 の制限（counterInstanceIdsAtOpen）は元のラッシュへの窓だけにかかる。
+  // 2026-12-29 報告（?s=PpAAhnZk）: 敵軍ターン中に XG3-048 を BP4000 の S ユニットとモーフしても RK-012 が使えなかった。
+  if (!continuation.counterDone) {
+    const opened = openRushCounterWindow(
+      { ...next, activePlayer: pending.phasePlayerId },
+      pending.defenderPlayerId,
+      continuation.enteredInstanceId,
+      pending.phasePlayerId,
+    );
+    if (opened.pendingRush) {
+      return { ...opened, deferredMorphContinuation: { ...continuation, passiveDone: true, counterDone: true } };
     }
   }
   return continueMorphAfterReplacement(next, pending, continuation.usedMorphUnitInstanceId);

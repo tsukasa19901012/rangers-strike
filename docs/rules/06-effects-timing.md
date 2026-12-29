@@ -39,6 +39,8 @@
 - 出典: `atwiki/page-1828`「あるタイミングの中に別のタイミングが入れ子構造で発生する」、`page-1974`（G4 の割り込み）[Q&A]
 - Web: https://w.atwiki.jp/renst/pages/1828.html
 
+- 実装: ✅ モーフで出たユニットへの「ラッシュされたとき」のカウンターの窓を、元のラッシュへの残りのモーフ・カウンターの窓より先に開く（`keywords/morphReaction.ts` `resumeMorphAfterEntry`。2026-12-29 報告 ?s=PpAAhnZk: 敵軍ターン中のモーフで BP4000 の S ユニットを出しても RK-012 が使えなかった）。`atwiki/page-1828`「このタイミング中に別のBP4000以上のSユニットのラッシュが起きれば、新たにタイミングが発生するため、それに対しオルゴール時計を発動できる」。R-TIME-03 の制限は元のラッシュへの窓だけにかかる。テスト: cardSpec/rushedByReplacementCounter.test.ts、全カードは sweep/morphEnteredCounterAllCards.test.ts・sweep/rushCounterEveryRouteAllCards.test.ts
+
 #### R-TIME-05 1タイミングに複数発動可 [wiki] `web照合済(2026-10-10)`
 同一タイミングに同名カードを含め複数の効果を発動できる（2008年10月改正で「1タイミング1効果」ルールは廃止）。「1つのタイミングにつき1枚まで」と特記されたカードは例外。
 - 出典: `atwiki/page-1828`

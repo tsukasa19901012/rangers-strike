@@ -39,7 +39,7 @@ import { battlePositionOneBased, printedSpBase } from "../fractionalSp";
 import { grantSp1ToBattleUnit } from "../namedUnitEffects";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
-import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
+import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { applyDamageToPlayer } from "../damagePayment";
 import { wasRushedThisTurn } from "../turnModifiers";
 import { addBakiBakiExtraAttack } from "../turnModifierBridge";
@@ -1127,7 +1127,7 @@ export function resolveRk9BerryPick(state: GameState, playerId: PlayerId, instan
   // 選び終えたら、ターンのプレイヤー（アタックした側）に戻す。このあと開く窓（XG5-005 等）は、これを見てターンの持ち主を決める。
   let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
   next = patchPlayer(next, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, stripForZone(card)] }));
-  next = markFieldEntryHandled(next, [instanceId]);
+  // 出したユニットへの「ラッシュされたとき」の窓は、行動の後処理（core/applyAction.ts settleEffectRushes）が開く。
   const taken = takeUnitOff(next, playerId, meta.battle.defenderInstanceId);
   if (taken) next = patchPlayer(taken.state, playerId, (p) => ({ ...p, discard: [...p.discard, taken.card] }));
   next = { ...next, log: [...next.log, logFor(state, playerId, "RK-188", `${BERRY_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`)] };

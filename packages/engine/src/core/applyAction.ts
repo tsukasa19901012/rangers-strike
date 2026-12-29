@@ -258,7 +258,6 @@ import {
 } from "../events/emitUnitRushed";
 import { continuePendingEffectRush, zordCollateralStackedIds } from "../rules/effectRush";
 import { applySuperRadarOnRush } from "../rules/legend3/rushEffects";
-import { openRushCounterWindow } from "../rules/rushEffects";
 import { tryRsCatchallOnEnemyRush } from "../rules/rs/rsCatchallRuntime";
 import { MOBIL_MISSILE_EFFECT_ID, openMobilMissileChoice, selectMobilMissileCommand } from "../rules/mobilMissile";
 import { RUSH_PHASE_RULE_IDS } from "../types/scopedModifiers";
@@ -1523,13 +1522,6 @@ function applyActionWithRng(
       finished.battleCancelled ? { ...pendingBattle, battleCancelled: true } : pendingBattle,
     );
     next = { ...resolved.state, log: [...resolved.state.log, finished.log, resolved.log], winner: checkWinner(resolved.state) };
-  }
-  // XG7-055【神出鬼没の疾風】で出たユニットへの「ラッシュされたとき」の窓が閉じたら、置き換えたユニットでバトルを続ける（atwiki/page-198 Q1）。
-  if (next.xg7CycloneResumeAttack && !next.pendingRush && !next.pendingEffectChoice && !next.pendingCommandPayment) {
-    const cr = next.xg7CycloneResumeAttack;
-    const cleared: GameState = { ...next, xg7CycloneResumeAttack: undefined, activePlayer: cr.battle.phasePlayerId };
-    const resumed = continueAttackAfterDeclaration(cleared, cr.battle, cr.wingAttackFromRush);
-    next = resumed.ok ? resumed.state : cleared;
   }
   // RS-296【編隊出撃】: 同じタイミングの「ラッシュしたとき」の選択が済んだら、手札の同じカード名のユニットカードを選ぶ（faq-card-6 RS-353 Q2）。
   if (next.formationDeployResume && !hasBlockingInteraction(next) && !next.winner) {
@@ -3779,6 +3771,7 @@ function applyActionCore(
           playerId,
           pending.rushedInstanceId,
           pending.rusherPlayerId,
+          pending.allowedCounterInstanceIds,
         );
         const nextState = stillOpen
           ? { ...result.state, pendingRush: pending, activePlayer: playerId }
@@ -3987,15 +3980,19 @@ function applyActionCore(
       if (isRk9BerryChoice(pending)) {
         const picked = resolveRk9BerryPick(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
-        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。
+        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。出したユニットは
+        // ラッシュされたユニットなので、「ラッシュされたとき」の窓（敵軍のモーフ・RK-012 等のカウンター。後処理の settleEffectRushes）も
+        // バトルの前に開く（XG7-055 の公式Q&A atwiki/page-198 Q1 と同じ形）。続きは後処理の continueDeferredAttack。
         const entry = openXg5BattleEntryEffects(picked.state, playerId, [picked.battle.defenderInstanceId]);
-        if (entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5) {
-          return ok(
-            { ...entry, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush }, activePlayer: entry.pendingEffectChoice.playerId },
-            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
-          );
-        }
-        return continueAttackAfterDeclaration(entry, picked.battle, picked.wingAttackFromRush);
+        const waiting = entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5 ? entry.pendingEffectChoice : undefined;
+        return ok(
+          {
+            ...entry,
+            deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush },
+            ...(waiting ? { activePlayer: waiting.playerId } : {}),
+          },
+          buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+        );
       }
       if (isXg4AttackedChoice(pending)) {
         const picked = resolveXg4Attacked(state, playerId, action.instanceId);
@@ -4011,16 +4008,13 @@ function applyActionCore(
       if (isXg7AttackedChoice(pending)) {
         const picked = resolveXg7Attacked(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
-        // 置き換えで出たサイクロン・ドーパントはラッシュされたユニット: 「ラッシュされたとき」のカウンター（RK-012 等）の窓を
-        // 開き、窓を閉じてからバトルを続ける（後処理の xg7CycloneResumeAttack。atwiki/page-198 Q1・page-698 Q1「はい、できます」）。
-        if (picked.battle.defenderInstanceId === action.instanceId && findInZone(picked.state.players[playerId], "battle", action.instanceId)) {
-          const opened = openRushCounterWindow(picked.state, playerId, action.instanceId, picked.battle.phasePlayerId);
-          if (opened.pendingRush) {
-            return ok(
-              { ...opened, xg7CycloneResumeAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush } },
-              buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
-            );
-          }
+        // 置き換えで出たサイクロン・ドーパントはラッシュされたユニット: 「ラッシュされたとき」の窓（敵軍のモーフ・RK-012 等のカウンター。
+        // 後処理の settleEffectRushes が開く）を閉じてからバトルを続ける（continueDeferredAttack。atwiki/page-198 Q1・page-698 Q1「はい、できます」）。
+        if (picked.battle.defenderInstanceId === action.instanceId) {
+          return ok(
+            { ...picked.state, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush } },
+            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+          );
         }
         return continueAttackAfterDeclaration(picked.state, picked.battle, picked.wingAttackFromRush);
       }
@@ -4305,7 +4299,10 @@ function applyActionCore(
       if (playerId !== rushReactorId(pending)) return fail("wrong_player");
       let nextState = finalizeRushPending(state, pending);
       // ルール: R-RUSH-22 — 窓を閉じた後で「ラッシュするとき可能ならバトルエリアに置く」を処理する。
-      nextState = applyAutoBattleEntryOnRush(nextState, pending.rusherPlayerId, pending.rushedInstanceId);
+      // モーフで出たユニットは置き換えたユニットのいた場所に出るので、対象にしない。
+      if (state.deferredMorphContinuation?.enteredInstanceId !== pending.rushedInstanceId) {
+        nextState = applyAutoBattleEntryOnRush(nextState, pending.rusherPlayerId, pending.rushedInstanceId);
+      }
       return ok(nextState, buildSimpleLogEntry(playerId, "pass_rush_reaction"));
     }
 
