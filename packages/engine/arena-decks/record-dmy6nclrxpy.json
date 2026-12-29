@@ -1,0 +1,103 @@
+{
+  "id": "record-dmy6nclrxpy",
+  "name": "対戦記録のデッキ（ゲゲル・ゼクトマイザー・デカグリーン）",
+  "source": "本番の対戦記録 custom:dmy6nclrxpy",
+  "entries": [
+    {
+      "cardId": "RK-021",
+      "count": 1
+    },
+    {
+      "cardId": "RK-081",
+      "count": 3
+    },
+    {
+      "cardId": "RK-087",
+      "count": 3
+    },
+    {
+      "cardId": "RK-101",
+      "count": 2
+    },
+    {
+      "cardId": "RK-266",
+      "count": 1
+    },
+    {
+      "cardId": "RK-269",
+      "count": 1
+    },
+    {
+      "cardId": "RS-072",
+      "count": 1
+    },
+    {
+      "cardId": "RS-108",
+      "count": 3
+    },
+    {
+      "cardId": "RS-115",
+      "count": 2
+    },
+    {
+      "cardId": "RS-199",
+      "count": 1
+    },
+    {
+      "cardId": "RS-201",
+      "count": 1
+    },
+    {
+      "cardId": "RS-217",
+      "count": 2
+    },
+    {
+      "cardId": "RS-251",
+      "count": 1
+    },
+    {
+      "cardId": "RS-255",
+      "count": 2
+    },
+    {
+      "cardId": "RS-256",
+      "count": 1
+    },
+    {
+      "cardId": "RS-322",
+      "count": 1
+    },
+    {
+      "cardId": "RS-409",
+      "count": 3
+    },
+    {
+      "cardId": "RS-410",
+      "count": 2
+    },
+    {
+      "cardId": "RS-412",
+      "count": 1
+    },
+    {
+      "cardId": "RS-417",
+      "count": 3
+    },
+    {
+      "cardId": "RS-431",
+      "count": 2
+    },
+    {
+      "cardId": "RS-497",
+      "count": 2
+    },
+    {
+      "cardId": "RS-602",
+      "count": 1
+    },
+    {
+      "cardId": "RS-622",
+      "count": 1
+    }
+  ]
+}

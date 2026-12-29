@@ -1,6 +1,6 @@
 {
   "id": "record-dmxlo3q7wjb",
-  "name": "対戦記録のデッキ（ガオジュラフ・ガオファルコン・ガオライノス）",
+  "name": "対戦記録のデッキ（守護獣プテラノドン・ガオジュラフ・ガオファルコン）",
   "source": "本番の対戦記録 custom:dmxlo3q7wjb",
   "entries": [
     {
@@ -17,7 +17,7 @@
     },
     {
       "cardId": "RS-039",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-157",
@@ -26,10 +26,6 @@
     {
       "cardId": "RS-439",
       "count": 2
-    },
-    {
-      "cardId": "RS-607",
-      "count": 1
     },
     {
       "cardId": "RS-648",
@@ -64,12 +60,8 @@
       "count": 3
     },
     {
-      "cardId": "XG5-058",
-      "count": 1
-    },
-    {
       "cardId": "XG6-057",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG7-047",

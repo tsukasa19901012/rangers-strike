@@ -1,0 +1,71 @@
+{
+  "id": "record-dmy7i6ira8z",
+  "name": "対戦記録のデッキ（マジブルー・マジピンク・ボウケンブルー）",
+  "source": "本番の対戦記録 custom:dmy7i6ira8z",
+  "entries": [
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RS-003",
+      "count": 2
+    },
+    {
+      "cardId": "RS-026",
+      "count": 2
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 3
+    },
+    {
+      "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-445",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-036",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-077",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 2
+    }
+  ]
+}

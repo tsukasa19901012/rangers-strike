@@ -1,0 +1,83 @@
+{
+  "id": "record-dmy7ifvem29",
+  "name": "対戦記録のデッキ（デカピンク・異次元からの翼・ゴセイレッド×ゴーカイレッド）",
+  "source": "本番の対戦記録 custom:dmy7ifvem29",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RK-242",
+      "count": 1
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-007",
+      "count": 2
+    },
+    {
+      "cardId": "SX-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-096",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-042",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-006",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-073",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 2
+    }
+  ]
+}

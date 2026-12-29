@@ -1,0 +1,71 @@
+{
+  "id": "record-dmy7md94vyh",
+  "name": "対戦記録のデッキ（守護獣プテラノドン・アバレブルー・ゲキブルー）",
+  "source": "本番の対戦記録 custom:dmy7md94vyh",
+  "entries": [
+    {
+      "cardId": "RK-250",
+      "count": 2
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-167",
+      "count": 1
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-549",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-023",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-050",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-015",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-016",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-051",
+      "count": 3
+    }
+  ]
+}

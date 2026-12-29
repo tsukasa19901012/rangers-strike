@@ -1,6 +1,6 @@
 {
   "id": "record-dmxkwh05h5i",
-  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダーファイズAF・クルマジックパワー）",
+  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダーファイズAF・スターピース）",
   "source": "本番の対戦記録 custom:dmxkwh05h5i",
   "entries": [
     {
@@ -13,7 +13,7 @@
     },
     {
       "cardId": "RM-016",
-      "count": 1
+      "count": 3
     },
     {
       "cardId": "RS-020",
@@ -136,10 +136,6 @@
       "count": 3
     },
     {
-      "cardId": "XG5-081",
-      "count": 3
-    },
-    {
       "cardId": "XG6-010",
       "count": 3
     },
@@ -149,6 +145,10 @@
     },
     {
       "cardId": "XG6-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-038",
       "count": 3
     },
     {

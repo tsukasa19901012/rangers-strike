@@ -1,6 +1,6 @@
 {
   "id": "record-dmxg4wpkic0",
-  "name": "対戦記録のデッキ（タイムジェット2・ニンジャブラック・ニンジャレッド）",
+  "name": "対戦記録のデッキ（ニンジャブラック・ニンジャレッド・宇宙忍デモスト）",
   "source": "本番の対戦記録 custom:dmxg4wpkic0",
   "entries": [
     {
@@ -21,11 +21,7 @@
     },
     {
       "cardId": "RS-398",
-      "count": 3
-    },
-    {
-      "cardId": "RS-419",
-      "count": 1
+      "count": 2
     },
     {
       "cardId": "RS-455",
@@ -46,6 +42,10 @@
     {
       "cardId": "RS-474",
       "count": 2
+    },
+    {
+      "cardId": "RS-483",
+      "count": 1
     },
     {
       "cardId": "RS-488",
@@ -82,6 +82,10 @@
     {
       "cardId": "XG5-078",
       "count": 2
+    },
+    {
+      "cardId": "XG6-042",
+      "count": 1
     },
     {
       "cardId": "XG6-043",

@@ -1,0 +1,71 @@
+{
+  "id": "record-dmy6l8u9m7k",
+  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダー電王SF・乗車拒否）",
+  "source": "本番の対戦記録 custom:dmy6l8u9m7k",
+  "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 3
+    },
+    {
+      "cardId": "PK-004",
+      "count": 3
+    },
+    {
+      "cardId": "RK-089",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-155",
+      "count": 3
+    },
+    {
+      "cardId": "RK-156",
+      "count": 3
+    },
+    {
+      "cardId": "RK-165",
+      "count": 3
+    },
+    {
+      "cardId": "RS-186",
+      "count": 3
+    },
+    {
+      "cardId": "RS-383",
+      "count": 3
+    },
+    {
+      "cardId": "RS-386",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-605",
+      "count": 3
+    },
+    {
+      "cardId": "SX-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 3
+    }
+  ]
+}

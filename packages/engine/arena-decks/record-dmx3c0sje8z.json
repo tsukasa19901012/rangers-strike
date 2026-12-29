@@ -1,63 +1,63 @@
 {
   "id": "record-dmx3c0sje8z",
-  "name": "対戦記録のデッキ（チェンジマーメイド・秘伝ディスク・シンケンレッド）",
+  "name": "対戦記録のデッキ（ミラーワールド・デネブ・アイアンウルフ）",
   "source": "本番の対戦記録 custom:dmx3c0sje8z",
   "entries": [
     {
-      "cardId": "RS-537",
+      "cardId": "RK-016",
       "count": 3
     },
     {
-      "cardId": "RS-610",
+      "cardId": "RK-146",
       "count": 3
     },
     {
-      "cardId": "RS-674",
+      "cardId": "RM-032",
       "count": 3
     },
     {
-      "cardId": "RS-675",
+      "cardId": "RM-054",
+      "count": 2
+    },
+    {
+      "cardId": "RM-057",
       "count": 3
     },
     {
-      "cardId": "RS-676",
+      "cardId": "RM-059",
       "count": 3
     },
     {
-      "cardId": "RS-677",
+      "cardId": "RS-039",
       "count": 3
     },
     {
-      "cardId": "RS-678",
+      "cardId": "RS-130",
       "count": 3
     },
     {
-      "cardId": "XG1-038",
+      "cardId": "RS-266",
+      "count": 2
+    },
+    {
+      "cardId": "RS-404",
       "count": 3
     },
     {
-      "cardId": "XG2-037",
+      "cardId": "XG2-043",
       "count": 3
     },
     {
-      "cardId": "XG2-038",
+      "cardId": "XG2-044",
       "count": 3
     },
     {
-      "cardId": "XG2-039",
+      "cardId": "XG2-045",
       "count": 3
     },
     {
-      "cardId": "XG2-040",
+      "cardId": "XG2-087",
       "count": 3
-    },
-    {
-      "cardId": "XG2-041",
-      "count": 3
-    },
-    {
-      "cardId": "XP-013",
-      "count": 1
     }
   ]
 }
