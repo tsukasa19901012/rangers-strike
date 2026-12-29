@@ -106,8 +106,8 @@ export function returnToRushProblems(before: GameState, action: GameAction, afte
       }
       s = skipped.state;
     }
-    // スタートフェイズの戻しは、発動した所で止まる。解決したら、残りのユニットも戻す（もう一度同じ操作）。
-    for (let i = 0; action.type === "return_all_battle_to_rush" && i < 10 && s.phase === "start" && !windowOpen(s) && !s.players[owner].hasReturnedBattleThisStart; i++) {
+    // スタートフェイズの戻しは、発動した所で止まる。解決したら、残りのユニットも戻す（もう一度同じ操作。1体だけを戻す操作なら残りは戻さない）。
+    for (let i = 0; action.type === "return_all_battle_to_rush" && !action.instanceId && i < 10 && s.phase === "start" && !windowOpen(s) && !s.players[owner].hasReturnedBattleThisStart; i++) {
       let next = applyAction(s, { type: "return_all_battle_to_rush", playerId: owner });
       while (next.ok && isScarlet(next.state.pendingEffectChoice)) next = applyAction(next.state, { type: "skip_effect_choice", playerId: next.state.pendingEffectChoice!.playerId });
       if (!next.ok) break;
