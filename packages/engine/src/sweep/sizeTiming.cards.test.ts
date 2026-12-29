@@ -225,3 +225,17 @@ it("BP も、変わったあとのサイズで計算する（RS-558 ガンマジ
   const s = rush(board("rush", { hand: [mk("RS-558", "hand")], power: 6, command: commands }, { rush: [mk(plainL.id, "l")] }), "hand");
   expect(effectiveBp(s, "player1", s.players.player1.rush.find((c) => c.instanceId === "hand")!)).toBe(6000);
 });
+
+describe("XG7-031 新サイクロン号【サイクロンアタック】（敵軍Sユニットの効果に選ばれない）は、発生源の今のサイズで決まる", () => {
+  const picks = (attacker: string) => {
+    const s = settleUnitSizes(board("battle", { rush: [mk(attacker, "src")] }, { battle: [mk("XG7-031", "v"), mk("RK-096", "r", { mountedOnInstanceId: "v" }), mk(smallS.id, "e")] }));
+    const after = act(s, getLegalActions(s).find((a) => JSON.stringify(a).includes('"src"') && !/cancel/.test(a.type))!);
+    let next = after;
+    for (let i = 0; i < 6 && next.pendingCommandPayment; i++) next = act(next, getLegalActions(next).find((a) => !/cancel/.test(a.type))!);
+    const legal = getLegalActions(next).filter((a) => a.type === "resolve_effect_choice").map((a) => JSON.stringify(a)).join();
+    return { size: sizeOf(next, "src"), rider: legal.includes('"r"'), other: legal.includes('"e"') };
+  };
+  it("L ユニットになった XG6-053 アーク【ゴー・トゥー・ヘル！】は、ライドしているユニットも選べる", () => {
+    expect(picks("XG6-053")).toEqual({ size: "L", rider: true, other: true });
+  });
+});
