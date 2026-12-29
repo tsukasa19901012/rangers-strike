@@ -1,8 +1,12 @@
 {
   "id": "record-dmxg78gfkb",
-  "name": "対戦記録のデッキ（仮面ライダーカリス・クルマジックパワー・守護獣プテラノドン）",
+  "name": "対戦記録のデッキ（デンオウベルト・仮面ライダーカリス・クルマジックパワー）",
   "source": "本番の対戦記録 custom:dmxg78gfkb",
   "entries": [
+    {
+      "cardId": "BK-018",
+      "count": 3
+    },
     {
       "cardId": "RK-127",
       "count": 3
@@ -92,7 +96,15 @@
       "count": 3
     },
     {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
       "cardId": "XG5-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-073",
       "count": 3
     },
     {

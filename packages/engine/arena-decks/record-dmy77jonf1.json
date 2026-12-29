@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy77jonf1",
+  "name": "対戦記録のデッキ（ダークナイト・紐男爵・ゴーマ宮）",
+  "source": "本番の対戦記録 custom:dmy77jonf1",
+  "entries": [
+    {
+      "cardId": "RS-078",
+      "count": 3
+    },
+    {
+      "cardId": "RS-141",
+      "count": 3
+    },
+    {
+      "cardId": "RS-187",
+      "count": 3
+    },
+    {
+      "cardId": "RS-198",
+      "count": 3
+    },
+    {
+      "cardId": "RS-255",
+      "count": 3
+    },
+    {
+      "cardId": "RS-295",
+      "count": 3
+    },
+    {
+      "cardId": "RS-602",
+      "count": 1
+    },
+    {
+      "cardId": "RS-603",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-033",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-009",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-030",
+      "count": 3
+    }
+  ]
+}

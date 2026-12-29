@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy7c889j9d",
+  "name": "対戦記録のデッキ（ライダーパス・仮面ライダー電王SF・モモタロス）",
+  "source": "本番の対戦記録 custom:dmy7c889j9d",
+  "entries": [
+    {
+      "cardId": "RK-022",
+      "count": 3
+    },
+    {
+      "cardId": "RK-066",
+      "count": 3
+    },
+    {
+      "cardId": "RK-142",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-152",
+      "count": 3
+    },
+    {
+      "cardId": "RK-334",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-067",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-068",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-048",
+      "count": 3
+    }
+  ]
+}

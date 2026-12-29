@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy73rmdem4",
+  "name": "対戦記録のデッキ（デネブ・タイガーレンジャー・プロバイダーベース）",
+  "source": "本番の対戦記録 custom:dmy73rmdem4",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-041",
+      "count": 3
+    },
+    {
+      "cardId": "RS-164",
+      "count": 2
+    },
+    {
+      "cardId": "RS-186",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 3
+    },
+    {
+      "cardId": "RS-508",
+      "count": 2
+    },
+    {
+      "cardId": "RS-607",
+      "count": 3
+    },
+    {
+      "cardId": "RS-640",
+      "count": 3
+    },
+    {
+      "cardId": "RS-642",
+      "count": 2
+    },
+    {
+      "cardId": "RS-643",
+      "count": 3
+    },
+    {
+      "cardId": "RS-644",
+      "count": 3
+    },
+    {
+      "cardId": "RS-688",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-059",
+      "count": 2
+    }
+  ]
+}

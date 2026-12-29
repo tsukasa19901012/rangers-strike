@@ -1,6 +1,6 @@
 {
   "id": "record-dmwzsmklrft",
-  "name": "対戦記録のデッキ（クライマックス刑事・マシンゼクトロン・仮面ライダードレイクMF）",
+  "name": "対戦記録のデッキ（クライマックス刑事・マシンゼクトロン・仮面ライダー電王SF）",
   "source": "本番の対戦記録 custom:dmwzsmklrft",
   "entries": [
     {
@@ -12,7 +12,7 @@
       "count": 3
     },
     {
-      "cardId": "RK-135",
+      "cardId": "RK-066",
       "count": 3
     },
     {
@@ -24,52 +24,40 @@
       "count": 3
     },
     {
-      "cardId": "RS-150",
-      "count": 2
-    },
-    {
       "cardId": "XG1-076",
       "count": 3
     },
     {
       "cardId": "XG2-074",
-      "count": 2
-    },
-    {
-      "cardId": "XG2-076",
-      "count": 2
-    },
-    {
-      "cardId": "XG2-078",
-      "count": 1
+      "count": 3
     },
     {
       "cardId": "XG3-068",
       "count": 3
     },
     {
-      "cardId": "XG3-069",
-      "count": 2
-    },
-    {
       "cardId": "XG3-083",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG4-088",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG4-089",
       "count": 3
     },
     {
-      "cardId": "XG6-047",
+      "cardId": "XG6-043",
       "count": 2
     },
     {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
       "cardId": "XG6-048",
-      "count": 1
+      "count": 2
     }
   ]
 }
