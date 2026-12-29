@@ -249,6 +249,15 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: zoneSend.detail ?? (choice ? sourceText(choice.sourceCardId) : undefined),
     };
   }
+  // XG6-053 仮面ライダーアークが2体以上同時に L ユニットになれる（engine rules/loopPriority.ts ARK_LARGE_CHOICE_KEY）。
+  if (choice?.loopPriorityMeta?.key === "xg6053_which_large") {
+    return {
+      actor: who(choice.playerId),
+      title: `Lユニットになる「${cardName(state, choice.sourceCardId)}」を1体選ぶ（ほかはSユニットのまま）`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(choice.sourceCardId),
+    };
+  }
   // 止められないループ（engine rules/loopPriority.ts）: ターンプレイヤーが優先する効果を選ぶ。
   if (choice?.kind === "simultaneous_order" && choice.effectId === "loop_priority") {
     return {

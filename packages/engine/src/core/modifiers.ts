@@ -11,7 +11,7 @@ export function clearTurnModifiers(player: PlayerState): PlayerState {
         card.battleActed === undefined &&
         card.activatedNcEffects === undefined &&
         card.bpSetValue === undefined &&
-        card.sizeOverride === undefined &&
+        card.sizeOverride !== "S" &&
         card.xg7Turn === undefined
       ) {
         return card;
@@ -23,7 +23,9 @@ export function clearTurnModifiers(player: PlayerState): PlayerState {
       delete next.battleActed;
       delete next.activatedNcEffects;
       delete next.bpSetValue;
-      delete next.sizeOverride;
+      // 「このターン」のサイズは RK-154【頭が高い！】の「Sユニットになる」だけ。L・M は場の状況で決まる継続効果（rules/sizeSync.ts・
+      // rules/xg3/xg3bEffects.ts）で、ターンが変わっても続く。消すと、選んで決めた XG6-053 アークの L もターンごとに選び直しになる。
+      if (next.sizeOverride === "S") delete next.sizeOverride;
       delete next.xg7Turn;
       return next;
     });
