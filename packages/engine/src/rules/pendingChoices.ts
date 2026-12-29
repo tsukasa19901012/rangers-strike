@@ -105,6 +105,7 @@ import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
 import { findCardInField, findCardOwner } from "./fieldLookup";
 import { bounceToHand, isBounced } from "./bounce";
+import { noteLeftZone } from "./zoneTransits";
 import { applyReanimate } from "./reanimate";
 import {
   hasDinoChronicleLeaveReaction,
@@ -4682,8 +4683,10 @@ export function applyEffectChoiceSelect(
         });
         // 留まるか・チェイスするかを聞くユニットは、この選択を閉じたあとに離場の処理で動く（deferred）。
         if (!isBounced(bounced)) return { error: "invalid_target" };
+        // パワーゾーンから戻したカードは、続けて処理する効果（RS-092【天の災】）でまたパワーゾーンに置かれることがある。
+        const fromPower = fromZone === "power" ? state.players[ownerId].power.filter((c) => c.instanceId === instanceId) : [];
         return finishChoice(
-          bounced.state,
+          fromPower.length > 0 ? noteLeftZone(bounced.state, ownerId, "power", fromPower) : bounced.state,
           pending,
           cardName(state.definitions, findCardOwnerCardId(state, instanceId)),
         );
