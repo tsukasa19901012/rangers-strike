@@ -119,7 +119,7 @@ it("RS-418: アカレッド【ソウル降臨】で発動する NC を無効に�
     "player2",
   );
   const pay = getLegalActions(entered).find((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RS-421:ak");
-  let s = pay ? act(act(entered, pay), { type: "resolve_command_payment", playerId: "player2", commandInstanceIds: ["RS-099:hr"] }) : pick(entered, "RS-099:hr");
+  let s = pay ? applyAction(applyAction(entered, pay).state!, { type: "resolve_command_payment", playerId: "player2", commandInstanceIds: ["RS-099:hr"] }).state! : pick(entered, "RS-099:hr");
   expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-418");
   expect([...choiceIds(s)].sort()).toEqual([`${LAW}:op`, ...PICKS].sort());
   s = resolveAll(pick(s, DOWN));
