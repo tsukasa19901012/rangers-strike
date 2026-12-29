@@ -22,7 +22,7 @@ function morphIn(id: string, zone: "rush" | "battle" = "rush", foe: Record<strin
   const s = specState([], {
     phase: "battle",
     activePlayer: "player1",
-    player1: { hasChargedThisTurn: true, [zone]: [inst("MORPH", "m")], power: [{ ...inst(id, "in"), faceDown: false }, ...power], command: ["WB", "MA", "OT", "ET", "DA"].map((c, i) => released(`TST-OP-${c}`, `c${i}`)) },
+    player1: { hasChargedThisTurn: true, [zone]: [inst("MORPH", "m")], power: [{ ...inst(id, "in"), faceDown: false }, ...power], command: ["", "-MA", "-OT", "-ET", "-DA"].map((c, i) => released(`TST-OP${c}`, `c${i}`)) },
     player2: { rush: [inst("TST-UNIT-0", "e")], ...foe },
   } as never);
   const defs = { ...s.definitions, MORPH: { ...DEFS["TST-UNIT-0"]!, id: "MORPH", name: "MORPH", text: MORPH, features: DEFS[id]!.features, size: "S" } as CardDefinition };
