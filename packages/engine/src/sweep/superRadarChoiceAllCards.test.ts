@@ -14,6 +14,8 @@
 import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import { applyAction } from "../core/applyAction";
+import { finalizeEffectRush } from "../events/emitUnitRushed";
+import { applyOnRushUnitEffects } from "../rules/onRushUnitEffects";
 import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState } from "../types/game";
@@ -23,6 +25,11 @@ import { allUnitCards, base, buildRushBoard, plainOperations, plainUnits, RushBo
 
 const RADAR_LOG = "|rush_effect|RS-124|";
 type Order = "super_radar" | "self";
+/**
+ * 出し方。手札からのラッシュのほか、効果で出す（パワーゾーン・捨札などから。events/emitUnitRushed.ts finalizeEffectRush）、
+ * モーフで置き換わる（keywords/morphReaction.ts と同じ呼び方。敵軍ターン中）。
+ */
+type Means = "hand" | "effect" | "morph";
 /** 自身の効果などの選択への答え方。 */
 type Answer = "first" | "last" | "skip";
 
@@ -56,17 +63,33 @@ function radarBoard(unit: CardDefinition, radarOwner: "player1" | "player2"): Ga
 
 const faceUpIds = (s: GameState, pid: "player1" | "player2") => s.players[pid].power.filter((c) => !c.faceDown).map((c) => c.instanceId);
 
+/** 手札のユニットを、効果・モーフでラッシュエリアに出した直後の盤面。 */
+function enteredBy(means: Exclude<Means, "hand">, start: GameState): GameState {
+  const p1 = start.players.player1;
+  const [unit, ...hand] = p1.hand;
+  const placed: GameState = { ...start, players: { ...start.players, player1: { ...p1, hand, rush: [...p1.rush, unit!] } } };
+  if (means === "effect") {
+    const r = finalizeEffectRush(placed, "player1", [unit!.instanceId], "player1");
+    return { ...r.state, log: [...r.state.log, ...r.logs] };
+  }
+  const enemyTurn: GameState = { ...placed, activePlayer: "player2" };
+  const r = applyOnRushUnitEffects(enemyTurn, "player1", unit!.instanceId, "player2", "rush");
+  return { ...r.state, log: [...r.state.log, ...r.logs] };
+}
+
 /** 合法手だけでラッシュし終えるまで進め、レーダーの処理の問題を返す。null は「ラッシュできない盤面」。 */
-function run(start: GameState, unit: CardDefinition, order: Order, answer: Answer): { problems: string[]; asked: boolean; ordered: boolean } {
+function run(start: GameState, unit: CardDefinition, order: Order, answer: Answer, means: Means = "hand"): { problems: string[]; asked: boolean; ordered: boolean } {
   const id = start.players.player1.hand[0]!.instanceId;
   const touches = (a: GameAction) =>
     ("sourceInstanceId" in a && a.sourceInstanceId === id) || ("zordInstanceId" in a && a.zordInstanceId === id) || (a.type === "rush" && a.instanceId === id);
   const problems: string[] = [];
-  let s = start;
-  let rushed = false;
+  let s = means === "hand" ? start : enteredBy(means, start);
+  let rushed = means !== "hand";
   let asked = false;
   let ordered = false;
-  let fired = false;
+  // オモテ向きのパワーが1枚だけの盤面はないので、選択を開かずに処理していれば、選ばせずに戻している。
+  let fired = means !== "hand" && s.log.some((l) => l.startsWith(`player1${RADAR_LOG}`));
+  if (fired && s.pendingEffectChoice?.effectId !== "super_radar_return") problems.push("戻すカードを選べずに戻った");
   for (let step = 0; step < 80; step++) {
     const pc = s.pendingEffectChoice;
     const waiting = pc || s.pendingCommandPayment || s.pendingZordSetup || s.pendingEffectRush || s.pendingRush || s.pendingMorph || s.pendingDamagePayment || s.pendingLeave;
@@ -141,6 +164,36 @@ describe("RS-124 超電子レーダー: 戻すカードはユニットの持ち�
       }
       expect(bad).toEqual([]);
       // 見たつもりで何も見ていない、を防ぐ。
+      expect(asked).toBeGreaterThan(700);
+      expect(ordered).toBeGreaterThan(70);
+    }, 120_000);
+  }
+
+  for (const [means, order, answer] of [
+    ["effect", "super_radar", "first"],
+    ["effect", "self", "skip"],
+    ["morph", "super_radar", "last"],
+    ["morph", "self", "first"],
+  ] as const) {
+    it(`${means === "effect" ? "効果で出したとき" : "モーフで出たとき（敵軍ターン中）"}: ${order === "self" ? "自身の効果" : "レーダー"}を先に処理・ほかの選択は ${answer}`, async () => {
+      const bad: string[] = [];
+      let asked = 0;
+      let ordered = 0;
+      for (const unit of smallUnits) {
+        await yieldToEventLoop();
+        let board: GameState;
+        try {
+          board = radarBoard(unit, "player1");
+        } catch (e) {
+          if (e instanceof RushBoardSkip) continue;
+          throw e;
+        }
+        const r = run(board, unit, order, answer, means);
+        if (r.asked) asked += 1;
+        if (r.ordered) ordered += 1;
+        if (r.problems.length > 0) bad.push(`${unit.id} ${unit.name}: ${[...new Set(r.problems)].join("、")}`);
+      }
+      expect(bad).toEqual([]);
       expect(asked).toBeGreaterThan(700);
       expect(ordered).toBeGreaterThan(70);
     }, 120_000);

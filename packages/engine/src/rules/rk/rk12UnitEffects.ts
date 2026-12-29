@@ -21,6 +21,7 @@ import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCard
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
+import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
@@ -516,21 +517,30 @@ function applyAvalancheCrash(state: GameState, ctx: GrantKeywordContext): GrantK
 
 export const NEGATAROS_EFFECT_ID = "rk236_negataros_army";
 
-export function openRk12NegatarosOnRush(state: GameState, rusherId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
-  if (state.phase !== "rush" || state.activePlayer !== rusherId) return state;
-  // ラッシュされたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
-  const seen = rushedUnitView(state, rusherId, rushedInstanceId);
-  if (!seen || !isUnitCard(state, seen.card.cardId) || !unitFeatures(seen.view, rusherId, seen.card).includes("警察")) return state;
-  const ownerId = opponent(rusherId);
-  const negataros = fieldCards(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "RK-236"));
-  if (negataros.length === 0) return state;
+function negatarosHandIds(state: GameState, ownerId: PlayerId): string[] {
   const handIds = state.players[ownerId].hand
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
       return d?.type === "unit" && unitSizeOf(state.definitions, c) === "S" && categoriesOfCard(state, c.cardId).includes("DA") && typeof d.bp === "number" && d.bp <= 3000;
     })
     .map((c) => c.instanceId);
-  const ids = filterEffectRushCandidates(state, ownerId, "hand", handIds, true, true);
+  return filterEffectRushCandidates(state, ownerId, "hand", handIds, true, true);
+}
+// ほかの「ラッシュされたとき」（RK-053【ガタックバルカン】等）の選択を待ってから開くときは、そのときの手札から選ぶ。
+registerWaitingChoiceRefresher(NEGATAROS_EFFECT_ID, (state, choice) => {
+  const ids = negatarosHandIds(state, choice.playerId);
+  return ids.length > 0 ? { ...choice, validInstanceIds: ids } : null;
+});
+
+export function openRk12NegatarosOnRush(state: GameState, rusherId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
+  if (state.phase !== "rush" || turnPlayerOf(state) !== rusherId) return state;
+  // ラッシュされたユニットが先に場を離れていても発動する（rules/rushedUnitView.ts）。
+  const seen = rushedUnitView(state, rusherId, rushedInstanceId);
+  if (!seen || !isUnitCard(state, seen.card.cardId) || !unitFeatures(seen.view, rusherId, seen.card).includes("警察")) return state;
+  const ownerId = opponent(rusherId);
+  const negataros = fieldCards(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "RK-236"));
+  if (negataros.length === 0) return state;
+  const ids = negatarosHandIds(state, ownerId);
   if (ids.length === 0) return state;
   let next = state;
   for (const n of negataros) {

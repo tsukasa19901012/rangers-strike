@@ -3333,6 +3333,12 @@ export function skipEffectChoice(state: GameState, playerId: PlayerId): ChoiceOu
   const pending = state.pendingEffectChoice;
   if (!pending) return { error: "no_pending_choice" };
   if (pending.playerId !== playerId) return { error: "wrong_player" };
+  if (pending.effectId === "shuriken_deck_reveal_swap" && pending.shurikenMeta) {
+    // SR-006【分身魔球】を使わない: 割り込まれた元の効果の選択（shurikenMeta.resume）に戻る。
+    // 2026-12-30: 「見送る」では元の選択が開かず、XG4-004【ワンパーの壺】等の効果ごと消えていた。
+    const resumed = openEffectChoice(clearChoice(state, pending.playerId), { ...pending.shurikenMeta.resume, skipShurikenIntercept: true });
+    return { state: resumed, log: buildLogEntry(playerId, "skip_effect_choice", pending.sourceCardId, state.definitions, `${pending.effectId}:skipped`) };
+  }
   const deckLook = skipDeckLook(state, playerId);
   if (deckLook) return deckLook;
   // 「その後、山札をシャッフルする」: 山札を見たら、選ばなくてもシャッフルする（rules/deckLook.ts）。

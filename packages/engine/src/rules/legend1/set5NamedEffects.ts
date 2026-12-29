@@ -26,7 +26,7 @@ import { openOptionalEffectConfirm, registerOptionalEffect } from "../optionalEf
 import { shuffleCards } from "../errataCardEffects";
 import { SUPER_FORMATION_RULE } from "../zord";
 import { promoteDeferredBattleEntry } from "../battleEntry";
-import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, tryLeaveField } from "../operationCounters";
 import { commandCategoriesNow } from "../legend3/battleEffects";
 import { namedEffectActive } from "../ncGatedEffects";
 import { applyRk1DestroyerDamage } from "../rk/rk1NamedEffects";
@@ -213,9 +213,7 @@ function skipKasumoShield(state: GameState, playerId: PlayerId): ChoiceOutcome {
   const intent = pending.kasumoShieldMeta?.intent;
   if (!intent) return { error: "invalid_choice" };
   const cleared: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
-  const leave = tryLeaveField(cleared, { ...intent, kasumoShieldDeclined: true });
-  let next = leave.state;
-  if (!leave.deferred) next = continueFollowUp(next, intent);
+  const next = leaveThenFollowUp(cleared, { ...intent, kasumoShieldDeclined: true });
   return {
     state: settled(next),
     log: buildLogEntry(playerId, "skip_effect_choice", "RS-317", state.definitions, `${KASUMO_SHIELD_EFFECT_ID}:skipped`),

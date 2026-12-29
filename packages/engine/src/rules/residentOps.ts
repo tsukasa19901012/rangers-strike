@@ -14,7 +14,7 @@ import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, Playe
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import { openOptionalEffectConfirm, registerOptionalEffect } from "./optionalEffects";
 import { getDefinition } from "../core/catalog";
-import { takeFromDeckTop, updatePlayer } from "../core/helpers";
+import { takeFromDeckTop, updatePlayer, turnPlayerOf } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 
 export type ResidentOpAttackedResult = {
@@ -128,7 +128,8 @@ export function applyGegeruOnEnemyDestroyed(
   state: GameState,
   destroyerPlayerId: PlayerId,
 ): GameState {
-  if (state.phase !== "battle" || state.activePlayer !== destroyerPlayerId) return state;
+  // 同じ撃破で相手の選択（RK-003 カイゾーグ等）が先に開いていても、自軍バトルフェイズかはターンプレイヤーで見る（activePlayer は答える側に移っている）。
+  if (state.phase !== "battle" || turnPlayerOf(state) !== destroyerPlayerId) return state;
   const player = state.players[destroyerPlayerId];
   const op = player.operation.find((c) => isSameCardIdentity(c.cardId, "RK-081"));
   if (!op || player.deck.length === 0) return state;

@@ -191,6 +191,8 @@ export type Probe = {
   see?: (s: GameState) => void;
   /** 相手（player2）の手を選ぶ（反応を使う等。undefined なら既定の見送り。sweep/leaveReactionResumeAllCards.test.ts）。 */
   react?: (s: GameState, actions: GameAction[]) => GameAction | undefined;
+  /** どちらの手も選ぶ（undefined なら既定。同じときに重なった、ほかのカードの選択だけ見送る等。sweep/simultaneousChoices.ts）。 */
+  pick?: (s: GameState, actions: GameAction[], actor: PlayerId) => GameAction | undefined;
   /** 合法手を1つ適用するたびに、前後の盤面と手を渡す（場を離れたカードの印の確認。sweep/offFieldMarksAllCards.test.ts）。 */
   afterAction?: (before: GameState, after: GameState, action: GameAction) => void;
 };
@@ -252,7 +254,7 @@ export function drive(start: GameState, first: GameAction | undefined, card: Car
       branchState = s;
       if (!next) return { kind: "error", why: `branch ${branch.index} out of ${actions.length}` };
     } else {
-      next = (actor === "player2" ? probe?.react?.(s, actions) : undefined) ?? choose(s, actions, actor, policy);
+      next = probe?.pick?.(s, actions, actor) ?? (actor === "player2" ? probe?.react?.(s, actions) : undefined) ?? choose(s, actions, actor, policy);
     }
     if (!next) return { kind: "error", why: `stuck at ${keys.join(",")} (${actor} has no action)` };
     if (!prompted && (s.pendingCommandPayment || s.pendingZordSetup)) exclude(next);
