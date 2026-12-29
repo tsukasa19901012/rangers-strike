@@ -274,13 +274,11 @@ export function accelMemoryHoldCount(
 /**
  * RS-290 龍星王【飛竜棍・大風車】: これが自軍バトルエリアにある間、「DA」の敵軍Sユニットはバトルエリアに出られない
  * （atwiki/page-474）。効果で DA が追加されたユニットも含む（faq-card-5 RS-290 Q1・RS-339 Q1）。
- * ライドして L ユニットになれば対象外（atwiki/page-474 Q3。ここではラッシュエリアの S ユニットだけを判定）。
+ * ライドして L ユニットになれば対象外（atwiki/page-474 Q3 の RS-527 バルジオン）。L にならないビークルにライドしても S ユニットのままなので出られない。
  */
 export function ryuseioBlocksMove(state: GameState, playerId: PlayerId, unit: CardInstance): boolean {
   const enemy = state.players[opponent(playerId)];
   if (!enemy.battle.some((c) => c.cardId === "RS-290")) return false;
-  // ビークルにライドして出るなら L ユニットとして扱い、対象外（atwiki/page-474 Q3）。
-  if (unit.mountedOnInstanceId) return false;
   const def = getDefinition(state.definitions, unit.cardId);
   if (def?.type !== "unit" || unitSizeOf(state.definitions, unit) !== "S") return false;
   return unitEffectiveCategories(state, playerId, unit, "rush").includes("DA");

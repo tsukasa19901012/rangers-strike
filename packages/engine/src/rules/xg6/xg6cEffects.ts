@@ -75,6 +75,7 @@ import {
   setHeld,
   skipped,
 } from "./xg6Common";
+import { largeByRide } from "../sizeSync";
 import { keptIds } from "../zoneTransits";
 import { XG6_CANDROID_RULE_ID, addXg6Mark, hasXg6Mark, xg6ArkIsLarge, xg6NegatesUnnamedText, xg6TeddyCombo } from "./xg6Fields";
 import { choice, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEffects";
@@ -525,7 +526,8 @@ export function syncXg6ArkSize(state: GameState): GameState {
   let next = state;
   for (const pid of ["player1", "player2"] as const) {
     for (const c of fieldCards(next, pid).filter((x) => isCard(x.cardId, "XG6-053"))) {
-      const large = xg6ArkIsLarge(next, pid, c);
+      // RS-527 バルジオンにライドしている間は、ほかのユニットによらず L ユニット（rules/sizeSync.ts）。
+      const large = xg6ArkIsLarge(next, pid, c) || largeByRide(next, pid, c);
       if (large && c.sizeOverride !== "L") next = patchField(next, pid, c.instanceId, { sizeOverride: "L" });
       else if (!large && c.sizeOverride === "L") next = patchField(next, pid, c.instanceId, { sizeOverride: undefined });
     }
@@ -543,9 +545,14 @@ function patchField(state: GameState, playerId: PlayerId, instanceId: string, pa
 
 const GO_TO_HELL = "xg6053_go_to_hell";
 
+/** 「これがLユニットなら」: ※で L になっているときのほか、バルジオンにライドしている・J パワー等を重ねているときも L ユニット。 */
+function arkLargeNow(state: GameState, playerId: PlayerId, ark: CardInstance): boolean {
+  return xg6ArkIsLarge(state, playerId, ark) || largeByRide(state, playerId, ark) || unitSizeOf(state.definitions, { ...ark, sizeOverride: undefined }) === "L";
+}
+
 function applyGoToHell(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const self = ctx.triggerSourceInstanceId ? findField(state, ctx.playerId, ctx.triggerSourceInstanceId) : undefined;
-  if (!self || turnPlayer(state) !== ctx.playerId || !xg6ArkIsLarge(state, ctx.playerId, self)) return { state, detail: "xg6053:not_large" };
+  if (!self || turnPlayer(state) !== ctx.playerId || !arkLargeNow(state, ctx.playerId, self)) return { state, detail: "xg6053:not_large" };
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
     .filter((c) => isUnitDef(state, c.cardId) && isSmall(state, c) && selectableEnemy(state, ctx.playerId, "XG6-053", c))

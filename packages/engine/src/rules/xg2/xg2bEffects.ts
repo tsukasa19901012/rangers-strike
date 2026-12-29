@@ -16,6 +16,7 @@ import { resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { patchPlayer } from "../playerPatches";
 import { type LoopConflict, registerLoopDetector } from "../loopPriority";
 import { saimaLoopKey } from "../hellSaturn";
+import { largeByRide } from "../sizeSync";
 import { unitFeatures } from "../addedFeatures";
 import { exileFieldUnit } from "../fieldLeaveQueue";
 import { grantSp1ToBattleUnit, hasBattleNcEffect, markBattleNcEffect } from "../namedUnitEffects";
@@ -844,7 +845,8 @@ xg2Hook("afterAction", (_before, after) => {
   for (const { ownerId, card } of saimaTrees(after)) {
     const bps = saimaTreeBps(next, ownerId, card.instanceId);
     if (!bps) continue;
-    const large = bps.asS >= 8000 && bps.asL >= 8000;
+    // RS-527 バルジオンにライドしている間は BP によらず L ユニット（rules/sizeSync.ts）。
+    const large = largeByRide(next, ownerId, card) || (bps.asS >= 8000 && bps.asL >= 8000);
     if (large && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
     else if (!large && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;
   }
@@ -855,7 +857,7 @@ registerLoopDetector((state) => {
   const out: LoopConflict[] = [];
   for (const { ownerId, card } of saimaTrees(state)) {
     const bps = saimaTreeBps(state, ownerId, card.instanceId);
-    if (!bps || bps.asS < 8000 || bps.asL >= 8000) continue;
+    if (!bps || bps.asS < 8000 || bps.asL >= 8000 || largeByRide(state, ownerId, card)) continue;
     const saturn = fieldUnits(state, ownerId).find((c) => isSameCardIdentity(c.cardId, "RS-364"));
     if (!saturn) continue;
     out.push({ key: saimaLoopKey(card.instanceId), options: [saturn.instanceId, card.instanceId], sourceCardId: "XG2-029", sourceInstanceId: card.instanceId });

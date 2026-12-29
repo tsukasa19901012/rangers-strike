@@ -231,6 +231,11 @@ XL ユニットとゾーン（パワー・コマンド等）のカードは「L 
 - Web: https://w.atwiki.jp/renst/pages/156.html , https://www.grnrngr.com/documents/rangersstrike/faq/card_2.html , https://www.grnrngr.com/documents/rangersstrike/faq/rider.html
 - 実装: ✅
 
+#### R-KW-RIDE-06 ライドで変わるサイズは、出るときから数える [公式]
+ライドするかどうかは、ユニットをバトルエリアに出す前に決まる。RS-527 バルジオン（2nd）にライドする S ユニットは「Lユニット」になるので、「S ユニットは…バトルエリアに出られない」「S ユニットがバトルエリアに出たとき」等は、L ユニットとして判定する。RS-364 ヘルサターン総統のホールドも要らない。L にならないビークルにライドするときは S ユニットのままで、制限を受ける。ライドオフすれば S ユニットに戻る。
+- 出典: `atwiki/page-1156` Q2・`atwiki/page-474` Q3「ライドすることで効果によってLユニットになり、【飛竜棍・大風車】の効果対象ではなくなるため、バトルエリアに出すことが出来ます」、`atwiki/page-576` カード評価（ヘルサターン総統。公式ではない）
+- 実装: ✅ `rules/sizeSync.ts` `withRide`（2026-12-29 報告 `?s=KNFJqY3M`）。`sweep/rideSizeAllCards.test.ts`
+
 #### R-KW-RIDE-02 ライドできるユニット [wiki] `web照合済(2026-10-10)`
 RC を持つユニットか、ビークル側（または自身）のテキストで指定されたユニット。ビークル側に「それ以外のユニットはライドできない」とあれば否定文優先で RC 持ちもライドできない。
 - 出典: `atwiki/page-156`

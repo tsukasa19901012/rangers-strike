@@ -8,6 +8,7 @@ import { unitFeatures } from "../rules/addedFeatures";
 import { findInZone } from "../core/helpers";
 import { updatePlayer } from "../core/helpers";
 import { canMoveUnitToBattle } from "../rules/restrictions";
+import { withRide } from "../rules/sizeSync";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { hasKamenRiderTitle } from "../rules/rk/rk1Features";
 import { rk8BlocksMount } from "../rules/rk/rk8UnitEffects";
@@ -333,12 +334,12 @@ export function attachRideIfEligible(
 ): CardInstance {
   if (rideOff) {
     if (!rider.mountedOnInstanceId) return rider;
-    return { ...rider, mountedOnInstanceId: undefined };
+    return withRide(state, playerId, rider, undefined);
   }
   if (rider.mountedOnInstanceId) return rider;
   const vehicle = findRideVehicleForRider(state, playerId, rider);
   if (!vehicle) return rider;
-  return { ...rider, mountedOnInstanceId: vehicle.instanceId };
+  return withRide(state, playerId, rider, vehicle.instanceId);
 }
 
 /** バトル進入時ライド — 進入不可ならライドを巻き戻す（ride.md）。 */
@@ -371,7 +372,7 @@ export function canMountRideIntoBattle(
   if (!canRiderMountVehicle(state, playerId, riderFound.card, vehicleInstanceId)) {
     return false;
   }
-  const mounted = { ...riderFound.card, mountedOnInstanceId: vehicleInstanceId };
+  const mounted = withRide(state, playerId, riderFound.card, vehicleInstanceId);
   return canMoveUnitToBattle(state, playerId, mounted, "rush");
 }
 
@@ -391,10 +392,7 @@ export function applyMountRide(
   }
 
   const rush = [...player.rush];
-  rush[riderFound.index] = {
-    ...riderFound.card,
-    mountedOnInstanceId: vehicleInstanceId,
-  };
+  rush[riderFound.index] = withRide(state, playerId, riderFound.card, vehicleInstanceId);
 
   return {
     ...state,

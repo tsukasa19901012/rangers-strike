@@ -35,9 +35,40 @@ function syncedSize(state: GameState, ownerId: PlayerId, card: CardInstance, reg
   if (unitSizeOf(state.definitions, printed) === "L") return undefined;
   if (!urzardJPowerConflict(state, printed) && xg3SizeNow(state, printed) === "M") return "M";
   if (hasBecomesLAbility(state, card.cardId) && zubaanIsLarge(state, printed)) return "L";
-  if (ridingVehicleCardId(state, ownerId, card) === "RS-527") return "L";
+  if (largeByRide(state, ownerId, card)) return "L";
   if (regenPresent && regenGiantLarge(state, ownerId, printed)) return "L";
   return undefined;
+}
+
+/** ライドしているユニットを「Lユニット」にするビークル（RS-527 バルジオン【反バイオ粒子砲】）。 */
+const LARGE_RIDE_VEHICLE = "RS-527";
+
+/** ライドしているビークルの効果で L ユニットになっているか（XG6-053・XG2-029 は自分の後処理から見る）。 */
+export function largeByRide(state: Pick<GameState, "players">, ownerId: PlayerId, card: CardInstance): boolean {
+  return ridingVehicleCardId(state, ownerId, card) === LARGE_RIDE_VEHICLE;
+}
+
+/**
+ * rider が vehicleInstanceId のビークルにライドした（undefined ならライドオフした）ときのカード。サイズもその時点のものにする。
+ *
+ * ライドするかどうかはユニットをバトルエリアに出す前に決まるので、出られるかの判定はライドした状態のサイズで行う
+ * （atwiki/page-1156 Q2: DA の S ユニットはバルジオンにライドすると L ユニットになり、龍星王の【飛竜棍・大風車】の対象から外れて出られる。
+ * page-576 カード評価: ヘルサターン総統の「ホールドしなければ出られない」も同じ）。2026-12-29 報告（?s=KNFJqY3M）: サイズを行動の後にだけ
+ * 合わせていたので、バルジオンにライドして出るときもコマンドのホールドを求めていた。
+ */
+export function withRide(state: Pick<GameState, "players">, ownerId: PlayerId, rider: CardInstance, vehicleInstanceId: string | undefined): CardInstance {
+  const { mountedOnInstanceId: _old, ...walking } = rider;
+  const p = state.players[ownerId];
+  const vehicle = vehicleInstanceId === undefined ? undefined : [...p.rush, ...p.battle].find((c) => c.instanceId === vehicleInstanceId);
+  const next: CardInstance = vehicleInstanceId === undefined ? walking : { ...walking, mountedOnInstanceId: vehicleInstanceId };
+  if (vehicle?.cardId === LARGE_RIDE_VEHICLE) {
+    // アーク・サラマンデスは自分の後処理（sizeFromSync を付けない）でサイズを合わせる。
+    if (managed(next)) return withSize(next, "L");
+    return next.sizeOverride === undefined ? { ...next, sizeOverride: "L" } : next;
+  }
+  // バルジオンから降りた（乗り換えた）: 付けていた L を外す。ほかの条件でまだ L かどうかは後処理が決める。
+  if (next.sizeOverride === "L" && largeByRide(state, ownerId, rider)) return withSize(next, undefined);
+  return next;
 }
 
 function withSize(card: CardInstance, size: Size | undefined): CardInstance {

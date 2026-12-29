@@ -63,6 +63,7 @@ import {
   hasCommandForCardUse,
   requiredBattleEntryHolds,
 } from "./restrictions";
+import { withRide } from "./sizeSync";
 import {
   dslOperationOpensChoose,
   getDslOperationEffect,
@@ -317,7 +318,7 @@ export function buildBattleEntryPayment(
 ): PendingCommandPayment | null {
   // ライドして出るときは、ライドした状態で出られるか・いくつホールドするかを見る（move_to_battle と同じ）。
   if (vehicleInstanceId && (unit.mountedOnInstanceId || rideOff || !canRiderMountVehicle(state, playerId, unit, vehicleInstanceId))) return null;
-  const entering = vehicleInstanceId ? { ...unit, mountedOnInstanceId: vehicleInstanceId } : unit;
+  const entering = vehicleInstanceId ? withRide(state, playerId, unit, vehicleInstanceId) : unit;
   const needs = getBattleEntryPaymentNeeds(state, playerId, entering);
   if (!needs) return null;
 
@@ -1514,7 +1515,7 @@ export function isResolveCommandPaymentLegal(
     const unit = resolved.state.players[pending.playerId].rush.find(
       (c) => c.instanceId === pending.sourceInstanceId,
     );
-    const entering = unit && cont.vehicleInstanceId ? { ...unit, mountedOnInstanceId: cont.vehicleInstanceId } : unit;
+    const entering = unit && cont.vehicleInstanceId ? withRide(resolved.state, pending.playerId, unit, cont.vehicleInstanceId) : unit;
     if (entering && !canMoveUnitToBattle(resolved.state, pending.playerId, entering, "rush")) return false;
   }
   if (cont.type === "play_operation") {
