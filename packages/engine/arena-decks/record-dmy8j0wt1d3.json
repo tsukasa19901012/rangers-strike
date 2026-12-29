@@ -1,0 +1,79 @@
+{
+  "id": "record-dmy8j0wt1d3",
+  "name": "対戦記録のデッキ（激気・守護獣プテラノドン・ゲキブルー）",
+  "source": "本番の対戦記録 custom:dmy8j0wt1d3",
+  "entries": [
+    {
+      "cardId": "PR-017",
+      "count": 1
+    },
+    {
+      "cardId": "PR-021",
+      "count": 3
+    },
+    {
+      "cardId": "RS-039",
+      "count": 3
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-342",
+      "count": 3
+    },
+    {
+      "cardId": "RS-424",
+      "count": 3
+    },
+    {
+      "cardId": "RS-425",
+      "count": 1
+    },
+    {
+      "cardId": "RS-427",
+      "count": 2
+    },
+    {
+      "cardId": "RS-428",
+      "count": 3
+    },
+    {
+      "cardId": "RS-479",
+      "count": 1
+    },
+    {
+      "cardId": "RS-498",
+      "count": 3
+    },
+    {
+      "cardId": "RS-499",
+      "count": 3
+    },
+    {
+      "cardId": "RS-500",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-012",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-057",
+      "count": 2
+    },
+    {
+      "cardId": "XP-023",
+      "count": 1
+    }
+  ]
+}
