@@ -10,87 +10,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { pickCpuAction } from "../ai/index";
-import { act, attack, canSkip, choiceIds, deckCards, enter, inst, pick, resolveAll, skip, spOf, st, zoneOf } from "../cardSpec/RS6-411-431.helpers";
-import { attackUntilRegister, cardIn, legal, returnAll } from "../cardSpec/RK9-169-189.helpers";
+import { act, canSkip, choiceIds, deckCards, enter, inst, pick, resolveAll, skip, st, zoneOf } from "../cardSpec/XG1-041-060.helpers";
+import { DOWN, enemyReturns, LAW, MIRROR_WORLD, RESIDENT_PICK_BOARDS, SECOND, stackedOn, UP } from "../testing/residentPickBoards";
 import type { CardInstance, GameState, PlayerState } from "../types/game";
 import { allCards } from "./allTriggers";
 
-const LAW = "RS-256"; // 闇の戒律（離れるとき、重ねたカードはすべて捨札）
-const MIRROR_WORLD = "RK-016"; // ミラーワールド（離れるとき、重ねたカードはすべて手札）
-const UP = "TST-UNIT-0:up";
-const DOWN = "TST-UNIT-2:down";
-const SECOND = "TST-UNIT-2:down2";
-
-const stackedOn = (id: string): CardInstance => ({
-  ...inst(id, "op"),
-  stackedCards: [inst("TST-UNIT-0", "up"), { ...inst("TST-UNIT-2", "down"), faceDown: true }, { ...inst("TST-UNIT-2", "down2"), faceDown: true }],
-});
 const under = (s: GameState) => (s.players.player1.operation[0]?.stackedCards ?? []).map((c) => c.instanceId);
-
-type Driver = {
-  /** player1 の常駐置き場に operation を置いて、そのカードの選択が開いたところまで進める。 */
-  open: (operation: CardInstance[]) => GameState;
-  to: "discard" | "hand";
-  /** 選んだ（捨てた）ときの効果が行われたか。 */
-  done?: (s: GameState) => boolean;
-};
-
-/** 敵軍（player2）のスタートフェイズに、敵軍 S ユニットを units 体戻す。 */
-const enemyReturns = (operation: CardInstance[], units: number, cyclops = 1) =>
-  returnAll(
-    st({
-      activePlayer: "player2",
-      phase: "start",
-      player1: { deck: deckCards(3), rush: Array.from({ length: cyclops }, (_, i) => inst("RS-417", `cy${i}`)), operation },
-      player2: { battle: Array.from({ length: units }, (_, i) => inst("TST-UNIT-0", `e${i}`)), deck: deckCards(5, "e") },
-    }),
-    "player2",
-  );
-
-const DRIVERS: Record<string, Driver> = {
-  "RS-417": { open: (operation) => enemyReturns(operation, 1), to: "discard", done: (s) => zoneOf(s, "player2", "TST-UNIT-0:e0") === "discard" },
-  "RS-414": {
-    open: (operation) =>
-      attack(
-        st({
-          activePlayer: "player2",
-          player1: { deck: deckCards(3), battle: [inst("RS-414", "me")], operation },
-          player2: { battle: [inst("TST-UNIT-7", "atk")], deck: deckCards(3, "e") },
-        }),
-        "TST-UNIT-7:atk",
-        "RS-414:me",
-        "player2",
-      ),
-    to: "discard",
-    done: (s) => zoneOf(s, "player1", "RS-414:me") === "battle",
-  },
-  "RS-418": {
-    open: (operation) =>
-      enter(
-        st({
-          activePlayer: "player2",
-          player1: { deck: deckCards(3), battle: [inst("RS-418", "me")], operation },
-          player2: { battle: [inst("TST-UNIT-0", "e1")], rush: [inst("RS-341", "gb")], deck: deckCards(3, "e") },
-        }),
-        "RS-341:gb",
-        "player2",
-      ),
-    to: "discard",
-    done: (s) => spOf(s, "player2", "RS-341:gb") === 0,
-  },
-  "RK-157": {
-    open: (operation) => returnAll(st({ phase: "start", player1: { deck: deckCards(3), battle: [inst("RK-157", "me")], operation }, player2: { deck: deckCards(3, "e") } })),
-    to: "hand",
-  },
-  "RK-184": {
-    open: (operation) => {
-      const s = attackUntilRegister({ battle: [inst("RK-184", "me")], operation }, "RK-184:me");
-      return act(s, legal(s).find((a) => a.type === "use_register" && a.playerId === "player1")!);
-    },
-    to: "discard",
-    done: (s) => !cardIn(s, "player1", "RK-184:me")?.commandHeld,
-  },
-};
 
 /** 重ねたカードを選べることを、ほかの見張り・カード別スペックで確かめているカード。 */
 const CHECKED_ELSEWHERE = [
@@ -111,10 +36,10 @@ const NOT_A_PICK = [
 describe("常駐置き場からカードを選ぶ効果は、常駐に重ねたカードも選べる", () => {
   it("文面に「常駐置き場…選」とあるカードは、すべてどれかの一覧にある", () => {
     const found = allCards.filter((d) => /常駐置き場[^。]{0,60}選/.test((d.text ?? "").normalize("NFKC"))).map((d) => d.id);
-    expect(found.sort()).toEqual([...Object.keys(DRIVERS), ...CHECKED_ELSEWHERE, ...NOT_A_PICK].sort());
+    expect(found.sort()).toEqual([...Object.keys(RESIDENT_PICK_BOARDS), ...CHECKED_ELSEWHERE, ...NOT_A_PICK].sort());
   });
 
-  for (const [id, driver] of Object.entries(DRIVERS)) {
+  for (const [id, driver] of Object.entries(RESIDENT_PICK_BOARDS)) {
     describe(id, () => {
       const open = (operation = [stackedOn(LAW)]) => driver.open(operation);
 
@@ -170,7 +95,7 @@ describe("常駐置き場からカードを選ぶ効果は、常駐に重ねた�
   }
 
   it("RS-417: 常駐1枚に2枚重ねた「常駐置き場の3枚」を1枚ずつ捨札にして、戻った3体をすべて撃破できる（faq-card-6 RS-417 Q3）", () => {
-    const law: CardInstance = { ...inst(LAW, "op"), stackedCards: [{ ...inst("TST-UNIT-2", "down"), faceDown: true }, { ...inst("TST-UNIT-2", "down2"), faceDown: true }] };
+    const law: CardInstance = { ...inst(LAW, "op"), stackedCards: stackedOn(LAW).stackedCards!.slice(1) };
     let s = enemyReturns([law], 3);
     for (const x of [DOWN, SECOND, `${LAW}:op`]) {
       expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-417");
