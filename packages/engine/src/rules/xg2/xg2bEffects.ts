@@ -845,7 +845,7 @@ xg2Hook("afterAction", (_before, after) => {
   for (const { ownerId, card } of saimaTrees(after)) {
     const bps = saimaTreeBps(next, ownerId, card.instanceId);
     if (!bps) continue;
-    // RS-527 バルジオンにライドしている間は BP によらず L ユニット（rules/sizeSync.ts）。
+    // バルジオン（2nd）にライドしている間は BP によらず L ユニット（rules/sizeSync.ts）。
     const large = largeByRide(next, ownerId, card) || (bps.asS >= 8000 && bps.asL >= 8000);
     if (large && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
     else if (!large && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;

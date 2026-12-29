@@ -526,7 +526,7 @@ export function syncXg6ArkSize(state: GameState): GameState {
   let next = state;
   for (const pid of ["player1", "player2"] as const) {
     for (const c of fieldCards(next, pid).filter((x) => isCard(x.cardId, "XG6-053"))) {
-      // RS-527 バルジオンにライドしている間は、ほかのユニットによらず L ユニット（rules/sizeSync.ts）。
+      // バルジオン（2nd）にライドしている間は、ほかのユニットによらず L ユニット（rules/sizeSync.ts）。
       const large = xg6ArkIsLarge(next, pid, c) || largeByRide(next, pid, c);
       if (large && c.sizeOverride !== "L") next = patchField(next, pid, c.instanceId, { sizeOverride: "L" });
       else if (!large && c.sizeOverride === "L") next = patchField(next, pid, c.instanceId, { sizeOverride: undefined });
