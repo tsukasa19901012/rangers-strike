@@ -64,7 +64,6 @@ import {
   countReleasedCommands,
   mustEnterBattleBeforePhaseEnd,
 } from "../rules/restrictions";
-import { withRide } from "../rules/sizeSync";
 import { canInitiateShironLight, isRushOfCard, isShironLightRushTarget, withoutShironRushDecision } from "../rules/shironLight";
 import {
   canActivateResidentOperation,
@@ -80,6 +79,7 @@ import {
   isResolveCommandPaymentLegal,
   buildEffectHoldPayment,
   getBattleEntryPaymentNeeds,
+  rideEntryPaymentNeeds,
   needsEffectHoldPayment,
   validatePaymentSelection,
 } from "../rules/commandPayment";
@@ -2622,7 +2622,7 @@ function getLegalActionsCore(state: GameState): GameAction[] {
             // ホールドしてライドして出られる（2026-12-20 報告 ?s=MQy9aX8c: ヘルサターン総統がいるとバルジオンにライドして出られなかった）。
             !rider.mountedOnInstanceId &&
             canRiderMountVehicle(state, playerId, rider, vehicle.instanceId) &&
-            getBattleEntryPaymentNeeds(state, playerId, withRide(state, playerId, rider, vehicle.instanceId))
+            rideEntryPaymentNeeds(state, playerId, rider, vehicle.instanceId)
           ) {
             actions.push({
               type: "initiate_command_payment",

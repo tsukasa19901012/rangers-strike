@@ -6,7 +6,6 @@
  * - `openXg6OnHandRush`: XG6-046【ゲキジョウバン】（手札からラッシュしたとき。rules/onRushUnitEffects.ts）。
  * - `applyXg6OnBattleStart`: XG6-051【人間への絶望】（バトルするとき。core/applyAction.ts のアタックの宣言）。
  * - `openXg6OnCharged`: XG6-060 の※（コマンドゾーンに置かれたとき。core/applyAction.ts の charge_command）。
- * - `syncXg6ArkSize`: XG6-053 の※（L ユニットになる。rules/xg6/xg6bEffects.ts の後処理から）。
  * - 起動（rules/xg6/xg6Common.ts の XG6_ACTIVATIONS）: XG6-047（捨札から）・XG6-048【鏡像の戦士】（手札・捨札から）・
  *   XG6-061【ベンダーモード】・XG6-064【要塞能力】。
  * - ターンを終えるとき（XG6_TURN_END）: XG6-046 で出したユニットの捨札・XG6-062【グラビトン攻撃】。
@@ -518,30 +517,9 @@ export function applyXg6OnBattleStart(state: GameState, battle: PendingBattle): 
 
 // ---------------------------------------------------------------------------
 // XG6-053 仮面ライダーアーク
-// ※「これ以外のユニットがSユニットだけなら、これはLユニットになり、BP+2000される。」（サイズは行動の後に合わせる。BP は rules/xg6/xg6Fields.ts）
+// ※「これ以外のユニットがSユニットだけなら、これはLユニットになり、BP+2000される。」（サイズは rules/sizeSync.ts syncArkSizes。BP は rules/xg6/xg6Fields.ts）
 // 【ゴー・トゥー・ヘル！】「自軍ターン中、これがバトルエリアに出たとき、これがLユニットなら、次の効果を発動する→敵軍バトルエリアからSユニットを
 //  1体選び、持ち主のパワーゾーンにダメージにして置く。」（atwiki/page-2295）
-
-export function syncXg6ArkSize(state: GameState): GameState {
-  let next = state;
-  for (const pid of ["player1", "player2"] as const) {
-    for (const c of fieldCards(next, pid).filter((x) => isCard(x.cardId, "XG6-053"))) {
-      // バルジオン（2nd）にライドしている間は、ほかのユニットによらず L ユニット（rules/sizeSync.ts）。
-      const large = xg6ArkIsLarge(next, pid, c) || largeByRide(next, pid, c);
-      if (large && c.sizeOverride !== "L") next = patchField(next, pid, c.instanceId, { sizeOverride: "L" });
-      else if (!large && c.sizeOverride === "L") next = patchField(next, pid, c.instanceId, { sizeOverride: undefined });
-    }
-  }
-  return next;
-}
-
-function patchField(state: GameState, playerId: PlayerId, instanceId: string, patch: Partial<CardInstance>): GameState {
-  return patchPlayer(state, playerId, (p) => ({
-    ...p,
-    battle: p.battle.map((c) => (c.instanceId === instanceId ? { ...c, ...patch } : c)),
-    rush: p.rush.map((c) => (c.instanceId === instanceId ? { ...c, ...patch } : c)),
-  }));
-}
 
 const GO_TO_HELL = "xg6053_go_to_hell";
 

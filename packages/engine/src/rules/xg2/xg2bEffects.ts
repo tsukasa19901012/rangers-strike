@@ -16,7 +16,7 @@ import { resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { patchPlayer } from "../playerPatches";
 import { type LoopConflict, registerLoopDetector } from "../loopPriority";
 import { saimaLoopKey } from "../hellSaturn";
-import { largeByRide } from "../sizeSync";
+import { largeByRide, saimaTreeBps, saimaTrees, syncSaimaTreeSizes } from "../sizeSync";
 import { unitFeatures } from "../addedFeatures";
 import { exileFieldUnit } from "../fieldLeaveQueue";
 import { grantSp1ToBattleUnit, hasBattleNcEffect, markBattleNcEffect } from "../namedUnitEffects";
@@ -812,46 +812,7 @@ registerXg2Keyword("XG2-029::saima_tree", noop("xg2_029:unit_destroyed"));
 // サラマンデスを優先すれば「BPがそのままの S ユニット」（総統の効果を受けない。rules/hellSaturn.ts。atwiki/page-1798 カード評価）。
 // 「BP+3000され、SP1を得ているLユニット」のように両方を適用することはない（Q2）。
 
-function withFieldSize(state: GameState, ownerId: PlayerId, instanceId: string, size: "L" | undefined): { state: GameState; card?: CardInstance } {
-  let card: CardInstance | undefined;
-  const next = patchPlayer(state, ownerId, (p) => {
-    const patch = (cards: CardInstance[]) =>
-      cards.map((c) => {
-        if (c.instanceId !== instanceId) return c;
-        card = { ...c, sizeOverride: size };
-        return card;
-      });
-    return { ...p, rush: patch(p.rush), battle: patch(p.battle) };
-  });
-  return { state: next, card };
-}
-
-/** S ユニットとしての BP と L ユニットとしての BP。 */
-function saimaTreeBps(state: GameState, ownerId: PlayerId, instanceId: string): { asS: number; asL: number } | undefined {
-  const s = withFieldSize(state, ownerId, instanceId, undefined);
-  const l = withFieldSize(state, ownerId, instanceId, "L");
-  if (!s.card || !l.card) return undefined;
-  return { asS: effectiveBp(s.state, ownerId, s.card), asL: effectiveBp(l.state, ownerId, l.card) };
-}
-
-function saimaTrees(state: GameState): Array<{ ownerId: PlayerId; card: CardInstance }> {
-  return (["player1", "player2"] as const).flatMap((ownerId) =>
-    fieldUnits(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "XG2-029")).map((card) => ({ ownerId, card })),
-  );
-}
-
-xg2Hook("afterAction", (_before, after) => {
-  let next = after;
-  for (const { ownerId, card } of saimaTrees(after)) {
-    const bps = saimaTreeBps(next, ownerId, card.instanceId);
-    if (!bps) continue;
-    // バルジオン（2nd）にライドしている間は BP によらず L ユニット（rules/sizeSync.ts）。
-    const large = largeByRide(next, ownerId, card) || (bps.asS >= 8000 && bps.asL >= 8000);
-    if (large && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
-    else if (!large && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;
-  }
-  return next;
-});
+xg2Hook("afterAction", (_before, after) => syncSaimaTreeSizes(after));
 
 registerLoopDetector((state) => {
   const out: LoopConflict[] = [];

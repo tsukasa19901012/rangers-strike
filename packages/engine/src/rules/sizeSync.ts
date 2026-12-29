@@ -19,11 +19,12 @@
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
-import { getDefinition, unitSizeOf } from "../core/catalog";
+import { effectiveBp, getDefinition, unitSizeOf } from "../core/catalog";
 import { zubaanIsLarge } from "./legend1/set6NamedEffectsB";
 import { hasBecomesLAbility, regenGiantLarge } from "./legend1/set8NamedEffectsB";
 import { ridingVehicleCardId } from "./legend1/set8NamedEffectsA";
 import { urzardJPowerConflict, xg3SizeNow } from "./xg3/xg3Fields";
+import { xg6ArkIsLarge } from "./xg6/xg6Fields";
 
 type Size = "S" | "M" | "L";
 
@@ -96,7 +97,8 @@ function hasRegenGiantText(state: GameState, cardId: string): boolean {
   return hit;
 }
 
-export function syncConditionalSizes(state: GameState): GameState {
+/** midAction: 行動の途中で呼ぶとき。場を離れたカードの記録は、「撃破したユニットがLユニットだったなら」等が見るので行動の終わりまで残す。 */
+export function syncConditionalSizes(state: GameState, midAction = false): GameState {
   let next = state;
   for (const pid of ["player1", "player2"] as const) {
     const player = next.players[pid];
@@ -115,11 +117,88 @@ export function syncConditionalSizes(state: GameState): GameState {
       });
       if (changed) patched = { ...(patched ?? player), [zone]: out };
     }
-    for (const zone of ["hand", "deck", "discard", "power", "command"] as const) {
+    for (const zone of midAction ? [] : (["hand", "deck", "discard", "power", "command"] as const)) {
       if (!player[zone].some((c) => c.sizeFromSync)) continue;
       patched = { ...(patched ?? player), [zone]: player[zone].map((c) => (c.sizeFromSync ? withSize(c, undefined) : c)) };
     }
     if (patched) next = { ...next, players: { ...next.players, [pid]: patched } };
   }
   return next;
+}
+
+/** 両軍の場のユニットの1体の sizeOverride を変える（undefined なら外す）。 */
+function withFieldSize(state: GameState, ownerId: PlayerId, instanceId: string, size: "L" | undefined): { state: GameState; card?: CardInstance } {
+  let card: CardInstance | undefined;
+  const p = state.players[ownerId];
+  const patch = (cards: CardInstance[]) =>
+    cards.map((c) => {
+      if (c.instanceId !== instanceId) return c;
+      card = { ...c, sizeOverride: size };
+      return card;
+    });
+  const player = { ...p, rush: patch(p.rush), battle: patch(p.battle) };
+  return { state: { ...state, players: { ...state.players, [ownerId]: player } }, card };
+}
+
+function fieldUnitsNamed(state: GameState, cardId: string): Array<{ ownerId: PlayerId; card: CardInstance }> {
+  return (["player1", "player2"] as const).flatMap((ownerId) => {
+    const p = state.players[ownerId];
+    return [...p.battle, ...p.rush].filter((c) => isSameCardIdentity(c.cardId, cardId)).map((card) => ({ ownerId, card }));
+  });
+}
+
+/** XG6-053 仮面ライダーアーク「※これ以外のユニットがSユニットだけなら、これはLユニットになり」のサイズを合わせる。 */
+export function syncArkSizes(state: GameState): GameState {
+  let next = state;
+  for (const { ownerId, card } of fieldUnitsNamed(state, "XG6-053")) {
+    // バルジオンにライドしている間は、ほかのユニットによらず L ユニット。
+    const large = xg6ArkIsLarge(next, ownerId, card) || largeByRide(next, ownerId, card);
+    if (large && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
+    else if (!large && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;
+  }
+  return next;
+}
+
+/** XG2-029 幽魔王サラマンデスの S ユニットとしての BP と L ユニットとしての BP。 */
+export function saimaTreeBps(state: GameState, ownerId: PlayerId, instanceId: string): { asS: number; asL: number } | undefined {
+  const s = withFieldSize(state, ownerId, instanceId, undefined);
+  const l = withFieldSize(state, ownerId, instanceId, "L");
+  if (!s.card || !l.card) return undefined;
+  return { asS: effectiveBp(s.state, ownerId, s.card), asL: effectiveBp(l.state, ownerId, l.card) };
+}
+
+export const saimaTrees = (state: GameState) => fieldUnitsNamed(state, "XG2-029");
+
+/** XG2-029【災魔ツリー】「BP8000以上のとき、Lユニットになり」のサイズを合わせる（ループの扱いは rules/xg2/xg2bEffects.ts）。 */
+export function syncSaimaTreeSizes(state: GameState): GameState {
+  let next = state;
+  for (const { ownerId, card } of saimaTrees(state)) {
+    const bps = saimaTreeBps(next, ownerId, card.instanceId);
+    if (!bps) continue;
+    // バルジオンにライドしている間は BP によらず L ユニット。
+    const large = largeByRide(next, ownerId, card) || (bps.asS >= 8000 && bps.asL >= 8000);
+    if (large && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
+    else if (!large && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;
+  }
+  return next;
+}
+
+/**
+ * 条件・ライドで決まるサイズをすべて、いまの盤面に合わせる。変わらなければ同じ state を返す。
+ *
+ * サイズは場のカードに書いておくので、同じ行動の中で条件が変わったあと（ユニットが出た・離れた・ライドした）に、サイズを見る効果を
+ * 処理する前に呼ぶ。行動の終わりの後処理だけでは、その間の効果が変わる前のサイズを見る（2026-12-29 報告 ?s=KNFJqY3M の横展開）。
+ */
+export function settleUnitSizes(state: GameState): GameState {
+  return syncArkSizes(syncConditionalSizes(syncSaimaTreeSizes(state), true));
+}
+
+/** unit をビークルにライドさせて出すときの盤面とカード（出られるか・何をホールドするかの判定に使う）。盤面のほうもライドした状態にする。 */
+export function rideEntryView(state: GameState, ownerId: PlayerId, unit: CardInstance, vehicleInstanceId: string): { state: GameState; unit: CardInstance } {
+  const p = state.players[ownerId];
+  const riding = withRide(state, ownerId, unit, vehicleInstanceId);
+  const swap = (cards: CardInstance[]) => cards.map((c) => (c.instanceId === unit.instanceId ? riding : c));
+  const next = settleUnitSizes({ ...state, players: { ...state.players, [ownerId]: { ...p, rush: swap(p.rush), battle: swap(p.battle) } } });
+  const q = next.players[ownerId];
+  return { state: next, unit: [...q.rush, ...q.battle].find((c) => c.instanceId === unit.instanceId) ?? riding };
 }

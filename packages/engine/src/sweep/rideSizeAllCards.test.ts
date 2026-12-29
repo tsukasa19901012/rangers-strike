@@ -97,7 +97,8 @@ describe("ライドで L ユニットになるユニットは、出るときも 
       expect(rides(accel), "XG4-062").toBe(true);
       expect(paysToRide(accel), "XG4-062 pay").toBe(false);
 
-      if (!kibaRides(d)) return;
+      // XG6-053 アークはほかが S ユニットだけなら、XG2-029 サラマンデスは炎の騎馬の BP+1500 で BP8000 になるので、どちらも L ユニット（sizeTiming.cards.test.ts）。
+      if (!kibaRides(d) || d.id === "XG6-053" || d.id === "XG2-029") return;
       // 対照: ライドしても S ユニットのままのビークルでは、制限を受ける。
       const kiba = board({ rush: [mk(d.id, "rider"), mk(KIBA, "v"), mk(SATURN, "hs")], released: 1 });
       expect(rides(kiba), "RS-492 × RS-364").toBe(false);

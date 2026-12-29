@@ -92,8 +92,7 @@ import {
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
 import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
-import { syncConditionalSizes, withRide } from "../rules/sizeSync";
-import { syncXg6ArkSize } from "../rules/xg6/xg6cEffects";
+import { rideEntryView, settleUnitSizes, syncConditionalSizes, withRide } from "../rules/sizeSync";
 import { beginBattlePhase, resumeBattlePhaseStart } from "../rules/battlePhaseStart";
 import { openBlueMoonSlash, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
@@ -1217,11 +1216,6 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
 }
 
 /** applyAction の入れ子の深さ（外側の呼び出しだけで行う後処理のため）。 */
-/** 条件・ライドで決まるサイズを、行動の途中で場のカードに合わせる（ふつうは行動の後処理で合わせる。rules/sizeSync.ts・XG6-053）。 */
-function settleUnitSizes(state: GameState): GameState {
-  return syncXg6ArkSize(syncConditionalSizes(state));
-}
-
 let applyActionDepth = 0;
 // 効果を解決するイベントの処理（Listener）ごとに、その処理の結果をその効果の行に書く（log/effectResult.ts noteListenerResult）。
 registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome, epoch, seq) => noteListenerResult(before, outcome, epoch, seq) });
@@ -1430,7 +1424,8 @@ function applyActionWithRng(
     result = { ...result, state: { ...result.state, definitions: state.definitions } };
   }
   // ルール: R-ZONE-04, R-HOLD-02 — エリアを離れたカードの付加情報はどの経路で移動しても消える。
-  let next = clearRegisterHoldOffField(result.state);
+  // 条件つきのサイズ（「Lユニットがあれば、これはLユニットになる」等）は、このあとの誘発・選択の処理より先に、いまの盤面に合わせる。
+  let next = settleUnitSizes(clearRegisterHoldOffField(result.state));
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
   next = dropRk9HachiMarksOffField(dropUnitTurnMarksOffField(next));
   // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
@@ -3202,14 +3197,14 @@ function applyActionCore(
       if (sakanamaru) return ok(sakanamaru, buildSimpleLogEntry(playerId, "battle_entry_reaction_pending"));
 
       // ライドして出るときは、ライドした状態で出られるかを判定する（例: RS-290 の対象外になる。atwiki/page-474 Q3）。
-      const enteringCard = action.vehicleInstanceId
-        ? withRide(state, playerId, found.card, action.vehicleInstanceId)
-        : found.card;
-      if (!canMoveUnitToBattle(state, playerId, enteringCard, "rush")) {
+      const entering = action.vehicleInstanceId
+        ? rideEntryView(state, playerId, found.card, action.vehicleInstanceId)
+        : { state, unit: found.card };
+      if (!canMoveUnitToBattle(entering.state, playerId, entering.unit, "rush")) {
         return fail("cannot_enter_battle");
       }
 
-      const entryHoldsRequired = requiredBattleEntryHolds(state, playerId, enteringCard);
+      const entryHoldsRequired = requiredBattleEntryHolds(entering.state, playerId, entering.unit);
       if (
         entryHoldsRequired > 0 &&
         countHeldCommands(player) < entryHoldsRequired
@@ -3246,9 +3241,6 @@ function applyActionCore(
           return fail("illegal_action");
         }
         battleCard = withRide(state, playerId, found.card, action.vehicleInstanceId);
-        if (!canMoveUnitToBattle(state, playerId, battleCard, "rush")) {
-          return fail("cannot_enter_battle");
-        }
         // RS-381 ガレオパルサー「自軍コマンドを1つホールドすれば、ＲＣを持っていなくてもライドできる」（atwiki/page-522）。
         const vehicleCard = findInZone(player, "rush", action.vehicleInstanceId)?.card;
         if (vehicleCard && rideNeedsCommandHold(state, found.card, vehicleCard.cardId)) {
@@ -3290,9 +3282,6 @@ function applyActionCore(
         ...state,
         ...updatePlayer(state, playerId, nextPlayer),
       };
-
-      // ライドでサイズが変わったら（RS-527 バルジオン）、ほかのユニットのサイズ（「Lユニットがあれば」等）も「出たとき」の前に合わせる。
-      if (battleCard.sizeOverride !== found.card.sizeOverride) nextState = settleUnitSizes(nextState);
 
       const combo = emitUnitEnteredBattleEffects(
         nextState,

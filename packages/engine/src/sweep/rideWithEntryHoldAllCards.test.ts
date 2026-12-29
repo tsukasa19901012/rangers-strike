@@ -25,7 +25,7 @@ import type { GameAction } from "../types/actions";
 import { applyAction } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
 import { canRiderMountVehicle } from "../keywords/ride";
-import { getBattleEntryPaymentNeeds } from "../rules/commandPayment";
+import { rideEntryPaymentNeeds } from "../rules/commandPayment";
 import { all, base, plainOperations, real } from "./rushBoard";
 
 const cats = (d: CardDefinition) => (Array.isArray(d.category) ? d.category : [d.category]) as string[];
@@ -95,7 +95,7 @@ for (const rider of OWN) {
   const vehicle = vehicleFor(rider, false);
   if (!vehicle) continue;
   const s = board(rider, vehicle, {});
-  const needs = getBattleEntryPaymentNeeds(s, "player1", { ...s.players.player1.rush[0]!, mountedOnInstanceId: "vehicle" });
+  const needs = rideEntryPaymentNeeds(s, "player1", s.players.player1.rush[0]!, "vehicle");
   if (needs) CASES.push({ rider, vehicle, hellSaturn: false, holds: needs.totalNeeded });
 }
 // ヘルサターン総統の効果を受ける DA の S ユニット（自身の※を持たないもの）× 炎の騎馬（RS-492。ライドしても S ユニットのまま）
@@ -104,7 +104,7 @@ const DA_S = all.filter((d) => real(d) && d.type === "unit" && d.size === "S" &&
 for (const rider of DA_S) {
   const s = board(rider, KIBA, { hellSaturn: true });
   if (!canRiderMountVehicle(s, "player1", s.players.player1.rush[0]!, "vehicle")) continue;
-  const needs = getBattleEntryPaymentNeeds(s, "player1", { ...s.players.player1.rush[0]!, mountedOnInstanceId: "vehicle" });
+  const needs = rideEntryPaymentNeeds(s, "player1", s.players.player1.rush[0]!, "vehicle");
   if (needs) CASES.push({ rider, vehicle: KIBA, hellSaturn: true, holds: needs.totalNeeded });
 }
 

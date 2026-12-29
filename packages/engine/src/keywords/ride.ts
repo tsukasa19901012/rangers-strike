@@ -8,7 +8,7 @@ import { unitFeatures } from "../rules/addedFeatures";
 import { findInZone } from "../core/helpers";
 import { updatePlayer } from "../core/helpers";
 import { canMoveUnitToBattle } from "../rules/restrictions";
-import { withRide } from "../rules/sizeSync";
+import { rideEntryView, withRide } from "../rules/sizeSync";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { hasKamenRiderTitle } from "../rules/rk/rk1Features";
 import { rk8BlocksMount } from "../rules/rk/rk8UnitEffects";
@@ -351,7 +351,8 @@ export function attachRideForBattleEntry(
 ): CardInstance {
   const attached = attachRideIfEligible(state, playerId, rider, rideOff);
   if (rideOff || !attached.mountedOnInstanceId) return attached;
-  if (!canMoveUnitToBattle(state, playerId, attached, "rush")) {
+  const riding = rideEntryView(state, playerId, rider, attached.mountedOnInstanceId);
+  if (!canMoveUnitToBattle(riding.state, playerId, riding.unit, "rush")) {
     return rider;
   }
   return attached;
@@ -372,8 +373,8 @@ export function canMountRideIntoBattle(
   if (!canRiderMountVehicle(state, playerId, riderFound.card, vehicleInstanceId)) {
     return false;
   }
-  const mounted = withRide(state, playerId, riderFound.card, vehicleInstanceId);
-  return canMoveUnitToBattle(state, playerId, mounted, "rush");
+  const riding = rideEntryView(state, playerId, riderFound.card, vehicleInstanceId);
+  return canMoveUnitToBattle(riding.state, playerId, riding.unit, "rush");
 }
 
 /** ラッシュ上でユニットをビークルにライド（チェイス等の内部用。通常のライドはバトル進入時）。 */

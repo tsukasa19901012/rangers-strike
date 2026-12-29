@@ -7,6 +7,7 @@ import type { RushEffectOutcome } from "../rules/rushEffects";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
 import { openRushCounterWindow } from "../rules/rushEffects";
 import { applyPassiveRushTriggers, runDeferredOtherRushSteps } from "../rules/onRushUnitEffects";
+import { settleUnitSizes } from "../rules/sizeSync";
 import { markRushedThisTurn } from "../rules/turnModifiers";
 import { buildUnitRushedEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
@@ -25,6 +26,8 @@ export function emitUnitRushedAndFinalize(
   phasePlayerId: PlayerId,
   options: { silent?: boolean; viaEffect?: boolean } = {},
 ): RushEffectOutcome & { counterPending: boolean } {
+  // ラッシュで場のユニットが変わったので、「Lユニットがあれば、これはLユニットになる」等のサイズを効果の処理の前に合わせる。
+  state = settleUnitSizes(state);
   const rusher = state.players[rusherPlayerId];
   const found = findInZone(rusher, "rush", rushedInstanceId);
   if (!found) {
