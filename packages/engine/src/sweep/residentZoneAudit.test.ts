@@ -14,7 +14,7 @@ import { applyAction } from "../core/applyAction";
 import { captureCardBaseline, findCardConservationViolations } from "../core/cardConservation";
 import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import { pickCpuAction } from "../ai/index";
-import { act, canSkip, choiceIds, confirm, deckCards, enter, inst, ncAt, pick, rcAt, resolveAll, st, tryAct, zoneOf } from "../cardSpec/XG1-041-060.helpers";
+import { act, canSkip, choiceIds, confirm, deckCards, enter, inst, ncAt, pick, rcAt, resolveAll, spOf, st, tryAct, zoneOf } from "../cardSpec/XG1-041-060.helpers";
 import { DOWN, enemyReturns, LAW, RESIDENT_PICK_BOARDS, SECOND, stackedOn, UP } from "../testing/residentPickBoards";
 import { yieldToEventLoop } from "../testing/yieldToEventLoop";
 import type { CardInstance, GameState } from "../types/game";
@@ -106,6 +106,25 @@ describe("5枚 × 全部の常駐オペレーション × 選ぶカード", () =
     const s = pick(RESIDENT_PICK_BOARDS["RS-414"]!.open([stackedOn("RS-435")]), "RS-435:op");
     expect(s.pendingEffectChoice?.sourceCardId === "RS-435" || zoneOf(resolveAll(s), "player1", "RS-414:me") === "discard").toBe(true);
   });
+});
+
+it("RS-418: アカレッド【ソウル降臨】で発動する NC を無効にするときも、重ねたカードを選べる（faq-card-6 RS-421 Q5）", () => {
+  const entered = enter(
+    st({
+      activePlayer: "player2",
+      player1: { battle: [inst("RS-418", "me")], operation: [stackedOn(LAW)], deck: deckCards(3) },
+      player2: { rush: [inst("RS-421", "ak")], command: [{ ...inst("RS-099", "hr"), commandHeld: false }], deck: deckCards(3, "e") },
+    }),
+    "RS-421:ak",
+    "player2",
+  );
+  const pay = getLegalActions(entered).find((a) => a.type === "initiate_command_payment" && a.sourceInstanceId === "RS-421:ak");
+  let s = pay ? act(act(entered, pay), { type: "resolve_command_payment", playerId: "player2", commandInstanceIds: ["RS-099:hr"] }) : pick(entered, "RS-099:hr");
+  expect(s.pendingEffectChoice?.sourceCardId).toBe("RS-418");
+  expect([...choiceIds(s)].sort()).toEqual([`${LAW}:op`, ...PICKS].sort());
+  s = resolveAll(pick(s, DOWN));
+  expect(count(s, "discard", DOWN)).toBe(1);
+  expect(spOf(s, "player2", "RS-421:ak")).toBe(0);
 });
 
 describe("常駐しているオペレーションを選ぶカードは、重ねたカードを候補にしない", () => {
