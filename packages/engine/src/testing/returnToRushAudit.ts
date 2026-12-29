@@ -56,7 +56,9 @@ const isScarlet = (c: PendingEffectChoice | undefined, unitId?: string): boolean
   c?.effectId === CYCLOPS_SCARLET_EFFECT_ID && (!unitId || c.sourceInstanceId === unitId) && !!c.processedInstanceIds?.includes(CYCLOPS.instanceId);
 
 /** 待っている選択の印・テストの見張り用の印など、進み具合ではないもの。 */
-const NOT_PROGRESS = new Set(["waitingFrom", "refreshOnOpen", "endTurnReturnPlayerId", "turnStartedBy", "pendingBattleToRushPhasePlayerId", "effectStack"]);
+const NOT_PROGRESS = new Set(["waitingFrom", "refreshOnOpen", "endTurnReturnPlayerId", "turnStartedBy", "pendingBattleToRushPhasePlayerId", "effectStack", "hasReturnedBattleThisStart"]);
+/** スタートフェイズの戻しがまだ残っているか（残りが戻せないユニットだけなら済んでいる。rules/startPhase.ts）。 */
+const canStillReturn = (s: GameState): boolean => !windowOpen(s) && getLegalActions(s).some((a) => a.type === "return_all_battle_to_rush");
 
 /** 足したカードを除いた、ゲームの進み具合（サイクロプスを見送ったあとが、足さないときと同じかを比べる）。 */
 function progress(s: GameState): string {
@@ -104,10 +106,20 @@ export function returnToRushProblems(before: GameState, action: GameAction, afte
       }
       s = skipped.state;
     }
+    // スタートフェイズの戻しは、発動した所で止まる。解決したら、残りのユニットも戻す（もう一度同じ操作）。
+    for (let i = 0; action.type === "return_all_battle_to_rush" && i < 10 && s.phase === "start" && !windowOpen(s) && !s.players[owner].hasReturnedBattleThisStart; i++) {
+      let next = applyAction(s, { type: "return_all_battle_to_rush", playerId: owner });
+      while (next.ok && isScarlet(next.state.pendingEffectChoice)) next = applyAction(next.state, { type: "skip_effect_choice", playerId: next.state.pendingEffectChoice!.playerId });
+      if (!next.ok) break;
+      s = next.state;
+    }
     // 「ターンを終えるとき」の確認のあと、ターンを渡すのが次の操作になる効果がある（RK-095）。そこまで進めて比べる。
     const end = after.turn < s.turn && after.phase === "end" && !windowOpen(after) ? getLegalActions(after).find((a) => a.type === "end_phase") : undefined;
     const plain = end ? applyAction(after, end) : undefined;
     const expected = plain?.ok ? plain.state : after;
+    // 効果の循環で優先する側を選んである盤面（RS-558 と XG6-053 のサイズ等）は、2体の間でサイクロプスを解決すると循環がほどけるので比べない。
+    if (before.loopPriority) continue;
+    if (canStillReturn(s) !== canStillReturn(expected)) problems.push(`${card.cardId} が戻り、敵軍の冥府神サイクロプスを見送ると、残りのユニットを戻す所がいないときと違う`);
     if (progress(s) !== progress(expected)) problems.push(`${firstDifference(progress(s), progress(expected))} ${card.cardId} が戻り、敵軍の冥府神サイクロプスを見送ると、いないときと違う盤面になる（${action.type}）`);
   }
   return problems;

@@ -26,10 +26,15 @@ import { blockedByOtherPrompt } from "./rm/rm1Effects";
 import { xg1cBattleToRush } from "./xg1/xg1cEffects";
 import { xg1eBattleToRush } from "./xg1/xg1eEffects";
 import { applyXg2BattleToRush, isXg2BattleToRushTrigger } from "./xg2/xg2Effects";
+import { xg3eBattleToRush } from "./xg3/xg3eEffects";
+import { xg4bBattleToRush } from "./xg4/xg4bEffects";
+import { xg4cBattleToRush } from "./xg4/xg4cEffects";
+import { isSameVehicleTextIdentity } from "./xg6/xg6dFields";
 import { isXg7BattleToRushTrigger, tryXg7BattleToRush } from "./xg7/xg7Effects";
+import { isUnitNow } from "./unitNow";
 import { noteReturnHandled, returnHandled } from "./zoneTransits";
 
-/** 「これがバトルエリアからラッシュエリアに戻るとき」の効果を持つカードか（XG3-098・XG4-027・XG4-050 はそれぞれの後処理で開く）。 */
+/** 「これがバトルエリアからラッシュエリアに戻るとき」の効果を持つカードか。 */
 export function hasOwnReturnEffect(card: CardInstance): boolean {
   return (
     !!activeNamedEffect(card, "falcon_claw") ||
@@ -46,7 +51,12 @@ export function hasOwnReturnEffect(card: CardInstance): boolean {
     // XG1-100 ロボコン【お手伝いロボット】（rules/xg1/xg1eEffects.ts）。
     isSameCardIdentity(card.cardId, "XG1-100") ||
     // XG2-048 仮面ライダースーパー1・RH【レーダーアイ】（rules/xg2/xg2cEffects.ts）。
-    isXg2BattleToRushTrigger(card)
+    isXg2BattleToRushTrigger(card) ||
+    // XG3-098 ロボタック【ジシャックチェンジ】（rules/xg3/xg3eEffects.ts）。
+    isSameCardIdentity(card.cardId, "XG3-098") ||
+    // XG4-027 スカーペット【魔法の絨毯】・XG4-050 ロボイザー【後部バルカン砲】（rules/xg4）。
+    isSameVehicleTextIdentity(card.cardId, "XG4-027") ||
+    isSameVehicleTextIdentity(card.cardId, "XG4-050")
   );
 }
 
@@ -64,6 +74,9 @@ export function openOwnReturnEffect(state: GameState, ownerId: PlayerId, card: C
     xg1cBattleToRush,
     xg1eBattleToRush,
     applyXg2BattleToRush,
+    xg3eBattleToRush,
+    xg4bBattleToRush,
+    xg4cBattleToRush,
   ];
   let next = state;
   for (const open of effects) {
@@ -123,7 +136,7 @@ export function settleReturnsToRush(before: GameState, after: GameState): GameSt
     if (ids.length === 0) continue;
     next = openReturnTriggers(next, ownerId, ids, phasePlayerId);
     // RS-441【コサックダンス】（自軍ユニットが戻るたび。効果の側でもう開いていれば開かない）。
-    const undanced = ids.filter((id) => !returnHandled(next, "return_dance", id));
+    const undanced = ids.filter((id) => !returnHandled(next, "return_dance", id) && next.players[ownerId].rush.some((c) => c.instanceId === id && isUnitNow(next, ownerId, c)));
     next = afterUnitsReturnedToRush(next, ownerId, undanced, phasePlayerId);
   }
   // 「ターンを終えるとき」に戻した: 誘発を解決し終えたら、残りの「ターンを終えるとき」へ進む（core/applyAction.ts withEndPhaseAutoFinalize）。
