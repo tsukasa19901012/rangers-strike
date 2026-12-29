@@ -26,6 +26,8 @@ const byId = (id: string) => all.find((d) => d.id === id)!;
 const sUnits = all.filter((d) => real(d) && d.type === "unit" && d.size === "S");
 /** 自分をホールドする効果ではなく、ホールド状態のユニットを見る効果のカード。 */
 const READS_HELD = ["RK-115", "XG2-081"];
+/** 先に使うと、ウエイクアップ！自身（XG4-068）か、それでホールドする自軍 S ユニット（RM-033）が場を離れてしまうカード。 */
+const TAKES_AWAY = ["XG4-068", "RM-033"];
 const SELF_HOLD_TEXT = /バトルエリアに出たとき、(これ|このユニット)をホールドしてもよい/;
 
 const card = (cardId: string, instanceId: string, extra: Partial<CardInstance> = {}): CardInstance => ({ instanceId, cardId, ...extra });
@@ -148,11 +150,18 @@ describe("ウエイクアップ！でリリースしてから、出たユニッ�
     const same = (id: string) => byId(id).name + byId(id).text;
     const listed = new Set(WAKE_UP_FIRST_CARD_IDS.map(same));
     expect(fromText.filter((id) => !listed.has(same(id)))).toEqual([]);
-    // 一覧にあって文面にないものは、見せたカードのその効果を使う RK-314 と、ホールド状態のユニットを見る2枚だけ。
-    expect(WAKE_UP_FIRST_CARD_IDS.filter((id) => !SELF_HOLD_TEXT.test(byId(id).text ?? "")).sort()).toEqual(["RK-314", ...READS_HELD].sort());
+    // 一覧にあって文面にないものは、見せたカードのその効果を使う RK-314 と、別の理由で先に開く4枚だけ。
+    expect(WAKE_UP_FIRST_CARD_IDS.filter((id) => !SELF_HOLD_TEXT.test(byId(id).text ?? "")).sort()).toEqual(["RK-314", ...READS_HELD, ...TAKES_AWAY].sort());
   });
 
-  for (const id of WAKE_UP_FIRST_CARD_IDS.filter((x) => !READS_HELD.includes(x))) {
+  it.each(TAKES_AWAY)("%s: ウエイクアップ！が自身の効果より先に開き、リリースした後に自身の効果も使える", (id) => {
+    const woken = run(byId(id), { held: true, wakes: 1 }, ["use"]);
+    expect(woken.opened[0]).toBe(WAKE);
+    expect(woken.opened.some((x) => x.startsWith(`${id}:`))).toBe(true);
+    expect(woken.me?.commandHeld ?? false).toBe(false);
+  });
+
+  for (const id of WAKE_UP_FIRST_CARD_IDS.filter((x) => !READS_HELD.includes(x) && !TAKES_AWAY.includes(x))) {
     const unit = byId(id);
     describe(`${id} ${unit.name}`, () => {
       it("リリースすると、リリース状態で出たときと同じ効果が同じ結果になる", () => {

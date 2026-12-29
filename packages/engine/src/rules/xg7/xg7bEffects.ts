@@ -3,6 +3,8 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts の共通部品を使う。
  */
+import { noteHeldCommandOp, registerCommandOpOffer } from "../commandOpReoffer";
+import { openBeforeEntry } from "../xg4/xg4bEffects";
 import { commandsHeldToUse } from "../heldToUse";
 import { battleNeighbors } from "../battleLine";
 import { fieldNamedTextLive } from "../namedTextLive";
@@ -443,13 +445,19 @@ CHOICE_RESOLVERS[HEADER_EFFECT_ID] = (state, playerId, instanceId) => {
 
 function openHeaderFromCommand(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
   if (!cardNameContains(cardName(state.definitions, card.cardId), "ゴセイ")) return state;
-  if (headerCandidates(state, playerId).length === 0) return state;
   let next = state;
-  for (const cz of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG7-030") && !c.commandHeld)) {
-    next = openAfter(next, selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: cz.instanceId }, "XG7-030", HEADER_COMMAND_EFFECT_ID, [cz.instanceId], true));
+  for (const cz of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG7-030"))) {
+    // ホールド状態なら記録だけする（同じときに働く効果でリリースされたら、そのときに開く。rules/commandOpReoffer.ts）。
+    if (cz.commandHeld) next = noteHeldCommandOp(next, playerId, cz.instanceId);
+    else if (headerCandidates(state, playerId).length > 0) next = openAfter(next, headerCommandChoice(state, playerId, cz.instanceId));
   }
   return next;
 }
+const headerCommandChoice = (state: GameState, playerId: PlayerId, opInstanceId: string) =>
+  selectOne({ playerId, phasePlayerId: turnPlayerOf(state), sourceInstanceId: opInstanceId }, "XG7-030", HEADER_COMMAND_EFFECT_ID, [opInstanceId], true);
+registerCommandOpOffer("XG7-030", (state, playerId, opInstanceId) =>
+  headerCandidates(state, playerId).length === 0 ? state : openBeforeEntry(state, playerId, headerCommandChoice(state, playerId, opInstanceId)),
+);
 
 CHOICE_RESOLVERS[HEADER_COMMAND_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

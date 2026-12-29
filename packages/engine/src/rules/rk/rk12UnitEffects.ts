@@ -842,12 +842,13 @@ function openWakeUp(state: GameState, playerId: PlayerId, entries: { choice: Pen
  *   カード評価「ウエイクアップ！などでリリースしなければいけない／併用すれば再利用も可能」）。RK-314 は見せたカードのその効果を使う。
  * - RK-115【エンドオブワールド】: ホールド状態の S ユニット（ホールド状態で出た自身も）をすべて撃破する。
  * - XG2-081【俺の必殺技・ディケイドバージョン】: 自軍ラッシュエリアのホールド状態の S ユニットを選ぶ（ウエイクアップ！でホールドしたものも選べる）。
+ * - XG4-068【トリガーマグナム】・RM-033【戦闘技術の習得】: 先に使うと、自身や、ウエイクアップ！でホールドする自軍 S ユニットが場を離れてしまう。
  * 「これをホールドしてもよい」のカードに漏れがないことは sweep/wakeUpFirstAllCards.test.ts がカタログの文面と突き合わせる。
  */
 export const WAKE_UP_FIRST_CARD_IDS = [
   "RK-237", "RK-245", "RK-246", "RK-312", "RK-313", "RK-314", "RK-321", "RK-322",
   "XG1-072", "XG1-075", "XG2-050", "XG3-072", "XG5-049", "XG5-077",
-  "RK-115", "XG2-081",
+  "RK-115", "XG2-081", "XG4-068", "RM-033",
 ] as const;
 
 function wakesUpFirst(card: Pick<CardInstance, "cardId">): boolean {
