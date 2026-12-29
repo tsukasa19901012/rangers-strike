@@ -1,6 +1,6 @@
 {
   "id": "record-dmy73rmdem4",
-  "name": "対戦記録のデッキ（デネブ・タイガーレンジャー・プロバイダーベース）",
+  "name": "対戦記録のデッキ（デネブ・タイガーレンジャー・ブルーレーサー）",
   "source": "本番の対戦記録 custom:dmy73rmdem4",
   "entries": [
     {
@@ -9,6 +9,10 @@
     },
     {
       "cardId": "RS-041",
+      "count": 3
+    },
+    {
+      "cardId": "RS-048",
       "count": 3
     },
     {
@@ -32,10 +36,6 @@
       "count": 3
     },
     {
-      "cardId": "RS-508",
-      "count": 2
-    },
-    {
       "cardId": "RS-607",
       "count": 3
     },
@@ -49,11 +49,11 @@
     },
     {
       "cardId": "RS-643",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-644",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-688",
@@ -61,7 +61,7 @@
     },
     {
       "cardId": "XG6-059",
-      "count": 2
+      "count": 3
     }
   ]
 }
