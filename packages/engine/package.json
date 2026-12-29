@@ -21,7 +21,7 @@
     "test:sim:monkey": "vitest run src/monkey.test.ts src/rkBkMonkey.test.ts --no-file-parallelism",
     "test:sim:vehicle": "vitest run src/sweep/vehicleNotUnitFocused src/sweep/vehicleNotUnitMonkey.test.ts",
     "test:sim:cards": "vitest run src/sweep/traitSourceRest.bp src/sweep/traitSourceRest.category src/sweep/traitSourceRest.features src/sweep/traitSourceRest.size src/sweep/effectDurationRest src/sweep/neighborRidingRest src/sweep/zoneTransitsRest",
-    "test:sim:triggers": "vitest run src/sweep/allTriggersRest src/sweep/droppedUnitsTurnRest src/sweep/simultaneousChoicesRest",
+    "test:sim:triggers": "vitest run src/sweep/allTriggersRest src/sweep/droppedUnitsTurnRest src/sweep/simultaneousChoicesRest src/sweep/rushTriggerOnceRest",
     "test:sim:coverage": "vitest run src/sweep/coverageRest. src/sweep/resistTieOrderRest src/sweep/rushWaysRest",
     "test:sim:sources": "vitest run src/sweep/traitSourceRest.sp src/sweep/traitSourceRest.twin",
     "test:sim:cpu": "vitest run src/sweep/coverageCpuRest",

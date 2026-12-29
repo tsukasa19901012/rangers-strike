@@ -1236,7 +1236,14 @@ export type PendingEffectChoice = {
     instanceId: string;
     zone: "rush" | "battle";
     viaEffect?: boolean;
+    /** 手札からのラッシュ（RK-208【迎撃の毒矢】・XG7-059【ゲームスタート……】・XG6-046【ゲキジョウバン】・XG7-054 ◎2）。 */
+    fromHandRush?: boolean;
   };
+  /**
+   * 「ラッシュしたとき」を実行する前の窓（RK-208・XG7-059）を、RS-124 超電子レーダーとの処理の順を決めたあとで開いた。窓のあとの続きで、
+   * もう一度順を聞いたりレーダーを2回処理したりしないための記録（rules/onRushUnitEffects.ts）。
+   */
+  rushOrderDecided?: "super_radar_first" | "self_first";
   /**
    * 「～してもよい」の任意効果を行うかどうかの確認（kind "confirm"）。confirm_effect_choice で行い、
    * skip_effect_choice で行わない。行うときの処理は rules/optionalEffects.ts の登録先。
@@ -1928,6 +1935,7 @@ export type EffectRushTrigger = {
     cardId: string;
     zone: "rush" | "battle";
     viaEffect: boolean;
+    fromHandRush?: boolean;
   };
 };
 

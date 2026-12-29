@@ -554,7 +554,7 @@ export function openXg7cBeforeOnRush(state: GameState, ownerId: PlayerId, instan
 function continueGameStart(state: GameState, pending: PendingEffectChoice, ownerId: PlayerId, target: string, nullified: boolean): GameState {
   const resume = xg7GameStartResume(pending.xg7Meta?.tags?.[0]);
   if (resume) return nullified ? state : resume(state, ownerId, target, pending.phasePlayerId);
-  return runRk10OnRush(state, ownerId, target, pending.phasePlayerId, nullified);
+  return runRk10OnRush(state, ownerId, target, pending.phasePlayerId, nullified, pending.rushOrderDecided);
 }
 
 CHOICE_RESOLVERS[GAME_START_EFFECT_ID] = (state, playerId, instanceId) => {

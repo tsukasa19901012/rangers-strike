@@ -27,7 +27,7 @@ import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKey
 import { buildLogEntry } from "../../log/formatLog";
 import { cardNotSelectableByOpponent, isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { RK14_BLOOD_VESSEL_RULE, cardHasMorphKeyword } from "../../keywords/battleKeywords";
-import { finalizeEffectRush } from "../../events/emitUnitRushed";
+import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { applyConfirmEffectChoice, openEffectChoice, requestDrawFromDeck } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
@@ -383,7 +383,9 @@ CHOICE_RESOLVERS[GADORU_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, "RK-275", `${GADORU_PICK_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (next.players[enemyId].deck.length === 0) return { state: proceed(finalizeRushed(next, enemyId, instanceId, pending.phasePlayerId), pending), log };
   return {
-    state: openNext(next, pending, {
+    // 出したユニットの「ラッシュしたとき」は、相手がパワーゾーンに置くかを決めたあとで処理する（下の finalizeRushed）。ここで「場に出たユニット」
+    // として処理すると2回発動していた（2026-12-30）。
+    state: openNext(markFieldEntryHandled(next, [instanceId]), pending, {
       ...pending,
       playerId: enemyId,
       effectId: GADORU_POWER_EFFECT_ID,

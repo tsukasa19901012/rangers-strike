@@ -198,8 +198,8 @@ describe("RS-124 超電子レーダー: 同じときに S ユニットが何体�
       const rest = answerAll(s, "player1");
       const returned = [...(order === "super_radar" ? [A] : []), ...rest.returned];
       expect(rest.s.players.player1.rush.map((c) => c.instanceId)).toEqual(["SPEC-RED:r"]);
-      // 置き換えで出たユニットの「ラッシュしたとき」は、いま2回処理されている（この件とは別）。ここでは、選ばずに戻る分がないことを見る。
-      expect(returned.length).toBeGreaterThanOrEqual(2);
+      // ゴーカイレッドの分と、置き換えで出たユニットの分で、ちょうど2枚（2026-12-30 まで、置き換えの分が2回だった）。
+      expect(returned).toHaveLength(2);
       expect(handIds(rest.s).sort()).toEqual([...returned].sort());
       expect(rest.s.effectRushTriggerQueue ?? []).toEqual([]);
     });

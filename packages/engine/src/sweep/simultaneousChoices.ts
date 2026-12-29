@@ -14,7 +14,7 @@ import type { GameState, PlayerId } from "../types/game";
 import { runAllWays, type Way } from "./allTriggers";
 import { mk, type Probe, type Tweak } from "./effectBoard";
 
-export type Partner = { id: string; owner: PlayerId; zone: "rush" | "battle" | "operation" | "hand" };
+export type Partner = { id: string; owner: PlayerId; zone: "rush" | "battle" | "operation" | "hand" | "power" };
 const at = (id: string, owner: PlayerId, zone: Partner["zone"]): Partner => ({ id, owner, zone });
 
 /** 同じきっかけで選択を開く相手役。C の並び順（NC）と自軍のユニットの数え方が変わらない置き方を選んである。 */
