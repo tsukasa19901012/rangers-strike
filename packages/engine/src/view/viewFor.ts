@@ -201,6 +201,8 @@ export function visibleCardIds(state: GameState, viewer: PlayerId): Set<string> 
     if (card) cardIds.add(card.cardId);
   }
   for (const notice of revealNotices(state)) if (noticeVisibleTo(notice, viewer)) for (const card of notice.cards) cardIds.add(card.cardId);
+  // 捨札にする常駐を選ぶ間（rules/residentDiscardPick.ts）、使うと宣言した常駐はまだ手札にあるが、相手にも分かる。
+  if (state.pendingEffectChoice?.residentPlaceMeta) cardIds.add(state.pendingEffectChoice.sourceCardId);
   return cardIds;
 }
 
