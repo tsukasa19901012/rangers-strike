@@ -280,6 +280,16 @@ function resolveOnRushInBattleArea(state: GameState, head: EffectRushTrigger): R
   };
 }
 
+/**
+ * カードの処理の途中でバトルエリアに置いたユニット（XG6-005【マジカルショータイム】の置き換え）の「ラッシュしたとき」を、その場で行う。
+ * 「ラッシュされたとき」の窓は、そのカードの処理のあとで開く。ラッシュした記録を付けるので、アクションの後処理（core/applyAction.ts
+ * settleEffectRushes）では行わない（自身の「ラッシュしたとき」を別に行うと2回働く。2026-12-30）。
+ */
+export function rushIntoBattleArea(state: GameState, rusherPlayerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): RushEffectOutcome {
+  const marked = { ...state, ...updatePlayer(state, rusherPlayerId, markRushedThisTurn(state.players[rusherPlayerId], instanceId)) };
+  return resolveOnRushInBattleArea(marked, { rusherPlayerId, instanceId, phasePlayerId, battleEntry: true });
+}
+
 /** 積まれた効果ラッシュの誘発を、操作待ちが無い間だけ順に処理する。 */
 export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
   let nextState = state;
