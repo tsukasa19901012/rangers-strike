@@ -1,0 +1,67 @@
+{
+  "id": "record-dmy8uigsqdu",
+  "name": "対戦記録のデッキ（サイクロン号・トライチェイサー・仮面ライダーファイズ）",
+  "source": "本番の対戦記録 custom:dmy8uigsqdu",
+  "entries": [
+    {
+      "cardId": "RK-024",
+      "count": 3
+    },
+    {
+      "cardId": "RK-030",
+      "count": 3
+    },
+    {
+      "cardId": "RK-064",
+      "count": 3
+    },
+    {
+      "cardId": "RK-274",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-685",
+      "count": 3
+    },
+    {
+      "cardId": "RS-689",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-056",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-060",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-044",
+      "count": 2
+    }
+  ]
+}

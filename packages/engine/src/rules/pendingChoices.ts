@@ -89,7 +89,7 @@ import type {
   SeabedDrawMeta,
 } from "../types/game";
 import { clearCostWindow, satisfyCostWindow } from "../core/costWindow";
-import { unitOnlySize, cardName, cardCategories, effectiveBp, getDefinition, parsePowerCost, unitBp, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
+import { isPermanentOperation, unitOnlySize, cardName, cardCategories, effectiveBp, getDefinition, parsePowerCost, unitBp, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
 import { withSpBecomes } from "./fractionalSp";
 import {
   applyDiscoDanceReturnFemaleSToRush,
@@ -2045,7 +2045,7 @@ export function finishSiteTransportDeck(state: GameState, pending: PendingEffect
   return { ...state, ...updatePlayer(state, pending.playerId, { ...player, deck: shuffleDeck(player.deck) }) };
 }
 
-/** RS-411: 山札からDA常駐OPを常駐置き場へ。 */
+/** RS-411: 山札からDA常駐OPを常駐置き場へ（選んだあとの配置は rules/residentByEffect.ts）。 */
 export function startOnRushDeckResidentChoice(
   state: GameState,
   params: {
@@ -2060,11 +2060,8 @@ export function startOnRushDeckResidentChoice(
   const valid = player.deck
     .filter((c) => {
       const def = getDefinition(state.definitions, c.cardId);
-      return (
-        def?.type === "operation" &&
-        def.category === "DA" &&
-        (def.tags?.includes("常駐") || def.text?.includes("※常駐"))
-      );
+      // 「※常駐」と書かず「常駐（…）」と書くカード（RS-071 ヒドラー兵の卵）も常駐オペレーション。以前は選べなかった。
+      return isPermanentOperation(def) && [def!.category].flat().includes("DA");
     })
     .map((c) => c.instanceId);
   if (valid.length === 0) return player.deck.length > 0 ? openDeckLookShuffled(state, params, params.sourceCardId) : null;
@@ -5768,27 +5765,11 @@ export function applyEffectChoiceSelect(
           deck: shuffleDeck([...rest, ...deckTail]),
           battle: [...player.battle, kept],
         };
-      } else if (pending.unitDestination === "operation") {
-        // 「自軍山札から…常駐オペレーションのカードを1枚選び、自軍常駐置き場に配置してもよい。（すでに配置されている
-        // 自軍常駐オペレーションは捨札にしてから配置する）その後、山札をシャッフルする」（RS-411【今は俺が戒律だ】）。
-        nextPlayer = {
-          ...player,
-          deck: shuffleDeck([...rest, ...deckTail]),
-          discard: [...player.discard, ...player.operation],
-          operation: [kept],
-        };
       } else if (pending.unitDestination === "rush") {
         nextPlayer = {
           ...player,
           deck: shuffleDeck([...rest, ...deckTail]),
           rush: [...player.rush, kept],
-        };
-      } else if (pending.effectId === "hagada") {
-        nextPlayer = {
-          ...player,
-          deck: shuffleDeck(deckTail),
-          operation: [{ ...kept, commandHeld: false }],
-          discard: [...player.discard, ...player.operation, ...rest],
         };
       } else {
         nextPlayer = {

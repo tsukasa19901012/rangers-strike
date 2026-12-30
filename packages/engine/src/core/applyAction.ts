@@ -35,6 +35,7 @@ import { rk11IsHandSubstitute } from "../rules/rk/rk11Fields";
 import { rk12PlacesHeldOnRush } from "../rules/rk/rk12Fields";
 import { tryFormationDeployOnRush } from "../rules/formationDeploy";
 import { GORGOM_EFFECT_ID, openRk12GorgomWindow, trackRk12UnitHolds } from "../rules/rk/rk12UnitEffects";
+import { openResidentDiscardPick, RESIDENT_DISCARD_PICK_EFFECT_ID } from "../rules/residentDiscardPick";
 import { xg1dTrackHandDiscards } from "../rules/xg1/xg1dEffects";
 import { isXg1eAttackedChoice, openXg1eAttacked, resolveXg1eAttacked, skipXg1eAttacked, xg1eAfterAction } from "../rules/xg1/xg1eEffects";
 import { applyRk13AfterAction } from "../rules/rk/rk13UnitEffects";
@@ -1240,6 +1241,12 @@ let historyTracking = false;
 setEffectScopeDisabled(() => activeSearchCache() !== null && !historyTracking);
 setEffectScopeEpoch(currentShuffleEpoch);
 
+/** オペレーションの効果を実行する前の選択（使うカードはまだ手札）: RK-251 ゴルゴムの仕業・捨札にする自軍常駐。 */
+function isBeforeOperationChoice(state: GameState): boolean {
+  const effectId = state.pendingEffectChoice?.effectId;
+  return effectId === GORGOM_EFFECT_ID || effectId === RESIDENT_DISCARD_PICK_EFFECT_ID;
+}
+
 /**
  * RS-325【マジチケット】で、仮に手札に移したコマンドゾーンのオペレーションを play_operation で使う。
  * 実際には手札から使用していないので、XG7-054 ◎2「次に自分が手札から使用するカード」の軽減は受けず、記録も消えない
@@ -1515,6 +1522,14 @@ function applyActionWithRng(
       ? { ...resumed.state, rk12GorgomPassedOp: undefined }
       : { ...next, rk12ResumeOperation: undefined, rk12GorgomPassedOp: undefined };
   }
+  // 新しい常駐を置くために捨札にする常駐を選び終わった: 常駐オペレーションの使用を続ける（rules/residentDiscardPick.ts）。
+  if (next.residentDiscardPick?.resume && !next.pendingEffectChoice) {
+    const { resume: op, ...pick } = next.residentDiscardPick;
+    const viaTicket = next.magiTicketPending?.staged === true && next.magiTicketPending.instanceId === op.instanceId;
+    const picked: GameState = { ...next, residentDiscardPick: pick };
+    const resumed = viaTicket ? playMagiTicketOperation(picked, op) : applyAction(picked, { type: "play_operation", ...op }, { trustLegality: true });
+    next = { ...(resumed.ok ? resumed.state : next), residentDiscardPick: undefined };
+  }
   // RK-036 ライアの支払いの後に割り込んだ【プロジェットカノン】が終わったら、カウンターの使用を続ける（faq-rider-1 RK-008 Q2）。
   if (next.rk2RaiaResumeCounter && !next.pendingEffectChoice) {
     const rc = next.rk2RaiaResumeCounter;
@@ -1553,8 +1568,8 @@ function applyActionWithRng(
     const f = next.formationDeployResume;
     next = tryFormationDeployOnRush({ ...next, formationDeployResume: undefined }, f.playerId, f.instanceId, f.phasePlayerId).state;
   }
-  // RS-325【マジチケット】で使ったオペレーションへのゴルゴムの仕業の選択が済んだら、使用の途中の状態を片付ける。
-  if (next.magiTicketPending?.staged && next.pendingEffectChoice?.effectId !== GORGOM_EFFECT_ID && !next.rk12ResumeOperation) {
+  // RS-325【マジチケット】で使ったオペレーションの、効果の実行前の選択（isBeforeOperationChoice）が済んだら、使用の途中の状態を片付ける。
+  if (next.magiTicketPending?.staged && !isBeforeOperationChoice(next) && !next.rk12ResumeOperation && !next.residentDiscardPick) {
     const ticket = next.magiTicketPending;
     next = finishMagiTicketStaging({ ...next, magiTicketPending: undefined }, ticket.playerId, ticket.instanceId);
   }
@@ -2549,9 +2564,9 @@ function applyActionCore(
       });
       if (!played.ok) return played;
       const log = buildLogEntry(playerId, "named_effect", "RS-325", state.definitions, "maji_chiketto");
-      // 相手が RK-251 ゴルゴムの仕業を使うかを選ぶ間は、使用の途中（カードは仮に手札）のまま待つ。選んだ後に後処理で片付ける
+      // 相手が RK-251 ゴルゴムの仕業を使うかを選ぶ間と、捨札にする自軍常駐を選ぶ間は、使用の途中（カードは仮に手札）のまま待つ。選んだ後に後処理で片付ける
       // （無効にされて捨札になるときも「かわりに」を選べる。atwiki/page-485 Q7）。
-      if (played.state.pendingEffectChoice?.effectId === GORGOM_EFFECT_ID) {
+      if (isBeforeOperationChoice(played.state)) {
         return ok({ ...played.state, magiTicketPending: { playerId, instanceId: action.instanceId, staged: true } }, log);
       }
       return ok(finishMagiTicketStaging(played.state, playerId, action.instanceId), log);
@@ -2599,6 +2614,16 @@ function applyActionCore(
       // XP-021 等の必要パワーの減少（rules/promo/promoHooks.ts）。
       const cost = Math.max(0, parsePowerCost(definition.powerCost) - promoOperationCostReduction(state, playerId, definition.id));
       if (!payPowerCost(state, playerId, cost)) return fail("insufficient_power");
+      const isPermanent = isPermanentCard(state.definitions, found.card.cardId);
+      // どちらの常駐を残してもよいときは、捨札にする1枚を選んでから配置する（rules/residentDiscardPick.ts）。
+      if (isPermanent) {
+        const pick = openResidentDiscardPick(
+          state,
+          { playerId, instanceId: action.instanceId, targetInstanceId: action.targetInstanceId, extraInstanceId: action.extraInstanceId },
+          found.card.cardId,
+        );
+        if (pick) return ok(pick, buildLogEntry(playerId, "play_operation", found.card.cardId, state.definitions));
+      }
       // XG7-054 ◎2（次に手札から使うカードの必要パワー-3）は、手札からオペレーションを使ったら消える（rules/xg7/xg7Effects.ts）。
       state = consumeXg7NextCardCost(state, playerId);
 
@@ -2661,9 +2686,8 @@ function applyActionCore(
         );
       }
 
-      const isPermanent = isPermanentCard(state.definitions, found.card.cardId);
       if (isPermanent) {
-        nextState = placePermanentOperation(nextState, playerId, found.card);
+        nextState = placePermanentOperation(nextState, playerId, found.card, state.residentDiscardPick?.discardInstanceId);
         nextState = applyResidentOpOnPlace(
           nextState,
           playerId,
