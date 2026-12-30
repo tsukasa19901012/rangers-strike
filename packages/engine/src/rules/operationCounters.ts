@@ -1,4 +1,4 @@
-import { isSameCardIdentity } from "@rangers-strike/cards";
+import { isSameCardIdentity, type CardDefinition } from "@rangers-strike/cards";
 import { leaveAlreadyCleared, passHeldLeave } from "./leaveHoldState";
 import { dropDestroyedFromChoices } from "./battleDestroyStep";
 import { shuffleCards } from "../core/deckShuffle";
@@ -77,11 +77,10 @@ import {
   effectiveBp,
   getDefinition,
   hasHeldCommandForCategories,
-  hasOperationEffect,
   hasReleasedCommandForCategories,
   parsePowerCost,
 } from "../core/catalog";
-import { countReleasedCommands, hasCommandForCardUse } from "./restrictions";
+import { countReleasedCommands, hasCommandForCardUse, prismPowerCovers } from "./restrictions";
 import { findInZone, leaveCommandZone, opponent, performDeckDraws, removeAt, takeFromDeckTop, turnPlayerOf, updatePlayer } from "../core/helpers";
 import { drawToDiscardFromDeck } from "./pendingChoices";
 import { emitUnitLeftZoneAndResolve } from "../events/emitUnitLeftZone";
@@ -139,7 +138,7 @@ import {
   sanitizeUnitLeavingField,
 } from "../keywords";
 import { findFieldInstanceByKeyword } from "../dsl/fieldKeywords";
-import { openCityGuardiansSubstitute } from "./legend1/set5NamedEffectsA";
+import { openCityGuardiansSubstitute, operationPaymentCategories } from "./legend1/set5NamedEffectsA";
 import { sharesCardName } from "../core/cardNames";
 
 function findUnitInRushOrBattle(
@@ -335,14 +334,16 @@ export function canAffordCounterPower(
   return canPlayOperationExceptCommandHold(state, playerId, ctx.definition);
 }
 
-export function canPayCounterCategoryHold(
-  player: GameState["players"][PlayerId],
-  definitions: GameState["definitions"],
-  categories: Category[],
-): boolean {
-  if (categories.length === 0) return true;
+function canPayCounterCategoryHold(state: GameState, playerId: PlayerId, definition: CardDefinition): boolean {
+  const player = state.players[playerId];
+  const definitions = state.definitions;
+  const printed = cardCategories(definition);
+  if (printed.length === 0) return true;
+  // RS-292【虎の子大秘術】「手札からオペレーションカードを使用するためにホールドするコマンドは、使用するカードと同じカテゴリの
+  // コマンドでなくてもよい」— カウンターも手札から使用するオペレーションカード。
+  const categories = operationPaymentCategories(state, playerId, definition);
   // RK-036 仮面ライダーライア【運命への反抗】: 同じカテゴリのカードを自軍コマンドゾーンから捨札にして使える（rules/rk/rk2UnitEffects.ts）。
-  if (rk2RaiaDiscardCandidates(player, definitions, categories).length > 0) return true;
+  if (rk2RaiaDiscardCandidates(player, definitions, printed).length > 0) return true;
   // リード（XG7-055 ※リードET 等）を持つ場のユニットも、カウンターを使うためのコマンドとしてホールドできる（R-KW-READ-01・
   // atwiki/page-2250 A2）。単色なら、コマンドゾーンにそのカテゴリがなくてもよい（R-KW-CALL-01 補足）。以前はここで見ておらず、
   // 場のリードしか払えるものがないと「ラッシュされたとき」の窓が開かなかった（atwiki/page-198 Q1）。
@@ -352,12 +353,8 @@ export function canPayCounterCategoryHold(
   ) {
     return true;
   }
-  if (!allCategoriesExistInCommandZone(player, definitions, categories)) return false;
-  if (hasReleasedCommandForCategories(player, definitions, categories)) return true;
-  return (
-    hasOperationEffect(player, "prism_power", definitions) &&
-    countReleasedCommands(player) >= 2
-  );
+  if (prismPowerCovers(player, definitions, categories) && countReleasedCommands(player) >= 2) return true;
+  return hasReleasedCommandForCategories(player, definitions, categories);
 }
 
 export function canInitiateCounterCategoryPayment(
@@ -375,14 +372,10 @@ export function canInitiateCounterCategoryPayment(
     return false;
   }
 
-  const categories = cardCategories(ctx.definition);
-  if (!canPayCounterCategoryHold(ctx.player, state.definitions, categories)) {
-    return false;
-  }
   if (isCostWindowSatisfied(ctx.player, "counter_category")) return false;
   if (canExecuteHandCounter(state, playerId, instanceId)) return false;
 
-  return canPayCounterCategoryHold(ctx.player, state.definitions, categories);
+  return canPayCounterCategoryHold(state, playerId, ctx.definition);
 }
 
 export function canExecuteHandCounter(
@@ -396,7 +389,7 @@ export function canExecuteHandCounter(
     return false;
   }
 
-  const categories = cardCategories(ctx.definition);
+  const categories = operationPaymentCategories(state, playerId, ctx.definition);
   if (categories.length === 0) return true;
 
   return (
@@ -422,10 +415,8 @@ export function canPlayHandCounter(
     return false;
   }
 
-  const categories = cardCategories(ctx.definition);
-  if (categories.length === 0) return true;
   if (canExecuteHandCounter(state, playerId, instanceId)) return true;
-  return canPayCounterCategoryHold(ctx.player, state.definitions, categories);
+  return canPayCounterCategoryHold(state, playerId, ctx.definition);
 }
 
 function discardHandCounter(

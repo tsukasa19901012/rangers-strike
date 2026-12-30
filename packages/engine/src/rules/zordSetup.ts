@@ -26,6 +26,8 @@ import { xg1HoldSubstituteAvailable } from "./xg1/xg1Fields";
 import { breakerBlocksSameNameRush } from "../keywords/battleKeywords";
 import {
   buildCategoryPayment,
+  getCategoryPaymentOptions,
+  zordPaymentContinues,
   buildMothershipHoldPayment,
   buildPartialMothershipHoldPayment,
 } from "./commandPayment";
@@ -232,7 +234,13 @@ function canFinishZordSetupMemo(
   let result = false;
   // 各解決を進めた結果は、受け付ける解決を数えたときのものを使う（同じ状態・同じ入力なので結果は同じ）。
   for (const { advanced } of listZordSetupResolveSteps(state, setup)) {
-    if (advanced.kind === "rush" || advanced.kind === "payment") { result = true; break; }
+    if (
+      (advanced.kind === "rush" && !setup.prismSubstitute) ||
+      (advanced.kind === "payment" && zordPaymentContinues(state, advanced.payment, setup.prismSubstitute ?? false))
+    ) {
+      result = true;
+      break;
+    }
     if (advanced.kind === "continue" && canFinishZordSetupMemo(state, advanced.setup, memo)) {
       result = true;
       break;
@@ -246,13 +254,32 @@ export function canBeginZordSetup(
   state: GameState,
   playerId: PlayerId,
   zordInstanceId: string,
+  prismSubstitute = false,
 ): boolean {
-  const setup = createZordSetup(state, playerId, zordInstanceId);
+  const setup = createZordSetup(state, playerId, zordInstanceId, prismSubstitute);
   if (!setup) return false;
   return canFinishZordSetup(state, setup);
 }
 
+/**
+ * prismSubstitute: カテゴリのホールドをプリズムパワーで済ませる手順（追加条件「＋」のカード。「－」のカードは、素材ごとの
+ * initiate_command_payment でプリズムパワーを選べる）。プリズムパワーで払えなければ null。
+ */
 export function createZordSetup(
+  state: GameState,
+  playerId: PlayerId,
+  zordInstanceId: string,
+  prismSubstitute = false,
+): PendingZordSetup | null {
+  const setup = createPlainZordSetup(state, playerId, zordInstanceId);
+  if (!setup || !prismSubstitute) return setup;
+  const def = getDefinition(state.definitions, setup.zordCardId);
+  if (!def || setup.direction === "down") return null;
+  const payable = getCategoryPaymentOptions(state, playerId, cardCategories(def), { perRushPayment: true })?.prismAvailable;
+  return payable ? { ...setup, prismSubstitute: true } : null;
+}
+
+function createPlainZordSetup(
   state: GameState,
   playerId: PlayerId,
   zordInstanceId: string,
@@ -771,7 +798,7 @@ function completePartialMothershipPayment(
       zordMaterialDestination: destination,
       zordMothershipHoldsPending: holdsRequired,
     },
-    false,
+    setup.prismSubstitute ?? false,
     { perRushPayment: true },
   );
   if (payment) return { kind: "payment", payment };
@@ -843,7 +870,7 @@ function completeMultiZordPayment(
       zordMaterialDestination: materialDestination,
       ...(destinations ? { zordMaterialDestinations: destinations } : {}),
     },
-    false,
+    setup.prismSubstitute ?? false,
     { perRushPayment: true },
   );
   if (payment) return { kind: "payment", payment };
@@ -922,7 +949,7 @@ function completeZordDownPayment(
       zordMaterialInstanceIds: materialInstanceIds,
       zordMaterialDestination: materialDestination,
     },
-    false,
+    setup.prismSubstitute ?? false,
     { perRushPayment: true },
   );
   if (payment) return { kind: "payment", payment };
@@ -1014,7 +1041,7 @@ function completeZordPayment(
         zordMaterialInstanceId: materialInstanceId,
         zordMaterialDestination: materialDestination,
       },
-      false,
+      setup.prismSubstitute ?? false,
       { perRushPayment: true },
     );
     if (payment) return { kind: "payment", payment };
@@ -1054,7 +1081,7 @@ function completeZordPayment(
       zordMaterialInstanceId: materialInstanceId,
       zordMaterialDestination: materialDestination,
     },
-    false,
+    setup.prismSubstitute ?? false,
     { perRushPayment: true },
   );
   if (categoryPayment) return { kind: "payment", payment: categoryPayment };

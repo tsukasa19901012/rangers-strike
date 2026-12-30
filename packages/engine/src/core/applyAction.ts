@@ -1254,6 +1254,7 @@ import {
   confirmFusionMaterialPick,
   openFusionMaterialPick,
   paymentActionForPick,
+  paysWithPrism,
   withoutFusionPickCollapse,
 } from "../rules/fusionMaterialPick";
 
@@ -1261,7 +1262,7 @@ import {
  * 合体の素材を選んで確定したあと、そのカードのラッシュを続ける（rules/fusionMaterialPick.ts）。素材はプレイヤーが選んだものだけを使う。
  * ラッシュの手順が複数あれば、ラッシュの窓（GUI のドラッグ）と同じ順（そのままラッシュ → ゾードラッシュ準備 → コマンドの支払い）で選ぶ。
  */
-function continueFusionRushAfterPick(state: GameState, playerId: PlayerId, instanceId: string): ActionResult | null {
+function continueFusionRushAfterPick(state: GameState, playerId: PlayerId, instanceId: string, prismSubstitute: boolean): ActionResult | null {
   const legal = withoutFusionPickCollapse(() => getLegalActions(state));
   const forCard = (a: GameAction) =>
     (a.type === "rush" && a.instanceId === instanceId) ||
@@ -1270,7 +1271,7 @@ function continueFusionRushAfterPick(state: GameState, playerId: PlayerId, insta
   const candidates = legal.filter((a) => (a as { playerId?: PlayerId }).playerId === playerId && forCard(a));
   const order = ["rush", "begin_zord_setup", "initiate_command_payment"];
   candidates.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
-  const chosen = candidates.find((a) => !(a as { prismSubstitute?: boolean }).prismSubstitute) ?? candidates[0];
+  const chosen = candidates.find((a) => paysWithPrism(a) === prismSubstitute) ?? candidates[0];
   if (!chosen) return null;
   return applyActionCore(state, chosen, { trustLegality: true });
 }
@@ -2255,6 +2256,7 @@ function applyActionCore(
       if (state.phase !== "rush") return fail("wrong_phase");
       const opened = openFusionMaterialPick(state, playerId, action.instanceId, {
         legal: withoutFusionPickCollapse(() => getLegalActions(state)),
+        prismSubstitute: action.prismSubstitute,
       });
       if (!opened) return fail("no_fusion_material_choice");
       return ok(opened, buildSimpleLogEntry(playerId, "pick_fusion_materials"));
@@ -2266,10 +2268,10 @@ function applyActionCore(
         const godomError = godomDeclarationError(state, playerId, action.zordInstanceId, action.godomDiscardInstanceIds);
         if (godomError) return fail(godomError);
       }
-      if (!canBeginZordSetup(state, playerId, action.zordInstanceId)) {
+      if (!canBeginZordSetup(state, playerId, action.zordInstanceId, action.prismSubstitute)) {
         return fail("cannot_begin_zord_setup");
       }
-      const created = createZordSetup(state, playerId, action.zordInstanceId);
+      const created = createZordSetup(state, playerId, action.zordInstanceId, action.prismSubstitute);
       if (!created) return fail("cannot_begin_zord_setup");
       // RS-586【魔神に不足する物】で捨札にする「戦闘員」のユニットは、最後のラッシュに引き継ぐ。
       const setup = action.godomDiscardInstanceIds ? { ...created, godomDiscardInstanceIds: action.godomDiscardInstanceIds } : created;
@@ -3923,7 +3925,7 @@ function applyActionCore(
         if (!confirmed) return fail("no_selection");
         // 効果で出すとき: 選んだ素材で、止めていた効果のラッシュを続ける（rules/effectRush.ts）。
         if (effectRush) return ok(continuePendingEffectRush(confirmed.state), buildSimpleLogEntry(playerId, "confirm_effect_choice"));
-        const rushed = continueFusionRushAfterPick(confirmed.state, playerId, confirmed.instanceId);
+        const rushed = continueFusionRushAfterPick(confirmed.state, playerId, confirmed.instanceId, confirmed.prismSubstitute);
         if (!rushed?.ok) return rushed ?? fail("cannot_rush");
         return rushed;
       }

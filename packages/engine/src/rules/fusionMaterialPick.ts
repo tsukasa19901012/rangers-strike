@@ -54,6 +54,9 @@ function rushSourceId(action: GameAction): string | undefined {
   return undefined;
 }
 
+/** プリズムパワーの2つのホールドで払うラッシュの手か。 */
+export const paysWithPrism = (action: GameAction): boolean => (action as { prismSubstitute?: boolean }).prismSubstitute === true;
+
 /** 出すカード（手札。効果で出すときは山札・コマンドゾーン・パワーゾーン・捨札のこともある）。 */
 function findRushingCard(state: GameState, playerId: PlayerId, instanceId: string): CardInstance | undefined {
   const player = state.players[playerId];
@@ -73,12 +76,14 @@ export function paymentMaterialSets(
   legal: readonly GameAction[],
   playerId: PlayerId,
   instanceId: string,
+  prismSubstitute = false,
 ): { sets: string[][]; template: GameAction } | null {
   // 追加条件のカードを2枚以上選ぶ手だけを集める。パワーで払う手・ゾードラッシュ準備など、素材を持たない手は一覧に残す。
   const forCard = legal.filter(
     (a) =>
       (a as { playerId?: PlayerId }).playerId === playerId &&
       rushSourceId(a) === instanceId &&
+      paysWithPrism(a) === prismSubstitute &&
       ((a as { zordMaterialInstanceIds?: string[] }).zordMaterialInstanceIds?.length ?? 0) >= 2,
   );
   if (forCard.length < 2) return null;
@@ -142,7 +147,8 @@ function materialSets(state: GameState, playerId: PlayerId, instanceId: string):
 
 /**
  * legal（いまの合法手）のうち、素材の組み合わせが2通り以上ある合体ユニットのラッシュ（rush / 支払いの開始 / ゾードラッシュ準備）について、
- * 素材を選ぶ窓を開く pick_fusion_materials を返す（core/legalActions.ts getFusionPickActions）。
+ * 素材を選ぶ窓を開く pick_fusion_materials を返す（core/legalActions.ts getFusionPickActions）。カテゴリの合うコマンドでも
+ * プリズムパワーでも払えるときは、払い方ごとに1つずつ返す。
  */
 export function fusionPickActionsFrom(
   state: GameState,
@@ -151,14 +157,19 @@ export function fusionPickActionsFrom(
   if (collapseSuppressed > 0) return [];
   const out: Extract<GameAction, { type: "pick_fusion_materials" }>[] = [];
   const seen = new Set<string>();
+  const setCounts = new Map<string, number>();
   for (const action of legal) {
     const id = rushSourceId(action);
     const playerId = (action as { playerId?: PlayerId }).playerId;
-    if (!id || !playerId || seen.has(id)) continue;
-    seen.add(id);
+    const prism = paysWithPrism(action);
+    const key = `${id}${prism ? ":prism" : ""}`;
+    if (!id || !playerId || seen.has(key)) continue;
+    seen.add(key);
     if (!state.players[playerId].hand.some((c) => c.instanceId === id)) continue;
-    if (materialSets(withIcyChoices(state, playerId, id), playerId, id).length < 2 && !paymentMaterialSets(legal, playerId, id)) continue;
-    out.push({ type: "pick_fusion_materials", playerId, instanceId: id });
+    let sets = setCounts.get(id);
+    if (sets === undefined) setCounts.set(id, (sets = materialSets(withIcyChoices(state, playerId, id), playerId, id).length));
+    if (sets < 2 && !paymentMaterialSets(legal, playerId, id, prism)) continue;
+    out.push({ type: "pick_fusion_materials", playerId, instanceId: id, ...(prism ? { prismSubstitute: true } : {}) });
   }
   return out;
 }
@@ -195,11 +206,11 @@ export function openFusionMaterialPick(
   state: GameState,
   playerId: PlayerId,
   instanceId: string,
-  opts: { effectRush?: boolean; optional?: boolean; legal?: readonly GameAction[] } = {},
+  opts: { effectRush?: boolean; optional?: boolean; legal?: readonly GameAction[]; prismSubstitute?: boolean } = {},
 ): GameState | null {
   const sets = materialSets(state, playerId, instanceId);
   if (sets.length < 2) {
-    const payment = !opts.effectRush && opts.legal ? paymentMaterialSets(opts.legal, playerId, instanceId) : null;
+    const payment = !opts.effectRush && opts.legal ? paymentMaterialSets(opts.legal, playerId, instanceId, opts.prismSubstitute) : null;
     return payment ? openPaymentPick(state, playerId, instanceId, payment) : null;
   }
   const card = findRushingCard(state, playerId, instanceId)!;
@@ -223,6 +234,7 @@ export function openFusionMaterialPick(
         sets,
         ...(large ? { candidates } : {}),
         ...(opts.effectRush ? { effectRush: true as const } : {}),
+        ...(opts.prismSubstitute ? { prismSubstitute: true as const } : {}),
       },
     },
     [],
@@ -273,7 +285,7 @@ export function openEffectRushFusionPick(state: GameState, playerId: PlayerId, i
 }
 
 /** 確定: 選んだ素材を記録して窓を閉じる。ラッシュは呼び出し側（core/applyAction.ts）が行う。 */
-export function confirmFusionMaterialPick(state: GameState, playerId: PlayerId): { state: GameState; instanceId: string } | null {
+export function confirmFusionMaterialPick(state: GameState, playerId: PlayerId): { state: GameState; instanceId: string; prismSubstitute: boolean } | null {
   const pending = state.pendingEffectChoice;
   if (!pending || pending.effectId !== FUSION_PICK_EFFECT_ID || pending.playerId !== playerId || !pending.mayConfirm) return null;
   const instanceId = pending.sourceInstanceId!;
@@ -281,6 +293,7 @@ export function confirmFusionMaterialPick(state: GameState, playerId: PlayerId):
   const player = returnUnpickedIcyPhantoms(state.players[playerId], picked);
   return {
     instanceId,
+    prismSubstitute: pending.fusionPickMeta?.prismSubstitute === true,
     state: {
       ...state,
       pendingEffectChoice: undefined,

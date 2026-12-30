@@ -7,10 +7,11 @@ import type {
   PlayerId,
   PlayerState,
 } from "../types/game";
-import { currentCommandCategories, cardCategories, getDefinition } from "../core/catalog";
+import { getDefinition } from "../core/catalog";
 import { meditationActive } from "../core/createGame";
 import { applyPlayerDamage, removeAt, updatePlayer } from "../core/helpers";
 import { emitDamageAppliedAndResolve } from "../events/emitDamageApplied";
+import { autoCounterHoldIds, holdForAutoCounter } from "./autoCounterHold";
 import { applyPowerFlipBeforeDamage, openBreakActionBeforeFlip } from "./powerFlipEffects";
 import { openRk4BeforeFlip } from "./rk/rk4UnitEffects";
 import { openXg1dBeforeFlip } from "./xg1/xg1dEffects";
@@ -62,18 +63,9 @@ const AKANETAKA_CARD_ID = "RK-086";
 /** アカネタカを使わずにダメージを受ける（パワーに選べるカードがないとき用）。 */
 export const DAMAGE_PAYMENT_DECLINE_COUNTER = "__decline_counter__";
 
-/** アカネタカの使用コスト（同カテゴリのリリース状態コマンドを1つホールド）に使うコマンド。 */
-function akanetakaHoldCommandId(
-  state: GameState,
-  playerId: PlayerId,
-  cardId: string,
-): string | undefined {
-  const def = getDefinition(state.definitions, cardId);
-  const cats = def ? cardCategories(def) : [];
-  return state.players[playerId].command.find((c) => {
-    if (c.commandHeld) return false;
-    return currentCommandCategories(state, playerId, c).some((cat) => cats.includes(cat));
-  })?.instanceId;
+/** アカネタカを使うためにホールドするもの（カウンターの支払い）。払えなければ null。 */
+function akanetakaHoldIds(state: GameState, playerId: PlayerId): string[] | null {
+  return autoCounterHoldIds(state, playerId, getDefinition(state.definitions, AKANETAKA_CARD_ID));
 }
 
 /**
@@ -93,7 +85,7 @@ export function getAkanetakaCandidates(
     .filter(
       (c) =>
         c.cardId === AKANETAKA_CARD_ID &&
-        !!akanetakaHoldCommandId(state, pending.playerId, c.cardId),
+        akanetakaHoldIds(state, pending.playerId) !== null,
     )
     .map((c) => c.instanceId);
 }
@@ -141,16 +133,12 @@ function useAkanetaka(
   const player = state.players[playerId];
   const handIdx = player.hand.findIndex((c) => c.instanceId === instanceId);
   const [card, hand] = removeAt(player.hand, handIdx);
-  const holdId = akanetakaHoldCommandId(state, playerId, card.cardId);
-  const command = player.command.map((c) =>
-    c.instanceId === holdId ? { ...c, commandHeld: true } : c,
-  );
+  const paid = holdForAutoCounter(player, akanetakaHoldIds(state, playerId) ?? []);
   // ダメージにするカードのかわりに、このカードをパワーゾーンにダメージ（ウラ向き）として置く。
   let next: PlayerState = {
-    ...player,
+    ...paid,
     hand,
-    command,
-    power: [...player.power, { ...card, faceDown: true }],
+    power: [...paid.power, { ...card, faceDown: true }],
     damage: player.damage + 1,
   };
   // その後、自分は1枚ドローする。

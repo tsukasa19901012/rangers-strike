@@ -1083,7 +1083,24 @@ export function releaseHeldCommands(
   return { ...player, command };
 }
 
-/** RS-010: カード使用時、ホールド中コマンド2枚で必要カテゴリホールド1枚分を代替。 */
+/**
+ * RS-010・RS-248 プリズムパワー「自軍コマンドを2つホールドすることで、使用するカードに必要なカテゴリのコマンドを1つホールドしたことにできる」が
+ * 使えるカテゴリか。1つのカテゴリのカードなら、そのカテゴリのコマンドが自軍コマンドゾーンに1つもなくてもよい（atwiki/page-276 カード評価
+ * 「同じカテゴリのコマンドが無くても他のカテゴリで代用出来る」）。コマンドのカテゴリは変わらないので、マルチカテゴリのカードは
+ * 必要なカテゴリが全部コマンドゾーンに揃っていなければ使えない（同じ欄・R-CAT-02 atwiki/page-1559）。
+ */
+export function prismPowerCovers(
+  player: PlayerState,
+  definitions: Record<string, CardDefinition>,
+  categories: Category[],
+): boolean {
+  return (
+    hasOperationEffect(player, "prism_power", definitions) &&
+    (categories.length <= 1 || allCategoriesExistInCommandZone(player, definitions, categories))
+  );
+}
+
+/** カードを使うのに必要なカテゴリのホールドを済ませているか（コール・リード、プリズムパワーの2つのホールドを含む）。 */
 export function hasCommandForCardUse(
   player: PlayerState,
   definitions: Record<string, CardDefinition>,
@@ -1094,18 +1111,12 @@ export function hasCommandForCardUse(
   // ルール: R-KW-CALL-01 補足 — 単色のカードなら、コマンドゾーンにそのカテゴリがなくてもコール／リードで支払える
   // （支払いの候補 rules/commandPayment.ts getCategoryPaymentOptions と同じ。atwiki/page-198 Q1 のリードET で使うカウンター）。
   if (callLeadKind && categories.length === 1 && heldCallLeadMatchesCategories(player, definitions, callLeadKind, categories)) return true;
+  if (prismPowerCovers(player, definitions, categories) && countHeldCommands(player) >= 2) return true;
   if (!allCategoriesExistInCommandZone(player, definitions, categories)) return false;
   if (hasHeldCommandForCategories(player, definitions, categories)) return true;
   if (
     callLeadKind &&
     heldCallLeadMatchesCategories(player, definitions, callLeadKind, categories)
-  ) {
-    return true;
-  }
-
-  if (
-    hasOperationEffect(player, "prism_power", definitions) &&
-    countHeldCommands(player) >= 2
   ) {
     return true;
   }

@@ -778,7 +778,7 @@ export function pickBeginZordSetup(
 
   for (const action of actions) {
     if (action.type !== "begin_zord_setup" || action.playerId !== playerId) continue;
-    if (!inZordRules(state, (eff) => canBeginZordSetup(eff, playerId, action.zordInstanceId))) continue;
+    if (!inZordRules(state, (eff) => canBeginZordSetup(eff, playerId, action.zordInstanceId, action.prismSubstitute))) continue;
     if (findDirectZordRushAction(state, playerId, action.zordInstanceId)) continue;
 
     const card = state.players[playerId].hand.find(
