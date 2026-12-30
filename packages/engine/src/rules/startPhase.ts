@@ -1,32 +1,28 @@
 import { isSmallUnitOnField } from "./unitNow";
 import { isSameCardIdentity } from "@rangers-strike/cards";
-import { xg1cBattleToRush } from "./xg1/xg1cEffects";
-import { xg1eBattleToRush } from "./xg1/xg1eEffects";
 import { xg1HostageStaysAtStart } from "./xg1/xg1Fields";
 import { rm3StaysInBattleAtStart } from "./rm/rm3Fields";
-import { isXg7BattleToRushTrigger, tryXg7BattleToRush } from "./xg7/xg7Effects";
-import { applyXg2BattleToRush, applyXg2StartPhaseEnd, isXg2BattleToRushTrigger } from "./xg2/xg2Effects";
+import { applyXg2StartPhaseEnd } from "./xg2/xg2Effects";
 import { unitFeatures } from "./addedFeatures";
-import { isRk8BattleToRushTrigger, rk8StaysInBattleAtStart, tryRk8BattleToRush } from "./rk/rk8UnitEffects";
-import { isOtherLinesBattleToRushTrigger, tryOtherLinesBattleToRush } from "./legend1/otherLinesNamedEffects";
+import { rk8StaysInBattleAtStart } from "./rk/rk8UnitEffects";
 import { applyRk2StartPhaseEnd } from "./rk/rk2UnitEffects";
 import { collectRk12KaenQueue, isRk12KaenQueueEntry, openRk12KaenOnReturn } from "./rk/rk12UnitEffects";
-import { applyRk4StartPhaseEnd, isRk4BattleToRushTrigger, tryRk4BattleToRush } from "./rk/rk4UnitEffects";
+import { applyRk4StartPhaseEnd } from "./rk/rk4UnitEffects";
 import { getCardEffect } from "@rangers-strike/cards";
 import { xg2BlocksRelease } from "./xg2/xg2Fields";
-import { gorgonBlocksRelease, isSet6BBattleToRushTrigger, trySet6BBattleToRush } from "./legend1/set6NamedEffectsB";
+import { gorgonBlocksRelease } from "./legend1/set6NamedEffectsB";
 import { darkLawStackPending, openDarkLawStackIfNeeded } from "./legend1/set5NamedEffectsA";
-import { activeNamedEffect } from "./ncGatedEffects";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { checkWinner } from "../core/createGame";
 import { cardName, hasOperationEffect } from "../core/catalog";
 import { findInZone, removeAt, updatePlayer } from "../core/helpers";
 import { buildLogEntry, buildSimpleLogEntry } from "../log/formatLog";
 import { applyMegaSilverStartEndToggle } from "./batch04FieldEffects";
-import { startSelectPowerChoice } from "./pendingChoices";
-import { tryLegend3BattleToRush } from "./legend3/restrictions";
+import { openEffectChoice, startSelectPowerChoice } from "./pendingChoices";
 import { prepareRegisterUnitReturnedToRush } from "./resist";
-import { tryCyclopsScarletOnReturnToRush } from "./cyclopsScarlet";
+import { CYCLOPS_CARD_ID, cyclopsScarletChoice } from "./cyclopsScarlet";
+import { hasOwnReturnEffect, openOwnReturnEffect } from "./returnToRush";
+import { noteReturnHandled } from "./zoneTransits";
 import { opponent } from "../core/helpers";
 import { set9CBeforeStartReturn, set9CStaysInBattleAtStart } from "./legend1/set9NamedEffectsC";
 import {
@@ -51,26 +47,7 @@ export function releaseAllCommands(state: GameState, playerId: PlayerId): GameSt
 }
 
 function collectBattleToRushEffectQueue(cards: CardInstance[]): string[] {
-  return cards
-    .filter(
-      (card) =>
-        activeNamedEffect(card, "falcon_claw") ||
-        isSet6BBattleToRushTrigger(card) ||
-        isOtherLinesBattleToRushTrigger(card) ||
-        // RK-074 ライダーマン【カギ爪アーム】（rules/rk/rk4UnitEffects.ts）。
-        isRk4BattleToRushTrigger(card) ||
-        // RK-155 キングライナー・RK-156 マシンデンバード・RK-157 バットイマジン（rules/rk/rk8UnitEffects.ts）。
-        isRk8BattleToRushTrigger(card) ||
-        // XG7-033【復讐の果てに得たもの】（rules/xg7/xg7Effects.ts）。
-        isXg7BattleToRushTrigger(card) ||
-        // XG1-060 コーカサスビートルアンデッド【カード強奪】（rules/xg1/xg1cEffects.ts）。
-        isSameCardIdentity(card.cardId, "XG1-060") ||
-        // XG1-100 ロボコン【お手伝いロボット】（rules/xg1/xg1eEffects.ts）。
-        isSameCardIdentity(card.cardId, "XG1-100") ||
-        // XG2-048 仮面ライダースーパー1・RH【レーダーアイ】（rules/xg2/xg2cEffects.ts）。
-        isXg2BattleToRushTrigger(card),
-    )
-    .map((card) => card.instanceId);
+  return cards.filter(hasOwnReturnEffect).map((card) => card.instanceId);
 }
 
 const CYCLOPS_QUEUE_PREFIX = "cyclops_scarlet::";
@@ -81,7 +58,7 @@ const CYCLOPS_QUEUE_PREFIX = "cyclops_scarlet::";
  * 戻った S ユニット1体・サイクロプス1体ごとにキューへ積む（faq-card-6 RS-417 Q2/Q3）。
  */
 function collectCyclopsScarletQueue(state: GameState, playerId: PlayerId, movedCards: CardInstance[]): string[] {
-  const cyclopses = state.players[opponent(playerId)].rush.filter((c) => c.cardId === "RS-417");
+  const cyclopses = state.players[opponent(playerId)].rush.filter((c) => c.cardId === CYCLOPS_CARD_ID);
   if (cyclopses.length === 0) return [];
   const entries: string[] = [];
   for (const card of movedCards) {
@@ -151,31 +128,14 @@ export function continueBattleToRushEffectQueue(state: GameState): GameState {
       if (!returned || !controller.rush.some((c) => c.instanceId === cyclops.cyclopsInstanceId)) {
         return continueBattleToRushEffectQueue(base);
       }
-      return continueBattleToRushEffectQueue(
-        tryCyclopsScarletOnReturnToRush(base, phasePlayerId, returned, phasePlayerId),
-      );
+      const choice = cyclopsScarletChoice(base, phasePlayerId, returned, cyclops.cyclopsInstanceId, phasePlayerId);
+      return continueBattleToRushEffectQueue(choice ? openEffectChoice(base, choice) : base);
     }
     const card = owner.rush.find((c) => c.instanceId === nextId);
     if (!card) {
       return continueBattleToRushEffectQueue({ ...state, pendingBattleToRushQueue: rest });
     }
-    let withChoice = tryLegend3BattleToRush(state, phasePlayerId, card, phasePlayerId);
-    // RS-394/RS-395【チェンジフォーメーション】（rules/legend1/set6NamedEffectsB.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = trySet6BBattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // XP-026【アクセルグランツァー】（rules/legend1/otherLinesNamedEffects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = tryOtherLinesBattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // RK-074【カギ爪アーム】（rules/rk/rk4UnitEffects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = tryRk4BattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // RK-155・RK-156・RK-157（rules/rk/rk8UnitEffects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = tryRk8BattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // XG7-033【復讐の果てに得たもの】（rules/xg7/xg7Effects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = tryXg7BattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // XG1-060【カード強奪】（rules/xg1/xg1cEffects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = xg1cBattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // XG1-100【お手伝いロボット】（rules/xg1/xg1eEffects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = xg1eBattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
-    // XG2-048【レーダーアイ】（rules/xg2/xg2cEffects.ts）。
-    if (!withChoice.pendingEffectChoice) withChoice = applyXg2BattleToRush(withChoice, phasePlayerId, card, phasePlayerId);
+    const withChoice = openOwnReturnEffect(state, phasePlayerId, card, phasePlayerId);
     return continueBattleToRushEffectQueue({ ...withChoice, pendingBattleToRushQueue: rest });
   }
 
@@ -236,7 +196,7 @@ function returnBattleGroupToRush(
     ...collectRk12KaenQueue(state, playerId, movedCards),
   ];
   return {
-    ...state,
+    ...noteReturnHandled(state, "return_effects", playerId, movedCards),
     ...updatePlayer(state, playerId, {
       ...player,
       battle,

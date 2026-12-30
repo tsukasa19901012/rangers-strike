@@ -127,27 +127,20 @@ registerDamagePick(SHAJOU_EFFECT_ID, "XG4-047");
 // ---------------------------------------------------------------------------
 // XG4-050 ロボイザー【後部バルカン砲】
 // 「ライドされているこのビークルが自軍バトルエリアからラッシュエリアに戻るとき、敵軍バトルエリアからBP3000のSユニットを1体選び、撃破してもよい。」
-// （atwiki/page-2075）。戻ったかどうかは applyAction の前後で見る（XG4-027 と同じ）。BP はいまの BP。
+// （atwiki/page-2075）。BP はいまの BP。
 
 const VULCAN_EFFECT_ID = "xg4050_vulcan";
 
-function rearVulcan(before: GameState, after: GameState): GameState {
-  let next = after;
-  for (const pid of ["player1", "player2"] as const) {
-    const wasInBattle = new Set(before.players[pid].battle.filter((c) => isSameVehicleTextIdentity(c.cardId, "XG4-050")).map((c) => c.instanceId));
-    if (wasInBattle.size === 0) continue;
-    for (const v of after.players[pid].rush) {
-      if (!wasInBattle.has(v.instanceId)) continue;
-      if (!after.players[pid].rush.some((c) => c.mountedOnInstanceId === v.instanceId)) continue;
-      const enemyId = opponent(pid);
-      const ids = next.players[enemyId].battle
-        .filter((c) => isUnit(next, c.cardId) && rk1IsSmallNow(next, c) && effectiveBp(next, enemyId, c) === 3000 && selectableEnemy(next, pid, "XG4-050", c))
-        .map((c) => c.instanceId);
-      if (ids.length === 0) continue;
-      next = openAfter(next, genericPick({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: v.instanceId }, "XG4-050", VULCAN_EFFECT_ID, ids, true, "discard"));
-    }
-  }
-  return next;
+/** 戻ったあとに、撃破するユニットを選ぶ（rules/returnToRush.ts）。 */
+export function xg4cBattleToRush(state: GameState, ownerId: PlayerId, card: CardInstance, phasePlayerId: PlayerId): GameState {
+  if (!isSameVehicleTextIdentity(card.cardId, "XG4-050")) return state;
+  if (!state.players[ownerId].rush.some((c) => c.mountedOnInstanceId === card.instanceId)) return state;
+  const enemyId = opponent(ownerId);
+  const ids = state.players[enemyId].battle
+    .filter((c) => isUnit(state, c.cardId) && rk1IsSmallNow(state, c) && effectiveBp(state, enemyId, c) === 3000 && selectableEnemy(state, ownerId, "XG4-050", c))
+    .map((c) => c.instanceId);
+  if (ids.length === 0) return state;
+  return openAfter(state, genericPick({ playerId: ownerId, phasePlayerId, sourceInstanceId: card.instanceId }, "XG4-050", VULCAN_EFFECT_ID, ids, true, "discard"));
 }
 
 // ---------------------------------------------------------------------------
@@ -471,7 +464,7 @@ XG4_KEYWORDS["XG4-060::photon"] = (state, ctx) => {
 // 入口（rules/xg4/xg4Effects.ts）。
 
 export function applyXg4cAfterAction(before: GameState, after: GameState): GameState {
-  return agito(before, rearVulcan(before, after));
+  return agito(before, after);
 }
 
 export function xg4cOnBattleDestroy(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwnerId: PlayerId, defeatedInstanceId: string, defeatedSp?: number): GameState {

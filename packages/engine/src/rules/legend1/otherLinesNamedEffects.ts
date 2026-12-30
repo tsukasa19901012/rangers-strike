@@ -405,7 +405,8 @@ CHOICE_RESOLVERS[ACCEL_RETURN_EFFECT_ID] = (state, playerId, instanceId) => {
     rush: [...p.rush, ...p.battle.filter((c) => groupIds.has(c.instanceId))],
   }));
   const log = logFor(state, playerId, "XP-026", `${ACCEL_RETURN_EFFECT_ID}:${cardName(state.definitions, state.players[playerId].command.find((c) => c.instanceId === instanceId)!.cardId)}`);
-  return { state: tryOtherLinesBattleToRush(next, playerId, self, pending.phasePlayerId), log };
+  // 【アクセルグランツァー】は戻ったときの誘発（rules/returnToRush.ts）。
+  return { state: next, log };
 };
 CHOICE_SKIPPERS[ACCEL_RETURN_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;

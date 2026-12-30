@@ -200,19 +200,12 @@ XG4_CONFIRMERS[LAMP_HOLD_EFFECT_ID] = (state, playerId) => {
 
 const CARPET_EFFECT_ID = "xg4027_magic_carpet";
 
-function magicCarpet(before: GameState, after: GameState): GameState {
-  let next = after;
-  for (const pid of ["player1", "player2"] as const) {
-    const wasInBattle = new Set(before.players[pid].battle.filter((c) => isSameVehicleTextIdentity(c.cardId, "XG4-027")).map((c) => c.instanceId));
-    if (wasInBattle.size === 0) continue;
-    for (const v of after.players[pid].rush) {
-      if (!wasInBattle.has(v.instanceId)) continue;
-      const rider = after.players[pid].rush.find((c) => c.mountedOnInstanceId === v.instanceId);
-      if (!rider) continue;
-      next = openAfter(next, { ...base({ playerId: pid, phasePlayerId: turnPlayerOf(after), sourceInstanceId: v.instanceId }, "XG4-027"), effectId: CARPET_EFFECT_ID, kind: "select_unit", validInstanceIds: [rider.instanceId], selectCount: 1, optional: true });
-    }
-  }
-  return next;
+/** 戻ったあとに、発動するか選ぶ（rules/returnToRush.ts）。 */
+export function xg4bBattleToRush(state: GameState, ownerId: PlayerId, card: CardInstance, phasePlayerId: PlayerId): GameState {
+  if (!isSameVehicleTextIdentity(card.cardId, "XG4-027")) return state;
+  const rider = state.players[ownerId].rush.find((c) => c.mountedOnInstanceId === card.instanceId);
+  if (!rider) return state;
+  return openAfter(state, { ...base({ playerId: ownerId, phasePlayerId, sourceInstanceId: card.instanceId }, "XG4-027"), effectId: CARPET_EFFECT_ID, kind: "select_unit", validInstanceIds: [rider.instanceId], selectCount: 1, optional: true });
 }
 
 XG4_RESOLVERS[CARPET_EFFECT_ID] = (state, playerId, instanceId) => {
@@ -609,7 +602,6 @@ export function applyXg4bRideOff(state: GameState, playerId: PlayerId, rider: Ca
 /** applyAction の後処理（depth 0）。 */
 export function applyXg4bAfterAction(before: GameState, after: GameState): GameState {
   let next = ninjaMisen(before, after);
-  next = magicCarpet(before, next);
   return next;
 }
 

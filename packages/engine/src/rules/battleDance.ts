@@ -16,7 +16,6 @@ import { hasOperationEffect } from "../core/catalog";
 import { findInZone, updatePlayer } from "../core/helpers";
 import { buildLogEntry } from "../log/formatLog";
 import { markBattleBlocked } from "./turnModifiers";
-import { tryLegend3BattleToRush } from "./legend3/restrictions";
 import { afterUnitsReturnedToRush } from "./legend1/set7NamedEffectsA";
 import { xg2ReturnToRushBlocked } from "./xg2/xg2Fields";
 import { openEffectChoice } from "./pendingChoices";
@@ -70,7 +69,6 @@ export function performBattleDanceRetreat(
   );
 
   let next: GameState = { ...state, ...updatePlayer(state, playerId, nextPlayer) };
-  next = tryLegend3BattleToRush(next, playerId, found.card, playerId);
   next = afterUnitsReturnedToRush(next, playerId, [found.card.instanceId], playerId);
   return { state: next, log: buildLogEntry(playerId, "battle_dance", "RS-003", state.definitions) };
 }

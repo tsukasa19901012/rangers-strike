@@ -473,6 +473,7 @@ import { noteFinalEffectTarget, noteIntermediateEffectStep } from "../log/effect
 import { noteAutoEffectResult, noteEffectResult, noteListenerResult, noteStepResult } from "../log/effectResult";
 import { registerListenerResultHook } from "../events/EventDispatcher";
 import { resetDestroyTracker } from "../log/destroyTracker";
+import { settleReturnsToRush } from "../rules/returnToRush";
 import { clearZoneTransits } from "../rules/zoneTransits";
 import { settleLeaveHolds, startLeaveHold } from "../rules/leaveHold";
 import { clearLeaveCleared } from "../rules/leaveHoldState";
@@ -505,9 +506,11 @@ function clearCounterHoldReady(state: GameState, playerId: PlayerId): GameState 
 
 function withStartPhaseAutoAdvance(
   result: ActionResult,
-  playerId: PlayerId,
+  answeredBy: PlayerId,
 ): ActionResult {
   if (!result.ok || result.state.phase !== "start") return result;
+  // 相手の選択（RS-417 冥府神サイクロプス等）に答えて終わったときも、進めるのはターンプレイヤーのスタートフェイズ。
+  const playerId = result.state.pendingEffectChoice ? answeredBy : result.state.activePlayer;
   if (!shouldAutoAdvanceFromStartPhase(result.state, playerId)) return result;
   const advanced = transitionStartToChargePhase(result.state, playerId);
   if (!advanced) return result;
@@ -527,7 +530,19 @@ function withEndPhaseAutoFinalize(
   playerId: PlayerId,
 ): ActionResult {
   if (!result.ok || !shouldAutoFinalizeEndPhase(result.state)) return result;
+  // 「ターンを終えるとき」に戻したユニットの誘発（RS-417 等。相手が答えることもある）が済んだ: 残りの「ターンを終えるとき」へ進む。
+  const endingPlayerId = result.state.endTurnReturnPlayerId;
+  if (endingPlayerId) {
+    const settled: GameState = { ...result.state, endTurnReturnPlayerId: undefined };
+    const reopened = settled.turnEndProgress ? null : tryOpenEndTurnEffectsMenu(settled, endingPlayerId);
+    return reopened?.pendingEffectChoice ? { ...result, state: reopened } : finishTurnEnd(reopened ?? settled, endingPlayerId);
+  }
   return finishTurnEnd(result.state, playerId);
+}
+
+/** 効果の選択で戻ったユニットの誘発を、フェイズやターンを進める前に開く（rules/returnToRush.ts）。 */
+function withReturnsSettled<T extends { state: GameState } | { error: string }>(before: GameState, outcome: T): T {
+  return "error" in outcome ? outcome : { ...outcome, state: settleReturnsToRush(before, outcome.state) };
 }
 
 /**
@@ -1436,6 +1451,8 @@ function applyActionWithRng(
   next = dropRk9HachiMarksOffField(dropUnitTurnMarksOffField(next));
   // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
   next = refreshUnitsReturnedToRush(state, next);
+  // 効果で戻ったユニットの「戻るとき」「戻るたび」（RS-417・RS-135・RS-441 等。rules/returnToRush.ts）。
+  if (applyActionDepth === 0) next = settleReturnsToRush(state, next);
   next = settleEffectRushes(state, next);
   // XG7-044【風都の護り手】: 効果でラッシュエリアに出た（手札以外からラッシュされた）ユニットにも発動する（rules/xg7/xg7bEffects.ts）。
   if (applyActionDepth === 0) {
@@ -1606,6 +1623,8 @@ function applyActionWithRng(
       );
     }
   }
+  // この後処理で続けた処理（カウンターの使用の続き等）で戻ったユニットの分。
+  if (applyActionDepth === 0) next = settleReturnsToRush(state, next);
   // RS-547【守護獣の使徒】ただし書き: 任意の「ラッシュしたとき」の効果を発動したらホールドする（rules/legend1/set8NamedEffectsB.ts）。
   next = settleGuardianApostleProviso(next, action);
   // RS-256 闇の戒律・RS-255 巨大化爆弾: 置き場を離れたら重ねたカードは捨札になる。
@@ -3936,7 +3955,7 @@ function applyActionCore(
         if (revealed) return ok(revealed.state, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
       }
       const confirming = state.pendingEffectChoice;
-      const result = applyConfirmEffectChoice(state, playerId);
+      const result = withReturnsSettled(state, applyConfirmEffectChoice(state, playerId));
       if ("error" in result) return fail(result.error);
       if (
         result.state.phase === "end" &&
@@ -4088,7 +4107,7 @@ function applyActionCore(
         const marked = rushNext ? { ...result.state, pendingEffectChoice: { ...picked, shironLightMeta: { ...picked.shironLightMeta!, rushNext: true as const } } } : result.state;
         return ok(marked, result.log ?? buildSimpleLogEntry(playerId, "resolve_effect_choice"));
       }
-      const result = applyEffectChoiceSelect(state, playerId, action.instanceId);
+      const result = withReturnsSettled(state, applyEffectChoiceSelect(state, playerId, action.instanceId));
       if ("error" in result) {
         if (
           result.error === "invalid_target" &&
@@ -4505,7 +4524,7 @@ function applyActionCore(
         return ok(resumeAbductionAfterChase(result.state, pending, false), result.log);
       }
       // 「ターンを終えるとき」の離場で出たチェイスなら、解決後に残りの処理へ進みターンを渡す。
-      return withEndPhaseAutoFinalize(ok(result.state, result.log), playerId);
+      return withEndPhaseAutoFinalize(ok(settleReturnsToRush(state, result.state), result.log), playerId);
     }
 
     case "pass_chase": {
