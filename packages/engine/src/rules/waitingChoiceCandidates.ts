@@ -14,7 +14,9 @@ import { openEffectChoice } from "./pendingChoices";
  * - その選択が開いたアクションの終わりに、書いておいた場所にもういない候補を外す。全部外れたら開かずに次へ進む
  *   （refreshOnOpen の作り直しで候補がなくなったときと同じ。rules/pendingChoices.ts openEffectChoice）。
  *
- * 場所は、ラッシュエリアとバトルエリアをまとめて「場」とし、ほかはゾーンごと（場の中の移動では外さない）。
+ * 場所は、ラッシュエリアとバトルエリアをまとめて「場」とし、ほかはゾーンごと（場の中の移動では外さない）。常駐やユニットに
+ * 重ねたカードは「重ねた所」とする（先の選択で重ねたカードか常駐オペレーションを捨札にしたら、次の選択の候補から外す。2026-12-30:
+ * ドラス2体が同時にホールドされると、1体目で捨札にした重ねたカードが2体目の候補に残り、選んでも進まなかった）。
  * 待っている間に新しく候補になるカードを足すのは効果ごとの作り直し（rules/choiceRefreshers.ts）の担当。
  * 作り直しを登録した効果（registerWaitingChoiceRefresher）は、待っている選択に refreshOnOpen も付け、開くときの盤面で候補を作り直す。
  */
@@ -40,7 +42,10 @@ function locate(state: GameState): Map<string, string> {
     const p = state.players[pid];
     for (const zone of ZONES) {
       const where = `${pid}:${zone === "rush" || zone === "battle" ? "field" : zone}`;
-      for (const c of p[zone]) at.set(c.instanceId, where);
+      for (const c of p[zone]) {
+        at.set(c.instanceId, where);
+        for (const stacked of c.stackedCards ?? []) at.set(stacked.instanceId, `${where}:stack`);
+      }
     }
   }
   return at;

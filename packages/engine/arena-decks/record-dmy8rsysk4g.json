@@ -1,0 +1,83 @@
+{
+  "id": "record-dmy8rsysk4g",
+  "name": "対戦記録のデッキ（クルマジックパワー・疾風流超忍法・マジブルー）",
+  "source": "本番の対戦記録 custom:dmy8rsysk4g",
+  "entries": [
+    {
+      "cardId": "PR-006",
+      "count": 1
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RS-003",
+      "count": 2
+    },
+    {
+      "cardId": "RS-004",
+      "count": 2
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-026",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-061",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-110",
+      "count": 2
+    },
+    {
+      "cardId": "RS-139",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 2
+    },
+    {
+      "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-405",
+      "count": 1
+    },
+    {
+      "cardId": "RS-445",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-033",
+      "count": 2
+    },
+    {
+      "cardId": "XG7-037",
+      "count": 3
+    }
+  ]
+}
