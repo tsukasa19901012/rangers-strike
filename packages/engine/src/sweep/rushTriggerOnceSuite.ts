@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GameState, PlayerId } from "../types/game";
+import { isSmallUnitOnField } from "../rules/unitNow";
 import { yieldToEventLoop } from "../testing/yieldToEventLoop";
 import { cardsOfPart, runAllWays } from "./allTriggers";
 import { mk } from "./effectBoard";
@@ -26,15 +27,12 @@ function radarTweak(s: GameState): GameState {
   return { ...s, players: { player1: { ...p1, operation: [...p1.operation, mk("RS-124")] }, player2: more("player2") } };
 }
 
-/** 場（ラッシュエリア・バトルエリア）にある S ユニットの instanceId。 */
+/** 場（ラッシュエリア・バトルエリア）にある、いまのサイズが S のユニットの instanceId（RS-420 大剣人ズバーン等は、L ユニットがあれば出たときから L）。 */
 function smallOnField(s: GameState): Set<string> {
   const ids = new Set<string>();
   for (const pid of ["player1", "player2"] as const)
     for (const zone of ["rush", "battle"] as const)
-      for (const c of s.players[pid][zone]) {
-        const d = s.definitions[c.cardId];
-        if (d?.type === "unit" && d.size === "S") ids.add(c.instanceId);
-      }
+      for (const c of s.players[pid][zone]) if (isSmallUnitOnField(s, c)) ids.add(c.instanceId);
   return ids;
 }
 const allOnField = (s: GameState) =>

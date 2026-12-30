@@ -1,3 +1,4 @@
+import { settleUnitSizes } from "./sizeSync";
 import { isRushReplacingCard, isRushReplacingChoice } from "./rushedUnitView";
 import { openXg1cMantisOnEnemyRush } from "./xg1/xg1cEffects";
 import { applyXg2OnUnitRushed } from "./xg2/xg2Effects";
@@ -138,6 +139,8 @@ export function applyOnRushUnitEffects(
     xg7Checked?: boolean;
   } = {},
 ): { state: GameState; logs: string[] } {
+  // モーフ・置き換え・効果など、どの出し方でもここを通る。出たことで変わったサイズを「ラッシュしたとき」の前に合わせる（rules/sizeSync.ts）。
+  state = settleUnitSizes(state);
   // ルール: R-RUSH-24 — 「このとき出したユニットの効果は発動しない」は、そのユニット自身の
   // 「ラッシュしたとき」の効果だけを止める（他のカードの「ラッシュしたとき」は発動する）。
   const owner = state.players[ownerPlayerId];
@@ -503,6 +506,8 @@ export function applyPassiveRushTriggers(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): { state: GameState; logs: string[] } {
+  // 「ラッシュしたとき」の効果で変わったサイズを、「ラッシュされたとき」の前に合わせる。
+  state = settleUnitSizes(state);
   // RS-656【オールスターアルティメットバスター】: 自軍ユニットをラッシュしたとき（rules/legend1/set9NamedEffectsC.ts）。
   state = trySet9COnUnitRushed(state, rusherPlayerId, rushedInstanceId, phasePlayerId);
   // RM-007 世界忍者戦（自軍ラッシュフェイズ中、自軍ユニットをラッシュしたとき。rules/rm/rm1Effects.ts）。
