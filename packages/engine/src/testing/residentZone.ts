@@ -42,8 +42,6 @@ export function residentZoneProblems(before: GameState, action: GameAction, afte
       problems.push(`${card.cardId} を置いたあと、常駐置き場に ${names(now)} が並んでいる`);
       continue;
     }
-    // RS-411 冥府神ダゴン【今は俺が戒律だ】は、文面で「すでに配置されている自軍常駐オペレーションは捨札にしてから配置する」。
-    if (before.pendingEffectChoice?.sourceCardId === "RS-411") continue;
     if (stayable.length === 1 && left.some((c) => c.instanceId === stayable[0]!.instanceId)) problems.push(`${card.cardId} を置いたとき、残せる ${stayable[0]!.cardId} が無くなった`);
     if (stayable.length < 2) continue;
     const chosen = action.type === "resolve_effect_choice" && before.pendingEffectChoice?.playerId === owner ? action.instanceId : undefined;

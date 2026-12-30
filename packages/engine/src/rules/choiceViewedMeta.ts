@@ -7,7 +7,7 @@
 import type { PendingEffectChoice } from "../types/game";
 
 export const VIEWED_META_KEYS: ReadonlySet<string> = new Set([
-  "top", "topId", "topInstanceId", "revealedId", "revealedInstanceIds", "picked", "remainingIds", "target", "ids",
+  "top", "topId", "topInstanceId", "revealedId", "revealedInstanceIds", "picked", "remainingIds", "target", "ids", "incomingInstanceId",
 ]);
 
 /** 選択の `…Meta` の VIEWED_META_KEYS の欄にある文字列（instanceId の候補。山札にあるかは呼ぶ側で確かめる）。 */

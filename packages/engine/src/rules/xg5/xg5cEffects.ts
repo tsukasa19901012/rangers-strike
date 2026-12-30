@@ -20,7 +20,8 @@ import { requestDrawFromDeck } from "../drawFromDeck";
 import { moveToExile } from "../exile";
 import { exileFieldUnit } from "../fieldLeaveQueue";
 import { applyUnitLeave } from "../pendingChoices";
-import { isPermanentOperationCard, placePermanentOperation, residentDiscardCandidates } from "../permanentOperation";
+import { isPermanentOperationCard } from "../permanentOperation";
+import { resolveResidentByEffect, resolveResidentByEffectDiscard } from "../residentByEffect";
 import { strikeDamageFor } from "../combo";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import {
@@ -347,30 +348,9 @@ XG5_KEYWORDS["XG5-051::ten_no_michi"] = (state, ctx) => {
   if (ids.length === 0) return { state, detail: "xg5_051:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-051", TEN_NO_MICHI, ids, true)), detail: TEN_NO_MICHI };
 };
-function placeFromPower(state: GameState, playerId: PlayerId, instanceId: string, discardInstanceId?: string): GameState {
-  const card = state.players[playerId].power.find((c) => c.instanceId === instanceId);
-  if (!card) return state;
-  const taken = patchPlayer(state, playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId) }));
-  return placePermanentOperation(taken, playerId, stripForZone(card), discardInstanceId);
-}
-CHOICE_RESOLVERS[TEN_NO_MICHI] = (state, playerId, instanceId) => {
-  const pending = state.pendingEffectChoice!;
-  const next = close(state, pending);
-  const log = logFor(state, playerId, "XG5-051", `${TEN_NO_MICHI}:${instanceId}`);
-  // どちらの常駐を残してもよいときは、捨札にする1枚を選んでから配置する（rules/residentDiscardPick.ts と同じ）。
-  const card = next.players[playerId].power.find((c) => c.instanceId === instanceId);
-  const ids = card ? residentDiscardCandidates(next, playerId, card.cardId) : [];
-  if (ids.length > 0) {
-    const pick = { ...selectOne(pendingBase(pending), "XG5-051", TEN_NO_MICHI_DISCARD, ids, false), residentPlaceMeta: { incomingInstanceId: instanceId } };
-    return { state: openNext(next, pending, pick), log };
-  }
-  return { state: proceed(placeFromPower(next, playerId, instanceId), pending), log };
-};
-CHOICE_RESOLVERS[TEN_NO_MICHI_DISCARD] = (state, playerId, instanceId) => {
-  const pending = state.pendingEffectChoice!;
-  const next = placeFromPower(close(state, pending), playerId, pending.residentPlaceMeta!.incomingInstanceId, instanceId);
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-051", `${TEN_NO_MICHI_DISCARD}:${instanceId}`) };
-};
+// 配置のしかた（捨札にする常駐を選ぶ窓・「これを配置するとき」）は rules/residentByEffect.ts。
+CHOICE_RESOLVERS[TEN_NO_MICHI] = (state, playerId, instanceId) => resolveResidentByEffect(state, playerId, instanceId, "power", TEN_NO_MICHI_DISCARD);
+CHOICE_RESOLVERS[TEN_NO_MICHI_DISCARD] = (state, playerId, instanceId) => resolveResidentByEffectDiscard(state, playerId, instanceId, "power");
 CHOICE_SKIPPERS[TEN_NO_MICHI] = simpleSkip();
 
 // ---------------------------------------------------------------------------
