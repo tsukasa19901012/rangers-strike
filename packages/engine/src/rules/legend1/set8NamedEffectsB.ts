@@ -418,52 +418,34 @@ export function applyGuardianApostleProviso(
   activated: boolean,
 ): GameState {
   if (!activated) return state;
-  const card = state.players[ownerId].rush.find((c) => c.instanceId === instanceId);
+  const card = fieldUnits(state, ownerId).find((c) => c.instanceId === instanceId);
   if (!card || card.commandHeld) return state;
   if (listDslEffectsForTrigger(card.cardId, "on_rush").length === 0) return state;
   if (!guardianApostleSource(state, ownerId, card, true)) return state;
   const pending = state.pendingEffectChoice;
   if (pending && pending.sourceInstanceId === instanceId && pending.optional) {
-    return patchPlayer(state, ownerId, (p) => ({
-      ...p,
-      rush: p.rush.map((c) =>
-        c.instanceId === instanceId ? { ...c, activatedNcEffects: [...(c.activatedNcEffects ?? []), APOSTLE_PENDING_MARK] } : c,
-      ),
-    }));
+    return patchFieldCard(state, ownerId, instanceId, (c) => ({ ...c, activatedNcEffects: [...(c.activatedNcEffects ?? []), APOSTLE_PENDING_MARK] }));
   }
-  return holdRushUnit(state, ownerId, instanceId);
+  return patchFieldCard(state, ownerId, instanceId, (c) => ({ ...withoutApostleMark(c), commandHeld: true }));
 }
 
-function holdRushUnit(state: GameState, ownerId: PlayerId, instanceId: string): GameState {
-  return patchPlayer(state, ownerId, (p) => ({
-    ...p,
-    rush: p.rush.map((c) =>
-      c.instanceId === instanceId
-        ? { ...c, commandHeld: true, activatedNcEffects: (c.activatedNcEffects ?? []).filter((m) => m !== APOSTLE_PENDING_MARK) }
-        : c,
-    ),
-  }));
+/** 「ラッシュしたとき」は、効果でバトルエリアに直接出たときも発動する（R-RUSH-02）ので、両方のエリアを見る。 */
+function patchFieldCard(state: GameState, ownerId: PlayerId, instanceId: string, patch: (c: CardInstance) => CardInstance): GameState {
+  const on = (cards: CardInstance[]) => (cards.some((c) => c.instanceId === instanceId) ? cards.map((c) => (c.instanceId === instanceId ? patch(c) : c)) : cards);
+  return patchPlayer(state, ownerId, (p) => ({ ...p, rush: on(p.rush), battle: on(p.battle) }));
 }
+
+const withoutApostleMark = (c: CardInstance): CardInstance => ({ ...c, activatedNcEffects: (c.activatedNcEffects ?? []).filter((m) => m !== APOSTLE_PENDING_MARK) });
 
 /** 任意の「ラッシュしたとき」の選択が閉じたあと、発動していればホールドする（core/applyAction.ts の後処理）。 */
 export function settleGuardianApostleProviso(state: GameState, action: { type: string }): GameState {
   let next = state;
   for (const pid of ["player1", "player2"] as const) {
-    for (const card of next.players[pid].rush) {
+    for (const card of [...next.players[pid].rush, ...next.players[pid].battle]) {
       if (!card.activatedNcEffects?.includes(APOSTLE_PENDING_MARK)) continue;
       if (next.pendingEffectChoice?.sourceInstanceId === card.instanceId) continue;
-      if (action.type === "skip_effect_choice") {
-        next = patchPlayer(next, pid, (p) => ({
-          ...p,
-          rush: p.rush.map((c) =>
-            c.instanceId === card.instanceId
-              ? { ...c, activatedNcEffects: (c.activatedNcEffects ?? []).filter((m) => m !== APOSTLE_PENDING_MARK) }
-              : c,
-          ),
-        }));
-      } else {
-        next = holdRushUnit(next, pid, card.instanceId);
-      }
+      const activated = action.type !== "skip_effect_choice";
+      next = patchFieldCard(next, pid, card.instanceId, (c) => ({ ...withoutApostleMark(c), ...(activated ? { commandHeld: true } : {}) }));
     }
   }
   return next;

@@ -987,7 +987,10 @@ const SPADE_EFFECT_ID = "xg2_060_spade_ten";
 
 function applySpade(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (state.phase !== "rush" || !ownTurn(state, ctx.playerId)) return { state, detail: "xg2_060:not_rush_phase" };
-  if (!sourceCard(state, ctx)) return { state, detail: "xg2_060:no_source" };
+  const self = sourceCard(state, ctx);
+  if (!self) return { state, detail: "xg2_060:no_source" };
+  // 「ラッシュエリアに出すかわりに」なので、効果で直接バトルエリアに出たときは使えない（XG5 のアンデッド3枚と同じ）。
+  if (zoneOfField(state, ctx.playerId, self.instanceId) !== "rush") return { state, detail: "xg2_060:no_instead" };
   return { state: openAfter(state, confirmChoice(ctxBase(ctx), "XG2-060", SPADE_EFFECT_ID)), detail: SPADE_EFFECT_ID };
 }
 
