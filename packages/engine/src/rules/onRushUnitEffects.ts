@@ -258,7 +258,7 @@ export function applyOnRushUnitEffects(
   nextState = cut(nextState);
   // RS-547【守護獣の使徒】ただし書き: 「ラッシュしたとき」の効果を発動したら、そのユニットをホールドする
   // （rules/legend1/set8NamedEffectsB.ts）。
-  if (!suppressSelf && zone === "rush") {
+  if (!suppressSelf) {
     nextState = applyGuardianApostleProviso(nextState, ownerPlayerId, instanceId, dslRush.handled && dslRush.logs.length > 0);
     nextState = cut(nextState);
   }
