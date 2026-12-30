@@ -57,7 +57,6 @@ export {
   hasActivatableResidentOperation,
   listResidentActivationEffects,
   requiresHandForResidentActivation,
-  permanentOperationSlotLimit,
   isPermanentOperationCard,
 } from "./rules/permanentOperation";
 export {

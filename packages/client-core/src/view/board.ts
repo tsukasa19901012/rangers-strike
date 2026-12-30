@@ -358,6 +358,16 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
     };
   }
+  // 新しい常駐を置くために捨札にする自軍常駐を選ぶ窓（engine rules/residentDiscardPick.ts。2026-12-29 の報告）。
+  if (choice?.residentPlaceMeta) {
+    const incomingId = index.get(choice.residentPlaceMeta.incomingInstanceId) ?? choice.sourceCardId;
+    return {
+      actor: who(choice.playerId),
+      title: `「${cardName(state, incomingId)}」を配置: 捨札にする常駐を選ぶ`,
+      source: cardName(state, choice.sourceCardId),
+      detail: "常駐は1枚まで（タッグと合わせれば2枚まで）。選ばなかった方は残る。",
+    };
+  }
   // 合体ユニットの素材を選ぶ窓（engine rules/fusionMaterialPick.ts。2026-12-16 の要望）。選べるのは、選んだカードと合わせて合体がそろうカードだけ。
   if (choice && choice.effectId === "fusion_material_pick" && choice.fusionPickMeta?.payment) {
     // 追加条件で2枚以上のカードを選ぶラッシュ（2026-12-17 クウガUF）: 選べるのは、選んだカードと合わせて追加条件がそろうカードだけ。

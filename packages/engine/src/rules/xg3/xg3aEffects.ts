@@ -2,6 +2,7 @@
  * クロスギャザー ザ・Wインパクト XG3-002〜XG3-021（ラジエッカー〜カブトライジャー）のカード固有の効果（cardSpec XG3-002-021 の監査）。
  * 入口は rules/xg3/xg3Effects.ts、登録簿は rules/xg3/xg3Registry.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { registerChoiceRefresher } from "../choiceRefreshers";
 import { rushedUnitView } from "../rushedUnitView";
 import { isUnitNow } from "../unitNow";
 import { battleDestroyToPowerLosers } from "../turnModifierBridge";
@@ -503,9 +504,15 @@ ENTER_BATTLE_HOOKS.push((state, playerId, card) => {
       kind: "confirm",
       validInstanceIds: ["accept"],
       optional: true,
+      refreshOnOpen: { key: ZIEG_EFFECT_ID },
     });
   }
   return next;
+});
+// ホールド状態のままならホールドできないので開かない。開くときに見る（ゴセイヘッダー等で先にリリースされていれば開く）。
+registerChoiceRefresher(ZIEG_EFFECT_ID, (state, choice) => {
+  const unit = state.players[choice.playerId].battle.find((c) => c.instanceId === choice.sourceInstanceId);
+  return unit && !unit.commandHeld ? choice : null;
 });
 
 CHOICE_SKIPPERS[ZIEG_EFFECT_ID] = skipThen();

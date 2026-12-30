@@ -1002,6 +1002,12 @@ export type PendingEffectChoice = {
   xg2Meta?: Xg2Meta;
   /** プロモーションカードの選択の続き（rules/promo。カードごとの値をモジュール側で読む）。 */
   promoMeta?: Readonly<Record<string, unknown>>;
+  /** 捨札にする自軍常駐を選ぶ窓（rules/residentDiscardPick.ts・XG5-051【天の道】）: 新しく配置するカード。 */
+  residentPlaceMeta?: {
+    incomingInstanceId: string;
+    /** 手札から使ったとき: 選んだあとに続ける play_operation。 */
+    operation?: { playerId: PlayerId; instanceId: string; targetInstanceId?: string; extraInstanceId?: string };
+  };
   /** 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: 素材にできるカードの組み合わせ。 */
   fusionPickMeta?: {
     sets: string[][];
@@ -1543,6 +1549,9 @@ export type EffectStack = {
   frames: EffectStackFrame[];
 };
 
+/** コマンドゾーンから使うオペレーションが、条件に合うユニットが出たときホールド状態だった記録（rules/commandOpReoffer.ts）。 */
+export type HeldCommandOp = { playerId: PlayerId; opInstanceId: string };
+
 export type GameState = {
   /** クロスギャザー ザ・Wインパクト XG3 の、ターンをまたぐ記録・処理待ち（rules/xg3/xg3Types.ts）。 */
   xg3?: import("../rules/xg3/xg3Types").Xg3State;
@@ -1625,6 +1634,15 @@ export type GameState = {
   rk12OpPaid?: { instanceId: string; commandIds: string[]; prism?: boolean };
   /** RK-251 ゴルゴムの仕業を使わなかった: このオペレーションの使用を続ける（core/applyAction.ts の後処理）。 */
   rk12ResumeOperation?: { playerId: PlayerId; instanceId: string; targetInstanceId?: string; extraInstanceId?: string };
+  /**
+   * 新しい常駐（instanceId）を置くために捨札にする、選んだ自軍常駐（rules/residentDiscardPick.ts）。
+   * resume があれば、その play_operation をこれから続ける（core/applyAction.ts の後処理）。
+   */
+  residentDiscardPick?: {
+    instanceId: string;
+    discardInstanceId: string;
+    resume?: { playerId: PlayerId; instanceId: string; targetInstanceId?: string; extraInstanceId?: string };
+  };
   /** RK-008 メカニック忍者の解決の途中で割り込んだ選択（RS-238【プロジェットカノン】）の後で続ける「その後、」（core/applyAction.ts の後処理）。 */
   rk1MechanicNinjaResume?: { defenderId: PlayerId; activePlayer: PlayerId; pendingBattle: PendingBattle };
   /** XG7-028【アルティメットストライク】の1回ごとのリリースの間に RK-195【再起動と暴走】が割り込んだ: 残りのリリースの続き（core/applyAction.ts の後処理）。 */
@@ -1869,6 +1887,8 @@ export type GameState = {
   rm1PendingTriggers?: Array<{ kind: "rm017"; playerId: PlayerId; sourceInstanceId: string; unitCardId: string; unitCategories?: string[] }>;
   /** クロスギャザー XG5 の継続中の効果・まだ開いていない発動（rules/xg5/xg5Types.ts）。 */
   xg5?: import("../rules/xg5/xg5Types").Xg5State;
+  /** 条件に合うユニットが出たときホールド状態だった、コマンドゾーンから使うオペレーション（同じ進入でリリースされたら使える。rules/commandOpReoffer.ts）。 */
+  heldCommandOps?: HeldCommandOp[];
   /** プロモーションカードの、まだ開いていない発動（XP-013【キョウリュウマル】等。rules/promo/promoAfterAction.ts）。 */
   /**
    * 効果でラッシュエリアからバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」の効果を、
