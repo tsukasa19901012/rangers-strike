@@ -20,6 +20,7 @@ import { spBecomesInZone } from "./fractionalSp";
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { openEffectChoice } from "./pendingChoices";
 import { powerCostOf } from "./fieldUnitPowerCost";
+import { hasDeckLookText } from "./deckLook";
 
 const BIG_BATON_FEATURES = ["レッド", "ブルー", "グリーン", "ピンク"] as const;
 
@@ -320,6 +321,9 @@ export function maybeInterceptDeckRevealForShuriken(
   if (choice.effectId?.startsWith("shuriken_")) return null;
   if (choice.shurikenMeta) return null;
   if (!playerHasShurikenFm(state, choice.playerId)) return null;
+  // 山札全体から探すカード（XG4-004【ワンパーの壺】等）は、山札の上のカードをオモテにしない。候補が山札の一番上の1枚だけのときも割り込まない。
+  const text = (state.definitions[choice.sourceCardId]?.text ?? "").normalize("NFKC");
+  if (hasDeckLookText(state, choice.sourceCardId) && !/山札の(一番)?上/.test(text)) return null;
 
   const viewed = choice.viewedInstanceIds ?? [];
   if (viewed.length !== 1) return null;

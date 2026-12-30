@@ -117,7 +117,7 @@ function trace(card: CardDefinition, direction: Direction, side: "A" | "B", poli
     out.set(`${way}#${nth++}`, snaps);
     return {
       // 1体だけの L ユニットを選べる選択では、それを選ぶ（場からいなくなるように）。
-      pick: direction === "leave" ? (_s, actions) => actions.find((a) => JSON.stringify(a).includes('"large"')) : undefined,
+      pick: direction === "leave" ? (_s, actions, actor) => (actor === "player1" ? actions.find((a) => JSON.stringify(a).includes('"large"')) : undefined) : undefined,
       afterAction: (start, after, action) => {
         snaps.push({ met: direction === "arrive" ? hasL(after) : !hasL(after), action: named(action, ids), view: snap(after, ids), start: places(start, ids) });
       },

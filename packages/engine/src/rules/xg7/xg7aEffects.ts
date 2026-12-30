@@ -24,7 +24,7 @@ import { startEffectRush } from "../effectRush";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx, swapsBeforeResolve } from "../promo/promoRegistry";
-import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { applyOnRushUnitEffects } from "../onRushUnitEffects";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import {
@@ -416,8 +416,8 @@ export function declineLeaveStay(effectId: string, cardId: string) {
     const intent = pending.xg7Meta?.intent;
     if (!intent) return { error: "invalid_choice" };
     const cleared: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
-    const leave = tryLeaveField(cleared, { ...intent, xg7Declined: [...(intent.xg7Declined ?? []), effectId] });
-    const next = leave.state.pendingEffectChoice || leave.state.pendingLeave ? leave.state : promoteDeferredBattleEntry(leave.state);
+    const left = leaveThenFollowUp(cleared, { ...intent, xg7Declined: [...(intent.xg7Declined ?? []), effectId] });
+    const next = left.pendingEffectChoice || left.pendingLeave ? left : promoteDeferredBattleEntry(left);
     return { state: next, log: skipLog(state, playerId, cardId, effectId) };
   };
 }

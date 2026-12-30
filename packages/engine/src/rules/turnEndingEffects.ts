@@ -364,6 +364,9 @@ export function resolveTurnEndingEffectsImpl(
   // RS-288【ドラゴンハーレー】が2枚以上あれば、1枚目の選択を解決したあと残りのコピーも1枚ずつ発動する。
   if (progress.restDone) {
     nextState = openDragonHarley(nextState);
+    // RS-371【マスキーリボン】の後半は、選ぶことのない効果の中で RS-288【ドラゴンハーレー】・RK-231 等の選択が開いていると、まだ聞いていない
+    // （2026-12-30: 聞かないままターンが終わっていた。一度聞いたら印を消すので、2回は聞かない）。
+    if (!turnEndBlocked(nextState)) nextState = applySet6TurnEnd(nextState, endingPlayerId);
     return save(turnEndBlocked(nextState) ? nextState : moveXg2LateOnce(nextState));
   }
   // XG2-042・XG2-055 で出したユニットが自分の効果でも離れるなら、どちらを先に処理するかをターンプレイヤーが選ぶ（XG2-055 Q3・R-SIM-01）。

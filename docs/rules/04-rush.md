@@ -154,4 +154,5 @@
 - Web: https://www.grnrngr.com/documents/rangersstrike/faq/card_1.html
 - 実装: ✅ 手動ラッシュ・効果ラッシュとも（誘発→モーフ→カウンター窓）。「ラッシュしたとき」の効果が選択待ちになった場合は、選択の解決後に窓を開く（`effectRushTriggerQueue` の windowOnly）
 - ラッシュしたユニットが自身の効果（RS-035【ティラノソニック】等）や先に解決した反応（RS-279【サイカッター】等）で場を離れていても、ほかのカードの「ラッシュしたとき」「ラッシュされたとき」は発動する（根拠: `atwiki/page-1294` A6 のモーフ、`atwiki/page-424` Q12 のカウンター。`rules/rushedUnitView.ts`。テスト: `sweep/rushReactionsAfterLeaveAllCards.test.ts`）。ラッシュされたユニットにしか効かないもの（RK-053・RK-293・RS-528・XG2-063）は、効く相手がいないので尋ねない
+- RS-124 超電子レーダーで手札に戻すカードは、必ずユニットの持ち主が選ぶ（根拠: `atwiki/page-362`「1枚選んで手札に戻す」）。ラッシュしたユニット自身の効果と、どちらを先に処理してもよい（`grnrngr/faq-card-2` RS-092 Q1）。先なら戻すカードを選んでから自身の効果に進み、あとなら自身の効果の選択を終えてから選ぶ（`effectRushTriggerQueue` の otherRushSteps。2026-12-29 修正: 選択が重なると、選ばせずに先頭のカードを戻していた。テスト: `sweep/superRadarOrder.test.ts`・`sweep/superRadarChoiceAllCards.test.ts`）
 - 「これをラッシュするとき、ラッシュエリアに出すかわりに…」（XG2-060・XG5-061〜063）を発動したときは、ラッシュされていないので反応しない（`atwiki/page-1768` Q1「ラッシュするかわりに」）

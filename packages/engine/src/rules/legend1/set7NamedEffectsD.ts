@@ -27,7 +27,7 @@ import { addTurnFeatureModifier, KIRIGAKURE_RULE_ID, unitFeatures } from "../add
 import { grantBpBoostToBattleUnit, grantSp1ToBattleUnit, markBattleNcEffect } from "../namedUnitEffects";
 import { spBecomesInZone } from "../fractionalSp";
 import { shuffleCards } from "../errataCardEffects";
-import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { turnPlayerOf } from "./set6NamedEffectsB";
 import { set8DNamedTextNegated } from "./set8NamedEffectsD";
 import { swapsBeforeResolve } from "../promo/promoRegistry";
@@ -562,9 +562,7 @@ CHOICE_SKIPPERS[BAT_LEE_EFFECT_ID] = (state, playerId) => {
   const intent = pending.set7dMeta?.intent;
   if (!intent) return { error: "invalid_choice" };
   const cleared: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
-  const leave = tryLeaveField(cleared, { ...intent, batLeeDeclined: true });
-  let next = leave.state;
-  if (!leave.deferred) next = continueFollowUp(next, intent);
+  const next = leaveThenFollowUp(cleared, { ...intent, batLeeDeclined: true });
   return { state: settled(next), log: skipLog(state, playerId, "RS-502", BAT_LEE_EFFECT_ID) };
 };
 CHOICE_RESOLVERS[BAT_LEE_DESTROY_EFFECT_ID] = (state, playerId, instanceId) => {

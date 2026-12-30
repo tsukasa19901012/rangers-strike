@@ -81,7 +81,12 @@ export function enterBattleByEffect(
     ...updatePlayer(state, playerId, { ...player, rush, battle: [...player.battle, found.card] }),
   };
   const result = resolveEnterBattleEffects(moved, playerId, found.card, position, { battleBeforeEnter });
-  const next: GameState = { ...result.state, log: [...result.state.log, ...result.logs] };
+  let next: GameState = { ...result.state, log: [...result.state.log, ...result.logs] };
+  // 残りの「出たとき」の効果は、開いた選択が終わってから再開する（rules/effectEnteredBattle.ts drainEffectEnteredBattle と同じ）。
+  if (next.pendingEffectChoice && result.enterResumeFrom) {
+    const entry = { playerId, instanceId, battleBeforeEnterInstanceIds: battleBeforeEnter.map((c) => c.instanceId), resumeFrom: result.enterResumeFrom };
+    next = { ...next, effectEnteredBattleQueue: [entry, ...(next.effectEnteredBattleQueue ?? [])] };
+  }
   // 進入処理で開いた選択がなければ、元のターンプレイヤーの手番に戻す。
   if (next.pendingEffectChoice) return next;
   return { ...next, activePlayer: state.activePlayer };

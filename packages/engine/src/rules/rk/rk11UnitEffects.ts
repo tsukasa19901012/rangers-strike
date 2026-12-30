@@ -17,7 +17,7 @@ import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { cardName, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories } from "../../core/catalog";
-import { opponent } from "../../core/helpers";
+import { opponent, turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { countAvailablePower } from "../../core/power";
@@ -615,7 +615,7 @@ function isAlbiroach(state: Pick<GameState, "definitions">, cardId: string): boo
 }
 
 export function openRk11UndeadMasterOnRush(state: GameState, rusherId: PlayerId, rushedInstanceId: string, phasePlayerId: PlayerId): GameState {
-  if (state.phase !== "rush" || state.activePlayer !== rusherId || phasePlayerId !== rusherId) return state;
+  if (state.phase !== "rush" || turnPlayerOf(state) !== rusherId || phasePlayerId !== rusherId) return state;
   const rushed = rushedUnitView(state, rusherId, rushedInstanceId)?.card;
   if (!rushed || !isAlbiroach(state, rushed.cardId)) return state;
   const jokers = fieldCards(state, rusherId).filter((c) => isSameCardIdentity(c.cardId, "RK-220"));

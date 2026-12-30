@@ -39,7 +39,7 @@ export function resolveLegend3OnBattleWin(
   defenderOwnerId: PlayerId,
 ): BattleWinOutcome {
   const attackerId = pending.attackerPlayerId;
-  const ownTurn = state.activePlayer === attackerId;
+  const ownTurn = turnPlayerOf(state) === attackerId;
   const attacker =
     findInZone(state.players[attackerId], "battle", pending.attackerInstanceId) ??
     findInZone(state.players[attackerId], "rush", pending.attackerInstanceId); // ウイングはラッシュエリアからアタックする
@@ -111,7 +111,7 @@ export function resolveLegend3OnBattleWin(
 export function applyMaximumPenetration(state: GameState, attackerId: PlayerId, attacker: CardInstance, bp: number): { state: GameState; logs: string[] } {
   // JC で得た能力（L ナンバーのカードから L ユニットへ。faq-card-3 RS-167 Q1: 得た後は離れても有効）。
   const count = countJointLGrant(attacker, "maximum_penetration");
-  if (state.activePlayer !== attackerId || count === 0 || bp < 20000) return { state, logs: [] };
+  if (turnPlayerOf(state) !== attackerId || count === 0 || bp < 20000) return { state, logs: [] };
   return {
     // 2回コンビネーションして2つ得ていれば重複して2点（faq-card-3 RS-171 Q1、R-CONT-01）。
     state: applyDamageToPlayer(state, opponent(attackerId), count, { kind: "none", activePlayer: turnPlayerOf(state) }),
@@ -124,7 +124,7 @@ export function applyMaximumPenetration(state: GameState, attackerId: PlayerId, 
  * 相打ちでも撃破したことになる（R-BTL-02）ので、processMutualDestruction からも呼ぶ。
  */
 export function applyBlueBadosLifeSword(state: GameState, attackerId: PlayerId, attacker: CardInstance, defenderOwnerId: PlayerId, defender: CardInstance): { state: GameState; logs: string[] } {
-  if (state.activePlayer !== attackerId || !activeNamedEffect(attacker, "blue_bados_life_sword")) return { state, logs: [] };
+  if (turnPlayerOf(state) !== attackerId || !activeNamedEffect(attacker, "blue_bados_life_sword")) return { state, logs: [] };
   if (!featuresBeforeLeaving(state, defenderOwnerId, defender.instanceId, defender.cardId).includes("女")) return { state, logs: [] };
   // レジスト等で残れる相手は、まだ場にいる。「撃破したとき」なので、レジストより先に山札の上へ戻す（atwiki/page-335 のカード評価。rules/battleDestroyStep.ts）。
   if (awaitsLeaveAfterDestroy(state, defender.instanceId)) {
