@@ -972,6 +972,7 @@ export const NOT_A_CARD_SELECTION: Record<string, string> = {
   xg3091_pulse_saber: "バトル相手のBPを下げるかの確認",
   xg3093_sonic_pressure: "バトル相手をホールドするかの確認（相手は sweep/battleOpponentAllCards が見る）",
   simultaneous_order: "同時に起きた効果の順番",
+  rush_trigger_order: "自身の「ラッシュしたとき」と RS-124 超電子レーダーの順番",
   xg4031_rocket_return: "宣言した名前の自分のユニットを戻すかの確認",
   xg4033_freezing_dagger: "バトル相手を送るかの確認",
   xg4074_ridol_stick: "バトル相手を送るかの確認",

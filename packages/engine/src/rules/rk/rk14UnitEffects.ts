@@ -383,6 +383,8 @@ CHOICE_RESOLVERS[GADORU_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const log = logFor(state, playerId, "RK-275", `${GADORU_PICK_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`);
   if (next.players[enemyId].deck.length === 0) return { state: proceed(finalizeRushed(next, enemyId, instanceId, pending.phasePlayerId), pending), log };
   return {
+    // 出したユニットの「ラッシュしたとき」などは、効果で場に出たユニットとして core/applyAction.ts settleEffectRushes が、相手がパワーゾーンに
+    // 置くかを決めたあとで処理する。答えたあとにも finalizeRushed を呼んでいて、2回発動していた（2026-12-30）。
     state: openNext(next, pending, {
       ...pending,
       playerId: enemyId,
@@ -402,22 +404,14 @@ CHOICE_SKIPPERS[GADORU_PICK_EFFECT_ID] = simpleSkip();
 CHOICE_RESOLVERS[GADORU_POWER_EFFECT_ID] = () => ({ error: "invalid_target" });
 CHOICE_CONFIRMERS[GADORU_POWER_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
-  let next = patchPlayer(close(state, pending), playerId, (p) => {
+  const next = patchPlayer(close(state, pending), playerId, (p) => {
     const [top, ...rest] = p.deck;
     if (!top) return p;
     return { ...p, deck: rest, power: [...p.power, { ...stripForZone(top), faceDown: false }] };
   });
-  const picked = pending.rk14Meta?.picked;
-  if (picked) next = finalizeRushed(next, playerId, picked, pending.phasePlayerId);
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-275", `${GADORU_POWER_EFFECT_ID}:power`) };
 };
-CHOICE_SKIPPERS[GADORU_POWER_EFFECT_ID] = (state, playerId) => {
-  const pending = state.pendingEffectChoice!;
-  let next = close(state, pending);
-  const picked = pending.rk14Meta?.picked;
-  if (picked) next = finalizeRushed(next, playerId, picked, pending.phasePlayerId);
-  return { state: proceed(next, pending), log: skipLog(state, playerId, "RK-275", GADORU_POWER_EFFECT_ID) };
-};
+CHOICE_SKIPPERS[GADORU_POWER_EFFECT_ID] = simpleSkip();
 
 // ---------------------------------------------------------------------------
 // RK-276 ズ・バヅー・バ【キョクギンジャンママ】

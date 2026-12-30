@@ -5850,6 +5850,7 @@ export function applyEffectChoiceSelect(
           meta.zone,
           {
             viaEffect: meta.viaEffect,
+            fromHandRush: meta.fromHandRush,
             rushTriggerOrder: instanceId === "super_radar" ? "super_radar_first" : "self_first",
           },
         );

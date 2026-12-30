@@ -17,9 +17,12 @@ import { withPartner, type Partner } from "./simultaneousChoices";
 const at = (id: string, owner: Partner["owner"], zone: Partner["zone"]): Partner => ({ id, owner, zone });
 
 /** 重なる組み合わせと、必ず開く選択。 */
-const CASES: Array<{ name: string; id: string; way: Way; partner: Partner; opens: string[] }> = [
+const CASES: Array<{ name: string; id: string; way: Way; partner: Partner; also?: Partner; opens: string[] }> = [
   { name: "デモスト × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), opens: ["rush_trigger_order", "super_radar_return"] },
   { name: "相手が置いた超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player2", "operation"), opens: ["rush_trigger_order", "super_radar_return"] },
+  { name: "デモスト × 迎撃の毒矢 × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), also: at("RK-208", "player2", "rush"), opens: ["rush_trigger_order", "super_radar_return", "rk208_crane_window"] },
+  { name: "デモスト × ゲームスタート × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), also: at("XG7-059", "player2", "power"), opens: ["rush_trigger_order", "super_radar_return", "xg7059_game_start"] },
+  { name: "ゴーカイレッドの置き換え × 超電子レーダー", id: "XG7-003", way: "rush", partner: at("RS-124", "player1", "operation"), opens: ["rush_trigger_order", "super_radar_return"] },
   { name: "アカレンジャー【レッドビュート】× ゲゲル", id: "RS-126", way: "attack", partner: at("RK-081", "player1", "operation"), opens: ["red_boot", "rk081_gegeru_stack"] },
   { name: "オーブルー × 火の山、吠える", id: "RS-211", way: "attack", partner: at("XG6-001", "player2", "operation"), opens: ["chikara_tonfua_command_to_damage", "xg6001_fire_mountain_confirm"] },
   { name: "ピンクマスク × ドラゴンシーザー", id: "RS-371", way: "end", partner: at("RS-288", "player1", "rush"), opens: ["dragon_harley", "rs371_masky_ribbon_deploy"] },
@@ -29,7 +32,7 @@ const CASES: Array<{ name: string; id: string; way: Way; partner: Partner; opens
 /** 組み合わせの盤面で、最初の選択が開いたところ。 */
 function firstChoice(c: (typeof CASES)[number]): GameState {
   let at: GameState | undefined;
-  runAllWays(allCards.find((d) => d.id === c.id)!, "first", withPartner(c.partner), () => ({
+  runAllWays(allCards.find((d) => d.id === c.id)!, "first", (s) => (c.also ? withPartner(c.also)(withPartner(c.partner)(s)) : withPartner(c.partner)(s)), () => ({
     pick: (s) => {
       if (s.pendingEffectChoice) at ??= s;
       return undefined;

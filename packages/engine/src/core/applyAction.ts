@@ -4131,7 +4131,7 @@ function applyActionCore(
         if (declined) {
           if (declined.replay) return applyAction(declined.state, declined.replay);
           if (declined.runOnRush) {
-            const ran = runRk10OnRush(declined.state, declined.runOnRush.ownerId, declined.runOnRush.instanceId, declined.runOnRush.phasePlayerId);
+            const ran = runRk10OnRush(declined.state, declined.runOnRush.ownerId, declined.runOnRush.instanceId, declined.runOnRush.phasePlayerId, false, declined.runOnRush.order, false);
             return ok(ran, buildSimpleLogEntry(playerId, "skip_effect_choice"));
           }
           return ok(declined.state, buildSimpleLogEntry(playerId, "skip_effect_choice"));
