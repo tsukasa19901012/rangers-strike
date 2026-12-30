@@ -437,6 +437,9 @@ export function resolveMorphReplacementChoice(
       replacementInstanceId,
       morphPending.phasePlayerId,
       entered.zone,
+      // モーフで出るのはコマンドゾーン・パワーゾーンのカードで、手札からのラッシュでも、コマンドをホールドしたラッシュでもない。
+      // 「手札からラッシュしたとき」（XG7-049【分身体】等）や「自軍コマンドをホールドして…ラッシュしたとき」（RS-296【編隊出撃】）は発動しない。
+      { viaEffect: true },
     );
     nextState = rushEffects.state;
     extraLogs.push(...rushEffects.logs);
