@@ -65,7 +65,10 @@ import {
   printedFeatures,
   sharedFeatureCount,
 } from "./xg7Registry";
+import { canReplaceWith, discardStackOf, replaceInArea } from "../replacement";
+import { autoHoldForBattleEntry, canBeDeployedToBattleByEffect, clearEffectBattleEntryWindows } from "../restrictions";
 import { gateReveal } from "../revealGate";
+import { markRushedThisTurn } from "../turnModifiers";
 import { logicalBattlePosition } from "../battleLine";
 
 // ---------------------------------------------------------------------------
@@ -147,7 +150,10 @@ export function faceUpPower(state: GameState, playerId: PlayerId): CardInstance[
 // ---------------------------------------------------------------------------
 // XG7-001〜XG7-005 ゴーカイジャーの※（ラッシュしたとき）
 // 「※これをラッシュしたとき、「X」以外のオモテ向きの自軍パワーから、追加条件を持たない、特徴…を持つSユニットのカードを1枚選び、これと置き換えてもよい。」
-// 置き換え（R-REPL-04）: 選んだカードはこれのいた位置・状態でラッシュエリアに出て（ラッシュに含まれる）、これはオモテ向きでそのカードのいた位置に入る。
+// 置き換え（R-REPL-04）: 選んだカードはこれのいた位置・状態でエリアに出て（ラッシュに含まれる）、これはオモテ向きでそのカードのいた位置に入る。
+// 場所の限定はないので、効果でバトルエリアに直接出たとき（これもラッシュ。R-RUSH-02）は、バトルエリアで置き換える。このときバトルエリアに
+// 出られないカードは選べず（atwiki/page-1370 Q2「実行できないことが明確であれば、それを実行することはできません」）、「ホールドしなければ
+// 出られない」カードはホールドして出る（R-ADD-07）。「バトルエリアに出たとき」は rules/effectEnteredBattle.ts が発動させる。
 // 出たカードの「ラッシュしたとき」・ほかのカードの「ラッシュされたとき」を処理する（core/applyAction.ts settleEffectRushes）。
 // （旧 rules/noteOtherRushEffects.ts の自動の置き換えのかわり）
 
@@ -160,16 +166,25 @@ const GOKAI_COLORS: Record<string, string[]> = {
   "XG7-005": ["イエロー"],
 };
 
-function gokaiCandidates(state: GameState, playerId: PlayerId, selfCardId: string): string[] {
-  const colors = Object.entries(GOKAI_COLORS).find(([id]) => isCard(selfCardId, id))?.[1] ?? [];
-  const selfName = cardName(state.definitions, selfCardId);
+/** self と置き換えて、バトルエリアに出られるか（ホールドが要るならできるか）。 */
+function canEnterBattleInPlaceOf(state: GameState, playerId: PlayerId, self: CardInstance, card: CardInstance): boolean {
+  // 置き換えて出るのはラッシュなので、「ラッシュしたターンにバトルエリアに出られない」（条件付きのものも）を見る。
+  const left = { ...state, players: { ...state.players, [playerId]: markRushedThisTurn({ ...state.players[playerId], battle: state.players[playerId].battle.filter((c) => c.instanceId !== self.instanceId) }, card.instanceId) } };
+  return canBeDeployedToBattleByEffect(left, playerId, card);
+}
+
+function gokaiCandidates(state: GameState, playerId: PlayerId, self: CardInstance): string[] {
+  const colors = Object.entries(GOKAI_COLORS).find(([id]) => isCard(self.cardId, id))?.[1] ?? [];
+  const selfName = cardName(state.definitions, self.cardId);
+  const inBattle = zoneOfField(state, playerId, self.instanceId) === "battle";
   return faceUpPower(state, playerId)
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
       if (!d || d.type !== "unit" || unitSizeOf(state.definitions, c) !== "S") return false;
       if (sameCardName(d.name, selfName)) return false;
       if (resolveRushAdditionalCondition(c.cardId, d)) return false;
-      return (d.features ?? []).some((f) => colors.includes(f));
+      if (!(d.features ?? []).some((f) => colors.includes(f))) return false;
+      return canReplaceWith(state, playerId, c, self.instanceId) && (!inBattle || canEnterBattleInPlaceOf(state, playerId, self, c));
     })
     .map((c) => c.instanceId);
 }
@@ -177,8 +192,8 @@ function gokaiCandidates(state: GameState, playerId: PlayerId, selfCardId: strin
 function applyGokaiSwap(cardId: string) {
   return (state: GameState, ctx: GrantKeywordContext): GrantKeywordResult => {
     const self = selfUnit(state, ctx);
-    if (!self || zoneOfField(state, ctx.playerId, self.instanceId) !== "rush") return { state, detail: "xg7_gokai_swap:not_in_rush" };
-    const ids = gokaiCandidates(state, ctx.playerId, self.cardId);
+    if (!self || !zoneOfField(state, ctx.playerId, self.instanceId)) return { state, detail: "xg7_gokai_swap:not_on_field" };
+    const ids = gokaiCandidates(state, ctx.playerId, self);
     if (ids.length === 0) return { state, detail: "xg7_gokai_swap:no_targets" };
     return { state: openAfter(state, selectOne(ctxBase(ctx), cardId, GOKAI_SWAP_EFFECT_ID, ids, true)), detail: GOKAI_SWAP_EFFECT_ID };
   };
@@ -188,15 +203,29 @@ CHOICE_RESOLVERS[GOKAI_SWAP_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const selfId = pending.sourceInstanceId;
   const p = state.players[playerId];
-  const self = p.rush.find((c) => c.instanceId === selfId);
+  const zone = p.rush.some((c) => c.instanceId === selfId) ? "rush" : "battle";
+  const self = p[zone].find((c) => c.instanceId === selfId);
   const target = p.power.find((c) => c.instanceId === instanceId);
   let next = close(state, pending);
   if (!self || !target) return { state: proceed(next, pending) };
-  next = patchPlayer(next, playerId, (q) => ({
-    ...q,
-    rush: q.rush.map((c) => (c.instanceId === self.instanceId ? { instanceId: target.instanceId, cardId: target.cardId, ...(self.commandHeld ? { commandHeld: true } : {}) } : c)),
-    power: q.power.map((c) => (c.instanceId === target.instanceId ? { instanceId: self.instanceId, cardId: self.cardId } : c)),
-  }));
+  if (zone === "battle") {
+    const ready = autoHoldForBattleEntry(next, playerId, target);
+    if (!ready) return { state: proceed(next, pending) };
+    next = patchPlayer(next, playerId, () => clearEffectBattleEntryWindows(ready));
+  }
+  next = patchPlayer(next, playerId, (q) =>
+    discardStackOf(
+      {
+        ...q,
+        [zone]: replaceInArea(q[zone], self.instanceId, target, "unit"),
+        power: q.power.map((c) => (c.instanceId === target.instanceId ? { instanceId: self.instanceId, cardId: self.cardId } : c)),
+      },
+      self,
+    ),
+  );
+  // これに残っていた、出た直後のアタック・ストライクは、置き換えたユニットが引き継ぐ（atwiki/page-1365 Q1。モーフと同じ）。
+  const inherit = <T extends { instanceId: string } | undefined>(entry: T): T => (entry?.instanceId === self.instanceId ? { ...entry, instanceId: target.instanceId } : entry);
+  next = { ...next, pendingBattleEntry: inherit(next.pendingBattleEntry), deferredBattleEntry: inherit(next.deferredBattleEntry) };
   // 出たカードの「ラッシュしたとき」と、ほかのカードの「ラッシュしたとき」「ラッシュされたとき」は、効果で場に出たユニットとして
   // core/applyAction.ts settleEffectRushes がまとめて処理する。ここでも処理すると2回発動していた（2026-12-30）。
   return { state: proceed(next, pending), log: logFor(state, playerId, pending.sourceCardId, `${GOKAI_SWAP_EFFECT_ID}:${cardName(state.definitions, target.cardId)}`) };
