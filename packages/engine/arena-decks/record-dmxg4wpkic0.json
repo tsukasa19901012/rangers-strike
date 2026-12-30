@@ -1,10 +1,14 @@
 {
   "id": "record-dmxg4wpkic0",
-  "name": "対戦記録のデッキ（ニンジャブラック・ニンジャレッド・宇宙忍デモスト）",
+  "name": "対戦記録のデッキ（ニンジャブラック・宇宙忍デモスト・ハリケンレッド）",
   "source": "本番の対戦記録 custom:dmxg4wpkic0",
   "entries": [
     {
       "cardId": "RK-146",
+      "count": 1
+    },
+    {
+      "cardId": "RS-313",
       "count": 1
     },
     {
@@ -29,7 +33,7 @@
     },
     {
       "cardId": "RS-457",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "RS-458",

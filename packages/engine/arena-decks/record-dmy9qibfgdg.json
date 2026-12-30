@@ -1,0 +1,63 @@
+{
+  "id": "record-dmy9qibfgdg",
+  "name": "対戦記録のデッキ（レッドファルコン・ボウケンレッドAT・イエローオウル）",
+  "source": "本番の対戦記録 custom:dmy9qibfgdg",
+  "entries": [
+    {
+      "cardId": "RK-030",
+      "count": 2
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-282",
+      "count": 3
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "RS-584",
+      "count": 3
+    },
+    {
+      "cardId": "RS-585",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-103",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-021",
+      "count": 3
+    }
+  ]
+}

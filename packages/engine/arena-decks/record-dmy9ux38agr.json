@@ -1,0 +1,79 @@
+{
+  "id": "record-dmy9ux38agr",
+  "name": "対戦記録のデッキ（デネブ・デカグリーン・炎神ソウル）",
+  "source": "本番の対戦記録 custom:dmy9ux38agr",
+  "entries": [
+    {
+      "cardId": "PK-011",
+      "count": 1
+    },
+    {
+      "cardId": "RK-053",
+      "count": 2
+    },
+    {
+      "cardId": "RK-089",
+      "count": 1
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-151",
+      "count": 1
+    },
+    {
+      "cardId": "RK-155",
+      "count": 2
+    },
+    {
+      "cardId": "RS-046",
+      "count": 2
+    },
+    {
+      "cardId": "RS-108",
+      "count": 3
+    },
+    {
+      "cardId": "RS-186",
+      "count": 2
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-383",
+      "count": 2
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 3
+    },
+    {
+      "cardId": "RS-506",
+      "count": 3
+    },
+    {
+      "cardId": "RS-507",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 2
+    },
+    {
+      "cardId": "RS-515",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-008",
+      "count": 3
+    }
+  ]
+}

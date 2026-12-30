@@ -60,11 +60,19 @@
       "count": 3
     },
     {
+      "cardId": "XG1-031",
+      "count": 3
+    },
+    {
       "cardId": "XG2-064",
       "count": 3
     },
     {
       "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-010",
       "count": 3
     },
     {
@@ -81,6 +89,10 @@
     },
     {
       "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-016",
       "count": 3
     },
     {
@@ -105,7 +117,7 @@
     },
     {
       "cardId": "XG5-073",
-      "count": 3
+      "count": 1
     },
     {
       "cardId": "XG6-057",
