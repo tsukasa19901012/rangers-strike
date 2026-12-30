@@ -4,12 +4,14 @@
 //  - ターンの持ち主（turnKeeper.ts）: 同じターンのあいだに、ターンが相手に移らない
 //  - ダメージでウラ返すパワーを選ぶ窓（damageWindow.ts）: 受ける側にオモテ向きのパワーを足しても、ターンの持ち主が変わらない
 //  - 「バトルエリアに出たとき」（battleEntryAudit.ts）: 新しく出たユニットの出たときの処理が、出し方によらず行われる
+//  - 常駐置き場（residentZone.ts）: 常駐は1枚か、タッグを含む2枚。どちらを残してもよければ、捨札にする1枚を選んでいる
 //  - 選べるカード（selectionAudit.ts）: 選択が開いたら、条件を1つだけ外したカードを足して、文面どおりの候補かを見る
 import { afterEach, beforeEach, expect } from "vitest";
 import { setApplyAudit } from "../core/applyAudit";
 import { auditSelection, boardChangesSelections } from "./selectionAudit";
 import { battleEntryProblems } from "./battleEntryAudit";
 import { damageWindowProblems } from "./damageWindow";
+import { residentZoneProblems } from "./residentZone";
 import { integrityProblems } from "./stateIntegrity";
 import { turnKeeperProblems } from "./turnKeeper";
 import { yieldToEventLoop } from "./yieldToEventLoop";
@@ -31,6 +33,7 @@ beforeEach(() => {
     problems.push(...battleEntryProblems(before, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
     problems.push(...turnKeeperProblems(before, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
     problems.push(...damageWindowProblems(before, action, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
+    problems.push(...residentZoneProblems(before, action, after).map((p) => `${action.type}（${before.pendingEffectChoice?.effectId ?? ""}）: ${p}`));
     const choice = after.pendingEffectChoice;
     if (!choice?.sourceCardId || choice.effectId === before.pendingEffectChoice?.effectId) return;
     if (choice.kind === "confirm" || choice.kind === "pick_effect_branch" || choice.kind === "declare_number") return;

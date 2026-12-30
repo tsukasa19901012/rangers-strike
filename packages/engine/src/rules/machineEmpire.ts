@@ -13,6 +13,7 @@ import type { GameState, PendingBattle, PlayerId } from "../types/game";
 import { playerHasFieldCard } from "./rs/rsCatchallChoices";
 import { unitFeatures } from "./addedFeatures";
 import { buildLogEntry } from "../log/formatLog";
+import { residentZoneIds, takeFromResidentZone } from "./residentZone";
 
 export const MACHINE_EMPIRE_EFFECT_ID = "nomashin_discard_hand";
 const MACHINE_EMPIRE_CARD_ID = "RS-215";
@@ -158,8 +159,8 @@ export function openDioneWallChoice(
   const titan = state.players[defenderId].battle.find((c) => c.cardId === DIONE_WALL_CARD_ID);
   if (!titan) return null;
   if (!defenderHasFeature(state, battle, "冥府神")) return null;
-  const ops = state.players[defenderId].operation;
-  if (ops.length === 0) return null;
+  const ids = residentZoneIds(state, defenderId);
+  if (ids.length === 0) return null;
   return {
     ...state,
     pendingEffectChoice: {
@@ -169,7 +170,7 @@ export function openDioneWallChoice(
       sourceInstanceId: titan.instanceId,
       kind: "select_unit",
       phasePlayerId: battle.phasePlayerId,
-      validInstanceIds: ops.map((c) => c.instanceId),
+      validInstanceIds: ids,
       selectedInstanceIds: [],
       selectCount: 1,
       optional: true,
@@ -179,7 +180,7 @@ export function openDioneWallChoice(
   };
 }
 
-/** 常駐を1枚選んで捨札にし、バトルを行わないアタックとして続ける。 */
+/** 常駐置き場のカード（常駐に重ねたカードも。rules/residentZone.ts）を1枚選んで捨札にし、バトルを行わないアタックとして続ける。 */
 export function resolveDioneWallPick(
   state: GameState,
   playerId: PlayerId,
@@ -190,17 +191,10 @@ export function resolveDioneWallPick(
   if (!pending || !meta || pending.effectId !== DIONE_WALL_EFFECT_ID) return { error: "invalid_target" };
   if (pending.playerId !== playerId) return { error: "not_your_choice" };
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
-  const player = state.players[playerId];
-  const found = findInZone(player, "operation", instanceId);
-  if (!found) return { error: "invalid_target" };
-  const [, operation] = removeAt(player.operation, found.index);
+  const taken = takeFromResidentZone(state, playerId, instanceId, "discard");
+  if (!taken) return { error: "invalid_target" };
   const next: GameState = {
-    ...state,
-    ...updatePlayer(state, playerId, {
-      ...player,
-      operation,
-      discard: [...player.discard, { instanceId: found.card.instanceId, cardId: found.card.cardId }],
-    }),
+    ...taken.state,
     pendingEffectChoice: undefined,
     activePlayer: meta.battle.phasePlayerId,
     log: [...state.log, buildLogEntry(playerId, "named_effect", DIONE_WALL_CARD_ID, state.definitions, "dione_wall")],
