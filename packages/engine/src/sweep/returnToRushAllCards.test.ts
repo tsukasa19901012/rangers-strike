@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getFullPlayableCardById, isSameCardIdentity } from "@rangers-strike/cards";
 import { pickCpuAction } from "../ai/index";
-import { act, choiceIds, damageOf, deckCards, inst, pick, skip, zoneOf } from "../cardSpec/XG1-041-060.helpers";
+import { act, choiceIds, damageOf, deckCards, inst, pick, skip, st, zoneOf } from "../cardSpec/XG1-041-060.helpers";
 import { applyAction } from "../core/applyAction";
 import { setApplyAudit } from "../core/applyAudit";
 import { captureCardBaseline, findCardConservationViolations } from "../core/cardConservation";
@@ -277,6 +277,43 @@ describe("RS-441 バトルコサック【コサックダンス】— 自軍ユ�
       const opened = openedAndWaiting(s).filter((c) => c.sourceCardId === "RS-441");
       expect(opened.map((c) => c.validInstanceIds)).toEqual([[unitOf(route)]]);
     });
+  }
+});
+
+describe("スタートフェイズの戻しで冥府神サイクロプスが発動しても、チャージフェイズへ進む", () => {
+  // 相手がサイクロプスに答えて終わると、「戻す」が最後のときに次へ進まず、どちらも打つ手がなくなっていた（2026-12-30）。
+  const STEPS = ["release_start_commands", "draw", "return_all_battle_to_rush"] as const;
+  const orders = STEPS.flatMap((a) => STEPS.filter((b) => b !== a).map((b) => [a, b, STEPS.find((c) => c !== a && c !== b)!] as const));
+  for (const order of orders) {
+    for (const units of [1, 2, 3]) {
+      it(`${order.map((x) => ({ release_start_commands: "リリース", draw: "ドロー", return_all_battle_to_rush: "戻す" })[x]).join("→")}・${units}体`, () => {
+        for (const answer of ["skip_effect_choice", "resolve_effect_choice"] as const) {
+          let s = st(
+            {
+              activePlayer: "player2",
+              phase: "start",
+              player1: { deck: deckCards(6), rush: [inst("RS-417", "cy")], operation: [stackedOn(LAW)] },
+              player2: { deck: deckCards(6, "e"), battle: Array.from({ length: units }, (_, i) => inst("TST-UNIT-0", `u${i}`)), command: [{ ...inst("TST-OP-OT", "h"), commandHeld: true }] },
+            },
+            [getFullPlayableCardById("RS-417")!, getFullPlayableCardById(LAW)!, ...stackedOn(LAW).stackedCards!.map((c) => getFullPlayableCardById(c.cardId)!)],
+          );
+          s = { ...s, players: { ...s.players, player2: { ...s.players.player2, hasDrawnThisStart: false, hasReturnedBattleThisStart: false, hasReleasedCommandsThisStart: false } } };
+          let asked = 0;
+          for (let i = 0; i < 20 && (s.phase === "start" || s.pendingEffectChoice); i++) {
+            const actions = getLegalActions(s);
+            const next = s.pendingEffectChoice ? actions.filter((a) => a.type === answer).pop() : order.map((t) => actions.find((a) => a.type === t && !("instanceId" in a && a.instanceId))).find(Boolean);
+            expect(next, `${answer} ${i}手目: ${s.phase} で打つ手がない`).toBeDefined();
+            if (s.pendingEffectChoice) asked++;
+            s = act(s, next!);
+          }
+          expect(asked).toBe(units);
+          expect(s.phase).toBe("charge");
+          expect(s.activePlayer).toBe("player2");
+          expect(s.players.player2.battle).toEqual([]);
+          expect(s.players.player2.rush.length).toBe(answer === "skip_effect_choice" ? units : 0);
+        }
+      });
+    }
   }
 });
 

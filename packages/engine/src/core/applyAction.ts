@@ -507,9 +507,11 @@ function clearCounterHoldReady(state: GameState, playerId: PlayerId): GameState 
 
 function withStartPhaseAutoAdvance(
   result: ActionResult,
-  playerId: PlayerId,
+  answeredBy: PlayerId,
 ): ActionResult {
   if (!result.ok || result.state.phase !== "start") return result;
+  // 相手の選択（RS-417 冥府神サイクロプス等）に答えて終わったときも、進めるのはターンプレイヤーのスタートフェイズ。
+  const playerId = result.state.pendingEffectChoice ? answeredBy : result.state.activePlayer;
   if (!shouldAutoAdvanceFromStartPhase(result.state, playerId)) return result;
   const advanced = transitionStartToChargePhase(result.state, playerId);
   if (!advanced) return result;

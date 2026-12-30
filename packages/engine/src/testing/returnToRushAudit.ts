@@ -68,7 +68,7 @@ function progress(s: GameState): string {
     // 選択が開いている間は待つ処理（rules/operationCounters.ts）。開いた順で、いつ済むかだけが違う。
     if (key === "battleDestroyFx" && s.pendingEffectChoice) return undefined;
     if (!Array.isArray(value)) return value;
-    const kept = value.filter((c) => !(c && typeof c === "object" && String((c as CardInstance).instanceId ?? "").startsWith("return-audit~")));
+    const kept = value.filter((c) => !(typeof c === "string" && c.includes("return-audit~")) && !(c && typeof c === "object" && String((c as CardInstance).instanceId ?? "").startsWith("return-audit~")));
     return kept.length > 0 ? kept : undefined;
   });
 }
