@@ -57,6 +57,7 @@ describe("「ラッシュしたとき」を共通の処理の外で行うカー�
   /** ほかのユニットの「ラッシュしたとき」の効果を発動するカード。これ以外が自分で行うと、共通の処理と重なって2回発動する。 */
   const FIRES_ANOTHERS: Record<string, string> = {
     "rules/onRushUnitEffects.ts": "共通の処理",
+    "rules/rk/rk10UnitEffects.ts": "山札を見る前に発動するかを聞いたあとの続き（共通の処理の代わりに1回だけ行う）",
     "rules/batch06FieldEffects.ts": "RS-428 スーパーゲキブルー【ファンタスティック・テクニック】",
     "rules/xg3/xg3aEffects.ts": "XG3-009 ミント【戦いの記録】",
     "rules/xg5/xg5aEffects.ts": "XG5-010 恐竜剣ゴッドホーン",

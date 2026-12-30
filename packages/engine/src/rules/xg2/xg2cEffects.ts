@@ -723,8 +723,9 @@ registerXg2Choice(HENSHIN_EFFECT_ID, {
           XG2_NO_STRIKE_RESTRICTION,
         ),
       );
-      // ラッシュとして扱うが、出したユニット自身の「ラッシュしたとき」は発動しない（Q1）。「ラッシュされたとき」の窓だけ開く。
-      next = { ...next, effectRushTriggerQueue: [...(next.effectRushTriggerQueue ?? []), { rusherPlayerId: playerId, instanceId, phasePlayerId: pending.phasePlayerId, windowOnly: true }] };
+      // ラッシュとして扱うが、発動しないのは出したユニット自身の「ラッシュしたとき」だけ（Q1「それ以外は有効」・R-RUSH-24）。
+      // 超電子レーダー等、ほかのカードの「ラッシュしたとき」と「ラッシュされたとき」は発動する（2026-12-30: 窓だけを開き、ほかのカードも止めていた）。
+      next = { ...next, effectRushTriggerQueue: [...(next.effectRushTriggerQueue ?? []), { rusherPlayerId: playerId, instanceId, phasePlayerId: pending.phasePlayerId, silent: true }] };
       next = addTurnEntry(next, XG2_HENSHIN_KEY, playerId, instanceId);
     }
     return { state: proceed(next, pending), log: logFor(state, playerId, "XG2-055", `${HENSHIN_EFFECT_ID}:${instanceId}`) };

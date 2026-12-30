@@ -12,7 +12,8 @@ import { commandCategoriesOf, cardName, effectiveBp, getDefinition } from "../..
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
+import { onRushDeclaration } from "../onRushDeclaration";
+import type { GameAction } from "../../types/actions";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { buildLogEntry } from "../../log/formatLog";
 import { openEffectChoice } from "../pendingChoices";
@@ -23,7 +24,7 @@ import { markBattleBlocked } from "../turnModifiers";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx } from "../promo/promoRegistry";
 import { rk1IsSmallNow } from "../rk/rk1Features";
-import { runRk10OnRush } from "../rk/rk10UnitEffects";
+import { declaresOnRush, dropHeldEffect, runRk10OnRush } from "../rk/rk10UnitEffects";
 import { namedTextNegated } from "../legend1/set6NamedEffects348";
 import {
   base,
@@ -528,26 +529,84 @@ CHOICE_SKIPPERS[MUSCLE_EFFECT_ID] = declineLeaveStay(MUSCLE_EFFECT_ID, "XG7-058"
 // XG7-059 トリガー・ドーパント【ゲームスタート……】
 // 「これが自軍パワーゾーンでオモテ向きになっている間、効果に「ラッシュしたとき」とある敵軍ユニットがその効果を発動するとき、それを実行する前に、
 //  これを自軍ラッシュエリアに出してもよい。そうしたとき、その効果は無効になる。」
-// 手札からラッシュされた敵軍ユニットの強制の「ラッシュしたとき」を実行する前に開く（RK-208 クレインの窓と同じ場所。rules/onRushUnitEffects.ts）。
-// 見送れば、その効果をそのまま実行する（runRk10OnRush）。任意の効果（相手が発動を宣言するもの）は対象外（XG7-judgments）。
+// 手札からラッシュされた敵軍ユニットの「ラッシュしたとき」を実行する前に開く（RK-208 クレインの窓と同じ場所。rules/onRushUnitEffects.ts）。
+// - 強制の効果は、実行する前に開く（openXg7cBeforeOnRush）。見送れば、その効果をそのまま実行する（runRk10OnRush）。
+// - 任意の効果（「…してもよい」「発動できる」）は、相手が最初の選択に答えた（発動を宣言した）ところで開く（xg7GameStartIntercept）。「その効果を発動
+//   するとき、それを実行する前に」は RK-208 の「その効果を実行する前に」（公式 Q1・Q2）と同じ時点。見送れば、保留した答えをそのまま行う（xg7GameStartHeld）。
 
 const GAME_START_EFFECT_ID = "xg7059_game_start";
 
 // ほかの効果で発動した「ラッシュしたとき」（XG5-010 恐竜剣ゴッドホーン。atwiki/page-2277 Q2「ユニットの効果であるとして【ゲームスタート……】の対象となります」）
 // も resume を渡して開く。見送ったときは runRk10OnRush ではなく resume（rules/xg7/xg7GameStartResume.ts）でその効果を続ける。
 
-export function openXg7cBeforeOnRush(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId, resume?: string): GameState | null {
+export function openXg7cBeforeOnRush(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId, resume?: string, declaredUse = false): GameState | null {
   const holder = opponent(ownerId);
   const trigger = state.players[holder].power.find((c) => isCard(c.cardId, "XG7-059") && !c.faceDown);
   if (!trigger) return null;
-  const effects = listDslEffectsForTrigger(cardId, "on_rush");
-  if (!effects.some((e) => !e.optional)) return null;
+  const kind = onRushDeclaration(cardId);
+  if (kind === "none" || (kind === "declared" && !declaredUse)) return null;
   return openAfter(
     state,
     selectOne({ playerId: holder, phasePlayerId, sourceInstanceId: trigger.instanceId }, "XG7-059", GAME_START_EFFECT_ID, [trigger.instanceId], true, {
       xg7Meta: { owner: ownerId, target: instanceId, ...(resume ? { tags: [resume] } : {}) },
     }),
   );
+}
+
+/**
+ * core/applyAction.ts から: 印の付いた選択（rk10CraneWatch）に答えた（発動を宣言した）とき、答えを保留して窓を開く。対象外なら null。
+ * RK-208【迎撃の毒矢】を先に聞く（rk10CraneIntercept）。
+ */
+export function xg7GameStartIntercept(state: GameState, playerId: PlayerId, action: GameAction): GameState | null {
+  const pending = state.pendingEffectChoice;
+  const watch = pending?.rk10CraneWatch;
+  if (!pending || !watch || pending.playerId !== playerId || !declaresOnRush(state, action)) return null;
+  const holder = watch.craneOwner;
+  const trigger = state.players[holder].power.find((c) => isCard(c.cardId, "XG7-059") && !c.faceDown);
+  if (!trigger || !findField(state, watch.rushedOwner, watch.rushedInstanceId)) return null;
+  const { rk10CraneWatch: _watch, ...held } = pending;
+  return {
+    ...state,
+    pendingEffectChoice: selectOne({ playerId: holder, phasePlayerId: pending.phasePlayerId, sourceInstanceId: trigger.instanceId }, "XG7-059", GAME_START_EFFECT_ID, [trigger.instanceId], true, {
+      xg7Meta: { owner: watch.rushedOwner, target: watch.rushedInstanceId },
+      rk10Meta: { held, heldAction: action, heldPayment: state.pendingCommandPayment },
+    }),
+    pendingCommandPayment: undefined,
+    activePlayer: holder,
+  };
+}
+
+/**
+ * core/applyAction.ts から: 発動の宣言の後に開いた窓への答え。効果を実行するなら、保留した答えを元の選択に戻して返す（呼び出し側で applyAction）。
+ * 対象外なら null。
+ */
+export function xg7GameStartHeld(state: GameState, playerId: PlayerId, action: GameAction): { state: GameState; replay?: GameAction } | null {
+  const pending = state.pendingEffectChoice;
+  const held = pending?.rk10Meta?.held;
+  if (!pending || !held || pending.effectId !== GAME_START_EFFECT_ID || pending.playerId !== playerId) return null;
+  const replay = pending.rk10Meta!.heldAction as GameAction;
+  const back = (next: GameState, log: string) => ({ state: { ...next, pendingEffectChoice: held, pendingCommandPayment: pending.rk10Meta!.heldPayment, activePlayer: held.playerId, log: [...next.log, log] }, replay });
+  if (action.type === "skip_effect_choice") return back(state, skipLog(state, playerId, "XG7-059", GAME_START_EFFECT_ID));
+  if (action.type !== "resolve_effect_choice" || !pending.validInstanceIds.includes(action.instanceId)) return null;
+  const { state: entered, nullified } = enterGameStart(close(state, pending), playerId, action.instanceId);
+  const log = logFor(state, playerId, "XG7-059", `${GAME_START_EFFECT_ID}:${nullified ? "nullify" : "negated"}`);
+  if (!nullified) return back(entered, log);
+  // その効果は無効（保留した答えと、その効果の続きの選択は捨てる。割り込まれていたほかの選択は続ける）。
+  const dropped = dropHeldEffect(entered, pending);
+  const after = proceed(dropped.state, dropped.pending);
+  return { state: { ...after, log: [...after.log, log] } };
+}
+
+/**
+ * パワーゾーンのこれをラッシュエリアに出す。nullified: その効果は無効になる。
+ * 出た時点でこれはユニットなので、RK-334 電王LF 等で効果名を持つテキストが無効なら「そうしたとき」以降も無効で、
+ * その効果はそのまま実行する（atwiki/page-1369 Q1）。
+ */
+function enterGameStart(state: GameState, playerId: PlayerId, instanceId: string): { state: GameState; nullified: boolean } {
+  const card = state.players[playerId].power.find((c) => c.instanceId === instanceId);
+  if (!card) return { state, nullified: true };
+  const next = patchPlayer(state, playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId), rush: [...p.rush, stripForZone(card)] }));
+  return { state: next, nullified: !namedTextNegated(next, playerId, card) };
 }
 
 /** 【ゲームスタート……】の後で、その「ラッシュしたとき」を実行する（nullified なら自身の効果は実行しない）。 */
@@ -561,15 +620,10 @@ CHOICE_RESOLVERS[GAME_START_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const ownerId = pending.xg7Meta?.owner ?? opponent(playerId);
   const target = pending.xg7Meta?.target;
-  const card = state.players[playerId].power.find((c) => c.instanceId === instanceId);
-  let next = close(state, pending);
-  if (card) {
-    next = patchPlayer(next, playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId), rush: [...p.rush, stripForZone(card)] }));
-  }
   // その効果は無効（そのユニット自身の「ラッシュしたとき」だけを止め、ほかのカードのラッシュの処理は続ける）。
-  // ただし出た時点でこれはユニットなので、RK-334 電王LF 等で効果名を持つテキストが無効なら「そうしたとき」以降も無効で、
-  // その効果はそのまま実行する（atwiki/page-1369 Q1）。
-  const nullified = !(card && namedTextNegated(next, playerId, card));
+  const entered = enterGameStart(close(state, pending), playerId, instanceId);
+  const { nullified } = entered;
+  let next = entered.state;
   if (target && findField(next, ownerId, target)) next = continueGameStart(next, pending, ownerId, target, nullified);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG7-059", `${GAME_START_EFFECT_ID}:${nullified ? "nullify" : "negated"}`) };
 };

@@ -453,7 +453,8 @@ CHOICE_RESOLVERS[GOD_HORN] = (state, playerId, instanceId) => {
   const unit = state.players[playerId].rush.find((c) => c.instanceId === instanceId)!;
   const closed = close(state, pending);
   const log = logFor(state, playerId, "XG5-010", `${GOD_HORN}:${instanceId}`);
-  const gated = openXg7BeforeOnRush(closed, playerId, instanceId, unit.cardId, pending.phasePlayerId, GOD_HORN);
+  // 選んだときに発動が決まる（「そうしたとき、…発動する」）ので、任意の効果でも、実行する前に聞く。
+  const gated = openXg7BeforeOnRush(closed, playerId, instanceId, unit.cardId, pending.phasePlayerId, GOD_HORN, true);
   if (gated) return { state: proceed(gated, pending), log };
   return { state: proceed(fireGodHorn(closed, playerId, instanceId, pending.phasePlayerId), pending), log };
 };

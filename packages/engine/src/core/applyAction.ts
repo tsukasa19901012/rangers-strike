@@ -92,7 +92,6 @@ import {
 } from "../rules/rk/rk1NamedEffects";
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
-import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
 import { rideEntryView, settleUnitSizes, syncConditionalSizes, withRide } from "../rules/sizeSync";
 import { beginBattlePhase, resumeBattlePhaseStart } from "../rules/battlePhaseStart";
 import { openBlueMoonSlash, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
@@ -175,6 +174,7 @@ import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Te
 import { rk16NoteStrike } from "../rules/rk/rk16Fields";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
 import { openXg7bOnEffectRushes } from "../rules/xg7/xg7bEffects";
+import { xg7GameStartHeld, xg7GameStartIntercept } from "../rules/xg7/xg7cEffects";
 import { battleDanceUnits, openBattleDanceHoldChoice, performBattleDanceRetreat } from "../rules/battleDance";
 import { reuniteSplitRides } from "../rules/rideReunite";
 import {
@@ -1338,6 +1338,14 @@ registerDeckRevealStep(RURI_SWAPS, (state: GameState, ctx: RuriSwapCtx) => {
 
 registerAttackRerun((s, a) => applyAction(s, a));
 
+/** 「ラッシュしたとき」を止めるカード（RK-208・XG7-059）を使わなかった（使えなかった）ときの、保留していた答え。なければ null。 */
+function heldRushAnswer(state: GameState, action: GameAction): { state: GameState; action: GameAction } | null {
+  if (!state.pendingEffectChoice?.rk10Meta?.heldAction || (action.type !== "skip_effect_choice" && action.type !== "resolve_effect_choice")) return null;
+  const start = xg7GameStartHeld(state, action.playerId, action);
+  const answered = start ?? (action.type === "skip_effect_choice" ? rk10CraneDeclined(state, action.playerId) : null);
+  return answered?.replay ? { state: answered.state, action: answered.replay } : null;
+}
+
 /** 実際に計算した applyAction の回数（探索の使い回しは数えない）。CPU の読みの量を、時間ではなく計算の回数で区切るのに使う。 */
 let engineWork = 0;
 export function getEngineWork(): number {
@@ -1350,6 +1358,12 @@ function applyActionUncached(
   options?: { trustLegality?: boolean },
 ): ActionResult {
   engineWork++;
+  // 止めずに見送った「ラッシュしたとき」は、保留した答えをいちばん外側の操作として行う。入れ子にすると、公開したカードの窓や結果の記録が
+  // 見送った側のカード（RK-208 等）の効果として残る。
+  if (applyActionDepth === 0) {
+    const replay = heldRushAnswer(state, action);
+    if (replay) return applyActionUncached(replay.state, replay.action);
+  }
   // 乱数はゲーム状態の rngState から作り、進めた状態を結果に書き戻す（core/rng.ts）。
   const collected = collectLeaveEvents(() =>
     runWithStateRng(state, () => {
@@ -2348,6 +2362,11 @@ function applyActionCore(
       const paidIds = split.ids;
       const err = validatePaymentSelection(state, pending, paidIds);
       if (err) return fail(err);
+      // 「コマンドをホールドして次の効果を発動できる」の支払いも発動の宣言（RK-208・XG7-059。払う前に聞く）。
+      if (!state.leaveReplay) {
+        const stopper = rk10CraneIntercept(state, playerId, action) ?? xg7GameStartIntercept(state, playerId, action);
+        if (stopper) return ok(stopper, buildSimpleLogEntry(playerId, "resolve_effect_choice"));
+      }
 
       const resolved = applyCommandPaymentResolve(
         state,
@@ -3146,11 +3165,6 @@ function applyActionCore(
       };
       // RS-558【鍵の持ち主の願い】のドローは「ラッシュしたとき」の処理の中で開く（events/emitUnitRushed.ts。モーフ・カウンターの窓より前）。
 
-      if (found.card.cardId === "RS-397") {
-        // RS-397【予期せぬ出現】: 敵軍バトルエリアを好きな順に並び替えてもよい（rules/legend1/set6NamedEffectsB.ts）。
-        nextState = openReorderEnemyBattle(nextState, playerId, found.card);
-      }
-
       // RK-301 ガタックエクステンダー【エクステンドライダー落とし】はバトルエリアに出たときのコンビネーション（rules/rk/rk15UnitEffects.ts）。
       // ラッシュでは発動しない。
 
@@ -3913,9 +3927,10 @@ function applyActionCore(
         if (!rushed?.ok) return rushed ?? fail("cannot_rush");
         return rushed;
       }
-      // RK-208【迎撃の毒矢】: 相手が「ラッシュしたとき」の発動を宣言したら、実行する前にクレインの窓を開く（rules/rk/rk10UnitEffects.ts）。
+      // RK-208【迎撃の毒矢】・XG7-059【ゲームスタート……】: 相手が「ラッシュしたとき」の発動を宣言したら、実行する前に窓を開く
+      // （rules/rk/rk10UnitEffects.ts・rules/xg7/xg7cEffects.ts）。
       if (!state.leaveReplay) {
-        const crane = rk10CraneIntercept(state, playerId, action);
+        const crane = rk10CraneIntercept(state, playerId, action) ?? xg7GameStartIntercept(state, playerId, action);
         if (crane) return ok(crane, buildSimpleLogEntry(playerId, "confirm_effect_choice"));
       }
       {
@@ -3969,8 +3984,10 @@ function applyActionCore(
         state = paid;
       }
       if (!state.leaveReplay) {
-        const crane = rk10CraneIntercept(state, playerId, action);
+        const crane = rk10CraneIntercept(state, playerId, action) ?? xg7GameStartIntercept(state, playerId, action);
         if (crane) return ok(crane, buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId));
+        const held = xg7GameStartHeld(state, playerId, action);
+        if (held) return held.replay ? applyAction(held.state, held.replay) : ok(held.state, buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId));
       }
       // RK-124【人を守る決意】: 効果の対象として「スネークオルフェノク」を選んだことを記録する（rules/rk/rk6Fields.ts）。
       state = rk6RecordSnakeSelected(state, playerId, action.instanceId);
@@ -4146,6 +4163,8 @@ function applyActionCore(
     case "skip_effect_choice": {
       // RK-208【迎撃の毒矢】の窓を見送った: 保留していた答えをそのまま行う／強制の「ラッシュしたとき」を実行する。
       {
+        const held = xg7GameStartHeld(state, playerId, action);
+        if (held?.replay) return applyAction(held.state, held.replay);
         const declined = rk10CraneDeclined(state, playerId);
         if (declined) {
           if (declined.replay) return applyAction(declined.state, declined.replay);

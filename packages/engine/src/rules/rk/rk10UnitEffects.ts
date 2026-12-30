@@ -30,7 +30,9 @@ import { opponent } from "../../core/helpers";
 import { addTurnRestrictionModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
-import { listDslEffectsForTrigger } from "../../dsl/effectLookup";
+import { onRushDeclaration } from "../onRushDeclaration";
+import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
+import { cancelEffectRushFrom } from "../effectRush";
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { promoteDeferredBattleEntry } from "../battleEntry";
@@ -1042,8 +1044,8 @@ CHOICE_CONFIRMERS[HORSE_DAMAGE_EFFECT_ID] = (state, playerId) => ({ state: horse
 //  バトルエリアに出してもよい。そうしたとき、その効果は無効になる。その後、そのユニットとこのユニットでバトルする。」（atwiki/page-928）
 // - 相手が効果の発動を宣言した後に出せる（grnrngr/faq-rider-3 RK-208 Q1・Q2）。任意の効果は、相手がその効果の最初の選択に答えた
 //   （発動を宣言した）ところで窓を開く（rk10CraneWatch → rk10CraneIntercept）。強制の効果は、実行する前に窓を開く（rk10CraneBeforeOnRush）。
-// - 「ラッシュしたとき」が発動のタイミングでない効果（クレインオルフェノク激情態自身・ミント等）は対象外（カード評価・コメント欄）—
-//   DSL の on_rush の効果を持つユニットだけを見る。
+//   任意か強制かは文面で決める（rules/onRushDeclaration.ts）。
+// - 「ラッシュしたとき」が発動のタイミングでない効果（クレインオルフェノク激情態自身・ミント等）は対象外（カード評価・コメント欄）。
 // - 出したクレインがバトルの「アタックする側」（効果のバトル）。
 
 export const CRANE_WINDOW_EFFECT_ID = "rk208_crane_window";
@@ -1052,14 +1054,10 @@ export const CRANE_WINDOW_EFFECT_ID = "rk208_crane_window";
 type RushOrderDecided = PendingEffectChoice["rushOrderDecided"];
 type OnRushRunner = (state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf: boolean, order: RushOrderDecided, xg7Checked: boolean) => GameState;
 
-type CraneWatch = { craneOwner: PlayerId; rushedOwner: PlayerId; rushedInstanceId: string };
+type CraneWatch = NonNullable<PendingEffectChoice["rk10CraneWatch"]>;
 
 function cranesFor(state: GameState, craneOwner: PlayerId): CardInstance[] {
   return state.players[craneOwner].rush.filter((c) => isSameCardIdentity(c.cardId, "RK-208"));
-}
-
-function hasOnRushEffect(cardId: string): boolean {
-  return listDslEffectsForTrigger(cardId, "on_rush").length > 0;
 }
 
 /**
@@ -1068,22 +1066,75 @@ function hasOnRushEffect(cardId: string): boolean {
  */
 export function rk10CraneBeforeOnRush(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId): GameState | null {
   const craneOwner = opponent(ownerId);
-  if (cranesFor(state, craneOwner).length === 0 || !hasOnRushEffect(cardId)) return null;
-  const effects = listDslEffectsForTrigger(cardId, "on_rush");
-  if (!effects.some((e) => !e.optional)) return null;
+  if (cranesFor(state, craneOwner).length === 0 || onRushDeclaration(cardId) !== "mandatory") return null;
   return openOrQueue(state, {
     ...confirmChoice({ playerId: craneOwner, phasePlayerId, sourceInstanceId: cranesFor(state, craneOwner)[0]!.instanceId }, "RK-208", CRANE_WINDOW_EFFECT_ID),
     rk10Meta: { crane: { craneOwner, rushedOwner: ownerId, rushedInstanceId: instanceId }, preRush: true },
   });
 }
 
-/** 任意の「ラッシュしたとき」の最初の選択に、クレインの窓を開く印を付ける（rules/onRushUnitEffects.ts から）。 */
+/** 相手に、その「ラッシュしたとき」を止められるカード（RK-208・XG7-059）があるか。 */
+function canStopOnRush(state: GameState, ownerId: PlayerId): boolean {
+  const enemy = opponent(ownerId);
+  return cranesFor(state, enemy).length > 0 || state.players[enemy].power.some((c) => isSameCardIdentity(c.cardId, "XG7-059") && !c.faceDown);
+}
+
+/**
+ * 任意の「ラッシュしたとき」のうち、最初の選択を開くときに持ち主へ山札を見せる（選べるカードが無ければシャッフルまで進む）もの。
+ * 選択に答えたときには効果の実行が始まっているので、止められるカードが相手にあれば、山札を見る前に発動するかを聞く。
+ * ほかの「自軍山札を見て…」は、いつも先に聞いている（rules/revealGate.ts）。sweep/onRushDeclarationAllCards.test.ts が漏れを見る。
+ */
+const LOOKS_AT_DECK_FIRST: ReadonlySet<string> = new Set(["RS-411", "RS-667", "XG2-087"]);
+const RUSH_USE_EFFECT_ID = "rush_effect_use";
+
+/** rules/onRushUnitEffects.ts から: 効果の実行の代わりに、発動するかの確認を開く。対象外なら null。 */
+export function openRushUse(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId): GameState | null {
+  if (!LOOKS_AT_DECK_FIRST.has(cardId) || state.pendingEffectChoice || state.players[ownerId].deck.length === 0 || !canStopOnRush(state, ownerId)) return null;
+  return openEffectChoice(state, confirmChoice({ playerId: ownerId, phasePlayerId, sourceInstanceId: instanceId }, cardId, RUSH_USE_EFFECT_ID));
+}
+CHOICE_RESOLVERS[RUSH_USE_EFFECT_ID] = () => ({ error: "invalid_target" });
+CHOICE_SKIPPERS[RUSH_USE_EFFECT_ID] = simpleSkip();
+CHOICE_CONFIRMERS[RUSH_USE_EFFECT_ID] = (state, playerId) => {
+  const pending = state.pendingEffectChoice!;
+  const closed = close(state, pending);
+  const log = logFor(state, playerId, pending.sourceCardId, `${RUSH_USE_EFFECT_ID}:use`);
+  if (!zoneOfField(closed, playerId, pending.sourceInstanceId!)) return { state: proceed(closed, pending), log };
+  const fired = tryResolveDslTriggeredEffects({
+    state: closed,
+    cardId: pending.sourceCardId,
+    instanceId: pending.sourceInstanceId!,
+    playerId,
+    phasePlayerId: pending.phasePlayerId,
+    triggerType: "on_rush",
+    logAction: "named_effect",
+  });
+  return { state: proceed({ ...fired.state, log: [...fired.state.log, ...fired.logs] }, pending), log };
+};
+
+/**
+ * 任意の「ラッシュしたとき」の最初の選択に、答えたら（発動を宣言したら）止める側に聞く印を付ける（rules/onRushUnitEffects.ts から）。
+ */
 export function rk10CraneWatch(before: GameState, after: GameState, ownerId: PlayerId, instanceId: string, cardId: string): GameState {
   const pending = after.pendingEffectChoice;
-  if (!pending || pending === before.pendingEffectChoice || pending.sourceInstanceId !== instanceId) return after;
+  if (!pending || pending === before.pendingEffectChoice || pending.playerId !== ownerId) return after;
+  // 出どころのユニットを持たない選択（RS-035・RS-085・RS-176 など第1〜3弾の M・L ユニット）は、カードで見分ける。
+  const own = pending.sourceInstanceId ? pending.sourceInstanceId === instanceId : isSameCardIdentity(pending.sourceCardId, cardId);
+  if (!own || onRushDeclaration(cardId) !== "declared") return after;
+  if (!canStopOnRush(after, ownerId)) return after;
   const craneOwner = opponent(ownerId);
-  if (cranesFor(after, craneOwner).length === 0 || !hasOnRushEffect(cardId)) return after;
-  return { ...after, pendingEffectChoice: { ...pending, rk10CraneWatch: { craneOwner, rushedOwner: ownerId, rushedInstanceId: instanceId } } };
+  return {
+    ...after,
+    pendingEffectChoice: { ...pending, rk10CraneWatch: { craneOwner, rushedOwner: ownerId, rushedInstanceId: instanceId } },
+  };
+}
+
+/**
+ * 「ラッシュしたとき」の最初の選択への答え（発動の宣言）か。「自軍コマンドを1つホールドして次の効果を発動できる」（XG2-064 等の
+ * 【キャストオフ】）は、コマンドの支払いの画面（effect_hold）でも答える。
+ */
+export function declaresOnRush(state: GameState, action: GameAction): boolean {
+  if (action.type === "resolve_command_payment") return state.pendingCommandPayment?.continuation.type === "effect_choice";
+  return action.type === "resolve_effect_choice" || action.type === "confirm_effect_choice";
 }
 
 /**
@@ -1091,18 +1142,19 @@ export function rk10CraneWatch(before: GameState, after: GameState, ownerId: Pla
  */
 export function rk10CraneIntercept(state: GameState, playerId: PlayerId, action: GameAction): GameState | null {
   const pending = state.pendingEffectChoice;
-  const watch = pending?.rk10CraneWatch as CraneWatch | undefined;
-  if (!pending || !watch || pending.playerId !== playerId) return null;
-  if (action.type !== "resolve_effect_choice" && action.type !== "confirm_effect_choice") return null;
+  const watch = pending?.rk10CraneWatch;
+  if (!pending || !watch || watch.craneAsked || pending.playerId !== playerId || !declaresOnRush(state, action)) return null;
   const cranes = cranesFor(state, watch.craneOwner);
   if (cranes.length === 0 || !zoneOfField(state, watch.rushedOwner, watch.rushedInstanceId)) return null;
-  const { rk10CraneWatch: _w, ...plain } = pending;
+  // 見送ったら、続けて XG7-059【ゲームスタート……】を聞く（rules/xg7/xg7cEffects.ts xg7GameStartIntercept）。
+  const held: PendingEffectChoice = { ...pending, rk10CraneWatch: { ...watch, craneAsked: true } };
   return {
     ...state,
     pendingEffectChoice: {
       ...confirmChoice({ playerId: watch.craneOwner, phasePlayerId: pending.phasePlayerId, sourceInstanceId: cranes[0]!.instanceId }, "RK-208", CRANE_WINDOW_EFFECT_ID),
-      rk10Meta: { crane: watch, held: plain as PendingEffectChoice, heldAction: action },
+      rk10Meta: { crane: watch, held, heldAction: action, heldPayment: state.pendingCommandPayment },
     },
+    pendingCommandPayment: undefined,
     activePlayer: watch.craneOwner,
   };
 }
@@ -1117,12 +1169,24 @@ export function rk10CraneDeclined(state: GameState, playerId: PlayerId): { state
   const meta = pending.rk10Meta;
   const log = skipLog(state, playerId, "RK-208", CRANE_WINDOW_EFFECT_ID);
   if (meta?.held && meta.heldAction) {
-    return { state: { ...state, pendingEffectChoice: { ...meta.held, resumeChoice: meta.held.resumeChoice }, activePlayer: meta.held.playerId, log: [...state.log, log] }, replay: meta.heldAction as GameAction };
+    return { state: { ...state, pendingEffectChoice: { ...meta.held, resumeChoice: meta.held.resumeChoice }, pendingCommandPayment: meta.heldPayment, activePlayer: meta.held.playerId, log: [...state.log, log] }, replay: meta.heldAction as GameAction };
   }
   const cleared = close(state, pending);
   const crane = meta?.crane as CraneWatch | undefined;
   if (!crane) return { state: { ...proceed(cleared, pending), log: [...cleared.log, log] } };
   return { state: { ...cleared, log: [...cleared.log, log] }, runOnRush: { ownerId: crane.rushedOwner, instanceId: crane.rushedInstanceId, phasePlayerId: pending.phasePlayerId, order: pending.rushOrderDecided } };
+}
+
+/**
+ * 保留した答えと、その効果の続きを捨てる（止めたとき）。その選択の後ろで待っていた、ほかの選択は残す。
+ * 山札やコマンドからユニットを出す効果（RS-120 ゴーゴージャイロ等）は、出す途中の記録も片付ける（残ると、選択の無い待ちで止まる）。
+ */
+export function dropHeldEffect(state: GameState, pending: PendingEffectChoice): { state: GameState; pending: PendingEffectChoice } {
+  const held = pending.rk10Meta?.held;
+  if (!held) return { state, pending };
+  const cancelled = cancelEffectRushFrom(state, held);
+  const waiting = [held.resumeChoice, cancelled.resumeChoice].filter((c): c is PendingEffectChoice => !!c);
+  return { state: cancelled.state, pending: { ...pending, resumeChoice: waiting.length > 1 ? appendResume(waiting[0]!, waiting[1]!) : waiting[0] } };
 }
 
 CHOICE_RESOLVERS[CRANE_WINDOW_EFFECT_ID] = () => ({ error: "invalid_target" });
@@ -1133,9 +1197,9 @@ CHOICE_CONFIRMERS[CRANE_WINDOW_EFFECT_ID] = (state, playerId) => {
   const craneId = pending.sourceInstanceId;
   const log = logFor(state, playerId, "RK-208", `${CRANE_WINDOW_EFFECT_ID}:intercept`);
   // その効果は無効（保留した答えと、その効果の続きの選択は捨てる。割り込まれていたほかの選択は続ける）。
-  const held = pending.rk10Meta?.held;
-  const after: PendingEffectChoice = { ...pending, resumeChoice: held ? held.resumeChoice : pending.resumeChoice };
-  let next = close(state, pending);
+  const dropped = dropHeldEffect(close(state, pending), pending);
+  const after = dropped.pending;
+  let next = dropped.state;
   const self = craneId ? next.players[playerId].rush.find((c) => c.instanceId === craneId) : undefined;
   if (!crane || !self) return { state: proceed(next, after), log };
   next = patchPlayer(next, playerId, (p) => ({ ...p, rush: p.rush.filter((c) => c.instanceId !== craneId), battle: [...p.battle, self] }));

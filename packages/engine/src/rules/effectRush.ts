@@ -614,6 +614,21 @@ function finishEffectRush(state: GameState): GameState {
   return openEffectChoice(done, resume);
 }
 
+/**
+ * source の効果で出すユニットを選んでいる途中なら、その効果のラッシュを取りやめる（RK-208【迎撃の毒矢】・XG7-059【ゲームスタート……】で
+ * 効果が無効になったとき）。預かっていた選択は返し、待たせていた誘発は待ち行列に戻す。
+ */
+export function cancelEffectRushFrom(state: GameState, source: Pick<PendingEffectChoice, "sourceCardId" | "sourceInstanceId">): { state: GameState; resumeChoice?: PendingEffectChoice } {
+  const rush = state.pendingEffectRush;
+  if (!rush || rush.sourceCardId !== source.sourceCardId || rush.sourceInstanceId !== source.sourceInstanceId) return { state };
+  const triggers = rush.resumeTriggers ?? [];
+  const closed = withPending(state, undefined);
+  return {
+    state: triggers.length > 0 ? { ...closed, effectRushTriggerQueue: [...triggers, ...(closed.effectRushTriggerQueue ?? [])] } : closed,
+    resumeChoice: rush.resumeChoice,
+  };
+}
+
 function withPending(state: GameState, pending: PendingEffectRush | undefined): GameState {
   return { ...state, pendingEffectRush: pending };
 }

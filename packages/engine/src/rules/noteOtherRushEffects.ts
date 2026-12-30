@@ -6,6 +6,7 @@ import { applyDamageToPlayer } from "./damagePayment";
 import { startSelectPowerChoice, startSelectUnitChoice } from "./pendingChoices";
 import type { NamedEffectOutcome } from "./namedUnitEffects";
 import { openXg6Teddy } from "./xg6/xg6Hooks";
+import { openReorderEnemyBattle } from "./legend1/set6NamedEffectsB";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 
 /** on_rush note_other_* カードの個別効果実装。 */
@@ -43,6 +44,12 @@ export function resolveNoteOtherOnRushEffects(
   if (cardId === "XG6-044") {
     const opened = openXg6Teddy(nextState, rusherPlayerId, rushedInstanceId, phasePlayerId);
     if (opened) nextState = opened;
+  }
+
+  // RS-397【予期せぬ出現】: 敵軍バトルエリアを好きな順に並び替えてもよい（rules/legend1/set6NamedEffectsB.ts）。
+  // 以前は手札からのラッシュの後に開いていて、効果でラッシュしたときは働かず、RK-208・XG7-059 でも止められなかった。
+  if (cardId === "RS-397" && !nextState.pendingEffectChoice) {
+    nextState = openReorderEnemyBattle(nextState, rusherPlayerId, { instanceId: rushedInstanceId, cardId });
   }
 
   // RK-185 レッドドラス の※（ラッシュしたとき、特徴「仮面ライダー」の敵軍 S ユニットを選んで山札の下へ）は rules/rk/rk9UnitEffects.ts（rk9:: キーワード）。
