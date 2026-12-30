@@ -1787,6 +1787,8 @@ export type GameState = {
   /** スタートフェイズ: 一括戻し後の任意 battle→rush 効果（例: falcon_claw）。 */
   pendingBattleToRushQueue?: string[];
   pendingBattleToRushPhasePlayerId?: PlayerId;
+  /** 「ターンを終えるとき」に戻ったユニットの「戻るとき」「戻るたび」の途中（終えたら、このプレイヤーの残りの「ターンを終えるとき」へ進む。rules/returnToRush.ts）。 */
+  endTurnReturnPlayerId?: PlayerId;
   /**
    * スタートフェイズ: 「すべて戻す」で、まだバトルエリアに残っていて順に戻す予定のユニット。
    * 戻すたびに誘発効果を解決してから次を戻す（R-START-01, RS-135 FAQ）。
