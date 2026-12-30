@@ -879,9 +879,11 @@ export type PendingEffectChoice = {
     crane?: { craneOwner: PlayerId; rushedOwner: PlayerId; rushedInstanceId: string };
     /** RK-208: 強制の「ラッシュしたとき」を実行する前に開いた窓。 */
     preRush?: boolean;
-    /** RK-208: 発動を宣言した（答えた）元の選択と、その答え。 */
+    /** RK-208・XG7-059: 発動を宣言した（答えた）元の選択と、その答え。 */
     held?: PendingEffectChoice;
     heldAction?: unknown;
+    /** 答えがコマンドの支払い（effect_hold）だったときの、その支払い。 */
+    heldPayment?: PendingCommandPayment;
   };
   /** ザ・マスクドライダーEXP vol.3 RK-211〜RK-231 の選択の続き（rules/rk/rk11UnitEffects.ts）。 */
   rk11Meta?: {
@@ -1024,8 +1026,11 @@ export type PendingEffectChoice = {
     /** RM-017: 見ている山札の上のカード。 */
     topInstanceId?: string;
   };
-  /** RK-208【迎撃の毒矢】: この選択に答えたら（発動を宣言したら）クレインの窓を開く（rules/rk/rk10UnitEffects.ts）。 */
-  rk10CraneWatch?: { craneOwner: PlayerId; rushedOwner: PlayerId; rushedInstanceId: string };
+  /**
+   * 「ラッシュしたとき」の最初の選択。答えたら（発動を宣言したら）、相手に RK-208【迎撃の毒矢】（rules/rk/rk10UnitEffects.ts）・
+   * XG7-059【ゲームスタート……】（rules/xg7/xg7cEffects.ts）を順に聞く。craneAsked: RK-208 は聞き終えた。
+   */
+  rk10CraneWatch?: { craneOwner: PlayerId; rushedOwner: PlayerId; rushedInstanceId: string; craneAsked?: boolean };
   /** ザ・マスクドライダーEXP vol.2〜3 RK-169〜RK-189 の選択の続き（rules/rk/rk9UnitEffects.ts）。 */
   rk9Meta?: {
     /** RK-174: 戻した RF のあとに置くプットオン本体。RK-180: 選んだビークル。RK-189: 残りの数。 */

@@ -46,7 +46,8 @@ export function blockedByRevealGate(state: GameState, action: GameAction): boole
 export function openRevealGate(state: GameState): { state: GameState; empty: boolean } | null {
   const pending = state.pendingEffectChoice;
   if (!pending?.revealGate) return null;
-  const { revealGate: _g, revealKeepsOptional: keep, ...rest } = pending;
+  // 発動の宣言は済んだので、止める側（RK-208・XG7-059）に聞く印も外す。
+  const { revealGate: _g, revealKeepsOptional: keep, rk10CraneWatch: _watch, ...rest } = pending;
   const empty = pending.validInstanceIds.length === 0;
   return { state: { ...state, pendingEffectChoice: { ...rest, optional: empty || keep === true ? true : false } }, empty };
 }

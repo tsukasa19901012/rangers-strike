@@ -16,12 +16,15 @@ import { withPartner, type Partner } from "./simultaneousChoices";
 
 const at = (id: string, owner: Partner["owner"], zone: Partner["zone"]): Partner => ({ id, owner, zone });
 
-/** 重なる組み合わせと、必ず開く選択。 */
-const CASES: Array<{ name: string; id: string; way: Way; partner: Partner; also?: Partner; opens: string[] }> = [
+/** 重なる組み合わせと、必ず開く選択。afterUse: ラッシュした側が効果を使うと決めたときだけ、その後に開く相手の窓。 */
+const CASES: Array<{ name: string; id: string; way: Way; partner: Partner; also?: Partner; opens: string[]; afterUse?: string }> = [
   { name: "デモスト × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), opens: ["rush_trigger_order", "super_radar_return"] },
   { name: "相手が置いた超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player2", "operation"), opens: ["rush_trigger_order", "super_radar_return"] },
-  { name: "デモスト × 迎撃の毒矢 × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), also: at("RK-208", "player2", "rush"), opens: ["rush_trigger_order", "super_radar_return", "rk208_crane_window"] },
-  { name: "デモスト × ゲームスタート × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), also: at("XG7-059", "player2", "power"), opens: ["rush_trigger_order", "super_radar_return", "xg7059_game_start"] },
+  { name: "デモスト × 迎撃の毒矢 × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), also: at("RK-208", "player2", "rush"), opens: ["rush_trigger_order", "super_radar_return"], afterUse: "rk208_crane_window" },
+  { name: "デモスト × ゲームスタート × 超電子レーダー", id: "XG3-083", way: "rush", partner: at("RS-124", "player1", "operation"), also: at("XG7-059", "player2", "power"), opens: ["rush_trigger_order", "super_radar_return"], afterUse: "xg7059_game_start" },
+  { name: "ゴーゴージャイロ × 迎撃の毒矢", id: "RS-120", way: "rush", partner: at("RK-208", "player2", "rush"), opens: ["effect_rush_pick"], afterUse: "rk208_crane_window" },
+  { name: "カブトMF【キャストオフ】× 迎撃の毒矢 × ゲームスタート", id: "XG2-064", way: "rush", partner: at("RK-208", "player2", "rush"), also: at("XG7-059", "player2", "power"), opens: ["castoff_hold_command"], afterUse: "rk208_crane_window" },
+  { name: "変身一発 × 超電子レーダー", id: "XG2-055", way: "op", partner: at("RS-124", "player1", "operation"), opens: ["xg2_055_henshin_ippatsu"] },
   { name: "ゴーカイレッドの置き換え × 超電子レーダー", id: "XG7-003", way: "rush", partner: at("RS-124", "player1", "operation"), opens: ["rush_trigger_order", "super_radar_return"] },
   { name: "アカレンジャー【レッドビュート】× ゲゲル", id: "RS-126", way: "attack", partner: at("RK-081", "player1", "operation"), opens: ["red_boot", "rk081_gegeru_stack"] },
   { name: "オーブルー × 火の山、吠える", id: "RS-211", way: "attack", partner: at("XG6-001", "player2", "operation"), opens: ["chikara_tonfua_command_to_damage", "xg6001_fire_mountain_confirm"] },
@@ -49,16 +52,19 @@ describe("選択が重なる場面: CPU 戦", () => {
         const turn = s.turn;
         const opened = new Set<string>();
         let steps = 0;
+        let used = false;
         for (; steps < 200 && !s.winner && s.turn <= turn + 1; steps += 1) {
           if (s.pendingEffectChoice) opened.add(s.pendingEffectChoice.effectId);
           const actor = getActionPlayerId(s);
           const action = pickCpuAction(s, actor, level) ?? getLegalActions(s).find((a) => a.playerId === actor);
           expect(action, `${s.phase} ${s.pendingEffectChoice?.effectId ?? ""} で手が無い`).toBeDefined();
+          if (s.pendingEffectChoice?.rk10CraneWatch && action!.type !== "skip_effect_choice") used = true;
           const r = applyAction(s, action!);
           expect(r.ok, `${action!.type}: ${r.error}`).toBe(true);
           s = r.state!;
         }
         expect([...opened]).toEqual(expect.arrayContaining(c.opens));
+        if (c.afterUse) expect(opened.has(c.afterUse)).toBe(used);
         expect(steps).toBeLessThan(200);
       }, 60_000);
 });
@@ -82,10 +88,12 @@ describe("選択が重なる場面: オンライン対戦（サーバー側の�
         const shown = view.view!.legalActions;
         // 選ぶ人の画面に、本物の盤面の合法手がすべて出ている（自動で決めていない）。
         expect(shown.length).toBe(getLegalActions(m.game).length);
-        const result = matchAct(m, actor, { seq: seq[actor]++, version: view.version, action: shown[0] }, deps);
+        // 相手の窓が、使うと決めた後に開く効果は使う。ほかは先頭の手。
+        const action = choice.rk10CraneWatch ? shown.find((a) => a.type !== "skip_effect_choice") : shown[0];
+        const result = matchAct(m, actor, { seq: seq[actor]++, version: view.version, action: action! }, deps);
         expect(result).toMatchObject({ ok: true });
       }
-      expect([...opened]).toEqual(expect.arrayContaining(c.opens));
+      expect([...opened]).toEqual(expect.arrayContaining([...c.opens, ...(c.afterUse ? [c.afterUse] : [])]));
       expect(m.game.pendingEffectChoice).toBeFalsy();
     });
 });

@@ -9,7 +9,7 @@ import { openRk8JaguarOnEnemyRush } from "./rk/rk8UnitEffects";
 import { openRk11UndeadMasterOnRush } from "./rk/rk11UnitEffects";
 import { openRk12NegatarosOnRush } from "./rk/rk12UnitEffects";
 import { openRk14WhipOnEnemyRush } from "./rk/rk14UnitEffects";
-import { rk10CraneBeforeOnRush, rk10CraneWatch, setRk10OnRushRunner } from "./rk/rk10UnitEffects";
+import { openRushUse, rk10CraneBeforeOnRush, rk10CraneWatch, setRk10OnRushRunner } from "./rk/rk10UnitEffects";
 import { rk1IsSmallNow } from "./rk/rk1Features";
 import { isSelectableByOpponentEffect } from "../keywords/effectTargetability";
 import { openProphecyOnEnemyRush } from "./legend1/set7NamedEffectsC";
@@ -181,6 +181,19 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
 
+  // RK-208【迎撃の毒矢】: 手札からラッシュされた敵軍ユニットの強制の「ラッシュしたとき」は、実行する前にクレインの窓を開く
+  // （rules/rk/rk10UnitEffects.ts。窓の解決後に、見送ればこの処理をやり直し、出せば自身の効果を止めてやり直す）。
+  const craneOn = !suppressSelf && options.fromHandRush === true && options.craneChecked !== true && zone === "rush";
+  if (craneOn && !nextState.pendingEffectChoice) {
+    const window = rk10CraneBeforeOnRush(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId);
+    if (window) return { state: withRushOrder(window, options.rushTriggerOrder), logs };
+  }
+  if (!suppressSelf && options.fromHandRush === true && !(options.xg7Checked ?? options.craneChecked) && zone === "rush" && !nextState.pendingEffectChoice) {
+    // XG7-059【ゲームスタート……】（実行する前に出して無効にする。rules/xg7/xg7Effects.ts）。
+    const xg7Window = openXg7BeforeOnRush(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId);
+    if (xg7Window) return { state: withRushOrder(xg7Window, options.rushTriggerOrder), logs };
+  }
+
   const onRush = suppressSelf ? undefined : ON_RUSH_EFFECTS[found.card.cardId];
   if (onRush === "draw_1") {
     const result = applyDrawOnRush(
@@ -207,26 +220,16 @@ export function applyOnRushUnitEffects(
 
   // RS-124 超電子レーダーは applySuperRadarOnRush（下）でまとめて処理する（場の枚数ぶん発動）
 
-  // RK-208【迎撃の毒矢】: 手札からラッシュされた敵軍ユニットの強制の「ラッシュしたとき」は、実行する前にクレインの窓を開く
-  // （rules/rk/rk10UnitEffects.ts。窓の解決後に、見送ればこの処理をやり直し、出せば自身の効果を止めてやり直す）。
-  const craneOn = !suppressSelf && options.fromHandRush === true && options.craneChecked !== true && zone === "rush";
-  if (craneOn && !nextState.pendingEffectChoice) {
-    const window = rk10CraneBeforeOnRush(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId);
-    if (window) return { state: withRushOrder(window, options.rushTriggerOrder), logs };
-  }
-  if (!suppressSelf && options.fromHandRush === true && !(options.xg7Checked ?? options.craneChecked) && zone === "rush" && !nextState.pendingEffectChoice) {
-    // XG7-059【ゲームスタート……】（実行する前に出して無効にする。rules/xg7/xg7Effects.ts）。
-    const xg7Window = openXg7BeforeOnRush(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId);
-    if (xg7Window) return { state: withRushOrder(xg7Window, options.rushTriggerOrder), logs };
-  }
   // XG7-054 ◎2（次に手札から使うカードの必要パワー-3）は手札からラッシュしたら消える（rules/xg7/xg7Effects.ts）。
   if (options.fromHandRush === true && zone === "rush") nextState = consumeXg7NextCardCost(nextState, ownerPlayerId);
   // 「手札からラッシュしたとき」の判定のため、効果で出たユニットに印を付ける（rules/xg7/xg7Effects.ts）。
   nextState = markXg7RushOrigin(nextState, instanceId, options.viaEffect === true);
   nextState = cut(nextState);
   const beforeDslRush = nextState;
-  const dslRush = suppressSelf
-    ? { state: nextState, logs: [] as string[], handled: true }
+  // 最初の選択で山札を見せる効果は、止められるカードが相手にあれば、見る前に発動するかを聞く。
+  const useFirst = craneOn ? openRushUse(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId) : null;
+  const dslRush = suppressSelf || useFirst
+    ? { state: useFirst ?? nextState, logs: [] as string[], handled: true }
     : tryResolveDslTriggeredEffects({
         state: nextState,
         cardId: found.card.cardId,
@@ -239,8 +242,6 @@ export function applyOnRushUnitEffects(
   nextState = markXg7RushOrigin(dslRush.state, instanceId, false);
   logs.push(...dslRush.logs);
   nextState = cut(nextState);
-  // RK-208: 任意の「ラッシュしたとき」の最初の選択に、答えたら（発動を宣言したら）クレインの窓を開く印を付ける。
-  if (craneOn) nextState = rk10CraneWatch(beforeDslRush, nextState, ownerPlayerId, instanceId, found.card.cardId);
   // RS-547【守護獣の使徒】ただし書き: 「ラッシュしたとき」の効果を発動したら、そのユニットをホールドする
   // （rules/legend1/set8NamedEffectsB.ts）。
   if (!suppressSelf && zone === "rush") {
@@ -265,6 +266,21 @@ export function applyOnRushUnitEffects(
     logs.push(...namedRush.logs);
     nextState = cut(nextState);
   }
+  // RS-188・XG1-026・XG6-044 の※と RS-397 も自身の「ラッシュしたとき」（止められていれば発動しない）。
+  if (!suppressSelf) {
+    const noteOther = resolveNoteOtherOnRushEffects(
+      nextState,
+      ownerPlayerId,
+      instanceId,
+      phasePlayerId,
+      found.card.cardId,
+    );
+    nextState = noteOther.state;
+    logs.push(...noteOther.logs);
+    nextState = cut(nextState);
+  }
+  // RK-208・XG7-059: 任意の「ラッシュしたとき」の最初の選択に、答えたら（発動を宣言したら）止める側に聞く印を付ける。
+  if (craneOn) nextState = rk10CraneWatch(beforeDslRush, nextState, ownerPlayerId, instanceId, found.card.cardId);
 
   // 他のカードの「ラッシュしたとき」（同じタイミングの誘発）。ラッシュしたユニット自身の効果の選択が開いていたら、
   // その選択を終えてから処理する（下の deferOtherRushSteps。2026-12-18 報告: ネコマルが常駐にある状態でデモストを
@@ -309,17 +325,6 @@ export function applyOnRushUnitEffects(
   const replacing = isRushReplacingChoice(nextState.pendingEffectChoice, instanceId);
   if (replacing) deferred.push("vrv_master");
   else nextState = applyVrvMasterOnRush(nextState, ownerPlayerId, instanceId);
-  nextState = cut(nextState);
-
-  const noteOther = resolveNoteOtherOnRushEffects(
-    nextState,
-    ownerPlayerId,
-    instanceId,
-    phasePlayerId,
-    found.card.cardId,
-  );
-  nextState = noteOther.state;
-  logs.push(...noteOther.logs);
   nextState = cut(nextState);
 
   // RM-028 モトシャリアン ※（パワーゾーンでオモテ向きの間、「宇宙刑事」の自軍ユニットをラッシュしたとき、出してもよい。rules/rm/rm2Effects.ts）。
