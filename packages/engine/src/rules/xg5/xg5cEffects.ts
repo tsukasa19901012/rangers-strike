@@ -20,7 +20,7 @@ import { requestDrawFromDeck } from "../drawFromDeck";
 import { moveToExile } from "../exile";
 import { exileFieldUnit } from "../fieldLeaveQueue";
 import { applyUnitLeave } from "../pendingChoices";
-import { isPermanentOperationCard, placePermanentOperation } from "../permanentOperation";
+import { isPermanentOperationCard, placePermanentOperation, residentDiscardCandidates } from "../permanentOperation";
 import { strikeDamageFor } from "../combo";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import {
@@ -339,6 +339,7 @@ CHOICE_CONFIRMERS[XG5_KATARU] = (state, playerId) => {
 // （atwiki/page-2258）。※の SP1 は rules/xg5/xg5Fields.ts。
 
 const TEN_NO_MICHI = "xg5_051_ten_no_michi";
+const TEN_NO_MICHI_DISCARD = "xg5_051_ten_no_michi_discard";
 XG5_KEYWORDS["XG5-051::ten_no_michi"] = (state, ctx) => {
   const ids = state.players[ctx.playerId].power
     .filter((c) => !c.faceDown && isPermanentOperationCard(state.definitions, c.cardId) && printedCategories(state, c.cardId).includes("OT"))
@@ -346,15 +347,29 @@ XG5_KEYWORDS["XG5-051::ten_no_michi"] = (state, ctx) => {
   if (ids.length === 0) return { state, detail: "xg5_051:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-051", TEN_NO_MICHI, ids, true)), detail: TEN_NO_MICHI };
 };
+function placeFromPower(state: GameState, playerId: PlayerId, instanceId: string, discardInstanceId?: string): GameState {
+  const card = state.players[playerId].power.find((c) => c.instanceId === instanceId);
+  if (!card) return state;
+  const taken = patchPlayer(state, playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId) }));
+  return placePermanentOperation(taken, playerId, stripForZone(card), discardInstanceId);
+}
 CHOICE_RESOLVERS[TEN_NO_MICHI] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  let next = close(state, pending);
+  const next = close(state, pending);
+  const log = logFor(state, playerId, "XG5-051", `${TEN_NO_MICHI}:${instanceId}`);
+  // どちらの常駐を残してもよいときは、捨札にする1枚を選んでから配置する（rules/residentDiscardPick.ts と同じ）。
   const card = next.players[playerId].power.find((c) => c.instanceId === instanceId);
-  if (card) {
-    next = patchPlayer(next, playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId) }));
-    next = placePermanentOperation(next, playerId, stripForZone(card));
+  const ids = card ? residentDiscardCandidates(next, playerId, card.cardId) : [];
+  if (ids.length > 0) {
+    const pick = { ...selectOne(pendingBase(pending), "XG5-051", TEN_NO_MICHI_DISCARD, ids, false), residentPlaceMeta: { incomingInstanceId: instanceId } };
+    return { state: openNext(next, pending, pick), log };
   }
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-051", `${TEN_NO_MICHI}:${instanceId}`) };
+  return { state: proceed(placeFromPower(next, playerId, instanceId), pending), log };
+};
+CHOICE_RESOLVERS[TEN_NO_MICHI_DISCARD] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  const next = placeFromPower(close(state, pending), playerId, pending.residentPlaceMeta!.incomingInstanceId, instanceId);
+  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-051", `${TEN_NO_MICHI_DISCARD}:${instanceId}`) };
 };
 CHOICE_SKIPPERS[TEN_NO_MICHI] = simpleSkip();
 

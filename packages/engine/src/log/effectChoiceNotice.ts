@@ -62,6 +62,8 @@ const EFFECT_TARGET_SUFFIX: Record<string, string> = {
   xg2_042_final_attack_ride: "をラッシュへ",
   xg3046_kingstone: "を捨札",
   xg3046_kingstone_pick: "を山札の下へ",
+  resident_discard_pick: "を捨札",
+  xg5_051_ten_no_michi_discard: "を捨札",
 };
 
 export const RESOLVE_EFFECT_TARGET_NOTICE_IDS = new Set([
@@ -89,6 +91,8 @@ export const RESOLVE_EFFECT_TARGET_NOTICE_IDS = new Set([
   "xg2_042_final_attack_ride",
   "xg3046_kingstone",
   "xg3046_kingstone_pick",
+  "resident_discard_pick",
+  "xg5_051_ten_no_michi_discard",
 ]);
 
 export function quoteChoiceTargets(targets: string): string {
