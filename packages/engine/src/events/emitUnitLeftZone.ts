@@ -1,3 +1,4 @@
+import { settleUnitSizes } from "../rules/sizeSync";
 import type { GameState, PlayerId } from "../types/game";
 import type { ZoneName } from "../types/game";
 import { noteLeftBattle } from "../rules/zoneTransits";
@@ -42,8 +43,10 @@ export function emitUnitLeftZoneAndResolve(
   leaveSink?.add(input.instanceId);
   // バトルエリアに出てすぐ離れたユニットも「出た」と数える（rules/zoneTransits.ts enteredBattleAndLeft）。
   const noted = input.fromZone === "battle" ? noteLeftBattle(state, input.ownerPlayerId, input) : state;
+  // 場を離れたことで変わるほかのユニットのサイズ（「Lユニットがあれば、これはLユニットになる」等）を、離れたときの処理の前に合わせる。
+  const settled = settleUnitSizes(noted);
   const event = buildUnitLeftZoneEvent({
-    state: noted,
+    state: settled,
     phasePlayerId: input.phasePlayerId,
     ownerPlayerId: input.ownerPlayerId,
     instanceId: input.instanceId,
@@ -53,7 +56,7 @@ export function emitUnitLeftZoneAndResolve(
     destroyed: input.destroyed,
     battleOpponentInstanceId: input.battleOpponentInstanceId,
   });
-  const outcome = getEngineEventDispatcher().dispatch(event, noted);
+  const outcome = getEngineEventDispatcher().dispatch(event, settled);
   return {
     state: withSyncedEffectStack(outcome.state),
     logs: outcome.logs ?? [],

@@ -274,6 +274,25 @@ describe("RS-364 ヘルサターン総統", () => {
     expect(bpOf(s, "player1", "SPEC-DA5000:a")).toBe(5000);
   });
 
+  // 2026-12-29 報告（?s=gyx3FTz5）: 相手の M ユニットがいなくなり、アーク2体のうち1体が L ユニットになった。
+  // grnrngr/faq-card-6 RS-364 Q6 は、L ユニットのバクレンオー・ガインガインがいても発動するとする（条件は「すべてDA」だけ）。
+  it("RS-364: L ユニットの自軍ユニットがいても、すべて DA なら残りの S ユニットは効果を受け続け、L になったユニットだけが外れる（出典: grnrngr/faq-card-6 RS-364 Q6・atwiki/page-576「自軍Sユニットは」）", () => {
+    const board = st(
+      { player1: { battle: [inst("XG6-053", "a"), inst("XG6-053", "b")], rush: [inst("RS-364", "hs"), inst("SPEC-DA5000", "s")], deck: deckCards(5) }, player2: { battle: [inst("SPEC-M4000", "m")], deck: deckCards(5, "e") } },
+      SPECS,
+    );
+    // M ユニットがいる間はどちらのアークも S ユニットで、BP+3000（10000）。
+    expect(["XG6-053:a", "XG6-053:b"].map((id) => bpOf(board, "player1", id))).toEqual([10000, 10000]);
+    let s = act(board, { type: "battle", playerId: "player1", attackerInstanceId: "XG6-053:a", defenderInstanceId: "SPEC-M4000:m" });
+    s = resolveAll(s);
+    for (let i = 0; i < 4 && s.pendingBattle; i++) s = act(s, legal(s)[0]!);
+    expect(zoneOf(s, "player2", "SPEC-M4000:m")).toBe("discard");
+    // 1体だけ L ユニット（7000+2000）になり、もう1体は S ユニットのまま（7000+3000）。
+    expect(["XG6-053:a", "XG6-053:b"].map((id) => bpOf(s, "player1", id)).sort((x, y) => x - y)).toEqual([9000, 10000]);
+    expect(bpOf(s, "player1", "SPEC-DA5000:s")).toBe(8000);
+    expect(spOf(s, "player1", "SPEC-DA5000:s")).toBe(1);
+  });
+
   it("RS-364: ヘルサターン総統が自軍エリアになければ効果はない（出典: atwiki/page-576「これが自軍エリアにある間」）", () => {
     const s = hs([inst("SPEC-DA5000", "a")], []);
     expect(bpOf(s, "player1", "SPEC-DA5000:a")).toBe(5000);

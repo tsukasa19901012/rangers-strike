@@ -5,6 +5,7 @@ import { EventQueue } from "./EventQueue";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 import { resolveUntilBlocked } from "./EventResolver";
 import { keepTurnPlayer, turnPlayerOf } from "../core/helpers";
+import { settleUnitSizes } from "../rules/sizeSync";
 import { noteEnteredBattle, noteEnterHandled } from "../rules/zoneTransits";
 
 export function emitUnitEnteredBattleEffects(
@@ -18,6 +19,9 @@ export function emitUnitEnteredBattleEffects(
     resumeFrom?: EnterBattleResumeFrom;
   },
 ): ComboOutcome {
+  // 出たこと・ライドしたことで変わるサイズを、「出たとき」の処理の前に合わせる。
+  state = settleUnitSizes(state);
+  card = state.players[playerId].battle.find((c) => c.instanceId === card.instanceId) ?? card;
   const battleBeforeEnterInstanceIds =
     options?.battleBeforeEnter?.map((c) => c.instanceId) ??
     state.players[playerId].battle
