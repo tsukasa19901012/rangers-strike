@@ -611,7 +611,7 @@ describe("R-KW-MORPH-01 ビークルがラッシュされた・効果で出た�
       const r = finalizeEffectRush(rushed, "player1", [`${v.id}:v`], "player1").state;
       if (!noMorph(r)) opened.push(`${v.id} rush`);
       const battle = board({ battle: [inst(v.id, "v")] }, [v]);
-      if (!noMorph(openMorphReactionWindow(battle, "player1", `${v.id}:v`, "player1", "effect", { directBattleEntry: true }))) opened.push(`${v.id} battle`);
+      if (!noMorph(openMorphReactionWindow(battle, "player1", `${v.id}:v`, "player1", "effect"))) opened.push(`${v.id} battle`);
     }
     expect(opened).toEqual([]);
     expect(vehicles.length).toBeGreaterThan(30);

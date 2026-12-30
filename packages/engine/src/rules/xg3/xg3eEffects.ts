@@ -829,7 +829,9 @@ LEAVE_STAY_HOOKS.push((state: GameState, intent: PendingLeave) => {
   const ownerId = intent.ownerPlayerId;
   const rec = (state.xg3?.chest ?? []).find((c) => c.instanceId === intent.instanceId && c.ownerId === ownerId && !c.used && c.turn !== state.turn);
   if (!rec || turnPlayer(state) === ownerId) return null;
-  if (!findField(state, ownerId, intent.instanceId)) return null;
+  // ホールド状態ならホールドできないので留まれない（レジスト・メタル・ドーパント【鋼鉄のマッチョボディ】と同じ。カード評価「ウエイクアップ！などで繰り返し効果を使えるようにしたい」）。
+  const unit = findField(state, ownerId, intent.instanceId);
+  if (!unit || unit.commandHeld) return null;
   return {
     ...state,
     pendingEffectChoice: {

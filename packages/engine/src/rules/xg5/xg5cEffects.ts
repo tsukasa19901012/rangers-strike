@@ -20,7 +20,8 @@ import { requestDrawFromDeck } from "../drawFromDeck";
 import { moveToExile } from "../exile";
 import { exileFieldUnit } from "../fieldLeaveQueue";
 import { applyUnitLeave } from "../pendingChoices";
-import { isPermanentOperationCard, placePermanentOperation } from "../permanentOperation";
+import { isPermanentOperationCard } from "../permanentOperation";
+import { resolveResidentByEffect, resolveResidentByEffectDiscard } from "../residentByEffect";
 import { strikeDamageFor } from "../combo";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import {
@@ -339,6 +340,7 @@ CHOICE_CONFIRMERS[XG5_KATARU] = (state, playerId) => {
 // （atwiki/page-2258）。※の SP1 は rules/xg5/xg5Fields.ts。
 
 const TEN_NO_MICHI = "xg5_051_ten_no_michi";
+const TEN_NO_MICHI_DISCARD = "xg5_051_ten_no_michi_discard";
 XG5_KEYWORDS["XG5-051::ten_no_michi"] = (state, ctx) => {
   const ids = state.players[ctx.playerId].power
     .filter((c) => !c.faceDown && isPermanentOperationCard(state.definitions, c.cardId) && printedCategories(state, c.cardId).includes("OT"))
@@ -346,16 +348,9 @@ XG5_KEYWORDS["XG5-051::ten_no_michi"] = (state, ctx) => {
   if (ids.length === 0) return { state, detail: "xg5_051:no_targets" };
   return { state: openAfter(state, selectOne(ctxBase(ctx), "XG5-051", TEN_NO_MICHI, ids, true)), detail: TEN_NO_MICHI };
 };
-CHOICE_RESOLVERS[TEN_NO_MICHI] = (state, playerId, instanceId) => {
-  const pending = state.pendingEffectChoice!;
-  let next = close(state, pending);
-  const card = next.players[playerId].power.find((c) => c.instanceId === instanceId);
-  if (card) {
-    next = patchPlayer(next, playerId, (p) => ({ ...p, power: p.power.filter((c) => c.instanceId !== instanceId) }));
-    next = placePermanentOperation(next, playerId, stripForZone(card));
-  }
-  return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-051", `${TEN_NO_MICHI}:${instanceId}`) };
-};
+// 配置のしかた（捨札にする常駐を選ぶ窓・「これを配置するとき」）は rules/residentByEffect.ts。
+CHOICE_RESOLVERS[TEN_NO_MICHI] = (state, playerId, instanceId) => resolveResidentByEffect(state, playerId, instanceId, "power", TEN_NO_MICHI_DISCARD);
+CHOICE_RESOLVERS[TEN_NO_MICHI_DISCARD] = (state, playerId, instanceId) => resolveResidentByEffectDiscard(state, playerId, instanceId, "power");
 CHOICE_SKIPPERS[TEN_NO_MICHI] = simpleSkip();
 
 // ---------------------------------------------------------------------------

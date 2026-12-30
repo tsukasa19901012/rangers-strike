@@ -44,6 +44,8 @@ import {
 } from "../rm/rm1Effects";
 import { AFTER_ACTION_HOOKS, CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, HAND_ACTIVATIONS, STRIKE_RESOLVED_HOOKS, WATCH_HANDLERS, XG5_KEYWORDS, noop } from "./xg5Core";
 import { enteredBattleCards, keptIds, noteEnteredBattle } from "../zoneTransits";
+import { noteHeldCommandOp, registerCommandOpOffer } from "../commandOpReoffer";
+import { openBeforeEntry } from "../xg4/xg4bEffects";
 import { printedCostNumber, xg5CostNumber, xg5Flags } from "./xg5Fields";
 import {
   addBp,
@@ -366,12 +368,17 @@ function openCommandOps(state: GameState, pid: PlayerId, enteredUnits: CardInsta
   for (const op of COMMAND_OPS) {
     if (!entered.some((u) => fieldCategories(state, pid, u).includes(op.category) && (!op.extra || op.extra(state, pid, u)))) continue;
     for (const c of state.players[pid].command) {
-      if (c.commandHeld || !isSameCardIdentity(c.cardId, op.cardId)) continue;
-      next = openAfter(next, confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(state), sourceInstanceId: c.instanceId }, op.cardId, COMMAND_OP_CONFIRM));
+      if (!isSameCardIdentity(c.cardId, op.cardId)) continue;
+      // ホールド状態なら記録だけする（同じときに働く効果でリリースされたら、そのときに開く。rules/commandOpReoffer.ts）。
+      next = c.commandHeld ? noteHeldCommandOp(next, pid, c.instanceId) : openAfter(next, commandOpChoice(state, pid, op.cardId, c.instanceId));
     }
   }
   return next;
 }
+function commandOpChoice(state: GameState, pid: PlayerId, opCardId: string, opInstanceId: string) {
+  return confirmChoice({ playerId: pid, phasePlayerId: turnPlayerOf(state), sourceInstanceId: opInstanceId }, opCardId, COMMAND_OP_CONFIRM);
+}
+for (const id of ["XG5-010", "XG5-016", "XG5-017"]) registerCommandOpOffer(id, (state, pid, opInstanceId) => openBeforeEntry(state, pid, commandOpChoice(state, pid, id, opInstanceId)));
 AFTER_ACTION_HOOKS.push((before, after) => {
   let next = after;
   for (const pid of PLAYERS) next = openCommandOps(next, pid, freshBattleUnits(before, after, pid));

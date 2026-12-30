@@ -18,6 +18,8 @@ import { categorySetsMatch } from "../categoryMatch";
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
 import { openDeckLook } from "../deckLook";
 import { openXg5BattleEntryEffects } from "../xg5/xg5aEffects";
+import { noteHeldCommandOp, registerCommandOpOffer } from "../commandOpReoffer";
+import { openBeforeEntry } from "../xg4/xg4bEffects";
 import { isSameCardIdentity, matchesJointLPartnerById, matchesJointRPartnerById } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId, ZoneName } from "../../types/game";
 import { replaceInArea } from "../replacement";
@@ -796,11 +798,15 @@ export function tryXg6OnEnterBattle(state: GameState, playerId: PlayerId, card: 
   if (!isUnitDef(state, card.cardId) || unitSizeOf(state.definitions, card) !== "L") return state;
   if (!currentCats(state, playerId, card).includes("OT")) return state;
   let next = state;
-  for (const cmd of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG6-008") && !c.commandHeld)) {
-    next = openAfter(next, confirmChoice({ playerId, phasePlayerId: turnPlayer(state), sourceInstanceId: cmd.instanceId }, "XG6-008", SWORD_COMMAND));
+  for (const cmd of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG6-008"))) {
+    // ホールド状態なら記録だけする（同じときに働く効果でリリースされたら、そのときに開く。rules/commandOpReoffer.ts）。
+    next = cmd.commandHeld ? noteHeldCommandOp(next, playerId, cmd.instanceId) : openAfter(next, swordCommandChoice(state, playerId, cmd.instanceId));
   }
   return next;
 }
+const swordCommandChoice = (state: GameState, playerId: PlayerId, opInstanceId: string) =>
+  confirmChoice({ playerId, phasePlayerId: turnPlayer(state), sourceInstanceId: opInstanceId }, "XG6-008", SWORD_COMMAND);
+registerCommandOpOffer("XG6-008", (state, playerId, opInstanceId) => openBeforeEntry(state, playerId, swordCommandChoice(state, playerId, opInstanceId)));
 
 CHOICE_RESOLVERS[SWORD_COMMAND] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[SWORD_COMMAND] = simpleSkip();
