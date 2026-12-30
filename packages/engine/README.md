@@ -232,6 +232,21 @@ ARENA_PROCS=4 scripts/cpu-arena-par.sh --a 3 --b 2 --games 40   # 4 プロセス
 自己対戦データの集め方・学習・重みの同梱と、これまでの CPU 強化の試行錯誤の結果は [scripts/nn/README.md](scripts/nn/README.md) にまとめています。
 人と CPU の対戦の記録（ブラウザ版が終局時に送るもの。[apps/web-pocket](../../apps/web-pocket/README.md) の `scripts/list-game-records.mjs` で読み出す）は
 `npx tsx scripts/replay-game-records.ts game-records.json [--log <key>] [--nn-out <dir>]` で再生し、CPU の負けた対戦を並べます。`--nn-out` は `selfplay.ts` と同じ形式で学習用の局面を書きます。
+### コンボのパズル
+
+`scripts/puzzles/combo-puzzles.jsonl` は、コンボを決めればこのターンに勝てる盤面 113 問です。対戦から取った盤面にコンボの部品を配り、相手の手札は山札に戻してあります（カウンターなし）。
+どの問題も、部品（合体・NC・ライド等）を 1 つ封じると探しても勝ち手順が見つからず、山札を混ぜ直しても相手の選択を変えても同じ手順で勝てます。勝てるターンに勝たないのは必ず間違いなので、CPU の見落としを数えられます。
+
+```bash
+npx tsx scripts/puzzles/measure.ts --in scripts/puzzles/combo-puzzles.jsonl --out .cache/puzzles/lv7.jsonl --levels 7 [--over '{"turnPlanSteps":600}'] [--shard 0 --shards 4]
+npx tsx scripts/puzzles/generate.ts --out .cache/puzzles/raw-zord.jsonl --seed 1 --minutes 30 --kind zord   # 新しく作る（zord / nc / ride / effect）
+npx tsx scripts/puzzles/select.ts --in .cache/puzzles/raw-zord.jsonl --out .cache/puzzles/new.jsonl          # 確かめ直して重複を除く
+npx tsx scripts/puzzles/natural.ts --out .cache/puzzles/natural.jsonl --seed 1 --minutes 8                    # 配り替えない対戦での見逃しを数える
+```
+
+2026-12-30 の結果: Lv7 は 65 問（58%）、Lv1 は 13 問（12%）。複数の型を組み合わせる問題は 38%。解けなかった 48 問は、`turnPlanSteps` を 60 → 600 にしても 1 問しか増えず、
+手順を変えながら探し直す `lib.ts` の `solveTurn` なら 144 回中 132 回（92%）、エンジンの計算の中央値 511 回で解けました。カードの効果を直すと解けなくなる問題が出ることがあるので、比べる前に `select.ts` に通します。
+
 スターター同士の行動の内訳は `npx tsx scripts/starter-sim-stats.ts --p1 w-impact-b --p2 w-impact-a --games 10` で数えられます。
 
 ## CPU・エンジンを速くするとき
