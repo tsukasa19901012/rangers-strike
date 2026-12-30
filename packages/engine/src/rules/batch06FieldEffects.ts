@@ -18,6 +18,7 @@ import { listZordFusionPartnerIds, resolveRushAdditionalCondition } from "@range
 import { findInZone, opponent, removeAt, updatePlayer } from "../core/helpers";
 import { getCardDslDocument } from "../dsl/effectLookup";
 import { tryResolveDslTriggeredEffects } from "../dsl/triggerResolver";
+import { registerXg7GameStartResume } from "./xg7/xg7GameStartResume";
 import {
   canAttackDefender,
 } from "./legend3/restrictions";
@@ -414,6 +415,10 @@ export function triggerCopiedOnRushFromRush(
   });
   return result.state;
 }
+
+/** RS-428 で発動した「ラッシュしたとき」に相手が XG7-059【ゲームスタート……】を使わなかったときの続きの名前。 */
+export const FANTASTIC_FIRE = "rs428_fantastic";
+registerXg7GameStartResume(FANTASTIC_FIRE, triggerCopiedOnRushFromRush);
 
 export function findShinobiBallOnBattle(state: GameState, playerId: PlayerId): string | null {
   const player = state.players[playerId];
