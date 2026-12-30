@@ -20,7 +20,7 @@ import { xg2Hook } from "../xg2/xg2Core";
 import { unitFeatures } from "../addedFeatures";
 import { battleDefenderBp } from "../namedUnitEffects";
 import { holdFieldUnit } from "../errataCardEffects";
-import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, tryLeaveField } from "../operationCounters";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import { type BaseCtx, base, close, ctxBase, destroyAll, fieldUnits, findField, isUnitCard, logFor, moveFieldUnit, openAfter, openNext, pendingBase, proceed, selectableEnemy, shuffleDeck, stripForZone } from "../rm/rm1Effects";
@@ -825,7 +825,9 @@ LEAVE_STAY_HOOKS.push((state: GameState, intent: PendingLeave) => {
   const ownerId = intent.ownerPlayerId;
   const rec = (state.xg3?.chest ?? []).find((c) => c.instanceId === intent.instanceId && c.ownerId === ownerId && !c.used && c.turn !== state.turn);
   if (!rec || turnPlayer(state) === ownerId) return null;
-  if (!findField(state, ownerId, intent.instanceId)) return null;
+  // ホールド状態ならホールドできないので留まれない（レジスト・メタル・ドーパント【鋼鉄のマッチョボディ】と同じ。カード評価「ウエイクアップ！などで繰り返し効果を使えるようにしたい」）。
+  const unit = findField(state, ownerId, intent.instanceId);
+  if (!unit || unit.commandHeld) return null;
   return {
     ...state,
     pendingEffectChoice: {
@@ -866,10 +868,7 @@ CHOICE_SKIPPERS[CHEST_EFFECT_ID] = (state, playerId) => {
   const intent = pending.xg3Meta?.leave;
   if (!intent) return { error: "invalid_choice" };
   const cleared = markChestUsed({ ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId }, intent.instanceId);
-  const leave = tryLeaveField(cleared, intent);
-  let next = leave.state;
-  const follow = intent.followUpAttackerLeave;
-  if (!leave.deferred && follow && !next.pendingLeave && !next.pendingEffectChoice && !next.pendingRegister) next = tryLeaveField(next, { ...follow }).state;
+  const next = leaveThenFollowUp(cleared, intent);
   const settled = next.pendingEffectChoice || next.pendingLeave ? next : promoteDeferredBattleEntry(next);
   return { state: settled, log: logFor(state, playerId, "XG3-101", `${CHEST_EFFECT_ID}:skip`) };
 };

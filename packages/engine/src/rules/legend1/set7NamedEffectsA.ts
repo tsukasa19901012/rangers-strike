@@ -28,7 +28,7 @@ import type {
   PlayerId,
   PlayerState,
 } from "../../types/game";
-import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, tryLeaveField } from "../operationCounters";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { fieldCategories, cardName, effectiveBp, getDefinition, hasOperationEffect, parsePowerCost, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
@@ -1728,12 +1728,7 @@ CHOICE_SKIPPERS[LIVE_COMMENTARY_STAY_EFFECT_ID] = (state, playerId) => {
   const intent = pending.set7aMeta?.leave;
   if (!intent) return { error: "invalid_choice" };
   const cleared: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
-  const leave = tryLeaveField(cleared, { ...intent, liveCommentaryDeclined: true });
-  let next = leave.state;
-  const follow = intent.followUpAttackerLeave;
-  if (!leave.deferred && follow && !next.pendingLeave && !next.pendingEffectChoice && !next.pendingRegister) {
-    next = tryLeaveField(next, { ...follow }).state;
-  }
+  const next = leaveThenFollowUp(cleared, { ...intent, liveCommentaryDeclined: true });
   const settled = next.pendingEffectChoice || next.pendingLeave ? next : promoteDeferredBattleEntry(next);
   return { state: settled, log: skipLog(state, playerId, pending.sourceCardId, pending.effectId) };
 };

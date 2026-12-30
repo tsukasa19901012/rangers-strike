@@ -1048,6 +1048,10 @@ CHOICE_CONFIRMERS[HORSE_DAMAGE_EFFECT_ID] = (state, playerId) => ({ state: horse
 
 export const CRANE_WINDOW_EFFECT_ID = "rk208_crane_window";
 
+/** RS-124 超電子レーダーとの処理の順（窓を開く前に決まっていれば）。 */
+type RushOrderDecided = PendingEffectChoice["rushOrderDecided"];
+type OnRushRunner = (state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf: boolean, order: RushOrderDecided, xg7Checked: boolean) => GameState;
+
 type CraneWatch = { craneOwner: PlayerId; rushedOwner: PlayerId; rushedInstanceId: string };
 
 function cranesFor(state: GameState, craneOwner: PlayerId): CardInstance[] {
@@ -1107,7 +1111,7 @@ export function rk10CraneIntercept(state: GameState, playerId: PlayerId, action:
  * core/applyAction.ts から: クレインの窓を見送ったとき。保留していた答え（heldAction）があれば、元の選択に戻して答え直す（呼び出し側で applyAction）。
  * 強制の効果の前に開いた窓なら、ラッシュしたときの効果をそのまま実行する（runner）。
  */
-export function rk10CraneDeclined(state: GameState, playerId: PlayerId): { state: GameState; replay?: GameAction; runOnRush?: { ownerId: PlayerId; instanceId: string; phasePlayerId: PlayerId } } | null {
+export function rk10CraneDeclined(state: GameState, playerId: PlayerId): { state: GameState; replay?: GameAction; runOnRush?: { ownerId: PlayerId; instanceId: string; phasePlayerId: PlayerId; order?: RushOrderDecided } } | null {
   const pending = state.pendingEffectChoice;
   if (!pending || pending.effectId !== CRANE_WINDOW_EFFECT_ID || pending.playerId !== playerId) return null;
   const meta = pending.rk10Meta;
@@ -1118,7 +1122,7 @@ export function rk10CraneDeclined(state: GameState, playerId: PlayerId): { state
   const cleared = close(state, pending);
   const crane = meta?.crane as CraneWatch | undefined;
   if (!crane) return { state: { ...proceed(cleared, pending), log: [...cleared.log, log] } };
-  return { state: { ...cleared, log: [...cleared.log, log] }, runOnRush: { ownerId: crane.rushedOwner, instanceId: crane.rushedInstanceId, phasePlayerId: pending.phasePlayerId } };
+  return { state: { ...cleared, log: [...cleared.log, log] }, runOnRush: { ownerId: crane.rushedOwner, instanceId: crane.rushedInstanceId, phasePlayerId: pending.phasePlayerId, order: pending.rushOrderDecided } };
 }
 
 CHOICE_RESOLVERS[CRANE_WINDOW_EFFECT_ID] = () => ({ error: "invalid_target" });
@@ -1138,7 +1142,7 @@ CHOICE_CONFIRMERS[CRANE_WINDOW_EFFECT_ID] = (state, playerId) => {
   if (!zoneOfField(next, crane.rushedOwner, crane.rushedInstanceId)) return { state: proceed(next, after), log };
   if (pending.rk10Meta?.preRush) {
     // 強制の効果の前に開いた窓: そのユニット自身の「ラッシュしたとき」は無効にして、ほかのカードのラッシュの処理を続けてからバトルする。
-    next = runRk10OnRush(next, crane.rushedOwner, crane.rushedInstanceId, pending.phasePlayerId, true);
+    next = runRk10OnRush(next, crane.rushedOwner, crane.rushedInstanceId, pending.phasePlayerId, true, pending.rushOrderDecided);
     if (!zoneOfField(next, crane.rushedOwner, crane.rushedInstanceId) || !zoneOfField(next, playerId, self.instanceId)) return { state: proceed(next, after), log };
   }
   return { state: effectBattle(next, after, playerId, self.instanceId, crane.rushedOwner, crane.rushedInstanceId), log };
@@ -1147,13 +1151,16 @@ CHOICE_CONFIRMERS[CRANE_WINDOW_EFFECT_ID] = (state, playerId) => {
 /** rules/onRushUnitEffects.ts が登録する、ラッシュしたときの効果の実行（クレインの窓を見送った後の続き）。 */
 // 循環 import（onRushUnitEffects → rk10UnitEffects）の初期化順で TDZ にならないよう var にする。
 // eslint-disable-next-line no-var
-var onRushRunner: ((state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf: boolean) => GameState) | undefined;
-export function setRk10OnRushRunner(fn: (state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf: boolean) => GameState): void {
+var onRushRunner: OnRushRunner | undefined;
+export function setRk10OnRushRunner(fn: OnRushRunner): void {
   onRushRunner = fn;
 }
-/** ラッシュしたときの処理を続ける。suppressSelf ならそのユニット自身の「ラッシュしたとき」は無効（クレインを出したとき）。 */
-export function runRk10OnRush(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf = false): GameState {
-  return onRushRunner ? onRushRunner(state, ownerId, instanceId, phasePlayerId, suppressSelf) : state;
+/**
+ * ラッシュしたときの処理を続ける。suppressSelf ならそのユニット自身の「ラッシュしたとき」は無効（クレインを出したとき）。
+ * xg7Checked が false なら、XG7-059【ゲームスタート……】の窓はまだ開いていない（クレインを見送っただけ）。
+ */
+export function runRk10OnRush(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf = false, order?: RushOrderDecided, xg7Checked = true): GameState {
+  return onRushRunner ? onRushRunner(state, ownerId, instanceId, phasePlayerId, suppressSelf, order, xg7Checked) : state;
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@
  *  - 新サイクロン号（XG7-031）【サイクロンアタック】にライドしたユニットは、敵軍の S ユニット・S ビークルの効果に選ばれない（#55）
  */
 import { describe, expect, it } from "vitest";
+import { unitSizeOf } from "../core/catalog";
 import { getLegalActions } from "../core/legalActions";
 import { integrityProblems } from "../testing/stateIntegrity";
 import { yieldToEventLoop } from "../testing/yieldToEventLoop";
@@ -107,6 +108,9 @@ export function coverageRidingSuite(part: number, parts: number): void {
           runAllWays(card, policy, cycloneBoard, (way) => ({
             see: (s) => {
               choices += 1;
+              // 発生源が S ユニットでなくなっているとき（XG6-053 アークは「これがLユニットなら」発動する）は、守られないのが正しい。
+              const source = [...s.players.player1.rush, ...s.players.player1.battle].find((c) => c.cardId === card.id);
+              if (source && s.pendingEffectChoice?.sourceCardId === card.id && unitSizeOf(s.definitions, source) !== "S") return;
               const riding = ["RC1", "RC2"].filter((id) => onField(placeOf(s, id)) && placeOf(s, id)!.card.mountedOnInstanceId);
               const legal = getLegalActions(s).filter((a) => a.playerId === "player1" && !/^(battle|attack|strike)/.test(a.type)).map((a) => JSON.stringify(a)).join();
               for (const id of riding) if (legal.includes(`"${id}"`)) hits.add(`${card.id} ${card.name}［${way}］${s.pendingEffectChoice?.effectId}: ${id}`);

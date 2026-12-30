@@ -6,7 +6,8 @@ import { rushedCardIsVehicle } from "../rules/unitNow";
 import type { RushEffectOutcome } from "../rules/rushEffects";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
 import { openRushCounterWindow } from "../rules/rushEffects";
-import { applyPassiveRushTriggers, runDeferredOtherRushSteps } from "../rules/onRushUnitEffects";
+import { applyOnRushUnitEffects, applyPassiveRushTriggers, runDeferredOtherRushSteps } from "../rules/onRushUnitEffects";
+import { settleUnitSizes } from "../rules/sizeSync";
 import { markRushedThisTurn } from "../rules/turnModifiers";
 import { buildUnitRushedEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
@@ -25,6 +26,8 @@ export function emitUnitRushedAndFinalize(
   phasePlayerId: PlayerId,
   options: { silent?: boolean; viaEffect?: boolean } = {},
 ): RushEffectOutcome & { counterPending: boolean } {
+  // ラッシュで場のユニットが変わったので、「Lユニットがあれば、これはLユニットになる」等のサイズを効果の処理の前に合わせる。
+  state = settleUnitSizes(state);
   const rusher = state.players[rusherPlayerId];
   const found = findInZone(rusher, "rush", rushedInstanceId);
   if (!found) {
@@ -234,6 +237,59 @@ function insertAfterOtherRushSteps(queue: EffectRushTrigger[], instanceId: strin
   return [...queue.slice(0, i), entry, ...queue.slice(i)];
 }
 
+/**
+ * ラッシュエリアを経ずに効果でバトルエリアに出たユニットの「ラッシュしたとき」（自身の効果と、ほかのカードの効果）。
+ * 直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01・R-RUSH-02。grnrngr/faq-card-1 RS-009 Q2）なので、ラッシュエリアに出たときと
+ * 同じ効果が発動する（R-RUSH-22。atwiki/page-1748 カード評価「ラッシュしたときの効果・バトルエリアに出たときの効果を含め、置き換え先の
+ * 効果はいずれも使用可能」）。そのあと「ラッシュされたとき」（ほかのカードの効果 → 敵軍のモーフ → カウンター）の窓を開く。
+ * 2026-12-29 報告（?s=PpAAhnZk）の横展開: ここでは超電子レーダー・サイカッター・ガタックバルカン・モーフ・カウンターだけを個別に
+ * 呼んでいて、RK-160・RK-293・RM-028・RS-299・RS-318・XG1-055・XG7-018 等が、カメンライド等で出たユニットに反応しなかった。
+ */
+function resolveOnRushInBattleArea(state: GameState, head: EffectRushTrigger): RushEffectOutcome {
+  const { rusherPlayerId, instanceId, phasePlayerId } = head;
+  const found = findInZone(state.players[rusherPlayerId], "battle", instanceId);
+  let next = state;
+  const logs: string[] = [];
+  if (found) {
+    next = { ...next, rushedBpSnapshot: { instanceId, bp: effectiveBp(next, rusherPlayerId, found.card) } };
+    // 出した側の「アタック／ストライク」の窓（pendingBattleEntry）は、処理の間だけ外す（drainEffectRushTriggers と同じ）。
+    const { pendingBattleEntry: entry, deferredBattleEntry: deferred } = next;
+    const result = applyOnRushUnitEffects({ ...next, pendingBattleEntry: undefined, deferredBattleEntry: undefined }, rusherPlayerId, instanceId, phasePlayerId, "battle", {
+      suppressSelfEffects: head.silent === true,
+      viaEffect: true,
+    });
+    logs.push(...result.logs);
+    next = {
+      ...result.state,
+      pendingBattleEntry: result.state.pendingBattleEntry ?? entry,
+      deferredBattleEntry: result.state.deferredBattleEntry ?? deferred,
+    };
+  }
+  return {
+    state: {
+      ...next,
+      effectRushTriggerQueue: insertAfterOtherRushSteps(next.effectRushTriggerQueue ?? [], instanceId, {
+        rusherPlayerId,
+        instanceId,
+        phasePlayerId,
+        windowOnly: true,
+        battleEntry: true,
+      }),
+    },
+    logs,
+  };
+}
+
+/**
+ * カードの処理の途中でバトルエリアに置いたユニット（XG6-005【マジカルショータイム】の置き換え）の「ラッシュしたとき」を、その場で行う。
+ * 「ラッシュされたとき」の窓は、そのカードの処理のあとで開く。ラッシュした記録を付けるので、アクションの後処理（core/applyAction.ts
+ * settleEffectRushes）では行わない（自身の「ラッシュしたとき」を別に行うと2回働く。2026-12-30）。
+ */
+export function rushIntoBattleArea(state: GameState, rusherPlayerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): RushEffectOutcome {
+  const marked = { ...state, ...updatePlayer(state, rusherPlayerId, markRushedThisTurn(state.players[rusherPlayerId], instanceId)) };
+  return resolveOnRushInBattleArea(marked, { rusherPlayerId, instanceId, phasePlayerId, battleEntry: true });
+}
+
 /** 積まれた効果ラッシュの誘発を、操作待ちが無い間だけ順に処理する。 */
 export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
   let nextState = state;
@@ -254,19 +310,10 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
       logs.push(...resumed.logs);
       continue;
     }
-    if (head.battleEntry) {
-      // 効果で直接バトルエリアに出たユニット: 「ラッシュされたとき」の窓（敵軍のモーフ、続いてカウンター）を開く
-      // （誘発は settleEffectRushes で処理済み）。直接バトルエリアに出てもラッシュされたユニット（R-RUSH-01/02）なので、
-      // 疾風流超忍法・宏のオルゴール時計も使える（grnrngr/faq-card-1 RS-009 Q2、atwiki XG6-005 Q【マジカルショータイム】×RS-026。
-      // 2026-12-11 報告: 敵軍ターン中に XG4-059【自律変形】で出した自軍オートバジンBMに RK-012 が使えなかった）。
-      // ラッシュされたユニットが先に場を離れていても（XG2-063【鬼幻術・鬼火】等）、窓は開く（R-KW-MORPH-03・atwiki/page-424 Q12）。
-      const withMorph = openMorphReactionWindow(nextState, head.rusherPlayerId, head.instanceId, head.phasePlayerId, "effect", {
-        directBattleEntry: true,
-      });
-      nextState =
-        withMorph.pendingMorph || withMorph.pendingEffectChoice !== nextState.pendingEffectChoice
-          ? withMorph
-          : openRushCounterWindow(withMorph, head.rusherPlayerId, head.instanceId, head.phasePlayerId);
+    if (head.battleEntry && !head.windowOnly) {
+      const resolved = resolveOnRushInBattleArea(nextState, head);
+      nextState = resolved.state;
+      logs.push(...resolved.logs);
       continue;
     }
     // 「ラッシュしたとき」の選択の間にラッシュされたユニットが場を離れても、ラッシュされた事実は残る。ほかのカードの

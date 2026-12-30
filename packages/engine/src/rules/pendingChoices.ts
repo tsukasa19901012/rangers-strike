@@ -105,6 +105,7 @@ import { recordCardMove } from "../log/effectScope";
 import { LION_DANCE_EFFECT_ID, markJuuKunDoAttackerActed } from "./juuKunDo";
 import { findCardInField, findCardOwner } from "./fieldLookup";
 import { bounceToHand, isBounced } from "./bounce";
+import { noteLeftZone } from "./zoneTransits";
 import { applyReanimate } from "./reanimate";
 import {
   hasDinoChronicleLeaveReaction,
@@ -3321,6 +3322,12 @@ export function skipEffectChoice(state: GameState, playerId: PlayerId): ChoiceOu
   const pending = state.pendingEffectChoice;
   if (!pending) return { error: "no_pending_choice" };
   if (pending.playerId !== playerId) return { error: "wrong_player" };
+  if (pending.effectId === "shuriken_deck_reveal_swap" && pending.shurikenMeta) {
+    // SR-006【分身魔球】を使わない: 割り込まれた元の効果の選択（shurikenMeta.resume）に戻る。
+    // 2026-12-30: 「見送る」では元の選択が開かず、XG4-004【ワンパーの壺】等の効果ごと消えていた。
+    const resumed = openEffectChoice(clearChoice(state, pending.playerId), { ...pending.shurikenMeta.resume, skipShurikenIntercept: true });
+    return { state: resumed, log: buildLogEntry(playerId, "skip_effect_choice", pending.sourceCardId, state.definitions, `${pending.effectId}:skipped`) };
+  }
   const deckLook = skipDeckLook(state, playerId);
   if (deckLook) return deckLook;
   // 「その後、山札をシャッフルする」: 山札を見たら、選ばなくてもシャッフルする（rules/deckLook.ts）。
@@ -4671,8 +4678,10 @@ export function applyEffectChoiceSelect(
         });
         // 留まるか・チェイスするかを聞くユニットは、この選択を閉じたあとに離場の処理で動く（deferred）。
         if (!isBounced(bounced)) return { error: "invalid_target" };
+        // パワーゾーンから戻したカードは、続けて処理する効果（RS-092【天の災】）でまたパワーゾーンに置かれることがある。
+        const fromPower = fromZone === "power" ? state.players[ownerId].power.filter((c) => c.instanceId === instanceId) : [];
         return finishChoice(
-          bounced.state,
+          fromPower.length > 0 ? noteLeftZone(bounced.state, ownerId, "power", fromPower) : bounced.state,
           pending,
           cardName(state.definitions, findCardOwnerCardId(state, instanceId)),
         );
@@ -5798,6 +5807,7 @@ export function applyEffectChoiceSelect(
           meta.zone,
           {
             viaEffect: meta.viaEffect,
+            fromHandRush: meta.fromHandRush,
             rushTriggerOrder: instanceId === "super_radar" ? "super_radar_first" : "self_first",
           },
         );

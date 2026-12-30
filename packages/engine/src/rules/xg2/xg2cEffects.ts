@@ -23,7 +23,7 @@ import { getDslOperationEffect } from "../../dsl/dslCatalog";
 import { collectChooseTargetIds } from "../../dsl/targetSelectors";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
 import { openEffectChoice } from "../pendingChoices";
-import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
@@ -230,10 +230,7 @@ registerXg2Choice(STAY_EFFECT_ID, {
   skip: (state, playerId) => {
     const pending = state.pendingEffectChoice!;
     const intent = metaOf<{ leave: PendingLeave }>(pending).leave;
-    const leave = tryLeaveField(close(state, pending), { ...intent, xg2Declined: [...(intent.xg2Declined ?? []), STAY_EFFECT_ID] });
-    let next = leave.state;
-    const follow = intent.followUpAttackerLeave;
-    if (!leave.deferred && follow && !next.pendingLeave && !next.pendingEffectChoice && !next.pendingRegister) next = tryLeaveField(next, { ...follow }).state;
+    const next = leaveThenFollowUp(close(state, pending), { ...intent, xg2Declined: [...(intent.xg2Declined ?? []), STAY_EFFECT_ID] });
     return { state: settleLeave(next), log: logFor(state, playerId, pending.sourceCardId, `${STAY_EFFECT_ID}:skipped`) };
   },
 });
@@ -475,7 +472,10 @@ const STINGER_BUDGET = 3;
 
 function applyStinger(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (!ownTurn(state, ctx.playerId)) return { state, detail: "xg2_050:not_own_turn" };
-  if (!sourceCard(state, ctx)) return { state, detail: "xg2_050:no_source" };
+  const self = sourceCard(state, ctx);
+  if (!self) return { state, detail: "xg2_050:no_source" };
+  // ホールド状態ではホールドできないので発動しない（カード評価「起こす時はウエイクアップ！やキバットベルトなどを活用したい」）。
+  if (self.commandHeld) return { state, detail: "xg2_050:cannot_hold" };
   return { state: openAfter(state, confirmChoice(ctxBase(ctx), "XG2-050", STINGER_EFFECT_ID)), detail: STINGER_EFFECT_ID };
 }
 

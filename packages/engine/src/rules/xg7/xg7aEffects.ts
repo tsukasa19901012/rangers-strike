@@ -24,8 +24,7 @@ import { startEffectRush } from "../effectRush";
 import { applyDamageToPlayer } from "../damagePayment";
 import { recordReveal, revealedCards } from "../revealNotice";
 import { keywordRevealWithSwaps, type DeckRevealStepCtx, swapsBeforeResolve } from "../promo/promoRegistry";
-import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
-import { applyOnRushUnitEffects } from "../onRushUnitEffects";
+import { finalizeLeaveReaction, leaveThenFollowUp, resolveBattlePending, tryLeaveField } from "../operationCounters";
 import { rk1IsSmallNow } from "../rk/rk1Features";
 import {
   appendResume,
@@ -149,7 +148,7 @@ export function faceUpPower(state: GameState, playerId: PlayerId): CardInstance[
 // XG7-001〜XG7-005 ゴーカイジャーの※（ラッシュしたとき）
 // 「※これをラッシュしたとき、「X」以外のオモテ向きの自軍パワーから、追加条件を持たない、特徴…を持つSユニットのカードを1枚選び、これと置き換えてもよい。」
 // 置き換え（R-REPL-04）: 選んだカードはこれのいた位置・状態でラッシュエリアに出て（ラッシュに含まれる）、これはオモテ向きでそのカードのいた位置に入る。
-// 出たカードの「ラッシュしたとき」・ほかのカードの「ラッシュされたとき」を処理する（rules/onRushUnitEffects.ts）。
+// 出たカードの「ラッシュしたとき」・ほかのカードの「ラッシュされたとき」を処理する（core/applyAction.ts settleEffectRushes）。
 // （旧 rules/noteOtherRushEffects.ts の自動の置き換えのかわり）
 
 const GOKAI_SWAP_EFFECT_ID = "xg7_gokai_swap";
@@ -198,8 +197,8 @@ CHOICE_RESOLVERS[GOKAI_SWAP_EFFECT_ID] = (state, playerId, instanceId) => {
     rush: q.rush.map((c) => (c.instanceId === self.instanceId ? { instanceId: target.instanceId, cardId: target.cardId, ...(self.commandHeld ? { commandHeld: true } : {}) } : c)),
     power: q.power.map((c) => (c.instanceId === target.instanceId ? { instanceId: self.instanceId, cardId: self.cardId } : c)),
   }));
-  const rushed = applyOnRushUnitEffects(next, playerId, target.instanceId, pending.phasePlayerId, "rush", { viaEffect: true, includePassiveRushTriggers: true });
-  next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
+  // 出たカードの「ラッシュしたとき」と、ほかのカードの「ラッシュしたとき」「ラッシュされたとき」は、効果で場に出たユニットとして
+  // core/applyAction.ts settleEffectRushes がまとめて処理する。ここでも処理すると2回発動していた（2026-12-30）。
   return { state: proceed(next, pending), log: logFor(state, playerId, pending.sourceCardId, `${GOKAI_SWAP_EFFECT_ID}:${cardName(state.definitions, target.cardId)}`) };
 };
 CHOICE_SKIPPERS[GOKAI_SWAP_EFFECT_ID] = simpleSkip();
@@ -416,8 +415,8 @@ export function declineLeaveStay(effectId: string, cardId: string) {
     const intent = pending.xg7Meta?.intent;
     if (!intent) return { error: "invalid_choice" };
     const cleared: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
-    const leave = tryLeaveField(cleared, { ...intent, xg7Declined: [...(intent.xg7Declined ?? []), effectId] });
-    const next = leave.state.pendingEffectChoice || leave.state.pendingLeave ? leave.state : promoteDeferredBattleEntry(leave.state);
+    const left = leaveThenFollowUp(cleared, { ...intent, xg7Declined: [...(intent.xg7Declined ?? []), effectId] });
+    const next = left.pendingEffectChoice || left.pendingLeave ? left : promoteDeferredBattleEntry(left);
     return { state: next, log: skipLog(state, playerId, cardId, effectId) };
   };
 }

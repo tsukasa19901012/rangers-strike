@@ -1548,6 +1548,18 @@ function mutualLeaverHasLeft(state: GameState, intent: LeaveIntent): boolean {
   return !findInZone(state.players[intent.ownerPlayerId], intent.fromZone, intent.instanceId);
 }
 
+/**
+ * 「その場に留める」効果を見送って離場をやり直し、相打ちの相手など同時に離れる続きのユニット（followUpAttackerLeave）も離す。
+ * 先のユニットが離れたあとに、ほかのカードの選択（「撃破されて捨札になったとき」等）が開いていても、続きのユニットは離す（leaveMutually と同じ）。
+ * 2026-12-30: XG7-012【荒ぶるダイノガッツ】等を見送ると、相打ちの相手が撃破されずに場に残っていた。
+ */
+export function leaveThenFollowUp(state: GameState, intent: LeaveIntent): GameState {
+  const left = tryLeaveField(state, intent).state;
+  const follow = intent.followUpAttackerLeave;
+  if (!follow || left.winner || !mutualLeaverHasLeft(left, intent)) return left;
+  return tryLeaveField(left, { ...follow }).state;
+}
+
 const GHOST_FIELD_ZONES = ["battle", "rush"] as const;
 const GHOST_OTHER_ZONES = ["discard", "power", "command", "hand", "deck", "operation", "exile"] as const;
 
@@ -1636,7 +1648,7 @@ function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: Mutual
       if (!beforeLeave) s = openMirageKnuckleChoice(s, winnerId, winnerInstanceId, phasePlayerId);
       s = openDeathStingerChoice(s, winnerId, winnerInstanceId, defeatedBp, phasePlayerId);
       s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, defeated, phasePlayerId);
-      if (s.activePlayer === winnerId) {
+      if (turnPlayerOf(s) === winnerId) {
         const red = openRedBoot(s, winnerId, attackerCard);
         s = red.logs.length > 0 ? { ...red.state, log: [...red.state.log, ...red.logs] } : red.state;
         for (const run of [
@@ -1713,7 +1725,7 @@ function restoreHungerGodMutualPartner(
  */
 function applySagasSniperOnMutualDestruction(state: GameState, ctx: MutualDestructionContext): GameState {
   if (state.pendingEffectChoice || state.winner) return state;
-  if (state.activePlayer !== ctx.attackerPlayerId) return state;
+  if (turnPlayerOf(state) !== ctx.attackerPlayerId) return state;
   if (getConditionalNamedEffect(ctx.attackerCardId)?.effectId !== "sagas_sniper") return state;
   // 撃破したユニットの、撃破されたときの必要パワーの数字（RS-460【忍法花爆弾】等。rules/fieldUnitPowerCost.ts）。
   const destroyedCost = fieldUnitPowerCost(state, ctx.defenderOwner, ctx.defenderCard, 99);
@@ -2195,6 +2207,13 @@ function resolveBattlePendingCoreImpl(
       // 撃破した側の「撃破したとき」「バトルに勝ったとき」は、選択が終わってから解決する（resolveBattleDestroyFxWhenSettled）。
       if (withAttacker.pendingLeave || withAttacker.pendingRegister) {
         return finish(waitDestroyFx(withAttacker, { won, line: battleLine(battleState) }), log);
+      }
+      // 撃破されたことで発動するほかのカードの選択（RK-303【擬態の解除】・XG6-001 火の山、吠える・RK-081 ゲゲル・XG2-029【災魔ツリー】等）が
+      // 開くとき: 「撃破したとき」はそれより前（R-TIME-01）。離す前に戻って「撃破したとき」を解決してから離す。
+      // 2026-12-30: ここで一部の効果しか開いておらず、RS-126【レッドビュート】・RS-178・RS-211・RS-422 等の選択が出なかった。
+      // 開いたのがアタックした側自身の「撃破したとき」（XG2-026【激流一刀】のドロー）なら、戻らずにそのまま答える。
+      if (withAttacker.pendingEffectChoice && withAttacker.pendingEffectChoice.sourceInstanceId !== pending.attackerInstanceId) {
+        return finish(startDestroyerStep(markAttackerActed(nextState), { won, line: battleLine(battleState) }, [defenderLeaveIntent]), log);
       }
       if (!finalDestroyAttacker) withAttacker = applyBattleDestroyHooks(withAttacker, attackerId, pending.attackerInstanceId, defenderOwner, refreshedDefenderFound.card, defenderBp, defenderSpAtBattle, defenderSpBlankAtBattle);
       if (!withAttacker.pendingLeave && !withAttacker.pendingRegister) {

@@ -651,7 +651,8 @@ registerPromoAfterAction(
   PLASMA,
   (before, after) => {
     if (after.phase !== "start" || (before.phase === "start" && before.activePlayer === after.activePlayer)) return [];
-    if (!plasmaShockwaveActive(after) || after.pendingEffectChoice) return [];
+    // スタートフェイズの始めの別の選択（XG3-009【戦いの記録】等）が開いていても、発動は積んでおき、その選択のあとで開く（promoRegistry.ts openPromoTriggers）。
+    if (!plasmaShockwaveActive(after)) return [];
     const pid = after.activePlayer;
     return plasmaIds(after, pid).length > 0 ? [{ kind: PLASMA, playerId: pid, sourceInstanceId: "", phasePlayerId: pid }] : [];
   },

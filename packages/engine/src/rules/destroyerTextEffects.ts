@@ -26,7 +26,7 @@ export function resolveDestroyerDamageByText(
   if (!def?.text || def.comboNumber !== undefined) return { state, logs: [] };
   const m = DESTROYER_DAMAGE_RE.exec(def.text.normalize("NFKC"));
   if (!m) return { state, logs: [] };
-  if (m[1] && state.activePlayer !== winnerOwner) return { state, logs: [] };
+  if (m[1] && turnPlayerOf(state) !== winnerOwner) return { state, logs: [] };
   const size = m[3];
   if (size && unitOnlySize(state.definitions, destroyed) !== size) return { state, logs: [] };
   const amount = Number(m[4]);
