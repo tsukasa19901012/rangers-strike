@@ -4,6 +4,7 @@
  * 出典: atwiki/page-1296（常駐 Q1〜Q3）、page-1297（タッグ）、grnrngr/faq-rider_3 RK-240、
  *       atwiki/page-1740（レッカー）、page-1742・1536・1535（用語）。
  */
+import { applyAction } from "../core/applyAction";
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../types/game";
 import { operationPaid } from "../testing/fixtures";
@@ -103,8 +104,12 @@ describe("R-KW-TAG-01 タッグ", () => {
     s = play(s, `${CLIMAX.id}:a`);
     s = play(s, `${CLIMAX_PK.id}:b`);
     s = play(s, `${G4.id}:g`);
-    expect(s.players.player1.operation.length).toBeLessThanOrEqual(2);
-    expect(where(s, "player1", `${G4.id}:g`)).toBe("operation");
+    // どちらを残してもよいので、捨札にする方を選んでから配置する（rules/residentDiscardPick.ts）。
+    const r = applyAction(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: `${CLIMAX_PK.id}:b` });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.players.player1.operation.map((c) => c.instanceId)).toEqual([`${CLIMAX.id}:a`, `${G4.id}:g`]);
+    expect(where(r.state, "player1", `${CLIMAX_PK.id}:b`)).toBe("discard");
   });
 
   // RS-522 ボウケンスピリッツ『自軍コマンドを1つ選び山札の上に戻す』／RS-524 呉越同舟『自分の手札を1枚選び相手に見せる』（どちらも ※タッグ）。

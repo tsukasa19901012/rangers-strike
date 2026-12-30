@@ -6,7 +6,6 @@
  * - `openXg6OnHandRush`: XG6-046【ゲキジョウバン】（手札からラッシュしたとき。rules/onRushUnitEffects.ts）。
  * - `applyXg6OnBattleStart`: XG6-051【人間への絶望】（バトルするとき。core/applyAction.ts のアタックの宣言）。
  * - `openXg6OnCharged`: XG6-060 の※（コマンドゾーンに置かれたとき。core/applyAction.ts の charge_command）。
- * - `syncXg6ArkSize`: XG6-053 の※（L ユニットになる。rules/xg6/xg6bEffects.ts の後処理から）。
  * - 起動（rules/xg6/xg6Common.ts の XG6_ACTIVATIONS）: XG6-047（捨札から）・XG6-048【鏡像の戦士】（手札・捨札から）・
  *   XG6-061【ベンダーモード】・XG6-064【要塞能力】。
  * - ターンを終えるとき（XG6_TURN_END）: XG6-046 で出したユニットの捨札・XG6-062【グラビトン攻撃】。
@@ -22,7 +21,7 @@ import { openDeckLook } from "../deckLook";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { enterInPlaceOf } from "../replacement";
 import { COMMAND_ZONE_MAX } from "../../types/game";
-import { currentCommandCategories, cardCategories, effectiveBp, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { currentCommandCategories, cardCategories, effectiveBp, unitOnlySize } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { countAvailablePower, countOpponentMultiCategoryCommands } from "../../core/power";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -75,6 +74,7 @@ import {
   setHeld,
   skipped,
 } from "./xg6Common";
+import { largeByRide } from "../sizeSync";
 import { keptIds } from "../zoneTransits";
 import { XG6_CANDROID_RULE_ID, addXg6Mark, hasXg6Mark, xg6ArkIsLarge, xg6NegatesUnnamedText, xg6TeddyCombo } from "./xg6Fields";
 import { choice, def, isUnitDef, relocateFieldUnit, turnPlayer } from "./xg6aEffects";
@@ -517,35 +517,20 @@ export function applyXg6OnBattleStart(state: GameState, battle: PendingBattle): 
 
 // ---------------------------------------------------------------------------
 // XG6-053 仮面ライダーアーク
-// ※「これ以外のユニットがSユニットだけなら、これはLユニットになり、BP+2000される。」（サイズは行動の後に合わせる。BP は rules/xg6/xg6Fields.ts）
+// ※「これ以外のユニットがSユニットだけなら、これはLユニットになり、BP+2000される。」（サイズは rules/sizeSync.ts syncArkSizes。BP は rules/xg6/xg6Fields.ts）
 // 【ゴー・トゥー・ヘル！】「自軍ターン中、これがバトルエリアに出たとき、これがLユニットなら、次の効果を発動する→敵軍バトルエリアからSユニットを
 //  1体選び、持ち主のパワーゾーンにダメージにして置く。」（atwiki/page-2295）
 
-export function syncXg6ArkSize(state: GameState): GameState {
-  let next = state;
-  for (const pid of ["player1", "player2"] as const) {
-    for (const c of fieldCards(next, pid).filter((x) => isCard(x.cardId, "XG6-053"))) {
-      const large = xg6ArkIsLarge(next, pid, c);
-      if (large && c.sizeOverride !== "L") next = patchField(next, pid, c.instanceId, { sizeOverride: "L" });
-      else if (!large && c.sizeOverride === "L") next = patchField(next, pid, c.instanceId, { sizeOverride: undefined });
-    }
-  }
-  return next;
-}
-
-function patchField(state: GameState, playerId: PlayerId, instanceId: string, patch: Partial<CardInstance>): GameState {
-  return patchPlayer(state, playerId, (p) => ({
-    ...p,
-    battle: p.battle.map((c) => (c.instanceId === instanceId ? { ...c, ...patch } : c)),
-    rush: p.rush.map((c) => (c.instanceId === instanceId ? { ...c, ...patch } : c)),
-  }));
-}
-
 const GO_TO_HELL = "xg6053_go_to_hell";
+
+/** 「これがLユニットなら」: ※で L になっているときのほか、バルジオンにライドしている・J パワー等を重ねているときも L ユニット。 */
+function arkLargeNow(state: GameState, playerId: PlayerId, ark: CardInstance): boolean {
+  return xg6ArkIsLarge(state, playerId, ark) || largeByRide(state, playerId, ark) || unitOnlySize(state.definitions, { ...ark, sizeOverride: undefined }) === "L";
+}
 
 function applyGoToHell(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   const self = ctx.triggerSourceInstanceId ? findField(state, ctx.playerId, ctx.triggerSourceInstanceId) : undefined;
-  if (!self || turnPlayer(state) !== ctx.playerId || !xg6ArkIsLarge(state, ctx.playerId, self)) return { state, detail: "xg6053:not_large" };
+  if (!self || turnPlayer(state) !== ctx.playerId || !arkLargeNow(state, ctx.playerId, self)) return { state, detail: "xg6053:not_large" };
   const enemyId = opponent(ctx.playerId);
   const ids = state.players[enemyId].battle
     .filter((c) => isUnitDef(state, c.cardId) && isSmall(state, c) && selectableEnemy(state, ctx.playerId, "XG6-053", c))

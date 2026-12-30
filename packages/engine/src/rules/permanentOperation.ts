@@ -48,16 +48,32 @@ function isTagPermanentCard(
   );
 }
 
-/** wiki: タッグ常駐が関与するとき最大2枚、それ以外1枚。 */
-export function permanentOperationSlotLimit(
+/**
+ * 新しい常駐（incomingCardId）と一緒に置いておける、いまの常駐。
+ *
+ * ルール: R-ZONE-12, R-KW-TAG-01 — 常駐は1枚まで。タッグは「他の自軍常駐と合わせて2枚まで」なので、2枚置けるのは、
+ * どちらか1枚がタッグのときだけ（atwiki/page-149「どちらかがタッグを持つ場合」）。
+ */
+function residentsThatCanStay(
   definitions: Record<string, CardDefinition>,
   player: PlayerState,
   incomingCardId: string,
-): number {
-  const hasTag =
-    isTagPermanentCard(definitions, incomingCardId) ||
-    player.operation.some((card) => isTagPermanentCard(definitions, card.cardId));
-  return hasTag ? 2 : 1;
+): CardInstance[] {
+  if (isTagPermanentCard(definitions, incomingCardId)) return player.operation;
+  return player.operation.filter((card) => isTagPermanentCard(definitions, card.cardId));
+}
+
+/**
+ * 新しい常駐を置くために捨札にする1枚を、プレイヤーが選ぶときの候補。どちらを残してもよい常駐が2枚あるときだけで、
+ * 捨札にするカードが決まっているとき（空きがある・タッグでない常駐しか捨てられない）は空。
+ */
+export function residentDiscardCandidates(
+  state: GameState,
+  playerId: PlayerId,
+  incomingCardId: string,
+): string[] {
+  const stay = residentsThatCanStay(state.definitions, state.players[playerId], incomingCardId);
+  return stay.length >= 2 ? stay.map((card) => card.instanceId) : [];
 }
 
 function isResidentMarkerEffect(effect: EffectDefinition): boolean {
@@ -283,34 +299,34 @@ export function applyActivateResidentOperation(
   };
 }
 
-/** 常駐置き場へ配置（wiki: 上限超過時は古いカードから捨札）。 */
+/**
+ * 常駐置き場へ配置する。一緒に置いておけない常駐は、先に捨札にする（R-KW-PERM-01）。
+ * どちらを残してもよいときは discardInstanceId（プレイヤーが選んだ1枚。residentDiscardCandidates）を捨札にする。
+ * 指定がなければ古い方を捨札にする。
+ */
 export function placePermanentOperation(
   state: GameState,
   playerId: PlayerId,
   card: CardInstance,
+  discardInstanceId?: string,
 ): GameState {
   const player = state.players[playerId];
-  const limit = permanentOperationSlotLimit(state.definitions, player, card.cardId);
-  let operation = [...player.operation];
+  const stay = residentsThatCanStay(state.definitions, player, card.cardId);
+  const kept = stay.filter((op) => op.instanceId !== discardInstanceId).at(-1);
+  const operation = kept ? [kept] : [];
   let discard = [...player.discard];
-  const left: CardInstance[] = [];
+  const left = player.operation.filter((op) => op !== kept);
 
   let hand = [...player.hand];
-  while (operation.length >= limit) {
-    const [removed, ...rest] = operation;
-    if (!removed) break;
+  for (const removed of left) {
     // RK-016 ミラーワールド「これが常駐置き場を離れるとき、重ねたカードはすべて手札に加える。」（rules/rk/rk1NamedEffects.ts）。
     const mirror = rk1ResidentLeaving(removed);
     if (mirror) {
       discard = [...discard, ...mirror.toDiscard];
       hand = [...hand, ...mirror.toHand];
-      left.push(removed);
-      operation = rest;
       continue;
     }
     discard = [...discard, ...operationCardsToDiscardWithStack(removed)];
-    left.push(removed);
-    operation = rest;
   }
 
   operation.push(card);

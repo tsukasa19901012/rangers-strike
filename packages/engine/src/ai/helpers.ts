@@ -1562,6 +1562,18 @@ export function pickEffectChoice(
     return best ?? actions.find((a) => a.type === "resolve_effect_choice") ?? skip ?? null;
   }
 
+  // 新しい常駐を置くために捨札にする自軍常駐（rules/residentDiscardPick.ts・XG5-051【天の道】）: 置いた後の局面が良い方。
+  // 同じなら、重ねたカードの少ない方（それも同じなら古い方）を捨札にする。
+  if (pending.residentPlaceMeta) {
+    const stacked = new Map(state.players[playerId].operation.map((c) => [c.instanceId, c.stackedCards?.length ?? 0]));
+    const scored = actionsOfType(actions, "resolve_effect_choice").flatMap((action) => {
+      const result = applyAction(state, action);
+      return result.ok ? [{ action, score: evaluateState(result.state, playerId), stacked: stacked.get(action.instanceId) ?? 0 }] : [];
+    });
+    scored.sort((a, b) => b.score - a.score || a.stacked - b.stacked);
+    if (scored[0]) return scored[0].action;
+  }
+
   // 「好きな順で山札の下（上）に戻す」（rules/deckOrder.ts）: 選び直さず、並びどおりに番号を付けて確定する。
   if (pending.deckOrderMeta) {
     return actions.find((a) => a.type === "resolve_effect_choice" && a.instanceId !== DECK_ORDER_RESET) ?? null;

@@ -63,6 +63,7 @@ import {
   hasCommandForCardUse,
   requiredBattleEntryHolds,
 } from "./restrictions";
+import { rideEntryView } from "./sizeSync";
 import {
   dslOperationOpensChoose,
   getDslOperationEffect,
@@ -180,6 +181,12 @@ export function getBattleEntryPaymentNeeds(
 
   const unitHold = Math.min(getBattleEntryHoldCount(unit.cardId), requiredTotal);
   return { eligibleNeeded: unitHold, totalNeeded: requiredTotal };
+}
+
+/** ライドして出るときに、いくつホールドするか（ライドした状態で判定する）。 */
+export function rideEntryPaymentNeeds(state: GameState, playerId: PlayerId, rider: CardInstance, vehicleInstanceId: string) {
+  const riding = rideEntryView(state, playerId, rider, vehicleInstanceId);
+  return getBattleEntryPaymentNeeds(riding.state, playerId, riding.unit);
 }
 
 function callLeadKindForContinuation(
@@ -317,8 +324,8 @@ export function buildBattleEntryPayment(
 ): PendingCommandPayment | null {
   // ライドして出るときは、ライドした状態で出られるか・いくつホールドするかを見る（move_to_battle と同じ）。
   if (vehicleInstanceId && (unit.mountedOnInstanceId || rideOff || !canRiderMountVehicle(state, playerId, unit, vehicleInstanceId))) return null;
-  const entering = vehicleInstanceId ? { ...unit, mountedOnInstanceId: vehicleInstanceId } : unit;
-  const needs = getBattleEntryPaymentNeeds(state, playerId, entering);
+  const entering = vehicleInstanceId ? rideEntryView(state, playerId, unit, vehicleInstanceId) : { state, unit };
+  const needs = getBattleEntryPaymentNeeds(entering.state, playerId, entering.unit);
   if (!needs) return null;
 
   const player = state.players[playerId];
@@ -1514,8 +1521,8 @@ export function isResolveCommandPaymentLegal(
     const unit = resolved.state.players[pending.playerId].rush.find(
       (c) => c.instanceId === pending.sourceInstanceId,
     );
-    const entering = unit && cont.vehicleInstanceId ? { ...unit, mountedOnInstanceId: cont.vehicleInstanceId } : unit;
-    if (entering && !canMoveUnitToBattle(resolved.state, pending.playerId, entering, "rush")) return false;
+    const entering = unit && cont.vehicleInstanceId ? rideEntryView(resolved.state, pending.playerId, unit, cont.vehicleInstanceId) : { state: resolved.state, unit };
+    if (entering.unit && !canMoveUnitToBattle(entering.state, pending.playerId, entering.unit, "rush")) return false;
   }
   if (cont.type === "play_operation") {
     return isPlayOperationContinuationLegal(

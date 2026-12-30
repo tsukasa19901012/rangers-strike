@@ -10,7 +10,7 @@ import { tryRm2OnEnterBattle } from "./rm/rm2Effects";
 import { type CardDefinition, isNcColumnNamedEffect } from "@rangers-strike/cards";
 import { tryRk9OnEnterBattle } from "./rk/rk9UnitEffects";
 import { tryRk10OnEnterBattle } from "./rk/rk10UnitEffects";
-import { rk12MarkHeldEntry, tryRk12OnEnterBattle } from "./rk/rk12UnitEffects";
+import { rk12MarkHeldEntry, tryRk12OnEnterBattle, tryRk12WakeUpFirst, tryRk12WakeUpRest } from "./rk/rk12UnitEffects";
 import { checkRk13SplashBeforeNc, clearRk13NcNegation, tryRk13OnEnterBattle } from "./rk/rk13UnitEffects";
 import { tryRk14OnEnterBattle } from "./rk/rk14UnitEffects";
 import { tryRk15OnEnterBattle } from "./rk/rk15UnitEffects";
@@ -298,6 +298,13 @@ export function resolveEnterBattleEffectsImpl(
     const resumeAt = (next: number): EnterBattleResumeFrom => conditionalResumeMarker(next, dslHandled);
     switch (condFrom) {
       case 0: {
+        // RK-239 ウエイクアップ！: 出たユニット自身の効果が「これをホールドしてもよい」等なら、先に使うかを選ぶ（rules/rk/rk12UnitEffects.ts）。
+        const beforeWakeUp = nextState.pendingEffectChoice;
+        nextState = tryRk12WakeUpFirst(nextState, playerId, battleCard);
+        nextState = cut(nextState);
+        if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeWakeUp) {
+          return { state: nextState, logs, enterResumeFrom: resumeAt(0) };
+        }
         // NC の成立（ナンバーの欄の効果の有効化）は、出たときの並び順で先に判定しておく。ナンバーの欄の効果のうち
         // 出たときに処理する効果（RS-141【紐拳】等）も、成立していなければ発動しない（R-CN-02 / R-CN-04）。
         if (isOwnBattlePhase(nextState, playerId) && definition && !deferNcToRideOffChoice) {
@@ -490,6 +497,13 @@ export function resolveEnterBattleEffectsImpl(
       }
       // falls through
       case 15: {
+        // RK-239 ウエイクアップ！の2枚目（先に1枚使ったとき。ここまでの出たユニット自身の効果でホールドしたものをもう一度リリースできる）。
+        const beforeWakeUpRest = nextState.pendingEffectChoice;
+        nextState = tryRk12WakeUpRest(nextState, playerId, battleCard);
+        nextState = cut(nextState);
+        if (nextState.pendingEffectChoice && nextState.pendingEffectChoice !== beforeWakeUpRest) {
+          return { state: nextState, logs, enterResumeFrom: resumeAt(15) };
+        }
         // RS-523 臨気で得た能力・RS-521 スーパー戦隊魂（レッドが出たとき）（rules/legend1/set8NamedEffectsA.ts）。
         nextState = trySet8AOnEnterBattle(nextState, playerId, battleCard, isOwnBattlePhase(nextState, playerId));
         nextState = cut(nextState);
@@ -963,17 +977,19 @@ export function resolveAllyEnterTriggersAfterLeave(
   const from = !resumeFrom || resumeFrom.startsWith("conditional") ? conditionalResumeIndex(resumeFrom) : Infinity;
   const ownBattle = isOwnBattlePhase(state, playerId);
   // 番号は resolveEnterBattleEffectsImpl の区切りと同じ（そこまでに解決した効果は繰り返さない）。
-  const steps: [number, (s: GameState) => GameState][] = [
+  // 3つ目は、選択を開いた後に続ける区切り（省くと次）。
+  const steps: [number, (s: GameState) => GameState, number?][] = [
     [10, (s) => tryRk12OnEnterBattle(s, playerId, card, [])], // RK-239 ウエイクアップ！
+    [15, (s) => tryRk12WakeUpRest(s, playerId, card), 15], // RK-239 ウエイクアップ！（自身の効果より先に開くユニットの残り）
     [15, (s) => trySet8AOnEnterBattle(s, playerId, card, ownBattle)], // RS-521 スーパー戦隊魂・RS-523 臨気
     [16, (s) => tryMereChameleonOnAllyEnterBattle(s, playerId, card, playerId)], // RS-504 獣人メレ
     [18, (s) => tryResidentRushOnAllyEnterBattle(s, playerId, card)], // RS-436 激気 等
   ];
   let next = state;
-  for (const [index, resolve] of steps) {
+  for (const [index, resolve, resumeAt = index + 1] of steps) {
     if (index < from) continue;
     next = resolve(next);
-    if (next.pendingEffectChoice) return { state: next, logs: [], enterResumeFrom: conditionalResumeMarker(index + 1, false) };
+    if (next.pendingEffectChoice) return { state: next, logs: [], enterResumeFrom: conditionalResumeMarker(resumeAt, false) };
   }
   const courage = applyCourageMagicRelease(next, playerId, card);
   return { state: courage.state, logs: courage.log ? [courage.log] : [] };

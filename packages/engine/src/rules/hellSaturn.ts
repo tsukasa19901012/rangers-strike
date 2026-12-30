@@ -12,6 +12,7 @@
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { getDefinition, unitEffectiveCategories, unitSizeOf } from "../core/catalog";
 import { loopWinner } from "./loopPriority";
+import { isUnitNow } from "./unitNow";
 
 const HELL_SATURN_ID = "RS-364";
 const HELL_SATURN_NAME = "ヘルサターン総統";
@@ -38,8 +39,8 @@ export function hellSaturnGrantCount(state: GameState, playerId: PlayerId, insta
   if (!isOwnUnit("rush") && !isOwnUnit("battle")) return 0;
   const allDa = (["rush", "battle"] as const).every((zone) =>
     player[zone].every((c) => {
-      const d = getDefinition(state.definitions, c.cardId);
-      if (d?.type !== "unit") return true;
+      // ビークルとして扱っているユニットのカード（ホールド状態の RK-280 ダークレイダー等）は自軍ユニットではない（rules/unitNow.ts）。
+      if (!isUnitNow(state, playerId, c)) return true;
       return unitEffectiveCategories(state, playerId, c, zone).includes("DA");
     }),
   );
