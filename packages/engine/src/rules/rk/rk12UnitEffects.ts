@@ -20,7 +20,7 @@ import { rushedUnitView } from "../rushedUnitView";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
-import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
+import { canPlayOperationExceptCommandHold, cardName, effectiveBp, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
@@ -29,6 +29,7 @@ import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKey
 import { buildLogEntry } from "../../log/formatLog";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
 import { promoteDeferredBattleEntry } from "../battleEntry";
+import { autoCounterHoldIds, holdForAutoCounter } from "../autoCounterHold";
 import { applyConfirmEffectChoice, applyUnitLeave, openEffectChoice, requestDrawFromDeck } from "../pendingChoices";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
@@ -1323,7 +1324,8 @@ CHOICE_RESOLVERS[SURVIVE_ORDER_EFFECT_ID] = (state, playerId, instanceId) => {
 //  数字以上の枚数のカードが自軍パワーゾーンにあれば、そのオペレーションカードの効果を無効にして、捨札にする。」（atwiki/page-1377）
 // - 「通常のオペレーション」は「※常駐」「※カウンター」等のアイコンの無いオペレーション（Q1）。
 // - 自軍パワーゾーンのカード（オモテ・ウラとも）の枚数が足りるときだけ使う機会を与える（足りなければ効果がない）。
-// - 使うときは DA のリリース状態の自軍コマンドを1つホールドする（カウンターの支払い）。
+// - 使うときは DA のリリース状態の自軍コマンドを1つホールドする（カウンターの支払い。【虎の子大秘術】・リード・プリズムパワーも使える。
+//   rules/autoCounterHold.ts）。
 // 使わなければ、そのオペレーションの使用（play_operation）をそのまま続ける（core/applyAction.ts の後処理 rk12ResumeOperation）。
 
 export const GORGOM_EFFECT_ID = "rk251_gorgom";
@@ -1334,9 +1336,9 @@ function isNormalOperation(text: string | undefined): boolean {
   return !/※(常駐|カウンター)/.test((text ?? "").normalize("NFKC"));
 }
 
-function releasedDaCommand(state: GameState, playerId: PlayerId): CardInstance | undefined {
-  const p = state.players[playerId];
-  return p.command.find((c) => !c.commandHeld && effectiveCommandCategories(p, state.definitions, c).includes("DA"));
+/** ゴルゴムの仕業を使うためにホールドするもの（カウンターの支払い）。払えなければ null。 */
+function gorgomHoldIds(state: GameState, playerId: PlayerId): string[] | null {
+  return autoCounterHoldIds(state, playerId, getDefinition(state.definitions, "RK-251"));
 }
 
 /**
@@ -1353,7 +1355,7 @@ export function openRk12GorgomWindow(state: GameState, action: Rk12PlayOperation
   const gd = getDefinition(state.definitions, gorgom.cardId);
   if (!gd || !canPlayOperationExceptCommandHold(state, enemyId, gd)) return null;
   if (state.counterLockedPlayerId === enemyId) return null;
-  if (!releasedDaCommand(state, enemyId)) return null;
+  if (!gorgomHoldIds(state, enemyId)) return null;
   const n = costNumber(state, cardId);
   if (enemy.power.length < (Number.isFinite(n) ? n : 0)) return null;
   return openEffectChoice(state, {
@@ -1382,16 +1384,15 @@ CHOICE_CONFIRMERS[GORGOM_EFFECT_ID] = (state, playerId) => {
   const pending = state.pendingEffectChoice!;
   const op = pending.rk12Meta?.operation;
   let next = close(state, pending);
-  const cmd = releasedDaCommand(next, playerId);
-  if (!op || !cmd) return { error: "invalid_target" };
+  const holdIds = gorgomHoldIds(next, playerId);
+  if (!op || !holdIds) return { error: "invalid_target" };
   const gorgomId = pending.sourceInstanceId!;
   next = patchPlayer(next, playerId, (p) => {
     const g = p.hand.find((c) => c.instanceId === gorgomId);
     return {
-      ...p,
+      ...holdForAutoCounter(p, holdIds),
       hand: p.hand.filter((c) => c.instanceId !== gorgomId),
       discard: g ? [...p.discard, stripForZone(g)] : p.discard,
-      command: p.command.map((c) => (c.instanceId === cmd.instanceId ? { ...c, commandHeld: true, paymentHeld: true } : c)),
     };
   });
   // 相手の使用したオペレーションは効果を実行せず捨札になる。

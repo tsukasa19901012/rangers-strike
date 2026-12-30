@@ -227,7 +227,9 @@ function appendCounterCategoryPaymentActions(
 
   const found = findInZone(state.players[playerId], "hand", counterInstanceId);
   if (!found) return;
-  const categories = cardCategories(getDefinition(state.definitions, found.card.cardId)!);
+  const definition = getDefinition(state.definitions, found.card.cardId)!;
+  // RS-292【虎の子大秘術】: カウンターも、どのカテゴリのコマンドをホールドしてもよい。
+  const categories = operationPaymentCategories(state, playerId, definition);
 
   const pushPayment = (prismSubstitute?: boolean) => {
     const action: GameAction = {
@@ -244,7 +246,7 @@ function appendCounterCategoryPaymentActions(
   };
 
   // RK-036 仮面ライダーライア【運命への反抗】: ホールドせず、同じカテゴリのカードを自軍コマンドゾーンから捨札にして使う（rules/rk/rk2UnitEffects.ts）。
-  if (rk2RaiaDiscardCandidates(state.players[playerId], state.definitions, categories).length > 0) {
+  if (rk2RaiaDiscardCandidates(state.players[playerId], state.definitions, cardCategories(definition)).length > 0) {
     const raia: GameAction = {
       type: "initiate_command_payment",
       playerId,
@@ -645,12 +647,16 @@ function appendZordSetupActions(
     }
     if (requiresAllFusionPartners(card.cardId)) continue;
     if (findDirectZordRushAction(state, playerId, card.instanceId)) continue;
-    if (!canBeginZordSetupInEnumeration(state, playerId, card.instanceId)) continue;
-    actions.push({
-      type: "begin_zord_setup",
-      playerId,
-      zordInstanceId: card.instanceId,
-    });
+    // プリズムパワーで払うときも、同じ手順で素材を選ぶ（カテゴリの合うコマンドで払えるときも、どちらで払うかを選べる）。
+    for (const prismSubstitute of [false, true]) {
+      if (!canBeginZordSetupInEnumeration(state, playerId, card.instanceId, prismSubstitute)) continue;
+      actions.push({
+        type: "begin_zord_setup",
+        playerId,
+        zordInstanceId: card.instanceId,
+        ...(prismSubstitute ? { prismSubstitute } : {}),
+      });
+    }
   }
 }
 
@@ -1051,9 +1057,12 @@ function appendOperationCategoryPaymentActions(
       const others = player.hand.filter((c) => c.instanceId !== card.instanceId);
       if (others.length === 0) continue;
       for (let i = 0; i < others.length; i += 1) {
-        pushPayment(card.instanceId, others[i]!.instanceId, undefined, options.prismSubstitute);
-        for (let j = i + 1; j < others.length; j += 1) {
-          pushPayment(card.instanceId, others[i]!.instanceId, others[j]!.instanceId, options.prismSubstitute);
+        // カテゴリの合うコマンドでもプリズムパワーでも払えるときは、どちらで払うかも選べる。
+        for (const prism of options.prismAvailable && !options.prismSubstitute ? [options.prismSubstitute, true] : [options.prismSubstitute]) {
+          pushPayment(card.instanceId, others[i]!.instanceId, undefined, prism);
+          for (let j = i + 1; j < others.length; j += 1) {
+            pushPayment(card.instanceId, others[i]!.instanceId, others[j]!.instanceId, prism);
+          }
         }
       }
       continue;
@@ -1191,7 +1200,10 @@ function appendRushCategoryPaymentActions(
           pushPayment(card.instanceId, undefined, true);
         }
       } else {
-        if (canBeginZordSetupInEnumeration(state, playerId, card.instanceId)) {
+        if (
+          canBeginZordSetupInEnumeration(state, playerId, card.instanceId) ||
+          canBeginZordSetupInEnumeration(state, playerId, card.instanceId, true)
+        ) {
           continue;
         }
         const variants = listZordUpRushPaymentVariants(
@@ -2081,9 +2093,9 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-function canBeginZordSetupInEnumeration(state: GameState, playerId: PlayerId, zordInstanceId: string): boolean {
-  return memoizeInEnumeration(state, `zord:${playerId}:${zordInstanceId}`, () =>
-    canBeginZordSetup(state, playerId, zordInstanceId),
+function canBeginZordSetupInEnumeration(state: GameState, playerId: PlayerId, zordInstanceId: string, prismSubstitute = false): boolean {
+  return memoizeInEnumeration(state, `zord:${playerId}:${zordInstanceId}${prismSubstitute ? ":prism" : ""}`, () =>
+    canBeginZordSetup(state, playerId, zordInstanceId, prismSubstitute),
   );
 }
 
@@ -2835,7 +2847,7 @@ export function isLegalActionBase(state: GameState, action: GameAction): boolean
 
   // 合体の素材を選ぶ窓（rules/fusionMaterialPick.ts）: getLegalActions には入れない（CPU は素材を自動で決める）。
   if (action.type === "pick_fusion_materials") {
-    return getFusionPickActions(state).some((a) => a.playerId === action.playerId && a.instanceId === action.instanceId);
+    return getFusionPickActions(state).some((a) => a.playerId === action.playerId && a.instanceId === action.instanceId && (a.prismSubstitute ?? false) === (action.prismSubstitute ?? false));
   }
 
   if (action.type === "initiate_command_payment") {
@@ -2872,7 +2884,7 @@ export function isLegalActionBase(state: GameState, action: GameAction): boolean
 
   if (action.type === "begin_zord_setup") {
     if (!assertActive(state, action.playerId)) return false;
-    return canBeginZordSetup(state, action.playerId, action.zordInstanceId);
+    return canBeginZordSetup(state, action.playerId, action.zordInstanceId, action.prismSubstitute);
   }
 
   if (action.type === "resolve_zord_setup") {
@@ -3179,7 +3191,11 @@ function actionsEqual(a: GameAction, b: GameAction): boolean {
   }
 
   if (a.type === "begin_zord_setup" && b.type === "begin_zord_setup") {
-    return a.zordInstanceId === b.zordInstanceId && godomKey(a.godomDiscardInstanceIds) === godomKey(b.godomDiscardInstanceIds);
+    return a.zordInstanceId === b.zordInstanceId && (a.prismSubstitute ?? false) === (b.prismSubstitute ?? false) && godomKey(a.godomDiscardInstanceIds) === godomKey(b.godomDiscardInstanceIds);
+  }
+
+  if (a.type === "pick_fusion_materials" && b.type === "pick_fusion_materials") {
+    return a.instanceId === b.instanceId && (a.prismSubstitute ?? false) === (b.prismSubstitute ?? false);
   }
 
   if (a.type === "skip_effect_choice" && b.type === "skip_effect_choice") {

@@ -191,6 +191,8 @@ describe("jaguar mothership (RS-076)", () => {
     const cmd2 = { ...inst("TST-OP-ET", "c2"), commandHeld: true };
     const etPay = { ...inst("TST-OP-ET", "pay"), commandHeld: false };
     const etMothership = { ...inst("TST-OP-ET", "mship"), commandHeld: false };
+    // 【母艦】の2つとは別に、ラッシュのための1つがいる（R-CMD-01）
+    const etMothership2 = { ...inst("TST-OP-ET", "mship2"), commandHeld: false };
 
     const state = createTestState({
       phase: "rush",
@@ -198,7 +200,7 @@ describe("jaguar mothership (RS-076)", () => {
         hand: [zord],
         rush: [mothership],
         power: Array.from({ length: 5 }, (_, i) => inst("TST-P", `p${i}`)),
-        command: [cmd1, cmd2, etPay, etMothership],
+        command: [cmd1, cmd2, etPay, etMothership, etMothership2],
         operation: [prism],
       },
     });
@@ -219,6 +221,10 @@ describe("jaguar mothership (RS-076)", () => {
         a.type === "begin_zord_setup" && a.zordInstanceId === zord.instanceId,
     );
     expect(mothershipPay.length).toBeGreaterThan(0);
+
+    // 残り1つしかなければ、母艦の2つを払えないので始められない（ホールド済みの2つは別のラッシュに使ったもの）
+    const oneShort = { ...state, players: { ...state.players, player1: { ...state.players.player1, command: [cmd1, cmd2, etPay, etMothership] } } };
+    expect(getLegalActions(oneShort).some((a) => a.type === "begin_zord_setup")).toBe(false);
 
     const prismOnlyHeld = createTestState({
       phase: "rush",

@@ -39,12 +39,10 @@ import {
   canPlayOperation,
   canPlayOperationExceptCommandHold,
   effectiveCommandCategories,
-  canRushUnit,
   canRushUnitExceptCommandHold,
   cardCategories,
   getDefinition,
   hasHeldCommandForCategories,
-  hasOperationEffect,
   hasReleasedCommandForCategories,
   isRushable,
   isUnit,
@@ -61,6 +59,7 @@ import {
   countHeldCommands,
   countReleasedCommands,
   hasCommandForCardUse,
+  prismPowerCovers,
   requiredBattleEntryHolds,
 } from "./restrictions";
 import { rideEntryView } from "./sizeSync";
@@ -87,15 +86,9 @@ export function canPayRushCategoryHold(
   const callUnits = collectCallLeadFieldUnits(player, definitions, "call", categories);
   // ルール: R-KW-CALL-01 補足 — 単色ならコマンドゾーンにそのカテゴリがなくてもコールで支払える。
   if (categories.length === 1 && callUnits.length > 0) return true;
+  if (prismPowerCovers(player, definitions, categories) && countReleasedCommands(player) >= 2) return true;
   if (!allCategoriesExistInCommandZone(player, definitions, categories)) return false;
-  if (hasReleasedCommandForCategories(player, definitions, categories)) return true;
-  if (callUnits.length > 0) {
-    return true;
-  }
-  return (
-    hasOperationEffect(player, "prism_power", definitions) &&
-    countReleasedCommands(player) >= 2
-  );
+  return hasReleasedCommandForCategories(player, definitions, categories) || callUnits.length > 0;
 }
 import {
   applyMothershipHolds,
@@ -230,6 +223,11 @@ type CategoryPaymentOptionsInput = {
 
 type CategoryPaymentOptions = { selectCount: number; prismAvailable: boolean; prismSubstitute: boolean; shifuSubstitute?: boolean };
 
+/** マルチカテゴリのカードで、必要なカテゴリのうちコマンドゾーンにないものがあるか。 */
+function lacksMultiCategory(player: PlayerState, definitions: Record<string, CardDefinition>, categories: Category[]): boolean {
+  return categories.length > 1 && !allCategoriesExistInCommandZone(player, definitions, categories);
+}
+
 export function getCategoryPaymentOptions(
   state: GameState,
   playerId: PlayerId,
@@ -266,6 +264,12 @@ function getCategoryPaymentOptionsUncached(
     callLeadKind === "call"
       ? driverCommandRushIds(state, playerId, options?.emergencyRushCardId ?? options?.rushingCardId)
       : [];
+  // ルール: R-CAT-02 — マルチカテゴリのカードは、必要なカテゴリがコマンドゾーンに全部揃っていなければ使えない。ホールドのしかたを変える効果
+  // （プリズムパワー・RS-223・RS-429）でも同じ（atwiki/page-1559「通常のラッシュを補助する効果ではこの制限がかかる」）。
+  // ドライバーは、これ自体の効果でラッシュするので問わない（同 Q1）。
+  if (lacksMultiCategory(player, state.definitions, categories)) {
+    return driverIds.length > 0 ? { selectCount: 1, prismAvailable: false, prismSubstitute: false } : null;
+  }
   // ルール: R-KW-CALL-01 補足 — 単色のカードなら、コマンドゾーンにそのカテゴリがなくてもコール／リードで支払える。
   const singleCategoryCallLead =
     categories.length === 1 &&
@@ -276,8 +280,11 @@ function getCategoryPaymentOptionsUncached(
       callLeadKind,
       options?.rushingCardId,
     ).some((c) => !player.command.some((cmd) => cmd.instanceId === c.instanceId));
+  const prismAvailable =
+    prismPowerCovers(player, state.definitions, categories) && countReleasedCommands(player) >= 2;
   if (
     !singleCategoryCallLead &&
+    !prismAvailable &&
     emergencyIds.length === 0 &&
     driverIds.length === 0 &&
     !allCategoriesExistInCommandZone(player, state.definitions, categories)
@@ -291,10 +298,6 @@ function getCategoryPaymentOptionsUncached(
   ) {
     return null;
   }
-  const prismAvailable =
-    hasOperationEffect(player, "prism_power", state.definitions) &&
-    player.command.filter((c) => !c.commandHeld).length >= 2;
-
   const matching = unheldPaymentSourcesMatchingCategory(
     player,
     state.definitions,
@@ -306,11 +309,12 @@ function getCategoryPaymentOptionsUncached(
     return { selectCount: 1, prismAvailable, prismSubstitute: false };
   }
 
+  // RS-429 とプリズムパワーの両方が使えるときは、どちらで払うかを選べる（プリズムパワーの2つは「ラッシュするために」ホールドしたことにならない）。
+  if (shifu) return { selectCount: 2, prismAvailable, prismSubstitute: false, shifuSubstitute: true };
+
   if (prismAvailable) {
     return { selectCount: 2, prismAvailable: true, prismSubstitute: true };
   }
-
-  if (shifu) return { selectCount: 2, prismAvailable: false, prismSubstitute: false, shifuSubstitute: true };
 
   return null;
 }
@@ -400,7 +404,9 @@ export function buildCategoryPayment(
       ? [...(continuation.zordExtraCommandHoldInstanceIds ?? []), ...(continuation.zordMothershipHoldInstanceIds ?? [])]
       : [],
   );
-  const validInstanceIds = (usePrism || useShifu
+  const validInstanceIds = (lacksMultiCategory(player, state.definitions, categories)
+    ? driverCommandRushIds(state, playerId, continuation.type === "rush" ? sourceCardId : undefined)
+    : usePrism || useShifu
     ? player.command.filter((c) => !c.commandHeld).map((c) => c.instanceId)
     : [
         ...matchingIds,
@@ -418,8 +424,9 @@ export function buildCategoryPayment(
   if (validInstanceIds.length < selectCount) return null;
 
   // RM-014 ソニックフラップ: 自分の捨札に同じカード名のユニットカードがあれば、コマンドを追加で2つホールドしなければラッシュできない
-  // （追加分はカテゴリを問わないリリース状態の自軍コマンド。rules/rm/rm1Fields.ts）。
-  const sonicExtra = continuation.type === "rush" && !usePrism && !useShifu ? rm1SonicFlapExtraHolds(state, playerId, sourceCardId) : 0;
+  // （追加分はカテゴリを問わないリリース状態の自軍コマンド。rules/rm/rm1Fields.ts）。プリズムパワー・RS-429 で2つホールドするときも、
+  // 必要なコマンドを1つホールドしたことになるだけなので、追加の2つは別にいる（計4つ）。
+  const sonicExtra = continuation.type === "rush" ? rm1SonicFlapExtraHolds(state, playerId, sourceCardId) : 0;
   if (sonicExtra > 0) {
     const extras = player.command.filter((c) => !c.commandHeld && !reserved.has(c.instanceId)).map((c) => c.instanceId);
     const all = [...new Set([...validInstanceIds, ...extras])];
@@ -430,7 +437,8 @@ export function buildCategoryPayment(
       sourceInstanceId,
       sourceCardId,
       categories,
-      prismSubstitute: false,
+      prismSubstitute: usePrism,
+      ...(useShifu ? { shifuSubstitute: true } : {}),
       eligibleNeeded: 0,
       totalNeeded: selectCount + sonicExtra,
       validInstanceIds: all,
@@ -474,8 +482,10 @@ export function getCommandPaymentView(
     prismSubstitute: pending.prismSubstitute ?? false,
     prismAvailable:
       pending.kind === "category_use" &&
-      getCategoryPaymentOptions(state, pending.playerId, pending.categories ?? [])
-        ?.prismAvailable === true,
+      getCategoryPaymentOptions(state, pending.playerId, pending.categories ?? [], {
+        perRushPayment: true,
+        callLeadKind: callLeadKindForContinuation(pending.continuation),
+      })?.prismAvailable === true,
     validInstanceIds: pending.validInstanceIds,
     consumeOnConfirm: pending.kind === "mothership_hold",
     allowRushZoneCommands:
@@ -506,6 +516,12 @@ function validateShifuEffectHold(
   return "wrong_count";
 }
 
+/** RS-429: MA のかわりにホールドする WB のコマンドか。 */
+function holdsShifuWb(state: GameState, player: PlayerState, id: string): boolean {
+  const cmd = player.command.find((c) => c.instanceId === id);
+  return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd).includes("WB");
+}
+
 export function validatePaymentSelection(
   state: GameState,
   pending: PendingCommandPayment,
@@ -525,8 +541,19 @@ export function validatePaymentSelection(
     if (commandInstanceIds.length !== pending.totalNeeded) return "wrong_count";
     if (commandInstanceIds.some((id) => !pending.validInstanceIds.includes(id))) return "invalid_command";
     const player = state.players[pending.playerId];
-    const matching = commandInstanceIds.filter((id) =>
-      paymentSourceMatchesCategories(player, state.definitions, id, pending.categories ?? [], callLeadKindForContinuation(pending.continuation)),
+    if (pending.prismSubstitute) return null;
+    if (pending.shifuSubstitute) {
+      return commandInstanceIds.some((id) => holdsShifuWb(state, player, id)) ? null : "invalid_command";
+    }
+    // カテゴリの支払い分は、RS-223 の敵軍コマンドのリリース（1つまで）・ドライバーのホールドでもよい。
+    const emergencyIds = emergencyRequestEnemyCommandIds(state, pending.playerId, pending.sourceCardId);
+    if (commandInstanceIds.filter((id) => emergencyIds.includes(id)).length > 1) return "invalid_command";
+    const driverIds = driverCommandRushIds(state, pending.playerId, pending.sourceCardId);
+    const matching = commandInstanceIds.filter(
+      (id) =>
+        emergencyIds.includes(id) ||
+        driverIds.includes(id) ||
+        paymentSourceMatchesCategories(player, state.definitions, id, pending.categories ?? [], callLeadKindForContinuation(pending.continuation)),
     ).length;
     return matching >= pending.totalNeeded - pending.rm1ExtraHolds ? null : "invalid_command";
   }
@@ -564,6 +591,15 @@ export function validatePaymentSelection(
     const player = state.players[pending.playerId];
     const categories = pending.categories ?? [];
     const callLeadKind = callLeadKindForContinuation(pending.continuation);
+    if (
+      pending.continuation.type === "rush" &&
+      commandInstanceIds.length === 1 &&
+      driverCommandRushIds(state, pending.playerId, pending.sourceCardId).includes(commandInstanceIds[0]!)
+    ) {
+      // XG7-045・XP-015 ※: ドライバーをホールドしてラッシュする（カテゴリは問わない）。
+      return null;
+    }
+    if (lacksMultiCategory(player, state.definitions, categories)) return "invalid_command";
     const emergencyIds =
       pending.continuation.type === "rush"
         ? emergencyRequestEnemyCommandIds(state, pending.playerId, pending.sourceCardId)
@@ -574,21 +610,9 @@ export function validatePaymentSelection(
       // 敵軍コマンドのリリースで「ラッシュに必要な自軍コマンドを1つホールドした」ことにする。
       return null;
     }
-    if (
-      pending.continuation.type === "rush" &&
-      commandInstanceIds.length === 1 &&
-      driverCommandRushIds(state, pending.playerId, pending.sourceCardId).includes(commandInstanceIds[0]!)
-    ) {
-      // XG7-045・XP-015 ※: ドライバーをホールドしてラッシュする（カテゴリは問わない）。
-      return null;
-    }
     if (pending.shifuSubstitute) {
       // RS-429: 選んだ2つのうち1つは WB のコマンド（もう1つは追加のコマンド。カテゴリは問わない）。
-      const hasWb = commandInstanceIds.some((id) => {
-        const cmd = player.command.find((c) => c.instanceId === id);
-        return !!cmd && !cmd.commandHeld && effectiveCommandCategories(player, state.definitions, cmd).includes("WB");
-      });
-      return hasWb ? null : "invalid_command";
+      return commandInstanceIds.some((id) => holdsShifuWb(state, player, id)) ? null : "invalid_command";
     }
     const singleCategoryByCallLead =
       categories.length === 1 &&
@@ -596,6 +620,7 @@ export function validatePaymentSelection(
       commandInstanceIds.every((id) => !player.command.some((c) => c.instanceId === id));
     if (
       !singleCategoryByCallLead &&
+      !(pending.prismSubstitute && prismPowerCovers(player, state.definitions, categories)) &&
       !allCategoriesExistInCommandZone(player, state.definitions, categories)
     ) {
       return "invalid_command";
@@ -818,7 +843,7 @@ export function buildEffectHoldPayment(state: GameState): PendingCommandPayment 
 export function buildMothershipHoldPayment(
   state: GameState,
   playerId: PlayerId,
-  setup: Pick<PendingZordSetup, "zordInstanceId" | "zordCardId">,
+  setup: Pick<PendingZordSetup, "zordInstanceId" | "zordCardId" | "prismSubstitute">,
   materialInstanceId?: string,
   materialDestination?: ZordMaterialDestination,
 ): PendingCommandPayment | null {
@@ -844,6 +869,7 @@ export function buildMothershipHoldPayment(
     type: "rush",
     zordMaterialInstanceId: materialInstanceId,
     zordMaterialDestination: materialDestination,
+    ...(setup.prismSubstitute ? { prismCategoryPending: true } : {}),
   };
 
   return {
@@ -1002,24 +1028,10 @@ export function continueAfterMothershipPayment(
   if (!def || !isRushable(def)) return null;
 
   const cont = pending.continuation;
-  const player = state.players[playerId];
-  if (
-    canRushUnit(
-      player,
-      state.definitions,
-      def,
-      pending.sourceInstanceId,
-      cont.zordMaterialInstanceId,
-      commandInstanceIds,
-      cont.zordMaterialDestination,
-      undefined,
-      { ...state, playerId },
-    )
-  ) {
-    return null;
-  }
-
   const categories = cardCategories(def);
+  // カテゴリのホールドがいらないラッシュ（シーロンの光）。前からホールドしているコマンド・【母艦】でホールドしたコマンドは、
+  // このカードのカテゴリの支払いにならない（R-CMD-01。ラッシュごとに新しくホールドする）。
+  if (categories.length === 0 || isShironLightRushTarget(state.players[playerId], pending.sourceInstanceId)) return null;
   return buildCategoryPayment(
     state,
     playerId,
@@ -1035,8 +1047,20 @@ export function continueAfterMothershipPayment(
       zordExtraCommandHoldInstanceIds: cont.zordExtraCommandHoldInstanceIds,
       godomDiscardInstanceIds: cont.godomDiscardInstanceIds,
     },
-    false,
+    cont.prismCategoryPending ?? false,
+    { perRushPayment: true },
   );
+}
+
+/** ゾードラッシュの手順（zordSetup.ts）が開いた支払いを、選んだ払い方（プリズムパワーで払うか）で最後まで進められるか。 */
+export function zordPaymentContinues(state: GameState, payment: PendingCommandPayment, prismSubstitute: boolean): boolean {
+  if (payment.kind !== "mothership_hold") return (payment.prismSubstitute ?? false) === prismSubstitute;
+  // 【母艦】のホールドが先のとき: そのあとにカテゴリの分をホールドするコマンドが残る選び方があるか。
+  return paymentSelectionsToPreview(payment.validInstanceIds, payment.totalNeeded).some((ids) => {
+    const preview = previewPaymentResolve(state, payment, ids);
+    if ("nextPending" in preview) return (preview.nextPending.prismSubstitute ?? false) === prismSubstitute;
+    return !prismSubstitute && paymentPreviewContinues(state, payment, ids);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1469,8 +1493,8 @@ export function isInitiateCommandPaymentLegal(
         needsZordMaterial(state.definitions, handFound.card.cardId) &&
         !requiresAllFusionPartners(handFound.card.cardId) &&
         // 合法手の列挙では素材の組み合わせごとに呼ばれるので、列挙の判定（legalActions.ts）と結果を共有する。
-        memoizeInEnumeration(state, `zord:${action.playerId}:${action.sourceInstanceId}`, () =>
-          canBeginZordSetup(state, action.playerId, action.sourceInstanceId),
+        memoizeInEnumeration(state, `zord:${action.playerId}:${action.sourceInstanceId}${action.prismSubstitute ? ":prism" : ""}`, () =>
+          canBeginZordSetup(state, action.playerId, action.sourceInstanceId, action.prismSubstitute),
         )
       ) {
         return false;
@@ -1657,6 +1681,7 @@ export function explainCannotRush(
       }
     } else if (
       !canBeginZordSetup(state, playerId, instanceId) &&
+      !canBeginZordSetup(state, playerId, instanceId, true) &&
       !hasLegalZordRush(state, playerId, instanceId)
     ) {
       return `「${unitName}」のゾード条件（素材または母艦の支払い）を満たしていません。`;

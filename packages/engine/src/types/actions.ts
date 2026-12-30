@@ -371,6 +371,8 @@ export type PickFusionMaterialsAction = {
   type: "pick_fusion_materials";
   playerId: PlayerId;
   instanceId: string;
+  /** 素材を選んだあとのカテゴリのホールドを、プリズムパワー（RS-010・RS-248）の2つのホールドで済ませる。 */
+  prismSubstitute?: boolean;
 };
 
 export type BeginZordSetupAction = {
@@ -379,6 +381,8 @@ export type BeginZordSetupAction = {
   zordInstanceId: string;
   /** RS-586【魔神に不足する物】で捨札にする「戦闘員」のユニット（RushAction と同じ。最後のラッシュに引き継ぐ）。 */
   godomDiscardInstanceIds?: string[];
+  /** カテゴリのホールドを、プリズムパワー（RS-010・RS-248）の2つのホールドで済ませる。 */
+  prismSubstitute?: boolean;
 };
 
 export type ResolveZordSetupAction = {

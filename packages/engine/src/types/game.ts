@@ -1022,6 +1022,8 @@ export type PendingEffectChoice = {
      * 組み合わせ（zordMaterialInstanceIds）のほかは同じラッシュの手。確定すると、選んだ組み合わせのその手を行う。
      */
     payment?: GameAction;
+    /** 素材を選んだあと、プリズムパワーの2つのホールドで払う（pick_fusion_materials の prismSubstitute）。 */
+    prismSubstitute?: true;
   };
   /** スペシャルメタルエディション RM-001〜RM-021 の選択の続き（rules/rm/rm1Effects.ts）。 */
   rm1Meta?: {
@@ -1431,6 +1433,8 @@ export type CommandPaymentContinuation =
        * カテゴリのホールドの後に、この数の母艦ホールドを選ぶ。
        */
       zordMothershipHoldsPending?: number;
+      /** 【母艦】のホールドのあとに払うカテゴリのホールドを、プリズムパワーで済ませる（begin_zord_setup で選んだとき）。 */
+      prismCategoryPending?: boolean;
     }
   | {
       type: "play_operation";
@@ -1465,6 +1469,8 @@ export type PendingZordSetup = {
   mothershipAvailable?: boolean;
   /** RS-586【魔神に不足する物】で捨札にする「戦闘員」のユニット（begin_zord_setup で選び、最後のラッシュに引き継ぐ）。 */
   godomDiscardInstanceIds?: string[];
+  /** カテゴリのホールドをプリズムパワーで済ませる（begin_zord_setup で選ぶ）。 */
+  prismSubstitute?: boolean;
 };
 
 /** プレイヤーアクションの一部としてコマンドホールドを支払う（単独ホールド不可）。 */
