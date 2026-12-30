@@ -31,6 +31,7 @@ import { rk6CommandHoldBlocked } from "../rk/rk6Fields";
 import { canonicalCardIdAmong } from "../promo/cardIdentity";
 import { isSameVehicleTextIdentity } from "../xg6/xg6dFields";
 import { fieldUnitsNow, isSmallUnitOnField, isUnitNow, residentZoneCardCount } from "../unitNow";
+import { residentZoneIds, takeFromResidentZone } from "../residentZone";
 
 // ---------------------------------------------------------------------------
 // 共通（選択の解決）
@@ -1062,6 +1063,7 @@ CHOICE_SKIPPERS[DAIGANGAN_EFFECT_ID] = simpleSkip("RS-422");
 // 「これが自軍バトルエリアにある間、敵軍ユニットがＮＣの効果を発動させたとき、自軍常駐置き場からカードを1枚選び捨札にしてもよい。
 //  そうしたとき、そのNCの効果を無効にする。」
 // 「ナンバーに関係なく発動する」NC も NC の効果（faq-card-6 RS-418 Q）。
+// 常駐に重ねたカード（ウラ向きも）も常駐置き場のカードとして選べる（rules/residentZone.ts）。
 // 進入処理（rules/combo.ts）の NC の段階で、NC の効果を適用する前に選択を開き、決定を ncNegationDecision に記録して再開する。
 
 export const FLAME_GLARE_EFFECT_ID = "rs418_flame_glare";
@@ -1078,7 +1080,7 @@ export function checkFlameGlare(
   }
   const ownerId = opponent(playerId);
   const ifrit = state.players[ownerId].battle.find((c) => c.cardId === "RS-418");
-  const ops = state.players[ownerId].operation.map((c) => c.instanceId);
+  const ops = residentZoneIds(state, ownerId);
   if (!ifrit || ops.length === 0 || state.pendingEffectChoice) return { decision: "apply" };
   const opened = openEffectChoice(state, {
     playerId: ownerId,
@@ -1110,7 +1112,7 @@ export function openFlameGlareForSoulDescent(
 ): GameState | null {
   const ownerId = opponent(playerId);
   const ifrit = state.players[ownerId].battle.find((c) => c.cardId === "RS-418");
-  const ops = state.players[ownerId].operation.map((c) => c.instanceId);
+  const ops = residentZoneIds(state, ownerId);
   if (!ifrit || ops.length === 0 || state.pendingEffectChoice) return null;
   return openEffectChoice(state, {
     playerId: ownerId,
@@ -1149,11 +1151,8 @@ function resolveFlameGlare(state: GameState, playerId: PlayerId, instanceId: str
   const pending = state.pendingEffectChoice!;
   if (!pending.validInstanceIds.includes(instanceId)) return { error: "invalid_target" };
   const target = pending.selectedInstanceIds?.[0] ?? "";
-  let next = patchPlayer(state, playerId, (p) => {
-    const op = p.operation.find((c) => c.instanceId === instanceId);
-    if (!op) return p;
-    return { ...p, operation: p.operation.filter((c) => c.instanceId !== instanceId), discard: [...p.discard, stripForZone(op)] };
-  });
+  let next = takeFromResidentZone(state, playerId, instanceId, "discard")?.state;
+  if (!next) return { error: "invalid_target" };
   // 【ソウル降臨】の NC は、無効にすれば発動しない（進入処理の NC の段階の記録は使わない）。
   if (!pending.soulDescentMeta) next = { ...next, ncNegationDecision: { instanceId: target, negate: true } };
   return { state: finish(next, pending), log: logFor(state, playerId, "RS-418", `${FLAME_GLARE_EFFECT_ID}:negate`) };

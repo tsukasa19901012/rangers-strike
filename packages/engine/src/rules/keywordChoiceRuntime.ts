@@ -262,6 +262,8 @@ export function beginHoldEntryDestroy(
 ): GameState | null {
   const selfId = ctx.triggerSourceInstanceId;
   if (!selfId) return null;
+  // ホールド状態ではホールドできないので発動しない。
+  if (state.players[ctx.playerId].battle.some((c) => c.instanceId === selfId && c.commandHeld)) return null;
   const enemyId = opponent(ctx.playerId);
   const enemy = state.players[enemyId];
   // 「特徴「男」を持つ敵軍ユニット」: ビークル（「男」を持つ XG4-062 アクセル バイクフォーム等）は選べず、効果で追加された特徴も見る。

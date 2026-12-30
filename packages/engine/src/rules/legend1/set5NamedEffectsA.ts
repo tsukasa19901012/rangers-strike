@@ -847,7 +847,8 @@ function resolveMagRepair(state: GameState, playerId: PlayerId, instanceId: stri
 
 export function applyVrvMasterOnRush(state: GameState, playerId: PlayerId, rushedInstanceId: string): GameState {
   const player = state.players[playerId];
-  const rushed = player.rush.find((c) => c.instanceId === rushedInstanceId);
+  // 直接バトルエリアに出たユニット（モーフ・【カメンライド】等）もラッシュしたユニット（R-RUSH-02・R-REPL-04）。
+  const rushed = [...player.rush, ...player.battle].find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || !isSmallUnitOnField(state, rushed)) return state;
   const masters = player.rush.filter((c) => c.cardId === "RS-299" && fieldNamedTextLive(state, c) && c.instanceId !== rushedInstanceId);
   if (masters.length === 0) return state;
