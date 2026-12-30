@@ -477,7 +477,7 @@ function fireBattleRecord(state: GameState, playerId: PlayerId, instanceId: stri
   });
   return { ...r.state, log: [...r.state.log, ...r.logs] };
 }
-// 発動するのは選んだユニットの効果なので、相手は XG7-059【ゲームスタート……】で無効にできる（XG5-010 と同じ。atwiki/page-2277 Q2）。
+// 発動するのは選んだユニットの効果なので、相手はトリガー・ドーパント【ゲームスタート……】で無効にできる（恐竜剣ゴッドホーンと同じ。atwiki/page-2277 Q2）。
 registerXg7GameStartResume(MINT_PICK_EFFECT_ID, fireBattleRecord);
 CHOICE_RESOLVERS[MINT_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;

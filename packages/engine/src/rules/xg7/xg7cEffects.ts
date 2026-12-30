@@ -591,7 +591,7 @@ export function xg7GameStartHeld(state: GameState, playerId: PlayerId, action: G
   const { state: entered, nullified } = enterGameStart(close(state, pending), playerId, action.instanceId);
   const log = logFor(state, playerId, "XG7-059", `${GAME_START_EFFECT_ID}:${nullified ? "nullify" : "negated"}`);
   if (!nullified) {
-    // 出したこれ自身を選んでいたら（オモテ向きの敵軍パワーから選ぶ RM-023 等）、もうそこに無いので、残りから選び直す。
+    // 出したこれ自身を選んでいたら（オモテ向きの敵軍パワーから選ぶ スクーパー等）、もうそこに無いので、残りから選び直す。
     const again = back(entered, log);
     if (!JSON.stringify(replay).includes(`"${action.instanceId}"`)) return again;
     const left = held.validInstanceIds.filter((id) => id !== action.instanceId);
