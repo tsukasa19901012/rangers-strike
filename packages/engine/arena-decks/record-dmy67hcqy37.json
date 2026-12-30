@@ -1,0 +1,103 @@
+{
+  "id": "record-dmy67hcqy37",
+  "name": "対戦記録のデッキ（ゴーレッド・レッドファルコン・レッドホーク）",
+  "source": "本番の対戦記録 custom:dmy67hcqy37",
+  "entries": [
+    {
+      "cardId": "RS-091",
+      "count": 3
+    },
+    {
+      "cardId": "RS-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-128",
+      "count": 2
+    },
+    {
+      "cardId": "RS-129",
+      "count": 2
+    },
+    {
+      "cardId": "RS-204",
+      "count": 3
+    },
+    {
+      "cardId": "RS-280",
+      "count": 3
+    },
+    {
+      "cardId": "RS-335",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-521",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-537",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "RS-609",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-023",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-003",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 3
+    }
+  ]
+}

@@ -821,14 +821,75 @@ function consumeHeldEntry(state: GameState, playerId: PlayerId, instanceId: stri
   return { state: patchPlayer(state, playerId, (p) => ({ ...p, modifiers: mods.filter((_, k) => k !== i) })), found: true };
 }
 
-function openWakeUp(state: GameState, playerId: PlayerId, enteredId: string): GameState {
-  let next = state;
-  for (const op of state.players[playerId].operation.filter((c) => isSameCardIdentity(c.cardId, "RK-239"))) {
-    const entry = tagEntryChoice(next, playerId, op, { hostCardId: op.cardId, hostOpId: op.instanceId, rk239EnteredId: enteredId });
-    if (!entry) continue;
-    next = openOrQueue(next, { ...entry, optional: true });
+/** この進入でまだ使っていない（見送ってもいない）RK-239 の選択を、発動する順に返す。 */
+function wakeUpEntries(state: GameState, playerId: PlayerId, enteredId: string): { opId: string; choice: PendingEffectChoice }[] {
+  const used = wakeUpsUsed(state, playerId, enteredId);
+  return state.players[playerId].operation
+    .filter((c) => isSameCardIdentity(c.cardId, "RK-239") && !used.includes(c.instanceId))
+    .flatMap((op) => {
+      const entry = tagEntryChoice(state, playerId, op, { hostCardId: op.cardId, hostOpId: op.instanceId, rk239EnteredId: enteredId });
+      return entry ? [{ opId: op.instanceId, choice: { ...entry, optional: true } }] : [];
+    });
+}
+
+/** 出たユニット自身の効果より先に開いた RK-239 の常駐（tryRk12WakeUpFirst の記録）。 */
+function wakeUpsUsed(state: GameState, playerId: PlayerId, enteredId: string): string[] {
+  for (const m of getPlayerModifiers(state.players[playerId])) {
+    const payload = (m as { payload?: { instanceId?: string; usedOpIds?: string[] } }).payload;
+    if (m.kind === "rule" && m.ruleId === WAKE_UP_ENTRY_RULE && payload?.instanceId === enteredId) return payload.usedOpIds ?? [];
   }
-  return next;
+  return [];
+}
+
+function openWakeUp(state: GameState, playerId: PlayerId, entries: { choice: PendingEffectChoice }[]): GameState {
+  return entries.reduce((next, e) => openOrQueue(next, e.choice), state);
+}
+
+/**
+ * 出たユニット自身の「バトルエリアに出たとき」の効果のうち、先にウエイクアップ！を使うかどうかで結果が変わるもの。
+ * 同時に誘発した効果の順番はターンプレイヤーが選べる（R-SIM-01）。これらはウエイクアップ！が先のほうが必ず得なので、順番は聞かずに先に開く。
+ * - 「これ（このユニット）をホールドしてもよい。そうしたとき、…」: ホールド状態のままではホールドできない（RK-321・RK-322・XG2-050・XG5-049 の
+ *   カード評価「ウエイクアップ！などでリリースしなければいけない／併用すれば再利用も可能」）。RK-314 は見せたカードのその効果を使う。
+ * - RK-115【エンドオブワールド】: ホールド状態の S ユニット（ホールド状態で出た自身も）をすべて撃破する。
+ * - XG2-081【俺の必殺技・ディケイドバージョン】: 自軍ラッシュエリアのホールド状態の S ユニットを選ぶ（ウエイクアップ！でホールドしたものも選べる）。
+ * - XG4-068【トリガーマグナム】・RM-033【戦闘技術の習得】: 先に使うと、自身や、ウエイクアップ！でホールドする自軍 S ユニットが場を離れてしまう。
+ * 「これをホールドしてもよい」のカードに漏れがないことは sweep/wakeUpFirstAllCards.test.ts がカタログの文面と突き合わせる。
+ */
+export const WAKE_UP_FIRST_CARD_IDS = [
+  "RK-237", "RK-245", "RK-246", "RK-312", "RK-313", "RK-314", "RK-321", "RK-322",
+  "XG1-072", "XG1-075", "XG2-050", "XG3-072", "XG5-049", "XG5-077",
+  "RK-115", "XG2-081", "XG4-068", "RM-033",
+] as const;
+
+function wakesUpFirst(card: Pick<CardInstance, "cardId">): boolean {
+  return WAKE_UP_FIRST_CARD_IDS.some((id) => isSameCardIdentity(card.cardId, id));
+}
+
+/**
+ * ホールド状態で出たユニットの、自身の効果より先にウエイクアップ！を1枚開く（rules/combo.ts の進入の効果の最初）。開いたら、選択の後に
+ * 進入の効果を最初から続ける。ウエイクアップ！が2枚あるときは、見送ってホールド状態のままなら次の1枚を開き、リリースしたなら残りは
+ * 自身の効果（でホールドした）の後に開く（どちらも「ホールド状態で出たとき」に誘発済み）。
+ */
+export function tryRk12WakeUpFirst(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
+  if (!card.commandHeld || !wakesUpFirst(card)) return state;
+  const usedOpIds = wakeUpsUsed(state, playerId, card.instanceId);
+  const held = consumeHeldEntry(state, playerId, card.instanceId);
+  if (!held.found) return state;
+  const first = wakeUpEntries(state, playerId, card.instanceId)[0];
+  if (!first) return state;
+  const marked = addTurnPayload(held.state, playerId, WAKE_UP_ENTRY_RULE, "RK-239", { instanceId: card.instanceId, usedOpIds: [...usedOpIds, first.opId] });
+  return openOrQueue(marked, first.choice);
+}
+
+/** 先に開いたウエイクアップ！の残り（2枚目）を、出たユニット自身の効果が全部済んだところで開く。 */
+export function tryRk12WakeUpRest(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
+  return wakesUpFirst(card) ? openMarkedWakeUps(state, playerId, card) : state;
+}
+
+function openMarkedWakeUps(state: GameState, playerId: PlayerId, card: CardInstance): GameState {
+  const wakeUps = wakeUpEntries(state, playerId, card.instanceId);
+  const held = consumeHeldEntry(state, playerId, card.instanceId);
+  return held.found ? openWakeUp(held.state, playerId, wakeUps) : state;
 }
 
 /**
@@ -836,16 +897,10 @@ function openWakeUp(state: GameState, playerId: PlayerId, enteredId: string): Ga
  * 処理順をターンプレイヤーが選ぶときに使う（atwiki/page-763 Q2・page-2062 Q1。rules/triggerOrder.ts）。
  */
 export function takeWakeUpChoice(state: GameState, playerId: PlayerId, enteredId: string): { state: GameState; choice?: PendingEffectChoice } {
+  const entries = wakeUpEntries(state, playerId, enteredId);
   const held = consumeHeldEntry(state, playerId, enteredId);
-  if (!held.found) return { state };
-  let choice: PendingEffectChoice | undefined;
-  for (const op of held.state.players[playerId].operation.filter((c) => isSameCardIdentity(c.cardId, "RK-239"))) {
-    const entry = tagEntryChoice(held.state, playerId, op, { hostCardId: op.cardId, hostOpId: op.instanceId, rk239EnteredId: enteredId });
-    if (!entry) continue;
-    const next = { ...entry, optional: true };
-    choice = choice ? appendResume(choice, next) : next;
-  }
-  return choice ? { state: held.state, choice } : { state };
+  if (!held.found || entries.length === 0) return { state };
+  return { state: held.state, choice: entries.map((e) => e.choice).reduce((first, next) => appendResume(first, next)) };
 }
 registerEntryTriggerTaker(WAKE_UP_ENTRY_TAKER, takeWakeUpChoice);
 
@@ -1096,9 +1151,7 @@ function comboPartner(state: GameState, playerId: PlayerId, battleBeforeEnter: C
 }
 
 export function tryRk12OnEnterBattle(state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[]): GameState {
-  let next = state;
-  const held = consumeHeldEntry(next, playerId, card.instanceId);
-  if (held.found) next = openWakeUp(held.state, playerId, card.instanceId);
+  let next = wakesUpFirst(card) ? state : openMarkedWakeUps(state, playerId, card);
   const dragon = consumeHeldEntry(next, playerId, card.instanceId, DRAGON_KICK_ENTRY_RULE);
   if (dragon.found && next.phase === "battle" && next.activePlayer === playerId) {
     next = dragon.state;

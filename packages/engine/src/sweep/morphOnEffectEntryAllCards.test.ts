@@ -10,7 +10,7 @@
  * ここでは効果の発動確認（effectsAllCards.test.ts）と同じ盤面・進め方で全カードを使う。両軍のラッシュエリアに
  * XG2-043 仮面ライダーW・CJ（※モーフ）を、パワーゾーンに置き換え先の同じカードを置いておく。合法手を1つ適用するたびに、
  * 場の外からラッシュエリア・バトルエリアに出たユニットを探し、その敵軍のモーフの窓が開いたか（または順番待ちに積まれたか）を見る。
- * モーフ・カメンライドの置き換えで出たユニット（「モーフ以外で」ではない）と、置き換えの効果が自分で窓を扱うユニットは除く。
+ * モーフの置き換えで出たユニット（「モーフ以外で」ではない）は除く。
  */
 import type { CardDefinition } from "@rangers-strike/cards";
 import { describe, expect, it } from "vitest";
@@ -74,8 +74,8 @@ function morphOfferedFor(s: GameState, instanceId: string): boolean {
   return false;
 }
 
-/** 置き換え（モーフ・カメンライド等）の行。ここで出たユニットは「モーフ以外で」ラッシュされたものではない。 */
-const SWAP_LOG = /\|(morph_swap|kamen_ride_morph|active_morph_swap)\|/;
+/** モーフの置き換えの行。ここで出たユニットは「モーフ以外で」ラッシュされたものではない。 */
+const SWAP_LOG = /\|morph_swap\|/;
 
 type Tally = { entries: number; vehicles: number; byCard: Set<string>; problems: string[] };
 

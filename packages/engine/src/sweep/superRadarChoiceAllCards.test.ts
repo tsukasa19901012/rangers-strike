@@ -20,6 +20,7 @@ import { getActionPlayerId, getLegalActions } from "../core/legalActions";
 import type { GameAction } from "../types/actions";
 import type { GameState } from "../types/game";
 import { isRushReplacingCard } from "../rules/rushedUnitView";
+import { isSmallUnitOnField } from "../rules/unitNow";
 import { yieldToEventLoop } from "../testing/yieldToEventLoop";
 import { allUnitCards, base, RushBoardSkip } from "./rushBoard";
 import { radarBoard } from "./radarBoard";
@@ -51,6 +52,12 @@ function enteredBy(means: Exclude<Means, "hand">, start: GameState): GameState {
   const r = applyOnRushUnitEffects(enemyTurn, "player1", unit!.instanceId, "player2", "rush");
   return { ...r.state, log: [...r.state.log, ...r.logs] };
 }
+
+/**
+ * 出たらすぐ L ユニットになっているもの（RS-420 大剣人ズバーン「自分か相手のLユニットがあれば、これはLユニットになる」等。rules/sizeSync.ts）。
+ * Sユニットをラッシュしたことにならないので、レーダーは発動しない。
+ */
+const becameLarger = (s: GameState, id: string) => (["rush", "battle"] as const).some((zone) => s.players.player1[zone].some((c) => c.instanceId === id && !isSmallUnitOnField(s, c)));
 
 /** 合法手だけでラッシュし終えるまで進め、レーダーの処理の問題を返す。null は「ラッシュできない盤面」。 */
 function run(start: GameState, unit: CardDefinition, order: Order, answer: Answer, means: Means = "hand"): { problems: string[]; asked: boolean; ordered: boolean } {
@@ -106,7 +113,7 @@ function run(start: GameState, unit: CardDefinition, order: Order, answer: Answe
     }
   }
   if (!rushed) problems.push("ラッシュし終わらない");
-  else if (!fired && !isRushReplacingCard(unit.id)) problems.push("レーダーが発動しない");
+  else if (!fired && !isRushReplacingCard(unit.id) && !becameLarger(s, id)) problems.push("レーダーが発動しない");
   if (s.effectRushTriggerQueue?.length) problems.push("処理の待ちが残った");
   return { problems, asked, ordered };
 }

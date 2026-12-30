@@ -472,7 +472,10 @@ const STINGER_BUDGET = 3;
 
 function applyStinger(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
   if (!ownTurn(state, ctx.playerId)) return { state, detail: "xg2_050:not_own_turn" };
-  if (!sourceCard(state, ctx)) return { state, detail: "xg2_050:no_source" };
+  const self = sourceCard(state, ctx);
+  if (!self) return { state, detail: "xg2_050:no_source" };
+  // ホールド状態ではホールドできないので発動しない（カード評価「起こす時はウエイクアップ！やキバットベルトなどを活用したい」）。
+  if (self.commandHeld) return { state, detail: "xg2_050:cannot_hold" };
   return { state: openAfter(state, confirmChoice(ctxBase(ctx), "XG2-050", STINGER_EFFECT_ID)), detail: STINGER_EFFECT_ID };
 }
 
