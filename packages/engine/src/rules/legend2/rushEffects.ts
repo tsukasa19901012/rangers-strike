@@ -23,7 +23,8 @@ export function resolveLegend2OnRushEffects(
   effectId: string,
 ): NamedEffectOutcome {
   const rusher = state.players[rusherPlayerId];
-  const found = findInZone(rusher, "rush", rushedInstanceId);
+  // 直接バトルエリアに出たユニット（モーフ・【カメンライド】等）もラッシュしたユニット（R-RUSH-02・R-REPL-04）。
+  const found = findInZone(rusher, "rush", rushedInstanceId) ?? findInZone(rusher, "battle", rushedInstanceId);
   if (!found) return { state, logs: [] };
 
   const enemyId = opponent(rusherPlayerId);

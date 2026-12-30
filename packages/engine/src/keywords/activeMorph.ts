@@ -6,7 +6,6 @@ import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/ga
 import { getDefinition } from "../core/catalog";
 import { findInZone, removeAt, updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
-import { markFieldEntryHandled } from "../events/emitUnitRushed";
 import { openEffectChoice } from "../rules/pendingChoices";
 import { resolveRidingComboOnRideOff } from "../rules/ridingComboEffects";
 import {
@@ -152,10 +151,8 @@ function applyZoneMorphSwap(
   );
 
   return {
-    state: markFieldEntryHandled(
-      { ...state, ...updatePlayer(state, playerId, nextPlayer) },
-      [replacementFound.card.instanceId],
-    ),
+    // 出たユニットはラッシュされたユニット（R-REPL-04）。「ラッシュされたとき」の窓は、行動の後処理（core/applyAction.ts settleEffectRushes）が開く。
+    state: { ...state, ...updatePlayer(state, playerId, nextPlayer) },
     log,
   };
 }

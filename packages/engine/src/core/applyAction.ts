@@ -252,16 +252,13 @@ import { emitStrikeDeclared } from "../events/emitStrikeDeclared";
 import { openBunshinIfReady, queueBunshinOnAction } from "../rules/legend1/set7NamedEffectsC";
 import { emitTurnEndingAndResolve } from "../events/emitTurnEnding";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
-import { drainEffectEnteredBattle, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
+import { drainEffectEnteredBattle, entersWithoutOwnEffects, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
 import {
   drainEffectRushTriggers,
   emitUnitRushedAndFinalize,
   registerAutoBattleEntryOnRush,
 } from "../events/emitUnitRushed";
 import { continuePendingEffectRush, zordCollateralStackedIds } from "../rules/effectRush";
-import { applySuperRadarOnRush } from "../rules/legend3/rushEffects";
-import { openRushCounterWindow } from "../rules/rushEffects";
-import { tryRsCatchallOnEnemyRush } from "../rules/rs/rsCatchallRuntime";
 import { MOBIL_MISSILE_EFFECT_ID, openMobilMissileChoice, selectMobilMissileCommand } from "../rules/mobilMissile";
 import { RUSH_PHASE_RULE_IDS } from "../types/scopedModifiers";
 import { attackerBlocksDefenderCounters, canAttackRushWithYellowThunder } from "../rules/namedUnitEffects";
@@ -1169,27 +1166,14 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
     }
     if (changed) next = { ...next, ...updatePlayer(next, pid, owner) };
   }
-  // faq-card-3 RS-124 Q1/Q3 — ラッシュエリアを経ずに直接バトルエリアに出た S ユニットにも
-  // 超電子レーダー（「Sユニットをラッシュしたとき」）を適用する。
+  // ラッシュエリアを経ずに直接バトルエリアに出たユニットも、ラッシュされたユニット（R-RUSH-02。超電子レーダー: faq-card-3 RS-124 Q1/Q3、
+  // サイカッター: faq-card-5 RS-279、敵軍のモーフ: R-KW-MORPH-01）。「ラッシュしたとき」「ラッシュされたとき」は
+  // events/emitUnitRushed.ts（battleEntry）が処理する。
+  // ビークル（XG4-051 マックジャバーの置き換え等）は、ラッシュエリアに出たときと同じく、自身の「これをラッシュしたとき」だけを処理する
+  // （ほかのカードの「ユニットを…」「ユニットが…」には反応しない。R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
+  const silent = entersWithoutOwnEffects(before, after);
   for (const entry of directBattleEntries) {
-    // 効果で直接バトルエリアに出たビークル（XG4-051 マックジャバー・XG4-049 アクロバッターの置き換え等）は、ほかのカードの
-    // 「ユニットをラッシュしたとき」「ユニットがラッシュされたとき」（超電子レーダー・サイカッター・ガタックバルカン・モーフ）の対象ではない
-    // （R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
-    if (rushedCardIsVehicle(next, entry.instanceId)) continue;
-    const radar = applySuperRadarOnRush(next, entry.pid, entry.instanceId, turnPlayer);
-    if (radar.state !== next) {
-      next = { ...radar.state, log: [...radar.state.log, ...radar.logs] };
-    }
-    // 「敵軍ユニットが新しくラッシュされたとき」（RS-279 グリーンサイ【サイカッター】）も、直接バトルエリアに
-    // 出されたユニット（RS-194 ダイナロボ【ビートハンマー】等）に発動する（grnrngr/faq-card-5）。
-    const enemyRush = tryRsCatchallOnEnemyRush(next, entry.pid, entry.instanceId, turnPlayer);
-    if (enemyRush.state !== next) {
-      next = { ...enemyRush.state, log: [...enemyRush.state.log, ...enemyRush.logs] };
-    }
-    // RK-053【ガタックバルカン】も、直接バトルエリアに出された敵軍 S ユニットに発動する（rules/rk/rk3UnitEffects.ts）。
-    next = openRk3OnEnemyRush(next, entry.pid, entry.instanceId, turnPlayer);
-    // 敵軍のモーフ（R-KW-MORPH-01）: 直接バトルエリアに出たユニットもラッシュされたユニット（RK-061【一本釣り】で出た敵軍ユニット等）。
-    triggers.push({ rusherPlayerId: entry.pid, instanceId: entry.instanceId, phasePlayerId: turnPlayer, battleEntry: true });
+    triggers.push({ rusherPlayerId: entry.pid, instanceId: entry.instanceId, phasePlayerId: turnPlayer, battleEntry: true, ...(silent ? { silent: true } : {}) });
   }
   if (triggers.length > 0) {
     next = {
@@ -1539,13 +1523,6 @@ function applyActionWithRng(
       finished.battleCancelled ? { ...pendingBattle, battleCancelled: true } : pendingBattle,
     );
     next = { ...resolved.state, log: [...resolved.state.log, finished.log, resolved.log], winner: checkWinner(resolved.state) };
-  }
-  // XG7-055【神出鬼没の疾風】で出たユニットへの「ラッシュされたとき」の窓が閉じたら、置き換えたユニットでバトルを続ける（atwiki/page-198 Q1）。
-  if (next.xg7CycloneResumeAttack && !next.pendingRush && !next.pendingEffectChoice && !next.pendingCommandPayment) {
-    const cr = next.xg7CycloneResumeAttack;
-    const cleared: GameState = { ...next, xg7CycloneResumeAttack: undefined, activePlayer: cr.battle.phasePlayerId };
-    const resumed = continueAttackAfterDeclaration(cleared, cr.battle, cr.wingAttackFromRush);
-    next = resumed.ok ? resumed.state : cleared;
   }
   // RS-296【編隊出撃】: 同じタイミングの「ラッシュしたとき」の選択が済んだら、手札の同じカード名のユニットカードを選ぶ（faq-card-6 RS-353 Q2）。
   if (next.formationDeployResume && !hasBlockingInteraction(next) && !next.winner) {
@@ -3806,6 +3783,7 @@ function applyActionCore(
           playerId,
           pending.rushedInstanceId,
           pending.rusherPlayerId,
+          pending.allowedCounterInstanceIds,
         );
         const nextState = stillOpen
           ? { ...result.state, pendingRush: pending, activePlayer: playerId }
@@ -4014,15 +3992,19 @@ function applyActionCore(
       if (isRk9BerryChoice(pending)) {
         const picked = resolveRk9BerryPick(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
-        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。
+        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。出したユニットは
+        // ラッシュされたユニットなので、「ラッシュされたとき」の窓（敵軍のモーフ・RK-012 等のカウンター。後処理の settleEffectRushes）も
+        // バトルの前に開く（XG7-055 の公式Q&A atwiki/page-198 Q1 と同じ形）。続きは後処理の continueDeferredAttack。
         const entry = openXg5BattleEntryEffects(picked.state, playerId, [picked.battle.defenderInstanceId]);
-        if (entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5) {
-          return ok(
-            { ...entry, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush }, activePlayer: entry.pendingEffectChoice.playerId },
-            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
-          );
-        }
-        return continueAttackAfterDeclaration(entry, picked.battle, picked.wingAttackFromRush);
+        const waiting = entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5 ? entry.pendingEffectChoice : undefined;
+        return ok(
+          {
+            ...entry,
+            deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush },
+            ...(waiting ? { activePlayer: waiting.playerId } : {}),
+          },
+          buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+        );
       }
       if (isXg4AttackedChoice(pending)) {
         const picked = resolveXg4Attacked(state, playerId, action.instanceId);
@@ -4038,16 +4020,13 @@ function applyActionCore(
       if (isXg7AttackedChoice(pending)) {
         const picked = resolveXg7Attacked(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
-        // 置き換えで出たサイクロン・ドーパントはラッシュされたユニット: 「ラッシュされたとき」のカウンター（RK-012 等）の窓を
-        // 開き、窓を閉じてからバトルを続ける（後処理の xg7CycloneResumeAttack。atwiki/page-198 Q1・page-698 Q1「はい、できます」）。
-        if (picked.battle.defenderInstanceId === action.instanceId && findInZone(picked.state.players[playerId], "battle", action.instanceId)) {
-          const opened = openRushCounterWindow(picked.state, playerId, action.instanceId, picked.battle.phasePlayerId);
-          if (opened.pendingRush) {
-            return ok(
-              { ...opened, xg7CycloneResumeAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush } },
-              buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
-            );
-          }
+        // 置き換えで出たサイクロン・ドーパントはラッシュされたユニット: 「ラッシュされたとき」の窓（敵軍のモーフ・RK-012 等のカウンター。
+        // 後処理の settleEffectRushes が開く）を閉じてからバトルを続ける（continueDeferredAttack。atwiki/page-198 Q1・page-698 Q1「はい、できます」）。
+        if (picked.battle.defenderInstanceId === action.instanceId) {
+          return ok(
+            { ...picked.state, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush } },
+            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+          );
         }
         return continueAttackAfterDeclaration(picked.state, picked.battle, picked.wingAttackFromRush);
       }
@@ -4332,7 +4311,10 @@ function applyActionCore(
       if (playerId !== rushReactorId(pending)) return fail("wrong_player");
       let nextState = finalizeRushPending(state, pending);
       // ルール: R-RUSH-22 — 窓を閉じた後で「ラッシュするとき可能ならバトルエリアに置く」を処理する。
-      nextState = applyAutoBattleEntryOnRush(nextState, pending.rusherPlayerId, pending.rushedInstanceId);
+      // モーフで出たユニットは置き換えたユニットのいた場所に出るので、対象にしない。
+      if (state.deferredMorphContinuation?.enteredInstanceId !== pending.rushedInstanceId) {
+        nextState = applyAutoBattleEntryOnRush(nextState, pending.rusherPlayerId, pending.rushedInstanceId);
+      }
       return ok(nextState, buildSimpleLogEntry(playerId, "pass_rush_reaction"));
     }
 

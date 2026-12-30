@@ -989,7 +989,9 @@ export function openBioParticleOnEnemyRush(
   phasePlayerId: PlayerId,
 ): GameState {
   const ownerId = opponent(rusherPlayerId);
-  const rushed = state.players[rusherPlayerId].rush.find((c) => c.instanceId === rushedInstanceId);
+  // 直接バトルエリアに出たユニット（モーフ・【カメンライド】等）もラッシュされたユニット（R-RUSH-02・R-REPL-04）。
+  const rusher = state.players[rusherPlayerId];
+  const rushed = [...rusher.rush, ...rusher.battle].find((c) => c.instanceId === rushedInstanceId);
   if (!rushed || !fieldCategories(state, rusherPlayerId, rushed).includes("OT")) return state;
   const owner = state.players[ownerId];
   const silvas = [...owner.battle, ...owner.rush].filter((c) => c.cardId === "RS-528" && c.commandHeld);
