@@ -1577,6 +1577,11 @@ export type GameState = {
    */
   loopPriority?: Record<string, string>;
   /**
+   * XG6-053 仮面ライダーアークが2体以上同時に L ユニットになれて、ターンプレイヤーがまだ選んでいないとき、なれるアークのインスタンス ID
+   * （atwiki/page-2308 Q1。rules/sizeSync.ts syncArkSizes が立て、rules/loopPriority.ts の選択 `ARK_LARGE_CHOICE_KEY` で決まる）。
+   */
+  arkLargeChoice?: string[];
+  /**
    * ルール: R-CTR-03 — カウンターを発動できないプレイヤー（パンサークロー等）。
    * アタック宣言からそのアタックの処理が終わる（次の宣言のタイミング）まで有効。
    */

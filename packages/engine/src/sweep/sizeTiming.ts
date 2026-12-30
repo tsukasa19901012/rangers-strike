@@ -187,14 +187,16 @@ export type Event =
   /** 条件つきのユニットがバトルエリアに出る。 */
   | "condEntered"
   /** 1体だけの L ユニットが、敵軍の効果で撃破される。 */
-  | "bigDestroyed";
-export const EVENTS: Event[] = ["bigRushed", "condRushed", "condEntered", "bigDestroyed"];
+  | "bigDestroyed"
+  /** L ユニットがいるまま、ターンが終わって相手のターンになる（「このターン」の効果が消えるとき）。 */
+  | "turnChanged";
+export const EVENTS: Event[] = ["bigRushed", "condRushed", "condEntered", "bigDestroyed", "turnChanged"];
 
 /** 敵軍Lユニットを1体選んで撃破するオペレーション（パワーバズーカ）。 */
 const BAZOOKA = "RS-009";
 
 function eventBoard(observer: CardDefinition, owner: "player1" | "player2", event: Event, side: "A" | "B"): GameState {
-  const b0 = ownTurnBoard(event === "condEntered" ? "battle" : "rush", {}, 8);
+  const b0 = ownTurnBoard(event === "condEntered" || event === "turnChanged" ? "battle" : "rush", {}, 8);
   const direction: Direction = event === "bigDestroyed" ? "leave" : "arrive";
   const small = (cards: CardInstance[], n: number) => cards.filter((c) => !isL(b0, c)).slice(0, n);
   const big = (instanceId: string) => mk(BIG, { instanceId });
@@ -228,7 +230,7 @@ function eventBoard(observer: CardDefinition, owner: "player1" | "player2", even
       player2: {
         ...p2,
         hand: [...w2.hand, ...p2.hand.slice(0, 2)],
-        rush: [...(event === "condRushed" || event === "condEntered" ? [big("large")] : []), cond("er"), ...w2.rush, ...small(p2.rush, 1)],
+        rush: [...(event === "condRushed" || event === "condEntered" || event === "turnChanged" ? [big("large")] : []), cond("er"), ...w2.rush, ...small(p2.rush, 1)],
         battle: [...(event === "bigDestroyed" ? [big("large")] : []), ...w2.battle, ...small(p2.battle, 2)],
         operation: w2.operation,
         command: p2.command.map((c) => ({ ...c, commandHeld: false })),
@@ -247,9 +249,12 @@ export function compareObserver(observer: CardDefinition, owner: "player1" | "pl
     const ids = indexIds(s);
     const snaps: Snap[] = [];
     const note = (start: GameState, after: GameState, action: GameAction) => snaps.push({ start: places(start, ids), met: event === "bigDestroyed" ? !hasL(after) : hasL(after), action: named(action, ids), view: snap(after, ids) });
+    const turn = s.turn;
     const actorId = event === "bigRushed" ? "big" : "actor";
     const first = getLegalActions(s).find((a) =>
-      event === "condEntered"
+      event === "turnChanged"
+        ? a.type === "end_phase"
+        : event === "condEntered"
         ? (a.type === "move_to_battle" && a.instanceId === actorId) || (a.type === "initiate_command_payment" && a.kind === "battle_entry" && a.sourceInstanceId === actorId)
         : JSON.stringify(a).includes(`"${actorId}"`),
     );
@@ -260,11 +265,13 @@ export function compareObserver(observer: CardDefinition, owner: "player1" | "pl
     s = r0.state;
     for (let step = 0; step < 25; step++) {
       const waiting = Object.entries(s).some(([k, v]) => k.startsWith("pending") && v != null && !(Array.isArray(v) && v.length === 0));
-      if (!waiting) break;
+      // turnChanged は、選択が無い間はフェイズを終えて、相手のラッシュフェイズまで進む。
+      if (!waiting && (event !== "turnChanged" || (s.turn !== turn && s.phase === "rush") || s.winner)) break;
       const who = getActionPlayerId(s);
-      const actions = getLegalActions(s).filter((a) => a.playerId === who && !/cancel|end_phase|end_turn/.test(a.type));
+      const actions = getLegalActions(s).filter((a) => a.playerId === who && !/cancel|end_turn/.test(a.type) && (!waiting || a.type !== "end_phase"));
       const use = actions.filter((a) => !/^skip_|^pass_|decline/.test(a.type));
-      const next = (event === "bigDestroyed" ? use.find((a) => JSON.stringify(a).includes('"large"')) : undefined) ?? use[0] ?? actions[0];
+      const pass = waiting ? undefined : (actions.find((a) => a.type === "end_phase") ?? actions.find((a) => /^skip_|^pass_/.test(a.type)));
+      const next = pass ?? (event === "bigDestroyed" ? use.find((a) => JSON.stringify(a).includes('"large"')) : undefined) ?? use[0] ?? actions[0];
       if (!next) break;
       const r = applyAction(s, next);
       if (!r.ok) break;

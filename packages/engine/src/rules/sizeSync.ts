@@ -24,7 +24,8 @@ import { zubaanIsLarge } from "./legend1/set6NamedEffectsB";
 import { hasBecomesLAbility, regenGiantLarge } from "./legend1/set8NamedEffectsB";
 import { ridingVehicleCardId } from "./legend1/set8NamedEffectsA";
 import { urzardJPowerConflict, xg3SizeNow } from "./xg3/xg3Fields";
-import { xg6ArkIsLarge } from "./xg6/xg6Fields";
+import { xg6ArkCouldBeLarge } from "./xg6/xg6Fields";
+import { ARK_LARGE_CHOICE_KEY, loopWinner } from "./loopPriority";
 
 type Size = "S" | "M" | "L";
 
@@ -147,16 +148,37 @@ function fieldUnitsNamed(state: GameState, cardId: string): Array<{ ownerId: Pla
   });
 }
 
-/** XG6-053 仮面ライダーアーク「※これ以外のユニットがSユニットだけなら、これはLユニットになり」のサイズを合わせる。 */
+/**
+ * XG6-053 仮面ライダーアーク「※これ以外のユニットがSユニットだけなら、これはLユニットになり」のサイズを合わせる。
+ *
+ * 2体以上が同時に条件を満たしたら、どれを L ユニットにするかをターンプレイヤーが選ぶ（atwiki/page-2308 Q1「まず、ターンプレイヤーの任意の選択で
+ * 1体目の…テキストを解決します。この時点で、場にはLユニットがあるので、2体目以降の…はSユニットのままになります」）。もう L ユニットになっている
+ * アークがいるところに2体目が出たときは、1体目の L ユニットがあるので選ばない。選ぶまで（ほかの選択を待っている間など）は先に並んでいるほうを
+ * L ユニットにしておき、選ぶ組を state.arkLargeChoice に残す（選択は rules/loopPriority.ts。core/applyAction.ts の後処理で開く）。
+ */
 export function syncArkSizes(state: GameState): GameState {
+  const arks = fieldUnitsNamed(state, "XG6-053");
+  if (arks.length === 0) return state.arkLargeChoice ? withoutArkChoice(state) : state;
+  const rideLarge = new Set(arks.filter(({ ownerId, card }) => largeByRide(state, ownerId, card)).map(({ card }) => card.instanceId));
+  const able = arks.filter(({ card }) => !rideLarge.has(card.instanceId) && xg6ArkCouldBeLarge(state, card, (c) => rideLarge.has(c.instanceId))).map(({ card }) => card);
+  const chosen = state.arkLargeChoice && able.find((c) => c.instanceId === loopWinner(state, ARK_LARGE_CHOICE_KEY));
+  const holder = able.find((c) => c.sizeOverride === "L");
+  const large = chosen ?? holder ?? able[0];
+  // 選ぶ組が残っている間（まだ選んでいない）と、L ユニットのアークがいないところで2体以上が同時に条件を満たしたときに、選ばせる。
+  const undecided = able.length >= 2 && !chosen && (state.arkLargeChoice !== undefined || !holder) ? able.map((c) => c.instanceId) : undefined;
   let next = state;
-  for (const { ownerId, card } of fieldUnitsNamed(state, "XG6-053")) {
-    // バルジオンにライドしている間は、ほかのユニットによらず L ユニット。
-    const large = xg6ArkIsLarge(next, ownerId, card) || largeByRide(next, ownerId, card);
-    if (large && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
-    else if (!large && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;
+  for (const { ownerId, card } of arks) {
+    const want = rideLarge.has(card.instanceId) || card.instanceId === large?.instanceId;
+    if (want && card.sizeOverride !== "L") next = withFieldSize(next, ownerId, card.instanceId, "L").state;
+    else if (!want && card.sizeOverride === "L") next = withFieldSize(next, ownerId, card.instanceId, undefined).state;
   }
-  return next;
+  if (!undecided) return next.arkLargeChoice ? withoutArkChoice(next) : next;
+  return undecided.join() === next.arkLargeChoice?.join() ? next : { ...next, arkLargeChoice: undecided };
+}
+
+function withoutArkChoice(state: GameState): GameState {
+  const { arkLargeChoice: _choice, ...rest } = state;
+  return rest;
 }
 
 /** XG2-029 幽魔王サラマンデスの S ユニットとしての BP と L ユニットとしての BP。 */
