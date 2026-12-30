@@ -1,0 +1,51 @@
+{
+  "id": "record-dmy9slg26s9",
+  "name": "対戦記録のデッキ（蛮機兵ウガッツ・ショッカー戦闘員・ジャマー）",
+  "source": "本番の対戦記録 custom:dmy9slg26s9",
+  "entries": [
+    {
+      "cardId": "RK-090",
+      "count": 4
+    },
+    {
+      "cardId": "RM-060",
+      "count": 4
+    },
+    {
+      "cardId": "RS-080",
+      "count": 4
+    },
+    {
+      "cardId": "RS-298",
+      "count": 4
+    },
+    {
+      "cardId": "RS-300",
+      "count": 4
+    },
+    {
+      "cardId": "RS-314",
+      "count": 3
+    },
+    {
+      "cardId": "RS-321",
+      "count": 3
+    },
+    {
+      "cardId": "RS-338",
+      "count": 3
+    },
+    {
+      "cardId": "RS-465",
+      "count": 3
+    },
+    {
+      "cardId": "RS-604",
+      "count": 5
+    },
+    {
+      "cardId": "XG1-027",
+      "count": 3
+    }
+  ]
+}

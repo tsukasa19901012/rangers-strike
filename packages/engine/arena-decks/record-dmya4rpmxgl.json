@@ -1,0 +1,63 @@
+{
+  "id": "record-dmya4rpmxgl",
+  "name": "対戦記録のデッキ（Jパワー・マジブルー・テンマレンジャー）",
+  "source": "本番の対戦記録 custom:dmya4rpmxgl",
+  "entries": [
+    {
+      "cardId": "RK-013",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-207",
+      "count": 3
+    },
+    {
+      "cardId": "RS-224",
+      "count": 3
+    },
+    {
+      "cardId": "RS-407",
+      "count": 3
+    },
+    {
+      "cardId": "RS-453",
+      "count": 3
+    },
+    {
+      "cardId": "RS-454",
+      "count": 3
+    },
+    {
+      "cardId": "RS-482",
+      "count": 3
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-606",
+      "count": 3
+    },
+    {
+      "cardId": "RS-623",
+      "count": 3
+    },
+    {
+      "cardId": "RS-675",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-012",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-036",
+      "count": 3
+    }
+  ]
+}

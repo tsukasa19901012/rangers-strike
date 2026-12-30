@@ -1,0 +1,67 @@
+{
+  "id": "record-dmyadfybb9f",
+  "name": "対戦記録のデッキ（デカグリーン・デカピンク・Vコマンダー）",
+  "source": "本番の対戦記録 custom:dmyadfybb9f",
+  "entries": [
+    {
+      "cardId": "RS-087",
+      "count": 1
+    },
+    {
+      "cardId": "RS-108",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-249",
+      "count": 3
+    },
+    {
+      "cardId": "RS-267",
+      "count": 3
+    },
+    {
+      "cardId": "RS-302",
+      "count": 2
+    },
+    {
+      "cardId": "RS-303",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-665",
+      "count": 3
+    },
+    {
+      "cardId": "RS-669",
+      "count": 3
+    },
+    {
+      "cardId": "RS-670",
+      "count": 3
+    },
+    {
+      "cardId": "RS-671",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-016",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-009",
+      "count": 1
+    }
+  ]
+}
