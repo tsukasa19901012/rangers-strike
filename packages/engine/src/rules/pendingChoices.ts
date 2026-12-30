@@ -46,7 +46,8 @@ import {
 import { resolveSubmergePick, SUBMERGE_EFFECT_ID } from "./legend3/rushEffects";
 import { finishHououOwnStep, HOUOU_TORNADO_EFFECT_ID, isHououChoice, resolveHououPick } from "./hououTornado";
 import { liftUpPlaceFromDeck } from "./legend3/jointComboEffects";
-import { CYCLOPS_SCARLET_EFFECT_ID, discardCyclopsResident, tryCyclopsScarletOnReturnToRush } from "./cyclopsScarlet";
+import { CYCLOPS_SCARLET_EFFECT_ID, discardCyclopsResident } from "./cyclopsScarlet";
+import { settleReturnsToRush } from "./returnToRush";
 import { finalizeEffectRush, hasPendingPromptBlockingEffectRush } from "../events/emitUnitRushed";
 import { applyOnRushUnitEffects } from "./onRushUnitEffects";
 import {
@@ -77,7 +78,6 @@ import { FEATURE_KEYWORDS } from "../dsl/featureKeywords";
 import { markBattleBlocked } from "./turnModifiers";
 import { greenCrushTargets } from "./legend2/ncEffects";
 import { countLogicalBattleSlots } from "./battleLine";
-import { tryLegend3BattleToRush } from "./legend3/restrictions";
 import type {
   CardInstance,
   DeferredDestroyTrigger,
@@ -191,7 +191,7 @@ import { isXg3ChoiceEffect, tryCompleteXg3HoldChoice, tryConfirmXg3Choice, tryRe
 import { isBk1ChoiceEffect, tryResolveBk1Choice, trySkipBk1Choice } from "./bk/bk1Effects";
 import { isXg1ChoiceEffect, tryCompleteXg1HoldChoice, tryConfirmXg1Choice, tryResolveXg1Choice, trySkipXg1Choice } from "./xg1/xg1Effects";
 import { isXg2ChoiceEffect, tryCompleteXg2HoldChoice, tryConfirmXg2Choice, tryResolveXg2Choice, trySkipXg2Choice } from "./xg2/xg2Effects";
-import { filthyAirActive, isOtherLinesChoiceEffect, tryOtherLinesBattleToRush, tryResolveOtherLinesChoice, trySkipOtherLinesChoice } from "./legend1/otherLinesNamedEffects";
+import { filthyAirActive, isOtherLinesChoiceEffect, tryResolveOtherLinesChoice, trySkipOtherLinesChoice } from "./legend1/otherLinesNamedEffects";
 import { isSet9BChoiceEffect, tryConfirmSet9BChoice, tryResolveSet9BChoice, trySkipSet9BChoice } from "./legend1/set9NamedEffectsB";
 import { isSet8BChoiceEffect, tryResolveSet8BChoice, trySkipSet8BChoice } from "./legend1/set8NamedEffectsB";
 import {
@@ -2875,15 +2875,6 @@ function tryRegisterStayOnLeave(
   return null;
 }
 
-/**
- * ルール: R-ERR-RS118 — 置きかえでラッシュエリアに移った S ユニットは「バトルエリアからラッシュエリアに戻った」として扱う
- * （XP-026【アクセルグランツァー】。atwiki/page-292 Q1。rules/legend1/otherLinesNamedEffects.ts）。
- */
-function withAccelGranzer(outcome: ChoiceOutcome, playerId: PlayerId, returned: CardInstance, phasePlayerId: PlayerId): ChoiceOutcome {
-  if ("error" in outcome) return outcome;
-  return { ...outcome, state: tryOtherLinesBattleToRush(outcome.state, playerId, returned, phasePlayerId) };
-}
-
 export function applyUnitLeave(
   state: GameState,
   instanceId: string,
@@ -3134,7 +3125,8 @@ function finishChoice(
     // 割り込んだ効果の解決後、中断していた元の効果の選択を再開する。
     let base = clearChoice(state, pending.phasePlayerId);
     const deferred = base.deferredBattleEntry;
-    if (deferred && deferred.playerId === pending.phasePlayerId && pending.playerId !== deferred.playerId) {
+    // RS-417【消滅の緋色】はユニットをバトルエリアに出さない。割り込まれた効果（RS-221 等）を使っている途中のユニットの進入は、その効果が済んでから。
+    if (deferred && deferred.playerId === pending.phasePlayerId && pending.playerId !== deferred.playerId && pending.effectId !== CYCLOPS_SCARLET_EFFECT_ID) {
       // 相手の効果（ジェットファルコン【ファルコンクロー】等）で出された自軍ユニットの進入時の処理（NC 等）は、
       // 元の効果を再開する前に解決する（faq-card-3 RS-135 Q4・RS-141 Q1）。
       const promoted = promoteDeferredBattleEntry(base);
@@ -4744,15 +4736,11 @@ export function applyEffectChoiceSelect(
             { ...player, battle, rush: [...player.rush, swapTarget.card] },
             swapTarget.card.instanceId,
           );
-          return withAccelGranzer(
-            finishChoice(
-              { ...state, ...updatePlayer(state, pending.playerId, nextPlayer) },
-              pending,
-              cardName(state.definitions, swapTarget.card.cardId),
-            ),
-            pending.playerId,
-            swapTarget.card,
-            pending.phasePlayerId,
+          // 置きかえた S ユニットは「バトルエリアからラッシュエリアに戻った」ものとして扱う（atwiki/page-292 Q1。rules/returnToRush.ts）。
+          return finishChoice(
+            { ...state, ...updatePlayer(state, pending.playerId, nextPlayer) },
+            pending,
+            cardName(state.definitions, swapTarget.card.cardId),
           );
         }
         const entering = findInZone(player, "rush", pending.sourceInstanceId);
@@ -4782,15 +4770,10 @@ export function applyEffectChoiceSelect(
             swapTarget.card.instanceId,
           ),
         );
-        return withAccelGranzer(
-          finishChoice(
+        return finishChoice(
           { ...state, ...updatePlayer(state, pending.playerId, nextPlayer) },
           pending,
           cardName(state.definitions, swapTarget.card.cardId),
-        ),
-          pending.playerId,
-          swapTarget.card,
-          pending.phasePlayerId,
         );
       }
       const located = findCardOwner(state, instanceId);
@@ -4922,38 +4905,12 @@ export function applyEffectChoiceSelect(
           };
           // ルール: R-CN-04 / R-TIME-04 — 戻したユニットの「ラッシュエリアに戻るとき」（ジェットファルコンの
           // ファルコンクロー）が割り込んで解決され、その後で紐拳の残りを続ける（faq-card-3 RS-141 Q1）。
-          const withFalcon = tryLegend3BattleToRush(
-            clearChoice(nextState, pending.playerId),
-            located.playerId,
-            found.card,
-            pending.phasePlayerId,
-          );
-          if (withFalcon.pendingEffectChoice) {
-            return {
-              state: {
-                ...withFalcon,
-                pendingEffectChoice: { ...withFalcon.pendingEffectChoice, resumeChoice: secondStep },
-              },
-            };
+          // RS-417 冥府神サイクロプス【消滅の緋色】等も同じ（faq-card-6 RS-417）。
+          const triggered = settleReturnsToRush(state, clearChoice(nextState, pending.phasePlayerId));
+          if (triggered.pendingEffectChoice) {
+            return { state: { ...triggered, pendingEffectChoice: appendResumeChoice(triggered.pendingEffectChoice, secondStep) } };
           }
-          // RS-417 冥府神サイクロプス【消滅の緋色】も戻ったときに誘発する（faq-card-6 RS-417）。
-          const withCyclops = tryCyclopsScarletOnReturnToRush(
-            clearChoice(nextState, pending.playerId),
-            located.playerId,
-            found.card,
-            pending.phasePlayerId,
-          );
-          if (withCyclops.pendingEffectChoice) {
-            return {
-              state: {
-                ...withCyclops,
-                pendingEffectChoice: { ...withCyclops.pendingEffectChoice, resumeChoice: secondStep },
-              },
-            };
-          }
-          return {
-            state: openEffectChoice(clearChoice(nextState, pending.playerId), secondStep),
-          };
+          return { state: openEffectChoice(triggered, secondStep) };
         }
         return { error: "invalid_step" };
       }

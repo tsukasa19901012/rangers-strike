@@ -35,7 +35,6 @@ import { openEffectChoice } from "../pendingChoices";
 import { sendFieldCardsToCommandHeld } from "../fieldLeaveQueue";
 import { grantSp1OnPlayer, moveRiddenOffToRight, patchPlayer } from "../playerPatches";
 import { markBattleBlocked } from "../turnModifiers";
-import { trySet6BBattleToRush } from "../legend1/set6NamedEffectsB";
 import { afterUnitsReturnedToRush } from "../legend1/set7NamedEffectsA";
 import { unitFeatures } from "../addedFeatures";
 import { rk1IsSmallNow } from "./rk1Features";
@@ -502,15 +501,8 @@ CHOICE_RESOLVERS[SEIGI_EFFECT_ID] = (state, playerId, instanceId) => {
   });
   const log = logFor(state, playerId, "RK-026", `${SEIGI_EFFECT_ID}:${unit.cardId}`);
   const closed = close(moved, pending);
-  // RS-394/RS-395【チェンジフォーメーション】は「これがバトルエリアからラッシュエリアに戻るとき」なので、この効果で戻すときも置き換えられる。
+  // RS-394/RS-395【チェンジフォーメーション】等の「これがバトルエリアからラッシュエリアに戻るとき」は rules/returnToRush.ts が開く。
   // 置き換えて出たユニットは「戻したユニット」「猫だましで出したユニット」として扱わない（grnrngr/faq-card-6 RS-394 Q1/Q2）。
-  if (!closed.pendingEffectChoice) {
-    const cf = trySet6BBattleToRush(closed, playerId, unit, pending.phasePlayerId);
-    if (cf.pendingEffectChoice) {
-      const choice = pending.resumeChoice ? appendResume(cf.pendingEffectChoice, pending.resumeChoice) : cf.pendingEffectChoice;
-      return { state: { ...cf, pendingEffectChoice: choice }, log };
-    }
-  }
   // RS-441【コサックダンス】の「自軍ユニットがバトルエリアからラッシュエリアに戻るたび」も誘発する（grnrngr/faq-card-1 RS-057 Q2）。
   const withReturnTriggers = closed.pendingEffectChoice ? closed : afterUnitsReturnedToRush(closed, playerId, [instanceId], pending.phasePlayerId);
   return { state: proceed(withReturnTriggers, pending), log };

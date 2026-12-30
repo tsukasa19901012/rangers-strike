@@ -653,29 +653,25 @@ BEFORE_BATTLE_HOOKS.push((state, pending) => {
 // XG3-098 ロボタック【ジシャックチェンジ】（atwiki/page-1950）
 // 「これが自軍バトルエリアからラッシュエリアに戻るとき、これをホールドして次の効果を発動できる⇒自軍山札から特徴「スペシャルモード」を持つカードを
 //  1枚選び、相手に見せてから手札に加える。その後、山札をシャッフルする。」
-// バトルエリアからラッシュエリアに戻ったあと（行動の後処理）に、発動するか選ぶ（任意。これを選んで答える）。特徴は印刷のもの。選ぶのは強制。
+// バトルエリアからラッシュエリアに戻ったあとに、発動するか選ぶ（任意。これを選んで答える）。特徴は印刷のもの。選ぶのは強制。
 
 const JISHAKU_EFFECT_ID = "xg3098_jishaku_change";
 const JISHAKU_PICK_EFFECT_ID = "xg3098_jishaku_change_pick";
 
-AFTER_ACTION_HOOKS.push((before, after) => {
-  let next = after;
-  for (const pid of ["player1", "player2"] as const) {
-    for (const card of before.players[pid].battle.filter((c) => isSameCardIdentity(c.cardId, "XG3-098"))) {
-      const now = after.players[pid].rush.find((c) => c.instanceId === card.instanceId);
-      if (!now || now.commandHeld) continue;
-      next = openAfter(next, {
-        ...base({ playerId: pid, phasePlayerId: turnPlayer(after), sourceInstanceId: card.instanceId }, "XG3-098"),
-        effectId: JISHAKU_EFFECT_ID,
-        kind: "select_unit",
-        validInstanceIds: [card.instanceId],
-        selectCount: 1,
-        optional: true,
-      });
-    }
-  }
-  return next;
-});
+/** 戻ったあとに、発動するか選ぶ（rules/returnToRush.ts）。 */
+export function xg3eBattleToRush(state: GameState, ownerId: PlayerId, card: CardInstance, phasePlayerId: PlayerId): GameState {
+  if (!isSameCardIdentity(card.cardId, "XG3-098")) return state;
+  const now = state.players[ownerId].rush.find((c) => c.instanceId === card.instanceId);
+  if (!now || now.commandHeld) return state;
+  return openAfter(state, {
+    ...base({ playerId: ownerId, phasePlayerId, sourceInstanceId: card.instanceId }, "XG3-098"),
+    effectId: JISHAKU_EFFECT_ID,
+    kind: "select_unit",
+    validInstanceIds: [card.instanceId],
+    selectCount: 1,
+    optional: true,
+  });
+}
 CHOICE_SKIPPERS[JISHAKU_EFFECT_ID] = skipThen();
 CHOICE_RESOLVERS[JISHAKU_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
