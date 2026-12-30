@@ -19,6 +19,8 @@ import { effectivePowerCost, opponent, drawOne, turnPlayerOf } from "../../core/
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
 import { exileFieldUnit as exileFieldUnitCommon } from "../fieldLeaveQueue";
 import { openEffectChoice } from "../pendingChoices";
+import { openXg7BeforeOnRush } from "../xg7/xg7Effects";
+import { registerXg7GameStartResume } from "../xg7/xg7GameStartResume";
 import { patchPlayer, grantSpOverrideOnPlayer } from "../playerPatches";
 import { planEffectRush, startEffectRush } from "../effectRush";
 import { needsZordDownPayment } from "../zordDown";
@@ -460,27 +462,30 @@ CHOICE_RESOLVERS[MINT_EFFECT_ID] = (state, playerId) => {
 };
 
 CHOICE_SKIPPERS[MINT_PICK_EFFECT_ID] = skipThen();
+function fireBattleRecord(state: GameState, playerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
+  const card = state.players[playerId].rush.find((c) => c.instanceId === instanceId);
+  if (!card) return state;
+  const r = tryResolveDslTriggeredEffects({
+    state,
+    cardId: card.cardId,
+    instanceId,
+    playerId,
+    phasePlayerId,
+    triggerType: "on_rush",
+    logAction: "named_effect",
+    effectFilter: (e) => !!e.name && (e.text ?? "").includes("これをラッシュしたとき"),
+  });
+  return { ...r.state, log: [...r.state.log, ...r.logs] };
+}
+// 発動するのは選んだユニットの効果なので、相手はトリガー・ドーパント【ゲームスタート……】で無効にできる（恐竜剣ゴッドホーンと同じ。atwiki/page-2277 Q2）。
+registerXg7GameStartResume(MINT_PICK_EFFECT_ID, fireBattleRecord);
 CHOICE_RESOLVERS[MINT_PICK_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const card = state.players[playerId].rush.find((c) => c.instanceId === instanceId);
-  let next = close(state, pending);
-  const logs: string[] = [];
-  if (card) {
-    const r = tryResolveDslTriggeredEffects({
-      state: next,
-      cardId: card.cardId,
-      instanceId,
-      playerId,
-      phasePlayerId: pending.phasePlayerId,
-      triggerType: "on_rush",
-      logAction: "named_effect",
-      effectFilter: (e) => !!e.name && (e.text ?? "").includes("これをラッシュしたとき"),
-    });
-    next = r.state;
-    logs.push(...r.logs);
-  }
-  const done = proceed(next, pending);
-  return { state: { ...done, log: [...done.log, ...logs] }, log: logFor(state, playerId, MINT_CARD_ID, `${MINT_PICK_EFFECT_ID}:${instanceId}`) };
+  const closed = close(state, pending);
+  const gated = card && openXg7BeforeOnRush(closed, playerId, instanceId, card.cardId, pending.phasePlayerId, MINT_PICK_EFFECT_ID, true);
+  const next = gated ?? fireBattleRecord(closed, playerId, instanceId, pending.phasePlayerId);
+  return { state: proceed(next, pending), log: logFor(state, playerId, MINT_CARD_ID, `${MINT_PICK_EFFECT_ID}:${instanceId}`) };
 };
 
 // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import { applyAction, getLegalActions } from "../index";
 import { getActionPlayerId } from "../core/legalActions";
 import { beginKamenRideMorphChoice } from "../keywords/activeMorph";
 import { openMorphReactionWindow } from "../keywords/morphReaction";
+import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 
 const REAL = /^(RS|RK|RM|XG\d|XP|SR|PR|SX|PK|SK|BK)-/;
@@ -83,8 +84,13 @@ export function board(u: Entering, when: When, route: Route, w?: Watcher, moreHa
 }
 
 const isPrompt = (k: string, v: unknown) => k.startsWith("pending") && k !== "pendingBattleEntry" && v != null && !(Array.isArray(v) && v.length === 0);
+/** 進め方を変える（pick。undefined なら既定）／操作ごとに前後の盤面を見る（after。出した直後は action なし）。 */
+export type RouteProbe = {
+  pick?: (s: GameState, legal: GameAction[]) => GameAction | undefined;
+  after?: (before: GameState, after: GameState, action?: GameAction) => void;
+};
 /** 出して、開いた選択・窓を見送りながら最後まで進める。選択を開いたカードと、ログに出たカードを「反応した」とする。 */
-export function enter(u: Entering, when: When, route: Route, w?: Watcher, use = false, moreHand: string[] = []): { fired: Set<string>; error?: string; at?: string; end?: string } {
+export function enter(u: Entering, when: When, route: Route, w?: Watcher, use = false, moreHand: string[] = [], probe: RouteProbe = {}): { fired: Set<string>; error?: string; at?: string; end?: string } {
   const { s: start, X, uid } = board(u, when, route, w, moreHand);
   const fired = new Set<string>();
   const fail = (error: string) => ({ fired, error });
@@ -108,6 +114,7 @@ export function enter(u: Entering, when: When, route: Route, w?: Watcher, use = 
     if (!r.ok) return fail(r.error);
     s = r.state;
   }
+  probe.after?.(start, s);
   for (let i = 0; Object.entries(s).some(([k, v]) => isPrompt(k, v)); i++) {
     if (i >= 60) return fail("終わらない");
     const choice = s.pendingEffectChoice;
@@ -117,10 +124,11 @@ export function enter(u: Entering, when: When, route: Route, w?: Watcher, use = 
     const skip = legal.find((a) => /^(skip|pass|decline)/.test(a.type));
     // use: 見たいカードの効果とカウンターは使う（選ぶものは先頭）。ほかは見送る。
     const using = use && (s.pendingCommandPayment || s.pendingRush?.rushedInstanceId === uid || (choice && (choice.sourceCardId === (w?.id ?? u.id) || choice.kind === "simultaneous_order")));
-    const action = (using ? legal.find((a) => a !== skip) : undefined) ?? skip ?? legal[0];
+    const action = probe.pick?.(s, legal) ?? (using ? legal.find((a) => a !== skip) : undefined) ?? skip ?? legal[0];
     if (!action) return fail(`止まる ${choice?.effectId}`);
     const r = applyAction(s, action);
     if (!r.ok) return fail(`${action.type}: ${r.error}`);
+    probe.after?.(s, r.state, action);
     s = r.state;
   }
   // 置き換えの行には出たユニット自身のカードが書かれるので、反応に数えない。

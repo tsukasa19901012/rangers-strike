@@ -1247,7 +1247,7 @@ export type PendingEffectChoice = {
     instanceId: string;
     zone: "rush" | "battle";
     viaEffect?: boolean;
-    /** 手札からのラッシュ（RK-208【迎撃の毒矢】・XG7-059【ゲームスタート……】・XG6-046【ゲキジョウバン】・XG7-054 ◎2）。 */
+    /** 手札からのラッシュ（RK-208【迎撃の毒矢】・XG6-046【ゲキジョウバン】・XG7-054 ◎2）。 */
     fromHandRush?: boolean;
   };
   /**
@@ -1255,6 +1255,8 @@ export type PendingEffectChoice = {
    * もう一度順を聞いたりレーダーを2回処理したりしないための記録（rules/onRushUnitEffects.ts）。
    */
   rushOrderDecided?: "super_radar_first" | "self_first";
+  /** 同じ窓で、窓のあとの続きを始めと同じ出し方・同じエリアで行うための記録（XG7-059 は効果・モーフ・置き換えで出たユニットにも聞く）。 */
+  onRushFrom?: { zone: "rush" | "battle"; viaEffect?: boolean; fromHandRush?: boolean };
   /**
    * 「～してもよい」の任意効果を行うかどうかの確認（kind "confirm"）。confirm_effect_choice で行い、
    * skip_effect_choice で行わない。行うときの処理は rules/optionalEffects.ts の登録先。

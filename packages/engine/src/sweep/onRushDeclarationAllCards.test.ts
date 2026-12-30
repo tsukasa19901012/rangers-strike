@@ -12,21 +12,70 @@
  *  - 止めなければ、聞かれなかったときと同じ盤面になる。止めたら、その効果の選択は続かない
  *  - 2枚とも出ていれば、止めるまで順に1回ずつ聞く
  *  - どの場合も処理が終わる（フリーズ・ループの回帰）
+ *  - 効果で出したとき（ラッシュエリアにも、直接バトルエリアにも）は、「手札からラッシュされたとき」の RK-208 には聞かず、「手札から」と書かれて
+ *    いない XG7-059 には同じ時点で聞く（2026-12-30 まで、XG7-059 も手札からのラッシュにだけ聞いていた）。モーフ・置き換えで出たときは
+ *    sweep/gameStartEveryRouteAllCards.test.ts
  */
 import { describe, expect, it } from "vitest";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { GameAction } from "../types/actions";
 import type { GameState } from "../types/game";
+import { updatePlayer } from "../core/helpers";
 import { listDslEffectsForTrigger } from "../dsl/effectLookup";
+import { finalizeEffectRush } from "../events/emitUnitRushed";
 import { onRushDeclaration, type OnRushDeclaration } from "../rules/onRushDeclaration";
+import { CHOICE_RESOLVERS } from "../rules/xg7/xg7Registry";
 import { yieldToEventLoop } from "../testing/yieldToEventLoop";
-import { allFieldCards, checkOnRush, type DriveResult, mk, type Tweak } from "./effectBoard";
-import { allUnitCards } from "./rushBoard";
+import { allFieldCards, checkOnRush, drive, type DriveResult, enrichBoard, guarded, mk, type Probe, type Tweak } from "./effectBoard";
+import { allUnitCards, buildRushBoard } from "./rushBoard";
 
 const CRANE = "rk208_crane_window";
 const START = "xg7059_game_start";
 const WINDOWS = { crane: [CRANE], start: [START], both: [CRANE, START] } as const;
 type Stoppers = keyof typeof WINDOWS;
+/** 出し方: 手札からラッシュ、効果でラッシュエリアに、効果で直接バトルエリアに。 */
+type Way = "手札" | "効果" | "効果・バトルエリア";
+/** 「これを手札からラッシュしたとき」は、効果で出したときは発動しないので聞かない。 */
+const handOnly = (d: CardDefinition) => /これを手札からラッシュした(とき|時)/.test((d.text ?? "").normalize("NFKC"));
+const windowsFor = (unit: CardDefinition, stoppers: Stoppers, way: Way): readonly string[] =>
+  way === "手札" ? WINDOWS[stoppers] : handOnly(unit) ? [] : WINDOWS[stoppers].filter((w) => w === START);
+
+/**
+ * 直接バトルエリアに出たときは選択が無いもの。
+ * RK-205「バトルエリアに出してもよい」。XG7-001〜005 の※「これと置き換えてもよい」は、ラッシュエリアにいるときだけ働く作り（rules/xg7/xg7aEffects.ts）。
+ */
+const NOTHING_IN_BATTLE = ["RK-205", "XG7-001", "XG7-002", "XG7-003", "XG7-004", "XG7-005"];
+/** 「バトルエリアに出たとき」の自身の効果（止めるのは「ラッシュしたとき」だけなので、止めたあとも働く）。 */
+const OWN_ENTER_BATTLE = new Set(["RK-185"]);
+
+/** 手札のユニットを効果で出す（同じ盤面・同じ操作で、出し方だけが違う）。 */
+const DEPLOY = { 効果: "tst_deploy_rush", "効果・バトルエリア": "tst_deploy_battle" } as const;
+for (const [way, effectId] of Object.entries(DEPLOY)) {
+  CHOICE_RESOLVERS[effectId] = (state, _playerId, instanceId) => {
+    const p1 = state.players.player1;
+    const card = p1.hand.find((c) => c.instanceId === instanceId)!;
+    const zone = way === "効果" ? "rush" : "battle";
+    const placed: GameState = { ...state, pendingEffectChoice: undefined, ...updatePlayer(state, "player1", { ...p1, hand: p1.hand.filter((c) => c !== card), [zone]: [...p1[zone], card] }) };
+    // バトルエリアに直接出たユニットは、アクションの後処理が拾う（core/applyAction.ts settleEffectRushes）。
+    const out = zone === "rush" ? finalizeEffectRush(placed, "player1", [instanceId], "player1") : { state: placed, logs: [] };
+    return { state: { ...out.state, log: [...out.state.log, ...out.logs] }, log: `player1|${effectId}` };
+  };
+}
+function checkDeploy(unit: CardDefinition, way: Exclude<Way, "手札">, tweak: Tweak, probe: Probe): DriveResult {
+  return guarded(() => {
+    const board = tweak(enrichBoard(buildRushBoard(unit, { commands: "operation", extraPower: 2, minimalCommands: true }), "variety"));
+    const card = board.players.player1.hand[0]!;
+    const start: GameState = {
+      ...board,
+      pendingEffectChoice: {
+        playerId: "player1", phasePlayerId: "player1", sourceCardId: "RS-006", effectId: DEPLOY[way], kind: "select_unit",
+        validInstanceIds: [card.instanceId], selectedInstanceIds: [], selectCount: 1, optional: false,
+      },
+    };
+    const out = drive(start, { type: "resolve_effect_choice", playerId: "player1", instanceId: card.instanceId }, card, "first", undefined, probe);
+    return { ...out, start: board };
+  });
+}
 
 /** 文面から読む任意・強制。「これを（手札から）ラッシュしたとき」「これはラッシュしたとき」「このユニットをラッシュしたとき」に続く1文で決める。 */
 function readFromText(d: CardDefinition): OnRushDeclaration {
@@ -115,7 +164,7 @@ const inert = (s: GameState): GameState => {
 };
 
 /** use: 任意の効果を使うか。answers: 窓ごとに止めるか（順に。足りなければ見送る）。 */
-function run(unit: CardDefinition, tweak: Tweak, use: boolean, answers: boolean[]): Seen {
+function run(unit: CardDefinition, tweak: Tweak, use: boolean, answers: boolean[], way: Way = "手札"): Seen {
   const seen: Seen = { windows: [], problems: [], asked: false, result: undefined as never };
   let stopped = false;
   let used = false;
@@ -124,7 +173,7 @@ function run(unit: CardDefinition, tweak: Tweak, use: boolean, answers: boolean[
   /** 答えると発動を宣言したことになる選択。 */
   const declares = (s: GameState) => !!s.pendingEffectChoice?.rk10CraneWatch;
   const own = (l: string) => l.includes(`|${unit.id}|`) && !/^player\d\|(rush|zord_setup_pending|command_payment_pending)\b/.test(l);
-  seen.result = checkOnRush(unit, "first", undefined, tweak, {
+  const probe: Probe = {
     pick: (s, actions) => {
       const find = (skip: boolean) => actions.find((a) => (a.type === "skip_effect_choice") === skip);
       if (isWindow(s)) return find(!(answers[seen.windows.length - 1] ?? false));
@@ -151,11 +200,13 @@ function run(unit: CardDefinition, tweak: Tweak, use: boolean, answers: boolean[
       if (isWindow(before) && action.type !== "skip_effect_choice") stopped = true;
       const c = after.pendingEffectChoice;
       const mine = !!c && c.sourceCardId === unit.id && c.playerId === "player1";
+      if (way === "効果・バトルエリア" && OWN_ENTER_BATTLE.has(unit.id)) return;
       if (stopped && mine) seen.problems.push(`止めたのに自身の選択が出た: ${c.effectId}`);
       if (stopped && !isWindow(before) && after.log.slice(before.log.length).some((l) => own(l) && !/\|(super_radar|loop)/.test(l))) seen.problems.push("止めたのに自身の効果が動いた");
       if (mine || after.log.slice(before.log.length).some(own)) moved = true;
     },
-  });
+  };
+  seen.result = way === "手札" ? checkOnRush(unit, "first", undefined, tweak, probe) : checkDeploy(unit, way, tweak, probe);
   if (seen.result.kind === "error") seen.problems.push(`止まる: ${seen.result.why}`);
   return seen;
 }
@@ -175,15 +226,22 @@ describe("「ラッシュしたとき」を止めるカードを聞く時点（�
     expect(kindIs("mandatory").length).toBeGreaterThan(50);
   });
 
-  for (const stoppers of Object.keys(WINDOWS) as Stoppers[]) {
-    const expected = WINDOWS[stoppers];
-    it(`任意の効果 × ${stoppers}: 使うと決めた後に聞く。使わないなら聞かない`, async () => {
+  const CASES: [Way, Stoppers][] = [
+    ["手札", "crane"],
+    ["手札", "start"],
+    ["手札", "both"],
+    ["効果", "both"],
+    ["効果・バトルエリア", "both"],
+  ];
+  for (const [way, stoppers] of CASES) {
+    it(`${way} × 任意の効果 × ${stoppers}: 使うと決めた後に聞く。使わないなら聞かない`, async () => {
       const bad: string[] = [];
       const none: string[] = [];
       for (const unit of kindIs("declared")) {
         await yieldToEventLoop();
+        const expected = windowsFor(unit, stoppers, way);
         const fail = (problems: string[], at: string) => problems.length > 0 && bad.push(`${unit.id} ${unit.name}（${at}）: ${[...new Set(problems)].join("、")}`);
-        const pass = run(unit, withStoppers(stoppers, unit), true, []);
+        const pass = run(unit, withStoppers(stoppers, unit), true, [], way);
         if (pass.result.kind === "not-offered") {
           bad.push(`${unit.id}: ラッシュできない`);
           continue;
@@ -196,26 +254,27 @@ describe("「ラッシュしたとき」を止めるカードを聞く時点（�
         const start = "start" in pass.result ? pass.result.start : undefined;
         const same: Tweak = (s) => start ?? s;
         fail([...pass.problems, ...(pass.windows.join() === expected.join() ? [] : [`聞いた窓: ${pass.windows.join() || "なし"}`])], "見送る");
-        const unheard = run(unit, (s) => inert(same(s)), true, []);
+        const unheard = run(unit, (s) => inert(same(s)), true, [], way);
         fail(boardOf(pass.result) === boardOf(unheard.result) ? [] : ["見送ったのに、聞かれなかったときと盤面が違う"], "見送る");
-        const unused = run(unit, same, false, []);
+        const unused = run(unit, same, false, [], way);
         fail([...unused.problems, ...(unused.windows.length > 0 ? ["使わないのに聞いた"] : [])], "使わない");
         for (let at = 0; at < expected.length; at += 1) {
-          const stop = run(unit, same, true, expected.map((_, i) => i === at));
+          const stop = run(unit, same, true, expected.map((_, i) => i === at), way);
           fail([...stop.problems, ...(stop.windows.join() === expected.slice(0, at + 1).join() ? [] : [`聞いた窓: ${stop.windows.join() || "なし"}`])], `${at + 1}枚目で止める`);
         }
       }
       expect(bad).toEqual([]);
       // 盤面に対象が無く、選択が出なかったユニット（見たつもりで見ていない、を防ぐ）。
-      expect(none).toEqual([]);
+      expect(none).toEqual(way === "効果・バトルエリア" ? NOTHING_IN_BATTLE : []);
     }, 120_000);
 
-    it(`強制の効果 × ${stoppers}: 効果が動く前に1回ずつ聞く`, async () => {
+    it(`${way} × 強制の効果 × ${stoppers}: 効果が動く前に1回ずつ聞く`, async () => {
       const bad: string[] = [];
       for (const unit of kindIs("mandatory")) {
         await yieldToEventLoop();
+        const expected = windowsFor(unit, stoppers, way);
         for (let at = 0; at <= expected.length; at += 1) {
-          const r = run(unit, withStoppers(stoppers, unit), true, expected.map((_, i) => i === at));
+          const r = run(unit, withStoppers(stoppers, unit), true, expected.map((_, i) => i === at), way);
           const problems = [...r.problems, ...(r.windows.join() === expected.slice(0, at + 1).join() ? [] : [`聞いた窓: ${r.windows.join() || "なし"}`])];
           if (problems.length > 0) bad.push(`${unit.id} ${unit.name}（${at < expected.length ? `${at + 1}枚目で止める` : "見送る"}）: ${[...new Set(problems)].join("、")}`);
         }

@@ -1050,9 +1050,9 @@ CHOICE_CONFIRMERS[HORSE_DAMAGE_EFFECT_ID] = (state, playerId) => ({ state: horse
 
 export const CRANE_WINDOW_EFFECT_ID = "rk208_crane_window";
 
-/** RS-124 超電子レーダーとの処理の順（窓を開く前に決まっていれば）。 */
-type RushOrderDecided = PendingEffectChoice["rushOrderDecided"];
-type OnRushRunner = (state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf: boolean, order: RushOrderDecided, xg7Checked: boolean) => GameState;
+/** 「ラッシュしたとき」の前に開いた窓に残した記録（出し方・エリア・RS-124 超電子レーダーとの処理の順）。 */
+type OnRushWindow = Pick<PendingEffectChoice, "phasePlayerId" | "onRushFrom" | "rushOrderDecided">;
+type OnRushRunner = (state: GameState, ownerId: PlayerId, instanceId: string, window: OnRushWindow, suppressSelf: boolean, xg7Checked: boolean) => GameState;
 
 type CraneWatch = NonNullable<PendingEffectChoice["rk10CraneWatch"]>;
 
@@ -1073,10 +1073,10 @@ export function rk10CraneBeforeOnRush(state: GameState, ownerId: PlayerId, insta
   });
 }
 
-/** 相手に、その「ラッシュしたとき」を止められるカード（RK-208・XG7-059）があるか。 */
-function canStopOnRush(state: GameState, ownerId: PlayerId): boolean {
+/** 相手に、その「ラッシュしたとき」を止められるカード（RK-208・XG7-059）があるか。RK-208 は手札からラッシュされたとき（byHand）だけ。 */
+function canStopOnRush(state: GameState, ownerId: PlayerId, byHand: boolean): boolean {
   const enemy = opponent(ownerId);
-  return cranesFor(state, enemy).length > 0 || state.players[enemy].power.some((c) => isSameCardIdentity(c.cardId, "XG7-059") && !c.faceDown);
+  return (byHand && cranesFor(state, enemy).length > 0) || state.players[enemy].power.some((c) => isSameCardIdentity(c.cardId, "XG7-059") && !c.faceDown);
 }
 
 /**
@@ -1088,8 +1088,8 @@ const LOOKS_AT_DECK_FIRST: ReadonlySet<string> = new Set(["RS-411", "RS-667", "X
 const RUSH_USE_EFFECT_ID = "rush_effect_use";
 
 /** rules/onRushUnitEffects.ts から: 効果の実行の代わりに、発動するかの確認を開く。対象外なら null。 */
-export function openRushUse(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId): GameState | null {
-  if (!LOOKS_AT_DECK_FIRST.has(cardId) || state.pendingEffectChoice || state.players[ownerId].deck.length === 0 || !canStopOnRush(state, ownerId)) return null;
+export function openRushUse(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId, byHand: boolean): GameState | null {
+  if (!LOOKS_AT_DECK_FIRST.has(cardId) || state.pendingEffectChoice || state.players[ownerId].deck.length === 0 || !canStopOnRush(state, ownerId, byHand)) return null;
   return openEffectChoice(state, confirmChoice({ playerId: ownerId, phasePlayerId, sourceInstanceId: instanceId }, cardId, RUSH_USE_EFFECT_ID));
 }
 CHOICE_RESOLVERS[RUSH_USE_EFFECT_ID] = () => ({ error: "invalid_target" });
@@ -1114,17 +1114,18 @@ CHOICE_CONFIRMERS[RUSH_USE_EFFECT_ID] = (state, playerId) => {
 /**
  * 任意の「ラッシュしたとき」の最初の選択に、答えたら（発動を宣言したら）止める側に聞く印を付ける（rules/onRushUnitEffects.ts から）。
  */
-export function rk10CraneWatch(before: GameState, after: GameState, ownerId: PlayerId, instanceId: string, cardId: string): GameState {
+export function rk10CraneWatch(before: GameState, after: GameState, ownerId: PlayerId, instanceId: string, cardId: string, byHand: boolean): GameState {
   const pending = after.pendingEffectChoice;
   if (!pending || pending === before.pendingEffectChoice || pending.playerId !== ownerId) return after;
   // 出どころのユニットを持たない選択（RS-035・RS-085・RS-176 など第1〜3弾の M・L ユニット）は、カードで見分ける。
   const own = pending.sourceInstanceId ? pending.sourceInstanceId === instanceId : isSameCardIdentity(pending.sourceCardId, cardId);
   if (!own || onRushDeclaration(cardId) !== "declared") return after;
-  if (!canStopOnRush(after, ownerId)) return after;
+  if (!canStopOnRush(after, ownerId, byHand)) return after;
   const craneOwner = opponent(ownerId);
   return {
     ...after,
-    pendingEffectChoice: { ...pending, rk10CraneWatch: { craneOwner, rushedOwner: ownerId, rushedInstanceId: instanceId } },
+    // 手札からでなければ、クレインには聞かない（聞き終えた扱いにして、XG7-059 だけに聞く）。
+    pendingEffectChoice: { ...pending, rk10CraneWatch: { craneOwner, rushedOwner: ownerId, rushedInstanceId: instanceId, ...(byHand ? {} : { craneAsked: true }) } },
   };
 }
 
@@ -1163,18 +1164,27 @@ export function rk10CraneIntercept(state: GameState, playerId: PlayerId, action:
  * core/applyAction.ts から: クレインの窓を見送ったとき。保留していた答え（heldAction）があれば、元の選択に戻して答え直す（呼び出し側で applyAction）。
  * 強制の効果の前に開いた窓なら、ラッシュしたときの効果をそのまま実行する（runner）。
  */
-export function rk10CraneDeclined(state: GameState, playerId: PlayerId): { state: GameState; replay?: GameAction; runOnRush?: { ownerId: PlayerId; instanceId: string; phasePlayerId: PlayerId; order?: RushOrderDecided } } | null {
+export function rk10CraneDeclined(state: GameState, playerId: PlayerId): { state: GameState; replay?: GameAction; runOnRush?: { ownerId: PlayerId; instanceId: string; window: OnRushWindow } } | null {
   const pending = state.pendingEffectChoice;
   if (!pending || pending.effectId !== CRANE_WINDOW_EFFECT_ID || pending.playerId !== playerId) return null;
   const meta = pending.rk10Meta;
   const log = skipLog(state, playerId, "RK-208", CRANE_WINDOW_EFFECT_ID);
   if (meta?.held && meta.heldAction) {
-    return { state: { ...state, pendingEffectChoice: { ...meta.held, resumeChoice: meta.held.resumeChoice }, pendingCommandPayment: meta.heldPayment, activePlayer: meta.held.playerId, log: [...state.log, log] }, replay: meta.heldAction as GameAction };
+    return { state: { ...state, pendingEffectChoice: reopenHeld(meta.held), pendingCommandPayment: meta.heldPayment, activePlayer: meta.held.playerId, log: [...state.log, log] }, replay: meta.heldAction as GameAction };
   }
   const cleared = close(state, pending);
   const crane = meta?.crane as CraneWatch | undefined;
   if (!crane) return { state: { ...proceed(cleared, pending), log: [...cleared.log, log] } };
-  return { state: { ...cleared, log: [...cleared.log, log] }, runOnRush: { ownerId: crane.rushedOwner, instanceId: crane.rushedInstanceId, phasePlayerId: pending.phasePlayerId, order: pending.rushOrderDecided } };
+  return { state: { ...cleared, log: [...cleared.log, log] }, runOnRush: { ownerId: crane.rushedOwner, instanceId: crane.rushedInstanceId, window: pending } };
+}
+
+/**
+ * 保留した選択を、答え直すために開き直す。待っている間に付いた印（rules/waitingChoiceCandidates.ts。候補がいた場所）は外す。残すと、この選択を
+ * 写して開く次の選択（RM-023 スクーパーの「敵軍捨札から1枚選び」等）で、動かしたばかりのカードが候補から外れて、選択ごと消えていた。
+ */
+export function reopenHeld(held: PendingEffectChoice): PendingEffectChoice {
+  const { waitingFrom: _from, refreshOnOpen: _refresh, ...choice } = held;
+  return choice;
 }
 
 /**
@@ -1206,7 +1216,7 @@ CHOICE_CONFIRMERS[CRANE_WINDOW_EFFECT_ID] = (state, playerId) => {
   if (!zoneOfField(next, crane.rushedOwner, crane.rushedInstanceId)) return { state: proceed(next, after), log };
   if (pending.rk10Meta?.preRush) {
     // 強制の効果の前に開いた窓: そのユニット自身の「ラッシュしたとき」は無効にして、ほかのカードのラッシュの処理を続けてからバトルする。
-    next = runRk10OnRush(next, crane.rushedOwner, crane.rushedInstanceId, pending.phasePlayerId, true, pending.rushOrderDecided);
+    next = runRk10OnRush(next, crane.rushedOwner, crane.rushedInstanceId, pending, true);
     if (!zoneOfField(next, crane.rushedOwner, crane.rushedInstanceId) || !zoneOfField(next, playerId, self.instanceId)) return { state: proceed(next, after), log };
   }
   return { state: effectBattle(next, after, playerId, self.instanceId, crane.rushedOwner, crane.rushedInstanceId), log };
@@ -1223,8 +1233,8 @@ export function setRk10OnRushRunner(fn: OnRushRunner): void {
  * ラッシュしたときの処理を続ける。suppressSelf ならそのユニット自身の「ラッシュしたとき」は無効（クレインを出したとき）。
  * xg7Checked が false なら、XG7-059【ゲームスタート……】の窓はまだ開いていない（クレインを見送っただけ）。
  */
-export function runRk10OnRush(state: GameState, ownerId: PlayerId, instanceId: string, phasePlayerId: PlayerId, suppressSelf = false, order?: RushOrderDecided, xg7Checked = true): GameState {
-  return onRushRunner ? onRushRunner(state, ownerId, instanceId, phasePlayerId, suppressSelf, order, xg7Checked) : state;
+export function runRk10OnRush(state: GameState, ownerId: PlayerId, instanceId: string, window: OnRushWindow, suppressSelf = false, xg7Checked = true): GameState {
+  return onRushRunner ? onRushRunner(state, ownerId, instanceId, window, suppressSelf, xg7Checked) : state;
 }
 
 // ---------------------------------------------------------------------------

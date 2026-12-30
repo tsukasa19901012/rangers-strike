@@ -197,7 +197,7 @@ export function consumeXg7NextCardCost(state: GameState, playerId: PlayerId): Ga
   return consumeXg7cNextCardCost(state, playerId);
 }
 
-/** 手札からラッシュされたユニットの「ラッシュしたとき」を実行する前（XG7-059【ゲームスタート……】。rules/onRushUnitEffects.ts）。開けなければ null。 */
+/** ユニットの「ラッシュしたとき」を実行する前（XG7-059【ゲームスタート……】。rules/onRushUnitEffects.ts）。開けなければ null。 */
 export function openXg7BeforeOnRush(state: GameState, ownerId: PlayerId, instanceId: string, cardId: string, phasePlayerId: PlayerId, resume?: string, declaredUse = false): GameState | null {
   return openXg7cBeforeOnRush(state, ownerId, instanceId, cardId, phasePlayerId, resume, declaredUse);
 }

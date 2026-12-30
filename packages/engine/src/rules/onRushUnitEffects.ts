@@ -195,15 +195,17 @@ export function applyOnRushUnitEffects(
 
   // RK-208【迎撃の毒矢】: 手札からラッシュされた敵軍ユニットの強制の「ラッシュしたとき」は、実行する前にクレインの窓を開く
   // （rules/rk/rk10UnitEffects.ts。窓の解決後に、見送ればこの処理をやり直し、出せば自身の効果を止めてやり直す）。
-  const craneOn = !suppressSelf && options.fromHandRush === true && options.craneChecked !== true && zone === "rush";
-  if (craneOn && !nextState.pendingEffectChoice) {
+  // XG7-059【ゲームスタート……】は「手札から」と書かれていないので、出し方（効果・モーフ・置き換え）もエリアも問わない。
+  const byHand = options.fromHandRush === true && zone === "rush";
+  const stoppable = !suppressSelf && options.craneChecked !== true;
+  if (stoppable && byHand && !nextState.pendingEffectChoice) {
     const window = rk10CraneBeforeOnRush(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId);
-    if (window) return { state: withRushOrder(window, options.rushTriggerOrder), logs };
+    if (window) return { state: withOnRushFrom(window, zone, options), logs };
   }
-  if (!suppressSelf && options.fromHandRush === true && !(options.xg7Checked ?? options.craneChecked) && zone === "rush" && !nextState.pendingEffectChoice) {
+  if (!suppressSelf && !(options.xg7Checked ?? options.craneChecked) && !nextState.pendingEffectChoice) {
     // XG7-059【ゲームスタート……】（実行する前に出して無効にする。rules/xg7/xg7Effects.ts）。
     const xg7Window = openXg7BeforeOnRush(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId);
-    if (xg7Window) return { state: withRushOrder(xg7Window, options.rushTriggerOrder), logs };
+    if (xg7Window) return { state: withOnRushFrom(xg7Window, zone, options), logs };
   }
 
   const onRush = suppressSelf ? undefined : ON_RUSH_EFFECTS[found.card.cardId];
@@ -239,7 +241,7 @@ export function applyOnRushUnitEffects(
   nextState = cut(nextState);
   const beforeDslRush = nextState;
   // 最初の選択で山札を見せる効果は、止められるカードが相手にあれば、見る前に発動するかを聞く。
-  const useFirst = craneOn ? openRushUse(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId) : null;
+  const useFirst = stoppable ? openRushUse(nextState, ownerPlayerId, instanceId, found.card.cardId, phasePlayerId, byHand) : null;
   const dslRush = suppressSelf || useFirst
     ? { state: useFirst ?? nextState, logs: [] as string[], handled: true }
     : tryResolveDslTriggeredEffects({
@@ -292,7 +294,7 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
   // RK-208・XG7-059: 任意の「ラッシュしたとき」の最初の選択に、答えたら（発動を宣言したら）止める側に聞く印を付ける。
-  if (craneOn) nextState = rk10CraneWatch(beforeDslRush, nextState, ownerPlayerId, instanceId, found.card.cardId);
+  if (stoppable) nextState = rk10CraneWatch(beforeDslRush, nextState, ownerPlayerId, instanceId, found.card.cardId, byHand);
 
   // 他のカードの「ラッシュしたとき」（同じタイミングの誘発）。ラッシュしたユニット自身の効果の選択が開いていたら、
   // その選択を終えてから処理する（下の deferOtherRushSteps。2026-12-18 報告: ネコマルが常駐にある状態でデモストを
@@ -372,10 +374,21 @@ export function applyOnRushUnitEffects(
   return { state: nextState, logs };
 }
 
-/** 「ラッシュしたとき」を実行する前に開いた窓（RK-208・XG7-059）に、決まっている処理の順を残す。 */
-function withRushOrder(state: GameState, order: "super_radar_first" | "self_first" | undefined): GameState {
-  if (!order || !state.pendingEffectChoice) return state;
-  return { ...state, pendingEffectChoice: { ...state.pendingEffectChoice, rushOrderDecided: order } };
+/** 「ラッシュしたとき」を実行する前に開いた窓（RK-208・XG7-059）に、出し方と、決まっている処理の順を残す。 */
+function withOnRushFrom(
+  state: GameState,
+  zone: "rush" | "battle",
+  options: { viaEffect?: boolean; fromHandRush?: boolean; rushTriggerOrder?: "super_radar_first" | "self_first" },
+): GameState {
+  if (!state.pendingEffectChoice) return state;
+  return {
+    ...state,
+    pendingEffectChoice: {
+      ...state.pendingEffectChoice,
+      onRushFrom: { zone, ...(options.viaEffect ? { viaEffect: true } : {}), ...(options.fromHandRush ? { fromHandRush: true } : {}) },
+      ...(options.rushTriggerOrder ? { rushOrderDecided: options.rushTriggerOrder } : {}),
+    },
+  };
 }
 
 /** 他のカードの「ラッシュしたとき」の誘発（ラッシュしたユニット自身の効果の選択が済むまで待てるもの）。 */
@@ -528,9 +541,12 @@ export function applyPassiveRushTriggers(
 
 // RK-208【迎撃の毒矢】の窓を見送った後に、ラッシュしたときの効果を続ける（rules/rk/rk10UnitEffects.ts runRk10OnRush）。
 // 窓を開く前に超電子レーダーとの順が決まっていれば（order）、聞き直さず、先に処理したレーダーは繰り返さない。
-setRk10OnRushRunner((state, ownerId, instanceId, phasePlayerId, suppressSelf, order, xg7Checked) => {
-  const result = applyOnRushUnitEffects(state, ownerId, instanceId, phasePlayerId, "rush", {
-    fromHandRush: true,
+setRk10OnRushRunner((state, ownerId, instanceId, window, suppressSelf, xg7Checked) => {
+  const from = window.onRushFrom;
+  const order = window.rushOrderDecided;
+  const result = applyOnRushUnitEffects(state, ownerId, instanceId, window.phasePlayerId, from?.zone ?? "rush", {
+    viaEffect: from?.viaEffect,
+    fromHandRush: from?.fromHandRush,
     craneChecked: true,
     xg7Checked,
     suppressSelfEffects: suppressSelf,

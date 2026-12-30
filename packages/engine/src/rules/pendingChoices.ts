@@ -186,7 +186,7 @@ import { isRm2ChoiceEffect, tryCompleteRm2HoldChoice, tryConfirmRm2Choice, tryRe
 import { isXg5ChoiceEffect, tryConfirmXg5Choice, tryResolveXg5Choice, trySkipXg5Choice } from "./xg5/xg5Effects";
 import { openXg5WarpOnDeckReveal } from "./xg5/xg5eEffects";
 import { isRm3ChoiceEffect, tryCompleteRm3HoldChoice, tryConfirmRm3Choice, tryResolveRm3Choice, trySkipRm3Choice } from "./rm/rm3Effects";
-import { isXg7ChoiceEffect, tryConfirmXg7Choice, tryResolveXg7Choice, trySkipXg7Choice } from "./xg7/xg7Effects";
+import { isXg7ChoiceEffect, openXg7BeforeOnRush, tryConfirmXg7Choice, tryResolveXg7Choice, trySkipXg7Choice } from "./xg7/xg7Effects";
 import { isXg3ChoiceEffect, tryCompleteXg3HoldChoice, tryConfirmXg3Choice, tryResolveXg3Choice, trySkipXg3Choice } from "./xg3/xg3Effects";
 import { isBk1ChoiceEffect, tryResolveBk1Choice, trySkipBk1Choice } from "./bk/bk1Effects";
 import { isXg1ChoiceEffect, tryCompleteXg1HoldChoice, tryConfirmXg1Choice, tryResolveXg1Choice, trySkipXg1Choice } from "./xg1/xg1Effects";
@@ -296,6 +296,7 @@ import {
   collectRushWbMWithOnRush,
   releaseWingCommand,
   scryTop3ForSagasSpear,
+  FANTASTIC_FIRE,
   triggerCopiedOnRushFromRush,
   applyMegasuringuEnemyRushSBpDebuff,
 } from "./batch06FieldEffects";
@@ -4423,6 +4424,10 @@ export function applyEffectChoiceSelect(
         );
       }
       if (pending.effectId === "fuantasuteikutekuniku") {
+        // 発動するのは選んだユニットの効果なので、相手は XG7-059【ゲームスタート……】で無効にできる（XG5-010 と同じ。atwiki/page-2277 Q2）。
+        const fired = findInZone(state.players[pending.playerId], "rush", instanceId);
+        const gated = fired && openXg7BeforeOnRush(clearChoice(state, pending.phasePlayerId), pending.playerId, instanceId, fired.card.cardId, pending.phasePlayerId, FANTASTIC_FIRE, true);
+        if (gated) return finishChoice(gated, pending, cardName(state.definitions, fired.card.cardId));
         const nextState = triggerCopiedOnRushFromRush(
           clearChoice(state, pending.phasePlayerId),
           pending.playerId,
