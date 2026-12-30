@@ -294,11 +294,25 @@ export function xg6ArkIsLarge(state: Pick<GameState, "players" | "definitions"> 
   if (!isCardId(instance.cardId, "XG6-053")) return false;
   if (!fieldOf(state.players[playerId]).some((c) => c.instanceId === instance.instanceId)) return false;
   // ガンマジン等（ほかの L があれば L）とのループで、ターンプレイヤーが相手側を優先したら L にならない（atwiki/page-1186 Q6。rules/loopPriority.ts）。
-  if (arkLargeLoopLost(state, instance.instanceId)) return false;
-  const others = [...fieldUnitsOf(state, "player1"), ...fieldUnitsOf(state, "player2")].filter((c) => c.instanceId !== instance.instanceId);
+  if (arkLargeLoopLost(state)) return false;
   // ガンマジン等の※で付けた L（rules/sizeSync.ts）は印刷サイズで見る。ほかの本来の L が
   // あればアークはどのみち L にならず、アークだけに支えられた L はこのループの優先で決まる（上の arkLargeLoopLost）。
-  return others.every((c) => (c.sizeFromSync && hasBecomesLAbility(state, c.cardId) ? sizeOf(state, { ...c, sizeOverride: undefined }) : sizeOf(state, c)) === "S");
+  return othersAllSmall(state, instance, (c) => !!c.sizeFromSync && hasBecomesLAbility(state, c.cardId));
+}
+
+/** instance 以外のユニット（両軍の場）が S ユニットだけか。asPrinted のものは、付けたサイズを外して見る。 */
+function othersAllSmall(state: Pick<GameState, "players" | "definitions">, instance: CardInstance, asPrinted: (c: CardInstance) => boolean): boolean {
+  const others = [...fieldUnitsOf(state, "player1"), ...fieldUnitsOf(state, "player2")].filter((c) => c.instanceId !== instance.instanceId);
+  return others.every((c) => sizeOf(state, asPrinted(c) ? { ...c, sizeOverride: undefined } : c) === "S");
+}
+
+/**
+ * ほかのアークが自分の※で L ユニットになっていなければ、instance が L ユニットになれるか（どのアークを L ユニットにするかの選択用）。
+ * rideLarge: ライドで L ユニットになっているアーク（※の L ではないので、S とは見ない）。
+ */
+export function xg6ArkCouldBeLarge(state: GameState, instance: CardInstance, rideLarge: (c: CardInstance) => boolean): boolean {
+  if (arkLargeLoopLost(state)) return false;
+  return othersAllSmall(state, instance, (c) => (isCardId(c.cardId, "XG6-053") ? !rideLarge(c) : !!c.sizeFromSync && hasBecomesLAbility(state, c.cardId)));
 }
 
 function xg6cFieldBpBonus(state: GameState, playerId: PlayerId, instance: CardInstance): number {

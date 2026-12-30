@@ -304,20 +304,17 @@ export function anyOtherBaseLargeUnit(state: Pick<GameState, "players" | "defini
  * アークを優先（選ぶまでも）: アークが L・相手は S。相手を優先: 相手が L（ガンマジンは BP+4000）・アークは L にならない（docs/rules R-RES-08）。
  */
 registerLoopDetector((state) => {
-  const out: LoopConflict[] = [];
-  for (const arkOwner of ["player1", "player2"] as const) {
-    for (const ark of fieldUnits(state, arkOwner).filter((c) => isSameCardIdentity(c.cardId, "XG6-053"))) {
-      if (!xg6ArkIsLarge(state, arkOwner, ark)) continue;
-      for (const pid of ["player1", "player2"] as const) {
-        for (const other of fieldUnits(state, pid)) {
-          if (other.instanceId === ark.instanceId || !becomesLargeIfAnyLarge(state, other.cardId)) continue;
-          if (zubaanSupportedWithoutArk(state, other)) continue;
-          out.push({ key: arkLargeLoopKey(ark.instanceId, other.instanceId), options: [ark.instanceId, other.instanceId], sourceCardId: "XG6-053", sourceInstanceId: ark.instanceId });
-        }
-      }
-    }
-  }
-  return out;
+  // アークが2体以上いるときは、いま L ユニットのもの（選ぶ前・相手側を優先したあとは、なれるもののうち先に並んでいるもの）が相手になる。
+  const arks = (["player1", "player2"] as const)
+    .flatMap((pid) => fieldUnits(state, pid).map((card) => ({ pid, card })))
+    .filter(({ pid, card }) => isSameCardIdentity(card.cardId, "XG6-053") && xg6ArkIsLarge(state, pid, card));
+  const ark = (arks.find(({ card }) => card.sizeOverride === "L") ?? arks[0])?.card;
+  if (!ark) return [];
+  return (["player1", "player2"] as const).flatMap((pid) =>
+    fieldUnits(state, pid)
+      .filter((other) => other.instanceId !== ark.instanceId && becomesLargeIfAnyLarge(state, other.cardId) && !zubaanSupportedWithoutArk(state, other))
+      .map((other): LoopConflict => ({ key: arkLargeLoopKey(other.instanceId), options: [ark.instanceId, other.instanceId], sourceCardId: "XG6-053", sourceInstanceId: ark.instanceId })),
+  );
 });
 
 function becomesLargeIfAnyLarge(state: Pick<GameState, "definitions">, cardId: string): boolean {
