@@ -247,6 +247,11 @@ describe("RS-092 冥王ジルフィーザ", () => {
     expect(s.pendingEffectChoice?.playerId).toBe("player1");
     expect(s.pendingEffectChoice?.validInstanceIds).toEqual(expect.arrayContaining(["super_radar", "RS-092:zil"]));
     s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: first });
+    if (first === "super_radar") {
+      // 戻すカードは持ち主が選ぶ（atwiki/page-362「1枚選んで手札に戻す」）。
+      expect(s.pendingEffectChoice?.effectId).toBe("super_radar_return");
+      s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "TST-P:pw3" });
+    }
     return settle(s);
   }
 
@@ -254,6 +259,7 @@ describe("RS-092 冥王ジルフィーザ", () => {
   it("RS-092: 公式Q&A — 超電子レーダーを先に処理すると、手札に戻したパワーも天の災でパワーゾーンに置かれる（出典: grnrngr/faq-card-2 RS-092 Q1）", () => {
     const s = zilWithRadar("super_radar");
     expect(s.players.player1.hand).toHaveLength(0);
+    expect(zoneOf(s, "player1", "TST-P:pw3")).toBe("power");
     expect(zoneOf(s, "player1", "TST-OP:myhand")).toBe("power");
     expect(s.players.player1.power).toHaveLength(2);
   });

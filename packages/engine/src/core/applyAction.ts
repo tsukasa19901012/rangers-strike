@@ -93,7 +93,7 @@ import {
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
 import { openReorderEnemyBattle } from "../rules/legend1/set6NamedEffectsB";
-import { syncConditionalSizes } from "../rules/sizeSync";
+import { rideEntryView, settleUnitSizes, syncConditionalSizes, withRide } from "../rules/sizeSync";
 import { beginBattlePhase, resumeBattlePhaseStart } from "../rules/battlePhaseStart";
 import { openBlueMoonSlash, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
@@ -1416,7 +1416,8 @@ function applyActionWithRng(
     result = { ...result, state: { ...result.state, definitions: state.definitions } };
   }
   // ルール: R-ZONE-04, R-HOLD-02 — エリアを離れたカードの付加情報はどの経路で移動しても消える。
-  let next = clearRegisterHoldOffField(result.state);
+  // 条件つきのサイズ（「Lユニットがあれば、これはLユニットになる」等）は、このあとの誘発・選択の処理より先に、いまの盤面に合わせる。
+  let next = settleUnitSizes(clearRegisterHoldOffField(result.state));
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
   next = dropRk9HachiMarksOffField(dropUnitTurnMarksOffField(next));
   // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
@@ -3200,14 +3201,14 @@ function applyActionCore(
       if (sakanamaru) return ok(sakanamaru, buildSimpleLogEntry(playerId, "battle_entry_reaction_pending"));
 
       // ライドして出るときは、ライドした状態で出られるかを判定する（例: RS-290 の対象外になる。atwiki/page-474 Q3）。
-      const enteringCard = action.vehicleInstanceId
-        ? { ...found.card, mountedOnInstanceId: action.vehicleInstanceId }
-        : found.card;
-      if (!canMoveUnitToBattle(state, playerId, enteringCard, "rush")) {
+      const entering = action.vehicleInstanceId
+        ? rideEntryView(state, playerId, found.card, action.vehicleInstanceId)
+        : { state, unit: found.card };
+      if (!canMoveUnitToBattle(entering.state, playerId, entering.unit, "rush")) {
         return fail("cannot_enter_battle");
       }
 
-      const entryHoldsRequired = requiredBattleEntryHolds(state, playerId, found.card);
+      const entryHoldsRequired = requiredBattleEntryHolds(entering.state, playerId, entering.unit);
       if (
         entryHoldsRequired > 0 &&
         countHeldCommands(player) < entryHoldsRequired
@@ -3228,7 +3229,7 @@ function applyActionCore(
       const battleBeforeEnter = [...nextPlayer.battle];
       let battleCard = found.card;
       if (action.rideOff && found.card.mountedOnInstanceId) {
-        battleCard = { ...battleCard, mountedOnInstanceId: undefined };
+        battleCard = withRide(state, playerId, battleCard, undefined);
       } else if (
         !found.card.mountedOnInstanceId &&
         action.vehicleInstanceId
@@ -3243,13 +3244,7 @@ function applyActionCore(
         ) {
           return fail("illegal_action");
         }
-        battleCard = {
-          ...found.card,
-          mountedOnInstanceId: action.vehicleInstanceId,
-        };
-        if (!canMoveUnitToBattle(state, playerId, battleCard, "rush")) {
-          return fail("cannot_enter_battle");
-        }
+        battleCard = withRide(state, playerId, found.card, action.vehicleInstanceId);
         // RS-381 ガレオパルサー「自軍コマンドを1つホールドすれば、ＲＣを持っていなくてもライドできる」（atwiki/page-522）。
         const vehicleCard = findInZone(player, "rush", action.vehicleInstanceId)?.card;
         if (vehicleCard && rideNeedsCommandHold(state, found.card, vehicleCard.cardId)) {
@@ -4549,13 +4544,18 @@ function applyActionCore(
         const rider = nextPlayer.battle[idx]!;
         const battle = [...nextPlayer.battle];
         // ライドオフで RC を発動したとみなす（atwiki/page-819 RS-497 Q2。XG1-096 の※等が参照する）。
-        const unmounted = { ...rider, mountedOnInstanceId: undefined, activatedNcEffects: [...(rider.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] };
+        let unmounted: CardInstance = { ...withRide(state, playerId, rider, undefined), activatedNcEffects: [...(rider.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] };
         battle[idx] = unmounted;
         nextPlayer = { ...nextPlayer, battle };
         if (cardHasGrantKeyword(rider.cardId, "no_strike_after_rideoff")) {
           nextPlayer = applyNoStrikeAfterRideOff(nextPlayer, rider.instanceId);
         }
         nextState = { ...nextState, ...updatePlayer(nextState, playerId, nextPlayer) };
+        // ライドオフでサイズが戻ったら（RS-527 バルジオン）、場のサイズを合わせてから RC・「ライドオフしたとき」を発動する。
+        if (unmounted.sizeOverride !== rider.sizeOverride) {
+          nextState = settleUnitSizes(nextState);
+          unmounted = nextState.players[playerId].battle.find((c) => c.instanceId === pending.instanceId) ?? unmounted;
+        }
         const rc = resolveRidingComboOnRideOff(nextState, playerId, unmounted);
         rideOffRcFired = rc.logs.length > 0;
         nextState = {

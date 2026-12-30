@@ -572,7 +572,7 @@ export function trySet9COnUnitRushed(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): GameState {
-  if (state.phase !== "rush" || phasePlayerId !== rusherPlayerId || state.activePlayer !== rusherPlayerId) return state;
+  if (state.phase !== "rush" || phasePlayerId !== rusherPlayerId || turnPlayerOf(state) !== rusherPlayerId) return state;
   const rusher = state.players[rusherPlayerId];
   const cannons = [...rusher.rush, ...rusher.battle].filter((c) => c.cardId === "RS-656" && c.instanceId !== rushedInstanceId);
   if (cannons.length === 0) return state;

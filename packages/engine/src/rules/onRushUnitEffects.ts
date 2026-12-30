@@ -1,3 +1,4 @@
+import { settleUnitSizes } from "./sizeSync";
 import { isRushReplacingCard, isRushReplacingChoice } from "./rushedUnitView";
 import { openXg1cMantisOnEnemyRush } from "./xg1/xg1cEffects";
 import { applyXg2OnUnitRushed } from "./xg2/xg2Effects";
@@ -128,6 +129,8 @@ export function applyOnRushUnitEffects(
     viaEffect?: boolean;
     /** RS-124 超電子レーダーと自身の「ラッシュしたとき」の処理順（ターンプレイヤーが選んだ結果）。 */
     rushTriggerOrder?: "super_radar_first" | "self_first";
+    /** 先に処理する超電子レーダーを処理し終えた（戻すカードを選び終えた後の、自身の効果の続き）。 */
+    superRadarDone?: boolean;
     /** 「ラッシュされたとき」の誘発（RS-318）もここで処理する（「ラッシュされたとき」の窓を開かない置き換え用）。 */
     includePassiveRushTriggers?: boolean;
     /** 手札からラッシュされた（RK-208【迎撃の毒矢】の「手札からラッシュされたとき」）。 */
@@ -136,6 +139,8 @@ export function applyOnRushUnitEffects(
     craneChecked?: boolean;
   } = {},
 ): { state: GameState; logs: string[] } {
+  // モーフ・置き換え・効果など、どの出し方でもここを通る。出たことで変わったサイズを「ラッシュしたとき」の前に合わせる（rules/sizeSync.ts）。
+  state = settleUnitSizes(state);
   // ルール: R-RUSH-24 — 「このとき出したユニットの効果は発動しない」は、そのユニット自身の
   // 「ラッシュしたとき」の効果だけを止める（他のカードの「ラッシュしたとき」は発動する）。
   const owner = state.players[ownerPlayerId];
@@ -175,13 +180,16 @@ export function applyOnRushUnitEffects(
       logs: [],
     };
   }
-  if (options.rushTriggerOrder === "super_radar_first") {
-    // 自身の効果を続けて処理するので、ここでは選択を開かない（先頭のオモテ向きカードから戻す）。
-    const radarFirst = applySuperRadarOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId, {
-      allowChoice: false,
-    });
+  if (options.rushTriggerOrder === "super_radar_first" && !options.superRadarDone) {
+    const radarFirst = applySuperRadarOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
     nextState = radarFirst.state;
     logs.push(...radarFirst.logs);
+    if (nextState.pendingEffectChoice) {
+      // 戻すカードを持ち主が選び終えてから、自身の効果を続ける（2026-12-29 報告: デモストをパワーゾーンから
+      // ラッシュすると、どちらの順でも戻すカードを選べず、先頭のカードが戻っていた）。
+      const ctx: OtherRushContext = { ownerPlayerId, instanceId, cardId: found.card.cardId, phasePlayerId, viaEffect: options.viaEffect === true };
+      return { state: deferOtherRushSteps(nextState, ctx, zone, ["self_effects"]), logs };
+    }
     nextState = cut(nextState);
   }
 
@@ -341,7 +349,8 @@ export function applyOnRushUnitEffects(
     nextState = cut(nextState);
   }
 
-  // RS-124 超電子レーダー（「ラッシュしたとき」。戻すパワーを持ち主が選ぶ選択を開くことがあるので最後に処理する）。
+  // RS-124 超電子レーダー（「ラッシュしたとき」。戻すパワーを持ち主が選ぶ選択を開くことがあるので最後に処理する。
+  // 自身の効果などの選択が開いていれば、それを終えてから処理する）。
   if (options.rushTriggerOrder !== "super_radar_first" && !replacing) {
     const radar = applySuperRadarOnRush(nextState, ownerPlayerId, instanceId, phasePlayerId);
     nextState = radar.state;
@@ -364,7 +373,7 @@ export function applyOnRushUnitEffects(
 }
 
 /** 他のカードの「ラッシュしたとき」の誘発（ラッシュしたユニット自身の効果の選択が済むまで待てるもの）。 */
-export type OtherRushStep = "ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a" | "vrv_master" | "moto_sharian" | "super_radar";
+export type OtherRushStep = "ally_return" | "ride_raptor" | "bandora" | "zubazuban" | "set7a" | "vrv_master" | "moto_sharian" | "super_radar" | "super_radar_rushed" | "self_effects";
 type OtherRushContext = { ownerPlayerId: PlayerId; instanceId: string; cardId: string; phasePlayerId: PlayerId; viaEffect: boolean };
 
 /** RS-180 ライドラプターは「自軍コマンドをホールドして」ラッシュしたときだけ（効果ラッシュでは発動しない）。 */
@@ -372,7 +381,7 @@ function otherRushStepApplies(step: OtherRushStep, ctx: OtherRushContext): boole
   return !(step === "ride_raptor" && ctx.viaEffect);
 }
 
-function runOtherRushStep(state: GameState, step: OtherRushStep, ctx: OtherRushContext): { state: GameState; logs: string[] } {
+function runOtherRushStep(state: GameState, step: OtherRushStep, ctx: OtherRushContext, zone: "rush" | "battle" = "rush"): { state: GameState; logs: string[] } {
   if (!otherRushStepApplies(step, ctx)) return { state, logs: [] };
   switch (step) {
     case "ally_return":
@@ -389,6 +398,15 @@ function runOtherRushStep(state: GameState, step: OtherRushStep, ctx: OtherRushC
       return { state: openRm2MotoSharian(state, ctx.ownerPlayerId, ctx.instanceId), logs: [] };
     case "super_radar":
       return applySuperRadarOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId);
+    case "super_radar_rushed":
+      return applySuperRadarOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId, { alreadyRushed: true });
+    case "self_effects":
+      // 超電子レーダーを先に処理したあとの、ラッシュしたユニット自身の「ラッシュしたとき」から先。
+      return applyOnRushUnitEffects(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId, zone, {
+        viaEffect: ctx.viaEffect,
+        rushTriggerOrder: "super_radar_first",
+        superRadarDone: true,
+      });
     case "set7a":
       return { state: applySet7AOnRush(state, ctx.ownerPlayerId, ctx.instanceId, ctx.phasePlayerId), logs: [] };
   }
@@ -450,7 +468,7 @@ export function runDeferredOtherRushSteps(
       };
       break;
     }
-    const r = runOtherRushStep(next, steps[i]!, ctx);
+    const r = runOtherRushStep(next, steps[i]!, ctx, entry.otherRushSteps.zone);
     next = r.state;
     logs.push(...r.logs);
   }
@@ -467,6 +485,8 @@ export function applyPassiveRushTriggers(
   rushedInstanceId: string,
   phasePlayerId: PlayerId,
 ): { state: GameState; logs: string[] } {
+  // 「ラッシュしたとき」の効果で変わったサイズを、「ラッシュされたとき」の前に合わせる。
+  state = settleUnitSizes(state);
   // RS-656【オールスターアルティメットバスター】: 自軍ユニットをラッシュしたとき（rules/legend1/set9NamedEffectsC.ts）。
   state = trySet9COnUnitRushed(state, rusherPlayerId, rushedInstanceId, phasePlayerId);
   // RM-007 世界忍者戦（自軍ラッシュフェイズ中、自軍ユニットをラッシュしたとき。rules/rm/rm1Effects.ts）。

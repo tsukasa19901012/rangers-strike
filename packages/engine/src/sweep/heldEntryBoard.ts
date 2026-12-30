@@ -4,6 +4,7 @@
  */
 import { applyAction } from "../core/applyAction";
 import { getLegalActions } from "../core/legalActions";
+import { settleUnitSizes } from "../rules/sizeSync";
 import type { GameAction } from "../types/actions";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../types/game";
 import { all, base, plainUnits, real } from "./rushBoard";
@@ -22,7 +23,10 @@ const other = (p: PlayerId): PlayerId => (p === "player1" ? "player2" : "player1
 
 export type Side = Partial<Pick<PlayerState, "hand" | "rush" | "battle" | "command" | "power" | "operation" | "discard" | "deck">>;
 
-/** seat のターンの盤面（active を渡せばそのプレイヤーのターン）。書かなかったゾーンは空、パワーは 6 枚、山札は 20 枚。 */
+/**
+ * seat のターンの盤面（active を渡せばそのプレイヤーのターン）。書かなかったゾーンは空、パワーは 6 枚、山札は 20 枚。
+ * 条件で変わるサイズは合わせ終わった盤面にする（対戦中は1手ごとに合っている。XG6-053 アークは、ラッシュエリアにいる時点で L ユニット）。
+ */
 export function boardOf(seat: PlayerId, own: Side, enemy: Side, options: { phase?: GameState["phase"]; enemyTurn?: boolean } = {}): GameState {
   const side = (id: PlayerId, tag: string, z: Side): PlayerState => ({
     ...base.players[id],
@@ -38,14 +42,14 @@ export function boardOf(seat: PlayerId, own: Side, enemy: Side, options: { phase
     hasChargedThisTurn: true,
     ...z,
   });
-  return {
+  return settleUnitSizes({
     ...base,
     turn: 5,
     phase: options.phase ?? "battle",
     activePlayer: options.enemyTurn ? other(seat) : seat,
     log: [],
     players: { [seat]: side(seat, "m", own), [other(seat)]: side(other(seat), "e", enemy) } as GameState["players"],
-  };
+  });
 }
 
 export function step(s: GameState, a: GameAction): GameState {

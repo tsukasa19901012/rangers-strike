@@ -10,6 +10,7 @@
  * - 出方: そのまま・コンビネーション（文面が名指しする相手から）・RK-323 マシンキバーにライドして・RK-109 ギルスレイダー（ライドするとリリース）
  */
 import { describe, expect, it } from "vitest";
+import { unitSizeOf } from "../core/catalog";
 import type { GameState, PlayerId } from "../types/game";
 import { SEATS, WAKE, all, answers, boardOf, card, enterBattle, held, idOf, isWake, plain, real, sUnits, settle, signature, skipOf, step, toNextChoice } from "./heldEntryBoard";
 
@@ -83,6 +84,16 @@ const ENTRY_COSTS = new Set(["RK-167", "RS-242"]);
 /** 同じ結果にならなくて正しいもの: ホールド状態で出たときにしか選べない効果がある。 */
 const READS_OWN_HELD = new Set(["XG2-062", "XG4-075"]);
 
+/**
+ * ウエイクアップ！は「ホールド状態の自軍Sユニットがバトルエリアに出たとき」なので、条件で S ユニットでなくなっているユニットには使えない。
+ * XG6-053 アーク「※これ以外のユニットがSユニットだけなら、これはLユニットになり」は、この盤面ではラッシュエリアにいる時点で L ユニット。
+ */
+const NOT_SMALL_NOW = new Set(["XG6-053"]);
+const sizeNow = (s: GameState, seat: PlayerId) => {
+  const me = [...s.players[seat].battle, ...s.players[seat].rush].find((c) => c.instanceId === "me");
+  return me && unitSizeOf(s.definitions, me);
+};
+
 /** RC を持つユニットと「魔皇力」のユニット（キバたち）がライドできるマシンキバー。出たときの効果は無い。 */
 const vehicle = "RK-323";
 
@@ -112,6 +123,12 @@ describe.each(SEATS)("ホールド状態で出て、ウエイクアップ！で�
       const woken = enter({ held: true, wake: true });
       if (!woken) continue;
       entered++;
+      const large = sizeNow(woken, seat) === "L";
+      if (large !== NOT_SMALL_NOW.has(d.id)) failures.push(`${d.id} ${d.name}: 出たときのサイズが想定と違う（${sizeNow(woken, seat)}）`);
+      if (large) {
+        if (settle(woken, (now) => answers(now)[0]).opened.some(isWake)) failures.push(`${d.id} ${d.name}: Lユニットなのにウエイクアップ！が開いた`);
+        continue;
+      }
       if (!ENTRY_COSTS.has(d.id)) {
         const missed = pathWithoutWake(woken, { n: 300 });
         if (missed) failures.push(`${d.id} ${d.name}: ウエイクアップ！が開かない（${missed.join(" → ")}）`);
@@ -146,5 +163,23 @@ describe.each(SEATS)("ホールド状態で出て、ウエイクアップ！で�
     }
     expect(failures).toEqual([]);
     expect(entered).toBeGreaterThan(20);
+  });
+});
+
+describe("XG6-053 仮面ライダーアークとウエイクアップ！", () => {
+  const medium = all.find((d) => real(d) && d.type === "unit" && d.size === "M" && !d.text)!;
+  it.each([
+    ["ほかが S ユニットだけなら L ユニットなので、リリースできない", false],
+    ["M ユニットがいれば S ユニットのままなので、リリースできる", true],
+  ])("%s", (_, withMedium) => {
+    const start = boardOf(
+      "player1",
+      { rush: [card("XG6-053", "me", held(true)), card(plain(2), "ally")], operation: [card(WAKE, "wake")] },
+      { battle: [card(plain(5), "e3")], rush: withMedium ? [card(medium.id, "m")] : [] },
+    );
+    const done = settle(enterBattle(start, "me")!, (now, p) => (isWake(p) ? answers(now).find((a) => idOf(a) === "ally") : answers(now)[0]));
+    expect(done.opened.some(isWake)).toBe(withMedium);
+    expect(!!done.state.players.player1.battle.find((c) => c.instanceId === "me")!.commandHeld).toBe(!withMedium);
+    expect(sizeNow(done.state, "player1")).toBe(withMedium ? "S" : "L");
   });
 });

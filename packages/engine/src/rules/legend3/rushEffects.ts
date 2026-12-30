@@ -91,7 +91,6 @@ export function isSuperRadarActive(state: GameState): boolean {
   );
 }
 
-/** RS-124: Sラッシュ → 所有者がダメージ以外のパワーカード1枚を手札へ戻す。 */
 /** RS-124 超電子レーダーがこのラッシュで実際に処理されるか（S ユニットで、ダメージ以外のパワーがある）。 */
 export function superRadarAppliesOnRush(
   state: GameState,
@@ -142,19 +141,48 @@ export function resolveSubmergePick(
 
 export const SUPER_RADAR_RETURN_EFFECT_ID = "super_radar_return";
 
+/** 超電子レーダーの処理を予約する。同じユニットの先に予約した「ラッシュしたとき」の後、「ラッシュされたとき」の窓より前。 */
+function deferSuperRadar(state: GameState, rusherPlayerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): GameState {
+  const queue = state.effectRushTriggerQueue ?? [];
+  let at = 0;
+  while (at < queue.length && queue[at]!.otherRushSteps && queue[at]!.instanceId === instanceId) at += 1;
+  const found = findRushedUnit(state.players[rusherPlayerId], instanceId);
+  return {
+    ...state,
+    effectRushTriggerQueue: [
+      ...queue.slice(0, at),
+      {
+        rusherPlayerId,
+        instanceId,
+        phasePlayerId,
+        otherRushSteps: { steps: ["super_radar_rushed"], cardId: found?.card.cardId ?? "", zone: "rush", viaEffect: true },
+      },
+      ...queue.slice(at),
+    ],
+  };
+}
+
+/**
+ * RS-124: Sラッシュ → そのユニットの持ち主が、ダメージ以外のパワーカードを選んで手札へ戻す。
+ * ほかの選択・ダメージの支払いが開いていれば、それが済んでから処理する（effectRushTriggerQueue に予約する）。
+ * `alreadyRushed` は予約した分の続き。S ユニットをラッシュしたことは確かめてあるので、待つ間にそのユニットが
+ * 自身の効果（XG7-003 ゴーカイレッドの置き換え等）で場を離れていても処理する。
+ */
 export function applySuperRadarOnRush(
   state: GameState,
   rusherPlayerId: PlayerId,
   rushedInstanceId: string,
   phasePlayerId: PlayerId = state.activePlayer,
-  options: { allowChoice?: boolean } = {},
+  options: { alreadyRushed?: boolean } = {},
 ): NamedEffectOutcome {
   if (!isSuperRadarActive(state)) return { state, logs: [] };
 
   const rusher = state.players[rusherPlayerId];
-  const found = findRushedUnit(rusher, rushedInstanceId);
-  if (!found || !isSmallUnitOnField(state, found.card)) {
+  if (!options.alreadyRushed && !superRadarAppliesOnRush(state, rusherPlayerId, rushedInstanceId)) {
     return { state, logs: [] };
+  }
+  if (state.pendingEffectChoice || state.pendingDamagePayment || state.pendingLeave) {
+    return { state: deferSuperRadar(state, rusherPlayerId, rushedInstanceId, phasePlayerId), logs: [] };
   }
 
   // ルール: R-TIME-05 — 同名カードはそれぞれ発動する（アドベンチャーの QA: 両プレイヤーが1枚ずつ
@@ -173,9 +201,9 @@ export function applySuperRadarOnRush(
   const logs = Array.from({ length: returnCount }, radarLog);
 
   // atwiki/page-362「1枚選んで手札に戻す」— 選ぶのはユニットの持ち主。
-  // 選ぶ余地があり（候補が戻す枚数より多い）、ほかの選択が開いていなければ選ばせる
-  // （開いていれば先頭から戻す）。2回発動のときは2枚まとめて選ぶ（間に挟まる処理はない）。
-  if (faceUpIds.length > returnCount && options.allowChoice !== false && !state.pendingEffectChoice) {
+  // 選ぶ余地があれば（候補が戻す枚数より多ければ）必ず選ばせる。
+  // 2回発動のときは2枚まとめて選ぶ（間に挟まる処理はない）。
+  if (faceUpIds.length > returnCount) {
     const withChoice = startSelectUnitChoice(state, {
       playerId: rusherPlayerId,
       effectId: SUPER_RADAR_RETURN_EFFECT_ID,
