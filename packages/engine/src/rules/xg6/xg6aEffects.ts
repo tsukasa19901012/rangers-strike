@@ -30,6 +30,7 @@ import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
+import { rushIntoBattleArea } from "../../events/emitUnitRushed";
 import { deferFieldLeaveForStay } from "../fieldLeaveQueue";
 import { openEffectChoice } from "../pendingChoices";
 import { registerZoneChoiceRefresher } from "../choiceRefreshers";
@@ -578,17 +579,9 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
   }));
   next = patchDeferredAttack(next, (b) => ({ ...b, defenderInstanceId: kaiserId }));
   next = addXg6Mark(next, { key: "XG6-005", playerId, instanceId: kaiserId });
-  // 置き換えもラッシュとして扱う（「ラッシュしたとき」1枚ドロー）。
-  const fx = tryResolveDslTriggeredEffects({
-    state: next,
-    cardId: kaiser.cardId,
-    instanceId: kaiserId,
-    playerId,
-    phasePlayerId: pending.phasePlayerId,
-    triggerType: "on_rush",
-    logAction: "on_rush",
-  });
-  next = fx.logs.length > 0 ? { ...fx.state, log: [...fx.state.log, ...fx.logs] } : fx.state;
+  // 置き換えもラッシュとして扱う（「ラッシュしたとき」1枚ドロー。超電子レーダー等、ほかのカードの「ラッシュしたとき」も）。
+  const rushed = rushIntoBattleArea(next, playerId, kaiserId, pending.phasePlayerId);
+  next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
   // バトルエリアに出たとき（魔法剣キングカリバー等）は、バトルの前に開く（バトルで撃破されても出たことは変わらない）。
   next = openXg5BattleEntryEffects(next, playerId, [kaiserId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-005", `${SHOWTIME}:swap`) };
