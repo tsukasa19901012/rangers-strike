@@ -22,7 +22,6 @@ import { fusionMaterialAliasNames, fusionMaterialAliasRequiresNoOwnL, isSameCard
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
 import { canPlayOperationExceptCommandHold, cardName, effectiveBp, effectiveCommandCategories, getDefinition, parsePowerCost, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
 import { opponent, turnPlayerOf } from "../../core/helpers";
-import { registerWaitingChoiceRefresher } from "../choiceRefreshers";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { hasNameOrAlias, sameCardName } from "../../core/cardNames";
