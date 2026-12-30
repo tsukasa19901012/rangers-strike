@@ -192,6 +192,16 @@ function withIcyPhantomsFor(state: GameState, viewer: PlayerId): GameState {
   return players === state.players ? state : { ...state, players };
 }
 
+/**
+ * 捨札にする常駐を選ぶ間（rules/residentDiscardPick.ts・rules/residentByEffect.ts）の、これから置く常駐のカード番号。
+ * まだ手札や山札にあるが、使う（置く）と決めたカードなので相手にも分かる。
+ */
+function placingResidentCardId(state: GameState, known: Map<string, CardInstance>): string | undefined {
+  const choice = state.pendingEffectChoice;
+  if (!choice?.residentPlaceMeta) return undefined;
+  return known.get(choice.residentPlaceMeta.incomingInstanceId)?.cardId;
+}
+
 /** 見えるカードのカード番号（ログを伏せるときに使う）。 */
 export function visibleCardIds(state: GameState, viewer: PlayerId): Set<string> {
   const known = collectInstances(state);
@@ -201,6 +211,8 @@ export function visibleCardIds(state: GameState, viewer: PlayerId): Set<string> 
     if (card) cardIds.add(card.cardId);
   }
   for (const notice of revealNotices(state)) if (noticeVisibleTo(notice, viewer)) for (const card of notice.cards) cardIds.add(card.cardId);
+  const placing = placingResidentCardId(state, known);
+  if (placing) cardIds.add(placing);
   return cardIds;
 }
 
@@ -466,6 +478,8 @@ export function redactNewLogLines(before: GameState, after: GameState, viewer: P
     else if (theirs.has(id)) heldByThem.add(card.cardId);
   }
   for (const cardId of heldByThem) if (!movedByMe.has(cardId)) sensitive.add(cardId);
+  const placing = placingResidentCardId(after, cards);
+  if (placing) sensitive.delete(placing);
   // このプレイヤーだけに見せた記録（RevealNotice.onlyFor。RS-183 で自分の手札から選ばれたカード）は、同じ名前のカードが山札に
   // 残っていても伏せない。
   const shownBefore = before.lastReveal?.seq ?? 0;

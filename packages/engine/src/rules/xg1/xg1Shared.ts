@@ -108,15 +108,8 @@ export function fieldUnitToCommandReleased(state: GameState, ownerId: PlayerId, 
   return patchPlayer(next, ownerId, (p) => ({ ...p, command: p.command.map((c) => (c.instanceId === instanceId ? { ...c, commandHeld: false } : c)) }));
 }
 
-/** 常駐置き場のカード（置かれた常駐と、常駐に重ねたカード。ウラ向きのものも）。parent は重ねた先の常駐。 */
-export function residentZoneCards(state: GameState, ownerId: PlayerId): Array<{ card: CardInstance; parent?: string }> {
-  const out: Array<{ card: CardInstance; parent?: string }> = [];
-  for (const op of state.players[ownerId].operation) {
-    out.push({ card: op });
-    for (const s of op.stackedCards ?? []) out.push({ card: s, parent: op.instanceId });
-  }
-  return out;
-}
+/** 常駐置き場のカード（重ねたカードも。rules/residentZone.ts）。 */
+export { residentZoneCards } from "../residentZone";
 
 /** このターンの記録（kind "rule"・scope "turn"、payload に instanceId）を付ける。 */
 export function addTurnMark(state: GameState, playerId: PlayerId, ruleId: string, sourceCardId: string, instanceId: string): GameState {

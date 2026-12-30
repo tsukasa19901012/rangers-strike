@@ -40,7 +40,7 @@ import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
 import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { namesWithAliases, sameCardName } from "../../core/cardNames";
 import { rk1IsSmallNow, rk1ZoneCardFeatures } from "./rk1Features";
-import { rk1ResidentLeaving } from "./rk1NamedEffects";
+import { residentZoneIds, takeFromResidentZone } from "../residentZone";
 import { powerCostOf } from "../fieldUnitPowerCost";
 import { battleNeighbors } from "../battleLine";
 import { isUnitNow } from "../unitNow";
@@ -551,7 +551,8 @@ export function tryRk8BattleToRush(state: GameState, playerId: PlayerId, card: C
     return openOrQueue(state, gateReveal({ ...base(ctx, "RK-156"), effectId: DENBIRD_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true }, true));
   }
   if (isSameCardIdentity(card.cardId, "RK-157")) {
-    const ids = p.operation.map((c) => c.instanceId);
+    // 常駐に重ねたカード（ウラ向きも）も常駐置き場のカード（rules/residentZone.ts）。
+    const ids = residentZoneIds(state, playerId);
     if (ids.length === 0) return state;
     return openOrQueue(state, { ...base(ctx, "RK-157"), effectId: BAT_IMAGIN_EFFECT_ID, kind: "select_unit", validInstanceIds: ids, selectCount: 1, optional: true });
   }
@@ -588,16 +589,9 @@ CHOICE_SKIPPERS[DENBIRD_EFFECT_ID] = (state, playerId) =>
 
 CHOICE_RESOLVERS[BAT_IMAGIN_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const card = state.players[playerId].operation.find((c) => c.instanceId === instanceId);
-  if (!card) return { error: "invalid_target" };
-  const leaving = rk1ResidentLeaving(card);
-  const stacked = (card.stackedCards ?? []).map(stripForZone);
-  const next = patchPlayer(close(state, pending), playerId, (p) => ({
-    ...p,
-    operation: p.operation.filter((c) => c.instanceId !== instanceId),
-    hand: [...p.hand, stripForZone(card), ...(leaving ? leaving.toHand : [])],
-    discard: leaving ? p.discard : [...p.discard, ...stacked],
-  }));
+  const taken = takeFromResidentZone(close(state, pending), playerId, instanceId, "hand");
+  if (!taken) return { error: "invalid_target" };
+  const { state: next, card } = taken;
   return { state: proceed(next, pending), log: logFor(state, playerId, "RK-157", `${BAT_IMAGIN_EFFECT_ID}:${card.faceDown ? "face_down" : cardName(state.definitions, card.cardId)}`) };
 };
 CHOICE_SKIPPERS[BAT_IMAGIN_EFFECT_ID] = simpleSkip();
