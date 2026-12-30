@@ -90,19 +90,28 @@ export function recordLoopPriority(state: GameState, key: string, winnerId: stri
 /**
  * XG6-053 仮面ライダーアーク（※これ以外のユニットが S ユニットだけなら L）と、「自分か相手のLユニットがあれば、これはLユニットになる」
  * ユニット（RS-558 ガンマジン・RS-420・RS-454）のループの組の ID（atwiki/page-1186 Q6。rules/legend1/set8NamedEffectsB.ts）。
+ * アークが2体いても、相手側を優先したらどのアークも L ユニットにならないので、組はアークでない側ごとに1つ。
  */
-export function arkLargeLoopKey(arkInstanceId: string, otherInstanceId: string): string {
-  return `xg6053_large:${arkInstanceId}:${otherInstanceId}`;
+export function arkLargeLoopKey(otherInstanceId: string): string {
+  return `xg6053_large:${otherInstanceId}`;
 }
 
+/**
+ * XG6-053 仮面ライダーアークが2体以上同時に「これ以外のユニットがSユニットだけなら、これはLユニットになり」を満たしたとき、どれを L ユニットに
+ * するかの選択の ID（atwiki/page-2308 Q1「ターンプレイヤーの任意の選択で1体目の…テキストを解決します」）。ループではないが、互いの条件を
+ * 崩し合う継続効果のうち1つをターンプレイヤーが選ぶ点が同じなので、同じ仕組みで選ばせる。選ぶ組は state.arkLargeChoice（rules/sizeSync.ts）。
+ */
+export const ARK_LARGE_CHOICE_KEY = "xg6053_which_large";
+registerLoopDetector((state) =>
+  (state.arkLargeChoice?.length ?? 0) >= 2 ? [{ key: ARK_LARGE_CHOICE_KEY, options: state.arkLargeChoice!, sourceCardId: "XG6-053" }] : [],
+);
+
 /** アークとのループで、アークでない側（ガンマジン等）が優先されている組があるか。 */
-export function arkLargeLoopLost(state: Partial<Pick<GameState, "loopPriority">>, arkInstanceId: string): boolean {
-  const prefix = `xg6053_large:${arkInstanceId}:`;
-  return Object.entries(state.loopPriority ?? {}).some(([k, v]) => k.startsWith(prefix) && v !== arkInstanceId);
+export function arkLargeLoopLost(state: Partial<Pick<GameState, "loopPriority">>): boolean {
+  return Object.entries(state.loopPriority ?? {}).some(([k, v]) => k === arkLargeLoopKey(v));
 }
 
 /** アークとのループで、otherInstanceId（ガンマジン等）が優先されているか。 */
 export function arkLargeLoopWonBy(state: Partial<Pick<GameState, "loopPriority">>, otherInstanceId: string): boolean {
-  const suffix = `:${otherInstanceId}`;
-  return Object.entries(state.loopPriority ?? {}).some(([k, v]) => k.startsWith("xg6053_large:") && k.endsWith(suffix) && v === otherInstanceId);
+  return loopWinner(state, arkLargeLoopKey(otherInstanceId)) === otherInstanceId;
 }

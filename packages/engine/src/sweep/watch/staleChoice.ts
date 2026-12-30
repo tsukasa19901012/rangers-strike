@@ -9,8 +9,16 @@ const CARD_PICK = /^(select_unit|select_unit_step|select_units_bp_budget|select_
 const ZONES = ["rush", "battle", "command", "hand", "power", "discard", "deck", "operation"] as const;
 type Zone = (typeof ZONES)[number];
 
-function where(s: GameState, id: string): { pid: PlayerId; zone: Zone } | null {
-  for (const pid of ["player1", "player2"] as const) for (const zone of ZONES) if (s.players[pid][zone].some((c) => c.instanceId === id)) return { pid, zone };
+/** 候補のカードがある所。host はカードを重ねている常駐・ユニット（重ねたカードのとき）。 */
+function where(s: GameState, id: string): { pid: PlayerId; zone: Zone; host?: string } | null {
+  for (const pid of ["player1", "player2"] as const) {
+    for (const zone of ZONES) {
+      for (const c of s.players[pid][zone]) {
+        if (c.instanceId === id) return { pid, zone };
+        if (c.stackedCards?.some((x) => x.instanceId === id)) return { pid, zone, host: c.instanceId };
+      }
+    }
+  }
   return null;
 }
 
@@ -28,7 +36,7 @@ const watcher = (c: PendingEffectChoice): PendingEffectChoice => ({
 });
 
 /** 合格なら null、不合格なら理由。調べられない選択（候補が 2 枚未満等）は "skip"。 */
-function examine(s: GameState): string | null | "skip" {
+export function examine(s: GameState): string | null | "skip" {
   const c = s.pendingEffectChoice!;
   if (!CARD_PICK.test(c.kind)) return "skip";
   const cards = c.validInstanceIds.filter((id) => id !== c.sourceInstanceId && where(s, id));
@@ -40,8 +48,11 @@ function examine(s: GameState): string | null | "skip" {
   let w = stampWaitingChoices({ ...s, pendingEffectChoice: watcher(c), activePlayer: "player1" });
   // 待っている間に、候補の1枚が別のゾーンへ移る。
   const p = w.players[from.pid];
-  const card = p[from.zone].find((x) => x.instanceId === moved)!;
-  w = { ...w, players: { ...w.players, [from.pid]: { ...p, [from.zone]: p[from.zone].filter((x) => x !== card), [to]: [...p[to], card] } } };
+  const card = from.host ? p[from.zone].find((x) => x.instanceId === from.host)!.stackedCards!.find((x) => x.instanceId === moved)! : p[from.zone].find((x) => x.instanceId === moved)!;
+  const left = from.host
+    ? p[from.zone].map((x) => (x.instanceId === from.host ? { ...x, stackedCards: x.stackedCards!.filter((y) => y !== card) } : x))
+    : p[from.zone].filter((x) => x !== card);
+  w = { ...w, players: { ...w.players, [from.pid]: { ...p, [from.zone]: left, [to]: [...p[to], card] } } };
   const skip = getLegalActions(w).find((a) => a.type === "skip_effect_choice" && a.playerId === "player1");
   if (!skip) return "skip";
   const r = applyAction(w, skip);

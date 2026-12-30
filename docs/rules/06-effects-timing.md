@@ -39,6 +39,8 @@
 - 出典: `atwiki/page-1828`「あるタイミングの中に別のタイミングが入れ子構造で発生する」、`page-1974`（G4 の割り込み）[Q&A]
 - Web: https://w.atwiki.jp/renst/pages/1828.html
 
+- 実装: ✅ モーフで出たユニットへの「ラッシュされたとき」のカウンターの窓を、元のラッシュへの残りのモーフ・カウンターの窓より先に開く（`keywords/morphReaction.ts` `resumeMorphAfterEntry`。2026-12-29 報告 ?s=PpAAhnZk: 敵軍ターン中のモーフで BP4000 の S ユニットを出しても RK-012 が使えなかった）。`atwiki/page-1828`「このタイミング中に別のBP4000以上のSユニットのラッシュが起きれば、新たにタイミングが発生するため、それに対しオルゴール時計を発動できる」。R-TIME-03 の制限は元のラッシュへの窓だけにかかる。テスト: cardSpec/rushedByReplacementCounter.test.ts、全カードは sweep/morphEnteredCounterAllCards.test.ts・sweep/rushCounterEveryRouteAllCards.test.ts
+
 #### R-TIME-05 1タイミングに複数発動可 [wiki] `web照合済(2026-10-10)`
 同一タイミングに同名カードを含め複数の効果を発動できる（2008年10月改正で「1タイミング1効果」ルールは廃止）。「1つのタイミングにつき1枚まで」と特記されたカードは例外。
 - 出典: `atwiki/page-1828`
@@ -123,6 +125,8 @@
 - 出典: `grnrngr/faq-card-1` RS-054「まったく同タイミングで発動した効果は、ターンプレイヤーが適用する順番を決めて処理します」、`grnrngr/faq-card-2` RS-092「同時タイミングで発動する効果は、発動時点でのターンプレイヤーに処理する順番を決める権利があります」、`grnrngr/faq-index` リファレンス（同文）、`atwiki/page-1827`、`atwiki/page-1869`「同じ優先順位の効果はターンプレイヤーが自由に解決の順番を決められる」
 - Web: https://www.grnrngr.com/documents/rangersstrike/faq/card_1.html , https://www.grnrngr.com/documents/rangersstrike/faq/index.html , https://w.atwiki.jp/renst/pages/1827.html , https://w.atwiki.jp/renst/pages/1869.html
 - 実装: ? 同時に開いた反応窓（離場・ストライク・アタック・ラッシュ）と相打ちの撃破処理は、ターンプレイヤーの選択（`pendingEffectChoice` kind `simultaneous_order` → `resolve_effect_choice`）で順番を決める（`rules/simultaneousEffects.ts`、`rules/operationCounters.ts` `processMutualDestruction`）。相打ちは順番で結果が変わるときだけ選択を開く。撃破の誘発は R-TIME-01 の 4 段階（ユーザー決定 2026-10-11）のうち同じ段階の効果どうしだけが同時で、同じ選択で順番を決め、後に回した効果はその時点の候補で開く（`battleDestroyOrderMeta`。例: 段階 4 どうしの RS-212【爆烈ミラージュナックル】（「捨札にしたあとで選ぶ」）とアバレッドAM、faq-card-4 RS-212 Q1）。段階の違う効果（「撃破したとき」→「撃破されたとき」→「撃破されて捨札になったとき」）は選択なしで段階の順に解決する（faq-card-4 RS-226 Q1: キラーオー → アバレッドAM）。フェイズ開始時の効果の順番（R-TIME-06）、「すべて撃破する」等の複数対象処理の順番選択は未実装（02-D15）
+- 実装（RK-239 ウエイクアップ！、2026-12-30）: ホールド状態で出た S ユニット自身の「これをホールドしてもよい」等の効果とは同時に誘発する。ウエイクアップ！が先のほうが必ず得なので、順番は聞かずに先に使うかを選ぶ（`rules/rk/rk12UnitEffects.ts` `WAKE_UP_FIRST_CARD_IDS`、`sweep/wakeUpFirstAllCards`）。XG4-075 アポロガイストは順番を選ぶ（`rules/triggerOrder.ts`）
+- 実装（コマンドゾーンから使うオペレーション XG5-010・XG5-016・XG5-017・XG6-008・XG7-030、2026-12-30）: 「バトルエリアに出たとき、これをホールドしてもよい」と、同じときに自軍コマンドをリリースする効果（XG4-022・RS-029・RS-142・XG7-028・RK-189）も同時に誘発する。ホールド状態でも、先にリリースすれば使える（`rules/commandOpReoffer.ts`、`sweep/commandOpReofferAllUnits`）。どのカードも、これがホールド状態なら「これをホールド」はできない（`sweep/selfHoldNeedsReleased`）
 
 #### R-SIM-02 例外: マルチカテゴリ等 [wiki] `web照合済(2026-10-10)`
 ゾーンのカテゴリ数を制限する効果などでは「できるだけ解決できるよう処理する」必要があり、マルチカテゴリのカードを優先して捨てるなど、ターンプレイヤーが自由に決められない場合がある。敵軍ターン中に複数のモーフを発動したときの順は相手（そのターンのターンプレイヤー）が決める。
@@ -130,6 +134,11 @@
 - Web: https://w.atwiki.jp/renst/pages/1559.html , https://w.atwiki.jp/renst/pages/1827.html , https://w.atwiki.jp/renst/pages/2167.html
 - [未確定] 例外の全容。（2026-10-10 web確認: 記載なし）
 - 実装: ✅ モーフの順番はそのターンのターンプレイヤーが決める（`morphOrderChooserPlayerId`）。それ以外は R-SIM-01 の選択に従う。マルチカテゴリ優先の例外は該当カードが legend1〜3 にないため未対応。[未確定] の例外は扱わない。
+
+#### R-SIM-04 同じ継続効果どうしが条件を取り合う [公式]
+XG6-053 仮面ライダーアークが2体以上、同時に「これ以外のユニットがSユニットだけなら、これはLユニットになり」を満たしたら、どれを L ユニットにするかをターンプレイヤーが選ぶ（相手のアークも選べる）。選ばれなかったアークは、場に L ユニットがあるので S ユニットのまま。もう L ユニットのアークがいるところに2体目が出たときは選ばない。選んだ結果は、そのアークが条件を満たさなくなるまで続く（ターンが変わっても選び直さない）。
+- 出典: `atwiki/page-2308` Q1「まず、ターンプレイヤーの任意の選択で1体目の…テキストを解決します。この時点で、場にはLユニットがあるので、2体目以降の…はSユニットのままになります」
+- 実装: ✅ `rules/sizeSync.ts` `syncArkSizes`・`rules/loopPriority.ts` `ARK_LARGE_CHOICE_KEY`。`sweep/arkLargeChoice.test.ts`。同じ形のカードがほかに無いことは `sweep/copyOrderAllCards.test.ts` が見る
 
 #### R-SIM-03 複数枚を捨てる処理 [wiki] `web照合済(2026-10-10)`
 パワーなど複数枚を捨てる場合、順番を決めて1枚ずつ捨てる扱い（捨てた数だけ誘発しうる）。

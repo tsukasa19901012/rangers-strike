@@ -39,13 +39,13 @@ import { battlePositionOneBased, printedSpBase } from "../fractionalSp";
 import { grantSp1ToBattleUnit } from "../namedUnitEffects";
 import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
 import { RIDE_OFF_RC_MARK } from "../legend1/set7NamedEffectsD";
-import { finalizeEffectRush, markFieldEntryHandled } from "../../events/emitUnitRushed";
+import { finalizeEffectRush } from "../../events/emitUnitRushed";
 import { applyDamageToPlayer } from "../damagePayment";
 import { wasRushedThisTurn } from "../turnModifiers";
 import { addBakiBakiExtraAttack } from "../turnModifierBridge";
 import { rk1IsSmallNow } from "./rk1Features";
 import { recordReveal, revealedCards } from "../revealNotice";
-import { rk1ResidentLeaving } from "./rk1NamedEffects";
+import { residentZoneIds, takeFromResidentZone } from "../residentZone";
 import { rk12ResidentsNegated } from "./rk12Fields";
 import { beginTagBold, registerTagResident, tagBoldExecutable } from "../legend1/set8NamedEffectsA";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
@@ -312,7 +312,7 @@ export function applyRk9AfterAction(before: GameState, after: GameState, turnPla
           ...base({ playerId: pid, phasePlayerId: turnPlayer, sourceInstanceId: dr.instanceId }, "RK-184"),
           effectId: LIFE_POOL_EFFECT_ID,
           kind: "select_unit",
-          validInstanceIds: after.players[pid].operation.map((c) => c.instanceId),
+          validInstanceIds: residentZoneIds(after, pid),
           selectCount: 1,
           optional: true,
         });
@@ -324,7 +324,7 @@ export function applyRk9AfterAction(before: GameState, after: GameState, turnPla
   let next: GameState = { ...after, rk9DeferredChoices: undefined };
   for (const choice of opens) {
     if (choice.effectId === LIFE_POOL_EFFECT_ID) {
-      const ids = next.players[choice.playerId].operation.map((c) => c.instanceId);
+      const ids = residentZoneIds(next, choice.playerId);
       if (ids.length === 0) continue;
       next = openOrQueue(next, { ...choice, validInstanceIds: ids });
     } else {
@@ -344,17 +344,14 @@ CHOICE_CONFIRMERS[GRAND_STRIKE_EFFECT_ID] = (state, playerId) => {
 
 CHOICE_RESOLVERS[LIFE_POOL_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const card = state.players[playerId].operation.find((c) => c.instanceId === instanceId);
-  if (!card) return { error: "invalid_target" };
-  const leaving = rk1ResidentLeaving(card);
-  const stacked = (card.stackedCards ?? []).map(stripForZone);
+  // 常駐に重ねたカードも選べる（rules/residentZone.ts）。
+  const taken = takeFromResidentZone(close(state, pending), playerId, instanceId, "discard");
+  if (!taken) return { error: "invalid_target" };
+  const { card } = taken;
   const selfId = pending.sourceInstanceId;
   const release = (c: CardInstance): CardInstance => (c.instanceId === selfId ? { ...c, commandHeld: false, registerHeld: undefined } : c);
-  const next = patchPlayer(close(state, pending), playerId, (p) => ({
+  const next = patchPlayer(taken.state, playerId, (p) => ({
     ...p,
-    operation: p.operation.filter((c) => c.instanceId !== instanceId),
-    discard: [...p.discard, stripForZone(card), ...(leaving ? [] : stacked)],
-    hand: leaving ? [...p.hand, ...leaving.toHand] : p.hand,
     battle: p.battle.map(release),
     rush: p.rush.map(release),
   }));
@@ -1127,7 +1124,7 @@ export function resolveRk9BerryPick(state: GameState, playerId: PlayerId, instan
   // 選び終えたら、ターンのプレイヤー（アタックした側）に戻す。このあと開く窓（XG5-005 等）は、これを見てターンの持ち主を決める。
   let next: GameState = { ...state, pendingEffectChoice: undefined, activePlayer: pending.phasePlayerId };
   next = patchPlayer(next, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== instanceId), battle: [...p.battle, stripForZone(card)] }));
-  next = markFieldEntryHandled(next, [instanceId]);
+  // 出したユニットへの「ラッシュされたとき」の窓は、行動の後処理（core/applyAction.ts settleEffectRushes）が開く。
   const taken = takeUnitOff(next, playerId, meta.battle.defenderInstanceId);
   if (taken) next = patchPlayer(taken.state, playerId, (p) => ({ ...p, discard: [...p.discard, taken.card] }));
   next = { ...next, log: [...next.log, logFor(state, playerId, "RK-188", `${BERRY_EFFECT_ID}:${cardName(state.definitions, card.cardId)}`)] };

@@ -1,0 +1,79 @@
+{
+  "id": "record-dmy8bqjwr9e",
+  "name": "対戦記録のデッキ（仮面ライダーBLACK RX・ロボライダー・バイオライダー）",
+  "source": "本番の対戦記録 custom:dmy8bqjwr9e",
+  "entries": [
+    {
+      "cardId": "RK-261",
+      "count": 3
+    },
+    {
+      "cardId": "RK-262",
+      "count": 3
+    },
+    {
+      "cardId": "RK-263",
+      "count": 3
+    },
+    {
+      "cardId": "RK-264",
+      "count": 1
+    },
+    {
+      "cardId": "RS-020",
+      "count": 3
+    },
+    {
+      "cardId": "RS-024",
+      "count": 3
+    },
+    {
+      "cardId": "RS-085",
+      "count": 3
+    },
+    {
+      "cardId": "RS-087",
+      "count": 3
+    },
+    {
+      "cardId": "RS-090",
+      "count": 3
+    },
+    {
+      "cardId": "RS-149",
+      "count": 2
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-218",
+      "count": 3
+    },
+    {
+      "cardId": "RS-220",
+      "count": 2
+    },
+    {
+      "cardId": "RS-221",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-102",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-103",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-049",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-051",
+      "count": 3
+    }
+  ]
+}

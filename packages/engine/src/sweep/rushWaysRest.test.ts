@@ -106,7 +106,8 @@ function run(state: GameState, way: Way, watcher: string): { fired: Set<string>;
         ? legal.find((a) => /^(skip|pass|decline)/.test(a.type)) ?? legal.find((a) => !/cancel/.test(a.type))
         : legal.find((a) => !/cancel/.test(a.type));
   }
-  for (const line of s.log.slice(from)) for (const m of String(line).matchAll(/(?:^|[|:,])([A-Z]+\d*-\d{3})(?=$|[|:,~])/g)) fired.add(m[1]!);
+  // ログの「sz,〜」は場の変化でサイズが変わった印（RS-420 大剣人ズバーンの※など）で、ラッシュへの反応ではない。
+  for (const line of s.log.slice(from)) for (const m of String(line).replace(/(^|[|=;])sz,[^;|]*/g, "$1").matchAll(/(?:^|[|:,])([A-Z]+\d*-\d{3})(?=$|[|:,~])/g)) fired.add(m[1]!);
   return { fired, entered };
 }
 

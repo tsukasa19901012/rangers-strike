@@ -18,6 +18,8 @@ import { categorySetsMatch } from "../categoryMatch";
 import { getLegend3JointREffect, resolveLegend3JointComboR } from "../legend3/jointComboEffects";
 import { openDeckLook } from "../deckLook";
 import { openXg5BattleEntryEffects } from "../xg5/xg5aEffects";
+import { noteHeldCommandOp, registerCommandOpOffer } from "../commandOpReoffer";
+import { openBeforeEntry } from "../xg4/xg4bEffects";
 import { isSameCardIdentity, matchesJointLPartnerById, matchesJointRPartnerById } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingStrike, PlayerId, ZoneName } from "../../types/game";
 import { replaceInArea } from "../replacement";
@@ -28,6 +30,7 @@ import { addTurnRuleModifier } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { tryResolveDslTriggeredEffects } from "../../dsl/triggerResolver";
 import { emitUnitLeftZoneAndResolve } from "../../events/emitUnitLeftZone";
+import { rushIntoBattleArea } from "../../events/emitUnitRushed";
 import { deferFieldLeaveForStay } from "../fieldLeaveQueue";
 import { openEffectChoice } from "../pendingChoices";
 import { registerZoneChoiceRefresher } from "../choiceRefreshers";
@@ -576,17 +579,9 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
   }));
   next = patchDeferredAttack(next, (b) => ({ ...b, defenderInstanceId: kaiserId }));
   next = addXg6Mark(next, { key: "XG6-005", playerId, instanceId: kaiserId });
-  // 置き換えもラッシュとして扱う（「ラッシュしたとき」1枚ドロー）。
-  const fx = tryResolveDslTriggeredEffects({
-    state: next,
-    cardId: kaiser.cardId,
-    instanceId: kaiserId,
-    playerId,
-    phasePlayerId: pending.phasePlayerId,
-    triggerType: "on_rush",
-    logAction: "on_rush",
-  });
-  next = fx.logs.length > 0 ? { ...fx.state, log: [...fx.state.log, ...fx.logs] } : fx.state;
+  // 置き換えもラッシュとして扱う（「ラッシュしたとき」1枚ドロー。超電子レーダー等、ほかのカードの「ラッシュしたとき」も）。
+  const rushed = rushIntoBattleArea(next, playerId, kaiserId, pending.phasePlayerId);
+  next = { ...rushed.state, log: [...rushed.state.log, ...rushed.logs] };
   // バトルエリアに出たとき（魔法剣キングカリバー等）は、バトルの前に開く（バトルで撃破されても出たことは変わらない）。
   next = openXg5BattleEntryEffects(next, playerId, [kaiserId]);
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-005", `${SHOWTIME}:swap`) };
@@ -796,11 +791,15 @@ export function tryXg6OnEnterBattle(state: GameState, playerId: PlayerId, card: 
   if (!isUnitDef(state, card.cardId) || unitSizeOf(state.definitions, card) !== "L") return state;
   if (!currentCats(state, playerId, card).includes("OT")) return state;
   let next = state;
-  for (const cmd of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG6-008") && !c.commandHeld)) {
-    next = openAfter(next, confirmChoice({ playerId, phasePlayerId: turnPlayer(state), sourceInstanceId: cmd.instanceId }, "XG6-008", SWORD_COMMAND));
+  for (const cmd of state.players[playerId].command.filter((c) => isCard(c.cardId, "XG6-008"))) {
+    // ホールド状態なら記録だけする（同じときに働く効果でリリースされたら、そのときに開く。rules/commandOpReoffer.ts）。
+    next = cmd.commandHeld ? noteHeldCommandOp(next, playerId, cmd.instanceId) : openAfter(next, swordCommandChoice(state, playerId, cmd.instanceId));
   }
   return next;
 }
+const swordCommandChoice = (state: GameState, playerId: PlayerId, opInstanceId: string) =>
+  confirmChoice({ playerId, phasePlayerId: turnPlayer(state), sourceInstanceId: opInstanceId }, "XG6-008", SWORD_COMMAND);
+registerCommandOpOffer("XG6-008", (state, playerId, opInstanceId) => openBeforeEntry(state, playerId, swordCommandChoice(state, playerId, opInstanceId)));
 
 CHOICE_RESOLVERS[SWORD_COMMAND] = () => ({ error: "invalid_target" });
 CHOICE_SKIPPERS[SWORD_COMMAND] = simpleSkip();

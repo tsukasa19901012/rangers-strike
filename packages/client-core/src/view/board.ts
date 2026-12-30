@@ -249,6 +249,15 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       detail: zoneSend.detail ?? (choice ? sourceText(choice.sourceCardId) : undefined),
     };
   }
+  // XG6-053 仮面ライダーアークが2体以上同時に L ユニットになれる（engine rules/loopPriority.ts ARK_LARGE_CHOICE_KEY）。
+  if (choice?.loopPriorityMeta?.key === "xg6053_which_large") {
+    return {
+      actor: who(choice.playerId),
+      title: `Lユニットになる「${cardName(state, choice.sourceCardId)}」を1体選ぶ（ほかはSユニットのまま）`,
+      source: cardName(state, choice.sourceCardId),
+      detail: sourceText(choice.sourceCardId),
+    };
+  }
   // 止められないループ（engine rules/loopPriority.ts）: ターンプレイヤーが優先する効果を選ぶ。
   if (choice?.kind === "simultaneous_order" && choice.effectId === "loop_priority") {
     return {
@@ -356,6 +365,16 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       title: `「${rushingCardId ? cardName(state, rushingCardId) : "?"}」の追加条件を使うか選ぶ（必要パワー${cost}は満たしている）`,
       source: cardName(state, choice.sourceCardId),
       detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
+    };
+  }
+  // 新しい常駐を置くために捨札にする自軍常駐を選ぶ窓（engine rules/residentDiscardPick.ts。2026-12-29 の報告）。
+  if (choice?.residentPlaceMeta) {
+    const incomingId = index.get(choice.residentPlaceMeta.incomingInstanceId) ?? choice.sourceCardId;
+    return {
+      actor: who(choice.playerId),
+      title: `「${cardName(state, incomingId)}」を配置: 捨札にする常駐を選ぶ`,
+      source: cardName(state, choice.sourceCardId),
+      detail: "常駐は1枚まで（タッグと合わせれば2枚まで）。選ばなかった方は残る。",
     };
   }
   // 合体ユニットの素材を選ぶ窓（engine rules/fusionMaterialPick.ts。2026-12-16 の要望）。選べるのは、選んだカードと合わせて合体がそろうカードだけ。

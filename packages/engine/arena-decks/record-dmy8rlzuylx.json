@@ -1,0 +1,87 @@
+{
+  "id": "record-dmy8rlzuylx",
+  "name": "対戦記録のデッキ（マジブルー・マジピンク・スーパー戦隊アドレスブック）",
+  "source": "本番の対戦記録 custom:dmy8rlzuylx",
+  "entries": [
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RS-018",
+      "count": 2
+    },
+    {
+      "cardId": "RS-026",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-139",
+      "count": 2
+    },
+    {
+      "cardId": "RS-206",
+      "count": 1
+    },
+    {
+      "cardId": "RS-324",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-442",
+      "count": 2
+    },
+    {
+      "cardId": "RS-445",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 2
+    },
+    {
+      "cardId": "RS-458",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-076",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-077",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-005",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-019",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-026",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 2
+    }
+  ]
+}

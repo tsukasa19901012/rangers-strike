@@ -35,6 +35,7 @@ import { rk11IsHandSubstitute } from "../rules/rk/rk11Fields";
 import { rk12PlacesHeldOnRush } from "../rules/rk/rk12Fields";
 import { tryFormationDeployOnRush } from "../rules/formationDeploy";
 import { GORGOM_EFFECT_ID, openRk12GorgomWindow, trackRk12UnitHolds } from "../rules/rk/rk12UnitEffects";
+import { openResidentDiscardPick, RESIDENT_DISCARD_PICK_EFFECT_ID } from "../rules/residentDiscardPick";
 import { xg1dTrackHandDiscards } from "../rules/xg1/xg1dEffects";
 import { isXg1eAttackedChoice, openXg1eAttacked, resolveXg1eAttacked, skipXg1eAttacked, xg1eAfterAction } from "../rules/xg1/xg1eEffects";
 import { applyRk13AfterAction } from "../rules/rk/rk13UnitEffects";
@@ -91,7 +92,7 @@ import {
 } from "../rules/rk/rk1NamedEffects";
 import { withEffectiveRushConditionDefinitions } from "../rules/rushAdditionalCondition";
 import { holdPlacedCommandUnderMaChikara } from "../rules/srEffects";
-import { syncConditionalSizes } from "../rules/sizeSync";
+import { rideEntryView, settleUnitSizes, syncConditionalSizes, withRide } from "../rules/sizeSync";
 import { beginBattlePhase, resumeBattlePhaseStart } from "../rules/battlePhaseStart";
 import { openBlueMoonSlash, openChargeInsteadOfSkippedBattle } from "../rules/legend1/set7NamedEffectsB";
 import { withZordFeatureContext } from "../rules/zordFeatureContext";
@@ -166,6 +167,7 @@ import { openAttackRevealSwaps, registerAttackRerun } from "../rules/attackRevea
 import { applyXg3AfterAction } from "../rules/xg3/xg3Effects";
 import { xg3OnAttackEffectApplies } from "../rules/xg3/xg3eEffects";
 import { gatedAfterAction } from "../rules/setHookGates";
+import { applyCommandOpReoffer } from "../rules/commandOpReoffer";
 import { revealTurnedUpFaceDownCards } from "../rules/faceDownReveal";
 import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "../rules/deckSearchReveal";
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
@@ -250,16 +252,13 @@ import { emitStrikeDeclared } from "../events/emitStrikeDeclared";
 import { openBunshinIfReady, queueBunshinOnAction } from "../rules/legend1/set7NamedEffectsC";
 import { emitTurnEndingAndResolve } from "../events/emitTurnEnding";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
-import { drainEffectEnteredBattle, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
+import { drainEffectEnteredBattle, entersWithoutOwnEffects, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
 import {
   drainEffectRushTriggers,
   emitUnitRushedAndFinalize,
   registerAutoBattleEntryOnRush,
 } from "../events/emitUnitRushed";
 import { continuePendingEffectRush, zordCollateralStackedIds } from "../rules/effectRush";
-import { applySuperRadarOnRush } from "../rules/legend3/rushEffects";
-import { openRushCounterWindow } from "../rules/rushEffects";
-import { tryRsCatchallOnEnemyRush } from "../rules/rs/rsCatchallRuntime";
 import { MOBIL_MISSILE_EFFECT_ID, openMobilMissileChoice, selectMobilMissileCommand } from "../rules/mobilMissile";
 import { RUSH_PHASE_RULE_IDS } from "../types/scopedModifiers";
 import { attackerBlocksDefenderCounters, canAttackRushWithYellowThunder } from "../rules/namedUnitEffects";
@@ -1167,27 +1166,14 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
     }
     if (changed) next = { ...next, ...updatePlayer(next, pid, owner) };
   }
-  // faq-card-3 RS-124 Q1/Q3 — ラッシュエリアを経ずに直接バトルエリアに出た S ユニットにも
-  // 超電子レーダー（「Sユニットをラッシュしたとき」）を適用する。
+  // ラッシュエリアを経ずに直接バトルエリアに出たユニットも、ラッシュされたユニット（R-RUSH-02。超電子レーダー: faq-card-3 RS-124 Q1/Q3、
+  // サイカッター: faq-card-5 RS-279、敵軍のモーフ: R-KW-MORPH-01）。「ラッシュしたとき」「ラッシュされたとき」は
+  // events/emitUnitRushed.ts（battleEntry）が処理する。
+  // ビークル（XG4-051 マックジャバーの置き換え等）は、ラッシュエリアに出たときと同じく、自身の「これをラッシュしたとき」だけを処理する
+  // （ほかのカードの「ユニットを…」「ユニットが…」には反応しない。R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
+  const silent = entersWithoutOwnEffects(before, after);
   for (const entry of directBattleEntries) {
-    // 効果で直接バトルエリアに出たビークル（XG4-051 マックジャバー・XG4-049 アクロバッターの置き換え等）は、ほかのカードの
-    // 「ユニットをラッシュしたとき」「ユニットがラッシュされたとき」（超電子レーダー・サイカッター・ガタックバルカン・モーフ）の対象ではない
-    // （R-CARD-04。2026-12-18 報告 ?s=7dNdHvh3）。
-    if (rushedCardIsVehicle(next, entry.instanceId)) continue;
-    const radar = applySuperRadarOnRush(next, entry.pid, entry.instanceId, turnPlayer);
-    if (radar.state !== next) {
-      next = { ...radar.state, log: [...radar.state.log, ...radar.logs] };
-    }
-    // 「敵軍ユニットが新しくラッシュされたとき」（RS-279 グリーンサイ【サイカッター】）も、直接バトルエリアに
-    // 出されたユニット（RS-194 ダイナロボ【ビートハンマー】等）に発動する（grnrngr/faq-card-5）。
-    const enemyRush = tryRsCatchallOnEnemyRush(next, entry.pid, entry.instanceId, turnPlayer);
-    if (enemyRush.state !== next) {
-      next = { ...enemyRush.state, log: [...enemyRush.state.log, ...enemyRush.logs] };
-    }
-    // RK-053【ガタックバルカン】も、直接バトルエリアに出された敵軍 S ユニットに発動する（rules/rk/rk3UnitEffects.ts）。
-    next = openRk3OnEnemyRush(next, entry.pid, entry.instanceId, turnPlayer);
-    // 敵軍のモーフ（R-KW-MORPH-01）: 直接バトルエリアに出たユニットもラッシュされたユニット（RK-061【一本釣り】で出た敵軍ユニット等）。
-    triggers.push({ rusherPlayerId: entry.pid, instanceId: entry.instanceId, phasePlayerId: turnPlayer, battleEntry: true });
+    triggers.push({ rusherPlayerId: entry.pid, instanceId: entry.instanceId, phasePlayerId: turnPlayer, battleEntry: true, ...(silent ? { silent: true } : {}) });
   }
   if (triggers.length > 0) {
     next = {
@@ -1224,6 +1210,12 @@ registerListenerResultHook({ epoch: currentShuffleEpoch, note: (before, outcome,
 let historyTracking = false;
 setEffectScopeDisabled(() => activeSearchCache() !== null && !historyTracking);
 setEffectScopeEpoch(currentShuffleEpoch);
+
+/** オペレーションの効果を実行する前の選択（使うカードはまだ手札）: RK-251 ゴルゴムの仕業・捨札にする自軍常駐。 */
+function isBeforeOperationChoice(state: GameState): boolean {
+  const effectId = state.pendingEffectChoice?.effectId;
+  return effectId === GORGOM_EFFECT_ID || effectId === RESIDENT_DISCARD_PICK_EFFECT_ID;
+}
 
 /**
  * RS-325【マジチケット】で、仮に手札に移したコマンドゾーンのオペレーションを play_operation で使う。
@@ -1438,7 +1430,8 @@ function applyActionWithRng(
     result = { ...result, state: { ...result.state, definitions: state.definitions } };
   }
   // ルール: R-ZONE-04, R-HOLD-02 — エリアを離れたカードの付加情報はどの経路で移動しても消える。
-  let next = clearRegisterHoldOffField(result.state);
+  // 条件つきのサイズ（「Lユニットがあれば、これはLユニットになる」等）は、このあとの誘発・選択の処理より先に、いまの盤面に合わせる。
+  let next = settleUnitSizes(clearRegisterHoldOffField(result.state));
   // R-ZONE-04: 場を離れたカードの「このターン」の印（ラッシュ済み等）を消す（出し直したら新しいユニット。rules/turnModifiers.ts）。
   next = dropRk9HachiMarksOffField(dropUnitTurnMarksOffField(next));
   // 効果でバトルエリアからラッシュエリアに戻ったユニットは、出し直せばまたアタックできる（RK-203【アクセルモード】等。rules/turnModifiers.ts）。
@@ -1512,6 +1505,14 @@ function applyActionWithRng(
       ? { ...resumed.state, rk12GorgomPassedOp: undefined }
       : { ...next, rk12ResumeOperation: undefined, rk12GorgomPassedOp: undefined };
   }
+  // 新しい常駐を置くために捨札にする常駐を選び終わった: 常駐オペレーションの使用を続ける（rules/residentDiscardPick.ts）。
+  if (next.residentDiscardPick?.resume && !next.pendingEffectChoice) {
+    const { resume: op, ...pick } = next.residentDiscardPick;
+    const viaTicket = next.magiTicketPending?.staged === true && next.magiTicketPending.instanceId === op.instanceId;
+    const picked: GameState = { ...next, residentDiscardPick: pick };
+    const resumed = viaTicket ? playMagiTicketOperation(picked, op) : applyAction(picked, { type: "play_operation", ...op }, { trustLegality: true });
+    next = { ...(resumed.ok ? resumed.state : next), residentDiscardPick: undefined };
+  }
   // RK-036 ライアの支払いの後に割り込んだ【プロジェットカノン】が終わったら、カウンターの使用を続ける（faq-rider-1 RK-008 Q2）。
   if (next.rk2RaiaResumeCounter && !next.pendingEffectChoice) {
     const rc = next.rk2RaiaResumeCounter;
@@ -1538,20 +1539,13 @@ function applyActionWithRng(
     );
     next = { ...resolved.state, log: [...resolved.state.log, finished.log, resolved.log], winner: checkWinner(resolved.state) };
   }
-  // XG7-055【神出鬼没の疾風】で出たユニットへの「ラッシュされたとき」の窓が閉じたら、置き換えたユニットでバトルを続ける（atwiki/page-198 Q1）。
-  if (next.xg7CycloneResumeAttack && !next.pendingRush && !next.pendingEffectChoice && !next.pendingCommandPayment) {
-    const cr = next.xg7CycloneResumeAttack;
-    const cleared: GameState = { ...next, xg7CycloneResumeAttack: undefined, activePlayer: cr.battle.phasePlayerId };
-    const resumed = continueAttackAfterDeclaration(cleared, cr.battle, cr.wingAttackFromRush);
-    next = resumed.ok ? resumed.state : cleared;
-  }
   // RS-296【編隊出撃】: 同じタイミングの「ラッシュしたとき」の選択が済んだら、手札の同じカード名のユニットカードを選ぶ（faq-card-6 RS-353 Q2）。
   if (next.formationDeployResume && !hasBlockingInteraction(next) && !next.winner) {
     const f = next.formationDeployResume;
     next = tryFormationDeployOnRush({ ...next, formationDeployResume: undefined }, f.playerId, f.instanceId, f.phasePlayerId).state;
   }
-  // RS-325【マジチケット】で使ったオペレーションへのゴルゴムの仕業の選択が済んだら、使用の途中の状態を片付ける。
-  if (next.magiTicketPending?.staged && next.pendingEffectChoice?.effectId !== GORGOM_EFFECT_ID && !next.rk12ResumeOperation) {
+  // RS-325【マジチケット】で使ったオペレーションの、効果の実行前の選択（isBeforeOperationChoice）が済んだら、使用の途中の状態を片付ける。
+  if (next.magiTicketPending?.staged && !isBeforeOperationChoice(next) && !next.rk12ResumeOperation && !next.residentDiscardPick) {
     const ticket = next.magiTicketPending;
     next = finishMagiTicketStaging({ ...next, magiTicketPending: undefined }, ticket.playerId, ticket.instanceId);
   }
@@ -1694,6 +1688,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0 && next.battlePhaseStartWaiting && !next.winner && !hasBlockingInteraction(next)) next = resumeBattlePhaseStart(next);
   // クロスギャザー XG5 の後処理（rules/xg5/xg5Effects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG5", () => applyXg5AfterAction(state, n0, applyAction)); }
+  // コマンドゾーンから使うオペレーションが、同じ進入の効果でリリースされた（rules/commandOpReoffer.ts）。
+  if (applyActionDepth === 0) next = applyCommandOpReoffer(next);
   // 条件で L/M ユニットになる継続効果（RS-558 ガンマジン等）のサイズを場のカードに合わせる
   // （印刷サイズしか見ない判定でも S ユニットとして選ばれないように。rules/sizeSync.ts）。
   if (applyActionDepth === 0) next = syncConditionalSizes(next);
@@ -2549,9 +2545,9 @@ function applyActionCore(
       });
       if (!played.ok) return played;
       const log = buildLogEntry(playerId, "named_effect", "RS-325", state.definitions, "maji_chiketto");
-      // 相手が RK-251 ゴルゴムの仕業を使うかを選ぶ間は、使用の途中（カードは仮に手札）のまま待つ。選んだ後に後処理で片付ける
+      // 相手が RK-251 ゴルゴムの仕業を使うかを選ぶ間と、捨札にする自軍常駐を選ぶ間は、使用の途中（カードは仮に手札）のまま待つ。選んだ後に後処理で片付ける
       // （無効にされて捨札になるときも「かわりに」を選べる。atwiki/page-485 Q7）。
-      if (played.state.pendingEffectChoice?.effectId === GORGOM_EFFECT_ID) {
+      if (isBeforeOperationChoice(played.state)) {
         return ok({ ...played.state, magiTicketPending: { playerId, instanceId: action.instanceId, staged: true } }, log);
       }
       return ok(finishMagiTicketStaging(played.state, playerId, action.instanceId), log);
@@ -2599,6 +2595,16 @@ function applyActionCore(
       // XP-021 等の必要パワーの減少（rules/promo/promoHooks.ts）。
       const cost = Math.max(0, parsePowerCost(definition.powerCost) - promoOperationCostReduction(state, playerId, definition.id));
       if (!payPowerCost(state, playerId, cost)) return fail("insufficient_power");
+      const isPermanent = isPermanentCard(state.definitions, found.card.cardId);
+      // どちらの常駐を残してもよいときは、捨札にする1枚を選んでから配置する（rules/residentDiscardPick.ts）。
+      if (isPermanent) {
+        const pick = openResidentDiscardPick(
+          state,
+          { playerId, instanceId: action.instanceId, targetInstanceId: action.targetInstanceId, extraInstanceId: action.extraInstanceId },
+          found.card.cardId,
+        );
+        if (pick) return ok(pick, buildLogEntry(playerId, "play_operation", found.card.cardId, state.definitions));
+      }
       // XG7-054 ◎2（次に手札から使うカードの必要パワー-3）は、手札からオペレーションを使ったら消える（rules/xg7/xg7Effects.ts）。
       state = consumeXg7NextCardCost(state, playerId);
 
@@ -2661,9 +2667,8 @@ function applyActionCore(
         );
       }
 
-      const isPermanent = isPermanentCard(state.definitions, found.card.cardId);
       if (isPermanent) {
-        nextState = placePermanentOperation(nextState, playerId, found.card);
+        nextState = placePermanentOperation(nextState, playerId, found.card, state.residentDiscardPick?.discardInstanceId);
         nextState = applyResidentOpOnPlace(
           nextState,
           playerId,
@@ -3210,14 +3215,14 @@ function applyActionCore(
       if (sakanamaru) return ok(sakanamaru, buildSimpleLogEntry(playerId, "battle_entry_reaction_pending"));
 
       // ライドして出るときは、ライドした状態で出られるかを判定する（例: RS-290 の対象外になる。atwiki/page-474 Q3）。
-      const enteringCard = action.vehicleInstanceId
-        ? { ...found.card, mountedOnInstanceId: action.vehicleInstanceId }
-        : found.card;
-      if (!canMoveUnitToBattle(state, playerId, enteringCard, "rush")) {
+      const entering = action.vehicleInstanceId
+        ? rideEntryView(state, playerId, found.card, action.vehicleInstanceId)
+        : { state, unit: found.card };
+      if (!canMoveUnitToBattle(entering.state, playerId, entering.unit, "rush")) {
         return fail("cannot_enter_battle");
       }
 
-      const entryHoldsRequired = requiredBattleEntryHolds(state, playerId, found.card);
+      const entryHoldsRequired = requiredBattleEntryHolds(entering.state, playerId, entering.unit);
       if (
         entryHoldsRequired > 0 &&
         countHeldCommands(player) < entryHoldsRequired
@@ -3238,7 +3243,7 @@ function applyActionCore(
       const battleBeforeEnter = [...nextPlayer.battle];
       let battleCard = found.card;
       if (action.rideOff && found.card.mountedOnInstanceId) {
-        battleCard = { ...battleCard, mountedOnInstanceId: undefined };
+        battleCard = withRide(state, playerId, battleCard, undefined);
       } else if (
         !found.card.mountedOnInstanceId &&
         action.vehicleInstanceId
@@ -3253,13 +3258,7 @@ function applyActionCore(
         ) {
           return fail("illegal_action");
         }
-        battleCard = {
-          ...found.card,
-          mountedOnInstanceId: action.vehicleInstanceId,
-        };
-        if (!canMoveUnitToBattle(state, playerId, battleCard, "rush")) {
-          return fail("cannot_enter_battle");
-        }
+        battleCard = withRide(state, playerId, found.card, action.vehicleInstanceId);
         // RS-381 ガレオパルサー「自軍コマンドを1つホールドすれば、ＲＣを持っていなくてもライドできる」（atwiki/page-522）。
         const vehicleCard = findInZone(player, "rush", action.vehicleInstanceId)?.card;
         if (vehicleCard && rideNeedsCommandHold(state, found.card, vehicleCard.cardId)) {
@@ -3793,6 +3792,7 @@ function applyActionCore(
           playerId,
           pending.rushedInstanceId,
           pending.rusherPlayerId,
+          pending.allowedCounterInstanceIds,
         );
         const nextState = stillOpen
           ? { ...result.state, pendingRush: pending, activePlayer: playerId }
@@ -4004,15 +4004,19 @@ function applyActionCore(
       if (isRk9BerryChoice(pending)) {
         const picked = resolveRk9BerryPick(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
-        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。
+        // 出したユニットの「バトルエリアに出たとき」（XG5-017 等）は、バトルの前に開いてアタックの続きを待たせる。出したユニットは
+        // ラッシュされたユニットなので、「ラッシュされたとき」の窓（敵軍のモーフ・RK-012 等のカウンター。後処理の settleEffectRushes）も
+        // バトルの前に開く（XG7-055 の公式Q&A atwiki/page-198 Q1 と同じ形）。続きは後処理の continueDeferredAttack。
         const entry = openXg5BattleEntryEffects(picked.state, playerId, [picked.battle.defenderInstanceId]);
-        if (entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5) {
-          return ok(
-            { ...entry, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush }, activePlayer: entry.pendingEffectChoice.playerId },
-            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
-          );
-        }
-        return continueAttackAfterDeclaration(entry, picked.battle, picked.wingAttackFromRush);
+        const waiting = entry.pendingEffectChoice && entry.xg5 !== picked.state.xg5 ? entry.pendingEffectChoice : undefined;
+        return ok(
+          {
+            ...entry,
+            deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush },
+            ...(waiting ? { activePlayer: waiting.playerId } : {}),
+          },
+          buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+        );
       }
       if (isXg4AttackedChoice(pending)) {
         const picked = resolveXg4Attacked(state, playerId, action.instanceId);
@@ -4028,16 +4032,13 @@ function applyActionCore(
       if (isXg7AttackedChoice(pending)) {
         const picked = resolveXg7Attacked(state, playerId, action.instanceId);
         if ("error" in picked) return fail(picked.error);
-        // 置き換えで出たサイクロン・ドーパントはラッシュされたユニット: 「ラッシュされたとき」のカウンター（RK-012 等）の窓を
-        // 開き、窓を閉じてからバトルを続ける（後処理の xg7CycloneResumeAttack。atwiki/page-198 Q1・page-698 Q1「はい、できます」）。
-        if (picked.battle.defenderInstanceId === action.instanceId && findInZone(picked.state.players[playerId], "battle", action.instanceId)) {
-          const opened = openRushCounterWindow(picked.state, playerId, action.instanceId, picked.battle.phasePlayerId);
-          if (opened.pendingRush) {
-            return ok(
-              { ...opened, xg7CycloneResumeAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush } },
-              buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
-            );
-          }
+        // 置き換えで出たサイクロン・ドーパントはラッシュされたユニット: 「ラッシュされたとき」の窓（敵軍のモーフ・RK-012 等のカウンター。
+        // 後処理の settleEffectRushes が開く）を閉じてからバトルを続ける（continueDeferredAttack。atwiki/page-198 Q1・page-698 Q1「はい、できます」）。
+        if (picked.battle.defenderInstanceId === action.instanceId) {
+          return ok(
+            { ...picked.state, deferredAttack: { battle: picked.battle, wingAttackFromRush: picked.wingAttackFromRush } },
+            buildSimpleLogEntry(playerId, "resolve_effect_choice", action.instanceId),
+          );
         }
         return continueAttackAfterDeclaration(picked.state, picked.battle, picked.wingAttackFromRush);
       }
@@ -4324,7 +4325,10 @@ function applyActionCore(
       if (playerId !== rushReactorId(pending)) return fail("wrong_player");
       let nextState = finalizeRushPending(state, pending);
       // ルール: R-RUSH-22 — 窓を閉じた後で「ラッシュするとき可能ならバトルエリアに置く」を処理する。
-      nextState = applyAutoBattleEntryOnRush(nextState, pending.rusherPlayerId, pending.rushedInstanceId);
+      // モーフで出たユニットは置き換えたユニットのいた場所に出るので、対象にしない。
+      if (state.deferredMorphContinuation?.enteredInstanceId !== pending.rushedInstanceId) {
+        nextState = applyAutoBattleEntryOnRush(nextState, pending.rusherPlayerId, pending.rushedInstanceId);
+      }
       return ok(nextState, buildSimpleLogEntry(playerId, "pass_rush_reaction"));
     }
 
@@ -4559,13 +4563,18 @@ function applyActionCore(
         const rider = nextPlayer.battle[idx]!;
         const battle = [...nextPlayer.battle];
         // ライドオフで RC を発動したとみなす（atwiki/page-819 RS-497 Q2。XG1-096 の※等が参照する）。
-        const unmounted = { ...rider, mountedOnInstanceId: undefined, activatedNcEffects: [...(rider.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] };
+        let unmounted: CardInstance = { ...withRide(state, playerId, rider, undefined), activatedNcEffects: [...(rider.activatedNcEffects ?? []), RIDE_OFF_RC_MARK] };
         battle[idx] = unmounted;
         nextPlayer = { ...nextPlayer, battle };
         if (cardHasGrantKeyword(rider.cardId, "no_strike_after_rideoff")) {
           nextPlayer = applyNoStrikeAfterRideOff(nextPlayer, rider.instanceId);
         }
         nextState = { ...nextState, ...updatePlayer(nextState, playerId, nextPlayer) };
+        // ライドオフでサイズが戻ったら（RS-527 バルジオン）、場のサイズを合わせてから RC・「ライドオフしたとき」を発動する。
+        if (unmounted.sizeOverride !== rider.sizeOverride) {
+          nextState = settleUnitSizes(nextState);
+          unmounted = nextState.players[playerId].battle.find((c) => c.instanceId === pending.instanceId) ?? unmounted;
+        }
         const rc = resolveRidingComboOnRideOff(nextState, playerId, unmounted);
         rideOffRcFired = rc.logs.length > 0;
         nextState = {

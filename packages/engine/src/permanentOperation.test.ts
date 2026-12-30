@@ -49,12 +49,12 @@ describe("permanent operation rules", () => {
     expect(state.players.player1.operation).toHaveLength(2);
     expect(state.players.player1.discard).toHaveLength(0);
 
+    // 2枚置けるのはタッグと合わせたときだけなので、常駐の方が張り替わる（R-ZONE-12・R-KW-TAG-01）。
     const rk003 = inst("RK-003", "op3");
     state = placePermanentOperation(state, "player1", rk003);
-    expect(state.players.player1.operation).toHaveLength(2);
-    expect(state.players.player1.discard.map((card) => card.cardId)).toContain("XP-001");
+    expect(state.players.player1.discard.map((card) => card.cardId)).toEqual(["RK-001"]);
     expect(state.players.player1.operation.map((card) => card.cardId)).toEqual([
-      "RK-001",
+      "XP-001",
       "RK-003",
     ]);
   });
