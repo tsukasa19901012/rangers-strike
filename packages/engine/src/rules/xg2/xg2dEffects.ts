@@ -17,7 +17,7 @@ import { cardHasKeyword } from "../../keywords/cardKeywords";
 import { markFieldEntryHandled } from "../../events/emitUnitRushed";
 import { buildMorphSwapLog } from "../../log/morphSwapLog";
 import { openEffectChoice } from "../pendingChoices";
-import { finalizeLeaveReaction, tryLeaveField } from "../operationCounters";
+import { finalizeLeaveReaction, leaveThenFollowUp, tryLeaveField } from "../operationCounters";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { patchPlayer } from "../playerPatches";
 import { unitFeatures } from "../addedFeatures";
@@ -161,7 +161,7 @@ const ONIBI_EFFECT_ID = "xg2_063_onibi";
 
 xg2Hook("unitRushed", (state, rusherPlayerId, rushedInstanceId, phasePlayerId) => {
   const ownerId = opponent(rusherPlayerId);
-  if (state.activePlayer !== ownerId || state.phase !== "battle") return state;
+  if (turnPlayerOf(state) !== ownerId || state.phase !== "battle") return state;
   const rushed = findField(state, rusherPlayerId, rushedInstanceId);
   if (!rushed || !isUnit(state, rushed.cardId)) return state;
   const ids = sortedIds(fieldUnits(state, ownerId).filter((c) => isSameCardIdentity(c.cardId, "XG2-063") && fieldNamedTextLive(state, c) && !c.commandHeld));
@@ -687,10 +687,7 @@ registerXg2Choice(TIMEVENT_EFFECT_ID, {
   skip: (state, playerId) => {
     const pending = state.pendingEffectChoice!;
     const intent = metaOf<{ leave: PendingLeave }>(pending).leave;
-    const leave = tryLeaveField(close(state, pending), { ...intent, xg2Declined: [...(intent.xg2Declined ?? []), TIMEVENT_EFFECT_ID] });
-    let next = leave.state;
-    const follow = intent.followUpAttackerLeave;
-    if (!leave.deferred && follow && !next.pendingLeave && !next.pendingEffectChoice && !next.pendingRegister) next = tryLeaveField(next, { ...follow }).state;
+    const next = leaveThenFollowUp(close(state, pending), { ...intent, xg2Declined: [...(intent.xg2Declined ?? []), TIMEVENT_EFFECT_ID] });
     return { state: settleLeave(next), log: logFor(state, playerId, "XG2-079", `${TIMEVENT_EFFECT_ID}:skipped`) };
   },
 });
