@@ -1549,6 +1549,9 @@ export type EffectStack = {
   frames: EffectStackFrame[];
 };
 
+/** コマンドゾーンから使うオペレーションが、条件に合うユニットが出たときホールド状態だった記録（rules/commandOpReoffer.ts）。 */
+export type HeldCommandOp = { playerId: PlayerId; opInstanceId: string };
+
 export type GameState = {
   /** クロスギャザー ザ・Wインパクト XG3 の、ターンをまたぐ記録・処理待ち（rules/xg3/xg3Types.ts）。 */
   xg3?: import("../rules/xg3/xg3Types").Xg3State;
@@ -1879,6 +1882,8 @@ export type GameState = {
   rm1PendingTriggers?: Array<{ kind: "rm017"; playerId: PlayerId; sourceInstanceId: string; unitCardId: string; unitCategories?: string[] }>;
   /** クロスギャザー XG5 の継続中の効果・まだ開いていない発動（rules/xg5/xg5Types.ts）。 */
   xg5?: import("../rules/xg5/xg5Types").Xg5State;
+  /** 条件に合うユニットが出たときホールド状態だった、コマンドゾーンから使うオペレーション（同じ進入でリリースされたら使える。rules/commandOpReoffer.ts）。 */
+  heldCommandOps?: HeldCommandOp[];
   /** プロモーションカードの、まだ開いていない発動（XP-013【キョウリュウマル】等。rules/promo/promoAfterAction.ts）。 */
   /**
    * 効果でラッシュエリアからバトルエリアに出たユニット（RK-087 ゼクトマイザー等）の「バトルエリアに出たとき」の効果を、

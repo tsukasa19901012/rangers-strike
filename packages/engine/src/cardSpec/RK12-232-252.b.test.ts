@@ -588,6 +588,31 @@ describe("RK-245 仮面ライダーキバ", () => {
     expect(s.pendingEffectChoice?.sourceCardId).not.toBe("RK-245");
   });
 
+  // 2026-12-29 報告（共有盤面 ?s=dZsuWX67）: ウエイクアップ！でリリースしても発動できなかった。全カードの確認は sweep/wakeUpFirstAllCards.test.ts。
+  it("RK-245: ホールド状態で出ても、RK-239 ウエイクアップ！で先にリリースすれば【ダークネスムーンブレイク】を発動できる（出典: atwiki/page-876 カード評価「10月１日からルール改訂によりウエイクアップ！と【ダークネスムーンブレイク】が同じターンに発動できるようになり」・R-SIM-01）", () => {
+    let s = enter(board({ operation: [resident("RK-239", "wu")], rush: [heldUnit("RK-245", "kb"), inst("SPEC-C1", "ally")] }, enemy), "RK-245:kb");
+    expectChoiceFrom(s, "player1", "RK-239");
+    s = pick(s, "SPEC-C1:ally");
+    expect(cardIn(s, "player1", "RK-245:kb")?.commandHeld ?? false).toBe(false);
+    expectChoiceFrom(s, "player1", "RK-245");
+    s = accept(s);
+    expect(cardIn(s, "player1", "RK-245:kb")?.commandHeld).toBe(true);
+    s = resolveAll(pick(s, "SPEC-C1:a"));
+    expect(zoneOf(s, "player2", "SPEC-C1:a")).toBe("power");
+    expect(damageOf(s, "player2")).toBe(1);
+  });
+
+  it("RK-245: 報告の盤面のとおり、太字部分を RK-253 親子の絆と入れ替えてリリースしても発動できる（出典: atwiki/page-763「太字部分を実行するかわりに、他の自軍常駐の太字部分を実行できる」）", () => {
+    let s = enter(board({ operation: [resident("RK-253", "oy"), resident("RK-239", "wu")], rush: [heldUnit("RK-245", "kb"), inst("SPEC-C1", "ally")] }, enemy), "RK-245:kb");
+    s = pick(s, "RK-253:oy");
+    for (let i = 0; i < 6 && s.pendingEffectChoice && s.pendingEffectChoice.sourceCardId !== "RK-245"; i++) {
+      s = act(s, { type: "resolve_effect_choice", playerId: s.pendingEffectChoice.playerId, instanceId: s.pendingEffectChoice.validInstanceIds[0]! });
+    }
+    expect(cardIn(s, "player1", "RK-245:kb")?.commandHeld ?? false).toBe(false);
+    expect(cardIn(s, "player1", "SPEC-C1:ally")?.commandHeld ?? false).toBe(false);
+    expectChoiceFrom(s, "player1", "RK-245");
+  });
+
   it("RK-245: 敵軍ターン中にバトルエリアに出たとき（RK-139 ゼロノスAF の効果）は発動しない（出典: atwiki/page-876「自軍ターン中、」）", () => {
     const s = enteredInEnemyTurn("RK-245:kb", {}, { battle: enemy.battle });
     expect(zoneOf(s, "player1", "RK-245:kb")).toBe("battle");

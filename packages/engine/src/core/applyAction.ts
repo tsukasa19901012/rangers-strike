@@ -168,6 +168,7 @@ import { openAttackRevealSwaps, registerAttackRerun } from "../rules/attackRevea
 import { applyXg3AfterAction } from "../rules/xg3/xg3Effects";
 import { xg3OnAttackEffectApplies } from "../rules/xg3/xg3eEffects";
 import { gatedAfterAction } from "../rules/setHookGates";
+import { applyCommandOpReoffer } from "../rules/commandOpReoffer";
 import { revealTurnedUpFaceDownCards } from "../rules/faceDownReveal";
 import { revealDeckSearchPicks, revealOpenedDeckCards, revealShownPicks } from "../rules/deckSearchReveal";
 import { applyRm3AfterAction, isRm3TentrinaChoice, openRm3Tentrina, resolveRm3Tentrina, rm3GunGibsonOnEntry, skipRm3Tentrina } from "../rules/rm/rm3Effects";
@@ -1695,6 +1696,8 @@ function applyActionWithRng(
   if (applyActionDepth === 0 && next.battlePhaseStartWaiting && !next.winner && !hasBlockingInteraction(next)) next = resumeBattlePhaseStart(next);
   // クロスギャザー XG5 の後処理（rules/xg5/xg5Effects.ts）。
   if (applyActionDepth === 0) { const n0 = next; next = gatedAfterAction(state, n0, "XG5", () => applyXg5AfterAction(state, n0, applyAction)); }
+  // コマンドゾーンから使うオペレーションが、同じ進入の効果でリリースされた（rules/commandOpReoffer.ts）。
+  if (applyActionDepth === 0) next = applyCommandOpReoffer(next);
   // 条件で L/M ユニットになる継続効果（RS-558 ガンマジン等）のサイズを場のカードに合わせる
   // （印刷サイズしか見ない判定でも S ユニットとして選ばれないように。rules/sizeSync.ts）。
   if (applyActionDepth === 0) next = syncConditionalSizes(next);
