@@ -62,7 +62,7 @@
 「バトルエリアに出たとき」は並び順の確定とは別のタイミングで、確定後に置き換えなどで出た場合も発動する。初期カードでタイミング記載のない効果は多くが「バトルエリアに出たとき」。
 - 出典: `atwiki/page-1828`
 - Web: https://w.atwiki.jp/renst/pages/1828.html
-- 実装: ✅ 出し方（置き換え・モーフ・相手の効果・カウンター・ターン終わりの置き換え等）によらず、アクションの前後を比べて、まだ「出たとき」を発動させていないユニットを拾う（`rules/effectEnteredBattle.ts` `queueUnresolvedBattleEntries`。2026-12-26 報告: RK-022 で入れ替えても RS-504 獣人メレが発動しなかった）。「出したユニットの効果は発動しない」カード（RS-194・RS-351・XG5-078 等）では、ほかのカードの効果だけを発動させる。NC は自軍バトルフェイズだけ（R-CN-04）。テスト: cardSpec/enterBattleByReplacement.test.ts、全カードは sweep/enterBattleEveryRouteAllCards.*.test.ts・sweep/swapEntersBattleAllCards.test.ts。カード別テスト全部で見張る（testing/battleEntryAudit.ts）
+- 実装: ✅ 出し方（置き換え・モーフ・相手の効果・カウンター・ターン終わりの置き換え等）によらず、アクションの前後を比べて、まだ「出たとき」を発動させていないユニットを拾う（`rules/effectEnteredBattle.ts` `queueUnresolvedBattleEntries`。2026-12-26 報告: RK-022 で入れ替えても RS-504 獣人メレが発動しなかった）。「出したユニットの効果は発動しない」カード（RS-194・RS-351・XG5-078 等）で出たときも発動する（止まるのは「ラッシュしたとき」だけ。R-RUSH-24）。「自軍ターン中」の効果は、自軍ラッシュフェイズに出ても発動する。NC は自軍バトルフェイズだけ（R-CN-04）。テスト: cardSpec/enterBattleByReplacement.test.ts、全カードは sweep/enterBattleEveryRouteAllCards.*.test.ts・sweep/swapEntersBattleAllCards.test.ts・sweep/silentBattleEntryAllCards.test.ts・sweep/combinationOutsideBattleAllCards.test.ts。カード別テスト全部で見張る（testing/battleEntryAudit.ts）
 
 ---
 

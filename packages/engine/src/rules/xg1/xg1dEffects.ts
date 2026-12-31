@@ -218,11 +218,12 @@ registerDestroyPick(DECADE_AGITO_EFFECT_ID, "XG1-064");
 // ---------------------------------------------------------------------------
 // XG1-065 ディケイド 龍騎【アタックライド】
 // 「特徴「ドラゴン」を持つユニットからコンビネーションするとき、このターン、これは次の能力を得る⇒「SP1」」（atwiki/page-1636）
-// 自軍ターンにバトルエリアに出たとき、バトルエリアで1つ前に並ぶユニットが特徴「ドラゴン」を持てば「SP1」。
+// 自軍バトルフェイズにバトルエリアに出たとき、バトルエリアで1つ前に並ぶユニットが特徴「ドラゴン」を持てば「SP1」。
 
 XG1_KEYWORDS["XG1-065::attack_ride"] = (state, ctx) => {
   const id = ctx.triggerSourceInstanceId;
-  if (!id || !ownTurn(ctx)) return { state, detail: "xg1_065:not_own_turn" };
+  // コンビネーションは自軍バトルフェイズに出たときだけ（R-CN-04）。
+  if (!id || state.phase !== "battle" || turnPlayerOf(state) !== ctx.playerId) return { state, detail: "xg1_065:not_own_battle_phase" };
   const battle = state.players[ctx.playerId].battle;
   const prev = battleNeighbors(battle, id).left;
   if (!prev || !unitFeatures(state, ctx.playerId, prev).includes("ドラゴン")) return { state, detail: "xg1_065:no_dragon" };

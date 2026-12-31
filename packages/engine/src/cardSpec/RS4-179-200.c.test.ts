@@ -180,28 +180,31 @@ describe("RS-194 ダイナロボ", () => {
     expect(tryAct(s, { type: "skip_effect_choice", playerId: "player1" }).ok).toBe(false);
   });
 
-  // 「このとき出したユニットの効果は発動しない」— 出したガオバイソン【鋼の角】（バトルエリアに出たとき撃破）は発動しない。
-  it("RS-194: このとき出したユニットの効果は発動しない（敵軍のガオバイソン【鋼の角】は発動しない）（出典: atwiki/page-396・R-RUSH-24）", () => {
+  // 「このとき出したユニットの効果は発動しない」— 止まるのは「ラッシュしたとき」だけ（grnrngr/faq-card-6 RS-386 の Q・faq-card-1 RS-050 の Q。R-RUSH-24）。
+  // ガオバイソン【鋼の角】は「バトルエリアに出たとき」なので、持ち主（敵軍）が発動する。
+  it("RS-194: 出したユニットの「バトルエリアに出たとき」は発動する（敵軍のガオバイソン【鋼の角】で自軍ユニットが撃破される）（出典: atwiki/page-396・grnrngr/faq-card-1 RS-050・R-RUSH-24）", () => {
     let s = robo(
       { command: [released("RS-155", "bison"), released("TST-OP", "h")] },
       { battle: [inst("TST-UNIT-0", "mine")] },
     );
     s = pickEffect(s, "player1", ["RS-155:bison"]);
     expect(zoneOf(s, "player2", "RS-155:bison")).toBe("battle");
-    expect(s.pendingEffectChoice?.playerId === "player2").toBe(false);
-    s = settle(s);
-    expect(zoneOf(s, "player1", "TST-UNIT-0:mine")).toBe("battle");
+    expect(s.pendingEffectChoice?.playerId).toBe("player2");
+    expect(choiceIds(s)).toContain("TST-UNIT-0:mine");
+    s = settle(pickEffect(s, "player2", ["TST-UNIT-0:mine"]));
+    expect(zoneOf(s, "player1", "TST-UNIT-0:mine")).toBe("discard");
     expect(zoneOf(s, "player1", "RS-194:robo")).toBe("battle");
-    // 対照: ガオバイソンが持ち主のバトルフェイズに自分で出たときは【鋼の角】の選択が出る
-    let c = st({
-      turn: 4,
-      activePlayer: "player2",
-      player1: { battle: [inst("TST-UNIT-0", "mine")], deck: deckCards(3) },
-      player2: { rush: [inst("RS-155", "bison")], command: [released("TST-OP", "h")], deck: deckCards(3, "e") },
-    });
-    c = act(c, { type: "initiate_command_payment", playerId: "player2", kind: "battle_entry", sourceInstanceId: "RS-155:bison" });
-    expect(c.pendingEffectChoice?.playerId).toBe("player2");
-    expect(choiceIds(c)).toContain("TST-UNIT-0:mine");
+    expect(s.activePlayer).toBe("player1");
+  });
+
+  it("RS-194: 出したユニットの「ラッシュしたとき」は発動しない（RS-098 ハリケンドルフィン【大津波】、XG3-101 イナズマンの※。出典: atwiki/page-396・R-RUSH-24）", () => {
+    for (const id of ["RS-098", "XG3-101"]) {
+      let s = robo({ command: [released(id, "x"), released("TST-OP", "h")] }, { battle: [inst("TST-UNIT-0", "mine")] });
+      s = settle(pickEffect(s, "player1", [`${id}:x`]));
+      expect(zoneOf(s, "player2", `${id}:x`)).toBe("battle");
+      expect(zoneOf(s, "player1", "TST-UNIT-0:mine")).toBe("battle");
+      expect(s.log.filter((l) => l.includes(`|${id}|`) && !l.includes("|RS-194|"))).toEqual([]);
+    }
   });
 
   // 「自軍ターン中」

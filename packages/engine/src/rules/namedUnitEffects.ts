@@ -658,7 +658,8 @@ registerOptionalEffect("sky_magic_slash", {
 });
 
 // RS-118【プレシャスの護り手】・RS-119【シフトアップ】は「自軍バトルフェイズ中、これを自軍バトルエリアに出すとき」。
-const OWN_TURN_BATTLE_ENTRY_EFFECTS = new Set(["justice_flasher", "precious_guardian", "shift_up"]);
+// ghost_absorption: RS-094【幽魔吸収】「自軍バトルフェイズに次の効果を発動できる」（atwiki/page-329）。
+const OWN_TURN_BATTLE_ENTRY_EFFECTS = new Set(["justice_flasher", "precious_guardian", "shift_up", "ghost_absorption"]);
 
 /**
  * エラッタで「自軍ターン中、これがバトルエリアに出たとき」に限定された効果。

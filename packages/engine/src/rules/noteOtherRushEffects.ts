@@ -5,6 +5,7 @@ import { buildLogEntry } from "../log/formatLog";
 import { applyDamageToPlayer } from "./damagePayment";
 import { startSelectPowerChoice, startSelectUnitChoice } from "./pendingChoices";
 import type { NamedEffectOutcome } from "./namedUnitEffects";
+import { skipBattleOnEnemyTurnRush } from "./xg3/xg3eEffects";
 import { openXg6Teddy } from "./xg6/xg6Hooks";
 import { openReorderEnemyBattle } from "./legend1/set6NamedEffectsB";
 import { resolveRushAdditionalCondition } from "@rangers-strike/cards";
@@ -45,6 +46,9 @@ export function resolveNoteOtherOnRushEffects(
     const opened = openXg6Teddy(nextState, rusherPlayerId, rushedInstanceId, phasePlayerId);
     if (opened) nextState = opened;
   }
+
+  // XG3-101 イナズマン ※: 敵軍ターン中にラッシュしたとき、そのターンのバトルフェイズを飛ばす（rules/xg3/xg3eEffects.ts）。
+  if (cardId === "XG3-101") nextState = skipBattleOnEnemyTurnRush(nextState, rusherPlayerId, rushedInstanceId);
 
   // RS-397【予期せぬ出現】: 敵軍バトルエリアを好きな順に並び替えてもよい（rules/legend1/set6NamedEffectsB.ts）。
   // 以前は手札からのラッシュの後に開いていて、効果でラッシュしたときは働かず、RK-208・XG7-059 でも止められなかった。
