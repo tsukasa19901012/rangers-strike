@@ -1,0 +1,67 @@
+{
+  "id": "shared-x3bkbCRU",
+  "name": "緑単ライブロボ",
+  "source": "共有デッキ /?d=x3bkbCRU",
+  "entries": [
+    {
+      "cardId": "RM-017",
+      "count": 2
+    },
+    {
+      "cardId": "RS-063",
+      "count": 3
+    },
+    {
+      "cardId": "RS-076",
+      "count": 2
+    },
+    {
+      "cardId": "RS-122",
+      "count": 2
+    },
+    {
+      "cardId": "RS-134",
+      "count": 2
+    },
+    {
+      "cardId": "RS-135",
+      "count": 3
+    },
+    {
+      "cardId": "RS-136",
+      "count": 3
+    },
+    {
+      "cardId": "RS-137",
+      "count": 3
+    },
+    {
+      "cardId": "RS-171",
+      "count": 2
+    },
+    {
+      "cardId": "RS-252",
+      "count": 3
+    },
+    {
+      "cardId": "RS-278",
+      "count": 3
+    },
+    {
+      "cardId": "RS-279",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-077",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-064",
+      "count": 3
+    }
+  ]
+}

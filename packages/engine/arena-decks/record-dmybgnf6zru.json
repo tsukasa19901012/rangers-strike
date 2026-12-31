@@ -1,0 +1,51 @@
+{
+  "id": "record-dmybgnf6zru",
+  "name": "対戦記録のデッキ（ヒドラー兵・デネブ・蜂女）",
+  "source": "本番の対戦記録 custom:dmybgnf6zru",
+  "entries": [
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RK-177",
+      "count": 3
+    },
+    {
+      "cardId": "RK-242",
+      "count": 3
+    },
+    {
+      "cardId": "RS-080",
+      "count": 12
+    },
+    {
+      "cardId": "RS-105",
+      "count": 3
+    },
+    {
+      "cardId": "RS-130",
+      "count": 2
+    },
+    {
+      "cardId": "RS-262",
+      "count": 2
+    },
+    {
+      "cardId": "RS-263",
+      "count": 3
+    },
+    {
+      "cardId": "RS-264",
+      "count": 3
+    },
+    {
+      "cardId": "RS-265",
+      "count": 3
+    },
+    {
+      "cardId": "RS-519",
+      "count": 3
+    }
+  ]
+}

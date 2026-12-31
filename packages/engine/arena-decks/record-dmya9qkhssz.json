@@ -1,6 +1,6 @@
 {
   "id": "record-dmya9qkhssz",
-  "name": "対戦記録のデッキ（隠流マキビシ・ネコマル・ニンジャマン）",
+  "name": "対戦記録のデッキ（マジレッド・マジブルー・マジピンク）",
   "source": "本番の対戦記録 custom:dmya9qkhssz",
   "entries": [
     {
@@ -12,16 +12,24 @@
       "count": 2
     },
     {
+      "cardId": "RS-057",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
       "cardId": "RS-432",
       "count": 3
     },
     {
       "cardId": "RS-433",
       "count": 3
-    },
-    {
-      "cardId": "RS-453",
-      "count": 1
     },
     {
       "cardId": "RS-454",
@@ -54,18 +62,6 @@
     {
       "cardId": "RS-513",
       "count": 1
-    },
-    {
-      "cardId": "RS-556",
-      "count": 2
-    },
-    {
-      "cardId": "RS-606",
-      "count": 3
-    },
-    {
-      "cardId": "RS-623",
-      "count": 3
     }
   ]
 }
