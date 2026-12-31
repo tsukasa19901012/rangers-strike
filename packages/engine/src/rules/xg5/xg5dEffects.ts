@@ -614,7 +614,7 @@ CHOICE_RESOLVERS[SONIC_RETURN] = (state, playerId, instanceId) => {
 
 const FFR_UNIT = "xg5_078_ffr_unit";
 const FFR_CARD = "xg5_078_ffr_card";
-/** バトルエリアに出すカードの※「自軍ラッシュエリアの…を1体捨札にしなければバトルエリアに出られない」（RK-032・RK-220・RS-242）で捨札にするユニット。 */
+/** バトルエリアに出すカードの※「自軍ラッシュエリアの…を1体捨札にしなければバトルエリアに出られない」で捨札にするユニット。 */
 const FFR_ENTRY_DISCARD = "xg5_078_entry_discard";
 function ffrCards(state: GameState, playerId: PlayerId, targetId: string): string[] {
   const power = countAvailablePower(state, playerId);
