@@ -165,7 +165,8 @@ describe("ほかの置き換えでバトルエリアに出る", () => {
       expect(zoneOf(s, "player2", "RS-108:enemy")).toBe("power");
       expect([s.phase, s.activePlayer]).toEqual(["rush", "player1"]);
       expect(s.pendingBattleEntry).toBeUndefined();
-      expect(freezeProblems(() => s, { watch: ["rk233_hyper_rider_kick"] })).toEqual([]);
+      // このあと最後まで進めても固まらない（【ハイパーライダーキック】は、次のターンからバトルエリアに出るたびに開く）。
+      expect(freezeProblems(() => s)).toEqual([]);
     });
 
     it("ラッシュエリアなら、バトルエリアに出ていないので発動しない", () => {
