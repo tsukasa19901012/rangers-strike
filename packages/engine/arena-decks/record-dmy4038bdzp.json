@@ -1,0 +1,103 @@
+{
+  "id": "record-dmy4038bdzp",
+  "name": "対戦記録のデッキ（ランドバルカン・プリズムパワー・マジブルー）",
+  "source": "本番の対戦記録 custom:dmy4038bdzp",
+  "entries": [
+    {
+      "cardId": "RS-005",
+      "count": 3
+    },
+    {
+      "cardId": "RS-010",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-127",
+      "count": 2
+    },
+    {
+      "cardId": "RS-128",
+      "count": 2
+    },
+    {
+      "cardId": "RS-129",
+      "count": 2
+    },
+    {
+      "cardId": "RS-201",
+      "count": 3
+    },
+    {
+      "cardId": "RS-359",
+      "count": 2
+    },
+    {
+      "cardId": "RS-390",
+      "count": 3
+    },
+    {
+      "cardId": "RS-413",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
+    },
+    {
+      "cardId": "RS-447",
+      "count": 3
+    },
+    {
+      "cardId": "RS-455",
+      "count": 3
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "RS-529",
+      "count": 2
+    },
+    {
+      "cardId": "RS-530",
+      "count": 2
+    },
+    {
+      "cardId": "RS-531",
+      "count": 2
+    },
+    {
+      "cardId": "RS-532",
+      "count": 2
+    },
+    {
+      "cardId": "RS-558",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-008",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
+      "count": 3
+    }
+  ]
+}

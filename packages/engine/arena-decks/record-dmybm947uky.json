@@ -1,0 +1,75 @@
+{
+  "id": "record-dmybm947uky",
+  "name": "対戦記録のデッキ（バトルダンス・ボウケンブルー・デカピンク）",
+  "source": "本番の対戦記録 custom:dmybm947uky",
+  "entries": [
+    {
+      "cardId": "RS-002",
+      "count": 1
+    },
+    {
+      "cardId": "RS-003",
+      "count": 3
+    },
+    {
+      "cardId": "RS-064",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-189",
+      "count": 1
+    },
+    {
+      "cardId": "RS-190",
+      "count": 1
+    },
+    {
+      "cardId": "RS-258",
+      "count": 1
+    },
+    {
+      "cardId": "RS-259",
+      "count": 1
+    },
+    {
+      "cardId": "RS-351",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-363",
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 2
+    },
+    {
+      "cardId": "RS-509",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-024",
+      "count": 3
+    }
+  ]
+}
