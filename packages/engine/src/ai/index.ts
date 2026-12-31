@@ -6,6 +6,7 @@ import { pickCpuAction as pickCpuActionLevel1, isCpuTurn } from "./level1";
 import { withSearchCache } from "../core/searchCache";
 import { isLegalAction } from "../core/legalActions";
 import { hideOpponentHand } from "./simulation";
+import { pickLethal } from "./lethal";
 import { getValueEvaluator, heuristicEvaluate, setValueEvaluator } from "./scoring";
 import { createValueNet, type ValueNet } from "./valueNet";
 import { VALUE_NET_V1 } from "./weights/valueNetV1";
@@ -27,6 +28,8 @@ export function pickCpuAction(
   // 探索の間は状態を書き換えないので、同じ状態の合法手の一覧・アクションの適用結果を使い回す（core/searchCache.ts）。
   const pick = () =>
     withSearchCache(() => {
+      const lethal = config.lethal ? pickLethal(state, playerId, config.lethal) : null;
+      if (lethal) return lethal;
       if (!config.hideOpponentHand || !config.enableSearch) return pickCpuActionLevel1(state, playerId, config);
       // 相手の手札を伏せた盤面で選び、本物の盤面で指せない手（相手の手札のカードを指すものなど）なら、本物の盤面で選び直す。
       const picked = pickCpuActionLevel1(hideOpponentHand(state, playerId), playerId, config);

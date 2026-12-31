@@ -39,7 +39,7 @@ function mix(seed: number): () => number {
  * 山札の並びは CPU には見えないので、読みの中では両者の山札を混ぜ直す
  * （本物の並びを使うと、これから引くカードを知っている読みになる）。
  */
-function hideDeckOrder(state: GameState, sample = 0, seed?: number): GameState {
+export function hideDeckOrder(state: GameState, sample = 0, seed?: number): GameState {
   const rng = mix(seed ?? (state.turn * 7919 + state.log.length + sample * 104_729) | 0);
   const shuffled = (deck: GameState["players"]["player1"]["deck"]) => {
     const out = [...deck];
