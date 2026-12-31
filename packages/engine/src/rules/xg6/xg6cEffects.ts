@@ -12,6 +12,7 @@
  * - 場を離れたとき（XG6_UNIT_LEFT）: XG6-062 の※。
  * 継続効果（BP・SP・アタックの制限・コマンドのカテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { registerPromoUnnamedTextNegation } from "../promo/promoHooks";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { retargetBattleEntry } from "../battleEntryRetarget";
@@ -128,7 +129,9 @@ function fireRc(state: GameState, playerId: PlayerId, instanceId: string): GameS
 function replaceFromHand(state: GameState, playerId: PlayerId, selfId: string, pickedId: string, phasePlayerId: PlayerId): GameState | null {
   const zone = zoneOfField(state, playerId, selfId);
   const picked = state.players[playerId].hand.find((c) => c.instanceId === pickedId);
-  if (!zone || !picked) return null;
+  const paid = picked ? payEntryInPlaceOf(state, playerId, selfId, picked) : null;
+  if (!zone || !picked || !paid) return null;
+  state = paid;
   const index = state.players[playerId][zone].findIndex((c) => c.instanceId === selfId);
   // 状態・ライドを引き継ぐ（R-REPL-04）。
   const entered = enterInPlaceOf(state.players[playerId][zone][index]!, picked, "unit");
@@ -587,9 +590,11 @@ CHOICE_SKIPPERS[HAT] = simpleSkip();
 const COMBO_CHANGE = "xg6055_combo_change";
 
 function applyComboChange(state: GameState, ctx: GrantKeywordContext): GrantKeywordResult {
-  if (!ctx.triggerSourceInstanceId) return { state, detail: "xg6055:no_source" };
+  const selfId = ctx.triggerSourceInstanceId;
+  if (!selfId) return { state, detail: "xg6055:no_source" };
   const ids = state.players[ctx.playerId].hand
     .filter((c) => isUnitDef(state, c.cardId) && !cardNameContains(def(state, c.cardId)?.name, "タトバ") && hasMorph(state, c.cardId) && features(state, c.cardId).includes("オーズドライバー"))
+    .filter((c) => canEnterBattleInPlaceOf(state, ctx.playerId, selfId, c))
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6055:no_target" };
   return { state: openAfter(state, choice(ctxBase(ctx), "XG6-055", COMBO_CHANGE, "select_hand", ids, true)), detail: COMBO_CHANGE };

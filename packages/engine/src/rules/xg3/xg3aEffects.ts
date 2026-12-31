@@ -2,6 +2,7 @@
  * クロスギャザー ザ・Wインパクト XG3-002〜XG3-021（ラジエッカー〜カブトライジャー）のカード固有の効果（cardSpec XG3-002-021 の監査）。
  * 入口は rules/xg3/xg3Effects.ts、登録簿は rules/xg3/xg3Registry.ts。選択の組み立ては rules/rm/rm1Effects.ts の共通の部品を使う。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { registerChoiceRefresher } from "../choiceRefreshers";
 import { rushedUnitView } from "../rushedUnitView";
 import { isUnitNow } from "../unitNow";
@@ -162,9 +163,14 @@ function swapOf(cardId: string): TurnEndSwap | undefined {
   return TURN_END_SWAPS.find((s) => isSameCardIdentity(cardId, s.cardId));
 }
 
-function swapPartners(state: GameState, playerId: PlayerId, swap: TurnEndSwap): string[] {
+/** 置き換えられる X のカード。バトルエリアのこれとは、バトルエリアに出られるユニットだけ（出られなければ「置き換えられない」。rules/battleEntryInPlace.ts）。 */
+function swapPartners(state: GameState, playerId: PlayerId, swap: TurnEndSwap, fieldId: string): string[] {
   const p = state.players[playerId];
-  return swap.zones.flatMap((z) => p[z].filter((c) => nameIs(state, c.cardId, swap.partner)).map((c) => c.instanceId));
+  return swap.zones.flatMap((z) =>
+    p[z]
+      .filter((c) => nameIs(state, c.cardId, swap.partner) && (!isUnitCard(state, c.cardId) || canEnterBattleInPlaceOf(state, playerId, fieldId, c)))
+      .map((c) => c.instanceId),
+  );
 }
 
 /** 場の fieldId と、自軍の捨札・コマンドゾーンの partnerId を置き換える（fieldId は partnerId のいた場所へ。捨札・コマンドゾーン）。 */
@@ -174,8 +180,9 @@ export function swapFieldWithZoneCard(state: GameState, playerId: PlayerId, fiel
   const found = zone ? p[zone].find((c) => c.instanceId === fieldId) : undefined;
   const partnerZone = (["discard", "command", "hand", "power"] as const).find((z) => p[z].some((c) => c.instanceId === partnerId));
   const partner = partnerZone ? p[partnerZone].find((c) => c.instanceId === partnerId) : undefined;
-  if (!zone || !found || !partnerZone || !partner) return state;
-  const moved = patchPlayer(state, playerId, (pl) => {
+  const paid = partner && isUnitCard(state, partner.cardId) ? payEntryInPlaceOf(state, playerId, fieldId, partner) : state;
+  if (!zone || !found || !partnerZone || !partner || !paid) return state;
+  const moved = patchPlayer(paid, playerId, (pl) => {
     const replaced = replaceInArea(pl[zone], fieldId, partner, "unit");
     // コマンドゾーンの X と置き換えたときは、これが X のいた場所（コマンドゾーン。X のリリース／ホールドの状態のまま）に入る（XG3-095）。
     if (partnerZone === "command") {
@@ -222,7 +229,7 @@ TURN_END_HOOKS.push({
     const card = [...state.players[playerId].battle, ...state.players[playerId].rush].find((c) => c.instanceId === instanceId);
     const swap = card && swapOf(card.cardId);
     if (!card || !swap) return state;
-    const partners = swapPartners(state, playerId, swap);
+    const partners = swapPartners(state, playerId, swap, instanceId);
     if (partners.length === 0) return discardFieldCard(state, playerId, instanceId, playerId);
     if (partners.length === 1) return swapFieldWithZoneCard(state, playerId, instanceId, partners[0]!, playerId);
     return openEffectChoice(state, {

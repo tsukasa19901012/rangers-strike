@@ -3,6 +3,7 @@
  * 登録は rules/xg2/xg2Core.ts。継続効果の判定（XG2-065 のアタックされない・XG2-067 の SP・XG2-068 の「可能なら出る」・XG2-074 のライドなしの進入・
  * XG2-080 の BP）は rules/xg2/xg2Fields.ts。
  */
+import { payEntryInPlaceOf } from "../battleEntryInPlace";
 import { openDeckLook } from "../deckLook";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { hasNameOrAlias } from "../../core/cardNames";
@@ -368,7 +369,9 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
   if (!xg2MorphStackCandidates(state, defenderId, morph).some((c) => c.instanceId === replacementInstanceId)) return null;
   const op = player.operation.find((c) => (c.stackedCards ?? []).some((s) => s.instanceId === replacementInstanceId));
   const replacement = op?.stackedCards?.find((s) => s.instanceId === replacementInstanceId);
-  if (!op || !replacement) return null;
+  // バトルエリアに出るためのホールド（rules/battleEntryInPlace.ts）。
+  const paid = replacement ? payEntryInPlaceOf(state, defenderId, morphUnitInstanceId, replacement, { viaMorph: true }) : null;
+  if (!op || !replacement || !paid) return null;
   const entering: CardInstance = {
     ...stripForZone(replacement),
     commandHeld: morph.commandHeld,
@@ -381,7 +384,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
     spOverride: morph.spOverride,
     battleActed: morph.battleActed,
   };
-  let next = patchPlayer(state, defenderId, (p) => ({
+  let next = patchPlayer(paid, defenderId, (p) => ({
     ...p,
     [zone]: p[zone].map((c) => (c.instanceId === morphUnitInstanceId ? entering : c)),
     operation: p.operation.map((c) =>

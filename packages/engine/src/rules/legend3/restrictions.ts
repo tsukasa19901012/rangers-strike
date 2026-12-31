@@ -135,6 +135,12 @@ function isBattleEntryRushDiscardable(state: Pick<GameState, "players" | "defini
   return isSmallUnit(definitions, card);
 }
 
+/** 進入するユニットの※で捨札にできる自軍ラッシュエリアのユニット（※がなければ空）。 */
+export function battleEntryRushDiscardIds(state: Pick<GameState, "players" | "definitions">, playerId: PlayerId, enteringCardId: string): string[] {
+  if (!needsBattleEntryRushDiscard(enteringCardId)) return [];
+  return state.players[playerId].rush.filter((c) => isBattleEntryRushDiscardable(state, playerId, c, enteringCardId)).map((c) => c.instanceId);
+}
+
 export function canPayBattleEntryRushDiscard(
   state: Pick<GameState, "players" | "definitions">,
   playerId: PlayerId,

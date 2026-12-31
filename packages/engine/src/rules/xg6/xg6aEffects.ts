@@ -11,6 +11,7 @@
  *   core/legalActions.ts・core/applyAction.ts の activate_field_unit_ability）。
  * 継続効果（XG6-004 のブラスト・XG6-012・XG6-013・XG6-020・XG6-021 の能力）は rules/xg6/xg6Fields.ts。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { battleNeighbors } from "../battleLine";
 import { categoriesBeforeLeaving } from "../traitsBeforeLeaving";
 import { cardNameContains } from "@rangers-strike/cards";
@@ -541,7 +542,7 @@ export function openXg6OnAttacked(state: GameState, battle: PendingBattle, wingA
   // XG6-005【マジカルショータイム】（アタックされたとき）。
   const kaiser = state.players[defenderId].hand.find((c) => isCard(c.cardId, "XG6-005"));
   const defender = state.players[defenderId].battle.find((c) => c.instanceId === battle.defenderInstanceId);
-  if (kaiser && defender && !offered.includes("XG6-005") && isUnitDef(state, defender.cardId) && unitFeatures(state, defenderId, defender).includes("魔法")) {
+  if (kaiser && defender && !offered.includes("XG6-005") && isUnitDef(state, defender.cardId) && unitFeatures(state, defenderId, defender).includes("魔法") && canEnterBattleInPlaceOf(state, defenderId, defender.instanceId, kaiser)) {
     return parkAttack(state, { ...battle, xg6Offered: [...offered, "XG6-005"] }, wingAttackFromRush, confirmChoice({ ...ctx, sourceInstanceId: kaiser.instanceId }, "XG6-005", SHOWTIME));
   }
   return null;
@@ -570,8 +571,9 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
   let next = close(state, pending);
   // 置き換え: アタックされたユニットを手札に、これを同じ位置に出す。
   const defender = next.players[playerId].battle.find((c) => c.instanceId === defenderId);
-  if (!defender) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-005", `${SHOWTIME}:no_defender`) };
-  next = patchPlayer(next, playerId, (p) => ({
+  const paid = payEntryInPlaceOf(next, playerId, defenderId, kaiser);
+  if (!defender || !paid) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-005", `${SHOWTIME}:no_defender`) };
+  next = patchPlayer(paid, playerId, (p) => ({
     ...p,
     hand: [...p.hand.filter((c) => c.instanceId !== kaiserId), stripForZone(defender)],
     battle: replaceInArea(p.battle, defenderId, kaiser, "unit").map((c) => (c.instanceId === kaiserId ? { ...c, rushedThisTurn: true } : c)),

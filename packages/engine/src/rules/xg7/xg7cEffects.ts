@@ -4,6 +4,7 @@
  * 選択・キーワードは rules/xg7/xg7Registry.ts に登録し、入口は rules/xg7/xg7Effects.ts。継続効果の判定は rules/xg7/xg7Fields.ts。
  * 選択の組み立ては rules/rm/rm1Effects.ts の部品と rules/xg7/xg7aEffects.ts・xg7bEffects.ts の共通部品を使う。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { rushedUnitView } from "../rushedUnitView";
 import { xg7GameStartResume } from "./xg7GameStartResume";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
@@ -376,7 +377,7 @@ export function openXg7cOnAttacked(state: GameState, battle: PendingBattle, wing
   if (battle.phasePlayerId === defenderId) return null;
   const defender = state.players[defenderId].battle.find((c) => c.instanceId === battle.defenderInstanceId);
   if (!defender || !isUnitCard(state, defender.cardId) || !rk1IsSmallNow(state, defender)) return null;
-  const ids = state.players[defenderId].command.filter((c) => isCard(c.cardId, "XG7-055")).map((c) => c.instanceId);
+  const ids = state.players[defenderId].command.filter((c) => isCard(c.cardId, "XG7-055") && canEnterBattleInPlaceOf(state, defenderId, defender.instanceId, c)).map((c) => c.instanceId);
   if (ids.length === 0) return null;
   return {
     ...openEffectChoice(state, {
@@ -404,7 +405,9 @@ export function resolveXg7cAttacked(state: GameState, playerId: PlayerId, instan
   const self = p.command.find((c) => c.instanceId === instanceId);
   const index = p.battle.findIndex((c) => c.instanceId === battle.defenderInstanceId);
   const attacked = p.battle[index];
-  if (!self || !attacked) return { state: next, battle, wingAttackFromRush: wing };
+  const paid = self && attacked ? payEntryInPlaceOf(next, playerId, attacked.instanceId, self) : null;
+  if (!self || !attacked || !paid) return { state: next, battle, wingAttackFromRush: wing };
+  next = paid;
   const entered: CardInstance = { ...stripForZone(self), commandHeld: attacked.commandHeld, mountedOnInstanceId: attacked.mountedOnInstanceId };
   next = patchPlayer(next, playerId, (pl) => ({
     ...pl,

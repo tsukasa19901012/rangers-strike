@@ -2,7 +2,7 @@
  * ザ・マスクドライダーEXP vol.4 RK-316〜RK-335 の継続効果の判定（低い層から呼ぶ小さなモジュール。rules/rk/rk16UnitEffects.ts が記録を書く）。
  * core/catalog.ts を import しない（定義は state.definitions を直接見る。特徴は呼び出し側から関数で受け取る）。
  *
- * - `rk16MorphDiscardCost` / `rk16MorphEntryHolds`: RK-317【ポッドバッティング】・「ホールドしなければバトルエリアに出られない」ユニットのモーフ
+ * - `rk16MorphDiscardCost` / `rk16HoldForDiscardMorph`: RK-317【ポッドバッティング】
  *   （keywords/morph.ts・keywords/morphReaction.ts）。
  * - `rk16FieldBpBonus`: RK-332 の※（rules/fieldAuras.ts）。
  * - `rk16EffectiveSp`: RK-325 の※（rules/legend3/fieldEffects.ts）。
@@ -11,7 +11,7 @@
  * - `rk16CanDeployFromCommand`: RK-320 の※（rules/keywordGapRuntime.ts canSelfRushFromZone）。
  * - `rk16NoteStrike` / `rk16StrikesReceived`: RK-320【ファイナルライジングブラスト】のストライクの回数（core/applyAction.ts）。
  */
-import { getBattleEntryHoldCount, isSameCardIdentity } from "@rangers-strike/cards";
+import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 import { type CardRef, refCardId, withFieldCost } from "../fieldUnitPowerCost";
@@ -81,15 +81,12 @@ export function rk16CanMorphFromDiscard(state: Pick<GameState, "players" | "defi
   return cost !== undefined && rk16ReleasedDaCommands(state, playerId).length >= cost;
 }
 
-/**
- * モーフでバトルエリアに出るとき、ホールドしなければならない自軍コマンドの数。
- * 「※これは自軍コマンドをNつホールドしなければバトルエリアに出られない」はモーフで出るときも働く（atwiki/page-1365 Q2・page-1346 Q1）。
- * 「（モーフで出るときは除く）」と書かれたカード（RK-330）は0。
- */
-export function rk16MorphEntryHolds(state: Defs, cardId: string): number {
-  const text = def(state, cardId)?.text ?? "";
-  if (/モーフで出るときは除く/.test(text)) return 0;
-  return getBattleEntryHoldCount(cardId);
+/** 捨札から選んだときのホールド（リリース状態の DA のコマンドを先頭から）。 */
+export function rk16HoldForDiscardMorph(state: GameState, playerId: PlayerId): GameState {
+  const ids = rk16ReleasedDaCommands(state, playerId).slice(0, rk16MorphDiscardCost(state, playerId) ?? 0).map((c) => c.instanceId);
+  if (ids.length === 0) return state;
+  const p = state.players[playerId];
+  return { ...state, players: { ...state.players, [playerId]: { ...p, command: p.command.map((c) => (ids.includes(c.instanceId) ? { ...c, commandHeld: true } : c)) } } };
 }
 
 // ---------------------------------------------------------------------------

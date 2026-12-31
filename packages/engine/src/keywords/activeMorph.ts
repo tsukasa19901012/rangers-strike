@@ -1,3 +1,4 @@
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../rules/battleEntryInPlace";
 import { unitFeatures } from "../rules/addedFeatures";
 import { breakerBlocksSameNameRush } from "./battleKeywords";
 import { retargetBattleEntry } from "../rules/battleEntryRetarget";
@@ -103,13 +104,23 @@ export function listActiveMorphCandidatesByEffectName(
   return results;
 }
 
+/** カメンライドの候補のうち、置き換えて出られるもの（バトルエリアに出られないカードとは置き換えられない。rules/battleEntryInPlace.ts）。 */
+function kamenRideCandidates(state: GameState, playerId: PlayerId, fieldUnitInstanceId: string): MorphReplacementCandidate[] {
+  return listActiveMorphCandidatesByEffectName(state.players[playerId], state.definitions, "アタックライド", fieldUnitInstanceId).filter((c) =>
+    canEnterBattleInPlaceOf(state, playerId, fieldUnitInstanceId, c.card),
+  );
+}
+
 function applyZoneMorphSwap(
-  state: GameState,
+  before: GameState,
   playerId: PlayerId,
   fieldUnitInstanceId: string,
   replacementInstanceId: string,
   logAction: string,
 ): { state: GameState; log: string } | { error: string } {
+  const incoming = findReplacement(before.players[playerId], replacementInstanceId);
+  const state = incoming ? payEntryInPlaceOf(before, playerId, fieldUnitInstanceId, incoming.card) : null;
+  if (!state) return { error: "invalid_target" };
   const player = state.players[playerId];
   const fieldFound = findFieldUnit(player, fieldUnitInstanceId);
   const replacementFound = findReplacement(player, replacementInstanceId);
@@ -205,13 +216,7 @@ export function applyKamenRideMorphSwap(
   fieldUnitInstanceId: string,
   replacementInstanceId: string,
 ): { state: GameState; log: string } | { error: string } {
-  const player = state.players[playerId];
-  const candidates = listActiveMorphCandidatesByEffectName(
-    player,
-    state.definitions,
-    "アタックライド",
-    fieldUnitInstanceId,
-  );
+  const candidates = kamenRideCandidates(state, playerId, fieldUnitInstanceId);
   if (!candidates.some((c) => c.instanceId === replacementInstanceId)) {
     return { error: "invalid_target" };
   }
@@ -241,12 +246,7 @@ export function beginKamenRideMorphChoice(
     findInZone(player, "rush", fieldUnitInstanceId);
   if (!fieldFound) return null;
 
-  const candidates = listActiveMorphCandidatesByEffectName(
-    player,
-    state.definitions,
-    "アタックライド",
-    fieldUnitInstanceId,
-  );
+  const candidates = kamenRideCandidates(state, playerId, fieldUnitInstanceId);
   if (candidates.length === 0) return null;
 
   return openEffectChoice(state, {
@@ -326,12 +326,6 @@ export function isKamenRideMorphTargetValid(
   fieldUnitInstanceId: string,
   replacementInstanceId: string,
 ): boolean {
-  const player = state.players[playerId];
-  const candidates = listActiveMorphCandidatesByEffectName(
-    player,
-    state.definitions,
-    "アタックライド",
-    fieldUnitInstanceId,
-  );
+  const candidates = kamenRideCandidates(state, playerId, fieldUnitInstanceId);
   return candidates.some((c) => c.instanceId === replacementInstanceId);
 }

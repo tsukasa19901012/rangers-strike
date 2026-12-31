@@ -4,6 +4,7 @@
  * 継続効果（XG3-070 のアタック先・BP、XG3-073・XG3-077 の SP、XG3-077 のラッシュエリアへのアタック、XG3-078 のバトルエリアへの進入）は
  * rules/xg3/xg3Fields.ts。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { openDeckLook } from "../deckLook";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -255,24 +256,32 @@ function kapuReveal(state: GameState, ctx: DeckRevealStepCtx): GameState {
 
 const KIBARA_EFFECT_ID = "xg3072_kibara_swap";
 
-function kibaraIds(state: GameState, playerId: PlayerId): string[] {
-  return fieldUnits(state, playerId).filter((c) => nameIs(state, c.cardId, "キバーラ")).map((c) => c.instanceId);
+/** 手札の instanceId と置き換えられる自軍「キバーラ」（バトルエリアなら、そこに出られるときだけ。rules/battleEntryInPlace.ts）。 */
+function kibaraIds(state: GameState, playerId: PlayerId, instanceId: string): string[] {
+  const card = state.players[playerId].hand.find((c) => c.instanceId === instanceId);
+  if (!card) return [];
+  return fieldUnits(state, playerId)
+    .filter((c) => nameIs(state, c.cardId, "キバーラ") && canEnterBattleInPlaceOf(state, playerId, c.instanceId, card))
+    .map((c) => c.instanceId);
 }
 
 ZONE_ACTIVATIONS.push({
   zone: "hand",
   matches: (cardId) => isSameCardIdentity(cardId, "XG3-072"),
-  canActivate: (state, playerId) => canActNow(state, playerId) && kibaraIds(state, playerId).length > 0,
+  canActivate: (state, playerId, instanceId) => canActNow(state, playerId) && kibaraIds(state, playerId, instanceId).length > 0,
   activate: (state, playerId, instanceId) =>
-    openAfter(state, { ...base({ playerId, phasePlayerId: playerId, sourceInstanceId: instanceId }, "XG3-072"), effectId: KIBARA_EFFECT_ID, kind: "select_unit", validInstanceIds: kibaraIds(state, playerId), selectCount: 1, optional: true }),
+    openAfter(state, { ...base({ playerId, phasePlayerId: playerId, sourceInstanceId: instanceId }, "XG3-072"), effectId: KIBARA_EFFECT_ID, kind: "select_unit", validInstanceIds: kibaraIds(state, playerId, instanceId), selectCount: 1, optional: true }),
 });
 CHOICE_SKIPPERS[KIBARA_EFFECT_ID] = skipThen();
 CHOICE_RESOLVERS[KIBARA_EFFECT_ID] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
   const self = pending.sourceInstanceId!;
   const zone = zoneOfField(state, playerId, instanceId);
-  let next = close(state, pending);
-  if (zone) {
+  const closed = close(state, pending);
+  const card = closed.players[playerId].hand.find((c) => c.instanceId === self);
+  const paid = card ? payEntryInPlaceOf(closed, playerId, instanceId, card) : null;
+  let next = paid ?? closed;
+  if (zone && paid) {
     next = patchPlayer(next, playerId, (p) => {
       const mine = p.hand.find((c) => c.instanceId === self);
       const old = p[zone].find((c) => c.instanceId === instanceId);

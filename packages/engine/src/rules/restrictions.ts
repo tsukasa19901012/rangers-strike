@@ -208,13 +208,21 @@ export function getLightningGravityHoldNotice(
   };
 }
 
+/** 「（モーフで出るときは除く）」と書かれたカード（RK-330 仮面ライダークウガRT）。 */
+function entryHoldExemptViaMorph(state: GameState, cardId: string): boolean {
+  return /モーフで出るときは除く/.test(getDefinition(state.definitions, cardId)?.text ?? "");
+}
+
 /** カード文面 + RS-069: 戦闘進入にホールド中コマンドが必要。 */
 export function requiredBattleEntryHolds(
   state: GameState,
   playerId: PlayerId,
   unit: CardInstance,
+  options: { viaMorph?: boolean } = {},
 ): number {
-  let unitHold = unitBattleEntryHoldCount(state, playerId, unit.cardId);
+  // RK-330「※…ホールドしなければバトルエリアに出られない（モーフで出るときは除く）」。
+  const exempt = options.viaMorph === true && entryHoldExemptViaMorph(state, unit.cardId);
+  let unitHold = exempt ? 0 : unitBattleEntryHoldCount(state, playerId, unit.cardId);
   // RS-364【黒き太陽神への忠誠】:「これは自軍コマンドを1つホールドしなければバトルエリアに出られない。」と書かれているかのように扱う
   // （複数あっても 1 つ — faq-card-6 RS-364 Q5。獣奏剣で無効にできる — 同 Q4）。
   if (hellSaturnGrantCount(state, playerId, unit) > 0) unitHold = Math.max(unitHold, 1);
@@ -665,7 +673,7 @@ export function autoHoldForBattleEntry(
   state: GameState,
   playerId: PlayerId,
   unit: CardInstance,
-  options: { freshHold?: boolean } = {},
+  options: { viaMorph?: boolean } = {},
 ): PlayerState | null {
   let player = state.players[playerId];
 
@@ -692,8 +700,12 @@ export function autoHoldForBattleEntry(
     { ...state, players: { ...state.players, [playerId]: player } },
     playerId,
     unit,
+    options,
   );
-  if (required <= 0) return player;
+  if (required <= 0) {
+    // モーフで出るときに要らないホールドは、満たしたものとして扱う（canMoveUnitToBattle は出し方を知らない）。
+    return options.viaMorph && entryHoldExemptViaMorph(state, unit.cardId) ? satisfyCostWindowBridge(player, "battle_entry_hold") : player;
+  }
   if (countReleasedCommands(player) < required) return null;
 
   let remaining = required;

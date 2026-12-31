@@ -2,6 +2,8 @@
  * クロスギャザー XG5 XG5-061〜XG5-080（バッファローアンデッド〜マシンディケイダー）のカード固有の効果（cardSpec XG5-061-080 の監査）。
  * 登録先は rules/xg5/xg5Core.ts。継続効果の判定（XG5-071・074 の BP・SP、ターン終了時のリリース）は rules/xg5/xg5Fields.ts。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
+import { battleEntryRushDiscardIds } from "../legend3/restrictions";
 import { cancelRushReactions } from "../rushedUnitView";
 import { battleNeighbors } from "../battleLine";
 import { unitFeatures } from "../addedFeatures";
@@ -39,6 +41,7 @@ import {
   simpleSkip,
   stripForZone,
   zoneOfField,
+  type ChoiceOutcome,
 } from "../rm/rm1Effects";
 import {
   AFTER_ACTION_HOOKS,
@@ -88,8 +91,12 @@ function rushToDiscard(state: GameState, playerId: PlayerId, instanceId: string)
  * 場のカード（fieldId）と、自軍パワーゾーン・コマンドゾーンのカード（otherId）を置き換える（R-REPL-04。状態・ライド・並び順を引き継ぐ。
  * rules/replacement.ts）。場のカードは、置き換えたカードがあったゾーンにオモテ向きで置く。
  */
-function swapFieldWith(state: GameState, playerId: PlayerId, fieldId: string, otherId: string): GameState {
-  return patch(state, playerId, (p) => {
+function swapFieldWith(state: GameState, playerId: PlayerId, fieldId: string, otherId: string, rushDiscardPaid = false): GameState {
+  // バトルエリアに出るユニットの「ホールドしなければ出られない」（rules/battleEntryInPlace.ts）。
+  const incoming = [...state.players[playerId].power, ...state.players[playerId].command].find((c) => c.instanceId === otherId);
+  const paid = incoming && isUnit(state, incoming) ? payEntryInPlaceOf(state, playerId, fieldId, incoming, { rushDiscardPaid }) : state;
+  if (!paid) return state;
+  return patch(paid, playerId, (p) => {
     const zone = p.rush.some((c) => c.instanceId === fieldId) ? "rush" : p.battle.some((c) => c.instanceId === fieldId) ? "battle" : null;
     const from = p.power.some((c) => c.instanceId === otherId) ? "power" : p.command.some((c) => c.instanceId === otherId) ? "command" : null;
     if (!zone || !from) return p;
@@ -253,11 +260,13 @@ XG5_KEYWORDS["XG5-065::time_vent"] = (state, ctx) => {
 // 置き換えなので、出たカードはこれの状態・ライドを引き継ぎ、これは選んだカードのいた場所に入る（R-REPL-04）。
 
 const COPY_VENT = "xg5_066_copy_vent";
-function copyVentTargets(state: GameState, playerId: PlayerId): string[] {
+/** ベルデ（selfId）と置き換えられるカード。バトルエリアのベルデとは、バトルエリアに出られるカードだけ（rules/battleEntryInPlace.ts）。 */
+function copyVentTargets(state: GameState, playerId: PlayerId, selfId: string): string[] {
   const p = state.players[playerId];
   const power = countAvailablePower(state, playerId);
   return [...p.power.filter((c) => !c.faceDown), ...p.command]
     .filter((c) => isUnit(state, c) && printedFeatures(state, c.cardId).includes("ミラーライダー") && copyVentCost(state, playerId, c.cardId) <= power)
+    .filter((c) => canEnterBattleInPlaceOf(state, playerId, selfId, c))
     .map((c) => c.instanceId);
 }
 /**
@@ -271,12 +280,13 @@ function copyVentCost(state: GameState, playerId: PlayerId, cardId: string): num
 HAND_ACTIVATIONS.push({
   list: (state, playerId) => {
     if (!ownRushPhase(state, playerId) || state.activePlayer !== playerId || xg5Busy(state)) return [];
-    if (copyVentTargets(state, playerId).length === 0) return [];
-    return fieldCards(state, playerId).filter((c) => isSameCardIdentity(c.cardId, "XG5-066") && fieldNamedTextLive(state, c)).map((c) => c.instanceId);
+    return fieldCards(state, playerId)
+      .filter((c) => isSameCardIdentity(c.cardId, "XG5-066") && fieldNamedTextLive(state, c) && copyVentTargets(state, playerId, c.instanceId).length > 0)
+      .map((c) => c.instanceId);
   },
   activate: (state, playerId, instanceId) => {
     if (!findField(state, playerId, instanceId)) return null;
-    const ids = copyVentTargets(state, playerId);
+    const ids = copyVentTargets(state, playerId, instanceId);
     if (ids.length === 0) return null;
     return openAfter(state, selectOne({ playerId, phasePlayerId: playerId, sourceInstanceId: instanceId }, "XG5-066", COPY_VENT, ids, true));
   },
@@ -604,13 +614,15 @@ CHOICE_RESOLVERS[SONIC_RETURN] = (state, playerId, instanceId) => {
 
 const FFR_UNIT = "xg5_078_ffr_unit";
 const FFR_CARD = "xg5_078_ffr_card";
+/** バトルエリアに出すカードの※「自軍ラッシュエリアの…を1体捨札にしなければバトルエリアに出られない」で捨札にするユニット。 */
+const FFR_ENTRY_DISCARD = "xg5_078_entry_discard";
 function ffrCards(state: GameState, playerId: PlayerId, targetId: string): string[] {
   const power = countAvailablePower(state, playerId);
   return state.players[playerId].power
     .filter((c) => {
       if (c.faceDown) return false;
       const d = defOf(state, c.cardId);
-      return (d?.type === "unit" || d?.type === "vehicle") && sizeOf(state, c) === "S" && printedCostNumber(state, c) <= power && canReplaceWith(state, playerId, c, targetId);
+      return (d?.type === "unit" || d?.type === "vehicle") && sizeOf(state, c) === "S" && printedCostNumber(state, c) <= power && canReplaceWith(state, playerId, c, targetId) && (d.type === "vehicle" || canEnterBattleInPlaceOf(state, playerId, targetId, c));
     })
     .map((c) => c.instanceId);
 }
@@ -629,7 +641,24 @@ CHOICE_RESOLVERS[FFR_UNIT] = (state, playerId, instanceId) => {
 };
 CHOICE_RESOLVERS[FFR_CARD] = (state, playerId, instanceId) => {
   const pending = state.pendingEffectChoice!;
-  const swapped = swapFieldWith(close(state, pending), playerId, pending.xg5Meta?.target ?? "", instanceId);
+  const target = pending.xg5Meta?.target ?? "";
+  const p = state.players[playerId];
+  const card = p.power.find((c) => c.instanceId === instanceId);
+  const discards = card && p.battle.some((c) => c.instanceId === target) ? battleEntryRushDiscardIds(state, playerId, card.cardId) : [];
+  if (discards.length === 0) return finalFormRide(close(state, pending), pending, target, instanceId, false);
+  return {
+    state: openNext(close(state, pending), pending, { ...selectOne(pendingBase(pending), "XG5-078", FFR_ENTRY_DISCARD, discards, false), xg5Meta: { target, card: instanceId } }),
+    log: logFor(state, playerId, "XG5-078", `${FFR_CARD}:${instanceId}`),
+  };
+};
+CHOICE_RESOLVERS[FFR_ENTRY_DISCARD] = (state, playerId, instanceId) => {
+  const pending = state.pendingEffectChoice!;
+  const paid = moveFieldUnit(close(state, pending), playerId, instanceId, pending.phasePlayerId, "discard");
+  return finalFormRide(paid, pending, pending.xg5Meta?.target ?? "", pending.xg5Meta?.card ?? "", true);
+};
+function finalFormRide(state: GameState, pending: PendingEffectChoice, targetId: string, instanceId: string, rushDiscardPaid: boolean): ChoiceOutcome {
+  const { playerId } = pending;
+  const swapped = swapFieldWith(state, playerId, targetId, instanceId, rushDiscardPaid);
   // 「このとき、出したユニットの効果は発動しない」。印を付けずに置くと行動の後処理（core/applyAction.ts settleEffectRushes）が普通の
   // ラッシュとして拾い、出したユニットの「ラッシュしたとき」が発動していた。ラッシュエリアなら効果のラッシュとして自身の効果だけを止め
   // （silent）。バトルエリアに出た場合は後処理が開くのは敵軍のモーフ・カウンターの窓だけで、出したユニットの効果は発動しないので、
@@ -641,7 +670,7 @@ CHOICE_RESOLVERS[FFR_CARD] = (state, playerId, instanceId) => {
     next = { ...placed.state, log: [...placed.state.log, ...placed.logs] };
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG5-078", `${FFR_CARD}:${instanceId}`) };
-};
+}
 
 // ---------------------------------------------------------------------------
 // XG5-079 仮面ライダーディケイド【ライダーカード】（RC）

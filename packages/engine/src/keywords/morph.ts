@@ -4,9 +4,9 @@ import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/ga
 import { getDefinition } from "../core/catalog";
 import { unitFeatures as effectiveUnitFeatures } from "../rules/addedFeatures";
 import { cardHasKeyword } from "./cardKeywords";
-import { ryuseioBlocksMove } from "../rules/restrictions";
 import { rushZoneRestricted } from "../rules/rushFromHandOnly";
-import { rk16CanMorphFromDiscard, rk16MorphDiscardCost, rk16MorphEntryHolds, rk16ReleasedCommands } from "../rules/rk/rk16Fields";
+import { rk16CanMorphFromDiscard, rk16HoldForDiscardMorph } from "../rules/rk/rk16Fields";
+import { canEnterBattleInPlaceOf } from "../rules/battleEntryInPlace";
 import { xg2MorphStackCandidates } from "../rules/xg2/xg2Effects";
 
 /**
@@ -102,18 +102,17 @@ export function listPlaceableMorphReplacementCandidates(
   candidates = [...candidates, ...xg2MorphStackCandidates(state, defenderId, morphUnit)];
   const inBattle = defender.battle.some((c) => c.instanceId === morphUnit.instanceId);
   if (!inBattle) return candidates;
-  return candidates.filter((c) => !ryuseioBlocksMove(state, defenderId, c.card) && morphEntryHoldsPayable(state, defenderId, c));
+  return candidates.filter((c) => canMorphIntoBattle(state, defenderId, morphUnit, c));
 }
 
 /**
- * 「※これは自軍コマンドをNつホールドしなければバトルエリアに出られない」ユニットは、モーフでバトルエリアに出るときもホールドする
+ * バトルエリアに出られるか。「※これは自軍コマンドをNつホールドしなければバトルエリアに出られない」ユニットは、モーフで出るときもホールドする
  * （atwiki/page-1365 Q2・page-1346 Q1）。リリース状態のコマンドが足りなければ選べない。「（モーフで出るときは除く）」（RK-330）は要らない。
+ * 捨札から選ぶとき（RK-317）は、そのために DA のコマンドをホールドした後で見る。
  */
-function morphEntryHoldsPayable(state: GameState, defenderId: PlayerId, candidate: MorphReplacementCandidate): boolean {
-  const holds = rk16MorphEntryHolds(state, candidate.card.cardId);
-  if (holds <= 0) return true;
-  const extra = candidate.zone === "discard" ? (rk16MorphDiscardCost(state, defenderId) ?? 0) : 0;
-  return rk16ReleasedCommands(state, defenderId, [candidate.instanceId]).length >= holds + extra;
+function canMorphIntoBattle(state: GameState, defenderId: PlayerId, morphUnit: CardInstance, candidate: MorphReplacementCandidate): boolean {
+  const ready = candidate.zone === "discard" ? rk16HoldForDiscardMorph(state, defenderId) : state;
+  return canEnterBattleInPlaceOf(ready, defenderId, morphUnit.instanceId, candidate.card, { viaMorph: true });
 }
 
 /**

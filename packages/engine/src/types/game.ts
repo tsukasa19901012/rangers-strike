@@ -854,10 +854,13 @@ export type PendingEffectChoice = {
   riderPassMeta?: {
     unitId: string;
     cardInstanceId: string;
-    plan: "up" | "down" | "extended" | "hold";
+    plan: "none" | "opponent_draw" | "up" | "down" | "extended" | "hold";
     needed: number;
     chosen: string[];
     destination?: "command" | "discard";
+    /** バトルエリアに出るためにホールドする自軍コマンド（要る数・選んだもの）。 */
+    entryNeeded?: number;
+    entryHolds?: string[];
   };
   /** ライダーEXP vol.1 RK-043〜RK-063 の選択の続き（rules/rk/rk3UnitEffects.ts）。 */
   rk3Meta?: Rk3ChoiceMeta;

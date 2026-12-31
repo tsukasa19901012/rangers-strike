@@ -15,6 +15,8 @@ export type Xg5ChoiceMeta = {
   target?: string;
   /** 対象の持ち主。 */
   owner?: PlayerId;
+  /** 対象と置き換えるカード。 */
+  card?: string;
 };
 
 /** 効果のラッシュを終えたときの続き（「出した…そうしたとき」）。 */

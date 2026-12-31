@@ -2,7 +2,7 @@ import { xg1cOnMorphSwap } from "../rules/xg1/xg1cEffects";
 import { filthyAirActive } from "../rules/legend1/otherLinesNamedEffects";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingMorph, PlayerId, PlayerState } from "../types/game";
-import { cardCategories, currentCommandCategories, effectiveBp, getDefinition } from "../core/catalog";
+import { effectiveBp, getDefinition } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
@@ -26,7 +26,8 @@ import {
 } from "../rules/morphProcedure";
 import { applyOnRushUnitEffects, applyPassiveRushTriggers } from "../rules/onRushUnitEffects";
 import { markRushedThisTurn } from "../rules/turnModifiers";
-import { rk16MorphDiscardCost, rk16MorphEntryHolds } from "../rules/rk/rk16Fields";
+import { payEntryInPlaceOf } from "../rules/battleEntryInPlace";
+import { rk16HoldForDiscardMorph } from "../rules/rk/rk16Fields";
 import { xg2MorphSwapFromStack } from "../rules/xg2/xg2Effects";
 
 type FieldZone = "rush" | "battle";
@@ -123,9 +124,9 @@ export function applyMorphSwap(
   morphUnitInstanceId: string,
   replacementInstanceId: string,
 ): { state: GameState; log: string } | { error: string } {
-  const player = state.players[defenderId];
+  let player = state.players[defenderId];
   const morphFound = findMorphUnit(player, morphUnitInstanceId);
-  const replacementFound = findReplacement(player, replacementInstanceId);
+  let replacementFound = findReplacement(player, replacementInstanceId);
   // XG2-070 ライドブッカー・ブックモードに重ねたカードと置き換える（rules/xg2/xg2dEffects.ts）。
   if (morphFound && !replacementFound) return xg2MorphSwapFromStack(state, defenderId, morphUnitInstanceId, replacementInstanceId) ?? { error: "invalid_target" };
   if (!morphFound || !replacementFound) return { error: "invalid_target" };
@@ -142,6 +143,14 @@ export function applyMorphSwap(
     return { error: "invalid_target" };
   }
 
+  // RK-317【ポッドバッティング】: 捨札から選んだら DA のコマンドをホールドする（rules/rk/rk16Fields.ts）。バトルエリアに出るユニットの
+  // 「自軍コマンドをNつホールドしなければバトルエリアに出られない」もホールドする（rules/battleEntryInPlace.ts）。
+  const chosen = replacementFound.zone === "discard" ? rk16HoldForDiscardMorph(state, defenderId) : state;
+  const paid = payEntryInPlaceOf(chosen, defenderId, morphUnitInstanceId, replacementFound.card, { viaMorph: true });
+  player = paid?.players[defenderId] ?? player;
+  replacementFound = findReplacement(player, replacementInstanceId);
+  if (!paid || !replacementFound) return { error: "invalid_target" };
+
   // 置き換えは位置と状態を入れ替える（バトルエリアの並び順も変えない）。ルール: R-KW-MORPH-02, R-REPL-04
   const entering = inheritFieldState(morphFound.card, replacementFound.card);
   const leaving = inheritZoneState(replacementFound.card, morphFound.card);
@@ -150,20 +159,11 @@ export function applyMorphSwap(
   fieldCards[morphFound.index] = entering;
   const zoneCards = [...player[replacementFound.zone]];
   zoneCards[replacementFound.index] = leaving;
-  let nextPlayer: PlayerState = {
+  const nextPlayer: PlayerState = {
     ...player,
     [morphFound.zone]: fieldCards,
     [replacementFound.zone]: zoneCards,
   };
-  // RK-317【ポッドバッティング】: 捨札から選んだら DA のコマンドをホールドする。バトルエリアに出るユニットの
-  // 「自軍コマンドをNつホールドしなければバトルエリアに出られない」もホールドする（rules/rk/rk16Fields.ts）。
-  const exclude = [entering.instanceId, leaving.instanceId];
-  if (replacementFound.zone === "discard") {
-    nextPlayer = holdCommands(state, nextPlayer, rk16MorphDiscardCost(state, defenderId) ?? 0, exclude, true);
-  }
-  if (morphFound.zone === "battle") {
-    nextPlayer = holdCommands(state, nextPlayer, rk16MorphEntryHolds(state, replacementFound.card.cardId), exclude, false);
-  }
   // 出たばかりのモーフ持ちユニットの進入の行動（アタック・ストライク）は、置き換えたユニットが引き継ぐ（atwiki/page-1365 Q1）。
   const swapEntry = <T extends { instanceId: string } | undefined>(entry: T): T =>
     entry && entry.instanceId === morphUnitInstanceId ? ({ ...entry, instanceId: replacementInstanceId } as T) : entry;
@@ -185,25 +185,6 @@ export function applyMorphSwap(
       [replacementFound.card.instanceId],
     ),
     log,
-  };
-}
-
-/** リリース状態の自軍コマンドを先頭から count 枚ホールドする（daOnly なら DA を持つものだけ）。 */
-function holdCommands(state: GameState, player: PlayerState, count: number, exclude: string[], daOnly: boolean): PlayerState {
-  if (count <= 0) return player;
-  let left = count;
-  return {
-    ...player,
-    command: player.command.map((c) => {
-      if (left <= 0 || c.commandHeld || exclude.includes(c.instanceId)) return c;
-      if (daOnly) {
-        const ownerId = (["player1", "player2"] as const).find((pid) => state.players[pid].command.some((x) => x.instanceId === c.instanceId));
-        const cats = ownerId ? currentCommandCategories(state, ownerId, c) : cardCategories(getDefinition(state.definitions, c.cardId));
-        if (!cats.includes("DA")) return c;
-      }
-      left -= 1;
-      return { ...c, commandHeld: true };
-    }),
   };
 }
 
