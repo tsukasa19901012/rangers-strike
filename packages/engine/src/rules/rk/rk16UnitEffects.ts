@@ -851,10 +851,13 @@ CHOICE_CONFIRMERS[VISOR_EFFECT_ID] = (state, playerId) => {
 // バトルエリアに出たとき（rules/combo.ts の進入の効果）
 
 export function tryRk16OnEnterBattle(state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[]): GameState {
-  if (state.activePlayer !== playerId || state.phase !== "battle") return state;
+  if (state.activePlayer !== playerId) return state;
+  // 「自軍ターン中、これがバトルエリアに出たとき」は、自軍ラッシュフェイズに置き換えで出たとき（電王の置き換え・ファイナルフォームライド等）も発動する。
+  // 一緒に出たビークル・コンビネーションは自軍バトルフェイズだけ（R-CN-04）。
+  const ownBattle = state.phase === "battle";
   let next = state;
   // RK-325（ライドされて一緒に出たパワードイクサー）。
-  if (card.mountedOnInstanceId) {
+  if (ownBattle && card.mountedOnInstanceId) {
     const vehicle = next.players[playerId].battle.find((c) => c.instanceId === card.mountedOnInstanceId);
     if (vehicle && isSameCardIdentity(vehicle.cardId, "RK-325")) next = openIxaPod(next, playerId, vehicle);
   }

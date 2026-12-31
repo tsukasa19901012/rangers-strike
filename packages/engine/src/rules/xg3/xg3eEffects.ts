@@ -929,14 +929,13 @@ function sanagiIds(state: GameState, playerId: PlayerId): string[] {
 // XG3-102【チョーリキショーライ！】などで敵軍ターン中にラッシュされたとき、ターンプレイヤーにこのターンのバトルフェイズを飛ばすルールを付ける
 // （core/createGame.ts・core/legalActions.ts の battlePhaseSkippedThisTurn。XG2-0xx オルゴールと同じ仕組み）。
 const INAZUMAN_SKIP_EFFECT_ID = "xg3101_skip_battle";
-UNIT_RUSHED_HOOKS.push((state, rusherPlayerId, rushedInstanceId) => {
-  const rushed = rushedUnitView(state, rusherPlayerId, rushedInstanceId)?.card;
-  if (!rushed || !isSameCardIdentity(rushed.cardId, "XG3-101")) return state;
+/** イナズマン自身の「ラッシュしたとき」なので、「出したユニットの効果は発動しない」で出たときは働かない（rules/noteOtherRushEffects.ts から呼ぶ）。 */
+export function skipBattleOnEnemyTurnRush(state: GameState, rusherPlayerId: PlayerId, rushedInstanceId: string): GameState {
   const turnPlayer = turnPlayerOf(state);
   if (turnPlayer === rusherPlayerId) return state;
   const next = patchPlayer(state, turnPlayer, (p) => addTurnRuleModifier(p, MUSIC_BOX_SKIP_BATTLE_RULE, { sourceCardId: "XG3-101" }));
   return { ...next, log: [...next.log, logFor(state, rusherPlayerId, "XG3-101", `${INAZUMAN_SKIP_EFFECT_ID}:${rushedInstanceId}`)] };
-});
+}
 
 HOLD_COMPLETERS[SANAGI_HOLD_EFFECT_ID] = (state, pending) => {
   const self = pending.sourceInstanceId!;

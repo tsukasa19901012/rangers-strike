@@ -131,13 +131,50 @@ describe("ほかの置き換えでバトルエリアに出る", () => {
     expect(count(seen, "自:RS-504")).toBe(1);
   });
 
-  it("XG5-078 ファイナルフォームライド:「出したユニットの効果は発動しない」が、ほかのカード（獣人メレ）の効果は発動する", () => {
+  // 止まるのは「ラッシュしたとき」だけ（R-RUSH-24。grnrngr/faq-card-6 RS-386 の Q・faq-card-1 RS-050 の Q、atwiki/page-1764 XG2-055 Q1「それ以外の効果は有効です」）。
+  it("XG5-078 ファイナルフォームライド: 出たユニット自身の「バトルエリアに出たとき」（XG2-067 電王GF）も、ほかのカード（獣人メレ）の効果も発動する", () => {
     const s1 = beltUsed("XG5-078", "OT", 7, { battle: [inst("TST-UNIT-0", "u")], rush: [mele()], power: [faceUp("XG2-067", "gf"), ...powerCards(6)] }, { battle: [inst("RS-108", "bp3000")] });
-    const { s, seen } = settleSeen(s1, ["TST-UNIT-0:u", "XG2-067:gf"]);
+    const { s, seen } = settleSeen(s1, ["TST-UNIT-0:u", "XG2-067:gf", "RS-108:bp3000"]);
     expect(zoneOf(s, "player1", "XG2-067:gf")).toBe("battle");
-    expect(seen).not.toContain("自:XG2-067");
-    expect(zoneOf(s, "player2", "RS-108:bp3000")).toBe("battle");
+    expect(count(seen, "自:XG2-067")).toBe(1);
+    expect(zoneOf(s, "player2", "RS-108:bp3000")).toBe("discard");
     expect(count(seen, "自:RS-504")).toBe(1);
+  });
+
+  // 2026-12-31 報告（share 3AGdxA5j）: レッドレーサーをコーカサスに置き換えても【ハイパーライダーキック】が発動しなかった。
+  describe("XG5-078 で RS-090 レッドレーサーを RK-233 仮面ライダーコーカサスに置き換える", () => {
+    /** 置き換え、【ハイパーライダーキック】の選択は「する」で進める。 */
+    const kick = (where: "battle" | "rush") => {
+      let s = beltUsed("XG5-078", "OT", 7, { [where]: [inst("RS-090", "racer")], power: [faceUp("RK-233", "cau"), ...powerCards(9)] }, { battle: [inst("RS-108", "enemy")], hand: [inst("RS-108", "high")] });
+      const picks = ["RS-090:racer", "RK-233:cau", "RS-108:high", "RS-108:enemy"];
+      const seen: string[] = [];
+      for (let i = 0; i < 20 && s.pendingEffectChoice; i++) {
+        seen.push(`${s.pendingEffectChoice.playerId === "player1" ? "自" : "敵"}:${s.pendingEffectChoice.sourceCardId}`);
+        const actions = legal(s);
+        s = raw(s, actions.find((a) => a.type === "resolve_effect_choice" && picks.includes(a.instanceId ?? "")) ?? actions.find((a) => !/^skip/.test(a.type)) ?? actions[0]!);
+      }
+      return { s, seen };
+    };
+
+    it("バトルエリアなら【ハイパーライダーキック】が発動し、敵軍ユニットをパワーゾーンに送れる。番とフェイズは変わらない", () => {
+      const { s, seen } = kick("battle");
+      expect(zoneOf(s, "player1", "RK-233:cau")).toBe("battle");
+      // 発動する → 相手が手札から1枚置く → 送るユニットを選ぶ
+      expect(seen.filter((x) => x.endsWith("RK-233"))).toEqual(["自:RK-233", "敵:RK-233", "自:RK-233"]);
+      expect(zoneOf(s, "player2", "RS-108:high")).toBe("power");
+      expect(zoneOf(s, "player2", "RS-108:enemy")).toBe("power");
+      expect([s.phase, s.activePlayer]).toEqual(["rush", "player1"]);
+      expect(s.pendingBattleEntry).toBeUndefined();
+      // このあと最後まで進めても固まらない（【ハイパーライダーキック】は、次のターンからバトルエリアに出るたびに開く）。
+      expect(freezeProblems(() => s)).toEqual([]);
+    });
+
+    it("ラッシュエリアなら、バトルエリアに出ていないので発動しない", () => {
+      const { s, seen } = kick("rush");
+      expect(zoneOf(s, "player1", "RK-233:cau")).toBe("rush");
+      expect(seen).not.toContain("自:RK-233");
+      expect(zoneOf(s, "player2", "RS-108:enemy")).toBe("battle");
+    });
   });
 
   it.each([

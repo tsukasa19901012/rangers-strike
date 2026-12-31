@@ -493,6 +493,9 @@ export function resolveJointCombosOnEnter(
   playerId: PlayerId,
   enteringInstanceId: string,
 ): ComboOutcome {
+  // ルール: R-CN-04 — JC も、自軍バトルフェイズに出たときだけ成立する（grnrngr/faq-card-3 RS-172 Q2「自軍バトルフェイズに自軍ユニットを
+  // 自軍バトルエリアに出したとき、その条件を満たしているかどうか」）。
+  if (state.phase !== "battle" || turnPlayerOf(state) !== playerId) return { state, logs: [] };
   const player = state.players[playerId];
   const enterIndex = player.battle.findIndex((c) => c.instanceId === enteringInstanceId);
   if (enterIndex < 0) {

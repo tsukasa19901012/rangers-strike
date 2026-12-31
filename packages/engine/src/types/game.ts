@@ -1929,8 +1929,6 @@ export type GameState = {
     instanceId: string;
     battleBeforeEnterInstanceIds: string[];
     resumeFrom?: EnterBattleResumeFrom;
-    /** 「出したユニットの効果は発動しない」: ほかのカードの「自軍ユニットがバトルエリアに出たとき」だけを発動させる。 */
-    othersOnly?: boolean;
   }>;
   /** 待ち行列のユニットのうち、「※これはバトルエリアに出たとき撃破される」を出した直後に処理済みのもの（rules/destroyOnEnterBattle.ts）。 */
   enterDestroyDoneIds?: string[];

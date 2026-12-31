@@ -141,8 +141,11 @@
 
 #### R-RUSH-24 「このとき出したユニットの効果は発動しない」 [公式] `web照合済(2026-10-10)`
 そのユニットの「ラッシュされたとき／ラッシュしたとき」タイミングの効果が使えないという意味で、効果全体の無効ではない。例: RS-121 で出した RS-090 は「ラッシュするとき可能ならバトルエリアに置く」に従わずラッシュエリアに置く。
+止まらないもの: 出したユニット自身の「バトルエリアに出たとき」と、常にはたらく効果。バトルエリアに直接出すカード（RS-009・RS-194・RS-351・RK-061・RK-188・XG2-049・XG5-078）でも、自軍ターン中などの条件が合えば「バトルエリアに出たとき」は発動する。
 - 出典: `atwiki/page-146`「そのユニットが持つ「ラッシュされたとき」のタイミングに発動する効果の使用ができないという意味」、`grnrngr/faq-card-2` RS-121 Q5・RS-090 Q6
+- 出典（止まる範囲）: `grnrngr/faq-card-6` RS-386 の Q「「発動しない効果」とは「これをラッシュしたとき」という条件で発動する効果を指します」、`grnrngr/faq-card-1` RS-050 の Q（RS-009 でバトルエリアに直接出す）「ラッシュしたときに発動する効果に対してであると解釈してください」、`atwiki/page-1764` XG2-055 Q1「ラッシュしたときに発動できる効果だけが発動しません。それ以外の効果は有効です」
 - Web: https://w.atwiki.jp/renst/pages/146.html , https://www.grnrngr.com/documents/rangersstrike/faq/card_2.html
+- 実装: ✅ 「ラッシュしたとき」だけを止める（`rules/onRushUnitEffects.ts` の `suppressSelfEffects`。バトルエリアに出たときは `core/applyAction.ts` `settleEffectRushes` が印を付ける）。2026-12-26 からバトルエリアに出たユニット自身の「出たとき」も止めていたのを、2026-12-31 の報告（share 3AGdxA5j: XG5-078 で RS-090 を RK-233 に置き換えても【ハイパーライダーキック】が発動しない）で直した。テスト: sweep/silentBattleEntryAllCards.test.ts・sweep/silentRushAllCards.test.ts・sweep/silentEntryAllCards.test.ts
 
 ---
 

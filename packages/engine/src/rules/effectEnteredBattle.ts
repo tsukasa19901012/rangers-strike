@@ -4,7 +4,7 @@ import { getDefinition } from "../core/catalog";
 import { battlePositionAfterMove, resolveAllyEnterTriggersAfterLeave } from "./combo";
 import { keepTurnPlayer, turnPlayerOf } from "../core/helpers";
 import { rushedCardIsVehicle } from "./unitNow";
-import { enterHandled, enteredBattleCards, noteEnterHandled } from "./zoneTransits";
+import { enterHandled, enteredBattleCards } from "./zoneTransits";
 
 /**
  * 効果でバトルエリアに出たユニットの「バトルエリアに出たとき」の効果。
@@ -29,7 +29,10 @@ export function queueEffectEnteredBattle(before: GameState, after: GameState, ow
 
 const SILENT_TEXT = /出したユニットの効果は発動しない/;
 
-/** 「出したユニットの効果は発動しない」カードの選択で出た（R-RUSH-24）。 */
+/**
+ * 「出したユニットの効果は発動しない」カードの選択で出た（R-RUSH-24）。止まるのは「ラッシュしたとき」だけで、「バトルエリアに出たとき」は止まらない
+ * （grnrngr/faq-card-6 RS-386 Q・faq-card-1 RS-050 Q、atwiki/page-1764 Q1「それ以外の効果は有効です」）。使うのは core/applyAction.ts settleEffectRushes。
+ */
 export function entersWithoutOwnEffects(before: GameState, after: GameState): boolean {
   const source = before.pendingEffectChoice?.sourceCardId;
   return !!source && SILENT_TEXT.test((getDefinition(after.definitions, source)?.text ?? "").normalize("NFKC"));
@@ -45,13 +48,13 @@ export function entersWithoutOwnEffects(before: GameState, after: GameState): bo
  *
  * - 並び順は、出た位置（置き換えなら元のユニットの位置）の左にいるユニットで決める。自軍バトルフェイズなら NC も判定する
  *   （atwiki/page-1748 Q1「置き換えたときのバトルエリアでの並び順が…ＮＣを満たす並び順だったなら…発動することが出来ます」）。
- * - 「出したユニットの効果は発動しない」カードで出たときは、ほかのカードの効果だけを発動させる。
+ * - 「出したユニットの効果は発動しない」カード（RS-194・RS-351・XG5-078 等）で出たときも発動させる（止まるのは「ラッシュしたとき」だけ: R-RUSH-24）。
+ *   2026-12-31 報告（share 3AGdxA5j）: XG5-078 でバトルエリアに出した RK-233【ハイパーライダーキック】が発動しなかった。
  * - 手順どおりに出たユニット（move_to_battle・出たときの処理の再開待ち）は、そちらで発動させる。
  */
 export function queueUnresolvedBattleEntries(before: GameState, after: GameState): GameState {
   if (after.winner) return after;
   let next = after;
-  const silent = entersWithoutOwnEffects(before, after);
   for (const playerId of ["player1", "player2"] as const) {
     for (const card of enteredBattleCards(before, after, playerId)) {
       const id = card.instanceId;
@@ -69,9 +72,9 @@ export function queueUnresolvedBattleEntries(before: GameState, after: GameState
         ...next,
         effectEnteredBattleQueue: [
           ...(next.effectEnteredBattleQueue ?? []),
-          { playerId, instanceId: id, battleBeforeEnterInstanceIds: left.map((c) => c.instanceId), ...(silent ? { othersOnly: true } : {}) },
+          { playerId, instanceId: id, battleBeforeEnterInstanceIds: left.map((c) => c.instanceId) },
         ],
-        ...(!silent && enterHandled(after, "enter_destroy", id) ? { enterDestroyDoneIds: [...(next.enterDestroyDoneIds ?? []), id] } : {}),
+        ...(enterHandled(after, "enter_destroy", id) ? { enterDestroyDoneIds: [...(next.enterDestroyDoneIds ?? []), id] } : {}),
       };
     }
   }
@@ -97,10 +100,9 @@ export function drainEffectEnteredBattle(state: GameState, isBlocked: (s: GameSt
     next = { ...next, effectEnteredBattleQueue: rest.length > 0 ? rest : undefined };
     const battle = next.players[entry!.playerId].battle;
     const card = battle.find((c) => c.instanceId === entry!.instanceId);
-    if (!card || entry!.othersOnly) {
+    if (!card) {
       // 出たあとで場を離れていても、ほかのカードの「自軍ユニットがバトルエリアに出たとき」は解決する（R-RES-03）。
       next = withoutDestroyDone(next, entry!.instanceId);
-      if (card) next = noteEnterHandled(next, "enter_effects", entry!.playerId, card);
       const triggers = resolveAllyEnterTriggersAfterLeave(next, entry!.playerId, entry!.instanceId, entry!.resumeFrom);
       next = { ...triggers.state, log: triggers.logs.length > 0 ? [...triggers.state.log, ...triggers.logs] : triggers.state.log };
       next = keepTurnPlayer(next, turnPlayer);

@@ -225,9 +225,11 @@ export function resolveEnterBattleEffectsImpl(
   // 効果を1つ解決するごとに、その結果をその効果の行に書く（log/effectResult.ts createResultCutter）。
   const cut = createResultCutter(nextState, logs);
   const resumeFrom = options?.resumeFrom;
-  const battleBeforeEnter =
-    options?.battleBeforeEnter ??
-    state.players[playerId].battle.filter((c) => c.instanceId !== card.instanceId);
+  // ルール: R-CN-04 — コンビネーションは自軍バトルフェイズに出たときだけ成立する（grnrngr/faq-card-3 RS-172 Q2 ほか）。自軍ラッシュフェイズの
+  // 置き換えや敵軍ターンの効果で出たときは、左に並ぶユニットがいてもコンビネーションの相手にしない。
+  const battleBeforeEnter = !isOwnBattlePhase(state, playerId)
+    ? []
+    : options?.battleBeforeEnter ?? state.players[playerId].battle.filter((c) => c.instanceId !== card.instanceId);
 
   // ライドして出て、このあとライドオフするかを選ぶナンバーに数字を持つユニットは、並び順が確定する選択の後で NC を判定する
   // （ルール: R-BA-01「並び順はライドオフするかしないかを選んだ後で確定する」・R-CN「並び順が確定したとき」・
@@ -533,12 +535,8 @@ export function resolveEnterBattleEffectsImpl(
       // falls through
       case 17: {
 
-        nextState = tryPowerFaceupRaidaOnAllyEnter(
-          nextState,
-          playerId,
-          battleCard,
-          playerId,
-        );
+        // RK-142〜145・PK-007 は「自軍バトルフェイズ中」、RK-168【てんこもりだぜ！】は「自軍ターン中」。敵軍ターンの効果で出たときは使えない。
+        nextState = tryPowerFaceupRaidaOnAllyEnter(nextState, playerId, battleCard, turnPlayerOf(nextState));
         nextState = cut(nextState);
         if (nextState.pendingEffectChoice) {
           return { state: nextState, logs, enterResumeFrom: resumeAt(18) };
@@ -961,7 +959,6 @@ export function resolveEnterBattleEffects(
  * 出たユニットが、出たときの処理の途中で場を離れていた（自分の効果で自分をラッシュエリアや手札に戻した等）ときの続き。
  * そのユニット自身の残りの処理（NC・JC・※）は行わないが、ほかのカードの「自軍ユニットがバトルエリアに出たとき」は
  * 出た時点で発動しているので解決する（R-RES-03・R-SIM-01）。
- * 「出したユニットの効果は発動しない」カードで出たユニットにも使う（そのユニット自身の効果だけが発動しない）。
  * 2026-12-24 X の報告（12/15）: RS-203 で「獣」を得た RS-444 バトルケニアが【トロピカルダンス】で自分も戻すと、
  * RS-029【勇気の魔法】でコマンドをリリースできなかった。
  */
@@ -971,8 +968,7 @@ export function resolveAllyEnterTriggersAfterLeave(
   instanceId: string,
   resumeFrom: EnterBattleResumeFrom | undefined,
 ): ComboOutcome {
-  // 場にいるまま呼ばれるのは「出したユニットの効果は発動しない」カードで出たとき（rules/effectEnteredBattle.ts の othersOnly）。
-  const card = state.players[playerId].battle.find((c) => c.instanceId === instanceId) ?? findLeftCard(state, instanceId);
+  const card = findLeftCard(state, instanceId);
   if (!card || state.winner) return { state, logs: [] };
   const from = !resumeFrom || resumeFrom.startsWith("conditional") ? conditionalResumeIndex(resumeFrom) : Infinity;
   const ownBattle = isOwnBattlePhase(state, playerId);

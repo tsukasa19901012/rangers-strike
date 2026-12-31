@@ -994,10 +994,13 @@ CHOICE_SKIPPERS[WHIP_ENEMY_EFFECT_ID] = (state, playerId) => {
 // バトルエリアに出たとき（rules/combo.ts の進入の効果）
 
 export function tryRk14OnEnterBattle(state: GameState, playerId: PlayerId, card: CardInstance, battleBeforeEnter: CardInstance[], battlePosition: number): GameState {
-  if (state.activePlayer !== playerId || state.phase !== "battle") return state;
+  if (state.activePlayer !== playerId) return state;
+  // 「自軍ターン中、これがバトルエリアに出たとき」は、自軍ラッシュフェイズに置き換えで出たとき（電王の置き換え・ファイナルフォームライド等）も発動する。
+  // 一緒に出たビークル・コンビネーションは自軍バトルフェイズだけ（R-CN-04）。
+  const ownBattle = state.phase === "battle";
   let next = state;
   // ライドして一緒に出たビークル（RK-274・RK-289）。
-  if (card.mountedOnInstanceId) {
+  if (ownBattle && card.mountedOnInstanceId) {
     const vehicle = next.players[playerId].battle.find((c) => c.instanceId === card.mountedOnInstanceId);
     if (vehicle && isSameCardIdentity(vehicle.cardId, "RK-274")) next = openBeatChaser(next, playerId, vehicle);
     if (vehicle && isSameCardIdentity(vehicle.cardId, "RK-289")) next = openJetSlider(next, playerId, vehicle);
@@ -1010,7 +1013,7 @@ export function tryRk14OnEnterBattle(state: GameState, playerId: PlayerId, card:
   if (isSameCardIdentity(card.cardId, "RK-278") && fieldNamedTextLive(next, card) && partner && isNamed(next, partner.cardId, "ダークウイング")) next = openKnightSlash(next, playerId, card);
   if (isSameCardIdentity(card.cardId, "RK-284") && fieldNamedTextLive(next, card) && partner && isNamed(next, partner.cardId, "バイオグリーザ")) next = openDeathVanish(next, playerId, card);
   // RK-294【ブラッドベセル】（CN1 の NC。このターンの記録。keywords/battleKeywords.ts isBloodVesselStrikeActive）。
-  if (isSameCardIdentity(card.cardId, "RK-294") && fieldNamedTextLive(next, card)) {
+  if (ownBattle && isSameCardIdentity(card.cardId, "RK-294") && fieldNamedTextLive(next, card)) {
     const def = getDefinition(next.definitions, card.cardId);
     if (def && ncEffectiveNumber(next, playerId, card, def) === battlePosition) {
       next = addTurnPayload(next, playerId, RK14_BLOOD_VESSEL_RULE, "RK-294", { instanceId: card.instanceId });

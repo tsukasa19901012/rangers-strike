@@ -1,8 +1,9 @@
 /**
- * 「このとき出したユニットの効果は発動しない」— 出したユニットの「ラッシュしたとき」「バトルエリアに出たとき」は発動しない（#200: RS-371・XG5-082・
- * XG5-078 では、行動の後処理が普通のラッシュとして拾って発動していた）。
+ * 「このとき出したユニットの効果は発動しない」— 出したユニットの「ラッシュしたとき」は発動しない（#200: RS-371・XG5-082・
+ * XG5-078 では、行動の後処理が普通のラッシュとして拾って発動していた）。「バトルエリアに出たとき」は止まらない
+ * （R-RUSH-24。sweep/silentBattleEntryAllCards.test.ts）。
  *
- * 文面にこう書いてあるカードを全部集め（新しく足したカードも入る）、出せるカードを「ラッシュしたとき」「出たとき」に必ず動くユニットにして動かす。
+ * 文面にこう書いてあるカードを全部集め（新しく足したカードも入る）、出せるカードを「ラッシュしたとき」に必ず動くユニットにして動かす。
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -18,8 +19,8 @@ const targets = allCards.filter((d) => SILENT.test((d.text ?? "").normalize("NFK
 /** RC のナンバーコンボ・アタックされたときで働くカード（sweep/allTriggers.ts のきっかけでは動かない）。 */
 const CARD_SPEC_ONLY: Record<string, string> = { "RK-061": "RC", "XG2-049": "RC", "RK-188": "アタックされたとき" };
 const SIDES = ["player1", "player2"] as const;
-/** 出されるカード。XG3-096 ミミーナ・RS-120 ゴーゴージャイロは「ラッシュしたとき」、XG3-063 ドレイクMF も。XG1-062 は「出たとき」。 */
-const ENTERING = ["XG3-096", "RS-120", "XG1-062", "XG3-050"];
+/** 出されるカード。XG3-096 ミミーナ・RS-120 ゴーゴージャイロ・XG3-063 ドレイクMF・XG3-050 ゾルダは「ラッシュしたとき」。 */
+const ENTERING = ["XG3-096", "RS-120", "XG3-063", "XG3-050"];
 const allFeatures = [...new Set(allFieldCards.flatMap((d) => d.features ?? []))];
 
 const withEntering: Tweak = (s) => {
@@ -58,7 +59,7 @@ describe("「出したユニットの効果は発動しない」", () => {
     for (const id of Object.keys(CARD_SPEC_ONLY)) expect(text, id).toMatch(new RegExp(`it\\("${id}: [^\n]*出したユニットの[^\n]*発動しない`));
   });
 
-  it("出したユニットの「ラッシュしたとき」「バトルエリアに出たとき」は動かない", async () => {
+  it("出したユニットの「ラッシュしたとき」は動かない", async () => {
     const problems = new Set<string>();
     const entered = new Map<string, Set<string>>();
     for (const card of targets) {
