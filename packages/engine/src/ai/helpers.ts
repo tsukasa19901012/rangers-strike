@@ -11,7 +11,7 @@ import { pickOtherLinesCpuChoice } from "../rules/legend1/otherLinesNamedEffects
 import { pickSet9BCpuChoice } from "../rules/legend1/set9NamedEffectsB";
 import { ATTACK_HOLD_BONUS_EFFECT_ID, pickAttackHoldCount } from "../rules/attackHoldBonus";
 import { RIDER_PASS_SEARCH_EFFECT_ID } from "../rules/rk/rk2UnitEffects";
-import { RIDER_PASS_CARD, RIDER_PASS_DESTINATION, RIDER_PASS_MATERIAL, RIDER_PASS_PAY_MODE, RIDER_PASS_UNIT } from "../rules/errataCardEffects";
+import { RIDER_PASS_CARD, RIDER_PASS_DESTINATION, RIDER_PASS_ENTRY_HOLD, RIDER_PASS_MATERIAL, RIDER_PASS_PAY_MODE, RIDER_PASS_UNIT } from "../rules/errataCardEffects";
 import { HOMERUN_HOLD_EFFECT_ID, HOMERUN_REVEAL_EFFECT_ID } from "../rules/legend1/set5NamedEffectsA";
 import { BOOK_EFFECT_ID } from "../rules/xg2/xg2dEffects";
 import { getCardEffect, isSameCardIdentity, listZordFusionPartnerIds } from "@rangers-strike/cards";
@@ -1401,7 +1401,7 @@ function pickChoiceByEvaluation(state: GameState, pending: PendingEffectChoice, 
 const RESIDENT_SWAP_MARGIN = 50;
 
 /** 置き換えの選択（場のユニット → 重ねたカード → 追加条件の支払い方・送り先・素材）。 */
-const RESIDENT_SWAP_CHOICES = new Set([RIDER_PASS_UNIT, RIDER_PASS_CARD, RIDER_PASS_PAY_MODE, RIDER_PASS_DESTINATION, RIDER_PASS_MATERIAL]);
+const RESIDENT_SWAP_CHOICES = new Set([RIDER_PASS_UNIT, RIDER_PASS_CARD, RIDER_PASS_PAY_MODE, RIDER_PASS_DESTINATION, RIDER_PASS_MATERIAL, RIDER_PASS_ENTRY_HOLD]);
 /** 置き換えの続きを読む深さ（素材は1枚ずつ選ぶ。追加条件の素材は多くて4枚: SK-004）。 */
 const RESIDENT_SWAP_DEPTH = 8;
 
@@ -1428,6 +1428,8 @@ export function pickResidentSwapChoice(
       if (a.type !== "resolve_effect_choice") continue;
       const r = applyAction(after, a);
       if (r.ok) best = Math.max(best, scoreAfter(r.state, depth + 1));
+      // どのコマンドをホールドするかは、そこまで進んでから選ぶ（先読みでは組み合わせを全部試さない）。
+      if (next.effectId === RIDER_PASS_ENTRY_HOLD) break;
     }
     return best === Number.NEGATIVE_INFINITY ? evaluateState(after, playerId) : best;
   };

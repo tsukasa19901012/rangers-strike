@@ -12,6 +12,7 @@
  * - `xg6OnAttackWin`: XG6-035【ビッカーチャージブレイク】（アタックして撃破したとき。rules/operationCounters.ts）。
  * 継続効果（BP・SP・アタック・ラッシュ・進入・ストライクの制限・レジスト・カテゴリ）は rules/xg6/xg6Fields.ts。
  */
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { cardNameContains } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
@@ -455,7 +456,7 @@ function applyMemoryChange(state: GameState, ctx: GrantKeywordContext): GrantKey
   const ids = state.players[ctx.playerId].command
     .filter((c) => {
       const d = def(state, c.cardId);
-      return isUnitDef(state, c.cardId) && !cardNameContains(d?.name, "CJ") && hasMorph(state, c.cardId) && (d?.features ?? []).includes("ダブルドライバー");
+      return isUnitDef(state, c.cardId) && !cardNameContains(d?.name, "CJ") && hasMorph(state, c.cardId) && (d?.features ?? []).includes("ダブルドライバー") && canEnterBattleInPlaceOf(state, ctx.playerId, selfId, c);
     })
     .map((c) => c.instanceId);
   if (ids.length === 0) return { state, detail: "xg6036:no_target" };
@@ -468,7 +469,9 @@ CHOICE_RESOLVERS[MEMORY_CHANGE] = (state, playerId, instanceId) => {
   let next = close(state, pending);
   const zone = selfId ? zoneOfField(next, playerId, selfId) : null;
   const picked = next.players[playerId].command.find((c) => c.instanceId === instanceId);
-  if (!selfId || !zone || !picked) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-036", `${MEMORY_CHANGE}:gone`) };
+  const paid = selfId && picked ? payEntryInPlaceOf(next, playerId, selfId, picked) : null;
+  if (!selfId || !zone || !picked || !paid) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-036", `${MEMORY_CHANGE}:gone`) };
+  next = paid;
   const index = next.players[playerId][zone].findIndex((c) => c.instanceId === selfId);
   // 状態・ライドを引き継ぐ（R-REPL-04・R-KW-MORPH-02）。
   const entered: CardInstance = enterInPlaceOf(next.players[playerId][zone][index]!, picked, "unit");

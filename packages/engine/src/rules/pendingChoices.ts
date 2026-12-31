@@ -755,6 +755,7 @@ export function isValidEffectChoiceTarget(
     // 候補は置き換えの手順側で絞り込み済み。常駐置き場のカード（SK-004 クウガUF「自軍常駐置き場のカードを4枚」）も入るので、
     // 場のユニットに限る下の判定に回さない（2026-12-19: 候補が4枚より多いと選べず、見送るしかなかった）。
     pending.effectId === "rider_pass_material" ||
+    pending.effectId === "rider_pass_entry_hold" ||
     isSet6LowChoiceEffect(pending.effectId) ||
     isSet6AuditChoiceEffect(pending.effectId)
   ) {

@@ -66,7 +66,7 @@ import {
   sharedFeatureCount,
 } from "./xg7Registry";
 import { canReplaceWith, discardStackOf, replaceInArea } from "../replacement";
-import { autoHoldForBattleEntry, canBeDeployedToBattleByEffect, clearEffectBattleEntryWindows } from "../restrictions";
+import { canEnterBattleInPlaceOf, payEntryInPlaceOf } from "../battleEntryInPlace";
 import { gateReveal } from "../revealGate";
 import { markRushedThisTurn } from "../turnModifiers";
 import { logicalBattlePosition } from "../battleLine";
@@ -153,7 +153,7 @@ export function faceUpPower(state: GameState, playerId: PlayerId): CardInstance[
 // 置き換え（R-REPL-04）: 選んだカードはこれのいた位置・状態でエリアに出て（ラッシュに含まれる）、これはオモテ向きでそのカードのいた位置に入る。
 // 場所の限定はないので、効果でバトルエリアに直接出たとき（これもラッシュ。R-RUSH-02）は、バトルエリアで置き換える。このときバトルエリアに
 // 出られないカードは選べず（atwiki/page-1370 Q2「実行できないことが明確であれば、それを実行することはできません」）、「ホールドしなければ
-// 出られない」カードはホールドして出る（R-ADD-07）。「バトルエリアに出たとき」は rules/effectEnteredBattle.ts が発動させる。
+// 出られない」カードはホールドして出る（R-ADD-07。rules/battleEntryInPlace.ts）。「バトルエリアに出たとき」は rules/effectEnteredBattle.ts が発動させる。
 // 出たカードの「ラッシュしたとき」・ほかのカードの「ラッシュされたとき」を処理する（core/applyAction.ts settleEffectRushes）。
 // （旧 rules/noteOtherRushEffects.ts の自動の置き換えのかわり）
 
@@ -166,17 +166,9 @@ const GOKAI_COLORS: Record<string, string[]> = {
   "XG7-005": ["イエロー"],
 };
 
-/** self と置き換えて、バトルエリアに出られるか（ホールドが要るならできるか）。 */
-function canEnterBattleInPlaceOf(state: GameState, playerId: PlayerId, self: CardInstance, card: CardInstance): boolean {
-  // 置き換えて出るのはラッシュなので、「ラッシュしたターンにバトルエリアに出られない」（条件付きのものも）を見る。
-  const left = { ...state, players: { ...state.players, [playerId]: markRushedThisTurn({ ...state.players[playerId], battle: state.players[playerId].battle.filter((c) => c.instanceId !== self.instanceId) }, card.instanceId) } };
-  return canBeDeployedToBattleByEffect(left, playerId, card);
-}
-
 function gokaiCandidates(state: GameState, playerId: PlayerId, self: CardInstance): string[] {
   const colors = Object.entries(GOKAI_COLORS).find(([id]) => isCard(self.cardId, id))?.[1] ?? [];
   const selfName = cardName(state.definitions, self.cardId);
-  const inBattle = zoneOfField(state, playerId, self.instanceId) === "battle";
   return faceUpPower(state, playerId)
     .filter((c) => {
       const d = getDefinition(state.definitions, c.cardId);
@@ -184,7 +176,7 @@ function gokaiCandidates(state: GameState, playerId: PlayerId, self: CardInstanc
       if (sameCardName(d.name, selfName)) return false;
       if (resolveRushAdditionalCondition(c.cardId, d)) return false;
       if (!(d.features ?? []).some((f) => colors.includes(f))) return false;
-      return canReplaceWith(state, playerId, c, self.instanceId) && (!inBattle || canEnterBattleInPlaceOf(state, playerId, self, c));
+      return canReplaceWith(state, playerId, c, self.instanceId) && canEnterBattleInPlaceOf(state, playerId, self.instanceId, c);
     })
     .map((c) => c.instanceId);
 }
@@ -208,11 +200,9 @@ CHOICE_RESOLVERS[GOKAI_SWAP_EFFECT_ID] = (state, playerId, instanceId) => {
   const target = p.power.find((c) => c.instanceId === instanceId);
   let next = close(state, pending);
   if (!self || !target) return { state: proceed(next, pending) };
-  if (zone === "battle") {
-    const ready = autoHoldForBattleEntry(next, playerId, target);
-    if (!ready) return { state: proceed(next, pending) };
-    next = patchPlayer(next, playerId, () => clearEffectBattleEntryWindows(ready));
-  }
+  const paid = payEntryInPlaceOf(next, playerId, self.instanceId, target);
+  if (!paid) return { state: proceed(next, pending) };
+  next = paid;
   next = patchPlayer(next, playerId, (q) =>
     discardStackOf(
       {

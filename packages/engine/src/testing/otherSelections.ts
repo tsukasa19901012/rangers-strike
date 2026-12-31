@@ -118,6 +118,7 @@ export const UNREADABLE_SELECTIONS: Record<string, string> = {
   "*::effect_rush_material": "出すユニットの追加条件の素材を選ぶ場面",
   "*::effect_rush_mothership": "出すユニットの追加条件でホールドするコマンドを選ぶ場面",
   "*::rider_pass_material": "出すユニットの追加条件の素材を選ぶ場面",
+  "*::rider_pass_entry_hold": "出すユニットがバトルエリアに出るためにホールドするコマンドを選ぶ場面",
   "RS-489::rs489_box_dimension_order": "先に選んだ2体を、山札の下に戻す順番を選ぶ",
   "RS-556::rs556_salda_claw": "山札をオモテにするかを決める場面（カードは選ばない）",
   "RS-335::magi_blue_self_draw_1": "引く枚数を決める場面（カードは選ばない）",

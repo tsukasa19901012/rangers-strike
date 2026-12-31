@@ -4,6 +4,7 @@
  * - `tryErrataCardEffect`: DSL の grant_keyword（`cardId::effectId`）から呼ばれる起点。
  * - `tryResolveErrataChoice`: このモジュールが開いた選択（effectId）の解決。
  */
+import { applyEntryCost, canEnterBattleInPlaceOf, entryCostInPlaceOf } from "./battleEntryInPlace";
 import { unitFeatures } from "./addedFeatures";
 import { battleNeighbors, logicalBattlePosition } from "./battleLine";
 import { currentCommandCategories, unitEffectiveCategories } from "../core/catalog";
@@ -1614,10 +1615,16 @@ export const RIDER_PASS_UNIT = "rider_pass_unit";
  * 使えない（2026-11-30 利用者の判断。公式Q&Aなし。素材にすると置き換える相手が場からいなくなる）。常駐置き場のカードを使う追加条件
  * （SK-004）では、この常駐と置き換えて出すカードも素材にしない（この常駐を捨札にすると重ねたカードもすべて捨札になる）。
  * 母艦の代替・デンジ犬アイシー・合体は置き換えでは使わない（該当する重ねたカードが無い）。
+ *
+ * バトルエリアのユニットと置き換えるカードは、バトルエリアに出られなければ選べない。「自軍コマンドをNつホールドしなければ出られない」
+ * （RK-104・RK-330 等）は、追加条件とは別にホールドする（rules/battleEntryInPlace.ts。2026-12-31 報告 ?s=cYk8XAjf）。リリース状態の
+ * コマンドが要る数より多ければ、どれをホールドするか選ぶ。
  */
 export const RIDER_PASS_MATERIAL = "rider_pass_material";
 export const RIDER_PASS_DESTINATION = "rider_pass_destination";
 export const RIDER_PASS_PAY_MODE = "rider_pass_pay_mode";
+/** バトルエリアのユニットと置き換えるとき、出るためにホールドする自軍コマンドを選ぶ。 */
+export const RIDER_PASS_ENTRY_HOLD = "rider_pass_entry_hold";
 
 type SwapPlan =
   | { kind: "none"; opponentDraw?: boolean }
@@ -1658,8 +1665,26 @@ function swapMaterialIds(
   return ids.filter((id) => !excluded.has(id));
 }
 
-/** 重ねたカード card を unitId と置き換えるときに満たす追加条件。置き換えられなければ null。 */
+/** 重ねたカード card を unitId と置き換えるときに満たす追加条件。置き換えられない（unitId のいるエリアに出られない）なら null。 */
 function swapPlan(state: GameState, playerId: PlayerId, op: CardInstance, unitId: string, card: CardInstance): SwapPlan | null {
+  const plan = swapConditionPlan(state, playerId, op, unitId, card);
+  if (!plan || !state.players[playerId].battle.some((c) => c.instanceId === unitId)) return plan;
+  const enters = (after: GameState | null) => after !== null && canEnterBattleInPlaceOf(after, playerId, unitId, card);
+  if (plan.kind === "none") return enters(state) ? plan : null;
+  if (plan.kind === "hold") return enters(holdCommands(state, playerId, plan.ids.slice(0, plan.needed))) ? plan : null;
+  // 素材を送った後の盤面で見る（素材が場を離れると、出られるか・ホールドの数が変わることがある）。
+  const meta: SwapMeta = { unitId, cardInstanceId: card.instanceId, plan: plan.kind, needed: plan.needed, chosen: [] };
+  const ids = plan.needed === 1 ? plan.ids.filter((id) => enters(paySwapCondition(state, playerId, op, null, { ...meta, chosen: [id] }))) : enters(state) ? plan.ids : [];
+  if (ids.length >= plan.needed) return { ...plan, ids };
+  return plan.powerAlternative && enters(state) ? { kind: "none" } : null;
+}
+
+function holdCommands(state: GameState, playerId: PlayerId, ids: string[]): GameState {
+  const player = state.players[playerId];
+  return { ...state, ...updatePlayer(state, playerId, { ...player, command: player.command.map((c) => (ids.includes(c.instanceId) ? { ...c, commandHeld: true } : c)) }) };
+}
+
+function swapConditionPlan(state: GameState, playerId: PlayerId, op: CardInstance, unitId: string, card: CardInstance): SwapPlan | null {
   const def = getDefinition(state.definitions, card.cardId);
   if (def?.type !== "unit") return null;
   const plan = planEffectRush(withoutFieldUnit(state, playerId, unitId), playerId, card, true);
@@ -1794,6 +1819,7 @@ function openSwapChoice(
     selectCount: 1,
     // 追加条件の素材（SK-004 クウガUF の常駐4枚など）は、残りの枚数をまとめて選ぶ。
     ...(effectId === RIDER_PASS_MATERIAL ? { multiPick: { limit: meta.needed - meta.chosen.length } } : {}),
+    ...(effectId === RIDER_PASS_ENTRY_HOLD ? { multiPick: { limit: (meta.entryNeeded ?? 0) - (meta.entryHolds?.length ?? 0) } } : {}),
     optional: true,
     riderPassMeta: meta,
   });
@@ -1803,16 +1829,8 @@ function openSwapChoice(
 function currentSwapMaterials(state: GameState, playerId: PlayerId, op: CardInstance, meta: SwapMeta): string[] {
   const card = stackedCard(op, meta.cardInstanceId);
   if (!card) return [];
-  const all =
-    meta.plan === "hold"
-      ? swapPlan(state, playerId, op, meta.unitId, card)
-      : null;
-  const ids =
-    meta.plan === "hold"
-      ? all?.kind === "hold"
-        ? all.ids
-        : []
-      : swapMaterialIds(state, playerId, op, meta.unitId, card, meta.plan);
+  const plan = swapPlan(state, playerId, op, meta.unitId, card);
+  const ids = plan && plan.kind !== "none" && plan.kind === meta.plan ? plan.ids : [];
   return ids.filter((id) => !meta.chosen.includes(id));
 }
 
@@ -1826,11 +1844,35 @@ function proceedSwapMaterials(state: GameState, playerId: PlayerId, op: CardInst
   return openSwapChoice(state, playerId, op, phasePlayerId, meta, RIDER_PASS_MATERIAL, swapMaterialKind(state.players[playerId], ids), ids);
 }
 
-/** 選んだ素材で追加条件を実行してから置き換える。 */
+/**
+ * 追加条件の素材が決まったところで、バトルエリアに出るためのホールド（先に、どのコマンドをホールドするか選ぶ）→ 追加条件の実行 → 置き換え。
+ * 選び終えるまでは何も払わないので、途中で見送れば元のまま。
+ */
 function executeSwap(state: GameState, playerId: PlayerId, op: CardInstance, phasePlayerId: PlayerId, meta: SwapMeta): GameState {
+  const card = stackedCard(op, meta.cardInstanceId);
+  const paid = card && paySwapCondition(state, playerId, op, phasePlayerId, meta);
+  const cost = card && paid ? entryCostInPlaceOf(paid, playerId, meta.unitId, card) : null;
+  const currentOp = paid?.players[playerId].operation.find((c) => c.instanceId === op.instanceId);
+  if (!paid || !cost || !currentOp) return state;
+  const chosen = meta.entryHolds ?? [];
+  const rest = cost.holds.length - chosen.length;
+  const ids = paid.players[playerId].command.filter((c) => !c.commandHeld && !chosen.includes(c.instanceId)).map((c) => c.instanceId);
+  if (rest > 0 && ids.length > rest) {
+    return openSwapChoice(state, playerId, op, phasePlayerId, { ...meta, entryNeeded: cost.holds.length }, RIDER_PASS_ENTRY_HOLD, "select_command", ids);
+  }
+  const holds = rest > 0 ? [...chosen, ...ids] : chosen;
+  const entered = { ...paid, ...updatePlayer(paid, playerId, applyEntryCost(paid.players[playerId], { ...cost, holds })) };
+  return performSwap(entered, playerId, currentOp, meta.unitId, meta.cardInstanceId) ?? state;
+}
+
+/** 選んだ素材で追加条件を実行した盤面。実行できなければ null。phasePlayerId が null なら、出られるかを見るための仮の盤面（場を離れたときの効果は処理しない）。 */
+function paySwapCondition(state: GameState, playerId: PlayerId, op: CardInstance, phasePlayerId: PlayerId | null, meta: SwapMeta): GameState | null {
   const owner = state.players[playerId];
   const card = stackedCard(op, meta.cardInstanceId);
-  if (!card) return state;
+  if (!card) return null;
+  // 追加条件「相手は1枚ドローする」。
+  if (meta.plan === "opponent_draw") return applyOpponentDrawCost(state, playerId);
+  if (meta.plan === "none") return state;
   let applied: PlayerState | null;
   if (meta.plan === "hold") {
     applied = { ...owner, command: owner.command.map((c) => (meta.chosen.includes(c.instanceId) ? { ...c, commandHeld: true } : c)) };
@@ -1841,7 +1883,7 @@ function executeSwap(state: GameState, playerId: PlayerId, op: CardInstance, pha
   } else {
     applied = applyMultipleFieldZordMaterials(owner, state.definitions, card.cardId, card.instanceId, meta.chosen, meta.destination ?? "discard");
   }
-  if (!applied) return state;
+  if (!applied) return null;
   // 置き換えはラッシュ（atwiki/page-1413）。「この追加条件で捨札にしたカード」（SK-004【凄まじき戦士】等）・RS-203【デウス遺伝子】の記録
   // （効果のラッシュ rules/effectRush.ts と同じ。2026-12-16 クウガUF の不具合報告の横展開）。
   const recorded = meta.plan === "hold" ? applied : recordEffectZordMaterials(state, owner, applied, card, meta.chosen);
@@ -1850,11 +1892,9 @@ function executeSwap(state: GameState, playerId: PlayerId, op: CardInstance, pha
     const discardedCardIds = meta.chosen.map((id) => applied!.discard.find((c) => c.instanceId === id)?.cardId).filter((id): id is string => !!id);
     paid = applyDeusGeneOnRush(paid, playerId, card.cardId, discardedCardIds);
     // 追加条件で場から送ったユニットの「ユニットでなくなるとき」（RS-580 等。rules/fieldLeaveQueue.ts）。
-    paid = emitMaterialsLeftField(state, paid, playerId, phasePlayerId, [meta.unitId]);
+    if (phasePlayerId !== null) paid = emitMaterialsLeftField(state, paid, playerId, phasePlayerId, [meta.unitId]);
   }
-  const currentOp = paid.players[playerId].operation.find((c) => c.instanceId === op.instanceId);
-  if (!currentOp) return state;
-  return performSwap(paid, playerId, currentOp, meta.unitId, meta.cardInstanceId) ?? state;
+  return paid;
 }
 
 /** 追加条件の手続きを始める（重ねたカードを選んだ後）。 */
@@ -1870,9 +1910,7 @@ function startSwapCondition(
   const plan = card ? swapPlan(state, playerId, op, unitId, card) : null;
   if (!plan) return null;
   if (plan.kind === "none") {
-    // 追加条件「相手は1枚ドローする」を実行してから置き換える。
-    const drawn = plan.opponentDraw ? applyOpponentDrawCost(state, playerId) : state;
-    return performSwap(drawn, playerId, op, unitId, cardInstanceId);
+    return executeSwap(state, playerId, op, phasePlayerId, { unitId, cardInstanceId, plan: plan.opponentDraw ? "opponent_draw" : "none", needed: 0, chosen: [] });
   }
   const meta: SwapMeta = { unitId, cardInstanceId, plan: plan.kind, needed: plan.needed, chosen: [] };
   if (plan.kind === "hold") return proceedSwapMaterials(state, playerId, op, phasePlayerId, meta);
@@ -1958,8 +1996,7 @@ function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: stri
   if (pending.effectId === RIDER_PASS_PAY_MODE) {
     if (instanceId === PAY_MODE_POWER) {
       // 追加条件を使わず、必要パワーを満たして置き換える。
-      const next = performSwap(cleared, playerId, op, meta.unitId, meta.cardInstanceId);
-      return next ? { state: next } : { error: "invalid_target" };
+      return { state: executeSwap(cleared, playerId, op, pending.phasePlayerId, { ...meta, plan: "none", needed: 0, chosen: [] }) };
     }
     const card = stackedCard(op, meta.cardInstanceId);
     const plan = card ? swapPlan(cleared, playerId, op, meta.unitId, card) : null;
@@ -1968,6 +2005,9 @@ function resolveRiderPass(state: GameState, playerId: PlayerId, instanceId: stri
   if (pending.effectId === RIDER_PASS_DESTINATION) {
     if (instanceId !== "command" && instanceId !== "discard") return { error: "invalid_target" };
     return { state: proceedSwapMaterials(cleared, playerId, op, pending.phasePlayerId, { ...meta, destination: instanceId }) };
+  }
+  if (pending.effectId === RIDER_PASS_ENTRY_HOLD) {
+    return { state: executeSwap(cleared, playerId, op, pending.phasePlayerId, { ...meta, entryHolds: [...(meta.entryHolds ?? []), instanceId] }) };
   }
   // RIDER_PASS_MATERIAL
   return { state: proceedSwapMaterials(cleared, playerId, op, pending.phasePlayerId, { ...meta, chosen: [...meta.chosen, instanceId] }) };
@@ -1990,6 +2030,7 @@ const CHOICE_RESOLVERS: Record<string, ChoiceResolver> = {
   [RIDER_PASS_MATERIAL]: resolveRiderPass,
   [RIDER_PASS_DESTINATION]: resolveRiderPass,
   [RIDER_PASS_PAY_MODE]: resolveRiderPass,
+  [RIDER_PASS_ENTRY_HOLD]: resolveRiderPass,
   [ABARENOH_FROM_HAND]: resolveAbarenohFromHand,
   [CHOKI_SCISSORS]: resolveChokiScissors,
   [WILD_CYCLONE]: resolveWildCyclone,

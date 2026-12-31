@@ -337,16 +337,21 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     };
   }
   // 置き換えの続き: 重ねたカードの追加条件（支払い方・素材の送り先・素材）。engine rules/errataCardEffects.ts riderPassMeta。
-  if (choice?.riderPassMeta && (choice.effectId === "rider_pass_pay_mode" || choice.effectId === "rider_pass_destination" || choice.effectId === "rider_pass_material")) {
+  if (choice?.riderPassMeta && (choice.effectId === "rider_pass_pay_mode" || choice.effectId === "rider_pass_destination" || choice.effectId === "rider_pass_material" || choice.effectId === "rider_pass_entry_hold")) {
     const meta = choice.riderPassMeta;
     const incoming = instanceName(state, meta.cardInstanceId, index);
-    const rest = meta.needed - meta.chosen.length - (choice.effectId === "rider_pass_material" ? (choice.selectedInstanceIds?.length ?? 0) : 0);
+    const holding = choice.effectId === "rider_pass_entry_hold";
+    const rest =
+      (holding ? (meta.entryNeeded ?? 0) - (meta.entryHolds?.length ?? 0) : meta.needed - meta.chosen.length) -
+      (holding || choice.effectId === "rider_pass_material" ? (choice.selectedInstanceIds?.length ?? 0) : 0);
     const title =
       choice.effectId === "rider_pass_pay_mode"
         ? `「${incoming}」の追加条件を使うか選ぶ（必要パワーは満たしている）`
         : choice.effectId === "rider_pass_destination"
           ? `「${incoming}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）`
-          : `「${incoming}」の追加条件の素材を選ぶ（あと${rest}枚）`;
+          : holding
+            ? `「${incoming}」がバトルエリアに出るためにホールドするコマンドを選ぶ（あと${rest}枚）`
+            : `「${incoming}」の追加条件の素材を選ぶ（あと${rest}枚）`;
     return {
       actor: who(choice.playerId),
       title: `効果の選択「${cardName(state, choice.sourceCardId) || choice.sourceCardId}」: ${title}`,
