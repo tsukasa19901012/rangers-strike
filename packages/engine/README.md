@@ -244,7 +244,9 @@ npx tsx scripts/puzzles/select.ts --in .cache/puzzles/raw-zord.jsonl --out .cach
 npx tsx scripts/puzzles/natural.ts --out .cache/puzzles/natural.jsonl --seed 1 --minutes 8                    # 配り替えない対戦での見逃しを数える
 ```
 
-2026-12-30 の結果: Lv7 は 65 問（58%）、Lv1 は 13 問（12%）。複数の型を組み合わせる問題は 38%。解けなかった 48 問は、`turnPlanSteps` を 60 → 600 にしても 1 問しか増えず、
+今の Lv7 は 108 問（96%）を解きます（2026-12-31。「このターンに勝てるか」の探索 `src/ai/lethal.ts` を足したあと）。`--over '{"lethal":null}'` で探索なしの Lv7 と比べられます。
+
+探索を足す前（2026-12-30）の結果: Lv7 は 65 問（58%）、Lv1 は 13 問（12%）。複数の型を組み合わせる問題は 38%。解けなかった 48 問は、`turnPlanSteps` を 60 → 600 にしても 1 問しか増えず、
 手順を変えながら探し直す `lib.ts` の `solveTurn` なら 144 回中 132 回（92%）、エンジンの計算の中央値 511 回で解けました。カードの効果を直すと解けなくなる問題が出ることがあるので、比べる前に `select.ts` に通します。
 
 スターター同士の行動の内訳は `npx tsx scripts/starter-sim-stats.ts --p1 w-impact-b --p2 w-impact-a --games 10` で数えられます。

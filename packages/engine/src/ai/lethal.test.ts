@@ -24,10 +24,14 @@ describe("このターンに勝てるかの探索（ai/lethal.ts）", () => {
     }
   }, 120_000);
 
+  it("複数枚を 1 枚ずつ選ぶ効果の途中でも、見つけた手順から外れない（アルティメットダイボウケンの効果で、1 枚目を選ばずに飛ばしていた）", () => {
+    expect(cpuTurn(reshuffle(board("record-dmxiyessq8f-23136-15"), 11), "player1", 7).end.winner).toBe("player1");
+  }, 60_000);
+
   it("勝てない小さな盤面では、計算の上限が大きくても探し終わる（計算の使い回しで上限に届かず、止まらなくなっていた）", () => {
-    const s = board("record-dmxohx1ofk4-21137-14");
+    const s = board("rstournament-39552365-1-13024-21");
     const me = s.players.player1;
-    const small: GameState = { ...s, players: { ...s.players, player1: { ...me, hand: [], operation: [], rush: me.rush.slice(0, 1) } } };
+    const small: GameState = { ...s, players: { ...s.players, player1: { ...me, hand: [], operation: [], rush: me.rush.slice(0, 2) } } };
     expect(withSearchCache(() => pickLethal(small, "player1", { ...CONFIG, work: 1_000_000 }))).toBeNull();
   }, 60_000);
 

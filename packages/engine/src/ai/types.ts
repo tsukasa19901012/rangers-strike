@@ -84,6 +84,8 @@ const LEVEL_CONFIG: Record<CpuLevel, CpuLevelConfig> = {
   // 深い読みの切り分けで、Lv6 との差のほとんどがチャージの決定から来ていた（全部深く読む 56.8%・チャージを外すと 52.3%、2026-12-19）。
   // Lv6 に各 2 seed で 55.0%（5,510 局、±1.3%）、思考は約 2.3 倍（2026-12-20）。1 回の決定でエンジンが計算する回数は 1,500 回まで（workBudget）。上限 1,500 で Lv6 に 54.3%、3,000 で 54.7%（各 5,520 局、差は誤差の内）、1 秒を超える手は 1,500 の方が約半分（Mac で 1 局 0.7 回 / 1.3 回）、思考は Lv6 の約 1.6 倍 / 1.85 倍で、20 秒を超える手はどちらも 0（2026-12-21）。
   // 超えたら Lv6 と同じチャージの決め方に戻す（上限なしでは Mac でも 1 手 20 秒以上が約 100 試合に 1 回あった）。
+  // 2026-12-31 「このターンに勝てるか」の探索（ai/lethal.ts）を足した。コンボのパズル 113 問で 65 問 → 108 問、足す前の Lv7 に同じデッキで 52.8%（792 局、±1.1%）。
+  // 相手のダメージが 4 以上のときだけ探す（配り替えない 80 局では、勝てるターンは全部 4 以上だった）。
   7: { enableSearch: true, maxCandidates: 64, maxResponseDepth: 28, searchPly: 2, planSamples: 2, planPhases: ["charge"], comboOrder: 2, deckGuard: 10, deckAwareCharge: true, keyCardGuard: true, valueNetBlend: 0.5, valueNet: "v2", hideOpponentHand: true, turnPlanSteps: 60, skipIdleEntry: true, deepPlan: { samples: 2, candidates: 16, steps: 200, charge: true, chargeOnly: true, workBudget: 1500 }, lethal: { work: 1200, minDamage: 4, checks: 5, minWin: 0.6 } },
 };
 

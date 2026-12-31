@@ -59,9 +59,12 @@ function visibleKey(state: GameState, me: PlayerId): string {
       p.deck.length, cards(p.power), cards(p.command), cards(p.rush), cards(p.battle), cards(p.operation), cards(p.discard),
     ].join("/");
   });
+  // 開いている選択は中身まで比べる（複数枚を 1 枚ずつ選ぶ効果は、1 枚目と 2 枚目で盤面が同じになるため）。見えないカードは伏せる。
+  const foe = opponent(me);
+  const hidden = new Set([...state.players[me].deck, ...state.players[foe].deck, ...state.players[foe].hand].map((c) => c.instanceId));
   const windows = Object.entries(state)
     .filter(([k, v]) => k.startsWith("pending") && v)
-    .map(([k, v]) => `${k}:${k === "pendingEffectChoice" ? (v as { effectId?: string }).effectId : ""}`);
+    .map(([k, v]) => `${k}:${JSON.stringify(v, (_, x) => (typeof x === "string" && hidden.has(x) ? "?" : x))}`);
   return [state.turn, state.phase, state.activePlayer, ...windows, ...zones].join("|");
 }
 
