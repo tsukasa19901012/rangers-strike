@@ -234,6 +234,33 @@ ARENA_PROCS=4 scripts/cpu-arena-par.sh --a 3 --b 2 --games 40   # 4 プロセス
 `npx tsx scripts/replay-game-records.ts game-records.json [--log <key>] [--nn-out <dir>]` で再生し、CPU の負けた対戦を並べます。`--nn-out` は `selfplay.ts` と同じ形式で学習用の局面を書きます。
 スターター同士の行動の内訳は `npx tsx scripts/starter-sim-stats.ts --p1 w-impact-b --p2 w-impact-a --games 10` で数えられます。
 
+## コンボ定義一覧を作る
+
+`scripts/combos/` は、「どのカードとどのカードが、どうつながるか」を全カード分、エンジンに総当たりで聞いて一覧にします。カードの文は読まず、実際に開いた選択の候補と動いた先だけを使います。
+
+```bash
+cd packages/engine
+sh scripts/combos/run.sh          # 全部作り直す（4 プロセス。PROCS=8 で増やせる）
+npx tsx scripts/combos/build.ts --out .cache/combos/combos-0.jsonl   # 記録はそのままで、組み合わせだけ作り直す
+```
+
+出力は `.cache/combos/`（git には入れない）の `combos.md`（人が読む用。相手が決まっている組だけ）と `combos.jsonl`（全部。1 行が 1 組。項目は `build.ts` の `Combo`）です。
+
+| 段 | スクリプト | すること |
+|---|---|---|
+| 1 | `profile.ts` | 全カードを自軍の 1 つのゾーンに置いて A の効果を使い、選べたカードと移った先を記録する |
+| 2 | `relations.ts` | 追加条件の素材・合体・モーフ・ライド・ジョイントの相手を、エンジンの判定で全組調べる |
+| 3 | `conditions.ts` | X を置いた盤面と無関係のカードを置いた盤面を比べ、「X があると効果が変わる」を見つける |
+| 補充 | `coverage.ts --record` | CPU 同士の対戦で開いた選択を記録し、決まった盤面では発動しなかった効果を足す |
+| 4 | `build.ts` | 1〜3 をつなぎ、部品だけの盤面（`sandbox.ts`）で手順を探して、通った組だけを残す |
+
+- 2 枚をつなぐ組（帳消し・中継・素材の用意）は、手順が実際に見つかったものだけです。相手 X は 3 枚まで試し、1 枚でも通れば残します。
+- `ok` が 0 の組（ライド・モーフ・ジョイント・一部の素材）は、エンジンの判定で相手を絞っただけで、手順は通していません。
+- `generic` は、相手が候補全体の 15% を超える「何でもよいのに近い」組です。
+- 漏れは `npx tsx scripts/combos/coverage.ts --games 100 --seed 1` で数えます。CPU 同士の対戦で実際に選ばれた組のうち、一覧に載っている割合です。`--record` に使った seed と重ねないでください。`--puzzles <combo-puzzles.jsonl>` でコンボのパズルの正解手順とも比べられます。
+- 敵軍のカードを選ぶ効果どうしのつなぎ（パンサークローとバンパーボウ等）、枚数をためる条件、自分のターンをまたぐつなぎ、撃破時・アタック時・ターンの終わりの効果からのつなぎ、3 枚以上のつなぎは対象外です。
+- RK-239・XG3-017・XG5-053 は「ほかのカードの出来事で働く効果」の記録が終わらないので飛ばしています（`profile.ts` の `TOO_MANY_IN_EVENTS`）。
+
 ## CPU・エンジンを速くするとき
 
 - CPU の探索の間（`src/ai/index.ts` の `pickCpuAction` の中）は状態を書き換えないので、`src/core/searchCache.ts` の表で合法手・`applyAction` の結果・BP 等を使い回します。状態だけで決まる計算はここに載せます。
