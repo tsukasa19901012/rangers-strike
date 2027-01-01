@@ -268,14 +268,21 @@ try {
     await field.waitFor({ state: "visible", timeout: 10000 });
     await field.fill(typed);
     await page.waitForFunction((t) => globalThis.__rsApp.controller.builderDeck()?.name === t, typed, { timeout: 10000 });
+    await page.locator("#screen").focus(); // out of the field: keys reach the app again
     await page.evaluate(() => globalThis.__rsApp.controller.saveBuilderDeck());
-    await page.evaluate(() => globalThis.__rsApp.controller.openDeckBuilder());
+    await page.keyboard.press("ArrowDown");
+    check(`${name}: 入力したデッキ名が対戦設定に出る`, await drawn(typed.slice(0, 6)));
+    await page.evaluate(() => {
+      globalThis.__seen = [...globalThis.__texts];
+      globalThis.__texts.clear();
+      globalThis.__rsApp.controller.openDeckBuilder();
+    });
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(500);
     await page.evaluate(() => globalThis.__rsApp.controller.pickBuilderMenu(3)); // 自作デッキを元にする
     await page.keyboard.press("ArrowDown");
     check(`${name}: 入力したデッキ名が自作デッキの一覧に出る`, await drawn(typed.slice(0, 6)));
-    const boxes = await page.evaluate(() => [...new Set(globalThis.__rsGlyphs.missing([...globalThis.__texts].join("")))]);
+    const boxes = await page.evaluate(() => [...new Set(globalThis.__rsGlyphs.missing([...globalThis.__seen, ...globalThis.__texts].join("")))]);
     check(`${name}: 描いた文字に、空の四角になるものがない`, boxes.length === 0, boxes.join(""));
     // Each has a picture of its own in every size and weight.
     const same = await page.evaluate(
