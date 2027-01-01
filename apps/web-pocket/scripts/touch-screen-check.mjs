@@ -6,11 +6,13 @@
 //   #33  the enlarged zone cards stay while the pointer goes from the zone to them, and a tapped zone stays under its menu
 //   #39  iPhone: focusing a text field does not zoom (viewport, touch-action, 16 px), and the page goes back when it is left
 //   #40  phone: a tap on empty space does not open the log; only the ログ button does
+//   a deck name with characters no card has (「緑」, symbols, emoji) is drawn, not shown as empty boxes (host/glyphs.js)
 //   D in the deck builder (PC) shows the whole text of the card in the detail panel, and the keys and the mouse leave that card alone
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -34,12 +36,13 @@ for (let i = 0; i < 50; i++) {
 }
 const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium", args: ["--headless", "--no-sandbox"] }));
 
-async function open(viewport, touch) {
+async function open(viewport, touch, { path = "", init } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(base);
+  if (init) await page.addInitScript(init);
+  await page.goto(base + path);
   await page.waitForFunction(() => globalThis.__rsApp?.controller, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   return { ctx, page, errors };
@@ -225,6 +228,86 @@ try {
       return called;
     });
     check(`${name}: 入力欄を離れるとページの位置が戻る`, back);
+    check(`${name}: ページのエラーなし`, errors.length === 0, errors.join(" / "));
+    await ctx.close();
+  }
+  // Typed characters: a shared deck's name, then a name typed in the deck builder, then the list of saved decks
+  for (const [name, viewport, touch] of [["PC の文字", { width: 1280, height: 800 }, false], ["スマホの文字", { width: 390, height: 844 }, true]]) {
+    const shared = "緑と紫の桃橙デッキ髙﨑ゐ℃♪🟢";
+    const typed = "雨の日の緑茶☆茜";
+    const code = `RD1.${gzipSync(JSON.stringify({ v: 1, name: shared, cards: "RS-057*3,RS-148*2" })).toString("base64url")}`;
+    const { ctx, page, errors } = await open(viewport, touch, {
+      path: `#d=${code}`,
+      // Every text the app hands to the core.
+      init: () => {
+        const texts = (globalThis.__texts = new Set());
+        let real;
+        Object.defineProperty(globalThis, "ui", {
+          configurable: true,
+          get: () => real,
+          set: (ops) => {
+            for (const op of ["setText", "replaceText"]) {
+              const call = ops[op];
+              ops[op] = (id, text) => (texts.add(String(text)), call(id, text));
+            }
+            real = ops;
+          },
+        });
+      },
+    });
+    const drawn = (text) => page.waitForFunction((t) => [...globalThis.__texts].some((x) => x.includes(t)), text, { timeout: 10000 }).then(() => true, () => false);
+    // Long names end in "…" on a narrow screen: the start is enough.
+    check(`${name}: 共有されたデッキの名前が出る`, await drawn(shared.slice(0, 6)));
+    await page.keyboard.press("Escape");
+    await page.evaluate((n) => {
+      const c = globalThis.__rsApp.controller;
+      c.editSavedDeck(c.saveSharedDeck(n, [{ cardId: "RS-057", count: 3 }]).id);
+    }, shared);
+    await page.keyboard.press("ArrowRight");
+    const field = page.locator('input.field[data-field="name"]');
+    await field.waitFor({ state: "visible", timeout: 10000 });
+    await field.fill(typed);
+    await page.waitForFunction((t) => globalThis.__rsApp.controller.builderDeck()?.name === t, typed, { timeout: 10000 });
+    // On with the keys, as a person would: the page shows the next screen by itself.
+    const press = async (...keys) => {
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(250);
+      }
+    };
+    await press("Enter", "Escape"); // out of the field, 保存・メニュー
+    check(`${name}: 入力したデッキ名がメニューの題に出る`, await drawn(typed.slice(0, 6)));
+    const forget = () => page.evaluate(() => {
+      globalThis.__seen = [...(globalThis.__seen ?? []), ...globalThis.__texts];
+      globalThis.__texts.clear();
+    });
+    await forget();
+    await press("ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // 閉じる, 続ける, 保存して戻る
+    check(`${name}: 入力したデッキ名が対戦設定に出る`, (await drawn(typed.slice(0, 6))) && (await page.evaluate(() => globalThis.__rsApp.controller.currentScreen)) === "title");
+    await press("ArrowUp", "ArrowUp", "Enter"); // 対人戦, デッキを作る
+    await forget();
+    await press("ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // 閉じる, 空, テキスト, スターター, 自作デッキを元にする
+    check(`${name}: 入力したデッキ名が自作デッキの一覧に出る`, await drawn(typed.slice(0, 6)));
+    const boxes = await page.evaluate(() => [...new Set(globalThis.__rsGlyphs.missing([...globalThis.__seen, ...globalThis.__texts].join("")))]);
+    check(`${name}: 描いた文字に、空の四角になるものがない`, boxes.length === 0, boxes.join(""));
+    // Each has a picture of its own in every size and weight.
+    const same = await page.evaluate(
+      (chars) => {
+        const pictures = ["\u{fffd}", ...chars].map((ch) => globalThis.__rsGlyphs.cells(ch).map((c) => (c && c.coverage.some((v) => v > 100) ? c.coverage.join() : null)));
+        return chars.filter((ch, i) => pictures[i + 1].some((p, slot) => p === null || pictures.some((other, k) => k !== i + 1 && other[slot] === p)));
+      },
+      [..."緑紫桃橙髙﨑ゐ℃♪茶茜"],
+    );
+    check(`${name}: 足した文字はどの大きさでも別々の絵になっている`, same.length === 0, same.join(""));
+    const cost = await page.evaluate(() => {
+      const ms = [..."鬱薔薇檸檬麒麟"].map((ch) => {
+        const t = performance.now();
+        globalThis.ui.measureText(ch, 0);
+        return performance.now() - t;
+      });
+      return { ms: ms.reduce((a, b) => a + b, 0) / ms.length, mib: globalThis.__rsGlyphs.atlasBytes() / 1024 / 1024 };
+    });
+    console.log(`  新しい文字を1つ足す時間 ${cost.ms.toFixed(1)}ms（アトラス ${cost.mib.toFixed(1)} MiB）`);
     check(`${name}: ページのエラーなし`, errors.length === 0, errors.join(" / "));
     await ctx.close();
   }

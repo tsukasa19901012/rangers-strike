@@ -182,7 +182,7 @@ const DECK_NAME_MAX = 40;
 function deckNamesOf(names, decks) {
   const deckNames = {};
   for (const seat of ["player1", "player2"]) {
-    const name = typeof names?.[seat] === "string" ? names[seat].trim().slice(0, DECK_NAME_MAX) : "";
+    const name = typeof names?.[seat] === "string" ? [...names[seat].trim()].slice(0, DECK_NAME_MAX).join("") : "";
     if (name && decks?.[seat] && "cards" in decks[seat]) deckNames[seat] = name;
   }
   return Object.keys(deckNames).length > 0 ? { deckNames } : {};

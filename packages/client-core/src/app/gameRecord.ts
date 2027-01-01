@@ -10,7 +10,7 @@ export const GAME_RECORD_VERSION = 1;
 export const RECORD_DECK_NAME_MAX = 40;
 
 function deckName(name: string | undefined): string | undefined {
-  const trimmed = name?.trim().slice(0, RECORD_DECK_NAME_MAX);
+  const trimmed = name && Array.from(name.trim()).slice(0, RECORD_DECK_NAME_MAX).join("");
   return trimmed ? trimmed : undefined;
 }
 

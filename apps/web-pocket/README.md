@@ -154,7 +154,7 @@ api/share.js        Vercel Function: 共有された盤面とデッキを Upstas
 api/match.js        Vercel Function: 対人戦の部屋（作る・参加・操作・投了・取り消し）。Upstash Redis に保存（開発用サーバではメモリ）
 server/entry.ts     api/match.js が使うエンジン部分の入口。scripts/build-server.mjs が server/match-engine.mjs（git に入れない）に束ねる
 src/ui.tsx          画面共通の描画ヘルパ
-host/               ブラウザホスト（index.html, host.js）
+host/               ブラウザホスト（index.html, host.js, glyphs.js = 焼いていない文字を端末のフォントで足す）
 scripts/            ビルド・開発用静的サーバ・フォント取得・pocket check
 ```
 
@@ -170,6 +170,11 @@ scripts/            ビルド・開発用静的サーバ・フォント取得・
 - カード画像（`apps/web/public/cards` のコピー）はブラウザでデコードしてテクスチャにします
 - ルールエンジン（`dist/engine.js`）は UI と別ファイルの ESM として読み込みます
 - 入力欄は文字 16px 以上、viewport は `maximum-scale=1`、ページ全体を `touch-action: manipulation` にして、iPhone で入力欄に触れたときの自動ズーム・ダブルタップズームを止めています（入力を終えたらキーボードでずれたページ位置を戻します）
+- 焼いた文字は、カードのデータと画面の文言に出てくる約 1,340 字だけです。デッキ名などで人が入れるほかの文字（「緑」「紫」「桃」など）は、`host/glyphs.js` が端末のフォント
+  （iPhone ならヒラギノ）で 1 字ずつ描き、アトラスに足してからコアに渡します（2027-01-02。以前は空の四角「⬜」になっていました）。文字が画面へ行く入口（`ui.setText` など）で見るので、
+  デッキ名・共有されたデッキの名前・取り込んだテキストの 1 行目など、どこから来た文字でも同じです。ダウンロードは増えず、焼いた文字だけの画面では何もしません。
+  絵文字は色が付かず、文字の色の濃淡になります。端末のフォントにもない文字は、端末の「ない文字」の形のままです。
+  `scripts/build.mjs` はソースのコメントの文字も焼くので、`src/` と client-core のコメントに珍しい文字を書くとアトラスが増えます
 - 文字は Noto Sans JP を焼いたアトラスで描き、ブラウザの折り返しや省略はありません。`text-xs` = 12px・`text-sm` = 14px・`text-base` = 16px・`text-lg` = 18px（全角 1 字 = 1em、英数字は約 0.5〜0.6em）なので、`wrapText` / `fitLine` には描くクラスと同じ `fontPx` を渡します（小さく渡すとはみ出す。2026-11-21 の相手の手のお知らせ・スマホの決定ボタン・選択ウィンドウのカード下の文字）
 - テスト用に `window.__rsApp`（`controller`・`lobby`・`postGame`・`buttons()`・`pile(player)`・`peek()`（拡大表示中のゾーン）など）を公開しています
 
@@ -212,9 +217,9 @@ npm run web:dev      # dist/ をビルドして http://127.0.0.1:8140/ で配信
 | `npm run web:exile-test` | ブラウザ（Playwright）で除外の表示を確認（PC・スマホ。除外 0 枚で何も出ない／「除外 N」行（帯には出さない）／乗せる・タップで新しい順に全部並ぶ）。先に `web:build` |
 | `npm run web:peek-check` | パイル列のゾーン（パワー・捨札・除外・常駐）を大きく並べたカードが、タップで出る操作メニューの下に隠れないかを、スマホ縦 3 種・横向き・PC と 1〜30 枚・メニュー 1〜7 行の組み合わせで確かめる（ブラウザ不要。toolchain の bun で `src/MatchView.tsx` を読み込む）。隠れたら終了コード 1 |
 | `npm run web:online-test` | 2 つのブラウザ（PC のホスト・スマホのゲスト）で対人戦を確認（部屋を作る → 招待 URL で参加 → 両方が自分の選べる手を 60 手送る → 相手の手札が「?」で本当のカード ID が届かない → ゲストの再読み込みで同じ対戦に戻る → 投了ボタン 2 回で両方に結果 → デッキ公開の同意（片方では届かない））。`-- --shots=<dir>` で画面写真、`-- --base=https://…` で公開中のサイトに対して。先に `web:build` |
-| `npm run web:touch-check` | ブラウザ（Playwright）で、描いてみないと分からない不具合を確認（リリースしたコマンドが縦向きに戻る・拡大したゾーンのカードまでマウスを動かしても閉じない・iPhone で入力欄に触れても拡大しない・スマホで空いた所をタップしてもログが開かない・デッキ構築の D で全文が開き、閉じるまでカードが変わらない）。先に `web:build` |
+| `npm run web:touch-check` | ブラウザ（Playwright）で、描いてみないと分からない不具合を確認（リリースしたコマンドが縦向きに戻る・拡大したゾーンのカードまでマウスを動かしても閉じない・iPhone で入力欄に触れても拡大しない・スマホで空いた所をタップしてもログが開かない・デッキ構築の D で全文が開き、閉じるまでカードが変わらない・「緑」や絵文字の入ったデッキ名が、共有されたデッキと自作デッキの一覧で空の四角にならない）。先に `web:build` |
 | `npm run web:overflow-check` | 枠からはみ出した文字を探す（スマホ 390×844・SE 375×667・SE の Safari 375×553 と 320×454・横向き 844×390・PC 1280×800 で、タイトル・CPU のデッキ選びとランダム（押して対戦を始め、結果画面のレシピをめくって自作デッキに取り込むところまで）・自動進行・デッキ構築・ロビー・CPU 戦（盤面・パイル列のパワー／除外／常駐をタップした拡大表示・すべての操作・カードのポップアップ・ログ・長いお知らせ・設定・結果）を回る）。PocketJS は canvas に描くので、`ui` の操作を包んでノードの木を持ち、コアの DevTools 操作 `debugInspect` で各 `<Text>` の描いた矩形（＝文字の実際の幅）と親の矩形を比べる。見つかったら終了コード 1。`-- --secs=<秒>`（CPU 戦の長さ、既定 120）・`-- --viewports=phone,pc`・`-- --shots=<dir>`・`-- --seed=<数>`（毎回同じ手で回る。CI は `--seed=1`）。先に `web:build` |
-| `npm test` | `api/match.js` のテスト（node:test、メモリの保存先。部屋・トークン・API だけで決着まで・再送・「変わりなし」・同時書き込みのやり直し・投了・取り消し・対戦の記録・再戦・デッキ公開） |
+| `npm test` | `host/glyphs.js` のテスト（焼いていない文字がアトラスに入り、焼いた文字は変わらない。JIS の漢字・記号と絵文字の全部）と、`api/match.js` のテスト（node:test、メモリの保存先。部屋・トークン・API だけで決着まで・再送・「変わりなし」・同時書き込みのやり直し・投了・取り消し・対戦の記録・再戦・デッキ公開） |
 | `npm run pocket:check` | `pocket.json` を PocketJS の web-app プロファイルで検査し、型検査 |
 
 `web:*` / `pocket:*` はルートの turbo（`build` / `test` / `typecheck`）や CI からは実行されません。
@@ -223,7 +228,7 @@ npm run web:dev      # dist/ をビルドして http://127.0.0.1:8140/ で配信
 
 | ファイル | 内容 | サイズ |
 |---|---|---|
-| `index.html`, `host.js` | ブラウザホスト | — |
+| `index.html`, `host.js`, `glyphs.js` | ブラウザホスト | — |
 | `pocket/` | PocketJS の WASM コアと JS バインディング | — |
 | `app/main.js` | UI バンドル（Solid + client-core） | 0.39 MiB |
 | `app/main.pak` | 日本語フォントアトラス（約 1,270 字） | 12.4 MiB（gzip 1.7 MiB） |

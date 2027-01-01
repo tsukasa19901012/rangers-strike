@@ -31,7 +31,8 @@ function addEntry(counts: Map<string, number>, cardId: string, count: number): v
 
 const toEntries = (counts: Map<string, number>): DeckEntry[] => [...counts].map(([cardId, count]) => ({ cardId, count }));
 
-const cleanName = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, DECK_SHARE_NAME_MAX);
+/** Cut by characters: a rare kanji or an emoji is two code units, and half of one cannot be drawn. */
+const cleanName = (name: string) => Array.from(name.replace(/\s+/g, " ").trim()).slice(0, DECK_SHARE_NAME_MAX).join("");
 
 export function buildDeckSharePayload(name: string, entries: readonly DeckEntry[]): DeckSharePayload {
   const cards = entries

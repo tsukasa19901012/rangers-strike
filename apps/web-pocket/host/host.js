@@ -18,9 +18,12 @@
 //   - QR codes the guest computed are drawn into textures (globalThis.__rsQr);
 //   - card images are decoded by the browser and uploaded as textures on
 //     demand (globalThis.__rsCardArt);
+//   - characters the font atlases lack (typed deck names) are drawn with the
+//     device's font and added to the atlases (host/glyphs.js);
 //   - the rules engine is a separate ESM file (globalThis.__rsEngine);
 //   - a frame is only rasterized and copied to the canvas when the draw list
 //     changed.
+import { addMissingGlyphs } from "./glyphs.js";
 import { createWasmUi } from "./pocket/wasm-ops.js";
 
 const DENSITY = 2;
@@ -112,6 +115,8 @@ async function start() {
 
   let view = viewportFor(window.innerWidth, window.innerHeight);
   const wasm = await createWasmUi(wasmBytes, { width: view.w, height: view.h, rasterDensity: DENSITY });
+  const glyphs = addMissingGlyphs(wasm.ops);
+  globalThis.__rsGlyphs = glyphs; // for the browser checks
   const ctx = canvas.getContext("2d");
   let image = null;
   const sizeCanvas = () => {
@@ -519,6 +524,7 @@ async function start() {
     const buttons = held | tapped;
     tapped = 0;
     frame(buttons, 0x8080);
+    glyphs.flush();
     wasm.tick();
   };
   const blit = () => {
