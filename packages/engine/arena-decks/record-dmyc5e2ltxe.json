@@ -1,0 +1,67 @@
+{
+  "id": "record-dmyc5e2ltxe",
+  "name": "対戦記録のデッキ（仮面ライダークウガDF・マシントルネイダー・マジブルー）",
+  "source": "本番の対戦記録 custom:dmyc5e2ltxe",
+  "entries": [
+    {
+      "cardId": "RK-102",
+      "count": 3
+    },
+    {
+      "cardId": "RK-107",
+      "count": 3
+    },
+    {
+      "cardId": "RM-010",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-091",
+      "count": 1
+    },
+    {
+      "cardId": "RS-210",
+      "count": 3
+    },
+    {
+      "cardId": "RS-324",
+      "count": 3
+    },
+    {
+      "cardId": "RS-432",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-088",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-100",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-060",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-029",
+      "count": 3
+    }
+  ]
+}

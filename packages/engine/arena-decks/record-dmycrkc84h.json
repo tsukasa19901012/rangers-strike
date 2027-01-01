@@ -1,0 +1,83 @@
+{
+  "id": "record-dmycrkc84h",
+  "name": "対戦記録のデッキ（バイオハンター・シルバ・ガライ・クロコダイルオルフェノク格闘態）",
+  "source": "本番の対戦記録 custom:dmycrkc84h",
+  "entries": [
+    {
+      "cardId": "PR-008",
+      "count": 3
+    },
+    {
+      "cardId": "RK-099",
+      "count": 2
+    },
+    {
+      "cardId": "RK-191",
+      "count": 3
+    },
+    {
+      "cardId": "RK-221",
+      "count": 2
+    },
+    {
+      "cardId": "RK-246",
+      "count": 2
+    },
+    {
+      "cardId": "RK-292",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RS-093",
+      "count": 2
+    },
+    {
+      "cardId": "RS-094",
+      "count": 1
+    },
+    {
+      "cardId": "RS-348",
+      "count": 3
+    },
+    {
+      "cardId": "RS-492",
+      "count": 3
+    },
+    {
+      "cardId": "RS-527",
+      "count": 1
+    },
+    {
+      "cardId": "RS-587",
+      "count": 2
+    },
+    {
+      "cardId": "RS-589",
+      "count": 1
+    },
+    {
+      "cardId": "SK-001",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-047",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-054",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-084",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-074",
+      "count": 3
+    }
+  ]
+}

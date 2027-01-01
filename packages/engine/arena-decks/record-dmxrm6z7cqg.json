@@ -1,6 +1,6 @@
 {
   "id": "record-dmxrm6z7cqg",
-  "name": "対戦記録のデッキ（モモタロス・ゴーオンブラック・ラジエッカー）",
+  "name": "対戦記録のデッキ（モモタロス・ゴーオンブラック・デンオウベルト）",
   "source": "本番の対戦記録 custom:dmxrm6z7cqg",
   "entries": [
     {
@@ -20,11 +20,15 @@
       "count": 3
     },
     {
-      "cardId": "RM-032",
+      "cardId": "RM-019",
       "count": 2
     },
     {
-      "cardId": "RS-008",
+      "cardId": "RM-020",
+      "count": 2
+    },
+    {
+      "cardId": "RM-032",
       "count": 2
     },
     {
@@ -40,6 +44,10 @@
       "count": 1
     },
     {
+      "cardId": "XG1-083",
+      "count": 1
+    },
+    {
       "cardId": "XG1-085",
       "count": 2
     },
@@ -49,7 +57,15 @@
     },
     {
       "cardId": "XG3-002",
-      "count": 3
+      "count": 2
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 1
     },
     {
       "cardId": "XG4-033",
@@ -68,19 +84,11 @@
       "count": 2
     },
     {
-      "cardId": "XG6-043",
-      "count": 2
-    },
-    {
       "cardId": "XG6-044",
       "count": 1
     },
     {
       "cardId": "XG6-045",
-      "count": 2
-    },
-    {
-      "cardId": "XG6-048",
       "count": 2
     },
     {

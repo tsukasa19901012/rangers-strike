@@ -1,0 +1,79 @@
+{
+  "id": "record-dmycy0q02wx",
+  "name": "対戦記録のデッキ（スーパーハイウェイバスター・デネブ・ブン・ターの特訓）",
+  "source": "本番の対戦記録 custom:dmycy0q02wx",
+  "entries": [
+    {
+      "cardId": "PR-025",
+      "count": 3
+    },
+    {
+      "cardId": "RK-146",
+      "count": 3
+    },
+    {
+      "cardId": "RS-251",
+      "count": 3
+    },
+    {
+      "cardId": "RS-356",
+      "count": 3
+    },
+    {
+      "cardId": "RS-404",
+      "count": 3
+    },
+    {
+      "cardId": "RS-505",
+      "count": 1
+    },
+    {
+      "cardId": "RS-667",
+      "count": 3
+    },
+    {
+      "cardId": "RS-669",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-070",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-076",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-042",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-077",
+      "count": 2
+    },
+    {
+      "cardId": "XG3-083",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-032",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-043",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-047",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-040",
+      "count": 2
+    },
+    {
+      "cardId": "XP-005",
+      "count": 1
+    }
+  ]
+}

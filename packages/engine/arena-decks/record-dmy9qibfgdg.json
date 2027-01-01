@@ -1,62 +1,66 @@
 {
   "id": "record-dmy9qibfgdg",
-  "name": "対戦記録のデッキ（レッドファルコン・ボウケンレッドAT・イエローオウル）",
+  "name": "対戦記録のデッキ（マジブルー・トータスハンマー・レジェンドマジブルー）",
   "source": "本番の対戦記録 custom:dmy9qibfgdg",
   "entries": [
     {
-      "cardId": "RK-030",
-      "count": 2
-    },
-    {
-      "cardId": "RS-204",
+      "cardId": "RS-059",
       "count": 3
     },
     {
-      "cardId": "RS-241",
+      "cardId": "RS-224",
       "count": 3
     },
     {
-      "cardId": "RS-282",
+      "cardId": "RS-335",
       "count": 3
     },
     {
-      "cardId": "RS-390",
+      "cardId": "RS-486",
       "count": 3
     },
     {
-      "cardId": "RS-584",
+      "cardId": "RS-576",
       "count": 3
     },
     {
-      "cardId": "RS-585",
+      "cardId": "RS-676",
       "count": 3
     },
     {
-      "cardId": "XG1-088",
+      "cardId": "RS-679",
       "count": 3
     },
     {
-      "cardId": "XG1-089",
+      "cardId": "RS-680",
       "count": 3
     },
     {
-      "cardId": "XG1-090",
+      "cardId": "RS-681",
       "count": 3
     },
     {
-      "cardId": "XG1-100",
+      "cardId": "RS-682",
       "count": 3
     },
     {
-      "cardId": "XG3-103",
-      "count": 2
-    },
-    {
-      "cardId": "XG5-020",
+      "cardId": "RS-683",
       "count": 3
     },
     {
-      "cardId": "XG5-021",
+      "cardId": "RS-684",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-039",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-022",
       "count": 3
     }
   ]

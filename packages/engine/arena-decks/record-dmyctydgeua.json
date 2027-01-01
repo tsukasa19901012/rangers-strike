@@ -1,0 +1,663 @@
+{
+  "id": "record-dmyctydgeua",
+  "name": "対戦記録のデッキ（ジライヤ・仮面ライダークウガMF・仮面ライダー龍騎）",
+  "source": "本番の対戦記録 custom:dmyctydgeua",
+  "entries": [
+    {
+      "cardId": "PM-001",
+      "count": 3
+    },
+    {
+      "cardId": "RK-029",
+      "count": 3
+    },
+    {
+      "cardId": "RK-030",
+      "count": 2
+    },
+    {
+      "cardId": "RK-033",
+      "count": 3
+    },
+    {
+      "cardId": "RK-045",
+      "count": 3
+    },
+    {
+      "cardId": "RK-064",
+      "count": 3
+    },
+    {
+      "cardId": "RK-067",
+      "count": 3
+    },
+    {
+      "cardId": "RK-102",
+      "count": 3
+    },
+    {
+      "cardId": "RK-103",
+      "count": 3
+    },
+    {
+      "cardId": "RK-104",
+      "count": 3
+    },
+    {
+      "cardId": "RK-107",
+      "count": 3
+    },
+    {
+      "cardId": "RK-108",
+      "count": 3
+    },
+    {
+      "cardId": "RK-109",
+      "count": 3
+    },
+    {
+      "cardId": "RK-125",
+      "count": 3
+    },
+    {
+      "cardId": "RK-126",
+      "count": 2
+    },
+    {
+      "cardId": "RK-127",
+      "count": 3
+    },
+    {
+      "cardId": "RK-129",
+      "count": 3
+    },
+    {
+      "cardId": "RK-162",
+      "count": 3
+    },
+    {
+      "cardId": "RK-186",
+      "count": 3
+    },
+    {
+      "cardId": "RK-187",
+      "count": 3
+    },
+    {
+      "cardId": "RK-189",
+      "count": 3
+    },
+    {
+      "cardId": "RK-203",
+      "count": 3
+    },
+    {
+      "cardId": "RK-210",
+      "count": 3
+    },
+    {
+      "cardId": "RK-211",
+      "count": 3
+    },
+    {
+      "cardId": "RK-222",
+      "count": 3
+    },
+    {
+      "cardId": "RK-245",
+      "count": 3
+    },
+    {
+      "cardId": "RK-254",
+      "count": 2
+    },
+    {
+      "cardId": "RK-256",
+      "count": 3
+    },
+    {
+      "cardId": "RK-271",
+      "count": 3
+    },
+    {
+      "cardId": "RK-272",
+      "count": 3
+    },
+    {
+      "cardId": "RK-273",
+      "count": 2
+    },
+    {
+      "cardId": "RK-274",
+      "count": 1
+    },
+    {
+      "cardId": "RK-279",
+      "count": 3
+    },
+    {
+      "cardId": "RK-313",
+      "count": 3
+    },
+    {
+      "cardId": "RK-323",
+      "count": 3
+    },
+    {
+      "cardId": "RK-330",
+      "count": 3
+    },
+    {
+      "cardId": "RK-331",
+      "count": 3
+    },
+    {
+      "cardId": "RK-333",
+      "count": 3
+    },
+    {
+      "cardId": "RM-039",
+      "count": 3
+    },
+    {
+      "cardId": "RM-048",
+      "count": 2
+    },
+    {
+      "cardId": "RM-055",
+      "count": 2
+    },
+    {
+      "cardId": "RS-054",
+      "count": 2
+    },
+    {
+      "cardId": "RS-055",
+      "count": 3
+    },
+    {
+      "cardId": "RS-057",
+      "count": 1
+    },
+    {
+      "cardId": "RS-058",
+      "count": 3
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-060",
+      "count": 3
+    },
+    {
+      "cardId": "RS-061",
+      "count": 3
+    },
+    {
+      "cardId": "RS-062",
+      "count": 2
+    },
+    {
+      "cardId": "RS-063",
+      "count": 2
+    },
+    {
+      "cardId": "RS-064",
+      "count": 2
+    },
+    {
+      "cardId": "RS-065",
+      "count": 1
+    },
+    {
+      "cardId": "RS-066",
+      "count": 1
+    },
+    {
+      "cardId": "RS-104",
+      "count": 3
+    },
+    {
+      "cardId": "RS-106",
+      "count": 2
+    },
+    {
+      "cardId": "RS-107",
+      "count": 3
+    },
+    {
+      "cardId": "RS-108",
+      "count": 3
+    },
+    {
+      "cardId": "RS-109",
+      "count": 3
+    },
+    {
+      "cardId": "RS-110",
+      "count": 3
+    },
+    {
+      "cardId": "RS-230",
+      "count": 3
+    },
+    {
+      "cardId": "RS-231",
+      "count": 3
+    },
+    {
+      "cardId": "RS-232",
+      "count": 3
+    },
+    {
+      "cardId": "RS-233",
+      "count": 3
+    },
+    {
+      "cardId": "RS-234",
+      "count": 1
+    },
+    {
+      "cardId": "RS-241",
+      "count": 3
+    },
+    {
+      "cardId": "RS-251",
+      "count": 3
+    },
+    {
+      "cardId": "RS-272",
+      "count": 1
+    },
+    {
+      "cardId": "RS-333",
+      "count": 3
+    },
+    {
+      "cardId": "RS-334",
+      "count": 3
+    },
+    {
+      "cardId": "RS-335",
+      "count": 3
+    },
+    {
+      "cardId": "RS-336",
+      "count": 3
+    },
+    {
+      "cardId": "RS-337",
+      "count": 3
+    },
+    {
+      "cardId": "RS-340",
+      "count": 2
+    },
+    {
+      "cardId": "RS-341",
+      "count": 3
+    },
+    {
+      "cardId": "RS-342",
+      "count": 3
+    },
+    {
+      "cardId": "RS-345",
+      "count": 3
+    },
+    {
+      "cardId": "RS-373",
+      "count": 3
+    },
+    {
+      "cardId": "RS-376",
+      "count": 2
+    },
+    {
+      "cardId": "RS-377",
+      "count": 1
+    },
+    {
+      "cardId": "RS-378",
+      "count": 1
+    },
+    {
+      "cardId": "RS-379",
+      "count": 1
+    },
+    {
+      "cardId": "RS-403",
+      "count": 1
+    },
+    {
+      "cardId": "RS-426",
+      "count": 3
+    },
+    {
+      "cardId": "RS-427",
+      "count": 3
+    },
+    {
+      "cardId": "RS-428",
+      "count": 3
+    },
+    {
+      "cardId": "RS-483",
+      "count": 2
+    },
+    {
+      "cardId": "RS-496",
+      "count": 3
+    },
+    {
+      "cardId": "RS-577",
+      "count": 1
+    },
+    {
+      "cardId": "RS-584",
+      "count": 3
+    },
+    {
+      "cardId": "RS-658",
+      "count": 3
+    },
+    {
+      "cardId": "RS-659",
+      "count": 3
+    },
+    {
+      "cardId": "RS-660",
+      "count": 3
+    },
+    {
+      "cardId": "RS-674",
+      "count": 3
+    },
+    {
+      "cardId": "RS-675",
+      "count": 3
+    },
+    {
+      "cardId": "RS-676",
+      "count": 3
+    },
+    {
+      "cardId": "RS-677",
+      "count": 3
+    },
+    {
+      "cardId": "RS-678",
+      "count": 3
+    },
+    {
+      "cardId": "SR-006",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-029",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-030",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-032",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-052",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-062",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-001",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-025",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-026",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-027",
+      "count": 2
+    },
+    {
+      "cardId": "XG2-037",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-038",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-039",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-040",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-041",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-050",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-085",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-086",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-087",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-022",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-044",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-045",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-062",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-063",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-064",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-065",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-066",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-089",
+      "count": 1
+    },
+    {
+      "cardId": "XG3-090",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-094",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-095",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-098",
+      "count": 3
+    },
+    {
+      "cardId": "XG3-099",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-010",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-011",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-012",
+      "count": 3
+    },
+    {
+      "cardId": "XG4-013",
+      "count": 2
+    },
+    {
+      "cardId": "XG4-022",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-023",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-043",
+      "count": 1
+    },
+    {
+      "cardId": "XG4-061",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-020",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-021",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-022",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-024",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-025",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-026",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-027",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-037",
+      "count": 2
+    },
+    {
+      "cardId": "XG5-055",
+      "count": 1
+    },
+    {
+      "cardId": "XG5-057",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-071",
+      "count": 3
+    },
+    {
+      "cardId": "XG5-081",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-018",
+      "count": 2
+    },
+    {
+      "cardId": "XG6-037",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-038",
+      "count": 1
+    },
+    {
+      "cardId": "XG6-055",
+      "count": 3
+    },
+    {
+      "cardId": "XG6-061",
+      "count": 3
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-052",
+      "count": 3
+    }
+  ]
+}
