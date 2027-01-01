@@ -158,6 +158,11 @@ type MenuItem = { option: ActionOption; index: number; payWith?: string; checkTo
  * 行の一覧のかわりに出す、カードを選ぶ窓（2026-12-17 試作）: 同じ操作の選び方が、選ぶカードだけ違うとき。
  * `items`: 選び方。`rest`: 窓の下に並べるほかのボタン（エンジンの窓の「やめる」など）。`cancel`: 「やめる」を付けるか。
  */
+/** 手札のカウンターを使う手が一緒に決めている対象（かわりにバトルさせるユニットなど）。 */
+function counterSubstitute(action: GameAction): string | undefined {
+  return action.type === "play_counter" || (action.type === "initiate_command_payment" && action.kind === "category_use") ? action.substituteInstanceId : undefined;
+}
+
 type VariantPick = { title: string; items: MenuItem[]; rest: MenuItem[]; cancel: boolean };
 
 const DESTINATION_NAMES: Record<string, string> = { discard: "捨札", command: "コマンドゾーン" };
@@ -1063,7 +1068,9 @@ export class GuiMatch {
     if (unitFirst) for (const [id, items] of unitFirst.byCard) cards.set(id, [...items]);
     for (const item of this.allItems()) {
       if (unitFirst?.handled.has(item.index)) continue;
-      const id = actionTargetId(item.option.action) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
+      // 対象も決める手札のカウンター（PR-012 隠流忍術・RK-008 メカニック忍者）は、対象でなくカウンターのカードで並べる（2027-01-01）。
+      // 対象のユニットが並ぶと、何を使うのかが窓から分からなかった。対象はそのあとの窓で選ぶ（runItems）。
+      const id = (counterSubstitute(item.option.action) ? undefined : actionTargetId(item.option.action)) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
       if (id && locateInstance(this.state(), id) && !isPantherClawLoopStop(this.state(), item.option.action)) {
         const list = cards.get(id) ?? [];
         list.push(item);
@@ -1573,6 +1580,9 @@ export class GuiMatch {
       return null;
     }
     if (items.length === 1) return this.execute(items[0]!);
+    // 対象が2つ以上あるカウンターは、使うカードを選んだあとに対象を選ぶ窓を開く。
+    const substitutes = new Set(items.map((i) => counterSubstitute(i.option.action)));
+    if (substitutes.size > 1 && !substitutes.has(undefined) && !this.variantPick && this.openVariantPick(items[0]!.option.label, items)) return null;
     // Variants that differ only in extra fields (material, substitute...) are listed by their full labels.
     const distinct = new Set(items.map((i) => actionExtrasKey(i.option.action)));
     if (distinct.size <= 1) return this.execute(items[0]!);

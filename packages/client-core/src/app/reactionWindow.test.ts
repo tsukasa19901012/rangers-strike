@@ -105,6 +105,19 @@ describe("カウンター全カード", () => {
 });
 
 describe("反応の途中の窓", () => {
+  it("対象も決めるカウンター（隠流忍術）は、対象のユニットでなくカウンターのカードで並び、次の窓で対象を選ぶ", () => {
+    const state = COUNTER_BOARDS["PR-012"]!();
+    state.players.player1.rush.push({ instanceId: "RK-104-900002", cardId: "RK-104" });
+    const gui = screen(state, "CPU");
+    expect(gui.view().dialog!.cards.filter((c) => !c.note).map((c) => c.cardId)).toEqual(["PR-012"]);
+    gui.dispatch(input.select(0, true));
+    expect(question(gui)).toMatch(/^「隠流忍術」を使う: 対象を選ぶ/);
+    expect(gui.view().dialog!.cards.map((c) => c.cardId)).toEqual(["RS-161", "RK-104"]);
+    gui.dispatch(input.select(1, true));
+    expect(question(gui)).toMatch(/^コマンド支払い: .*（対象：「.+」）（相手の「バイオハンター・シルバ」が自分の「ガオブラック」にアタックしたとき）/);
+    expect(question(gui)).toContain(`（対象：「${(REACTION_DEFINITIONS["RK-104"] as { name: string }).name}」）`);
+  });
+
   it("カウンターの支払いの窓にも、何に対する反応かが残る", () => {
     const gui = screen(REACTION_SCENES["ラッシュされたとき"]!.board(), "CPU");
     gui.dispatch(input.select(0, true));

@@ -90,8 +90,8 @@ export function variantQuestion(state: GameState, actions: readonly GameAction[]
     if (fields.length === 0 && DESTINATION_FIELDS.some(differs)) return { title: `${head}追加条件の${hint}`, detail: condition };
     return { title: `${head}${hint}`, detail: condition };
   }
-  if (defOf(state, cardId)?.type === "operation" && actions.every((a) => a.type === "play_operation" || (a.type === "initiate_command_payment" && a.kind === "category_use"))) {
-    const what = differs("targetInstanceId") && !differs("extraInstanceId") ? hint.replace(/^カードを選ぶ$/, "対象を選ぶ") : hint;
+  if (defOf(state, cardId)?.type === "operation" && actions.every((a) => a.type === "play_operation" || a.type === "play_counter" || (a.type === "initiate_command_payment" && a.kind === "category_use"))) {
+    const what = (differs("targetInstanceId") || differs("substituteInstanceId")) && !differs("extraInstanceId") ? hint.replace(/^カードを選ぶ$/, "対象を選ぶ") : hint;
     return { title: `「${name}」を使う: ${what}`, detail: defOf(state, cardId)?.text };
   }
   return { title: verb.includes(name) ? `${verb}: ${hint}` : `「${name}」${verb}: ${hint}` };

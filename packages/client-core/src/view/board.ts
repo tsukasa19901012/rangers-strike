@@ -436,10 +436,13 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   }
   const payment = state.pendingCommandPayment;
   if (payment) {
+    // 使うときに決めた対象（PR-012 隠流忍術がかわりにバトルさせるユニットなど）。
+    const target = payment.continuation?.type === "play_counter" ? payment.continuation.substituteInstanceId : undefined;
+    const to = target ? `（対象：「${instanceName(state, target, index)}」）` : "";
     const cats = payment.categories?.length ? ` カテゴリ:${payment.categories.join("/")}` : "";
     return {
       actor: who(payment.playerId),
-      title: `コマンド支払い: ${payment.totalNeeded}枚ホールド${cats}${reactionNote(state, payment.playerId)}`,
+      title: `コマンド支払い: ${payment.totalNeeded}枚ホールド${cats}${to}${reactionNote(state, payment.playerId)}`,
       source: cardName(state, payment.sourceCardId),
       detail: sourceText(payment.sourceCardId),
     };
