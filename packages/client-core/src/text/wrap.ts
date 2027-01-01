@@ -5,6 +5,29 @@
 /** Approximate advance of one character in px for a font of `fontPx`. */
 export type CharWidth = (ch: string, fontPx: number) => number;
 
+/** Greek letters and the check mark of the card texts and labels: baked, and narrower than one em. */
+const NARROW_BAKED = new Set([0x0394, 0x03a9, 0x03b1, 0x03b2, 0x03b3, 0x2713]);
+
+/**
+ * Symbols no card text holds but a typed deck name can (2027-01-02). The web host draws them with the device's font
+ * (host/glyphs.js), one em wide at most, and often just that: Greek and Cyrillic in Hiragino, units, dingbats, emoji.
+ * (By number: every character written in this file is baked into the font atlases.)
+ */
+function isWideTyped(cp: number): boolean {
+  if (NARROW_BAKED.has(cp)) return false;
+  return (
+    cp === 0x00a7 || cp === 0x00a8 || cp === 0x00b0 || cp === 0x00b1 || cp === 0x00b4 || cp === 0x00b6 ||
+    cp === 0x2020 || cp === 0x2021 || cp === 0x2030 ||
+    (cp >= 0x0370 && cp <= 0x04ff) ||
+    (cp >= 0x2100 && cp <= 0x215f) ||
+    (cp >= 0x2300 && cp <= 0x23ff) ||
+    (cp >= 0x2580 && cp <= 0x259f) ||
+    (cp >= 0x2700 && cp <= 0x27bf) ||
+    (cp >= 0x2900 && cp <= 0x2bff) ||
+    (cp >= 0x1f000 && cp <= 0x1faff)
+  );
+}
+
 /** Full-width (CJK, kana, full-width forms) characters advance one em. */
 export function isWide(ch: string): boolean {
   const cp = ch.codePointAt(0) ?? 0;
@@ -38,7 +61,8 @@ export function isWide(ch: string): boolean {
     (cp >= 0x2160 && cp <= 0x217f) ||
     (cp >= 0x2200 && cp <= 0x22ff) ||
     (cp >= 0x2460 && cp <= 0x24ff) ||
-    (cp >= 0x2500 && cp <= 0x257f)
+    (cp >= 0x2500 && cp <= 0x257f) ||
+    isWideTyped(cp)
   );
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the static site in dist/ (serve it from any static host):
 //
-//   dist/index.html, host.js       browser host (canvas, pointer/keyboard, card images)
+//   dist/index.html, host.js, glyphs.js  browser host (canvas, pointer/keyboard, card images, characters not baked)
 //   dist/pocket/                   PocketJS WASM core + its JS binding
 //   dist/app/main.js, main.pak     the PocketJS guest bundle (Solid UI + client-core)
 //   dist/engine.js                 rules engine + every playable card (ESM, loaded by the host)
@@ -48,7 +48,8 @@ writeFileSync(recipesOut, packCpuRecipes(recipes));
 console.log(`recipes: ${recipes.length} decks, ${(statSync(recipesOut).size / 1024).toFixed(0)} KiB`);
 
 // 2. Glyph coverage: every non-ASCII character the UI can draw (card names and
-//    texts, engine log strings, client-core and app UI strings).
+//    texts, engine log strings, client-core and app UI strings). Characters a
+//    person types are not known here: host/glyphs.js adds those while running.
 const sources = [readFileSync(engineOut, "utf8")];
 const walkText = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -89,7 +90,7 @@ run(bunBinary(), [
 
 // 4. Host: our page + the PocketJS WASM core and its binding.
 mkdirSync(join(DIST, "pocket"), { recursive: true });
-for (const name of ["index.html", "host.js"]) copyFileSync(join(APP_ROOT, "host", name), join(DIST, name));
+for (const name of ["index.html", "host.js", "glyphs.js"]) copyFileSync(join(APP_ROOT, "host", name), join(DIST, name));
 for (const name of ["pocketjs.wasm", "wasm-ops.js"]) copyFileSync(join(FRAMEWORK_ROOT, "hosts/web", name), join(DIST, "pocket", name));
 
 // 5. Card images: one JPEG per card id, the same files the Next.js app serves.

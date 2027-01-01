@@ -15,6 +15,12 @@ describe("deck share", () => {
     expect(parseDeckSharePayload(JSON.parse(JSON.stringify(payload)), known)).toEqual({ name: "赤の 戦士", entries, unreadable: [] });
   });
 
+  it("cuts a long name between characters, never inside one", () => {
+    const name = buildDeckSharePayload(`緑${"🟢".repeat(60)}`, [{ cardId: "RS-057", count: 1 }]).name;
+    expect(Array.from(name)).toHaveLength(40);
+    expect(name).toBe(`緑${"🟢".repeat(39)}`);
+  });
+
   it("drops unknown ids from a payload and refuses one with no cards", () => {
     expect(parseDeckSharePayload({ v: 1, name: "x", cards: "RS-057*2,ZZ-999,<script>" }, known)).toEqual({
       name: "x",

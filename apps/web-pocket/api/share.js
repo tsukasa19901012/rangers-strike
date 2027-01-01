@@ -53,7 +53,7 @@ export function isDeckCode(code) {
   try {
     const json = gunzipSync(Buffer.from(code.slice(DECK_PREFIX.length), "base64url"), { maxOutputLength: 8 * 1024 }).toString("utf8");
     const deck = JSON.parse(json);
-    return deck?.v === 1 && typeof deck.name === "string" && deck.name.length <= 40 && typeof deck.cards === "string" && DECK_CARDS.test(deck.cards);
+    return deck?.v === 1 && typeof deck.name === "string" && [...deck.name].length <= 40 && typeof deck.cards === "string" && DECK_CARDS.test(deck.cards);
   } catch {
     return false;
   }

@@ -21,6 +21,13 @@ describe("wrapText", () => {
     expect(measureText(cut, 12)).toBeLessThanOrEqual(60);
   });
 
+  it("counts the symbols and emoji a deck name can hold as one em, and leaves the baked ones as they were", () => {
+    for (const ch of Array.from("🟢🎉♪★℃№†§°ЖΣ✂緑𠮷")) expect(isWide(ch), ch).toBe(true);
+    for (const ch of Array.from("αβγΔΩ✓éü")) expect(isWide(ch), ch).toBe(false);
+    const cut = fitLine("🟢緑の速攻デッキ", { fontPx: 14, maxWidthPx: 70 });
+    expect(cut).toBe("🟢緑の速…");
+  });
+
   it("breaks Japanese text at any character to fit the width", () => {
     const lines = wrapText("あいうえおかきくけこ", opts(4));
     expect(lines).toEqual(["あいうえ", "おかきく", "けこ"]);

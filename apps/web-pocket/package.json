@@ -13,7 +13,7 @@
     "pocket:check": "node scripts/pocket-check.mjs",
     "web:exile-test": "node scripts/exile-test.mjs",
     "web:peek-check": "node scripts/peek-check.mjs",
-    "test": "node scripts/build-server.mjs && node --test scripts/match-api-test.mjs",
+    "test": "node scripts/build-server.mjs && node --test scripts/glyphs-test.mjs scripts/match-api-test.mjs",
     "web:online-test": "node scripts/online-test.mjs",
     "web:overflow-check": "node scripts/text-overflow-check.mjs",
     "web:touch-check": "node scripts/touch-screen-check.mjs"
