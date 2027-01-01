@@ -268,19 +268,25 @@ try {
     await field.waitFor({ state: "visible", timeout: 10000 });
     await field.fill(typed);
     await page.waitForFunction((t) => globalThis.__rsApp.controller.builderDeck()?.name === t, typed, { timeout: 10000 });
-    await page.locator("#screen").focus(); // out of the field: keys reach the app again
-    await page.evaluate(() => globalThis.__rsApp.controller.saveBuilderDeck());
-    await page.keyboard.press("ArrowDown");
-    check(`${name}: 入力したデッキ名が対戦設定に出る`, await drawn(typed.slice(0, 6)));
-    await page.evaluate(() => {
-      globalThis.__seen = [...globalThis.__texts];
+    // On with the keys, as a person would: the page shows the next screen by itself.
+    const press = async (...keys) => {
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(250);
+      }
+    };
+    await press("Enter", "Escape"); // out of the field, 保存・メニュー
+    check(`${name}: 入力したデッキ名がメニューの題に出る`, await drawn(typed.slice(0, 6)));
+    const forget = () => page.evaluate(() => {
+      globalThis.__seen = [...(globalThis.__seen ?? []), ...globalThis.__texts];
       globalThis.__texts.clear();
-      globalThis.__rsApp.controller.openDeckBuilder();
     });
-    await page.keyboard.press("ArrowDown");
-    await page.waitForTimeout(500);
-    await page.evaluate(() => globalThis.__rsApp.controller.pickBuilderMenu(3)); // 自作デッキを元にする
-    await page.keyboard.press("ArrowDown");
+    await forget();
+    await press("ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // 閉じる, 続ける, 保存して戻る
+    check(`${name}: 入力したデッキ名が対戦設定に出る`, (await drawn(typed.slice(0, 6))) && (await page.evaluate(() => globalThis.__rsApp.controller.currentScreen)) === "title");
+    await press("ArrowUp", "ArrowUp", "Enter"); // 対人戦, デッキを作る
+    await forget();
+    await press("ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"); // 閉じる, 空, テキスト, スターター, 自作デッキを元にする
     check(`${name}: 入力したデッキ名が自作デッキの一覧に出る`, await drawn(typed.slice(0, 6)));
     const boxes = await page.evaluate(() => [...new Set(globalThis.__rsGlyphs.missing([...globalThis.__seen, ...globalThis.__texts].join("")))]);
     check(`${name}: 描いた文字に、空の四角になるものがない`, boxes.length === 0, boxes.join(""));
