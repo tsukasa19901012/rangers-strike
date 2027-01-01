@@ -61,7 +61,7 @@ describe("choices that differ by a card open the card window, not a list of rows
   it("1. ゼロノスAF RK-139: the 追加条件 card is picked in the window", () => {
     const app = open("1-zeronos-af");
     useCard(app, "RK-139#0");
-    expect(dialog(app)).toMatchObject({ title: expect.stringContaining("カードを選ぶ"), cards: ["PR-004#1", "BK-004#2", "PK-004~27", "RK-032~28", "BK-006~29"], buttons: ["やめる（盤面に戻る）"] });
+    expect(dialog(app)).toMatchObject({ title: "「仮面ライダーゼロノスAF」をラッシュ: 追加条件で捨札にする手札を選ぶ追加条件：自分の手札を1枚選び捨札にする", cards: ["PR-004#1", "BK-004#2", "PK-004~27", "RK-032~28", "BK-006~29"], buttons: ["やめる（盤面に戻る）"] });
     pressCard(app, "PK-004~27");
     expect(app.session!.state.pendingCommandPayment?.sourceInstanceId).toBe("RK-139#0");
     expect(started(app)).toContain("PK-004~27");

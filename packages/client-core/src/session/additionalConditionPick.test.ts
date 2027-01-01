@@ -63,7 +63,7 @@ describe("追加条件で2枚以上を選ぶラッシュの窓（SK-004 クウ�
     choose(s, (o) => o.action.type === "pick_fusion_materials");
     const pending = s.state.pendingEffectChoice!;
     expect([...pending.validInstanceIds].sort()).toEqual([...RESIDENT].sort());
-    expect(buildPendingView(testEngine, s.state)!.title).toBe("「仮面ライダークウガUF」をラッシュ: 追加条件のカードを選ぶ（0/4枚・追加条件で使うカードを選ぶ）");
+    expect(buildPendingView(testEngine, s.state)!.title).toBe("「仮面ライダークウガUF」をラッシュ: 追加条件で捨札にする常駐置き場のカードを選ぶ（0/4枚）");
     const picked = ["RK-080-12", "XG2-073-40", "RK-272-26", "RK-104-20"];
     for (const id of picked) {
       expect(s.state.pendingEffectChoice!.mayConfirm).toBeUndefined();

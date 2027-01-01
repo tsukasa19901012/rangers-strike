@@ -20,6 +20,7 @@ import { ACTION_LABELS, actionVerbLabel, choiceSeesDeckCard, choiceSeesHandCard,
 import { TYPE_LABELS, cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
+import { variantQuestion } from "../view/rushPick";
 import { assistMove, DEFAULT_ASSIST, endTurnMove, type AssistSettings } from "./assist";
 import {
   actionExtrasKey,
@@ -744,7 +745,7 @@ export class GuiMatch {
         return action.zordMaterialDestination !== undefined || action.zordMaterialDestinations !== undefined;
       });
       const hint = model?.multi ? `カードを${count}選んで確定（${this.variantChecked.length}枚選択中）` : sends ? "素材の送り先を選ぶ" : noCards ? "どれにするか選ぶ" : "カードを選ぶ";
-      if (this.variantPick) return { title: `${variant.title}: ${hint}` };
+      if (this.variantPick) return variantQuestion(this.state(), variant.items.map((item) => item.option.action), variant.title, hint);
       const base = buildPendingView(this.engine, this.state());
       if (base) return { ...base, title: `${base.title}（${hint}）` };
     }
@@ -1235,10 +1236,11 @@ export class GuiMatch {
 
   // ------------------------------------------------------------ popups
 
-  /** What the focused card can do, grouped into verbs. */
-  private cardVerbs(instanceId: string): Verb[] {
+  /** What the focused card can do, grouped into verbs. `only`: the moves a drop left (dropCard), without the コール of the card. */
+  private cardVerbs(instanceId: string, only?: (item: MenuItem) => boolean): Verb[] {
     const groups = new Map<string, Verb>();
     for (const item of this.allItems()) {
+      if (only && !only(item)) continue;
       const action = item.option.action;
       const ids = actionInstanceIds(action);
       if (!ids.includes(instanceId)) continue;
@@ -1253,7 +1255,7 @@ export class GuiMatch {
     const verbs = [...groups.values()].map((verb) =>
       verb.items.length === 1 ? { label: verb.items[0]!.option.label, items: verb.items } : verb,
     );
-    return [...verbs, ...this.callRushVerbs(instanceId)];
+    return only ? verbs : [...verbs, ...this.callRushVerbs(instanceId)];
   }
 
   /** On a コール unit: 「コール」, which opens the selection window with the cards it can pay the rush of. */
@@ -1859,6 +1861,17 @@ export class GuiMatch {
         this.askBattleEntry();
       }
       return result;
+    }
+    // ラッシュエリアに落としたとき（ラッシュ・追加条件・オペレーション）は、タップで開くのと同じ窓にする（2026-12-31 利用者
+    // 「タップでラッシュする時とドラッグでラッシュする時の窓が違うので統一したい」。それまでドラッグだけ行の一覧だった）。
+    if (viaCall.length > 0) return this.runItems(items, this.instanceName(fromId));
+    if (items.every((item) => dropOnZone(item.option.action, `${HUMAN}:rush`))) {
+      const picked = new Set(items.map((item) => item.index));
+      const verbs = this.cardVerbs(fromId, (item) => picked.has(item.index));
+      if (verbs.length === 1) return this.runVerb(verbs[0]!);
+      const name = this.instanceName(fromId);
+      this.openPopup(name, this.focusedRect(), verbs.map((verb) => ({ ...verb, label: dropCardName(verb.label, name) })), false, this.instanceCardId(fromId));
+      return null;
     }
     this.openList(this.instanceName(fromId), items, true);
     return null;
