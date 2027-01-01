@@ -1083,6 +1083,9 @@ export function MatchView(props: {
     const where = locateInstance(props.state, instanceId);
     return where ? `${where.player === HUMAN ? "自" : "敵"}${zoneLabel(where.zone)}` : undefined;
   };
+  type DialogCard = NonNullable<GuiView["dialog"]>["cards"][number];
+  const tileCaption = (card: DialogCard) => card.note ?? card.label ?? caption(card.instanceId) ?? card.caption ?? "";
+  const captionPx = (card: DialogCard) => fitTextPx(tileCaption(card), card.captionRect.w);
   const g = () => props.view.geometry;
   // A phone's hint line is read at arm's length: 14 (≈13 CSS px) when it fits the width, 12 for a long prompt.
   const bigFooter = () => portrait() && measureText(props.footer, 14) <= g().footer.w - 32;
@@ -1474,10 +1477,12 @@ export function MatchView(props: {
                     </View>
                   </Show>
                   <View class="absolute flex-row justify-center overflow-hidden" style={at(card().captionRect)}>
-                    <Text class={card().note ? "text-xs text-amber-200" : "text-xs text-slate-400"}>
-                      {/* text-xs = 12 px; a small tile (phone landscape) gets the caption cut, not run into the next one */}
-                      {clipLine(card().note ?? card().label ?? caption(card().instanceId) ?? card().caption ?? "", { fontPx: 12, maxWidthPx: card().captionRect.w })}
-                    </Text>
+                    {/* text-xs = 12 px; 「ストライク」 under a phone's small tile is drawn down to 9 px, and what is still too long is cut, not run into the next one */}
+                    <ScaledText
+                      cls={card().note ? "text-xs text-amber-200" : "text-xs text-slate-400"}
+                      text={clipLine(tileCaption(card()), { fontPx: captionPx(card()), maxWidthPx: card().captionRect.w })}
+                      px={captionPx(card())}
+                    />
                   </View>
                 </>
               )}
