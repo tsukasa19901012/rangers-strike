@@ -2456,7 +2456,9 @@ export class GuiMatch {
             (choiceSeesDeckCard(state, pendingChoice, item.id) || (!viewing && at.zone === "deck" && !pendingChoice.revealGate));
           // 見ないで選ぶ相手の手札は、選べる枚数に達して選べなくなった残りも裏向きのまま（RS-594 ガンパード。2026-12-24）。
           const blindHand = !!pendingChoice && at.zone === "hand" && at.player !== HUMAN && !seesHand && !reactionCaption.has(item.id);
-          const tile = cardTile(this.engine, state, (viewing && !blindHand) || seesHand || seesDeck ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
+          // 場にある相手のカード（反応しているユニット）は、持ち主の側で今の BP・SP を出す（2027-01-01。自分の側で数えると元の数字になった）。
+          const onField = at.zone === "battle" || at.zone === "rush";
+          const tile = cardTile(this.engine, state, !onField && ((viewing && !blindHand) || seesHand || seesDeck) ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           cards.push({
             ...tile,
             rect,

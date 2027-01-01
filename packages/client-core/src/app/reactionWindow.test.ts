@@ -52,6 +52,15 @@ describe.each(Object.entries(REACTION_SCENES))("カウンターの窓: %s", (_, 
     expect(looked(gui)).toEqual(scene.cards);
   });
 
+  it.each(["CPU", "player1", "player2"] as const)("並んだユニットの BP・SP は、盤面のそのカードと同じ（%s）", (where) => {
+    const view = screen(scene.board(), where).view();
+    const field = new Map(view.rows.flatMap((r) => r.tiles.map((t) => [t.instanceId, t] as const)));
+    for (const card of view.dialog!.cards) {
+      const tile = card.note ? field.get(card.instanceId) : undefined;
+      if (tile) expect([card.sub, card.sp], String(card.cardId)).toEqual([tile.sub, tile.sp]);
+    }
+  });
+
   it("最初に選ばれているのは選べるもので、見るだけのカードを押しても何も起きない", () => {
     const gui = screen(scene.board(), "CPU");
     const dialog = gui.view().dialog!;
