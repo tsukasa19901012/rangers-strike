@@ -1,7 +1,7 @@
 // Characters the build did not bake.
 //
 // PocketJS draws text from font atlases that hold only the characters found in
-// the card data and the UI sources (scripts/build.mjs, about 1,270). What a
+// the card data and the UI sources (scripts/build.mjs, about 1,340). What a
 // person types (a deck name, or the name in a shared deck's URL) can hold any
 // other character, and the core draws those as an empty box (「緑」 and about
 // 60 % of the everyday kanji, 2027-01-02). So the host looks at every text on
