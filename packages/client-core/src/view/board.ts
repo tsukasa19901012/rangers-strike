@@ -7,6 +7,7 @@ import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
 import { zoneSendTitle } from "../text/zoneSend";
+import { leaveTrigger, reactionChoice, reactionNote, reactionTrigger } from "./reactionView";
 import { conditionPickWords, effectRushQuestion, rushConditionLine, zordSetupQuestion } from "./rushPick";
 
 /** RK-177 蜂女が2体以上いるとき、何体目の【催眠音波】の選択か（制限は1体ごと。engine rules/rk/rk9UnitEffects.ts）。 */
@@ -211,13 +212,17 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   if (register) {
     return {
       actor: who(register.ownerPlayerId),
-      title: `レジスト: 「${instanceName(state, register.instanceId, index)}」がバトルエリアから離れる。レジストするか選ぶ`,
+      title: `レジスト: ${register.leave ? leaveTrigger(state, register.leave).line : `「${instanceName(state, register.instanceId, index)}」がバトルエリアから離れる`}。レジストするか選ぶ`,
       source: cardName(state, register.leavingCardId),
       detail: sourceText(register.leavingCardId),
     };
   }
   const chase = state.pendingChase;
-  if (chase) return { actor: who(chase.chaserPlayerId), title: "チェイス: 乗り換えるビークルを選ぶか、チェイスしない" };
+  if (chase) {
+    // ビークルが捨札になるときは、乗っているユニットの名前も書く（窓は乗り換えるビークルだけを並べる）。
+    const rider = chase.mode === "vehicle_destroyed" ? `「${instanceName(state, chase.chaserInstanceId, index)}」が乗っている` : "";
+    return { actor: who(chase.chaserPlayerId), title: `チェイス: ${rider}${leaveTrigger(state, chase.leaveIntent).line}。乗り換えるビークルを選ぶか、チェイスしない` };
+  }
   const morph = state.pendingMorph;
   const choice = state.pendingEffectChoice;
   if (morph && choice) {
@@ -239,6 +244,9 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
       title: `モーフの順番: ${who(morph.rusherPlayerId)}が「${instanceName(state, morph.rushedInstanceId, index)}」をラッシュ。先にモーフする${who(morph.defenderPlayerId)}のユニットを選ぶ（${morph.morphUnitInstanceIds.length}体が反応）`,
     };
   }
+  // 相手のオペレーション・カウンター・バトルフェイズ開始時への反応（2027-01-01。view/reactionView.ts）。
+  const reaction = reactionChoice(state);
+  if (choice && reaction) return { actor: who(choice.playerId), title: reaction.title, source: cardName(state, choice.sourceCardId), detail: sourceText(choice.sourceCardId) };
   // 「ゾーンに送る／置く」の送り先（パワーゾーンかコマンドゾーン。text/zoneSend.ts）。
   const zoneSend = zoneSendTitle(state, index);
   if (zoneSend) {
@@ -418,7 +426,7 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";
     return {
       actor: who(choice.playerId),
-      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${hachiNote(choice)}${choiceDeckNote(state, choice)}`,
+      title: `効果の選択「${effectLabel(engine, state, choice.effectId, choice.sourceCardId)}」${count}${choice.optional ? "（任意）" : ""}${hachiNote(choice)}${choiceDeckNote(state, choice)}${reactionNote(state, choice.playerId)}`,
       source: choice.sourceCardId === "engine" ? undefined : cardName(state, choice.sourceCardId),
       detail:
         choice.sourceCardId === "engine"
@@ -428,19 +436,24 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   }
   const payment = state.pendingCommandPayment;
   if (payment) {
+    // 使うときに決めた対象（PR-012 隠流忍術がかわりにバトルさせるユニットなど）。
+    const target = payment.continuation?.type === "play_counter" ? payment.continuation.substituteInstanceId : undefined;
+    const to = target ? `（対象：「${instanceName(state, target, index)}」）` : "";
     const cats = payment.categories?.length ? ` カテゴリ:${payment.categories.join("/")}` : "";
     return {
       actor: who(payment.playerId),
-      title: `コマンド支払い: ${payment.totalNeeded}枚ホールド${cats}`,
+      title: `コマンド支払い: ${payment.totalNeeded}枚ホールド${cats}${to}${reactionNote(state, payment.playerId)}`,
       source: cardName(state, payment.sourceCardId),
       detail: sourceText(payment.sourceCardId),
     };
   }
   const damage = state.pendingDamagePayment;
   if (damage) {
+    const strike = damage.resume.kind === "strike" ? damage.resume.pending : undefined;
+    const from = strike ? `（${strike.strikerPlayerId === HUMAN ? "自分" : "相手"}の「${instanceName(state, strike.strikerInstanceId, index)}」のストライク）` : "";
     return {
       actor: who(damage.choosingPlayerId ?? damage.playerId),
-      title: `ダメージ支払い: あと${damage.remainingFlips}枚を裏返す（計${damage.totalDamage}）`,
+      title: `ダメージ支払い${from}: あと${damage.remainingFlips}枚を裏返す（計${damage.totalDamage}）`,
     };
   }
   const rideOff = state.pendingRideOffChoice;
@@ -457,17 +470,9 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const detail = [question.detail, icyNote(state, zord.playerId)].filter(Boolean).join("\n");
     return { actor: who(zord.playerId), title: question.title, ...(detail ? { detail } : {}) };
   }
-  if (state.pendingStrike) return { actor: "", title: "ストライクへの反応" };
-  const battle = state.pendingBattle;
-  if (battle) {
-    return {
-      actor: "",
-      title: `アタックへの反応: 「${instanceName(state, battle.attackerInstanceId, index)}」→「${instanceName(state, battle.defenderInstanceId, index)}」`,
-    };
-  }
-  if (state.pendingRush) return { actor: "", title: "ラッシュへの反応" };
-  if (state.pendingGiantBomb) return { actor: who(state.pendingGiantBomb.ownerId), title: "撃破されたユニットへの反応: 使うか、反応しない" };
-  if (state.pendingLeave) return { actor: who(state.pendingLeave.ownerPlayerId), title: "離れるユニットへの反応" };
+  // カウンターなどの反応の窓: 何に対する反応かを書く（2027-01-01。view/reactionView.ts）。
+  const trigger = reactionTrigger(state);
+  if (trigger) return { actor: "", title: `${trigger.line}: 反応するか選ぶ` };
   if (state.pendingBattleEntry) {
     return {
       actor: who(state.pendingBattleEntry.playerId),

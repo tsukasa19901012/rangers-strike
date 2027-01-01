@@ -129,6 +129,18 @@ function addChoiceIds(state: GameState, choice: PendingEffectChoice | undefined,
   addChoiceIds(state, choice.resumeChoice, viewer, visible, depth + 1);
 }
 
+/**
+ * 相手が使うと決めたが、まだ手札にあるカード: RK-251 ゴルゴムの仕業が反応しているオペレーション（rules/rk/rk12UnitEffects.ts）と、
+ * RK-011 第三の眼が反応しているカウンター（rules/rk/rk1NamedEffects.ts）。使ったカードは公開されているので、反応する側にも見せる
+ * （何に対する反応かを窓に出す。2027-01-01）。反応するカードは選んでいる本人の手札なので、相手には見せない。
+ */
+function declaredCardId(choice: PendingEffectChoice | undefined): string | undefined {
+  if (!choice) return undefined;
+  if (choice.effectId === "rk251_gorgom") return choice.rk12Meta?.operation?.instanceId;
+  if (choice.effectId === "rk011_third_eye") return (choice.rk1Meta?.counterAction as { instanceId?: string } | undefined)?.instanceId;
+  return undefined;
+}
+
 /** 文字列・配列・オブジェクトの中にある、本物の instanceId を集める。 */
 function collectIdStrings(value: unknown, known: Map<string, CardInstance>, into: Set<string>, depth = 0) {
   if (depth > 32) return;
@@ -167,6 +179,8 @@ export function visibleInstanceIds(state: GameState, viewer: PlayerId, legal?: G
   for (const entry of state.resolvingOperations ?? []) addPublicCard(entry.card, visible);
   for (const notice of revealNotices(state)) if (noticeVisibleTo(notice, viewer)) for (const card of notice.cards) visible.add(card.instanceId);
   addChoiceIds(state, state.pendingEffectChoice, viewer, visible);
+  const declared = state.pendingEffectChoice?.playerId === viewer ? declaredCardId(state.pendingEffectChoice) : undefined;
+  if (declared) visible.add(declared);
   if (getActionPlayerId(state) === viewer) {
     const known = collectInstances(state);
     collectIdStrings(legal ?? getLegalActions(state), known, visible);

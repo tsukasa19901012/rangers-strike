@@ -20,6 +20,7 @@ import { ACTION_LABELS, actionVerbLabel, choiceSeesDeckCard, choiceSeesHandCard,
 import { TYPE_LABELS, cardFieldLines, cardKindLabel, effectParagraphs } from "../view/cardFields";
 import { clipLine, fitLine, fitLineKeepTail, measureText, wrapText, type WrapOptions } from "../text/wrap";
 import { buildPendingView, viewedCardIds } from "../view/board";
+import { reactionCards } from "../view/reactionView";
 import { variantQuestion } from "../view/rushPick";
 import { assistMove, DEFAULT_ASSIST, endTurnMove, type AssistSettings } from "./assist";
 import {
@@ -157,6 +158,11 @@ type MenuItem = { option: ActionOption; index: number; payWith?: string; checkTo
  * 行の一覧のかわりに出す、カードを選ぶ窓（2026-12-17 試作）: 同じ操作の選び方が、選ぶカードだけ違うとき。
  * `items`: 選び方。`rest`: 窓の下に並べるほかのボタン（エンジンの窓の「やめる」など）。`cancel`: 「やめる」を付けるか。
  */
+/** 手札のカウンターを使う手が一緒に決めている対象（かわりにバトルさせるユニットなど）。 */
+function counterSubstitute(action: GameAction): string | undefined {
+  return action.type === "play_counter" || (action.type === "initiate_command_payment" && action.kind === "category_use") ? action.substituteInstanceId : undefined;
+}
+
 type VariantPick = { title: string; items: MenuItem[]; rest: MenuItem[]; cancel: boolean };
 
 const DESTINATION_NAMES: Record<string, string> = { discard: "捨札", command: "コマンドゾーン" };
@@ -1062,7 +1068,9 @@ export class GuiMatch {
     if (unitFirst) for (const [id, items] of unitFirst.byCard) cards.set(id, [...items]);
     for (const item of this.allItems()) {
       if (unitFirst?.handled.has(item.index)) continue;
-      const id = actionTargetId(item.option.action) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
+      // 対象も決める手札のカウンター（PR-012 隠流忍術・RK-008 メカニック忍者）は、対象でなくカウンターのカードで並べる（2027-01-01）。
+      // 対象のユニットが並ぶと、何を使うのかが窓から分からなかった。対象はそのあとの窓で選ぶ（runItems）。
+      const id = (counterSubstitute(item.option.action) ? undefined : actionTargetId(item.option.action)) ?? actionSubjectId(item.option.action) ?? actionInstanceIds(item.option.action)[0];
       if (id && locateInstance(this.state(), id) && !isPantherClawLoopStop(this.state(), item.option.action)) {
         const list = cards.get(id) ?? [];
         list.push(item);
@@ -1075,7 +1083,8 @@ export class GuiMatch {
     }
     // Deck cards the choice is about ("山札の上から1枚を見る"), only to look at: after the cards that
     // can be picked, so a search of the whole deck (XG3-061【キャストオフ】) opens on a card that can be picked.
-    const viewed = viewedCardIds(this.state())
+    // カウンターの窓では、何に対する反応かのカード（ラッシュされたユニットなど。view/reactionView.ts）も同じように後ろに並べる。
+    const viewed = [...new Set([...viewedCardIds(this.state()), ...reactionCards(this.state()).map((c) => c.id)])]
       .filter((id) => !cards.has(id))
       .map((id) => ({ kind: "card" as const, id, items: [] as MenuItem[] }));
     // RS-580: the two piles are one face-down card each (a tap shows the pile's cards). A shell without card art (Vita) has no
@@ -1571,6 +1580,9 @@ export class GuiMatch {
       return null;
     }
     if (items.length === 1) return this.execute(items[0]!);
+    // 対象が2つ以上あるカウンターは、使うカードを選んだあとに対象を選ぶ窓を開く。
+    const substitutes = new Set(items.map((i) => counterSubstitute(i.option.action)));
+    if (substitutes.size > 1 && !substitutes.has(undefined) && !this.variantPick && this.openVariantPick(items[0]!.option.label, items)) return null;
     // Variants that differ only in extra fields (material, substitute...) are listed by their full labels.
     const distinct = new Set(items.map((i) => actionExtrasKey(i.option.action)));
     if (distinct.size <= 1) return this.execute(items[0]!);
@@ -2400,6 +2412,7 @@ export class GuiMatch {
       const piles = state.pendingEffectChoice?.deckPiles;
       const pileCaption = (id: string) => (piles ? (piles[0].includes(id) ? "束1" : piles[1].includes(id) ? "束2" : undefined) : undefined);
       const openPile = this.openPile();
+      const reactionCaption = new Map(reactionCards(state).map((c) => [c.id, c.caption]));
       let pileView: GuiDialogView["pileView"];
       if (cardItems.length > 0) {
         y += 2;
@@ -2429,7 +2442,7 @@ export class GuiMatch {
             return;
           }
           const viewing = item.items.length === 0;
-          const viewNote = pileCaption(item.id) ?? sideCaption(at) ?? viewNoteOf(item.id);
+          const viewNote = reactionCaption.get(item.id) ?? pileCaption(item.id) ?? sideCaption(at) ?? viewNoteOf(item.id);
           // A card the human is looking at is face up to them, even from the enemy deck. So is a card of the enemy hand that the
           // choice lets them look at and pick (RS-185 カーナビック's counters: they were drawn face down, 2026-12-16 report).
           const pendingChoice = state.pendingEffectChoice;
@@ -2442,7 +2455,7 @@ export class GuiMatch {
             pendingChoice.playerId === HUMAN &&
             (choiceSeesDeckCard(state, pendingChoice, item.id) || (!viewing && at.zone === "deck" && !pendingChoice.revealGate));
           // 見ないで選ぶ相手の手札は、選べる枚数に達して選べなくなった残りも裏向きのまま（RS-594 ガンパード。2026-12-24）。
-          const blindHand = !!pendingChoice && at.zone === "hand" && at.player !== HUMAN && !seesHand;
+          const blindHand = !!pendingChoice && at.zone === "hand" && at.player !== HUMAN && !seesHand && !reactionCaption.has(item.id);
           const tile = cardTile(this.engine, state, (viewing && !blindHand) || seesHand || seesDeck ? HUMAN : at.player, at.zone, at.card, fitTile, !viewing, false);
           cards.push({
             ...tile,
