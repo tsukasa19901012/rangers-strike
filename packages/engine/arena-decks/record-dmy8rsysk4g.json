@@ -1,15 +1,23 @@
 {
   "id": "record-dmy8rsysk4g",
-  "name": "対戦記録のデッキ（クルマジックパワー・疾風流超忍法・マジブルー）",
+  "name": "対戦記録のデッキ（仮面ライダーキバGF・デンジマシーン・クルマジックパワー）",
   "source": "本番の対戦記録 custom:dmy8rsysk4g",
   "entries": [
     {
       "cardId": "PR-006",
-      "count": 1
+      "count": 2
+    },
+    {
+      "cardId": "PR-012",
+      "count": 2
+    },
+    {
+      "cardId": "PR-022",
+      "count": 2
     },
     {
       "cardId": "RK-246",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-003",
@@ -17,7 +25,7 @@
     },
     {
       "cardId": "RS-004",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-020",
@@ -41,11 +49,15 @@
     },
     {
       "cardId": "RS-064",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "RS-110",
-      "count": 2
+      "count": 3
+    },
+    {
+      "cardId": "RS-130",
+      "count": 1
     },
     {
       "cardId": "RS-139",
@@ -53,6 +65,10 @@
     },
     {
       "cardId": "RS-150",
+      "count": 3
+    },
+    {
+      "cardId": "RS-201",
       "count": 2
     },
     {
@@ -65,15 +81,19 @@
     },
     {
       "cardId": "RS-405",
-      "count": 1
+      "count": 3
+    },
+    {
+      "cardId": "RS-438",
+      "count": 3
     },
     {
       "cardId": "RS-445",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG5-033",
-      "count": 2
+      "count": 3
     },
     {
       "cardId": "XG7-037",

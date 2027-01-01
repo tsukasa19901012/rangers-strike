@@ -1,0 +1,107 @@
+{
+  "id": "record-dmyd4slig30",
+  "name": "対戦記録のデッキ（マジブルー・スーパー戦隊アドレスブック・アカレンジャー）",
+  "source": "本番の対戦記録 custom:dmyd4slig30",
+  "entries": [
+    {
+      "cardId": "PR-012",
+      "count": 1
+    },
+    {
+      "cardId": "RK-012",
+      "count": 1
+    },
+    {
+      "cardId": "RS-017",
+      "count": 1
+    },
+    {
+      "cardId": "RS-059",
+      "count": 3
+    },
+    {
+      "cardId": "RS-148",
+      "count": 2
+    },
+    {
+      "cardId": "RS-177",
+      "count": 2
+    },
+    {
+      "cardId": "RS-246",
+      "count": 1
+    },
+    {
+      "cardId": "RS-290",
+      "count": 1
+    },
+    {
+      "cardId": "RS-291",
+      "count": 2
+    },
+    {
+      "cardId": "RS-349",
+      "count": 3
+    },
+    {
+      "cardId": "RS-351",
+      "count": 3
+    },
+    {
+      "cardId": "RS-419",
+      "count": 2
+    },
+    {
+      "cardId": "RS-421",
+      "count": 3
+    },
+    {
+      "cardId": "RS-535",
+      "count": 1
+    },
+    {
+      "cardId": "RS-577",
+      "count": 2
+    },
+    {
+      "cardId": "SX-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-007",
+      "count": 1
+    },
+    {
+      "cardId": "XG1-010",
+      "count": 3
+    },
+    {
+      "cardId": "XG1-023",
+      "count": 2
+    },
+    {
+      "cardId": "XG1-089",
+      "count": 3
+    },
+    {
+      "cardId": "XG2-016",
+      "count": 1
+    },
+    {
+      "cardId": "XG2-017",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-011",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-014",
+      "count": 1
+    },
+    {
+      "cardId": "XG7-027",
+      "count": 1
+    }
+  ]
+}
