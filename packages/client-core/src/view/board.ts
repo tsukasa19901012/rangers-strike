@@ -7,6 +7,7 @@ import { wrapText, type WrapOptions } from "../text/wrap";
 import { powerCount } from "./gui";
 import { homingBulletTitle } from "./homingBullet";
 import { zoneSendTitle } from "../text/zoneSend";
+import { conditionPickWords, effectRushQuestion, rushConditionLine, zordSetupQuestion } from "./rushPick";
 
 /** RK-177 蜂女が2体以上いるとき、何体目の【催眠音波】の選択か（制限は1体ごと。engine rules/rk/rk9UnitEffects.ts）。 */
 function hachiNote(choice: NonNullable<GameState["pendingEffectChoice"]>): string {
@@ -388,15 +389,16 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     const selected = choice.selectedInstanceIds?.length ?? 0;
     const name = cardName(state, choice.sourceCardId);
     const need = choice.multiPick?.limit ?? 0;
-    const hint = choice.mayConfirm ? "確定できます" : selected === 0 ? "追加条件で使うカードを選ぶ" : "追加条件がそろうまで選ぶ";
-    const def = state.definitions[choice.sourceCardId];
+    const hint = choice.mayConfirm ? "・確定できます" : selected === 0 ? "" : "・追加条件がそろうまで選ぶ";
     return {
       actor: who(choice.playerId),
-      title: `「${name}」をラッシュ: 追加条件のカードを選ぶ（${selected}/${need}枚・${hint}）`,
-      source: name,
-      detail: def?.rushAdditionalCondition?.text ? `追加条件：${def.rushAdditionalCondition.text}` : undefined,
+      title: `「${name}」をラッシュ: ${conditionPickWords(state, choice.sourceCardId, [...choice.validInstanceIds, ...(choice.selectedInstanceIds ?? [])])}（${selected}/${need}枚${hint}）`,
+      detail: rushConditionLine(state, choice.sourceCardId),
     };
   }
+  // 効果で出すとき（RS-605 異次元からの翼 等）の追加条件のカードを選ぶ窓（2026-12-31）。
+  const effectRush = choice ? effectRushQuestion(state) : undefined;
+  if (choice && effectRush) return { actor: who(choice.playerId), title: effectRush.title, source: cardName(state, choice.sourceCardId), detail: effectRush.detail };
   if (choice && choice.effectId === "fusion_material_pick") {
     const selected = choice.selectedInstanceIds?.length ?? 0;
     const name = cardName(state, choice.sourceCardId);
@@ -451,14 +453,9 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
   }
   const zord = state.pendingZordSetup;
   if (zord) {
-    const icy = icyNote(state, zord.playerId);
-    return {
-      ...(icy ? { detail: icy } : {}),
-      actor: who(zord.playerId),
-      // 送り先を聞く手順も、窓では素材を先に選ぶ（app/guiMatch.ts unitFirstPicks）。
-      title: zord.step === "destination" ? `「${instanceName(state, zord.zordInstanceId, index)}」の追加条件: 素材を選ぶ（次に送り先を選ぶ）` : "ゾードラッシュの素材を選択",
-      source: instanceName(state, zord.zordInstanceId, index),
-    };
+    const question = zordSetupQuestion(state, zord);
+    const detail = [question.detail, icyNote(state, zord.playerId)].filter(Boolean).join("\n");
+    return { actor: who(zord.playerId), title: question.title, ...(detail ? { detail } : {}) };
   }
   if (state.pendingStrike) return { actor: "", title: "ストライクへの反応" };
   const battle = state.pendingBattle;
