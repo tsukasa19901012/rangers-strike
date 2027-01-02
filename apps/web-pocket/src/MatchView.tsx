@@ -7,6 +7,7 @@ import {
   cardFieldLines,
   CPU,
   effectParagraphs,
+  endButtonChoose,
   HUMAN,
   isPortrait,
   locateInstance,
@@ -16,6 +17,9 @@ import {
   clipLine,
   fitLine,
   measureText,
+  PHASE_END_TEXT,
+  PHASE_ENDS,
+  phaseEndSlots,
   fitTextPx,
   rowGap,
   ridingLabel,
@@ -31,6 +35,7 @@ import {
   type GuiTile,
   type GuiView,
   type PanelTone,
+  type PhaseEnd,
   type PlayerId,
   type ReplayView,
   type TurnCutInView,
@@ -113,7 +118,10 @@ function narrowTop(g: GuiGeometry): boolean {
 export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; leave: Box; settings: Box; share: Box } {
   const e = g.endButton;
   if (isPortrait(g)) {
-    const w = Math.floor((e.x - 8 - 8 - 12) / 3);
+    // Left of the phase-end buttons (6 between all of them). On a phone: 68, 50 and 40, as narrow as their words allow.
+    const room = e.x - 8 - 6 * 3;
+    const turnW = Math.round(room * 0.43);
+    const allW = Math.round(room * 0.3165);
     const narrow = narrowTop(g);
     const leaveW = narrow ? 88 : 108;
     const smallW = narrow ? 48 : 64;
@@ -124,9 +132,9 @@ export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; l
       leave: { x: leaveX, y: topY, w: leaveW, h: 28 },
       settings: { x: leaveX - gap - smallW, y: topY, w: smallW, h: 28 },
       share: { x: leaveX - (gap + smallW) * 2, y: topY, w: smallW, h: 28 },
-      turn: { x: 8, y: e.y, w, h: e.h },
-      all: { x: 8 + w + 6, y: e.y, w, h: e.h },
-      log: { x: 8 + (w + 6) * 2, y: e.y, w, h: e.h },
+      turn: { x: 8, y: e.y, w: turnW, h: e.h },
+      all: { x: 8 + turnW + 6, y: e.y, w: allW, h: e.h },
+      log: { x: 8 + turnW + allW + 12, y: e.y, w: room - turnW - allW, h: e.h },
     };
   }
   return {
@@ -1044,6 +1052,52 @@ export function CardSheet(props: { g: ScreenSize; state: Pick<GameState, "defini
   );
 }
 
+/**
+ * One of the two phase-end buttons. They differ in place, colour and shape (not colour alone): 「ラッシュ終了」 is the rush
+ * row's blue, round, with ▶; 「バトル終了」 orange, square, with ■. The one that can't be pressed now is dark.
+ */
+function PhaseEndButton(props: { kind: PhaseEnd; rect: Box; live: boolean; hot: boolean; portrait: boolean }) {
+  const word = () => PHASE_END_TEXT[props.kind];
+  const px = () => (props.portrait ? 14 : 16);
+  // Narrow phones: 「ラッシュ / 終了」.
+  const lines = () => (measureText(word(), px()) <= props.rect.w - 8 ? [word()] : [word().slice(0, -2), word().slice(-2)]);
+  const marked = () => props.live && measureText(word(), px()) + 24 <= props.rect.w - 8;
+  const text = () => (!props.live ? "text-sm text-slate-500" : props.portrait ? "text-sm text-white font-bold" : "text-base text-white font-bold");
+  return (
+    <View
+      class={
+        props.kind === "rush"
+          ? !props.live
+            ? "absolute flex-col items-center justify-center rounded-[14] bg-[#0b1220] border border-[#1e3a8a]"
+            : props.hot
+              ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-400 to-blue-600 border-[2] border-white shadow-lg"
+              : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-500 to-blue-700 border-[2] border-sky-300 shadow-lg"
+          : !props.live
+            ? "absolute flex-col items-center justify-center rounded-[4] bg-[#0b1220] border border-[#7c2d12]"
+            : props.hot
+              ? "absolute flex-col items-center justify-center rounded-[4] bg-gradient-to-b from-orange-400 to-red-600 border-[2] border-white shadow-lg"
+              : "absolute flex-col items-center justify-center rounded-[4] bg-gradient-to-b from-orange-500 to-red-700 border-[2] border-amber-200 shadow-lg"
+      }
+      style={at(props.rect)}
+    >
+      <Show when={marked()} fallback={<Index each={lines()}>{(line) => <Text class={text()}>{line()}</Text>}</Index>}>
+        <View class="flex-row items-center">
+          <Show when={props.kind === "battle"}>
+            <Text class="text-sm text-white font-bold">■ </Text>
+          </Show>
+          <Text class={text()}>{word()}</Text>
+          <Show when={props.kind === "rush"}>
+            <Text class="text-sm text-white font-bold"> ▶</Text>
+          </Show>
+        </View>
+      </Show>
+      <Show when={props.live && !props.portrait}>
+        <Text class={props.kind === "rush" ? "text-xs text-sky-100" : "text-xs text-amber-100"}>Space</Text>
+      </Show>
+    </View>
+  );
+}
+
 export function MatchView(props: {
   view: GuiView;
   state: GameState;
@@ -1092,8 +1146,9 @@ export function MatchView(props: {
   const portrait = () => isPortrait(g());
   // Several moves and none on a visible card (start phase: release commands or
   // draw): the button opens the list of moves, so it must look pressable.
-  const choose = () =>
-    !v().endButton.enabled && !v().dialog && v().endButton.lines.includes("×:操作") && !v().rows.some((row) => row.tiles.some((tile) => tile.actionable));
+  const choose = () => endButtonChoose(v());
+  /** 「ラッシュ終了」 and 「バトル終了」 in their places (own rush and battle phases), or null: the one wide button. */
+  const slots = () => phaseEndSlots(v());
   // 「CPUの番」 reads 「CPUのターン中…」 here (the button turns red on the other side's turn).
   // In the person's own turn the other side only answers (picks the power to flip, passes a counter): 「CPUが選択中…」 (2026-12-25).
   const endLines = () =>
@@ -1302,40 +1357,48 @@ export function MatchView(props: {
           </>
         )}
       </Index>
-      <View
-        class={
-          v().endButton.enabled
-            ? props.hot === "end"
-              ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-400 to-blue-600 border-[2] border-white shadow-lg"
-              : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-500 to-blue-700 border-[2] border-sky-300 shadow-lg"
-            : choose()
-              ? props.hot === "end"
-                ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-amber-400 to-orange-600 border-[2] border-white shadow-lg"
-                : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-amber-500 to-orange-700 border-[2] border-amber-300 shadow-lg"
-            : !v().turnMine
-              ? "absolute flex-col items-center justify-center rounded-[14] bg-[#450a0a] border-[2] border-rose-500"
-              : "absolute flex-col items-center justify-center rounded-[14] bg-[#111827] border border-[#1f2937]"
-        }
-        style={at(v().endButton.rect)}
-      >
-        <Show
-          when={portrait()}
-          fallback={
-            <>
-              <Index each={pcEndLines()}>
-                {(text) => <Text class={endLive() ? "text-base text-white font-bold" : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
+      {/* 「ラッシュ終了」 and 「バトル終了」 each in their own place; anything else the button says is one wide button, green when it can be pressed. */}
+      <Show
+        when={slots()}
+        fallback={
+          <View
+            class={
+              endLive()
+                ? props.hot === "end"
+                  ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-emerald-500 to-emerald-700 border-[2] border-white shadow-lg"
+                  : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-emerald-600 to-emerald-800 border-[2] border-emerald-300 shadow-lg"
+                : !v().turnMine
+                  ? "absolute flex-col items-center justify-center rounded-[14] bg-[#450a0a] border-[2] border-rose-500"
+                  : "absolute flex-col items-center justify-center rounded-[14] bg-[#111827] border border-[#1f2937]"
+            }
+            style={at(v().endButton.rect)}
+          >
+            <Show
+              when={portrait()}
+              fallback={
+                <>
+                  <Index each={pcEndLines()}>
+                    {(text) => <Text class={endLive() ? "text-base text-white font-bold" : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
+                  </Index>
+                  <Show when={endLive()}>
+                    <Text class="text-xs text-emerald-100">Space</Text>
+                  </Show>
+                </>
+              }
+            >
+              <Index each={phoneEndLines()}>
+                {(text) => <Text class={endLive() ? (phoneEndLines().length > 1 ? "text-sm text-white font-bold" : "text-base text-white font-bold") : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
               </Index>
-              <Show when={endLive()}>
-                <Text class="text-xs text-sky-100">Space</Text>
-              </Show>
-            </>
-          }
-        >
-          <Index each={phoneEndLines()}>
-            {(text) => <Text class={endLive() ? (phoneEndLines().length > 1 ? "text-sm text-white font-bold" : "text-base text-white font-bold") : !v().turnMine ? "text-base text-rose-200 font-bold" : "text-sm text-slate-500"}>{text()}</Text>}
+            </Show>
+          </View>
+        }
+      >
+        {(two) => (
+          <Index each={PHASE_ENDS}>
+            {(kind) => <PhaseEndButton kind={kind()} rect={g().endSlots![kind()]} live={two().live === kind()} hot={props.hot === "end"} portrait={portrait()} />}
           </Index>
-        </Show>
-      </View>
+        )}
+      </Show>
       <Show when={props.turnWarning}>
         {(text) => (
           <View class="absolute flex-row items-center justify-center rounded-[8] bg-[#0c4a6e] border border-sky-400" style={at(turnWarningRect(g()))}>

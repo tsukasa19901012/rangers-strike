@@ -86,6 +86,8 @@ export type GuiGeometry = {
   rowTiles?: readonly (RowTiles | undefined)[];
   phaseRects: Rect[];
   endButton: Rect;
+  /** 「ラッシュ終了」 and 「バトル終了」, side by side or stacked inside `endButton` (view/phaseEnd.ts; the web layouts). */
+  endSlots?: { rush: Rect; battle: Rect };
   detailLines: number;
   detailTextWidth: number;
   /** The strips spell their counts out and leave 山札・捨札・除外 to the pile column (the web layouts). */
