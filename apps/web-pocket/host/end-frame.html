@@ -13,7 +13,7 @@ const w = n("w", 390), h = n("h", 844), z = n("z", 1), x = n("x", 0), y = n("y",
   const f = document.createElement("iframe");
   f.width = w; f.height = h;
   f.style.cssText = `left:${-x * z}px;top:${-y * z}px;transform:scale(${z})`;
-  f.src = "/?end=" + m + "#s=" + CODES[b];
+  f.src = (m === "pr" ? "https://rangers-strike-git-claude-phase-end-slots-hobby-ai-s-projects.vercel.app" : "") + "/?end=" + m + "#s=" + CODES[b];
   d.append(f); document.body.append(d);
 }));
 </script></body></html>
