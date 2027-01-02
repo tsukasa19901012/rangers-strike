@@ -1710,6 +1710,11 @@ export type GameState = {
    */
   bpZeroRuleDestroyIds?: string[];
   /**
+   * カメンライド・メモリチェンジの置き換えの直後に RS-385【特殊消化弾】を尋ねていて、出したユニットの RC の効果をまだ発動していない
+   * （rules/swapRideOff.ts）。
+   */
+  deferredSwapRideOff?: { playerId: PlayerId; instanceId: string };
+  /**
    * モーフで出たユニットの「ラッシュしたとき」（または他のカードの「ラッシュされたとき」）の選択待ちのため、まだ続けていない
    * モーフの処理（残りのモーフ・「ラッシュされたとき」の誘発・カウンター窓）。選択がすべて終わった時点で続ける
    * （R-REPL-04「エリアに出る方はラッシュに含まれる」。keywords/morphReaction.ts resumeMorphAfterEntry）。
@@ -2016,6 +2021,11 @@ export type PendingEffectRush = {
   resumeTriggers?: EffectRushTrigger[];
   /** 先に出したユニットのラッシュへの反応（モーフ等）が終わるまで進めないときの印（EffectRushTrigger と同じ。events/emitUnitRushed.ts）。 */
   afterReactionDepth?: number;
+  /**
+   * 出したユニットへの反応（「ラッシュしたとき」「ラッシュされたとき」等）を処理している間の印。ほかの効果は、次のユニットを出すまで待たずに
+   * いま処理する（core/helpers.ts effectRushBlocks）。次のカードに進むときに外す。
+   */
+  reacting?: true;
   /** 反応の中で始まった効果ラッシュのとき、その外側で待っている効果ラッシュ。終えたら戻る。 */
   outer?: PendingEffectRush;
   /** 出すユニットの持ち主。 */

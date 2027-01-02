@@ -10,6 +10,7 @@
  * 付け直す。同じカード（同じ sourceInstanceId）の続きは、その効果が自分で打ち切ることがある（「そうしたとき」の続きを
  * 見送った等）ので触らない。
  */
+import { effectRushBlocks } from "../core/helpers";
 import type { GameState, PendingEffectChoice } from "../types/game";
 import { appendResumeChoice, openEffectChoice } from "./pendingChoices";
 
@@ -66,7 +67,7 @@ export function keepWaitingChoices(before: GameState, after: GameState): GameSta
   if (after.pendingEffectChoice) {
     return { ...after, pendingEffectChoice: appendResumeChoice(after.pendingEffectChoice, chain) };
   }
-  if (after.pendingEffectRush) {
+  if (after.pendingEffectRush && effectRushBlocks(after)) {
     const rush = after.pendingEffectRush;
     return {
       ...after,

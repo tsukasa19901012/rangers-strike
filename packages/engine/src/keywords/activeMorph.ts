@@ -5,14 +5,15 @@ import { retargetBattleEntry } from "../rules/battleEntryRetarget";
 import type { CardDefinition } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId, PlayerState } from "../types/game";
 import { getDefinition } from "../core/catalog";
-import { findInZone, removeAt, updatePlayer } from "../core/helpers";
+import { findInZone, updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
 import { openEffectChoice } from "../rules/pendingChoices";
-import { resolveRidingComboOnRideOff } from "../rules/ridingComboEffects";
+import { rideOffAfterSwap } from "../rules/swapRideOff";
 import {
   listMorphReplacementCandidates,
   type MorphReplacementCandidate,
 } from "./morph";
+import { discardStackOf, entersHeldInPlaceOf } from "../rules/replacement";
 
 type FieldZone = "rush" | "battle";
 
@@ -38,19 +39,25 @@ function findReplacement(
   return null;
 }
 
-function stripFieldState(card: CardInstance): CardInstance {
-  const next: CardInstance = {
-    instanceId: card.instanceId,
-    cardId: card.cardId,
+/**
+ * 出したカードのいた場所に入る、置き換えられたユニット。コマンドゾーンなら、そこにあったカードのホールド／リリースの状態を引き継ぐ
+ * （公式用語集ver1.0「2枚のカードの配置を、ホールドやリリースの状態はそのままに置き換えること」atwiki/page-1413。R-REPL-04）。
+ * 2027-01-02: いつもリリース状態で置いていた（ホールド中のコマンドと置き換えると、使えるコマンドが1つ増えていた）。
+ */
+function inheritZoneState(replaced: CardInstance, leaving: CardInstance): CardInstance {
+  return {
+    instanceId: leaving.instanceId,
+    cardId: leaving.cardId,
+    ...(replaced.commandHeld ? { commandHeld: true } : {}),
+    ...(replaced.mothershipHold ? { mothershipHold: true } : {}),
+    ...(replaced.mountedOnInstanceId ? { mountedOnInstanceId: replaced.mountedOnInstanceId } : {}),
   };
-  if (card.faceDown) next.faceDown = true;
-  return next;
 }
 
-function inheritFieldState(from: CardInstance, to: CardInstance): CardInstance {
+function inheritFieldState(state: GameState, from: CardInstance, to: CardInstance): CardInstance {
   return {
     ...to,
-    commandHeld: from.commandHeld,
+    commandHeld: entersHeldInPlaceOf(state, from, to) || undefined,
     mothershipHold: from.mothershipHold,
     registerHeld: from.registerHeld,
     mountedOnInstanceId: from.mountedOnInstanceId,
@@ -131,25 +138,15 @@ function applyZoneMorphSwap(
     return { error: "invalid_target" };
   }
 
-  let nextPlayer = { ...player };
-  const [, fieldZoneCards] = removeAt(nextPlayer[fieldFound.zone], fieldFound.index);
-  nextPlayer = { ...nextPlayer, [fieldFound.zone]: fieldZoneCards };
-
-  const replacementIndex = nextPlayer[replacementFound.zone].findIndex(
-    (c) => c.instanceId === replacementInstanceId,
+  // 置き換えは位置と状態を入れ替える（並び順も変えない）。ルール: R-REPL-04
+  const entering = inheritFieldState(state, fieldFound.card, replacementFound.card);
+  const leaving = inheritZoneState(replacementFound.card, fieldFound.card);
+  const put = (cards: CardInstance[]) => cards.map((c) => (c.instanceId === fieldUnitInstanceId ? entering : c.instanceId === replacementInstanceId ? leaving : c));
+  // 重ねていたカードは、一緒にエリアを離れて捨札になる（以前はどのゾーンにも置かれずに消えていた。2027-01-02）。
+  const nextPlayer = discardStackOf(
+    { ...player, [fieldFound.zone]: put(player[fieldFound.zone]), [replacementFound.zone]: put(player[replacementFound.zone]) },
+    fieldFound.card,
   );
-  if (replacementIndex < 0) return { error: "invalid_target" };
-  const [, replacementZoneCards] = removeAt(nextPlayer[replacementFound.zone], replacementIndex);
-  nextPlayer = { ...nextPlayer, [replacementFound.zone]: replacementZoneCards };
-
-  const entering = inheritFieldState(fieldFound.card, replacementFound.card);
-  const leaving = stripFieldState(fieldFound.card);
-
-  nextPlayer = {
-    ...nextPlayer,
-    [fieldFound.zone]: [...nextPlayer[fieldFound.zone], entering],
-    [replacementFound.zone]: [...nextPlayer[replacementFound.zone], leaving],
-  };
 
   const log = buildMorphSwapLog(
     playerId,
@@ -309,7 +306,7 @@ export function resolveKamenRideMorphChoice(
   }
 
   // 出したユニットの RC の効果が開いた選択は残す（XG2-077・XP-004 atwiki/page-1748「RCの効果を持っていれば、その効果を発動する」）。
-  const rc = resolveRidingComboOnRideOff({ ...swap.state, pendingEffectChoice: undefined }, playerId, entering);
+  const rc = rideOffAfterSwap({ ...swap.state, pendingEffectChoice: undefined }, playerId, entering, fieldUnitInstanceId);
   // 置き換えでバトルエリアに出たので「バトルエリアに出たとき」の効果も発動する（atwiki/page-1748 Q2）。並び順が合えば NC も（同 Q1）。
   // どちらも、RC の選択を終えてからアクションの後処理（rules/effectEnteredBattle.ts queueUnresolvedBattleEntries）が発動させる。
   return {

@@ -65,6 +65,19 @@ describe("共有盤面: ホワイトスワン【スワンウィング】の間�
     expect(end.players.player1.battle.at(-1)?.instanceId).toBe("RS-284-20");
   });
 
+  it("1体ずつ出る: 次の敵軍ユニットは、前の1体への反応がすべて終わるまで敵軍コマンドゾーンに残る。出たキバはいつもホールド状態", () => {
+    const waiting: number[] = [];
+    const held: boolean[] = [];
+    const targets: string[] = board().players.player2.command.map((c) => c.instanceId);
+    play((effectId, _, st) => {
+      if (effectId === MORPH) waiting.push(st.players.player2.command.filter((c) => targets.includes(c.instanceId) && st.definitions[c.cardId]?.type === "unit" && st.definitions[c.cardId]?.size === "S").length);
+      if (effectId === "tag_bold_pick") held.push(st.players.player1.battle.concat(st.players.player1.rush).some((c) => c.cardId === "RK-245" && !!c.commandHeld));
+      return undefined;
+    });
+    expect(waiting).toEqual([3, 2, 1, 0]);
+    expect(held).toEqual([true, true, true, true]);
+  });
+
   it("効果を使わなくても、次のモーフでまた選べる", () => {
     const { asked } = play((effectId, legal) => (/^(swan|morph)/.test(effectId) ? undefined : skip(legal)));
     expect(asked).toEqual([...WING, ...four(MORPH, HOVER, "tag_bold_pick")]);

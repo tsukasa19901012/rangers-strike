@@ -30,6 +30,7 @@ import { markRushedThisTurn } from "../rules/turnModifiers";
 import { payEntryInPlaceOf } from "../rules/battleEntryInPlace";
 import { rk16HoldForDiscardMorph } from "../rules/rk/rk16Fields";
 import { xg2MorphSwapFromStack } from "../rules/xg2/xg2Effects";
+import { discardStackOf, entersHeldInPlaceOf } from "../rules/replacement";
 
 type FieldZone = "rush" | "battle";
 
@@ -104,10 +105,10 @@ function inheritZoneState(replaced: CardInstance, leaving: CardInstance): CardIn
   return next;
 }
 
-function inheritFieldState(from: CardInstance, to: CardInstance): CardInstance {
+function inheritFieldState(state: GameState, from: CardInstance, to: CardInstance): CardInstance {
   return {
     ...to,
-    commandHeld: from.commandHeld,
+    commandHeld: entersHeldInPlaceOf(state, from, to) || undefined,
     mothershipHold: from.mothershipHold,
     registerHeld: from.registerHeld,
     mountedOnInstanceId: from.mountedOnInstanceId,
@@ -153,18 +154,19 @@ export function applyMorphSwap(
   if (!paid || !replacementFound) return { error: "invalid_target" };
 
   // 置き換えは位置と状態を入れ替える（バトルエリアの並び順も変えない）。ルール: R-KW-MORPH-02, R-REPL-04
-  const entering = inheritFieldState(morphFound.card, replacementFound.card);
+  const entering = inheritFieldState(state, morphFound.card, replacementFound.card);
   const leaving = inheritZoneState(replacementFound.card, morphFound.card);
 
   const fieldCards = [...player[morphFound.zone]];
   fieldCards[morphFound.index] = entering;
   const zoneCards = [...player[replacementFound.zone]];
   zoneCards[replacementFound.index] = leaving;
-  const nextPlayer: PlayerState = {
+  // モーフ持ちユニットに重ねていたカードは、一緒にエリアを離れて捨札になる（以前はどのゾーンにも置かれずに消えていた。2027-01-02）。
+  const nextPlayer: PlayerState = discardStackOf({
     ...player,
     [morphFound.zone]: fieldCards,
     [replacementFound.zone]: zoneCards,
-  };
+  }, morphFound.card);
   // 出たばかりのモーフ持ちユニットの進入の行動（アタック・ストライク）は、置き換えたユニットが引き継ぐ（atwiki/page-1365 Q1）。
   const swapEntry = <T extends { instanceId: string } | undefined>(entry: T): T =>
     entry && entry.instanceId === morphUnitInstanceId ? ({ ...entry, instanceId: replacementInstanceId } as T) : entry;

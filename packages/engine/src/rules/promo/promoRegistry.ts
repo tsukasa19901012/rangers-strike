@@ -7,6 +7,7 @@
  * 登録先は関数の中に持つ（循環 import でカードのモジュールが先に評価されても登録できる。rules/legend1/set8NamedEffectsA.ts tagResidents と同じ）。
  * 選択の組み立ての部品は rules/rm/rm1Effects.ts のもの（openAfter・close・proceed・simpleSkip 等）を使う。
  */
+import { effectRushBlocks } from "../../core/helpers";
 import { fieldNamedTextLive } from "../namedTextLive";
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PlayerId } from "../../types/game";
@@ -527,7 +528,7 @@ function blocked(state: GameState): boolean {
     state.pendingZordSetup ||
     state.pendingDamagePayment ||
     state.pendingScry ||
-    state.pendingEffectRush
+    effectRushBlocks(state)
   );
 }
 

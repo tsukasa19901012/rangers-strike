@@ -10,7 +10,7 @@
 import type { CardInstance, DeferredDestroyTrigger, GameState, PendingEffectChoice, PlayerId, PlayerState } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardCategories, cardName, effectiveBp, getDefinition, isLargeUnit, unitSizeOf } from "../../core/catalog";
-import { opponent, updatePlayer } from "../../core/helpers";
+import { opponent, updatePlayer, effectRushBlocks } from "../../core/helpers";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
 import { isSelectableByOpponentEffect } from "../../keywords/effectTargetability";
@@ -222,7 +222,7 @@ function megaCaptureBlocked(state: GameState): boolean {
     state.pendingDamagePayment ||
     state.pendingCommandPayment ||
     state.pendingZordSetup ||
-    state.pendingEffectRush ||
+    effectRushBlocks(state) ||
     state.pendingRush ||
     state.pendingStrike ||
     state.pendingMorph ||

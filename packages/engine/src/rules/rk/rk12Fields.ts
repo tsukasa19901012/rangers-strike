@@ -7,11 +7,12 @@
  * - `rk12RequiresBattleEntry`: RK-247【不敵な挑発】（特徴「警察」を持つユニットは可能なら毎ターン出る。rules/restrictions.ts）。
  * - `rk12ResidentsNegated`: RK-248 パラダイス・ロスト（このターン、相手の常駐オペレーションは無効。rules/rk/rk1Features.ts・core/catalog.ts 等）。
  * - `rk12FieldBpBonus`・`rk12AddedFeatures`: RK-250 サバイブを重ねたユニット（BP+1500・特徴「サバイブ」）、RK-242 クライマックス刑事（イマジンに「警察」）。
- * - `rk12PlacesHeldOnRush`: RK-245 仮面ライダーキバ等の「※これはラッシュするとき、可能ならホールド状態で置く。」（core/applyAction.ts・rules/effectRush.ts）。
+ * - `rk12PlacesHeldOnRush`: RK-245 仮面ライダーキバ等の「※これはラッシュするとき、可能ならホールド状態で置く。」（core/applyAction.ts・rules/effectRush.ts・
+ *   rules/replacement.ts・events/emitUnitRushed.ts）。
  */
 import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardDefinition } from "@rangers-strike/cards";
-import type { CardInstance, GameState, PlayerId } from "../../types/game";
+import type { CardInstance, GameState, PlayerId, PlayerState } from "../../types/game";
 import { getPlayerModifiers } from "../../core/scopedModifiers";
 
 /** このターン、ホールドされた自軍ユニット（payload: { instanceId, cardId, features }。ユニットの持ち主の記録）。 */
@@ -113,4 +114,13 @@ export function rk12AddedFeatures(
 /** 「※これはラッシュするとき、可能ならホールド状態で置く。」を持つか（RK-245 等。文言で判定する）。 */
 export function rk12PlacesHeldOnRush(state: Pick<GameState, "definitions">, cardId: string): boolean {
   return /※これはラッシュするとき、可能ならホールド状態で置く/.test((def(state, cardId)?.text ?? "").normalize("NFKC"));
+}
+
+/** エリアに出たユニットが「※これはラッシュするとき、可能ならホールド状態で置く。」を持つなら、ホールド状態にする（どの効果で出ても。R-RUSH-01）。 */
+export function rk12HoldOnRush(state: Pick<GameState, "definitions">, owner: PlayerState, instanceId: string): PlayerState {
+  const hold = (cards: CardInstance[]) =>
+    cards.some((c) => c.instanceId === instanceId && !c.commandHeld && rk12PlacesHeldOnRush(state, c.cardId)) ? cards.map((c) => (c.instanceId === instanceId ? { ...c, commandHeld: true } : c)) : cards;
+  const rush = hold(owner.rush);
+  const battle = hold(owner.battle);
+  return rush === owner.rush && battle === owner.battle ? owner : { ...owner, rush, battle };
 }

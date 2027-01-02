@@ -14,7 +14,7 @@ import type { CardInstance, GameState, PendingEffectChoice, PlayerId, PlayerStat
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { fieldCategories, cardCategories, cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitSizeOf } from "../../core/catalog";
 import { beginTagBold, registerTagResident, tagBoldExecutable } from "./set8NamedEffectsA";
-import { opponent } from "../../core/helpers";
+import { opponent, effectRushBlocks } from "../../core/helpers";
 import { shuffleCards } from "../../core/deckShuffle";
 import { addTurnRuleModifier, getPlayerModifiers } from "../../core/scopedModifiers";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -122,9 +122,9 @@ function proceed(state: GameState, pending: PendingEffectChoice): GameState {
       ? { ...state, pendingEffectChoice: appendResume(state.pendingEffectChoice, pending.resumeChoice) }
       : state;
   }
-  if (state.pendingLeave || state.pendingDamagePayment || state.pendingEffectRush) return state;
+  if (state.pendingLeave || state.pendingDamagePayment || effectRushBlocks(state)) return state;
   if (pending.resumeChoice) return openEffectChoice(state, pending.resumeChoice);
-  return promoteDeferredBattleEntry(state);
+  return state.pendingEffectRush ? state : promoteDeferredBattleEntry(state);
 }
 
 function finish(state: GameState, pending: PendingEffectChoice): GameState {

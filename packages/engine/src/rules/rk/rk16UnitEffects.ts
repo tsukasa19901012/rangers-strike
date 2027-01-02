@@ -18,7 +18,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, getDefinition, unitOnlySize, unitSizeOf } from "../../core/catalog";
-import { opponent, turnPlayerOf } from "../../core/helpers";
+import { opponent, turnPlayerOf, effectRushBlocks } from "../../core/helpers";
 import { hasNameOrAlias } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -119,12 +119,12 @@ function proceed(state: GameState, pending: PendingEffectChoice): GameState {
   if (state.pendingEffectChoice) {
     return pending.resumeChoice ? { ...state, pendingEffectChoice: appendResume(state.pendingEffectChoice, pending.resumeChoice) } : state;
   }
-  if (state.pendingLeave || state.pendingRegister || state.pendingDamagePayment || state.pendingEffectRush) {
+  if (state.pendingLeave || state.pendingRegister || state.pendingDamagePayment || effectRushBlocks(state)) {
     if (!pending.resumeChoice) return state;
     return { ...state, deferredDestroyTriggers: [...(state.deferredDestroyTriggers ?? []), { kind: "open_choice", step: "after_discard", pending: pending.resumeChoice }] };
   }
   if (pending.resumeChoice) return openEffectChoice(state, pending.resumeChoice);
-  return promoteDeferredBattleEntry(state);
+  return state.pendingEffectRush ? state : promoteDeferredBattleEntry(state);
 }
 
 /** 続き（resumeChoice）を引き継いで次の選択を開く。 */

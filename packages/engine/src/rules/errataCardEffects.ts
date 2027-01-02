@@ -52,6 +52,7 @@ import { COMMAND_ZONE_MAX } from "../types/game";
 import { swapsBeforeResolve } from "./promo/promoRegistry";
 import { powerCostOf } from "./fieldUnitPowerCost";
 import { emitMaterialsLeftField } from "./fieldLeaveQueue";
+import { entersHeldInPlaceOf } from "./replacement";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -1949,7 +1950,7 @@ function performSwap(state: GameState, playerId: PlayerId, op: CardInstance, uni
       const { stackedCards: _s, faceDown: _f, ...incoming } = passCard;
       return {
         ...incoming,
-        ...(c.commandHeld ? { commandHeld: true } : {}),
+        ...(entersHeldInPlaceOf(state, c, passCard) ? { commandHeld: true } : {}),
         ...(c.mountedOnInstanceId ? { mountedOnInstanceId: c.mountedOnInstanceId } : {}),
       } as CardInstance;
     });

@@ -17,6 +17,7 @@ const unit = (id: string) => allUnits.find((d) => d.id === id)!;
 /** モーフの選択がどの敵軍ユニットへの反応で開いたか（開いた順）。 */
 const reactedTo = (r: Run) => r.swaps.map(([step]) => step!.before.pendingMorph?.rushedInstanceId.split(":")[1]);
 const choices = (r: Run) => r.swaps.map((steps) => steps.slice(1).map(({ before }) => before.pendingEffectChoice?.effectId).filter((id) => id !== "morph_replacement"));
+const ids = (cards: { instanceId: string }[]) => cards.map((c) => c.instanceId).filter((id) => id.startsWith("TST-UNIT-0")).map((id) => id.split(":")[1]!);
 const isSkip = (a: GameAction) => /^(skip|pass|decline)/.test(a.type);
 
 describe("敵軍ユニットが続けてラッシュされる間のモーフの順番", () => {
@@ -27,17 +28,49 @@ describe("敵軍ユニットが続けてラッシュされる間のモーフの�
     expect(choices(r)).toEqual([["xg2_063_onibi"], ["xg2_063_onibi"], []]);
   });
 
-  it("前のモーフの効果で、まだ順番の来ていない敵軍ユニットが場を離れても、そのユニットへのモーフは選べる", () => {
+  it("まだ順番の来ていない敵軍ユニットはコマンドゾーンに残り、前のモーフの効果の対象に選ばれない", () => {
+    // 2027-01-02「1体目がラッシュされたタイミングで2体目はラッシュされてないはずだから1体目の効果対象に選ばれることはない」「1体ずつにする」。
     // RS-328【デストラクションファイヤー】: 相手は自分自身のユニットを1体選び、山札に戻す（敵軍ユニットの数が自軍コマンドの数より多いとき）。
     const b = swanBoard(unit("RS-328"), 3);
     const { player1 } = b.players;
-    const start: GameState = { ...b, players: { ...b.players, player1: { ...player1, command: player1.command.slice(0, 3) } } };
-    const r = runSwan(start, "last", (s, legal) =>
-      s.pendingEffectChoice?.effectId === "rs328_destruction_fire_pick" ? legal.find((a) => "instanceId" in a && a.instanceId === "TST-UNIT-0:f2") : undefined,
-    );
+    const start: GameState = { ...b, players: { ...b.players, player1: { ...player1, command: player1.command.slice(0, 1) } } };
+    const waiting: string[][] = [];
+    const targets: string[][] = [];
+    const r = runSwan(start, "last", (s) => {
+      if (s.pendingEffectChoice?.effectId === "morph_replacement") waiting.push(ids(s.players.player2.command));
+      if (s.pendingEffectChoice?.effectId === "rs328_destruction_fire_pick") targets.push(s.pendingEffectChoice.validInstanceIds.filter((id) => s.players.player2.command.some((c) => c.instanceId === id)));
+      return undefined;
+    });
     expect(r.error).toBeUndefined();
-    expect(r.swaps[1]![0]!.before.players.player2.rush.some((c) => c.instanceId === "TST-UNIT-0:f2")).toBe(false);
     expect(reactedTo(r)).toEqual(["f0", "f1", "f2"]);
+    expect(waiting).toEqual([["f1", "f2"], ["f2"], []]);
+    expect(targets.length).toBeGreaterThan(0);
+    expect(targets.flat()).toEqual([]);
+  });
+
+  it("出すカードは使ったときに決まる: 途中でコマンドゾーンを離れたカードは飛ばし、途中で来た S ユニットは出さない", () => {
+    let s = swanBoard(unit("PK-001"), 3);
+    const morphs: string[] = [];
+    const play = (pick: (legal: GameAction[]) => GameAction | undefined) => {
+      const r = applyAction(s, pick(getLegalActions(s).filter((a) => a.playerId === getActionPlayerId(s) && !/cancel/.test(a.type)))!);
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+    };
+    play((legal) => legal.find((a) => a.type === "move_to_battle" && a.instanceId === "RS-284:swan"));
+    for (let i = 0; prompting(s) && i < 30; i += 1) {
+      if (s.pendingEffectChoice?.effectId === "morph_replacement") {
+        morphs.push(s.pendingMorph!.rushedInstanceId.split(":")[1]!);
+        if (morphs.length === 1) {
+          const { player2 } = s.players;
+          s = { ...s, players: { ...s.players, player2: { ...player2, command: [...player2.command.filter((c) => c.instanceId !== "TST-UNIT-0:f1"), inst("TST-UNIT-0", "late")] } } };
+        }
+      }
+      const must = /^(swan_wing|morph_replacement)/.test(s.pendingEffectChoice?.effectId ?? "");
+      play((legal) => (must ? legal.find((a) => !isSkip(a)) : legal.find(isSkip)) ?? legal[0]);
+    }
+    expect(morphs).toEqual(["f0", "f2"]);
+    expect(ids(s.players.player2.command)).toEqual(["late"]);
+    expect(s.pendingEffectRush).toBeUndefined();
   });
 
   it("モーフで出たユニットの効果でラッシュされた敵軍ユニットに反応したあと、元のラッシュへの残りのモーフに戻る", () => {

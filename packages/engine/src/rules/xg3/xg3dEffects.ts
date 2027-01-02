@@ -286,7 +286,7 @@ CHOICE_RESOLVERS[KIBARA_EFFECT_ID] = (state, playerId, instanceId) => {
       const mine = p.hand.find((c) => c.instanceId === self);
       const old = p[zone].find((c) => c.instanceId === instanceId);
       if (!mine || !old) return p;
-      return discardStackOf({ ...p, hand: [...p.hand.filter((c) => c.instanceId !== self), stripForZone(old)], [zone]: replaceInArea(p[zone], instanceId, mine, "unit") }, old);
+      return discardStackOf({ ...p, hand: [...p.hand.filter((c) => c.instanceId !== self), stripForZone(old)], [zone]: replaceInArea(state, p[zone], instanceId, mine, "unit") }, old);
     });
   }
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG3-072", `${KIBARA_EFFECT_ID}:${instanceId}`) };

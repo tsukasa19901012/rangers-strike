@@ -13,6 +13,7 @@ import { buildUnitRushedEvent } from "./builders";
 import { EventQueue } from "./EventQueue";
 import { getEngineEventDispatcher } from "./globalDispatcher";
 import { resolveUntilBlocked } from "./EventResolver";
+import { rk12HoldOnRush } from "../rules/rk/rk12Fields";
 import { openKeyHolderWishDraw, takeKeyHolderWishSources } from "../rules/legend1/set8NamedEffectsB";
 
 /**
@@ -210,7 +211,7 @@ export function finalizeEffectRush(
 ): RushEffectOutcome {
   let owner = state.players[rusherPlayerId];
   for (const instanceId of rushedInstanceIds) {
-    owner = markRushedThisTurn(owner, instanceId);
+    owner = rk12HoldOnRush(state, markRushedThisTurn(owner, instanceId), instanceId);
   }
   const marked: GameState = {
     ...state,
@@ -286,7 +287,7 @@ function resolveOnRushInBattleArea(state: GameState, head: EffectRushTrigger): R
  * settleEffectRushes）では行わない（自身の「ラッシュしたとき」を別に行うと2回働く。2026-12-30）。
  */
 export function rushIntoBattleArea(state: GameState, rusherPlayerId: PlayerId, instanceId: string, phasePlayerId: PlayerId): RushEffectOutcome {
-  const marked = { ...state, ...updatePlayer(state, rusherPlayerId, markRushedThisTurn(state.players[rusherPlayerId], instanceId)) };
+  const marked = { ...state, ...updatePlayer(state, rusherPlayerId, rk12HoldOnRush(state, markRushedThisTurn(state.players[rusherPlayerId], instanceId), instanceId)) };
   return resolveOnRushInBattleArea(marked, { rusherPlayerId, instanceId, phasePlayerId, battleEntry: true });
 }
 

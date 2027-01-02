@@ -27,7 +27,7 @@ import { recordReveal, revealedCards } from "../revealNotice";
 import { promoteDeferredBattleEntry } from "../battleEntry";
 import { retargetBattleEntry } from "../battleEntryRetarget";
 import { finalizeLeaveReaction, resolveBattlePending, tryLeaveField } from "../operationCounters";
-import { resolveRidingComboOnRideOff } from "../ridingComboEffects";
+import { rideOffAfterSwap } from "../swapRideOff";
 import { tryOpenEndTurnEffectsMenu } from "../legend3/endTurnEffects";
 import { openEffectChoice } from "../pendingChoices";
 import { registerWaitingChoiceRefresher, registerZoneChoiceRefresher } from "../choiceRefreshers";
@@ -473,19 +473,23 @@ CHOICE_RESOLVERS[MEMORY_CHANGE] = (state, playerId, instanceId) => {
   if (!selfId || !zone || !picked || !paid) return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-036", `${MEMORY_CHANGE}:gone`) };
   next = paid;
   const index = next.players[playerId][zone].findIndex((c) => c.instanceId === selfId);
-  // 状態・ライドを引き継ぐ（R-REPL-04・R-KW-MORPH-02）。
-  const entered: CardInstance = enterInPlaceOf(next.players[playerId][zone][index]!, picked, "unit");
+  const commandIndex = next.players[playerId].command.findIndex((c) => c.instanceId === instanceId);
+  // 位置・状態・ライドを引き継ぐ（R-REPL-04・R-KW-MORPH-02）。
+  const entered: CardInstance = enterInPlaceOf(next, next.players[playerId][zone][index]!, picked, "unit");
   next = patchPlayer(next, playerId, (p) => ({ ...p, command: p.command.filter((c) => c.instanceId !== instanceId) }));
   next = relocateFieldUnit(next, playerId, selfId, pending.phasePlayerId, "command", { commandHeld: !!picked.commandHeld });
   next = patchPlayer(next, playerId, (p) => {
     const cards = [...p[zone]];
     cards.splice(Math.min(index, cards.length), 0, entered);
-    return { ...p, [zone]: cards };
+    const self = p.command.find((c) => c.instanceId === selfId);
+    const command = p.command.filter((c) => c.instanceId !== selfId);
+    if (self) command.splice(commandIndex, 0, self);
+    return { ...p, [zone]: cards, command };
   });
   // 進入中のこれと置き換えたなら、出したユニットがその場でアタックかストライクを選ぶ（rules/battleEntryRetarget.ts）。
   next = retargetBattleEntry(next, selfId, instanceId);
   // ライドオフした直後のユニットとして、RC の効果を発動する。
-  const rc = resolveRidingComboOnRideOff(next, playerId, entered);
+  const rc = rideOffAfterSwap(next, playerId, entered, selfId);
   next = { ...rc.state, log: [...rc.state.log, ...rc.logs] };
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG6-036", `${MEMORY_CHANGE}:${instanceId}`) };
 };

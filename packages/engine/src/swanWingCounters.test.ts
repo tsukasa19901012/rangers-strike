@@ -85,19 +85,21 @@ describe("RS-284【スワンウィング】で出たユニットの「ラッシ�
     expect(zoneOf(s, "player2", "SPEC-S-1000:small")).toBe("deck");
   });
 
-  it("RS-026 疾風流超忍法: 2 体出たら使用者（ターンプレイヤー）が処理順を選び、1 体ずつ窓が開く（2 体目に使う）", () => {
+  it("RS-026 疾風流超忍法: 2 体いれば使用者（ターンプレイヤー）が出す順を選び、1 体ずつ出て窓が開く（2 体目に使う）", () => {
     const ninja = inst("RS-026", "ninja");
     let s = swanScene({
       hand: [ninja],
       command: [released("SPEC-S-1000", "a"), released("SPEC-S-3000", "b"), released(CMD.MA, "m")],
     });
-    // R-SIM-01 — 同時に出たユニットの処理順はターンプレイヤーが決める
+    // R-SIM-01 — 出す順はターンプレイヤーが決める。R-RUSH-23 — 1体ずつ出す（2027-01-02 ユーザー決定「1体ずつにする」）
     expect(s.pendingEffectChoice?.effectId).toBe("swan_wing_order");
     expect(s.pendingEffectChoice?.playerId).toBe("player1");
-    expect(zoneOf(s, "player2", "SPEC-S-1000:a")).toBe("rush");
-    expect(zoneOf(s, "player2", "SPEC-S-3000:b")).toBe("rush");
+    expect(zoneOf(s, "player2", "SPEC-S-1000:a")).toBe("command");
+    expect(zoneOf(s, "player2", "SPEC-S-3000:b")).toBe("command");
     s = act(s, { type: "resolve_effect_choice", playerId: "player1", instanceId: "SPEC-S-3000:b" });
     expect(s.pendingRush?.rushedInstanceId).toBe("SPEC-S-3000:b");
+    expect(zoneOf(s, "player2", "SPEC-S-3000:b")).toBe("rush");
+    expect(zoneOf(s, "player2", "SPEC-S-1000:a"), "1体目への反応が終わるまで残る").toBe("command");
     s = passRush(s);
     expect(s.pendingRush?.rushedInstanceId).toBe("SPEC-S-1000:a");
     s = payAndUse(s, "player2", ninja.instanceId);

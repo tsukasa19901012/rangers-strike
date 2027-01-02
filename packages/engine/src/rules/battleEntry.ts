@@ -143,7 +143,7 @@ export function partnerRcOnStay(state: GameState, playerId: PlayerId, instanceId
 }
 
 export function promoteDeferredBattleEntry(state: GameState): GameState {
-  if (!state.deferredBattleEntry || state.pendingEffectChoice || state.leaveHolds?.length) return state;
+  if (!state.deferredBattleEntry || state.deferredSwapRideOff || state.pendingEffectChoice || state.leaveHolds?.length) return state;
   // 進入の途中の効果でラッシュされたユニットへの反応（モーフで出たユニットの効果など）が続いている間は、残りの「出たとき」へ進まない
   // （R-TIME-04。反応がすべて終わったところで core/applyAction.ts resumeDeferredBattleEntryWhenIdle が再開する）。
   if (heldByRushReaction(state, state.deferredBattleEntry)) return state;

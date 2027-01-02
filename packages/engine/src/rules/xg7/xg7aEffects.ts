@@ -207,7 +207,7 @@ CHOICE_RESOLVERS[GOKAI_SWAP_EFFECT_ID] = (state, playerId, instanceId) => {
     discardStackOf(
       {
         ...q,
-        [zone]: replaceInArea(q[zone], self.instanceId, target, "unit"),
+        [zone]: replaceInArea(state, q[zone], self.instanceId, target, "unit"),
         power: q.power.map((c) => (c.instanceId === target.instanceId ? { instanceId: self.instanceId, cardId: self.cardId } : c)),
       },
       self,

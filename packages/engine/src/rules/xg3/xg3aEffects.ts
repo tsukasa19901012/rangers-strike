@@ -183,7 +183,7 @@ export function swapFieldWithZoneCard(state: GameState, playerId: PlayerId, fiel
   const paid = partner && isUnitCard(state, partner.cardId) ? payEntryInPlaceOf(state, playerId, fieldId, partner) : state;
   if (!zone || !found || !partnerZone || !partner || !paid) return state;
   const moved = patchPlayer(paid, playerId, (pl) => {
-    const replaced = replaceInArea(pl[zone], fieldId, partner, "unit");
+    const replaced = replaceInArea(state, pl[zone], fieldId, partner, "unit");
     // コマンドゾーンの X と置き換えたときは、これが X のいた場所（コマンドゾーン。X のリリース／ホールドの状態のまま）に入る（XG3-095）。
     if (partnerZone === "command") {
       const into: CardInstance = { ...stripForZone(found), ...(partner.commandHeld ? { commandHeld: true } : {}) };

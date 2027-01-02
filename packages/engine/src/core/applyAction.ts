@@ -32,7 +32,7 @@ import { rk6SideBasherOnEntry } from "../rules/rk/rk6UnitEffects";
 import { applyRk7AfterAction, openRk7LocustReplace } from "../rules/rk/rk7UnitEffects";
 import { openRk11UndeadReplace } from "../rules/rk/rk11UnitEffects";
 import { rk11IsHandSubstitute } from "../rules/rk/rk11Fields";
-import { rk12PlacesHeldOnRush } from "../rules/rk/rk12Fields";
+import { rk12HoldOnRush, rk12PlacesHeldOnRush } from "../rules/rk/rk12Fields";
 import { tryFormationDeployOnRush } from "../rules/formationDeploy";
 import { GORGOM_EFFECT_ID, openRk12GorgomWindow, trackRk12UnitHolds } from "../rules/rk/rk12UnitEffects";
 import { openResidentDiscardPick, RESIDENT_DISCARD_PICK_EFFECT_ID } from "../rules/residentDiscardPick";
@@ -459,6 +459,7 @@ import {
   promoteDeferredBattleEntry,
 } from "../rules/battleEntry";
 import { resolveRidingComboOnRideOff } from "../rules/ridingComboEffects";
+import { resumeSwapRideOff } from "../rules/swapRideOff";
 import { beginKamenRideDeploy } from "../rules/riderKickEffects";
 import {
   activateFieldAbility,
@@ -1170,7 +1171,7 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
       for (const card of owner[zone]) {
         if (beforeIds.has(card.instanceId) || handled.has(card.instanceId) || isIcyPhantom(card)) continue;
         if (wasRushedThisTurn(owner, card.instanceId)) continue;
-        owner = markRushedThisTurn(owner, card.instanceId);
+        owner = rk12HoldOnRush(after, markRushedThisTurn(owner, card.instanceId), card.instanceId);
         changed = true;
         if (zone === "rush") {
           triggers.push({ rusherPlayerId: pid, instanceId: card.instanceId, phasePlayerId: turnPlayer });
@@ -1480,6 +1481,7 @@ function applyActionWithRng(
   next = refreshUnitsReturnedToRush(state, next);
   // 効果で戻ったユニットの「戻るとき」「戻るたび」（RS-417・RS-135・RS-441 等。rules/returnToRush.ts）。
   if (applyActionDepth === 0) next = settleReturnsToRush(state, next);
+  if (next.deferredSwapRideOff) next = resumeSwapRideOff(next);
   next = settleEffectRushes(state, next);
   // XG7-044【風都の護り手】: 効果でラッシュエリアに出た（手札以外からラッシュされた）ユニットにも発動する（rules/xg7/xg7bEffects.ts）。
   if (applyActionDepth === 0) {

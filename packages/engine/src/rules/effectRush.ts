@@ -562,6 +562,21 @@ export function startEffectRush(state: GameState, input: StartEffectRushInput): 
   );
 }
 
+/**
+ * 「すべて出す」効果（RS-284【スワンウィング】）: 出す順が決まったカードを1体ずつ出す。1体のラッシュへの反応が終わるまで、次のカードは
+ * 元のゾーンに残る。順番が来たときに元のゾーンに無いカード・出せないカードは飛ばす（R-RUSH-23）。
+ */
+export function rushInOrder(
+  state: GameState,
+  input: Pick<PendingEffectRush, "playerId" | "phasePlayerId" | "effectId" | "sourceCardId" | "sourceInstanceId" | "fromZone">,
+  orderedIds: string[],
+): GameState {
+  return continuePendingEffectRush({
+    ...state,
+    pendingEffectRush: { ...input, requireConditions: false, ...(state.pendingEffectRush ? { outer: state.pendingEffectRush } : {}), queue: orderedIds },
+  });
+}
+
 function openChoice(state: GameState, choice: Omit<PendingEffectChoice, "phasePlayerId" | "playerId">): GameState {
   const pending = state.pendingEffectRush!;
   return {
@@ -659,7 +674,7 @@ function placeUnit(state: GameState, instanceId: string, executedCondition = fal
   if (pending.blockBattleEntryThisTurn) nextOwner = markBattleBlocked(nextOwner, instanceId);
   // RS-558【鍵の持ち主の願い】: 「追加条件は満たすこと」の効果のラッシュで追加条件を実行したか（ドローは events/emitUnitRushed.ts）。
   nextOwner = executedCondition ? markZordConditionExecuted(nextOwner, instanceId) : clearZordConditionExecuted(nextOwner, instanceId);
-  const placed = { ...state, ...updatePlayer(state, pending.playerId, nextOwner) };
+  const placed = { ...state, ...updatePlayer(state, pending.playerId, nextOwner), pendingEffectRush: { ...pending, reacting: true as const } };
   // ルール: R-RUSH-24 — 「このとき出したユニットの効果は発動しない」（RS-371【マスキーリボン】等）なら自身の効果を止める。
   const result = finalizeEffectRush(placed, pending.playerId, [instanceId], pending.phasePlayerId, {
     silent: suppressesDeployedUnitEffects(pending),
@@ -1024,7 +1039,7 @@ export function continuePendingEffectRush(state: GameState): GameState {
       return finishEffectRush(next);
     }
     const [head, ...rest] = pending.queue;
-    next = withPending(next, { ...pending, queue: rest });
+    next = withPending(next, { ...pending, queue: rest, reacting: undefined });
     const owner = next.players[pending.playerId];
     const found = findInZone(owner, pending.fromZone, head!);
     if (!found) continue;

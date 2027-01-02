@@ -50,6 +50,7 @@ import {
 import { CHOICE_CONFIRMERS, CHOICE_RESOLVERS, CHOICE_SKIPPERS, XG7_KEYWORDS, addFlag, costNumberOf, isCard, noop, printedFeatures } from "./xg7Registry";
 import { boostBp, declineLeaveStay, leaveChoice, selectOne, selfUnit, stayed, xg7EffectBattle } from "./xg7aEffects";
 import { areaCards, registerDestroyPick, setHeld, setSpOverride } from "./xg7bEffects";
+import { entersHeldInPlaceOf } from "../replacement";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -408,7 +409,7 @@ export function resolveXg7cAttacked(state: GameState, playerId: PlayerId, instan
   const paid = self && attacked ? payEntryInPlaceOf(next, playerId, attacked.instanceId, self) : null;
   if (!self || !attacked || !paid) return { state: next, battle, wingAttackFromRush: wing };
   next = paid;
-  const entered: CardInstance = { ...stripForZone(self), commandHeld: attacked.commandHeld, mountedOnInstanceId: attacked.mountedOnInstanceId };
+  const entered: CardInstance = { ...stripForZone(self), commandHeld: entersHeldInPlaceOf(next, attacked, self) || undefined, mountedOnInstanceId: attacked.mountedOnInstanceId };
   next = patchPlayer(next, playerId, (pl) => ({
     ...pl,
     battle: pl.battle.map((c) => (c.instanceId === attacked.instanceId ? entered : c)),
