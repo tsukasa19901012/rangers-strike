@@ -1201,6 +1201,10 @@ export function MatchView(props: {
     return measureText(text, 16) <= room ? [text] : wrapText(text, { fontPx: 14, maxWidthPx: room, maxLines: 2 });
   };
   const endLive = () => v().endButton.enabled || choose();
+  // PROTOTYPE ?end=b: in the person's own rush and battle phases the two slots stay, both dark while a choice is open.
+  const slots = (): "rush" | "battle" | "none" | null =>
+    endKind(v()) ??
+    (END_PROTO === "b" && v().turnMine && !endLive() && endLines().join("") === "" && v().phases.some((p) => p.active && (p.label === "ラッシュ" || p.label === "バトル")) ? "none" : null);
   const buttons = () => matchButtons(g());
   const activePhase = () => v().phases.findIndex((phase) => phase.active);
   const online = () => props.clock !== undefined;
@@ -1391,10 +1395,14 @@ export function MatchView(props: {
           </>
         )}
       </Index>
-      <Show when={endKind(v())} fallback={
+      <Show when={slots()} fallback={
       <View
         class={
-          v().endButton.enabled
+          END_PROTO === "b" && endLive()
+            ? props.hot === "end"
+              ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-emerald-500 to-emerald-700 border-[2] border-white shadow-lg"
+              : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-emerald-600 to-emerald-800 border-[2] border-emerald-300 shadow-lg"
+          : v().endButton.enabled
             ? props.hot === "end"
               ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-400 to-blue-600 border-[2] border-white shadow-lg"
               : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-500 to-blue-700 border-[2] border-sky-300 shadow-lg"
@@ -1428,7 +1436,7 @@ export function MatchView(props: {
       </View>
       }>
         {(kind) => (
-          <Show when={END_PROTO === "b"} fallback={<EndFace rect={v().endButton.rect} kind={kind()} live hot={props.hot === "end"} portrait={portrait()} ask={!!props.endAsk} />}>
+          <Show when={END_PROTO === "b"} fallback={<EndFace rect={v().endButton.rect} kind={kind() as "rush"} live hot={props.hot === "end"} portrait={portrait()} ask={!!props.endAsk} />}>
             <EndFace rect={endSlot(g(), "rush")} kind="rush" live={kind() === "rush"} hot={props.hot === "end"} portrait={portrait()} ask={false} />
             <EndFace rect={endSlot(g(), "battle")} kind="battle" live={kind() === "battle"} hot={props.hot === "end"} portrait={portrait()} ask={false} />
           </Show>
