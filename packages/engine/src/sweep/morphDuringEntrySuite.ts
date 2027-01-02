@@ -21,18 +21,26 @@ const HOVER = "RS-385";
 const mele = () => ({ rush: [inst("RS-504", "mele")] });
 const hover = () => ({ rush: [inst("RS-385", "hover")] });
 
-/** 敵軍ユニットをラッシュさせ、その中でもう1度モーフするカード（入れ子になるのが正しい）。 */
-const NESTED = new Set(["RK-276"]);
+/** 敵軍ユニットをラッシュさせ・出し、その中でもう1度モーフするカード（入れ子になるのが正しい）。RS-194 は、まだ出ていない敵軍コマンドのカードを出す。 */
+const NESTED = new Set(["RK-276", "RS-194"]);
 /** 「自軍ユニットがバトルエリアに出たとき」の対象にならないユニット（獣人メレ自身）。 */
 const NOT_FOR_MELE = new Set(["RS-504"]);
+/**
+ * まだ敵軍コマンドゾーンに残っているカードを、モーフで出たときの自分の効果で先に出すカード（RS-284【スワンウィング】・RS-121【遺跡発掘】）。
+ * そのラッシュへのモーフは、前のモーフの効果の途中に入るのが正しい。
+ */
+const RUSHES_THE_REST = new Set(["RS-284", "RS-121"]);
 /** ホワイトスワンがバトルエリアに出られなくなるカード。 */
 const SWAN_CANNOT_ENTER = ["RK-140", "RK-334"];
 
-/** 次のモーフの選択が開いたときに、前のモーフの効果がまだ残っている回。 */
+/**
+ * 次のモーフの選択が開いたときに、前のモーフの効果がまだ残っている回。【スワンウィング】でこれから出すカードが敵軍コマンドゾーンに残っているのは、
+ * 1体ずつ出すため（R-RUSH-23）なので数えない（reacting は、出したユニットへの反応を処理している間）。
+ */
 const overlaps = (r: Run) =>
   r.swaps.slice(1).filter(([step]) => {
     const s = step!.before;
-    return (s.effectEnteredBattleQueue?.length ?? 0) > 0 || s.deferredMorphContinuation != null || prompting({ ...s, pendingEffectChoice: undefined, pendingMorph: undefined });
+    return (s.effectEnteredBattleQueue?.length ?? 0) > 0 || s.deferredMorphContinuation != null || prompting({ ...s, pendingEffectChoice: undefined, pendingMorph: undefined, ...(s.pendingEffectRush?.reacting ? { pendingEffectRush: undefined } : {}) });
   }).length;
 
 /** 獣人メレが、その回のモーフの効果で場を離れたときは数えない。 */
@@ -52,7 +60,7 @@ export function describeMorphDuringEntry(part: number, parts: number): void {
           const r = runSwan(swanBoard(u, 3, mele()), policy);
           if (r.error && !SWAN_CANNOT_ENTER.includes(u.id)) problems.push(`${at}: ${r.error}`);
           if (NESTED.has(u.id) || NOT_FOR_MELE.has(u.id)) continue;
-          if (overlaps(r)) problems.push(`${at}: 前のモーフの効果が残っている`);
+          if (overlaps(r) && !RUSHES_THE_REST.has(u.id)) problems.push(`${at}: 前のモーフの効果が残っている`);
           r.swaps.forEach((steps, i) => {
             swaps += 1;
             const times = openings(steps, MELE);
