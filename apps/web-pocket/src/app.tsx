@@ -599,7 +599,7 @@ export default function App() {
     overlay.send({ type: "rs.cursor", pointer });
   };
 
-  // PROTOTYPE (?end=): a press just after the button's words changed does nothing (a, c); バトル終了 with attackers left asks once (c).
+  // PROTOTYPE (?end=): a press just after the button's words changed does nothing; バトル終了 with attackers left asks once (c).
   const [endAsk, setEndAsk] = createSignal<string | null>(null);
   let endAskVersion = -1;
   let endAskFrames = 0;
@@ -609,7 +609,7 @@ export default function App() {
     const gui = controller.view().gui;
     const kind = gui ? endKind(gui) : null;
     if (!kind || gui!.menuOpen) return false;
-    if (END_PROTO !== "b" && webPlatform.clock() - endWordAt < 500) return true;
+    if (webPlatform.clock() - endWordAt < 500) return true;
     if (END_PROTO !== "c" || kind !== "battle" || endAsk()) return false;
     const warning = controller.endTurnWarning();
     if (!warning?.startsWith("アタック")) return false;
