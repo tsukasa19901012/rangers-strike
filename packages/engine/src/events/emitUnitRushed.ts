@@ -99,16 +99,16 @@ function openRushReactionWindows(
   // RS-318 ドギー・クルーガー【出動指令】の選択が開けば、それを解決してからモーフ・カウンターの窓を開く
   // （deferredRushReaction → core/applyAction.ts の後処理 openDeferredRushReaction）。
   if (!state.pendingEffectChoice) {
-    const passive = applyPassiveRushTriggers(state, rusherPlayerId, rushedInstanceId, phasePlayerId);
+    const outer = state.deferredRushReaction;
+    const waiting = { rusherPlayerId, rushedInstanceId, phasePlayerId, ...(outer ? { outer } : {}) };
+    // 誘発の中でその場でラッシュされたユニットがあっても、先に積まれたユニットの処理には進まない（holdQueuedRushTriggers）。
+    const passive = applyPassiveRushTriggers({ ...holdQueuedRushTriggers(state), deferredRushReaction: waiting }, rusherPlayerId, rushedInstanceId, phasePlayerId);
     const withLogs =
       passive.logs.length > 0 ? { ...passive.state, log: [...passive.state.log, ...passive.logs] } : passive.state;
     if (hasPendingPromptBlockingEffectRush(withLogs)) {
-      return {
-        state: { ...withLogs, deferredRushReaction: { rusherPlayerId, rushedInstanceId, phasePlayerId } },
-        counterPending: false,
-      };
+      return { state: withLogs, counterPending: false };
     }
-    state = withLogs;
+    state = { ...withLogs, deferredRushReaction: outer };
   }
   const beforePending = state.pendingRush;
   const withMorph = openMorphReactionWindow(
@@ -290,6 +290,38 @@ export function rushIntoBattleArea(state: GameState, rusherPlayerId: PlayerId, i
   return resolveOnRushInBattleArea(marked, { rusherPlayerId, instanceId, phasePlayerId, battleEntry: true });
 }
 
+/**
+ * これから始まる反応（モーフの置き換え・「ラッシュされたとき」の誘発）が選択で止まっても、同じ効果で続けてラッシュされたユニット
+ * （RS-284【スワンウィング】の2体目以降等）の処理が追い越さないよう、いま積まれている分に印を付ける。
+ * 同じ効果でまだ出している途中のユニット（pendingEffectRush）と、途中のバトル進入の残り（deferredBattleEntry）も同じ。ラッシュの処理は1体ずつで、
+ * 反応の中で発動した効果（出たユニットの「バトルエリアに出たとき」等）をすべて終えてから次へ進む（R-TIME-04）。
+ * 2027-01-02 報告（?s=9LdbWAQ4）: 1体目へのモーフで出たキバの効果の途中で、2体目へのモーフの選択が先に開き、残りの効果が消えていた。
+ */
+export function holdQueuedRushTriggers(state: GameState): GameState {
+  const { effectRushTriggerQueue: queue, pendingEffectRush: rush, deferredBattleEntry: entry } = state;
+  const depth = reactionDepth(state);
+  const hold = <T extends { afterReactionDepth?: number }>(t: T): T => (t.afterReactionDepth !== undefined ? t : { ...t, afterReactionDepth: depth });
+  return { ...state, ...(queue ? { effectRushTriggerQueue: queue.map(hold) } : {}), ...(rush ? { pendingEffectRush: hold(rush) } : {}), ...(entry ? { deferredBattleEntry: hold(entry) } : {}) };
+}
+
+/** いま終えていない反応より前から待っているもの（その反応を終えるまで進めない）か。 */
+export function heldByRushReaction(state: GameState, waiting: { afterReactionDepth?: number }): boolean {
+  return waiting.afterReactionDepth !== undefined && reactionDepth(state) > waiting.afterReactionDepth;
+}
+
+/** 終わっていないラッシュへの反応の数（入れ子の深さ）。 */
+function reactionDepth(state: GameState): number {
+  let depth = 0;
+  for (let m = state.deferredMorphContinuation; m; m = m.outer) depth += 1;
+  for (let r = state.deferredRushReaction; r; r = r.outer) depth += 1;
+  return depth;
+}
+
+/** 次に処理できる効果ラッシュの誘発の位置（なければ -1）。反応の途中は、その反応の中で積まれた分だけを処理する。 */
+export function nextRushTriggerIndex(state: GameState): number {
+  return (state.effectRushTriggerQueue ?? []).findIndex((t) => !heldByRushReaction(state, t));
+}
+
 /** 積まれた効果ラッシュの誘発を、操作待ちが無い間だけ順に処理する。 */
 export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
   let nextState = state;
@@ -298,8 +330,10 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
     const queue = nextState.effectRushTriggerQueue ?? [];
     if (queue.length === 0) break;
     if (hasPendingPromptBlockingEffectRush(nextState)) break;
-    const head = queue[0]!;
-    const rest = queue.slice(1);
+    const at = nextRushTriggerIndex(nextState);
+    if (at < 0) break;
+    const head = queue[at]!;
+    const rest = queue.filter((_, i) => i !== at);
     nextState = {
       ...nextState,
       effectRushTriggerQueue: rest.length > 0 ? rest : undefined,
@@ -318,8 +352,8 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
     }
     // 「ラッシュしたとき」の選択の間にラッシュされたユニットが場を離れても、ラッシュされた事実は残る。ほかのカードの
     // 「ラッシュされたとき」（XG7-018【影武者】等）・モーフ・カウンターは発動する（rules/rushedUnitView.ts。R-KW-MORPH-03）。
-    if (!head.windowOnly && !findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) continue;
-    if (head.windowOnly) {
+    // 同時にラッシュされたユニット（RS-284【スワンウィング】の2体目以降等）が、自分の番の前に先の処理で場を離れたときも同じ。
+    if (head.windowOnly || !findInZone(nextState.players[head.rusherPlayerId], "rush", head.instanceId)) {
       nextState = openRushReactionWindows(
         nextState,
         head.rusherPlayerId,
@@ -367,7 +401,7 @@ export function drainEffectRushTriggers(state: GameState): RushEffectOutcome {
 export function openDeferredRushReaction(state: GameState): GameState {
   const deferred = state.deferredRushReaction;
   if (!deferred || hasPendingPromptBlockingEffectRush(state)) return state;
-  const cleared: GameState = { ...state, deferredRushReaction: undefined };
+  const cleared: GameState = { ...state, deferredRushReaction: deferred.outer };
   // 先に解決した「ラッシュされたとき」（XG2-063【鬼幻術・鬼火】・RK-160【ナノロボット散布実験】等）でラッシュされたユニットが
   // 場を離れても、モーフ・カウンターは発動できる（R-KW-MORPH-03・atwiki/page-1294 A6・page-424 Q12）。
   const withMorph = openMorphReactionWindow(

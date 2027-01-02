@@ -38,6 +38,7 @@ import { redRacerPowerCostBonus } from "../core/power";
 import {
   finalizeEffectRush,
   hasPendingPromptBlockingEffectRush,
+  heldByRushReaction,
 } from "../events/emitUnitRushed";
 import { rushAdditionalConditionApplies } from "./bkOperationTurnRules";
 import { promoteDeferredBattleEntry } from "./battleEntry";
@@ -545,6 +546,7 @@ export function startEffectRush(state: GameState, input: StartEffectRushInput): 
     blockBattleEntryThisTurn: input.blockBattleEntryThisTurn,
     ...(input.forced ? { forced: true } : {}),
     ...(input.mountOnInstanceId ? { mountOnInstanceId: input.mountOnInstanceId } : {}),
+    ...(state.pendingEffectRush ? { outer: state.pendingEffectRush } : {}),
     queue: [],
   };
 
@@ -607,9 +609,9 @@ function closeChoice(state: GameState): GameState {
 function finishEffectRush(state: GameState): GameState {
   const resume = state.pendingEffectRush?.resumeChoice;
   const triggers = state.pendingEffectRush?.resumeTriggers ?? [];
-  const closed = withPending(state, undefined);
+  const closed = withPending(state, state.pendingEffectRush?.outer);
   const done = triggers.length > 0 ? { ...closed, effectRushTriggerQueue: [...triggers, ...(closed.effectRushTriggerQueue ?? [])] } : closed;
-  if (!resume) return promoteDeferredBattleEntry(done);
+  if (!resume) return done.pendingEffectRush ? done : promoteDeferredBattleEntry(done);
   if (done.pendingEffectChoice) return { ...done, pendingEffectChoice: appendResumeChoice(done.pendingEffectChoice, resume) };
   return openEffectChoice(done, resume);
 }
@@ -622,7 +624,7 @@ export function cancelEffectRushFrom(state: GameState, source: Pick<PendingEffec
   const rush = state.pendingEffectRush;
   if (!rush || rush.sourceCardId !== source.sourceCardId || rush.sourceInstanceId !== source.sourceInstanceId) return { state };
   const triggers = rush.resumeTriggers ?? [];
-  const closed = withPending(state, undefined);
+  const closed = withPending(state, rush.outer);
   return {
     state: triggers.length > 0 ? { ...closed, effectRushTriggerQueue: [...triggers, ...(closed.effectRushTriggerQueue ?? [])] } : closed,
     resumeChoice: rush.resumeChoice,
@@ -1014,7 +1016,7 @@ export function continuePendingEffectRush(state: GameState): GameState {
       next = settleIcyPhantoms(next);
     }
     if (!pending) return next;
-    if (pending.picking || pending.current) return next;
+    if (pending.picking || pending.current || heldByRushReaction(next, pending)) return next;
     if (hasPendingPromptBlockingEffectRush(next)) return next;
     if (pending.queue.length === 0) {
       // 「バトルエリアに出たとき」の効果（パーツキャリアー等）から来た場合、保留していた

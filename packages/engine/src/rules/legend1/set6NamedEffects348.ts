@@ -874,12 +874,28 @@ export function applySpecialExtinguisher(before: GameState, after: GameState): G
     const prev = keptIds(before, after, pid, "command");
     for (const c of after.players[pid].command) {
       if (prev.has(c.instanceId) || !c.commandHeld || c.instanceId.includes("#")) continue;
-      if (queue.some((q) => q.instanceId === c.instanceId)) continue;
+      if (queue.some((q) => q.instanceId === c.instanceId) || askingSpecialExtinguisher(after, c.instanceId)) continue;
       queue = [...queue, { playerId: pid, instanceId: c.instanceId }];
     }
   }
   const next = queue === (after.specialExtinguisherQueue ?? []) ? after : { ...after, specialExtinguisherQueue: queue };
   return openSpecialExtinguisherIfReady(next);
+}
+
+/** そのカードをリリース状態で置くかを、いま尋ねているか。 */
+function askingSpecialExtinguisher(state: GameState, placedId: string): boolean {
+  const pending = state.pendingEffectChoice;
+  return pending?.effectId === SPECIAL_EXTINGUISHER_EFFECT_ID && !!pending.selectedInstanceIds?.includes(placedId);
+}
+
+/**
+ * いまホールド状態で置いた自軍コマンドを、かわりにリリース状態で置くかを、その場で尋ねる（モーフの置き換え: keywords/morphReaction.ts）。
+ * グリーンホバーがラッシュエリアにいない・ホールド状態で置いていないなら null。
+ */
+export function openSpecialExtinguisherFor(state: GameState, playerId: PlayerId, placedId: string): GameState | null {
+  const waiting = state.specialExtinguisherQueue;
+  const asked = openSpecialExtinguisherIfReady({ ...state, specialExtinguisherQueue: [{ playerId, instanceId: placedId }] });
+  return asked.pendingEffectChoice ? { ...asked, specialExtinguisherQueue: waiting } : null;
 }
 
 function openSpecialExtinguisherIfReady(state: GameState): GameState {

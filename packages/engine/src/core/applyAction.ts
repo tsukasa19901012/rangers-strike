@@ -125,7 +125,7 @@ import { logicalBattlePosition } from "../rules/battleLine";
 import { hasTurnRuleModifier, TURN_RULE_IDS } from "./scopedModifiers";
 import { clearRegisterHoldOffField } from "../rules/resist";
 import { operationFizzles } from "../rules/operationFizzle";
-import { hasPendingPromptBlockingEffectRush, openDeferredRushReaction } from "../events/emitUnitRushed";
+import { hasPendingPromptBlockingEffectRush, nextRushTriggerIndex, openDeferredRushReaction } from "../events/emitUnitRushed";
 import {
   getBattleEntryHoldCount,
   getCardEffect,
@@ -1196,14 +1196,19 @@ function settleEffectRushes(before: GameState, after: GameState): GameState {
       effectRushTriggerQueue: [...(next.effectRushTriggerQueue ?? []), ...triggers],
     };
   }
-  if (!next.effectRushTriggerQueue?.length && !next.pendingEffectRush) return next;
+  return drainRushTriggerQueue(next);
+}
 
+/** 積まれた「ラッシュしたとき」「ラッシュされたとき」の処理と、1体ずつ出す効果ラッシュの続きを、操作待ちになるまで進める。 */
+function drainRushTriggerQueue(after: GameState): GameState {
+  if (!after.effectRushTriggerQueue?.length && !after.pendingEffectRush) return after;
+  let next = after;
   const logs: string[] = [];
   for (let guard = 0; guard < 8; guard += 1) {
     const drained = drainEffectRushTriggers(next);
     next = drained.state;
     logs.push(...drained.logs);
-    if (next.effectRushTriggerQueue?.length) break;
+    if (nextRushTriggerIndex(next) >= 0) break;
     const continued = continuePendingEffectRush(next);
     if (continued === next) break;
     next = continued;
@@ -1407,6 +1412,27 @@ function settleHeldLeaves(result: ActionResult): ActionResult {
   return withEndPhaseAutoFinalize({ ...result, state: reopened }, endingPlayerId);
 }
 
+/** 待っているモーフの続きと、遅らせていた「ラッシュされたとき」の窓を、操作待ちがなければ進める。 */
+function continueRushReactions(given: GameState): GameState {
+  let next = given;
+  // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
+  if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
+    // モーフで出たユニットの効果で場を離れる敵軍ユニット（XG6-057【トラクロー】の除外等）の「ユニットでなくなるとき…その場に留める」
+    // （SK-004 クウガUF【凄まじき戦士】等）を、次のモーフより先に処理する（rules/fieldLeaveQueue.ts）。
+    // 2026-12-18 報告: 留まる効果の窓が次のモーフの後ろに回り、置き換えの選択で上書きされて消えていた。
+    if (next.queuedFieldLeaves?.length) next = drainQueuedFieldLeaves(next);
+    if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
+      next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
+    }
+  }
+  // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
+  // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。
+  if (next.deferredRushReaction && !hasPendingPromptBlockingEffectRush(next)) {
+    next = openDeferredRushReaction(next);
+  }
+  return next;
+}
+
 function applyActionWithRng(
   state: GameState,
   action: GameAction,
@@ -1459,20 +1485,13 @@ function applyActionWithRng(
   if (applyActionDepth === 0) {
     next = openXg7bOnEffectRushes(state, next, action.type === "self_rush_from_zone" ? action.instanceId : undefined);
   }
-  // R-REPL-04: モーフで出たユニットの「ラッシュしたとき」等の選択が終わったら、モーフの続き（「ラッシュされたとき」・残りのモーフ・カウンター窓）へ。
-  if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
-    // モーフで出たユニットの効果で場を離れる敵軍ユニット（XG6-057【トラクロー】の除外等）の「ユニットでなくなるとき…その場に留める」
-    // （SK-004 クウガUF【凄まじき戦士】等）を、次のモーフより先に処理する（rules/fieldLeaveQueue.ts）。
-    // 2026-12-18 報告: 留まる効果の窓が次のモーフの後ろに回り、置き換えの選択で上書きされて消えていた。
-    if (next.queuedFieldLeaves?.length) next = drainQueuedFieldLeaves(next);
-    if (next.deferredMorphContinuation && !hasPendingPromptBlockingEffectRush(next)) {
-      next = resumeMorphAfterEntry(next, next.deferredMorphContinuation);
-    }
-  }
-  // R-TIME-01: 「ラッシュされたとき」の誘発（RS-318【出動指令】・RK-160【ナノロボット散布実験】等）の選択が終わったら、遅らせていた
-  // モーフ・カウンターの窓を開く。以前はここから呼んでおらず、選択のあとの窓が開かないままだった（2026-12-11 モーフの横展開で発見）。
-  if (next.deferredRushReaction && !hasPendingPromptBlockingEffectRush(next)) {
-    next = openDeferredRushReaction(next);
+  // 1体のラッシュへの反応（モーフ・「ラッシュされたとき」）を終えたら、同じ効果で続けてラッシュされたユニットの処理へ進み、そこで開いた
+  // 反応もまた終える。選択待ちになるか、続きがなくなるまで繰り返す（events/emitUnitRushed.ts holdQueuedRushTriggers）。
+  for (let guard = 0; guard < 32; guard += 1) {
+    const before = next;
+    next = continueRushReactions(next);
+    if (next === before || next.winner || hasPendingPromptBlockingEffectRush(next)) break;
+    next = drainRushTriggerQueue(next);
   }
   // バトルで撃破されたユニットの離場に挟まった選択（レジスト等）が終わったら、待たせていた「撃破したとき」を解決する（rules/operationCounters.ts）。
   if (next.battleDestroyFx) next = resolveBattleDestroyFxWhenSettled(next);
