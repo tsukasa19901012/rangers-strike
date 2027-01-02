@@ -42,14 +42,15 @@ export function swanBoard(u: CardDefinition, foes: number, extra: { rush?: CardI
       discard: [inst(FOE, "x1"), inst("TST-OP-ET", "x2")],
       hasChargedThisTurn: true,
     },
+    // 1枚ごとに別の instanceId にする（両軍で同じだと、効果の結果のログが移動を取り違える。testing/effectResultGuard.setup.ts）。
     player2: {
       battle: [inst(FOE, "e1"), inst(FOE, "e2")],
       rush: [inst(FOE, "e3")],
       command: Array.from({ length: foes }, (_, i) => released(FOE, `f${i}`)),
-      hand: [inst(FOE, "h1"), inst("TST-OP-ET", "h2")],
-      power: Array.from({ length: 6 }, (_, i) => ({ ...inst("TST-OP-ET", `p${i}`), faceDown: false })),
-      deck: Array.from({ length: 12 }, (_, i) => inst(i % 2 ? FOE : "TST-OP-ET", `e${i}`)),
-      discard: [inst(FOE, "x1"), inst("TST-OP-ET", "x2")],
+      hand: [inst(FOE, "eh1"), inst("TST-OP-ET", "eh2")],
+      power: Array.from({ length: 6 }, (_, i) => ({ ...inst("TST-OP-ET", `ep${i}`), faceDown: false })),
+      deck: Array.from({ length: 12 }, (_, i) => inst(i % 2 ? FOE : "TST-OP-ET", `ed${i}`)),
+      discard: [inst(FOE, "ex1"), inst("TST-OP-ET", "ex2")],
     },
   } as never);
   const op = DEFS["TST-OP-ET"]!;

@@ -50,12 +50,12 @@ describe("敵軍ユニットが続けてラッシュされる間のモーフの�
       if (s.pendingEffectChoice?.effectId === "morph_replacement") {
         const rushed = s.pendingMorph?.rushedInstanceId.split(":")[1];
         asked.push(rushed);
-        return rushed === "h1" ? legal.find(isSkip) : undefined;
+        return rushed === "eh1" ? legal.find(isSkip) : undefined;
       }
       return undefined;
     });
     expect(r.error).toBeUndefined();
-    expect(asked).toEqual(["f0", "h1", "h1", "f0", "f1", "f1"]);
+    expect(asked).toEqual(["f0", "eh1", "eh1", "f0", "f1", "f1"]);
   });
 
   it("RS-120【空輸搬送】で出したユニットへのモーフの効果が終わってから、ゴーゴージャイロ自身へのモーフに進む", () => {

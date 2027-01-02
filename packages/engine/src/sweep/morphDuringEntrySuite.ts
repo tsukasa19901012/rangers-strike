@@ -95,7 +95,10 @@ export function describeMorphDuringEntry(part: number, parts: number): void {
           const first = during.swaps[0]?.[0]?.before.players.player1;
           if (!first) continue;
           // ホワイトスワンが出たときに獣人メレの効果で使ったコマンドも、そろえて比べる。
-          const plain = runPlain(swanBoard(u, 1, mele()), policy, { command: first.command, discard: first.discard });
+          // モーフの前にパワーゾーンから捨札にしたカード（RK-053 など）は、比べる側ではまだパワーゾーンにあるので除く。
+          const board = swanBoard(u, 1, mele());
+          const inPower = new Set(board.players.player1.power.map((c) => c.instanceId));
+          const plain = runPlain(board, policy, { command: first.command, discard: first.discard.filter((c) => !inPower.has(c.instanceId)) });
           const [a, b] = [during, plain].map((r) => r.swaps.map(asked).flat().join(","));
           if (a !== b) problems.push(`${u.id} ${u.name}［${policy}］: ${a} / ${b}`);
         }
