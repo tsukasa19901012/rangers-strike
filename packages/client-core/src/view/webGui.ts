@@ -130,6 +130,8 @@ export function computeWebGuiGeometry(viewport: Viewport): GuiGeometry {
   const phaseRects = PHASE_ORDER.map((_, i) => ({ x: side.x, y: side.y + 30 + i * (phaseH + 6), w: side.w, h: phaseH }));
   const endTop = phaseRects[phaseRects.length - 1]!.y + phaseH + 20;
   const endButton: Rect = { x: side.x, y: endTop, w: side.w, h: 96 };
+  const slotH = (endButton.h - 6) / 2;
+  const endSlots = { rush: { ...endButton, h: slotH }, battle: { ...endButton, y: endButton.y + slotH + 6, h: slotH } };
   return {
     width,
     height,
@@ -149,6 +151,7 @@ export function computeWebGuiGeometry(viewport: Viewport): GuiGeometry {
     tilesPerRow,
     phaseRects,
     endButton,
+    endSlots,
     detailLines: Math.max(4, Math.floor((detail.h - 12) / WEB_LINE_H)),
     detailTextWidth: detail.w - 24,
     spelledStrip: true,
@@ -171,6 +174,8 @@ const PORTRAIT_FOOTER_H = 24;
 const PORTRAIT_BARS = { top: PORTRAIT_TOP_H, phaseTop: 4, phase: 28, phaseBottom: 6, pad: 6, buttons: 48, footer: PORTRAIT_FOOTER_H, strip: 22, rowGap: 4 };
 /** The same on a screen under 640 high: about 36 px less, all of it for the cards. */
 const PORTRAIT_SHORT: typeof PORTRAIT_BARS = { top: 34, phaseTop: 2, phase: 23, phaseBottom: 4, pad: 3, buttons: 40, footer: 18, strip: 18, rowGap: 3 };
+/** The width ターン終了・全操作・ログ and the spaces around them take on a phone (the shell's matchButtons). */
+const PORTRAIT_SIDE_BUTTONS = 176;
 /** Cards narrower than this have no room for 12 px badges: `compact`. */
 const COMPACT_TILE_W = 50;
 /** Space between compact cards: at least 8 (a 5-digit BP reaches past its card), 10 when the row has it to spare. */
@@ -201,8 +206,11 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   const detail: Rect = { x: pad, y: detailY, w: board.w, h: board.y + board.h - detailY };
   // No side column: popups may use the whole width.
   const side: Rect = { x: width - pad, y: board.y, w: 0, h: board.h };
-  const endW = Math.round(board.w * 0.42);
+  // ターン終了・全操作・ログ keep at least PORTRAIT_SIDE_BUTTONS; on a wider screen the two phase-end buttons stop at 120 each.
+  const endW = Math.min(board.w - PORTRAIT_SIDE_BUTTONS, Math.max(Math.round(board.w * 0.42), 246));
   const endButton: Rect = { x: width - pad - endW, y: buttonsY, w: endW, h: bars.buttons };
+  const slotW = Math.floor((endW - 6) / 2);
+  const endSlots = { rush: { ...endButton, w: slotW }, battle: { ...endButton, x: endButton.x + endW - slotW, w: slotW } };
 
   const gap = 4;
   const stacked = stackRows(board, board.y, board.h, bars.strip, bars.rowGap);
@@ -256,6 +264,7 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
     ...(compact ? { compact, dialogTile: { tileW: COMPACT_DIALOG_W, tileH: Math.round(COMPACT_DIALOG_W * CARD_ASPECT), tileGap: COMPACT_GAP[1] } } : {}),
     phaseRects,
     endButton,
+    endSlots,
     detailLines: Math.max(3, Math.floor((detail.h - 8) / WEB_LINE_H)),
     detailTextWidth: detail.w - 16,
     rowHeight: PORTRAIT_MENU_ROW_H,

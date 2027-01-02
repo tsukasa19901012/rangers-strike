@@ -19,7 +19,9 @@ import {
   computeWebGuiGeometry,
   rowGap,
   hitTestDeck,
+  endButtonTapRect,
   hitTestGui,
+  PhaseEndGuard,
   input,
   isPortrait,
   portraitMinHeight,
@@ -598,8 +600,15 @@ export default function App() {
     overlay.send({ type: "rs.cursor", pointer });
   };
 
+  const phaseEndGuard = new PhaseEndGuard();
+  /** A press of ラッシュ終了 / バトル終了 in the half second after the button turned into it does nothing. */
+  const heldBack = (event: LogicalInput) => {
+    const gui = controller.view().gui;
+    return event.type === "menu" && !!gui && phaseEndGuard.holds(gui, webPlatform.clock());
+  };
   const dispatch = (event: LogicalInput | null) => {
     if (!event) return false;
+    if (heldBack(event)) return true;
     controller.dispatch(event);
     return true;
   };
@@ -771,7 +780,7 @@ export default function App() {
       const spot =
         e.kind === "leave" || (overlay && inside(overlay.rect, p))
           ? null
-          : inside(gui.endButton.rect, p)
+          : inside(endButtonTapRect(gui), p)
             ? "end"
             : inside(buttons.turn, p)
               ? "turn"
@@ -1262,7 +1271,7 @@ export default function App() {
         // Esc closes an open whole card first (the editor's Esc would leave the screen behind it).
         if (current.editor && sheet()) {
           if (event.type === "cancel") setSheet(null);
-        } else controller.dispatch(event);
+        } else if (!heldBack(event)) controller.dispatch(event);
         if (current.editor) editorChanged();
         changed = true;
       }
@@ -1296,6 +1305,7 @@ export default function App() {
       else if (event.kind === "move") setCursor(false);
     }
     if (leaveFrames > 0 && --leaveFrames === 0) setLeaving(false);
+    phaseEndGuard.watch(controller.view().gui ?? null, webPlatform.clock());
     if (turnWarning() && (--turnFrames <= 0 || controller.session?.version !== turnVersion || !controller.view().gui)) {
       setTurnWarning(null);
       changed = true;

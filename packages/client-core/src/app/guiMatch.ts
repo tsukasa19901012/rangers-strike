@@ -124,7 +124,8 @@ export type GuiView = {
   turnMine: boolean;
   toast: string;
   phases: { label: string; active: boolean; rect: Rect }[];
-  endButton: { lines: string[]; enabled: boolean; rect: Rect };
+  /** `endsPhase`: a press ends the current phase (not 「進入を終える」, a draw…). */
+  endButton: { lines: string[]; enabled: boolean; rect: Rect; endsPhase?: boolean };
   strips: [string, string];
   rows: GuiRowView[];
   detailLines: PanelLine[];
@@ -2754,6 +2755,7 @@ export class GuiMatch {
               : ["", "×:操作", ""],
         enabled: endEnabled || mustEnter.length > 0,
         rect: g.endButton,
+        ...(endsPhase ? { endsPhase } : {}),
       },
       strips: [
         fitStrip(playerStrip(this.engine, state, CPU, g.spelledStrip, this.session.labels), g, g.strips[0].w),

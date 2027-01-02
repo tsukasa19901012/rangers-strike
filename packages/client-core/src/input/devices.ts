@@ -4,6 +4,7 @@ import type { LogicalInput } from "./actions";
 import type { ScreenView } from "../app/controller";
 import type { GuiView } from "../app/guiMatch";
 import type { DeckBuilderView } from "../app/deckBuilder";
+import { endButtonTapRect } from "../view/phaseEnd";
 
 export type ButtonBinding = { mask: number; input: LogicalInput; repeat?: boolean };
 
@@ -134,7 +135,8 @@ export function hitTestGui(view: GuiView, point: Point): LogicalInput | null {
       if (inside(tiles[slot]!.rect)) return { type: "focusTile", row, slot, open: true };
     }
   }
-  if (inside(view.endButton.rect)) return { type: "menu" };
+  // Of the two phase-end buttons only the one that can be pressed takes the tap.
+  if (inside(view.endButton.rect)) return inside(endButtonTapRect(view)) ? { type: "menu" } : null;
   if (inside(view.geometry.topBar) || inside(view.geometry.detail)) return { type: "toggleLog" };
   return null;
 }
