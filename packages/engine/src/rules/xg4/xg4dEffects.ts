@@ -143,7 +143,7 @@ XG4_RESOLVERS[HANGER_COMMAND_EFFECT_ID] = (state, playerId, commandId) => {
     const vehicle = zone ? p[zone].find((c) => c.instanceId === instanceId) : undefined;
     if (!cmd || !zone || !vehicle) return p;
     // 状態・並び順・ライドはそのまま（R-REPL-04。ライドしていたユニットは、出たビークルにライドしたまま）。
-    return discardStackOf({ ...p, command: p.command.map((c) => (c.instanceId === commandId ? intoZoneInPlaceOf(cmd, vehicle) : c)), [zone]: replaceInArea(p[zone], instanceId, cmd, "vehicle") }, vehicle);
+    return discardStackOf({ ...p, command: p.command.map((c) => (c.instanceId === commandId ? intoZoneInPlaceOf(cmd, vehicle) : c)), [zone]: replaceInArea(state, p[zone], instanceId, cmd, "vehicle") }, vehicle);
   });
   return { state: proceed(next, pending), log: logFor(state, playerId, "XG4-064", `${HANGER_COMMAND_EFFECT_ID}:${commandId}:${instanceId}`) };
 };

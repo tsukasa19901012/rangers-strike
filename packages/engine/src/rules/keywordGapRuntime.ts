@@ -449,7 +449,7 @@ export function resolveTurnStartSwap(
       hand: [...player.hand.filter((c) => c.instanceId !== handInstanceId), { instanceId: fieldCard.instanceId, cardId: fieldCard.cardId }],
       [zone]:
         zone === "rush" || zone === "battle"
-          ? replaceInArea(player[zone], fieldId, handCard, "vehicle")
+          ? replaceInArea(state, player[zone], fieldId, handCard, "vehicle")
           : player[zone].map((c) =>
               c.instanceId === fieldId ? { instanceId: handCard.instanceId, cardId: handCard.cardId, ...(c.commandHeld !== undefined ? { commandHeld: c.commandHeld } : {}) } : c,
             ),

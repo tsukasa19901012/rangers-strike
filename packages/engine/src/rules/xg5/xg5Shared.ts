@@ -1,6 +1,7 @@
 /**
  * クロスギャザー XG5 の各バッチで使う小さな部品（rules/rm/rm1Effects.ts の共通の部品の上に足したもの）。
  */
+import { effectRushBlocks } from "../../core/helpers";
 import type { CardInstance, GameState, PendingEffectChoice, PlayerId } from "../../types/game";
 import { unitOnlySize, cardCategories, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
 import { hasNameOrAlias } from "../../core/cardNames";
@@ -28,7 +29,7 @@ export function xg5Busy(state: GameState): boolean {
     state.pendingZordSetup ||
     state.pendingDamagePayment ||
     state.pendingScry ||
-    state.pendingEffectRush ||
+    effectRushBlocks(state) ||
     (state.deferredDestroyTriggers?.length ?? 0) > 0
   );
 }

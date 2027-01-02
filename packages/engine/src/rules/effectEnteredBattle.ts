@@ -1,3 +1,4 @@
+import { heldByRushReaction } from "../events/emitUnitRushed";
 import type { GameState, PlayerId } from "../types/game";
 import { emitUnitEnteredBattleEffects } from "../events/emitUnitEnteredBattle";
 import { getDefinition } from "../core/catalog";
@@ -64,7 +65,9 @@ export function queueUnresolvedBattleEntries(before: GameState, after: GameState
       if (!after.players[playerId].battle.some((c) => c.instanceId === id) && !enterHandled(after, "enter_destroy", id)) continue;
       if (enterHandled(after, "enter_effects", id) || next.effectEnteredBattleQueue?.some((e) => e.instanceId === id)) continue;
       const deferred = next.deferredBattleEntry;
-      if (deferred?.instanceId === id && deferred.resumeEnterBattle) continue;
+      // 進入の途中のユニットがモーフで置き換わったとき、残りの進入（deferredBattleEntry）は新しいユニットに引き継がれているが、置き換えで
+      // 出たことの「出たとき」は別に、反応の中で発動する（RS-284 ホワイトスワン自身の置き換え等）。
+      if (deferred?.instanceId === id && deferred.resumeEnterBattle && !heldByRushReaction(next, deferred)) continue;
       const battle = next.players[playerId].battle;
       const at = battle.findIndex((c) => c.instanceId === id);
       const left = at < 0 ? [] : battle.slice(0, at).filter((c) => c.instanceId !== battle[at]!.mountedOnInstanceId);
@@ -116,13 +119,19 @@ export function drainEffectEnteredBattle(state: GameState, isBlocked: (s: GameSt
       .filter((c): c is NonNullable<typeof c> => !!c);
     // 出した側のユニットの「アタック／ストライク」の確認（pendingBattleEntry。RK-139 の RC 等）は、効果の処理の後に残る窓なので、
     // 「出たとき」の効果の処理の間だけ外して、終わったら戻す。
+    // 出した側のユニットの「出たとき」の選択の途中（deferredBattleEntry。RS-284【スワンウィング】で出た敵軍ユニットへのモーフ等）も同じく外す。
+    // 残したままだとイベントの解決が始まる前に止まり（events/blocking.ts）、「出たとき」の効果が1つも発動せずに終わっていた
+    // （2027-01-02 報告 ?s=9LdbWAQ4: モーフで出たキバの【ダークネスムーンブレイク】と RK-239 ウエイクアップ！が開かなかった）。
     const heldEntry = next.pendingBattleEntry;
-    const outcome = emitUnitEnteredBattleEffects(heldEntry ? { ...next, pendingBattleEntry: undefined } : next, entry!.playerId, card, battlePositionAfterMove(before), {
+    const heldDeferred = next.deferredBattleEntry;
+    const emitFrom = heldEntry || heldDeferred ? { ...next, pendingBattleEntry: undefined, deferredBattleEntry: undefined } : next;
+    const outcome = emitUnitEnteredBattleEffects(emitFrom, entry!.playerId, card, battlePositionAfterMove(before), {
       battleBeforeEnter: before,
       ...(entry!.resumeFrom ? { resumeFrom: entry!.resumeFrom } : {}),
     });
     let after: GameState = { ...outcome.state, log: outcome.logs.length > 0 ? [...outcome.state.log, ...outcome.logs] : outcome.state.log };
     if (heldEntry && !after.pendingBattleEntry) after = { ...after, pendingBattleEntry: heldEntry };
+    if (heldDeferred && !after.deferredBattleEntry) after = { ...after, deferredBattleEntry: heldDeferred };
     if (after.pendingEffectChoice && outcome.enterResumeFrom) {
       // 残りの「出たとき」の効果は、開いた選択が終わってから再開する。
       after = {

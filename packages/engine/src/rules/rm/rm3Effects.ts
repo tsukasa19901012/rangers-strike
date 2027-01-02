@@ -16,7 +16,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingBattle, PendingEffectChoice, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { cardName, effectiveBp, effectiveCommandCategories, getDefinition, unitEffectiveCategories, unitOnlySize, unitSizeOf } from "../../core/catalog";
-import { opponent, turnPlayerOf } from "../../core/helpers";
+import { opponent, turnPlayerOf, effectRushBlocks } from "../../core/helpers";
 import { sameCardName } from "../../core/cardNames";
 import { cardNotSelectableByOpponent } from "../../keywords/effectTargetability";
 import { breakerBlocksEffectTarget, cardHasBattleKeyword, prepareWingUnitReturnedToRush } from "../../keywords/battleKeywords";
@@ -648,7 +648,7 @@ function hasOtherBlocking(state: GameState): boolean {
     state.pendingZordSetup ||
     state.pendingDamagePayment ||
     state.pendingScry ||
-    state.pendingEffectRush
+    effectRushBlocks(state)
   );
 }
 

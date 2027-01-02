@@ -55,6 +55,7 @@ import {
   simpleSkipXg2,
   xg2Hook,
 } from "./xg2Core";
+import { discardStackOf, entersHeldInPlaceOf } from "../replacement";
 
 // ---------------------------------------------------------------------------
 // 共通
@@ -374,7 +375,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
   if (!op || !replacement || !paid) return null;
   const entering: CardInstance = {
     ...stripForZone(replacement),
-    commandHeld: morph.commandHeld,
+    commandHeld: entersHeldInPlaceOf(state, morph, replacement) || undefined,
     mothershipHold: morph.mothershipHold,
     registerHeld: morph.registerHeld,
     mountedOnInstanceId: morph.mountedOnInstanceId,
@@ -391,6 +392,7 @@ export function xg2MorphSwapFromStack(state: GameState, defenderId: PlayerId, mo
       c.instanceId === op.instanceId ? { ...c, stackedCards: (c.stackedCards ?? []).map((s) => (s.instanceId === replacementInstanceId ? stripForZone(morph) : s)) } : c,
     ),
   }));
+  next = patchPlayer(next, defenderId, (p) => discardStackOf(p, morph));
   const swapEntry = <T extends { instanceId: string } | undefined>(entry: T): T =>
     entry && entry.instanceId === morphUnitInstanceId ? ({ ...entry, instanceId: replacementInstanceId } as T) : entry;
   next = { ...next, pendingBattleEntry: swapEntry(next.pendingBattleEntry), deferredBattleEntry: swapEntry(next.deferredBattleEntry) };

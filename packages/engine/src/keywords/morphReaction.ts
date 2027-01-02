@@ -5,10 +5,11 @@ import type { CardInstance, GameState, PendingMorph, PlayerId, PlayerState } fro
 import { effectiveBp, getDefinition } from "../core/catalog";
 import { updatePlayer } from "../core/helpers";
 import { buildMorphSwapLog } from "../log/morphSwapLog";
-import { hasPendingPromptBlockingEffectRush, markFieldEntryHandled } from "../events/emitUnitRushed";
+import { hasPendingPromptBlockingEffectRush, holdQueuedRushTriggers, markFieldEntryHandled } from "../events/emitUnitRushed";
 import { drainEffectEnteredBattle, queueUnresolvedBattleEntries } from "../rules/effectEnteredBattle";
 import { openEffectChoice } from "../rules/pendingChoices";
 import { openRushCounterWindow } from "../rules/rushEffects";
+import { openSpecialExtinguisherFor } from "../rules/legend1/set6NamedEffects348";
 import { listUsableRushCounters } from "../rules/operationCounters";
 import { cardHasKeyword } from "./cardKeywords";
 import { rushedCardIsVehicle } from "../rules/unitNow";
@@ -29,6 +30,7 @@ import { markRushedThisTurn } from "../rules/turnModifiers";
 import { payEntryInPlaceOf } from "../rules/battleEntryInPlace";
 import { rk16HoldForDiscardMorph } from "../rules/rk/rk16Fields";
 import { xg2MorphSwapFromStack } from "../rules/xg2/xg2Effects";
+import { discardStackOf, entersHeldInPlaceOf } from "../rules/replacement";
 
 type FieldZone = "rush" | "battle";
 
@@ -103,10 +105,10 @@ function inheritZoneState(replaced: CardInstance, leaving: CardInstance): CardIn
   return next;
 }
 
-function inheritFieldState(from: CardInstance, to: CardInstance): CardInstance {
+function inheritFieldState(state: GameState, from: CardInstance, to: CardInstance): CardInstance {
   return {
     ...to,
-    commandHeld: from.commandHeld,
+    commandHeld: entersHeldInPlaceOf(state, from, to) || undefined,
     mothershipHold: from.mothershipHold,
     registerHeld: from.registerHeld,
     mountedOnInstanceId: from.mountedOnInstanceId,
@@ -152,18 +154,19 @@ export function applyMorphSwap(
   if (!paid || !replacementFound) return { error: "invalid_target" };
 
   // 置き換えは位置と状態を入れ替える（バトルエリアの並び順も変えない）。ルール: R-KW-MORPH-02, R-REPL-04
-  const entering = inheritFieldState(morphFound.card, replacementFound.card);
+  const entering = inheritFieldState(state, morphFound.card, replacementFound.card);
   const leaving = inheritZoneState(replacementFound.card, morphFound.card);
 
   const fieldCards = [...player[morphFound.zone]];
   fieldCards[morphFound.index] = entering;
   const zoneCards = [...player[replacementFound.zone]];
   zoneCards[replacementFound.index] = leaving;
-  const nextPlayer: PlayerState = {
+  // モーフ持ちユニットに重ねていたカードは、一緒にエリアを離れて捨札になる（以前はどのゾーンにも置かれずに消えていた。2027-01-02）。
+  const nextPlayer: PlayerState = discardStackOf({
     ...player,
     [morphFound.zone]: fieldCards,
     [replacementFound.zone]: zoneCards,
-  };
+  }, morphFound.card);
   // 出たばかりのモーフ持ちユニットの進入の行動（アタック・ストライク）は、置き換えたユニットが引き継ぐ（atwiki/page-1365 Q1）。
   const swapEntry = <T extends { instanceId: string } | undefined>(entry: T): T =>
     entry && entry.instanceId === morphUnitInstanceId ? ({ ...entry, instanceId: replacementInstanceId } as T) : entry;
@@ -385,61 +388,70 @@ export function resolveMorphReplacementChoice(
     return { error: "no_pending_morph" };
   }
 
-  const swap = applyMorphSwap(
-    state,
-    defenderId,
-    morphPending.activeMorphUnitInstanceId,
-    replacementInstanceId,
-  );
+  const morphUnitInstanceId = morphPending.activeMorphUnitInstanceId;
+  const swap = applyMorphSwap(holdQueuedRushTriggers(state), defenderId, morphUnitInstanceId, replacementInstanceId);
   if ("error" in swap) return swap;
   const resolvedPending: PendingMorph = { ...morphPending, morphResolved: true };
 
+  const swapped: GameState = { ...swap.state, pendingEffectChoice: undefined, pendingMorph: undefined };
+  const continuation: MorphContinuation = {
+    pending: resolvedPending,
+    usedMorphUnitInstanceId: morphUnitInstanceId,
+    enteredInstanceId: replacementInstanceId,
+    passiveDone: !findMorphUnit(swapped.players[defenderId], replacementInstanceId),
+    ...(state.deferredMorphContinuation ? { outer: state.deferredMorphContinuation } : {}),
+  };
+  // RS-385【特殊消化弾】: コマンドゾーンにホールド状態で置くのを「かわりに」リリース状態にするかは、置くときに決める。出たユニットの
+  // 効果（ホールドするコマンドを選ぶ RK-239 ウエイクアップ！×RK-170 の太字部分等）はその後（2027-01-02 報告 ?s=9LdbWAQ4）。
+  const asked = openSpecialExtinguisherFor({ ...swapped, activePlayer: resolvedPending.phasePlayerId }, defenderId, morphUnitInstanceId);
+  if (asked) return { state: { ...asked, deferredMorphContinuation: { ...continuation, entryWaiting: true } }, log: swap.log };
+
+  const entered = runMorphEntry(swapped, continuation);
+  const next = hasPendingPromptBlockingEffectRush(entered.state) ? entered.state : resumeMorphAfterEntry(entered.state, continuation);
+  return { state: next, log: swap.log, extraLogs: entered.logs.length > 0 ? entered.logs : undefined };
+}
+
+type MorphContinuation = NonNullable<GameState["deferredMorphContinuation"]>;
+
+/**
+ * モーフで置き換えて出たユニットの「ラッシュしたとき」と「バトルエリアに出たとき」を始める。この間もモーフの途中なので、
+ * deferredMorphContinuation を付けておく（効果でその場でラッシュされたユニットの処理が、先に積まれたユニットの処理まで進めない）。
+ */
+function runMorphEntry(state: GameState, continuation: MorphContinuation): { state: GameState; logs: string[] } {
+  const { phasePlayerId, defenderPlayerId: ownerId } = continuation.pending;
+  const enteredId = continuation.enteredInstanceId;
   // ルール: R-REPL-04 — 置き換えでエリアに出る方はラッシュに含まれる（atwiki/page-1413「置き換えでエリアに出ることはラッシュに含まれる。
   // ラッシュしたときに発動する効果は当然発生する」、atwiki/page-1294 A2「コマンドゾーンからラッシュされるカード」）。
   // 出たユニットは置き換えたモーフ持ちユニットのいた場所（ラッシュエリアかバトルエリア）にいる。
   // 「ラッシュしたとき」→ 他のカードの「ラッシュされたとき」（RK-160 シザーズジャガー等。faq-rider-2 RK-160 Q2）→ 残りのモーフ・カウンター窓の順。
-  let nextState: GameState = { ...swap.state, pendingEffectChoice: undefined, pendingMorph: undefined };
-  const extraLogs: string[] = [];
-  const entered = findMorphUnit(nextState.players[defenderId], replacementInstanceId);
-  if (entered) {
-    // 置き換えを選んだ側が手番になっているので、ターンの持ち主に戻してから発動させる。戻さないと「自軍ラッシュフェイズ中」「敵軍ラッシュフェイズ中」
-    // 「自軍バトルフェイズ中」の条件が逆になる（2026-12-29 報告の横展開: XG2-063【鬼幻術・鬼火】が反応せず、RK-236・RS-433 が逆の番で発動した）。
-    // 「※これはラッシュしたターンにバトルエリアに出られない」等のため、ラッシュした記録も付ける（R-RUSH-01）。
-    nextState = {
-      ...nextState,
-      ...updatePlayer(nextState, defenderId, markRushedThisTurn(nextState.players[defenderId], replacementInstanceId)),
-      activePlayer: morphPending.phasePlayerId,
-    };
-    // カウンターの条件は「ラッシュされた時点」の BP で見る（出たユニットの「ラッシュしたとき」の BP 修正より前。atwiki/page-198 Q6）。
-    nextState = { ...nextState, rushedBpSnapshot: { instanceId: replacementInstanceId, bp: effectiveBp(nextState, defenderId, entered.card) } };
-    const rushEffects = applyOnRushUnitEffects(
-      nextState,
-      defenderId,
-      replacementInstanceId,
-      morphPending.phasePlayerId,
-      entered.zone,
-      // モーフで出るのはコマンドゾーン・パワーゾーンのカードで、手札からのラッシュでも、コマンドをホールドしたラッシュでもない。
-      // 「手札からラッシュしたとき」（XG7-049【分身体】等）や「自軍コマンドをホールドして…ラッシュしたとき」（RS-296【編隊出撃】）は発動しない。
-      { viaEffect: true },
-    );
-    nextState = rushEffects.state;
-    extraLogs.push(...rushEffects.logs);
-    // XG1-046【Vジェット】: ライドしているユニットがモーフで置き換えられたとき（rules/xg1/xg1cEffects.ts）。
-    nextState = xg1cOnMorphSwap(nextState, defenderId, replacementInstanceId, morphPending.phasePlayerId);
-    // R-REPL-04・R-TIME-08: バトルエリアで置き換わったら「バトルエリアに出たとき」も、残りのモーフ・カウンターの窓より先に発動する。
-    if (entered.zone === "battle") nextState = resolveBattleEntriesBeforeWindows(queueUnresolvedBattleEntries(state, nextState), morphPending.phasePlayerId);
-  }
-  const continuation = {
-    pending: resolvedPending,
-    usedMorphUnitInstanceId: morphPending.activeMorphUnitInstanceId,
-    enteredInstanceId: replacementInstanceId,
-    passiveDone: !entered,
+  const entered = findMorphUnit(state.players[ownerId], enteredId);
+  if (!entered) return { state: { ...state, deferredMorphContinuation: continuation }, logs: [] };
+  // 置き換えを選んだ側が手番になっているので、ターンの持ち主に戻してから発動させる。戻さないと「自軍ラッシュフェイズ中」「敵軍ラッシュフェイズ中」
+  // 「自軍バトルフェイズ中」の条件が逆になる（2026-12-29 報告の横展開: XG2-063【鬼幻術・鬼火】が反応せず、RK-236・RS-433 が逆の番で発動した）。
+  // 「※これはラッシュしたターンにバトルエリアに出られない」等のため、ラッシュした記録も付ける（R-RUSH-01）。
+  let next: GameState = {
+    ...state,
+    ...updatePlayer(state, ownerId, markRushedThisTurn(state.players[ownerId], enteredId)),
+    activePlayer: phasePlayerId,
+    deferredMorphContinuation: continuation,
   };
-  const next = hasPendingPromptBlockingEffectRush(nextState)
-    ? { ...nextState, deferredMorphContinuation: continuation }
-    : resumeMorphAfterEntry(nextState, continuation);
+  // カウンターの条件は「ラッシュされた時点」の BP で見る（出たユニットの「ラッシュしたとき」の BP 修正より前。atwiki/page-198 Q6）。
+  next = { ...next, rushedBpSnapshot: { instanceId: enteredId, bp: effectiveBp(next, ownerId, entered.card) } };
+  // モーフで出るのはコマンドゾーン・パワーゾーンのカードで、手札からのラッシュでも、コマンドをホールドしたラッシュでもない。
+  // 「手札からラッシュしたとき」（XG7-049【分身体】等）や「自軍コマンドをホールドして…ラッシュしたとき」（RS-296【編隊出撃】）は発動しない。
+  const rushEffects = applyOnRushUnitEffects(next, ownerId, enteredId, phasePlayerId, entered.zone, { viaEffect: true });
+  next = rushEffects.state;
+  // XG1-046【Vジェット】: ライドしているユニットがモーフで置き換えられたとき（rules/xg1/xg1cEffects.ts）。
+  next = xg1cOnMorphSwap(next, ownerId, enteredId, phasePlayerId);
+  // R-REPL-04・R-TIME-08: バトルエリアで置き換わったら「バトルエリアに出たとき」も、残りのモーフ・カウンターの窓より先に発動する。
+  if (entered.zone === "battle") next = resolveBattleEntriesBeforeWindows(queueUnresolvedBattleEntries(withoutInBattle(state, ownerId, enteredId), next), phasePlayerId);
+  return { state: next, logs: rushEffects.logs };
+}
 
-  return { state: next, log: swap.log, extraLogs: extraLogs.length > 0 ? extraLogs : undefined };
+/** 出たユニットがまだバトルエリアにいなかったときの状態（「出た」ユニットを前後の比較で数えるため）。 */
+function withoutInBattle(state: GameState, ownerId: PlayerId, instanceId: string): GameState {
+  const owner = state.players[ownerId];
+  return { ...state, ...updatePlayer(state, ownerId, { ...owner, battle: owner.battle.filter((c) => c.instanceId !== instanceId) }) };
 }
 
 /** 待っている「バトルエリアに出たとき」を、次の「ラッシュされたとき」の窓を開く前に発動させる。 */
@@ -456,12 +468,19 @@ function resolveBattleEntriesBeforeWindows(state: GameState, turnPlayerId: Playe
  */
 export function resumeMorphAfterEntry(
   state: GameState,
-  continuation: NonNullable<GameState["deferredMorphContinuation"]>,
+  given: MorphContinuation,
 ): GameState {
+  let continuation = given;
+  if (continuation.entryWaiting) {
+    const { entryWaiting: _done, ...rest } = continuation;
+    continuation = rest;
+    const started = runMorphEntry(state, continuation);
+    state = started.logs.length > 0 ? { ...started.state, log: [...started.state.log, ...started.logs] } : started.state;
+  }
   const entered = resolveBattleEntriesBeforeWindows(state, continuation.pending.phasePlayerId);
   if (hasPendingPromptBlockingEffectRush(entered)) return { ...entered, deferredMorphContinuation: continuation };
   const { pending } = continuation;
-  let next: GameState = { ...entered, deferredMorphContinuation: undefined, activePlayer: pending.phasePlayerId };
+  let next: GameState = { ...entered, deferredMorphContinuation: continuation, activePlayer: pending.phasePlayerId };
   if (!continuation.passiveDone) {
     const passive = applyPassiveRushTriggers(next, pending.defenderPlayerId, continuation.enteredInstanceId, pending.phasePlayerId);
     next = passive.logs.length > 0 ? { ...passive.state, log: [...passive.state.log, ...passive.logs] } : passive.state;
@@ -484,5 +503,5 @@ export function resumeMorphAfterEntry(
       return { ...opened, deferredMorphContinuation: { ...continuation, passiveDone: true, counterDone: true } };
     }
   }
-  return continueMorphAfterReplacement(next, pending, continuation.usedMorphUnitInstanceId);
+  return continueMorphAfterReplacement({ ...next, deferredMorphContinuation: continuation.outer }, pending, continuation.usedMorphUnitInstanceId);
 }

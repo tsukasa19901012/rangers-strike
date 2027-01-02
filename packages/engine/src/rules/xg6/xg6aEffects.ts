@@ -576,7 +576,7 @@ CHOICE_CONFIRMERS[SHOWTIME] = (state, playerId) => {
   next = patchPlayer(paid, playerId, (p) => ({
     ...p,
     hand: [...p.hand.filter((c) => c.instanceId !== kaiserId), stripForZone(defender)],
-    battle: replaceInArea(p.battle, defenderId, kaiser, "unit").map((c) => (c.instanceId === kaiserId ? { ...c, rushedThisTurn: true } : c)),
+    battle: replaceInArea(state, p.battle, defenderId, kaiser, "unit").map((c) => (c.instanceId === kaiserId ? { ...c, rushedThisTurn: true } : c)),
     discard: [...p.discard, ...(defender.stackedCards ?? []).map(stripForZone)],
   }));
   next = patchDeferredAttack(next, (b) => ({ ...b, defenderInstanceId: kaiserId }));

@@ -1,3 +1,4 @@
+import { effectRushBlocks } from "../../core/helpers";
 import { canRushFromCurrentZone } from "../rushFromHandOnly";
 import { breakerBlocksSameNameRush } from "../../keywords/battleKeywords";
 /**
@@ -543,7 +544,7 @@ AFTER_ACTION_HOOKS.push((before, after) => {
     for (let i = 0; i < n; i++) {
       const ids = next.players[pid].hand.filter((c) => defOf(next, c.cardId)?.type === "unit" && printedFeatures(next, c.cardId).includes("恐竜")).map((c) => c.instanceId);
       const ok = filterEffectRushCandidates(next, pid, "hand", ids, true, true);
-      if (ok.length === 0 || next.pendingEffectRush) continue;
+      if (ok.length === 0 || effectRushBlocks(next)) continue;
       next = startEffectRush(next, {
         playerId: pid,
         phasePlayerId: pid,

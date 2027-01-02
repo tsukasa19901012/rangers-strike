@@ -38,6 +38,7 @@ import { redRacerPowerCostBonus } from "../core/power";
 import {
   finalizeEffectRush,
   hasPendingPromptBlockingEffectRush,
+  heldByRushReaction,
 } from "../events/emitUnitRushed";
 import { rushAdditionalConditionApplies } from "./bkOperationTurnRules";
 import { promoteDeferredBattleEntry } from "./battleEntry";
@@ -545,6 +546,7 @@ export function startEffectRush(state: GameState, input: StartEffectRushInput): 
     blockBattleEntryThisTurn: input.blockBattleEntryThisTurn,
     ...(input.forced ? { forced: true } : {}),
     ...(input.mountOnInstanceId ? { mountOnInstanceId: input.mountOnInstanceId } : {}),
+    ...(state.pendingEffectRush ? { outer: state.pendingEffectRush } : {}),
     queue: [],
   };
 
@@ -558,6 +560,21 @@ export function startEffectRush(state: GameState, input: StartEffectRushInput): 
   return openPickChoice(
     { ...state, pendingEffectRush: { ...base, picking: { candidates, remaining: input.maxCount } } },
   );
+}
+
+/**
+ * 「すべて出す」効果（RS-284【スワンウィング】）: 出す順が決まったカードを1体ずつ出す。1体のラッシュへの反応が終わるまで、次のカードは
+ * 元のゾーンに残る。順番が来たときに元のゾーンに無いカード・出せないカードは飛ばす（R-RUSH-23）。
+ */
+export function rushInOrder(
+  state: GameState,
+  input: Pick<PendingEffectRush, "playerId" | "phasePlayerId" | "effectId" | "sourceCardId" | "sourceInstanceId" | "fromZone">,
+  orderedIds: string[],
+): GameState {
+  return continuePendingEffectRush({
+    ...state,
+    pendingEffectRush: { ...input, requireConditions: false, ...(state.pendingEffectRush ? { outer: state.pendingEffectRush } : {}), queue: orderedIds },
+  });
 }
 
 function openChoice(state: GameState, choice: Omit<PendingEffectChoice, "phasePlayerId" | "playerId">): GameState {
@@ -607,9 +624,9 @@ function closeChoice(state: GameState): GameState {
 function finishEffectRush(state: GameState): GameState {
   const resume = state.pendingEffectRush?.resumeChoice;
   const triggers = state.pendingEffectRush?.resumeTriggers ?? [];
-  const closed = withPending(state, undefined);
+  const closed = withPending(state, state.pendingEffectRush?.outer);
   const done = triggers.length > 0 ? { ...closed, effectRushTriggerQueue: [...triggers, ...(closed.effectRushTriggerQueue ?? [])] } : closed;
-  if (!resume) return promoteDeferredBattleEntry(done);
+  if (!resume) return done.pendingEffectRush ? done : promoteDeferredBattleEntry(done);
   if (done.pendingEffectChoice) return { ...done, pendingEffectChoice: appendResumeChoice(done.pendingEffectChoice, resume) };
   return openEffectChoice(done, resume);
 }
@@ -622,7 +639,7 @@ export function cancelEffectRushFrom(state: GameState, source: Pick<PendingEffec
   const rush = state.pendingEffectRush;
   if (!rush || rush.sourceCardId !== source.sourceCardId || rush.sourceInstanceId !== source.sourceInstanceId) return { state };
   const triggers = rush.resumeTriggers ?? [];
-  const closed = withPending(state, undefined);
+  const closed = withPending(state, rush.outer);
   return {
     state: triggers.length > 0 ? { ...closed, effectRushTriggerQueue: [...triggers, ...(closed.effectRushTriggerQueue ?? [])] } : closed,
     resumeChoice: rush.resumeChoice,
@@ -657,7 +674,7 @@ function placeUnit(state: GameState, instanceId: string, executedCondition = fal
   if (pending.blockBattleEntryThisTurn) nextOwner = markBattleBlocked(nextOwner, instanceId);
   // RS-558【鍵の持ち主の願い】: 「追加条件は満たすこと」の効果のラッシュで追加条件を実行したか（ドローは events/emitUnitRushed.ts）。
   nextOwner = executedCondition ? markZordConditionExecuted(nextOwner, instanceId) : clearZordConditionExecuted(nextOwner, instanceId);
-  const placed = { ...state, ...updatePlayer(state, pending.playerId, nextOwner) };
+  const placed = { ...state, ...updatePlayer(state, pending.playerId, nextOwner), pendingEffectRush: { ...pending, reacting: true as const } };
   // ルール: R-RUSH-24 — 「このとき出したユニットの効果は発動しない」（RS-371【マスキーリボン】等）なら自身の効果を止める。
   const result = finalizeEffectRush(placed, pending.playerId, [instanceId], pending.phasePlayerId, {
     silent: suppressesDeployedUnitEffects(pending),
@@ -1014,7 +1031,7 @@ export function continuePendingEffectRush(state: GameState): GameState {
       next = settleIcyPhantoms(next);
     }
     if (!pending) return next;
-    if (pending.picking || pending.current) return next;
+    if (pending.picking || pending.current || heldByRushReaction(next, pending)) return next;
     if (hasPendingPromptBlockingEffectRush(next)) return next;
     if (pending.queue.length === 0) {
       // 「バトルエリアに出たとき」の効果（パーツキャリアー等）から来た場合、保留していた
@@ -1022,7 +1039,7 @@ export function continuePendingEffectRush(state: GameState): GameState {
       return finishEffectRush(next);
     }
     const [head, ...rest] = pending.queue;
-    next = withPending(next, { ...pending, queue: rest });
+    next = withPending(next, { ...pending, queue: rest, reacting: undefined });
     const owner = next.players[pending.playerId];
     const found = findInZone(owner, pending.fromZone, head!);
     if (!found) continue;

@@ -106,7 +106,7 @@ function swapFieldWith(state: GameState, playerId: PlayerId, fieldId: string, ot
     return discardStackOf(
       {
         ...p,
-        [zone]: replaceInArea(p[zone], fieldId, other, defOf(state, other.cardId)?.type === "vehicle" ? "vehicle" : "unit"),
+        [zone]: replaceInArea(state, p[zone], fieldId, other, defOf(state, other.cardId)?.type === "vehicle" ? "vehicle" : "unit"),
         [from]: p[from].map((c) => (c.instanceId === otherId ? placedSelf : c)),
       },
       self,

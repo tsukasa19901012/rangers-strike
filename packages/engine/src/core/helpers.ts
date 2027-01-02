@@ -1,6 +1,14 @@
 import { recordPlayerUpdate } from "../log/effectScope";
 import type { CardInstance, GameState, PendingRush, PlayerId, PlayerState } from "../types/game";
 
+/**
+ * 1体ずつ出す効果ラッシュの途中で、ほかの選択を開けないか（出すカードや素材を選んでいる途中）。出したユニットへの反応を処理している間は開く
+ * （1体への反応をすべて終えてから次を出す。R-RUSH-23・R-TIME-04）。
+ */
+export function effectRushBlocks(state: Pick<GameState, "pendingEffectRush">): boolean {
+  return !!state.pendingEffectRush && !state.pendingEffectRush.reacting;
+}
+
 export function opponent(playerId: PlayerId): PlayerId {
   return playerId === "player1" ? "player2" : "player1";
 }

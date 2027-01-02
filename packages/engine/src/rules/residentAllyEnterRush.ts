@@ -6,6 +6,7 @@
  * 特徴は効果で追加されたものも含めて見る（rules/addedFeatures の unitFeatures）。発動は任意（見送れる）。
  * 手札から出すのは効果によるラッシュ（R-RUSH-20: 必要パワー・追加条件・ホールドは不要。R-RUSH-22: 「ラッシュしたとき」は誘発する）。
  */
+import { effectRushBlocks } from "../core/helpers";
 import type { Category } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PlayerId } from "../types/game";
 import { cardCategories, getDefinition, parsePowerCost, unitSizeOf } from "../core/catalog";
@@ -50,7 +51,7 @@ export function tryResidentRushOnAllyEnterBattle(
   entering: CardInstance,
 ): GameState {
   if (state.phase !== "battle" || state.activePlayer !== playerId) return state;
-  if (state.pendingEffectChoice || state.pendingEffectRush) return state;
+  if (state.pendingEffectChoice || effectRushBlocks(state)) return state;
   const enteringDef = getDefinition(state.definitions, entering.cardId);
   if (enteringDef?.type !== "unit") return state;
   const player = state.players[playerId];

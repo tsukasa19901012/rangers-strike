@@ -1081,7 +1081,7 @@ export type PendingEffectChoice = {
   selectCount?: number;
   /**
    * 選んだ順で結果が変わる「N枚（体）まで選ぶ」選択（RS-108 出す順番・RK-087 出す順番と並べ替え・SK-004 重ねる順・XG1-078
-   * 1体目と2体目・RS-397 並べ替え・RS-284 処理の順・XG5-061 出す順番）。GUI のチェック式の窓は、チェックのかわりに選んだ順の番号を
+   * 1体目と2体目・RS-397 並べ替え・RS-284 出す順・XG5-061 出す順番）。GUI のチェック式の窓は、チェックのかわりに選んだ順の番号を
    * 付ける（山札に戻す順番の窓と同じ見た目。2026-11-21）。全部を並べる窓で残りが1枚になると、その1枚に最後の番号が自動で付く（2026-12-16）。
    */
   orderedPicks?: boolean;
@@ -1403,6 +1403,8 @@ export type PendingBattleEntry = {
   phasePlayerId: PlayerId;
   /** コンボ選択解決後の残りバトル進入ステップ。 */
   resumeEnterBattle?: EnterBattleResume;
+  /** 進入の途中で始まったラッシュへの反応が終わるまで進めない印（EffectRushTrigger と同じ。events/emitUnitRushed.ts）。 */
+  afterReactionDepth?: number;
   /** RS-451: 可能ならこのユニットへアタックする。 */
   requiredDefenderInstanceId?: string;
   /** ライドオフするかしないかを選び終えた（並び順が確定した）。もう一度ライドオフの選択を開かない。 */
@@ -1708,6 +1710,11 @@ export type GameState = {
    */
   bpZeroRuleDestroyIds?: string[];
   /**
+   * カメンライド・メモリチェンジの置き換えの直後に RS-385【特殊消化弾】を尋ねていて、出したユニットの RC の効果をまだ発動していない
+   * （rules/swapRideOff.ts）。
+   */
+  deferredSwapRideOff?: { playerId: PlayerId; instanceId: string };
+  /**
    * モーフで出たユニットの「ラッシュしたとき」（または他のカードの「ラッシュされたとき」）の選択待ちのため、まだ続けていない
    * モーフの処理（残りのモーフ・「ラッシュされたとき」の誘発・カウンター窓）。選択がすべて終わった時点で続ける
    * （R-REPL-04「エリアに出る方はラッシュに含まれる」。keywords/morphReaction.ts resumeMorphAfterEntry）。
@@ -1716,15 +1723,28 @@ export type GameState = {
     pending: PendingMorph;
     usedMorphUnitInstanceId: string;
     enteredInstanceId: string;
+    /**
+     * 置き換えた直後の RS-385【特殊消化弾】（コマンドゾーンに置くときの「かわりにリリース状態で」）を尋ねていて、出たユニットの
+     * 「ラッシュしたとき」「バトルエリアに出たとき」をまだ始めていない。
+     */
+    entryWaiting?: boolean;
     passiveDone: boolean;
     /** モーフで出たユニットへの「ラッシュされたとき」のカウンターの窓を開いた（R-TIME-04）。 */
     counterDone?: boolean;
+    /** この続きの後に続ける、外側のモーフの続き（モーフで出たユニットの効果で敵軍ユニットがラッシュされ、それにもモーフしたとき）。 */
+    outer?: NonNullable<GameState["deferredMorphContinuation"]>;
   };
   /**
    * 「ラッシュしたとき」の効果の解決（選択）待ちのため、まだ開いていない「ラッシュされたとき」の反応
    * （モーフ・カウンター）。選択がすべて終わった時点で開く（R-TIME-01, R-KW-MORPH-01）。
    */
-  deferredRushReaction?: { rusherPlayerId: PlayerId; rushedInstanceId: string; phasePlayerId: PlayerId };
+  deferredRushReaction?: {
+    rusherPlayerId: PlayerId;
+    rushedInstanceId: string;
+    phasePlayerId: PlayerId;
+    /** この窓の後に開く、外側のラッシュの窓（「ラッシュされたとき」の効果で別のユニットがラッシュされたとき）。 */
+    outer?: NonNullable<GameState["deferredRushReaction"]>;
+  };
   /**
    * 「※これはラッシュするとき可能ならバトルエリアに置く」（RS-090 レッドレーサー・XG4-037 牛折神）の自動進入のうち、
    * ラッシュしたときの効果の選択・支払い・窓などの操作待ちがあってまだ行っていないもの。操作待ちがすべて終わった時点で行う
@@ -1973,6 +1993,12 @@ export type EffectRushTrigger = {
    */
   battleEntry?: boolean;
   /**
+   * 前にラッシュされたユニットへの反応（モーフの続き deferredMorphContinuation・「ラッシュされたとき」の続き deferredRushReaction）が
+   * 終わるまで待つ。数は、待っている反応の入れ子がこの深さ以下に戻ったら処理してよいこと（events/emitUnitRushed.ts
+   * holdQueuedRushTriggers）。その反応の中で新しくラッシュされたユニットの分には付かない。
+   */
+  afterReactionDepth?: number;
+  /**
    * ラッシュしたユニット自身の「ラッシュしたとき」の選択が済んでから処理する、他のカードの「ラッシュしたとき」
    * （RS-433 ネコマル等。rules/onRushUnitEffects.ts runDeferredOtherRushSteps）。
    */
@@ -1993,6 +2019,15 @@ export type PendingEffectRush = {
   resumeChoice?: PendingEffectChoice;
   /** 効果ラッシュを終えたら続ける「ラッシュしたとき」（2枚目の RS-180 ライドラプター。rules/onRushUnitEffects.ts）。 */
   resumeTriggers?: EffectRushTrigger[];
+  /** 先に出したユニットのラッシュへの反応（モーフ等）が終わるまで進めないときの印（EffectRushTrigger と同じ。events/emitUnitRushed.ts）。 */
+  afterReactionDepth?: number;
+  /**
+   * 出したユニットへの反応（「ラッシュしたとき」「ラッシュされたとき」等）を処理している間の印。ほかの効果は、次のユニットを出すまで待たずに
+   * いま処理する（core/helpers.ts effectRushBlocks）。次のカードに進むときに外す。
+   */
+  reacting?: true;
+  /** 反応の中で始まった効果ラッシュのとき、その外側で待っている効果ラッシュ。終えたら戻る。 */
+  outer?: PendingEffectRush;
   /** 出すユニットの持ち主。 */
   playerId: PlayerId;
   phasePlayerId: PlayerId;

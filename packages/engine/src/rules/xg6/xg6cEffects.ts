@@ -134,7 +134,7 @@ function replaceFromHand(state: GameState, playerId: PlayerId, selfId: string, p
   state = paid;
   const index = state.players[playerId][zone].findIndex((c) => c.instanceId === selfId);
   // 状態・ライドを引き継ぐ（R-REPL-04）。
-  const entered = enterInPlaceOf(state.players[playerId][zone][index]!, picked, "unit");
+  const entered = enterInPlaceOf(state, state.players[playerId][zone][index]!, picked, "unit");
   let next = patchPlayer(state, playerId, (p) => ({ ...p, hand: p.hand.filter((c) => c.instanceId !== pickedId) }));
   next = moveFieldUnit(next, playerId, selfId, phasePlayerId, "hand");
   return patchPlayer(next, playerId, (p) => {

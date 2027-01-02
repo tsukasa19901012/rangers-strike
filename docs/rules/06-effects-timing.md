@@ -40,6 +40,7 @@
 - Web: https://w.atwiki.jp/renst/pages/1828.html
 
 - 実装: ✅ モーフで出たユニットへの「ラッシュされたとき」のカウンターの窓を、元のラッシュへの残りのモーフ・カウンターの窓より先に開く（`keywords/morphReaction.ts` `resumeMorphAfterEntry`。2026-12-29 報告 ?s=PpAAhnZk: 敵軍ターン中のモーフで BP4000 の S ユニットを出しても RK-012 が使えなかった）。`atwiki/page-1828`「このタイミング中に別のBP4000以上のSユニットのラッシュが起きれば、新たにタイミングが発生するため、それに対しオルゴール時計を発動できる」。R-TIME-03 の制限は元のラッシュへの窓だけにかかる。テスト: cardSpec/rushedByReplacementCounter.test.ts、全カードは sweep/morphEnteredCounterAllCards.test.ts・sweep/rushCounterEveryRouteAllCards.test.ts
+- 実装（続けてラッシュされたユニット）: ✅ 1つの効果で複数のユニットがラッシュされたときは、1体ずつ、そのラッシュへの反応（モーフの置き換えと、出たユニットの効果を含む）をすべて終えてから次のユニットに進む（`events/emitUnitRushed.ts` `holdQueuedRushTriggers`・`nextRushTriggerIndex`）。反応の中でさらにラッシュされたユニット（RK-276【キョクギンジャンママ】など）は、先に処理してから元の反応に戻る（`deferredMorphContinuation.outer`・`deferredRushReaction.outer`・`pendingEffectRush.outer`）。1枚ずつ出す効果の残り（`pendingEffectRush`。RS-120 ゴーゴージャイロ【空輸搬送】など）と、途中のバトル進入の残り（`deferredBattleEntry`）も、反応が終わるまで進めない。全カードの確認: sweep/effectRushReactionsAllCards。
 
 #### R-TIME-05 1タイミングに複数発動可 [wiki] `web照合済(2026-10-10)`
 同一タイミングに同名カードを含め複数の効果を発動できる（2008年10月改正で「1タイミング1効果」ルールは廃止）。「1つのタイミングにつき1枚まで」と特記されたカードは例外。
@@ -246,7 +247,10 @@ A を行ってもよいタイミングであれば、A を実行できなくて�
 - ユニット同士: 場所だけが入れ替わり、状態はそれぞれのまま。ラッシュではない。
 - 出典: `atwiki/page-1413`「2枚のカードの配置を、ホールドやリリースの状態はそのままに置き換えること。（公式用語集ver1.0より）」、本文「置き換えでエリアに出ることはラッシュに含まれる」「ユニットの状態を維持しているので、入れ替わってもラッシュには含まれない」
 - Web: https://w.atwiki.jp/renst/pages/1413.html
-- 実装: ✅ モーフで出たユニットは、出たユニット自身の「ラッシュしたとき」→ 他のカードの「ラッシュされたとき」（RK-053・RK-160・RS-318 等）→ 残りのモーフ・カウンター窓の順に処理する（`keywords/morphReaction.ts` `resolveMorphReplacementChoice`・`resumeMorphAfterEntry`。選択待ちの間は `deferredMorphContinuation` に残す）。以前はモーフ持ちユニットが移動した後に探していたため、どちらも発動していなかった。バトルエリアで置き換わったときは「バトルエリアに出たとき」も、残りの窓より先に発動する（R-TIME-08）。テスト: rulesSpec/07-morph.test.ts「R-REPL-04 モーフで出たユニットはラッシュされた扱い」・cardSpec/enterBattleByReplacement.test.ts
+- コマンドゾーンのカードと置き換わったときは、置き換えられたユニットが、そこにあったコマンドのホールド／リリースの状態を引き継ぐ。2027-01-02 修正: カメンライド（XG2-077・XP-004）はいつもリリース状態で置いていた。ホールド状態で置くときの RS-385【特殊消化弾】は、置いたその場で、出したユニットの RC の効果より先に尋ねる（`rules/swapRideOff.ts`。メモリチェンジ XG6-036 も同じ）
+- 「※これはラッシュするとき、可能ならホールド状態で置く。」（RK-245 仮面ライダーキバ・RK-321 仮面ライダーサガ）のカードは、リリース状態の相手と置き換えてもホールド状態で出る（atwiki/page-1413、atwiki/page-876 カード評価〔非公式〕「置き換えた際にもラッシュ扱いになり、必ずホールドされた状態になってしまう」）。捨札・パワーゾーン等から効果で出るときも同じ（R-RUSH-01。`rules/rk/rk12Fields.ts` `rk12HoldOnRush`）。2027-01-02 修正。テスト: sweep/battleEntryInPlaceAllCards（置き換え方ごと）・sweep/heldOnRushAllCards（効果で出す全カード）・cardSpec/swapKeepsState.test.ts
+- 置き換えられたユニットに重ねていたカードは捨札になる。2027-01-02 修正: モーフ・カメンライドでは、どのゾーンにも置かれずに消えていた
+- 実装: ✅ モーフで出たユニットは、出たユニット自身の「ラッシュしたとき」→ 他のカードの「ラッシュされたとき」（RK-053・RK-160・RS-318 等）→ 残りのモーフ・カウンター窓の順に処理する（`keywords/morphReaction.ts` `resolveMorphReplacementChoice`・`resumeMorphAfterEntry`。選択待ちの間は `deferredMorphContinuation` に残す）。以前はモーフ持ちユニットが移動した後に探していたため、どちらも発動していなかった。バトルエリアで置き換わったときは「バトルエリアに出たとき」も、残りの窓より先に発動する（R-TIME-08）。テスト: rulesSpec/07-morph.test.ts「R-REPL-04 モーフで出たユニットはラッシュされた扱い」・cardSpec/enterBattleByReplacement.test.ts。✅ 修正（2027-01-02 報告、共有の盤面 `?s=9LdbWAQ4`）: 自軍ユニットの「バトルエリアに出たとき」の効果の途中（RS-284 ホワイトスワン【スワンウィング】で敵軍ユニットを続けてラッシュする間）にモーフすると、置き換えで出たユニットの「バトルエリアに出たとき」（RK-239 ウエイクアップ！・RK-245【ダークネスムーンブレイク】・RS-504【臨獣カメレオン拳】など）が失われ、RS-385【特殊消化弾】の選択も最後に1回だけ開いていた → 出たときの効果を通してから次へ進み、【特殊消化弾】（「かわりに」）はコマンドゾーンに置いた時点で聞く。テスト: sweep/morphDuringEntryAllCards（全ユニット）・cardSpec/morphDuringEntry.test.ts・client-core の shareRs284SwanKiba.test.ts
 
 ---
 

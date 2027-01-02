@@ -58,8 +58,8 @@ function attackWithSuperPower(): GameState {
   return result.state;
 }
 
-describe("スワンウィングの処理順選択 UI", () => {
-  it("swan_wing_order は既知の選択として扱い、処理順の案内を出す", () => {
+describe("スワンウィングの出す順選択 UI", () => {
+  it("swan_wing_order は既知の選択として扱い、1体ずつ出す順の案内を出す（R-RUSH-23）", () => {
     const pending = {
       playerId: "player1" as const,
       effectId: "swan_wing_order",
@@ -69,8 +69,8 @@ describe("スワンウィングの処理順選択 UI", () => {
       validInstanceIds: ["a", "b"],
     };
     expect(isKnownEffectChoice(pending)).toBe(true);
-    expect(effectChoiceTitle(pending)).toBe("【スワンウィング（処理順）】");
-    expect(effectChoiceHint(pending)).toContain("処理する順");
+    expect(effectChoiceTitle(pending)).toBe("【スワンウィング（出す順）】");
+    expect(effectChoiceHint(pending)).toContain("出す順");
   });
 });
 

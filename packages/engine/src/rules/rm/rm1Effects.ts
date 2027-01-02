@@ -24,7 +24,7 @@ import { isSameCardIdentity } from "@rangers-strike/cards";
 import type { CardInstance, GameState, PendingEffectChoice, PendingLeave, PendingStrike, PlayerId } from "../../types/game";
 import { COMMAND_ZONE_MAX } from "../../types/game";
 import { fieldCategories, cardCategories, cardName, effectiveBp, getDefinition, unitEffectiveCategories, unitSizeOf } from "../../core/catalog";
-import { opponent, turnPlayerOf } from "../../core/helpers";
+import { opponent, turnPlayerOf, effectRushBlocks } from "../../core/helpers";
 import { hasNameOrAlias, sharesCardName } from "../../core/cardNames";
 import { shuffleCards } from "../../core/deckShuffle";
 import type { GrantKeywordContext, GrantKeywordResult } from "../../dsl/grantKeyword";
@@ -115,7 +115,7 @@ export function appendResume(choice: PendingEffectChoice, next: PendingEffectCho
 }
 
 export function blockedByOtherPrompt(state: GameState): boolean {
-  return !!(state.pendingLeave || state.pendingRegister || state.pendingDamagePayment || state.pendingEffectRush || state.pendingChase);
+  return !!(state.pendingLeave || state.pendingRegister || state.pendingDamagePayment || effectRushBlocks(state) || state.pendingChase);
 }
 
 /** 選択を開く。ほかの選択・処理の途中なら、その後に開く。 */
@@ -144,7 +144,7 @@ export function proceed(state: GameState, pending: PendingEffectChoice): GameSta
     return { ...state, deferredDestroyTriggers: [...(state.deferredDestroyTriggers ?? []), { kind: "open_choice", step: "after_discard", pending: pending.resumeChoice }] };
   }
   if (pending.resumeChoice) return openEffectChoice(state, pending.resumeChoice);
-  return promoteDeferredBattleEntry(state);
+  return state.pendingEffectRush ? state : promoteDeferredBattleEntry(state);
 }
 
 /** 続き（resumeChoice）を引き継いで次の選択を開く。 */
@@ -1171,7 +1171,7 @@ function hasOtherBlocking(state: GameState): boolean {
     state.pendingZordSetup ||
     state.pendingDamagePayment ||
     state.pendingScry ||
-    state.pendingEffectRush
+    effectRushBlocks(state)
   );
 }
 

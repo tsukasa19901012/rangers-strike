@@ -42,7 +42,7 @@ function entryView(state: GameState, playerId: PlayerId, leaving: CardInstance, 
     // 置き換えではパワーゾーンの枚数は変わらない（RK-122「6枚以上カードが無ければ出られない」）。
     power: p.power.map((c) => (c.instanceId === card.instanceId ? { instanceId: leaving.instanceId, cardId: leaving.cardId } : c)),
     battle: p.battle.filter((c) => c.instanceId !== leaving.instanceId),
-    rush: [...without(p.rush), enterInPlaceOf(leaving, card, "unit")],
+    rush: [...without(p.rush), enterInPlaceOf(state, leaving, card, "unit")],
     // RS-320・RS-324「敵軍ラッシュエリアのユニットは…バトルエリアに出られない」は、ラッシュエリアを通らずに出るカードには働かない。
     modifiers: getPlayerModifiers(p).filter((m) => !(m.kind === "rule" && m.ruleId === RUSH_AREA_NO_ENTRY_RULE)),
   };

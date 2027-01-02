@@ -313,3 +313,85 @@ describe("置き換えの出し方 × 全カード × 制限のある盤面 × �
         expect(free + paid + blocked).toBeGreaterThan(0);
       }, 240_000);
 });
+
+/**
+ * 置き換えは「2枚のカードの配置を、ホールドやリリースの状態はそのままに置き換えること」（公式用語集ver1.0・atwiki/page-1413。R-REPL-04）。
+ * 「※これはラッシュするとき、可能ならホールド状態で置く。」（RK-245 仮面ライダーキバ・RK-321 仮面ライダーサガ）のカードは、リリース状態の相手と
+ * 置き換えてもホールド状態で出る（同ページ・atwiki/page-876 カード評価）。この文を全カードに足しても見る。
+ */
+describe("置き換えの出し方 × 全カード × ホールド／リリースの状態", () => {
+  const HELD_TEXT = "※これはラッシュするとき、可能ならホールド状態で置く。";
+  const HOVER = "RS-385";
+  const fieldOf = (s: GameState) => [...s.players.player1.battle, ...s.players.player1.rush];
+
+  type Case = { hostHeld: boolean; inHeld: boolean; withText: boolean; hover: boolean };
+  /** 置き換えた直後の盤面。置き換えられないカードは null。 */
+  const swapNow = (route: Route, card: CardDefinition, area: Area, c: Case): { s: GameState; hostId: string } | null => {
+    const opened = route.open({ card, area, command: commands(5), foe: {} });
+    if (!opened) return null;
+    const { player1 } = opened.players;
+    const host = fieldOf(opened).find((x) => x.instanceId.endsWith(`:${HOST}`))!;
+    const mark = (cards: CardInstance[]) => cards.map((x) => (x === host ? { ...x, commandHeld: c.hostHeld } : x));
+    const s0: GameState = {
+      ...opened,
+      players: {
+        ...opened.players,
+        player1: {
+          ...player1,
+          battle: mark(player1.battle),
+          rush: [...mark(player1.rush), ...(c.hover ? [inst(HOVER, "hover")] : [])],
+          command: player1.command.map((x) => (x.instanceId === inId(card) ? { ...x, commandHeld: c.inHeld } : x)),
+        },
+      },
+      definitions: { ...opened.definitions, [HOVER]: DEFS[HOVER]!, [card.id]: { ...card, text: c.withText ? `${card.text ?? ""}\n${HELD_TEXT}` : card.text } },
+    };
+    const choice = s0.pendingEffectChoice;
+    const picked = route.pickHost ? choice?.validInstanceIds.find((id) => id.endsWith(`:${HOST}`)) : inId(card);
+    if (choice?.effectId !== route.effect || !(route.confirm || choice.validInstanceIds.includes(picked ?? ""))) return null;
+    // ホールド状態ではビークルになるので、ホールド状態のユニットとは置き換えられない（選択を開いてからホールドにしたので、候補に残っている）。
+    if (/ビークルとして扱う/.test(text(card)) && (c.hostHeld || c.withText)) return null;
+    let s = step(s0, route.confirm ? getLegalActions(s0).find((a) => a.type === "confirm_effect_choice" || a.type === "resolve_effect_choice")! : { type: "resolve_effect_choice", playerId: "player1", instanceId: picked! });
+    for (let i = 0; i < 20 && !fieldOf(s).some((x) => x.instanceId === inId(card)); i += 1) {
+      const legal = getLegalActions(s).filter((a) => a.playerId === getActionPlayerId(s) && a.type === "resolve_effect_choice");
+      const next = legal.find((a) => a.type === "resolve_effect_choice" && a.instanceId === "pay_power") ?? legal[0];
+      if (!next) return null;
+      s = step(s, next);
+    }
+    return fieldOf(s).some((x) => x.instanceId === inId(card)) ? { s, hostId: host.instanceId } : null;
+  };
+
+  it.each(ROUTES.map((r) => [r.name, r] as const))("%s", async (_, route) => {
+    const bad: string[] = [];
+    let seen = 0;
+    const heldCommands = { seen: 0, hover: 0 };
+    for (const [n, card] of route.cards.entries()) {
+      if (n % 20 === 0) await yieldToEventLoop();
+      const always = text(card).includes(HELD_TEXT);
+      for (const area of route.areas)
+        for (const c of [
+          { hostHeld: false, inHeld: false, withText: false, hover: false },
+          { hostHeld: true, inHeld: true, withText: false, hover: false },
+          { hostHeld: false, inHeld: true, withText: true, hover: true },
+        ]) {
+          const r = swapNow(route, card, area, c);
+          if (!r) continue;
+          seen += 1;
+          const label = `${card.id} ${card.name} ${area} ${JSON.stringify(c)}`;
+          const entered = fieldOf(r.s).find((x) => x.instanceId === inId(card))!;
+          const want = c.hostHeld || c.withText || always;
+          if (!!entered.commandHeld !== want) bad.push(`${label}: ${want ? "ホールド" : "リリース"}状態で出るはず`);
+          const placed = r.s.players.player1.command.find((x) => x.instanceId === r.hostId);
+          if (!placed) continue;
+          if (!!placed.commandHeld !== c.inHeld) bad.push(`${label}: 置き換えられたユニットが、コマンドの${c.inHeld ? "ホールド" : "リリース"}状態を引き継がない`);
+          if (c.inHeld) heldCommands.seen += 1;
+          // RS-385【特殊消化弾】は、ホールド状態で置いたその場で（出たユニットの効果より先に）尋ねる。
+          if (!c.hover) continue;
+          heldCommands.hover += 1;
+          if (r.s.pendingEffectChoice?.sourceCardId !== HOVER) bad.push(`${label}: グリーンホバーを先に選べない（${r.s.pendingEffectChoice?.effectId ?? "選択なし"}）`);
+        }
+    }
+    expect(bad).toEqual([]);
+    expect(seen).toBeGreaterThan(0);
+    if (/コマンドゾーン|XG6-036|XG7-055/.test(route.name)) expect(Math.min(heldCommands.seen, heldCommands.hover)).toBeGreaterThan(0);
+  }, 240_000);
+});
