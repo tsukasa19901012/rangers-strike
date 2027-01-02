@@ -36,6 +36,7 @@ import {
   type LogicalInput,
   type ScreenView,
   type PlayerId,
+  END_PROTO,
   RemoteSession,
   type RemoteMatchView,
   type ReplayView,
@@ -48,7 +49,7 @@ import { fetchTransport, inviteFromLocation, isOutdated, saveRoom, savedRoom, se
 import { PostGameRoom } from "./postGame";
 import { vibrate, webPlatform } from "./platform";
 import { pollCardArt } from "./cardArt";
-import { CardSheet, MatchView, unitStackPeek, dialogPilePeek, matchButtons, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
+import { CardSheet, MatchView, unitStackPeek, dialogPilePeek, matchButtons, endKind, endSlot, scrollPeek, scrollCardText, resetCardText, setOpponentName, peekLayout, peekMenuAnchor, pileHit, pileLayout, rowMarks, type DragView, type PilePeek, type PressView } from "./MatchView";
 import { DeckView, deckButtons } from "./DeckView";
 import { EditorView } from "./EditorView";
 import { TitleView } from "./TitleView";
@@ -598,8 +599,29 @@ export default function App() {
     overlay.send({ type: "rs.cursor", pointer });
   };
 
+  // PROTOTYPE (?end=): a press just after the button's words changed does nothing (a, c); バトル終了 with attackers left asks once (c).
+  const [endAsk, setEndAsk] = createSignal<string | null>(null);
+  let endAskVersion = -1;
+  let endAskFrames = 0;
+  let endWord = "";
+  let endWordAt = -1e9;
+  const endGate = (): boolean => {
+    const gui = controller.view().gui;
+    const kind = gui ? endKind(gui) : null;
+    if (!kind || gui!.menuOpen) return false;
+    if (END_PROTO !== "b" && webPlatform.clock() - endWordAt < 500) return true;
+    if (END_PROTO !== "c" || kind !== "battle" || endAsk()) return false;
+    const warning = controller.endTurnWarning();
+    if (!warning?.startsWith("アタック")) return false;
+    setEndAsk(warning);
+    endAskFrames = LEAVE_FRAMES;
+    endAskVersion = controller.session?.version ?? -1;
+    return true;
+  };
   const dispatch = (event: LogicalInput | null) => {
     if (!event) return false;
+    if (event.type === "menu" && endGate()) return true;
+    setEndAsk(null);
     controller.dispatch(event);
     return true;
   };
@@ -678,6 +700,11 @@ export default function App() {
     setSheet(null);
     setFullText(false);
     return true;
+  }
+  /** PROTOTYPE: where the phase-end button takes a tap. */
+  function endTap(gui: GuiView) {
+    const kind = endKind(gui);
+    return END_PROTO === "b" && kind ? endSlot(gui.geometry, kind) : gui.endButton.rect;
   }
   function onMatchPointer(e: PointerEvent, gui: GuiView): boolean {
     const p = { x: e.x, y: e.y };
@@ -771,7 +798,7 @@ export default function App() {
       const spot =
         e.kind === "leave" || (overlay && inside(overlay.rect, p))
           ? null
-          : inside(gui.endButton.rect, p)
+          : inside(endTap(gui), p)
             ? "end"
             : inside(buttons.turn, p)
               ? "turn"
@@ -974,6 +1001,8 @@ export default function App() {
     }
     if (inside(buttons.all, p)) return dispatch(input.allActions);
     if (inside(buttons.log, p)) return dispatch(input.toggleLog);
+    // PROTOTYPE ?end=b: the slot of the other phase does nothing.
+    if (!covering && !gui.dialog && inside(gui.endButton.rect, p) && !inside(endTap(gui), p)) return true;
     const hit = hitTestGui(gui, p);
     if (isPortrait(gui.geometry)) {
       // A tap outside the selection window puts it away to look at the board (CPU rows sit under it),
@@ -1262,7 +1291,8 @@ export default function App() {
         // Esc closes an open whole card first (the editor's Esc would leave the screen behind it).
         if (current.editor && sheet()) {
           if (event.type === "cancel") setSheet(null);
-        } else controller.dispatch(event);
+        } else if (event.type === "menu" && current.gui && endGate()) changed = true;
+        else controller.dispatch(event);
         if (current.editor) editorChanged();
         changed = true;
       }
@@ -1296,6 +1326,15 @@ export default function App() {
       else if (event.kind === "move") setCursor(false);
     }
     if (leaveFrames > 0 && --leaveFrames === 0) setLeaving(false);
+    {
+      const gui = controller.view().gui;
+      const word = gui ? endKind(gui) ?? "" : "";
+      if (word !== endWord) {
+        endWord = word;
+        endWordAt = webPlatform.clock();
+      }
+      if (endAsk() && (--endAskFrames <= 0 || controller.session?.version !== endAskVersion)) setEndAsk(null);
+    }
     if (turnWarning() && (--turnFrames <= 0 || controller.session?.version !== turnVersion || !controller.view().gui)) {
       setTurnWarning(null);
       changed = true;
@@ -1422,6 +1461,7 @@ export default function App() {
             peek={gui().dialog ? null : peek()}
             endingTurn={(gui(), controller.endingTurn)}
             turnWarning={turnWarning()}
+            endAsk={endAsk()}
             fromEditor={(gui(), controller.fromEditor)}
             drag={drag()}
             press={press()}

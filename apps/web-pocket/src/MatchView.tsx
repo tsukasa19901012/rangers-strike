@@ -13,6 +13,7 @@ import {
   powerCount,
   powerNotes,
   webPileRect,
+  END_PROTO,
   clipLine,
   fitLine,
   measureText,
@@ -109,6 +110,25 @@ function narrowTop(g: GuiGeometry): boolean {
   return g.width < 400;
 }
 
+/** PROTOTYPE: which of the two phase-end moves the big button is now (null: anything else it can say). */
+export function endKind(view: GuiView): "rush" | "battle" | null {
+  const b = view.endButton;
+  if (!END_PROTO || !b.enabled || b.lines[1] !== "終了") return null;
+  return b.lines[0] === "ラッシュ" ? "rush" : b.lines[0] === "バトル" ? "battle" : null;
+}
+
+/** PROTOTYPE ?end=b: the two fixed slots, side by side on a phone, one over the other on the PC. */
+export function endSlot(g: GuiGeometry, kind: "rush" | "battle"): Box {
+  const r = g.endButton;
+  const i = kind === "rush" ? 0 : 1;
+  if (isPortrait(g)) {
+    const w = Math.floor((r.w - 6) / 2);
+    return { x: r.x + i * (w + 6), y: r.y, w, h: r.h };
+  }
+  const h = Math.floor((r.h - 8) / 2);
+  return { x: r.x, y: r.y + i * (h + 8), w: r.w, h };
+}
+
 /** Buttons beside the end-phase button (not part of GuiView; the app handles their clicks). */
 export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; leave: Box; settings: Box; share: Box } {
   const e = g.endButton;
@@ -124,9 +144,13 @@ export function matchButtons(g: GuiGeometry): { turn: Box; all: Box; log: Box; l
       leave: { x: leaveX, y: topY, w: leaveW, h: 28 },
       settings: { x: leaveX - gap - smallW, y: topY, w: smallW, h: 28 },
       share: { x: leaveX - (gap + smallW) * 2, y: topY, w: smallW, h: 28 },
+      ...(END_PROTO === "b"
+        ? { turn: { x: 8, y: e.y, w: 68, h: e.h }, all: { x: 82, y: e.y, w: 50, h: e.h }, log: { x: 138, y: e.y, w: 40, h: e.h } }
+        : {
       turn: { x: 8, y: e.y, w, h: e.h },
       all: { x: 8 + w + 6, y: e.y, w, h: e.h },
       log: { x: 8 + (w + 6) * 2, y: e.y, w, h: e.h },
+          }),
     };
   }
   return {
@@ -1044,6 +1068,69 @@ export function CardSheet(props: { g: ScreenSize; state: Pick<GameState, "defini
   );
 }
 
+/** PROTOTYPE: ラッシュ終了 in the rush row's blue with ▶, バトル終了 in orange-red with ■, square-cornered. */
+function EndFace(props: { rect: Box; kind: "rush" | "battle"; live: boolean; hot: boolean; portrait: boolean; ask: boolean }) {
+  const slot = () => END_PROTO === "b";
+  const word = () => (props.kind === "rush" ? "ラッシュ終了" : "バトル終了");
+  const mark = () => (props.kind === "rush" ? "▶" : "■");
+  // The mark goes when the words need the room; a slot too narrow for one line takes two.
+  const px = () => (slot() && props.portrait ? 14 : 16);
+  const withMark = () => measureText(word(), px()) + measureText(mark(), 14) + 6 <= props.rect.w - 10;
+  const two = () => measureText(word(), px()) > props.rect.w - 6;
+  const textClass = () => (px() === 14 ? (props.live ? "text-sm text-white font-bold" : "text-sm text-slate-500") : props.live ? "text-base text-white font-bold" : "text-sm text-slate-500");
+  return (
+    <View
+      class={
+        !props.live
+          ? props.kind === "rush"
+            ? "absolute flex-col items-center justify-center rounded-[14] bg-[#0b1220] border border-[#1e3a8a]"
+            : "absolute flex-col items-center justify-center rounded-[4] bg-[#0b1220] border border-[#7c2d12]"
+          : props.kind === "rush"
+            ? props.hot
+              ? "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-400 to-blue-600 border-[2] border-white shadow-lg"
+              : "absolute flex-col items-center justify-center rounded-[14] bg-gradient-to-b from-sky-500 to-blue-700 border-[2] border-sky-300 shadow-lg"
+            : props.hot
+              ? "absolute flex-col items-center justify-center rounded-[4] bg-gradient-to-b from-orange-400 to-red-600 border-[2] border-white shadow-lg"
+              : "absolute flex-col items-center justify-center rounded-[4] bg-gradient-to-b from-orange-500 to-red-700 border-[2] border-amber-200 shadow-lg"
+      }
+      style={at(props.rect)}
+    >
+      <Show
+        when={!props.ask}
+        fallback={
+          <>
+            <Text class="text-sm text-white font-bold">もう一度で</Text>
+            <Text class="text-sm text-white font-bold">バトル終了</Text>
+          </>
+        }
+      >
+        <Show
+          when={!two()}
+          fallback={
+            <>
+              <Text class={textClass()}>{props.kind === "rush" ? "ラッシュ" : "バトル"}</Text>
+              <Text class={textClass()}>終了</Text>
+            </>
+          }
+        >
+          <View class="flex-row items-center">
+            <Show when={props.live && props.kind === "battle" && withMark()}>
+              <Text class="text-sm text-white font-bold">■ </Text>
+            </Show>
+            <Text class={textClass()}>{word()}</Text>
+            <Show when={props.live && props.kind === "rush" && withMark()}>
+              <Text class="text-sm text-white font-bold"> ▶</Text>
+            </Show>
+          </View>
+        </Show>
+      </Show>
+      <Show when={props.live && !props.portrait && !props.ask && !slot()}>
+        <Text class={props.kind === "rush" ? "text-xs text-sky-100" : "text-xs text-amber-100"}>Space</Text>
+      </Show>
+    </View>
+  );
+}
+
 export function MatchView(props: {
   view: GuiView;
   state: GameState;
@@ -1055,6 +1142,8 @@ export function MatchView(props: {
   endingTurn: boolean;
   /** The end-turn button was pressed once while moves are open: what it would skip (a second press ends the turn). */
   turnWarning: string | null;
+  /** PROTOTYPE ?end=c: バトル終了 was pressed with attackers left. */
+  endAsk: string | null;
   drag: DragView | null;
   /** The match came from 盤面を作る: leaving it goes back there. */
   fromEditor?: boolean;
@@ -1302,6 +1391,7 @@ export function MatchView(props: {
           </>
         )}
       </Index>
+      <Show when={endKind(v())} fallback={
       <View
         class={
           v().endButton.enabled
@@ -1336,6 +1426,21 @@ export function MatchView(props: {
           </Index>
         </Show>
       </View>
+      }>
+        {(kind) => (
+          <Show when={END_PROTO === "b"} fallback={<EndFace rect={v().endButton.rect} kind={kind()} live hot={props.hot === "end"} portrait={portrait()} ask={!!props.endAsk} />}>
+            <EndFace rect={endSlot(g(), "rush")} kind="rush" live={kind() === "rush"} hot={props.hot === "end"} portrait={portrait()} ask={false} />
+            <EndFace rect={endSlot(g(), "battle")} kind="battle" live={kind() === "battle"} hot={props.hot === "end"} portrait={portrait()} ask={false} />
+          </Show>
+        )}
+      </Show>
+      <Show when={props.endAsk}>
+        {(text) => (
+          <View class="absolute flex-row items-center justify-center rounded-[8] bg-[#7c2d12] border border-orange-300" style={at(isPortrait(g()) ? turnWarningRect(g()) : { ...turnWarningRect(g()), y: g().endButton.y + 30 })}>
+            <Text class="text-sm text-white font-bold">{text()}</Text>
+          </View>
+        )}
+      </Show>
       <Show when={props.turnWarning}>
         {(text) => (
           <View class="absolute flex-row items-center justify-center rounded-[8] bg-[#0c4a6e] border border-sky-400" style={at(turnWarningRect(g()))}>

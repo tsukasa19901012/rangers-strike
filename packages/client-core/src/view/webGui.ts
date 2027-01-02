@@ -165,6 +165,8 @@ export function computeWebGuiGeometry(viewport: Viewport): GuiGeometry {
 // The card detail has no place of its own: the shell shows it over the
 // board when a card is long-pressed, and the log (`detail`) over the board's
 // lower half when the log button is on.
+/** PROTOTYPE (end-button-proto): ?end=a|b|c picks how ラッシュ終了 / バトル終了 look; nothing = today's. */
+export const END_PROTO: "a" | "b" | "c" | "" = ((/[?&]end=([abc])/.exec((globalThis as { location?: { search?: string } }).location?.search ?? "") ?? [])[1] ?? "") as "a" | "b" | "c" | "";
 const PORTRAIT_TOP_H = 40;
 const PORTRAIT_FOOTER_H = 24;
 /** Heights around the board: `pad` between the parts, `strip` the players' lines, `rowGap` between card rows. */
@@ -201,7 +203,8 @@ function computePortraitGuiGeometry(viewport: Viewport): GuiGeometry {
   const detail: Rect = { x: pad, y: detailY, w: board.w, h: board.y + board.h - detailY };
   // No side column: popups may use the whole width.
   const side: Rect = { x: width - pad, y: board.y, w: 0, h: board.h };
-  const endW = Math.round(board.w * 0.42);
+  // PROTOTYPE ?end=b: two slots, so the cluster takes what ターン終了・全操作・ログ leave.
+  const endW = END_PROTO === "b" ? board.w - 176 : Math.round(board.w * 0.42);
   const endButton: Rect = { x: width - pad - endW, y: buttonsY, w: endW, h: bars.buttons };
 
   const gap = 4;
