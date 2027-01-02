@@ -1610,7 +1610,7 @@ function withMutualGhost(pre: GameState, post: GameState, ownerId: PlayerId, ins
  * 相打ちで、side のユニットが相手を撃破したことによる「これがバトルで撃破したとき」（R-BTL-02「互いに相手を撃破したことになる」・
  * faq-card-3 RS-178 Q1・Q2）。撃破した側をバトルの時点の並びに置いた形で、片方だけが撃破されたときと同じ処理を行う。
  * 攻撃側: RK-271・RK-324・XG4 系・XG3-045・SX-005 等・RS-211・RS-212・RS-226・RS-126・本文の「撃破したとき、相手に N 点」。
- * 守り側: 片方だけが撃破されたときに守り側で解決する効果（RK-324・XG4 系・XG3-045・本文の N 点）。
+ * 守り側: 片方だけが撃破されたときに守り側で解決する効果（RK-271・RK-324・XG4 系・XG3-045・SX-005・本文の N 点）。
  * XG1-003・XG1-095 はバトルの解決の後の続き（xg1aAfterBattle）で両方の向きを解決している。
  */
 function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: MutualDestructionContext, side: "attacker" | "defender", beforeLeave: boolean): GameState {
@@ -1668,9 +1668,7 @@ function applyMutualBattleDestroyFx(pre: GameState, post: GameState, ctx: Mutual
   if (defeatedBp === undefined) return post;
   return withMutualGhost(pre, post, winnerId, winnerInstanceId, (s0) => {
     let s = s0;
-    s = rk16OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp);
-    s = xg4OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, defeatedBp, ctx.attackerSpAtBattle);
-    s = applyXg3OnBattleDestroy(s, winnerId, winnerInstanceId, defeatedOwner, ctx.attackerInstanceId, ctx.attackerSpBlankAtBattle);
+    s = applyBattleDestroyHooks(s, winnerId, winnerInstanceId, defeatedOwner, attackerCard, defeatedBp, ctx.attackerSpAtBattle, ctx.attackerSpBlankAtBattle);
     s = openRaigekiZanChoice(s, winnerId, winnerInstanceId, attackerCard, phasePlayerId);
     const dd = resolveDestroyerDamageByText(s, winnerId, ctx.defenderCard.cardId, attackerCard);
     return { ...dd.state, log: [...dd.state.log, ...dd.logs] };
@@ -2390,7 +2388,7 @@ function resolveBattlePendingCoreImpl(
 
 registerBattlePendingResolver(resolveBattlePendingCore);
 
-/** 「これがバトルで敵軍ユニットを撃破したとき」のうち、弾ごとの処理（アタックした側。相打ちと、アタックされた側は一部だけ）。 */
+/** 「これがバトルで敵軍ユニットを撃破したとき」のうち、弾ごとの処理（アタックした側・アタックされた側・相打ちの両側で同じ。「自軍ターン中」やNCの「このターン」は、それぞれの処理が見る）。 */
 function applyBattleDestroyHooks(state: GameState, winnerId: PlayerId, winnerInstanceId: string, defeatedOwner: PlayerId, defeated: CardInstance, bp: number, sp: number | undefined, spBlank: boolean | undefined): GameState {
   // RK-271【ライジングマイティキック】（rules/rk/rk13UnitEffects.ts）。
   let next = rk13OnBattleDestroy(state, winnerId, winnerInstanceId, defeated.instanceId, bp);
@@ -2407,10 +2405,9 @@ function applyBattleDestroyHooks(state: GameState, winnerId: PlayerId, winnerIns
 /** アタックされた側だけが、アタックしてきたユニットを撃破したとき。 */
 function resolveBattleDefendedFx(state: GameState, ctx: BattleDefendedContext): GameState {
   const id = ctx.winnerCard.instanceId;
-  // RK-324【凄いのが来るぜ！】（アタックしてきたユニットを、ライドしているユニットがバトルで撃破したとき）。
-  let next = rk16OnBattleDestroy(state, ctx.winnerId, id, ctx.defeatedOwner, ctx.defeatedCard.instanceId, ctx.defeatedBp);
-  next = xg4OnBattleDestroy(next, ctx.winnerId, id, ctx.defeatedOwner, ctx.defeatedCard.instanceId, ctx.defeatedBp, ctx.defeatedSp);
-  next = applyXg3OnBattleDestroy(next, ctx.winnerId, id, ctx.defeatedOwner, ctx.defeatedCard.instanceId, ctx.defeatedSpBlank);
+  // 「これがバトルで敵軍ユニットを撃破したとき」は、自軍ターンと書かれていなければ、アタックされて撃破したときも同じ
+  //（2026-12-27: SX-005 W・CJX だけ、ここと相打ちの守り側で呼んでいなかった）。
+  let next = applyBattleDestroyHooks(state, ctx.winnerId, id, ctx.defeatedOwner, ctx.defeatedCard, ctx.defeatedBp, ctx.defeatedSp, ctx.defeatedSpBlank);
   next = openRaigekiZanChoice(next, ctx.winnerId, id, ctx.defeatedCard, ctx.phasePlayerId);
   // アタックしてきたユニットをバトルで撃破した側の「撃破したとき、相手に N 点ダメージ」（RS-346 等）。
   const dd = resolveDestroyerDamageByText(next, ctx.winnerId, ctx.winnerCard.cardId, ctx.defeatedCard);

@@ -4,6 +4,8 @@
 //
 // 「複数枚を選ぶ」は、画面の判定（app/guiMatch.ts detectCheck）を借りずに、ここで盤面だけから見る: 1枚選んでも、同じカードの選択が、残りの
 // 候補のまま開いているもの。1枚ずつのまま残すもの（1枚ごとに別の発動・間に何かが起きる）は、KEEP に理由と一緒に挙げる。
+//
+// 同じ盤面で、1枚だけ選ぶ窓の題の数が、選ぶ前は「0/1」なことも見る（2026-12-27 に見つけた RK-146 デネブの「1/1」。countProblem）。
 import { describe, expect, it } from "vitest";
 import { applyAction, getLegalActions, type GameState } from "@rangers-strike/engine";
 import { cardsOfPart, runAllWays } from "../../../engine/src/sweep/allTriggers";
@@ -12,7 +14,8 @@ import { all, plainUnits } from "../../../engine/src/sweep/rushBoard";
 import { AppController } from "../app/controller";
 import { parseSharePayload } from "../app/share";
 import { input } from "../input/actions";
-import { testPlatform } from "./engine";
+import { buildPendingView } from "../view/board";
+import { testEngine, testPlatform } from "./engine";
 
 /** 1枚ずつ選ぶままの効果と、その理由。 */
 export const KEEP: Record<string, string> = {
@@ -106,6 +109,17 @@ export function checkProblem(app: AppController, state: GameState): string | und
   return marked(dialogOf(app)!).includes(before.cards[i]!.instanceId) ? "もう一度押しても外れない" : undefined;
 }
 
+/**
+ * 1枚だけ選ぶ窓（選ぶと閉じる）の題に、選ぶ前から「1/1」と出ていないか。だめならその題。前の段で選んだカードや残りの手番を
+ * selectedInstanceIds に持つ窓だけを見る（空なら「0/1」になる）。
+ */
+export function countProblem(state: GameState): string | undefined {
+  const c = state.pendingEffectChoice;
+  if (!c?.selectedInstanceIds?.length || c.selectCount !== 1 || c.multiPick) return undefined;
+  const title = buildPendingView(testEngine, state)?.title ?? "";
+  return /[1-9]\d*\/\d/.test(title) ? title : undefined;
+}
+
 export function multiPickWindowsSuite(part: number, parts: number): void {
   describe(`複数枚を選ぶ効果は、どのカードもチェック式の窓（${part + 1}/${parts}）`, () => {
     it("1枚チェックしても送らず、外せる。1枚ずつなのは KEEP のものだけ", async () => {
@@ -113,6 +127,8 @@ export function multiPickWindowsSuite(part: number, parts: number): void {
       const seen = new Set<string>();
       const wrong: string[] = [];
       const kept = new Set<string>();
+      const counts = new Set<string>();
+      const singles = new Set<string>();
       let windows = 0;
       for (const card of cardsOfPart(part, parts)) {
         await new Promise((r) => setTimeout(r, 0));
@@ -120,6 +136,12 @@ export function multiPickWindowsSuite(part: number, parts: number): void {
         const look = (s: GameState) => {
           const c = s.pendingEffectChoice;
           if (!c || s.winner) return;
+          const single = `${c.sourceCardId} ${c.effectId}`;
+          if (c.selectCount === 1 && !c.multiPick && c.selectedInstanceIds?.length && !singles.has(single)) {
+            singles.add(single);
+            const title = countProblem(s);
+            if (title) counts.add(`${single}: ${title}`);
+          }
           const key = `${card.id}|${c.effectId}|${c.playerId}|${c.kind}|${c.selectedInstanceIds?.length ?? 0}|${c.selectCount ?? ""}`;
           if (seen.has(key)) return;
           if (!asksForMore(s)) return;
@@ -136,8 +158,9 @@ export function multiPickWindowsSuite(part: number, parts: number): void {
           else wrong.push(`${card.id} ${card.name} ${c.effectId}（${c.playerId}）: ${problem}`);
         }
       }
-      if (process.env.SWEEP_SHOW) console.log("windows", windows, "kept", [...kept].sort().join(" "));
+      if (process.env.SWEEP_SHOW) console.log("windows", windows, "kept", [...kept].sort().join(" "), "singles", [...singles].sort().join(", "));
       expect(wrong).toEqual([]);
+      expect([...counts]).toEqual([]);
       expect(windows).toBeGreaterThan(100 / parts);
     }, 900_000);
   });

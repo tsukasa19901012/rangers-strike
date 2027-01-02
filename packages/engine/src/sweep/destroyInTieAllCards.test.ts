@@ -40,7 +40,8 @@ function ready(card: (typeof targets)[number], size: "S" | "L", plus500: boolean
   const { s: s0, card: me } = placed(card, "rush", "player1", "battle");
   const n = Math.max(0, ((card as { comboNumber?: number }).comboNumber ?? 1) - 1);
   const fillers = Array.from({ length: n }, (_, i) => mk(plainUnits[i % plainUnits.length]!.id));
-  const base = plainUnits.find((d) => d.size === size)!;
+  // 効果のない L ユニットはないので、S の1枚の大きさだけを変える。
+  const base = { ...plainUnits.find((d) => d.size === "S")!, size };
   const foe = { ...base, id: FOE, name: "ためしの相手", sp: 1, bp: 1000, category: resist.startsWith("超シールド") ? "WB" : "DA", features: allFeatures, text: resist.startsWith("レジスト") ? "※レジスト" : "", powerCost: 3 } as typeof base;
   const p2 = s0.players.player2;
   let s: GameState = {

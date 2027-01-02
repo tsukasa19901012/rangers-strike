@@ -45,7 +45,7 @@
 - 実装: ✅ 修正 2026-12-26（報告: XG5-052 電王CF がレジスト持ちを撃破すると、レジストを先に聞いていて【俺達の必殺技】が出なかった）。撃破された側にレジストや「ユニットでなくなるとき」に留まる効果があるときは、撃破されたユニットを場に置いたまま「撃破したとき」をすべて解決し、そのあとで離す（`rules/operationCounters.ts` `startDestroyerStep`・`settleDestroyerStep`、`rules/battleDestroyStep.ts`）。
   - 撃破したユニットの行き先を変える効果（XG5-052・XG4-010・SX-005・RS-133・XG7-008）を使うと、捨札にしないのでレジストは使えない（出典: atwiki/page-2226・page-2103・page-335 のカード評価）。「ユニットでなくなるとき」に留まる効果は使えて、留まれば「そうしたとき」のダメージ・ドローは行わない（atwiki/page-2226）。
   - RS-052【超シールド進化】は「撃破される“とき”」なので、今までどおり「撃破したとき」より先に聞く。RS-212 は「捨札になるなら捨札にしたあとで選ぶ」ので、レジストのあと。
-  - 見張り: sweep/destroyInTieAllCards（全カード）、cardSpec/destroyerBeforeResist
+  - 見張り: sweep/destroyInTieAllCards・sweep/destroyWhenAttackedAllCards（全カード）、cardSpec/destroyerBeforeResist
 
 ---
 

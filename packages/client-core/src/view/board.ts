@@ -420,7 +420,10 @@ export function buildPendingView(engine: EngineApi, state: GameState): PendingVi
     };
   }
   if (choice) {
-    const selected = choice.selectedInstanceIds?.length ?? 0;
+    // 1枚だけ選ぶ窓は、選ぶと閉じるので、開いている間はまだ選んでいない。selectedInstanceIds には、前の段で選んだカード（RS-392 ゴーピンク・
+    // RM-005 ダブルスナイパー 等）や残りの手番（RK-146 デネブ）が入っていて、選ぶ前から「1/1」と出ていた（2026-12-27 に見つけた）。
+    const single = choice.selectCount === 1 && !choice.multiPick;
+    const selected = single ? 0 : (choice.selectedInstanceIds?.length ?? 0);
     // multiPick（selectCount は 1 のままの「N枚まで」「好きな数」）は上限があれば「N/上限」、なければ選んだ数。
     const limit = choice.multiPick ? choice.multiPick.limit : choice.selectCount;
     const count = limit ? ` ${selected}/${limit}` : choice.multiPick && selected > 0 ? ` ${selected}枚` : "";

@@ -194,3 +194,80 @@ describe("相打ち", () => {
     expect(where(kept, "player1", "XG5-052:a")).toBe("discard");
   });
 });
+
+/** 敵軍ターン。相手の target が SX-005 W・CJX にアタックしてきて、返り討ち（または相打ち）になったところ。 */
+function attackedCjx(target: string, command: CardInstance[], bp = 500): GameState {
+  const s = st(
+    {
+      phase: "battle",
+      turn: 4,
+      activePlayer: "player2",
+      player1: { deck: deckCards(6), battle: [inst("SX-005", "a")], command },
+      player2: { deck: deckCards(6, "e"), battle: [inst(target, "e")], command: releasedN(1) },
+    },
+    [...DEFS.slice(0, 1).map((d) => ({ ...(d as typeof RESIST), bp })), ...DEFS.slice(1).map((d) => ({ ...(d as typeof RIDER), bp }))],
+  );
+  return advance(attack(s, `${target}:e`, "SX-005:a", "player2"));
+}
+const ma = () => cjx.p1.command;
+
+describe("SX-005 仮面ライダーW・CJX: 敵軍ターンにアタックされて撃破したとき（出典: atwiki/page-2267。本文に「自軍ターン中」がない）", () => {
+  it("撃破したユニットを、捨札にするかわりに持ち主のパワーゾーンにダメージとして置ける。そのあとも敵軍ターンのまま", () => {
+    const s = attackedCjx("SPEC-RIDER", ma());
+    expect(s.pendingEffectChoice?.effectId).toBe("sx005_finalization_damage");
+    expect(s.pendingEffectChoice?.playerId).toBe("player1");
+    expect(s.pendingEffectChoice?.optional).toBe(true);
+    const after = use(s);
+    expect(after.players.player2.power.find((c) => c.instanceId === "SPEC-RIDER:e")?.faceDown).toBe(true);
+    expect(damageOf(after, "player2")).toBe(damageOf(s, "player2") + 1);
+    expect(after.players.player2.discard).toEqual([]);
+    expect(after.activePlayer).toBe("player2");
+    expect(legal(after).some((a) => a.type === "end_phase" && a.playerId === "player2")).toBe(true);
+  });
+
+  it("使わなければ捨札になり、ダメージはない", () => {
+    const s = attackedCjx("SPEC-RIDER", ma());
+    const after = decline(s);
+    expect(where(after, "player2", "SPEC-RIDER:e")).toBe("discard");
+    expect(damageOf(after, "player2")).toBe(damageOf(s, "player2"));
+    expect(after.activePlayer).toBe("player2");
+  });
+
+  it("自軍コマンドゾーンに MA がなければ発動しない", () => {
+    const s = attackedCjx("SPEC-RIDER", []);
+    expect(s.pendingEffectChoice ?? null).toBe(null);
+    expect(where(s, "player2", "SPEC-RIDER:e")).toBe("discard");
+  });
+
+  it("相打ちでも発動する（出典: R-BTL-02）", () => {
+    const s = attackedCjx("SPEC-RIDER", ma(), 4000);
+    expect(where(s, "player1", "SX-005:a")).toBe("discard");
+    expect(s.pendingEffectChoice?.effectId).toBe("sx005_finalization_damage");
+    const after = use(s);
+    expect(where(after, "player2", "SPEC-RIDER:e")).toBe("power");
+    expect(after.activePlayer).toBe("player2");
+  });
+
+  for (const [how, bp] of [["返り討ち", 500], ["相打ち", 4000]] as const) {
+    it(`${how}: アタックしてきたユニットのレジストより先に選べて、使うとレジストはできない。使わなければレジストできる（出典: R-KW-RESIST-05）`, () => {
+      const s = attackedCjx("SPEC-RESIST", ma(), bp);
+      expect(s.pendingRegister ?? null).toBe(null);
+      expect(s.pendingEffectChoice?.effectId).toBe("sx005_finalization_damage");
+      const after = use(s);
+      expect(after.pendingRegister ?? null).toBe(null);
+      expect(where(after, "player2", E)).toBe("power");
+      expect(after.battleDestroyFx).toBeUndefined();
+      const asked = decline(s);
+      expect(asked.pendingRegister?.instanceId).toBe(E);
+      expect(where(useResist(asked), "player2", E)).toBe("battle");
+    });
+  }
+
+  it("CPU が W・CJX の持ち主でも、止まらずに進む", () => {
+    let s = attackedCjx("SPEC-RESIST", ma());
+    for (let i = 0; i < 10 && (s.pendingEffectChoice || s.pendingRegister || s.pendingLeave || s.pendingDamagePayment); i += 1) s = act(s, pickCpuAction(s, s.activePlayer)!);
+    expect(s.pendingEffectChoice ?? null).toBe(null);
+    expect(s.battleDestroyFx).toBeUndefined();
+    expect(s.activePlayer).toBe("player2");
+  });
+});
